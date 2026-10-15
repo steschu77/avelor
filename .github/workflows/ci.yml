@@ -66,3 +66,13 @@ jobs:
 
       - name: Run tests
         run: cargo test --verbose
+
+      # The forged vault (docs/vault.md#forged-vault): forged, then loaded
+      # by av-vault's ignored test.
+      - name: Forge the sample vault
+        run: |
+          sudo apt-get install -y python3-yaml
+          python3 tools/forge/forge.py
+
+      - name: Load the forged vault
+        run: cargo test -p av-vault --verbose -- --ignored the_forged_vault_loads

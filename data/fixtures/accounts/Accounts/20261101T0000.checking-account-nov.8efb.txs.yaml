@@ -1,0 +1,146 @@
+id: 01a19467-e800-78d8-aabc-0ef81abf8efb
+title: Checking account, November 2026
+date: 2026-11-01T00:00:00Z
+import:
+  watch: 01a064c7-a280-7fdd-bebf-5675dac62ac2
+  origin: statement_2026-11.csv
+statement:
+  account: 01955b3b-ca80-7fef-afbe-46d15556d9a1
+  amount: 684.75
+  transactions:
+  - id: 01a19c21-7200-712c-a348-ef95216cc40c
+    title: Salary November
+    date: 2026-11-02T12:00:00Z
+    status: posted
+    amount: 3120.0
+    sender: Springfield Power Station
+    receiver: Alexander Yahnek
+    recurring-payment: 019fba9e-d800-70ec-8c70-1405b484333f
+  - id: 01a19ceb-c6e0-74e7-8639-7cbfc851921b
+    title: Speedy Mart
+    date: 2026-11-02T15:41:00Z
+    status: posted
+    amount: -9.99
+    sender: Alexander Yahnek
+    receiver: Speedy Mart
+  - id: 01a1b04d-0500-7fb1-a0f0-c00d67e958b8
+    title: Für Lisa 🎂
+    date: 2026-11-06T10:00:00Z
+    status: posted
+    amount: 100.0
+    sender: Ingrid Brenner
+    receiver: Alexander Yahnek
+  - id: 01a1b899-0b00-7f2f-a63b-e6926de91b4d
+    title: Slice of Heaven Pizza
+    date: 2026-11-08T00:40:00Z
+    status: posted
+    amount: -48.6
+    sender: Alexander Yahnek
+    receiver: Slice of Heaven Pizza
+  - id: 01a1c5c2-2f00-7a9b-b158-01c97db3b513
+    title: Springfield Power & Light
+    date: 2026-11-10T14:00:00Z
+    status: posted
+    amount: -72.15
+    sender: Alexander Yahnek
+    receiver: Springfield Power & Light
+    recurring-payment: 01a002b7-e000-77e5-9ca1-cf22cd9ab6e7
+  - id: 01a1d053-9120-70ed-8f06-0a6cf5a1acaa
+    title: Critter Busters
+    date: 2026-11-12T15:15:00Z
+    status: posted
+    amount: -165.0
+    sender: Alexander Yahnek
+    receiver: Critter Busters
+    linked-to: 01a1d04e-fd40-7ce0-8bc0-13bd052e3b7e
+  - id: 01a1d80a-5c00-7e4e-9c17-c0ae60cff77a
+    title: GameVault, in-game currency
+    date: 2026-11-14T03:12:00Z
+    status: posted
+    amount: -19.99
+    sender: Alexander Yahnek
+    receiver: GameVault
+  - id: 01a1d5a3-2000-7d35-81a4-6e101d4e755f
+    title: Security deposit refund (partial)
+    date: 2026-11-13T16:00:00Z
+    status: posted
+    amount: 775.0
+    sender: Shady Pines Properties
+    receiver: Alexander Yahnek
+    linked-to: 01a1c140-9e80-76bf-9bd7-fce93dafe486
+  - id: 01a1dff4-6be0-77ff-bc8c-cd1ef4b90e4f
+    title: Speedy Mart, two coffees
+    date: 2026-11-15T16:05:00Z
+    status: posted
+    amount: -4.98
+    sender: Alexander Yahnek
+    receiver: Speedy Mart
+  - id: 01a1f17f-1540-7e28-a381-825898fea100
+    title: Microchip registration, Pickles
+    date: 2026-11-19T01:50:00Z
+    status: posted
+    amount: -19.95
+    sender: Alexander Yahnek
+    receiver: Found Paws Microchip Registry
+    linked-to: 01a184d0-3500-7343-ac41-fd2f44a910db
+  - id: 01a20922-b800-7bef-8dcf-0e197d15ef2a
+    title: Security deposit refund (the rest)
+    date: 2026-11-23T16:00:00Z
+    status: posted
+    amount: 375.0
+    sender: Shady Pines Properties
+    receiver: Alexander Yahnek
+    linked-to: 01a20927-4be0-7e4c-b0a0-904e39074d19
+  - id: 01a20b1a-4240-7f96-bfae-4227eabffcda
+    title: Springfield Grocers, the turkey
+    date: 2026-11-24T01:10:00Z
+    status: posted
+    amount: -64.8
+    sender: Alexander Yahnek
+    receiver: Springfield Grocers
+    linked-to: 01a1be44-2760-7a82-aad3-cee411f0618e
+  - id: 01a20fce-2d60-7748-9076-919b2abb4954
+    title: Airport parking
+    date: 2026-11-24T23:05:00Z
+    status: posted
+    amount: -12.0
+    sender: Alexander Yahnek
+    receiver: Springfield Regional Airport
+  - id: 01a21d0e-34c0-7ee6-b7f5-c6c675ac2341
+    title: Big Dough Donuts, the last day
+    date: 2026-11-27T12:50:00Z
+    status: posted
+    amount: -28.8
+    sender: Alexander Yahnek
+    receiver: Big Dough Donuts
+  - id: 01a22161-fe80-7e28-bbfa-57de739128b2
+    title: StreamFlix
+    date: 2026-11-28T09:00:00Z
+    status: posted
+    amount: -15.99
+    sender: Alexander Yahnek
+    receiver: StreamFlix
+  - id: 01a22ed8-f460-7670-a2ea-d58b01a3b1d1
+    title: Storage of Oma's suitcase, including labor
+    date: 2026-11-30T23:45:00Z
+    status: posted
+    amount: -75.0
+    sender: Alexander Yahnek
+    receiver: Shady Pines Properties
+    linked-to: 01a22ee6-b000-71f9-8207-bafc44e3ded1
+  - id: 01a2202a-b700-75c8-b306-a2a1ceb358a8
+    title: Hanseflug, X7K2PL
+    date: 2026-11-28T03:20:00Z
+    status: posted
+    amount: -3075.0
+    sender: Alexander Yahnek
+    receiver: Hanseflug
+    linked-to: 01a22025-38c0-7469-a00c-2735c9b6e9c3
+  - id: 01a22977-1600-7de5-bb2b-703c63298a48
+    title: Miniaturbahn Speicherstadt, 3 tickets
+    date: 2026-11-29T22:40:00Z
+    status: posted
+    amount: -73.0
+    sender: Alexander Yahnek
+    receiver: Miniaturbahn Speicherstadt
+    linked-to: 01a2d78e-f500-7013-a6da-fb4cd5bff8ca
