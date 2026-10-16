@@ -76,3 +76,10 @@ jobs:
 
       - name: Load the forged vault
         run: cargo test -p av-vault --verbose -- --ignored the_forged_vault_loads
+
+      # The editor's markdown (docs/markdown.md), in the runner's Chrome.
+      - name: Markdown selftest
+        run: |
+          page=$(find target/debug -name markdown.selftest.html | head -n 1)
+          google-chrome --headless --no-sandbox --virtual-time-budget=5000 --dump-dom "file://$PWD/$page" > selftest.html
+          grep '<title>markdown.js selftest: all passed</title>' selftest.html
