@@ -42,7 +42,7 @@ It is a personal project, not a commercial product or a claim to have solved per
 - **You decide what a model reads.** An entry can be open to any model, masked (a model elsewhere gets placeholders for its values), kept to models on your PC, or sealed from all of them. Bank accounts and their statements are masked unless you change it.
 - **Analysis.** New email and imported documents are sorted by a model of your choice (what it is, a clean title, a document's date, labels, projects); a closer look adds the points to check and the questions to ask, for an email a draft reply, as a conversation.
 - **In your language.** English, German, and Spanish: the system's language or the one picked in Settings, informal by default and formal on request. A new language is a catalog of texts, checked by a script.
-- **Light or dark, by mouse or keyboard.** Avelor follows the system's light or dark theme, on Windows its title bar too; every control is in the keyboard's reach, with a visible focus, and every place and command is found by its name (Ctrl+Shift+P).
+- **Light or dark, by mouse or keyboard.** Avelor follows the system's light or dark theme, on Windows its title bar too; every control is in the keyboard's reach, with a visible focus, and every place, entry and command is found by its name (Ctrl+Shift+P).
 
 ## How It Compares
 
