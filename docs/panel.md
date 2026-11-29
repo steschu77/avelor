@@ -166,8 +166,11 @@ and a right-click on the head (but on a title being renamed) open the
 card's menu (`cardMenu`), built as it opens, so what it offers is what the
 host may do now:
 
-- **Thread ▸**, on a card shown in a thread: Remove from thread
-  (`#structural-edits`).
+- **Thread ▸**: Add to a thread… and New thread with…, each picked in a
+  menu as a link is (`showLinkMenu`, `#links`): a thread the card isn't in,
+  another entity; dim while the host can't write the entity, Add to a
+  thread also while there is no other thread. On a card shown in a thread
+  Remove from thread too (`#structural-edits`).
 - **Which models read it ▸**, what applies beside it: the entity's own
   classification, else the stricter of its kind's ("Masked · its type")
   and the vault's ("Open · the vault's"); the submenu sets its own or none,
@@ -291,10 +294,12 @@ them, and the find strip over the panel's views steps through them
 
 Threads are created by the user and are linear: their members are separate
 entities — letters, emails, tasks, events, … — ordered by date
-(`vault.md#thread`). The user connects them in the panel: dragging a row
-from the Documents lens onto the thread panel adds it, onto a standalone
-card makes a thread of the two; dragging a card by its head from the
-thread to the lens removes it (`panel.md#structural-edits`).
+(`vault.md#thread`). The user connects them in the panel: a card's menu
+adds it to a thread or makes one of it and another entity
+(`#card-actions`), and so does dragging a row from the Documents lens onto
+the thread panel or onto a standalone card; dragging a card by its head
+from the thread to the lens, or its menu, removes it
+(`panel.md#structural-edits`).
 
 `threadMembers(thread_id)` filters `entities` for entries whose `threads`
 include the id and sorts them with `compareMembers`: by `date`, then by
@@ -949,12 +954,15 @@ from there. By then the host's pushes have already updated `entities` and
 kept. Either way, an entity or thread that no longer exists is dropped
 from the selection. The edits:
 
-- **Drop on the thread panel** (`#thread-messages`):
+- **Add to a thread…** (the card's menu, Thread ▸, a thread picked), or
+  **a drop on the thread panel** (`#thread-messages`):
   `joinThreadLocal(doc_id, thread_id)` sends `join_thread` (nothing, if
   the entity already is a member) and selects the entity in the thread, so
   its new card appears, focused, in its date position.
-- **Drop on a standalone entity's card** (`#doc-content`):
-  `createThreadLocal(target_id, dropped_id)` sends `create_thread` with
+- **New thread with…** (the card's menu, Thread ▸, the card the target and
+  the entity picked), or **a drop on a standalone entity's card**
+  (`#doc-content`): `createThreadLocal(target_id, dropped_id)` sends
+  `create_thread` with
   the target's title and both entities as members; the thread's projects
   are theirs. The host
   (`Index::create_thread`) builds the thread with `Document::create`
@@ -1291,8 +1299,8 @@ and save their bodies at once.
 | D20 | A trip event's field | a Type, State or By button; a place, day, time or booking typed in, Enter or blur; a zone picked → `editEntityLocal(id, {event: {…}})` | `edit_entities` → `Index::edit_entities` (a new start also the entity's `date`; a recurring event's times refused) → `entity` | the card, the lenses' rows and icons follow; a synced event is pushed by its next sync |
 | D21 | An event's Work | an Off or Remote button, the × → `editEntityLocal(id, {event: {work}})` | `edit_entities` → `Index::edit_entities` → `entity` | the card follows; `work` stays the vault's, not Google's (`calendar.md`) |
 | E1 | Show a thread | select a member → `threadOf` → `renderThread` | — | members by date, then id; focused and scrolled |
-| E2 | Join | drop a row on `#thread-messages`, or a row or card on a thread's row in Documents → `joinThreadLocal` | `join_thread` → `entity` | card appears in date position |
-| E3 | Create a thread | drop a row on a standalone card → `createThreadLocal` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
+| E2 | Join | Add to a thread… in a card's menu, a thread picked; drop a row on `#thread-messages`, or a row or card on a thread's row in Documents → `joinThreadLocal` | `join_thread` → `entity` | card appears in date position |
+| E3 | Create a thread | New thread with… in a card's menu, an entity picked; drop a row on a standalone card → `createThreadLocal` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
 | E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThreadLocal` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
 | C1 | Create a project | "+ Project" → the New project menu → Project (`addProject`) or a blueprint (`addBlueprintProject`) → `structureCall('create_project', {title, project?})` | `Index::create_project` in `Projects/` → `entity`, `ok {id}` | Project: the new pill in rename mode; a blueprint: the project the filter, its details unfolded, its name in rename mode |

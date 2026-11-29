@@ -562,8 +562,7 @@ highlight and **Enter** runs it, **Right** opens a submenu and **Left**
 goes back; a focused grip moves with **Left** and **Right**. A pill's
 menu opens by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
 table or code, and goes on elsewhere (`editor.md#keys`); Esc leaves edit
-mode, back on its pen. Left to the mouse: joining or making a
-thread by drag, the Dashboard's cards reordered, a scan's pages in any
+mode, back on its pen. Left to the mouse: the Dashboard's cards reordered, a scan's pages in any
 order (a first or last page still moves to the next document by its
 button), the scrubber's range of weeks (Clear and Today remain), and
 the editor's toolbar.

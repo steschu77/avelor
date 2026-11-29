@@ -3,14 +3,15 @@
 // (`cardMenu`) a right-click on the head opens too. The menu is built as it
 // opens, so what it offers is what the host may do now.
 
+import { runAction } from '../../core/actions.js';
 import { accEl } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';
-import { getMeta, vaultSettings } from '../../model/entities.js';
+import { getMeta, knownThreads, threads, vaultSettings } from '../../model/entities.js';
 import { showError, store } from '../../model/state.js';
-import { leaveThreadLocal, setFieldsLocal } from '../../model/structure.js';
+import { createThreadLocal, joinThreadLocal, leaveThreadLocal, setFieldsLocal } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
@@ -22,7 +23,7 @@ import { CLASSIFICATIONS } from '../workspace/models.js';
 // chat beside it, pressed while open, features/assistant/assistant.js),
 // Task (the context column's Task tab, features/new.js), Link (the Linked
 // tab, features/linked.js), Delete (`remove`, at the second click:
-// `armedButton`) and the more button with `menu()`'s items.
+// `armedButton`) and the more button with `menu(button)`'s items.
 // Returns the row, Ask, Delete and the more button (`renderCardChat` and
 // `renderCardActions` keep their titles and Delete's state).
 export function cardActions(doc_id, head, menu, remove) {
@@ -41,14 +42,14 @@ export function cardActions(doc_id, head, menu, remove) {
   const moreBtn = accEl('button', 'icon-btn icon-btn--quiet', '\u22ef');
   moreBtn.type = 'button';
   moreBtn.setAttribute('aria-haspopup', 'menu');
-  moreBtn.addEventListener('click', () => showMenu(moreBtn, menu()));
+  moreBtn.addEventListener('click', () => showMenu(moreBtn, menu(moreBtn)));
   // a key's has no point of its own (0, 0): the menu opens at the button; a title
   // being typed keeps the field's own menu
   head.addEventListener('contextmenu', e => {
     if (e.target.closest('[contenteditable]')) return;
     e.preventDefault();
     const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
-    showMenu(moreBtn, menu(), at ? { at } : {});
+    showMenu(moreBtn, menu(moreBtn), at ? { at } : {});
   });
   row.append(chatBtn, taskBtn, linkBtn, deleteBtn, moreBtn);
   return { row, chatBtn, deleteBtn, moreBtn };
@@ -65,17 +66,40 @@ export function renderCardActions({ moreBtn, deleteBtn }, doc, title) {
   deleteBtn.title = kept ? t('event.read_only_delete') : t('card.delete');
 }
 
-// The more menu of the card `doc_id`: Thread in the thread `thread` shown
-// (null outside one), which models read it, both submenus, and Show file
-// in folder. What the host may not do is dim.
-export function cardMenu(doc_id, { thread = null }) {
+// The more menu of the card `doc_id`, opened at `anchor`: Thread, which
+// models read it, both submenus, and Show file in folder. What the host
+// may not do is dim.
+export function cardMenu(doc_id, { anchor, thread = null }) {
   const doc = getMeta(doc_id);
   if (!doc) return [];
-  const threadItems = thread ? [{ label: t('card.leave_thread'), run: () => leaveThreadLocal(doc_id, thread) }] : [];
   return [
-    ...(threadItems.length ? [{ label: t('card.thread'), items: threadItems }] : []),
+    { label: t('card.thread'), items: threadItems(doc, anchor, thread) },
     modelsItem(doc),
     { label: t('card.show_file'), run: () => showFile(doc_id) },
+  ];
+}
+
+// Thread's entries for the card of `doc`: Add to a thread... (one it isn't
+// in, `joinThreadLocal`) and New thread with... (another entity,
+// `createThreadLocal`), each picked as a link is, in a menu at `anchor`
+// (`linked.pick`: features/linked.js's `showLinkMenu`), and in the thread
+// `thread` shown Remove from thread.
+// While the host can't write the entity, the first two are dim, Add to a
+// thread also while there is no other thread.
+function threadItems(doc, anchor, thread) {
+  const id = doc.doc_id;
+  const mine = knownThreads(doc);
+  const others = doc.writable && [...threads.keys()].some(other => !mine.includes(other));
+  return [
+    {
+      label: t('card.add_to_thread'), dim: !others,
+      run: others ? () => runAction('linked.pick', anchor, { target: id, which: 'threads', skip: mine, onPick: to => joinThreadLocal(id, to) }) : undefined,
+    },
+    {
+      label: t('card.new_thread'), dim: !doc.writable,
+      run: doc.writable ? () => runAction('linked.pick', anchor, { target: id, which: 'entities', onPick: other => createThreadLocal(id, other) }) : undefined,
+    },
+    ...(thread ? [{ label: t('card.leave_thread'), separator: true, run: () => leaveThreadLocal(id, thread) }] : []),
   ];
 }
 

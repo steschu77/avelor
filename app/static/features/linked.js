@@ -6,6 +6,7 @@
 // keeps its focus and its text; the lists are built again as the entities
 // or the filter change. Links are written with `setLinkLocal`.
 
+import { registerAction } from '../core/actions.js';
 import { $, accEl, oncePerFrame } from '../core/dom.js';
 import { titled } from '../core/dom.js';
 import { DATE_FORMAT } from '../core/format.js';
@@ -132,19 +133,21 @@ function renderLinkedResults() {
 // labels: `matchesFilter`; a thread while one of its members is; `scope`
 // makes it another, a project's link's without the project) whose title
 // holds `query` (any case), the likeliest for `target` first
-// (`likelyFirst`), at most LINKED_RESULTS -- but `target` and what it
-// links to (`current`, the target's own link by
-// default; a transaction's card passes its transaction's, features/panel/transaction.js).
-function linkedResults(target, query, current = (entities.get(target) ?? threads.get(target))?.linked_to,
-  scope = state => state) {
+// (`likelyFirst`), at most LINKED_RESULTS -- but `target`, what it links
+// to (`current`, the target's own link by default; a transaction's card
+// passes its transaction's, features/panel/transaction.js) and `skip`'s;
+// `which`: 'entities' or 'threads' only.
+function linkedResults(target, query, {
+  current = (entities.get(target) ?? threads.get(target))?.linked_to, scope = state => state, which = null, skip = [],
+} = {}) {
   const q = query.trim().toLowerCase();
   const state = scope(store.getState());
   const found = [
-    ...[...entities.values()].filter(doc => matchesFilter(doc, state)),
-    ...[...threads.values()].filter(thread => threadMatchesFilter(thread.id, state)),
+    ...(which === 'threads' ? [] : [...entities.values()].filter(doc => matchesFilter(doc, state))),
+    ...(which === 'entities' ? [] : [...threads.values()].filter(thread => threadMatchesFilter(thread.id, state))),
   ]
     .map(doc => doc.id)
-    .filter(id => id !== target && id !== current)
+    .filter(id => id !== target && id !== current && !skip.includes(id))
     .filter(id => !q || (linkTarget(id)?.title ?? '').toLowerCase().includes(q));
   return likelyFirst(target, found).slice(0, LINKED_RESULTS);
 }
@@ -163,17 +166,24 @@ export function linkMenuChip(title, pick) {
 
 // The menu at `anchor` that offers what to link to: `before()`'s items,
 // then the likeliest entities and threads in the vault panel's filter
-// (made another by `scope`), the search finding the others
-// (`linkedResults`, but `target` and `current`). A pick calls `onPick(id)`. Also a project's Link
-// to (features/header.js).
-export function showLinkMenu(anchor, { target = null, current = null, before = () => [], scope = undefined, onPick }) {
+// (made another by `scope`; `which`: entities or threads only), the search
+// finding the others (`linkedResults`, but `target`, `current` and
+// `skip`'s). A pick calls `onPick(id)`. Also a project's Link to
+// (features/header.js), and a card's thread to join or entity to make one
+// with (features/panel/card-menu.js).
+export function showLinkMenu(anchor, {
+  target = null, current = null, before = () => [], scope = undefined, which = null, skip = [], onPick,
+}) {
   const item = id => ({ label: linkTarget(id)?.title || t('untitled'), icon: linkTarget(id)?.icon ?? '', run: () => onPick(id) });
-  const likely = linkedResults(target, '', current, scope);
+  const options = { current, scope, which, skip };
+  const likely = linkedResults(target, '', options);
   const listed = new Set(likely);
-  const found = text => linkedResults(target, text, current, scope).filter(id => !listed.has(id)).map(item);
+  const found = text => linkedResults(target, text, options).filter(id => !listed.has(id)).map(item);
   showMenu(anchor, [...before(), { head: t('linked.suggested') }, ...likely.map(item)],
     { filter: { placeholder: t('linked.search'), extra: found } });
 }
+// for a card's menu, which this file's imports import (`linked.pick`)
+registerAction({ id: 'linked.pick', run: showLinkMenu });
 
 // One row: the icon, the title -- `label` instead, for a transaction --
 // and the date of `id`. A click on the title selects it, or runs `onPick`
