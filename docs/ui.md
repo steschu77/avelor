@@ -36,7 +36,10 @@ item may say on its right what it makes (`.menu__desc`, New project's
 blueprints), open a submenu beside it, marked with a triangle (a
 project's New here), or ask once more before it runs: its first press
 says what it would do ("Delete project?") and keeps the menu open, its
-second runs it, and moving off it or 3 s take it back.
+second runs it, and moving off it or 3 s take it back. ⋯ stands at the
+right end of what its menu is for: a pill (`#vault-panel`), the project's
+header (`panel.md#projects`) and a card's head (`panel.md#card-actions`);
+a right-click on it opens the same menu.
 
 ## The pen <a id="the-pen"></a>
 

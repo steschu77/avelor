@@ -10,7 +10,7 @@
 // (`chat_open`, `chat_send`, `chat_stop`, `chat_select`; the events
 // `conversation` and `ai_delta`); the page shows the path from the first
 // message to `active`, and lets the user edit a message and send it again,
-// which starts a branch. A card's chat button opens the chat beside the
+// which starts a branch. A card's Ask opens the chat beside the
 // card (`toggleCardChat`). A written reply can be saved as a document, or
 // start a task (`assistantSaveReply`; the `task.with` action,
 // features/new.js). A reply that ends the path may offer questions to ask
@@ -767,7 +767,7 @@ store.subscribe(state => state.selected_entity, id => {
   selectContextTab('conversation');
 });
 
-// The cards' chat buttons are pressed while the chat is open beside them.
+// The cards' Ask buttons are pressed while the chat is open beside them.
 store.subscribe(state => state.panel_size, panel_size => {
   for (const btn of document.querySelectorAll('#panel-body [data-cmd="chat"]')) {
     btn.setAttribute('aria-pressed', String(panel_size === 'chat'));

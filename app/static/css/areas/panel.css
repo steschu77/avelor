@@ -161,6 +161,31 @@
   height: var(--fs-small);
 }
 
+/* a card's actions, the last line of its head (features/panel/card-menu.js):
+   Ask, Task and Link with their words, Delete and the more button at the
+   right end */
+.doc-head__acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.doc-head__acts .tool {
+  gap: 4px;
+}
+
+.doc-head__acts .icon {
+  width: var(--h-icon);
+  height: var(--h-icon);
+}
+
+/* a dim Delete still shows its tooltip, which says why */
+.doc-head__acts .tool[aria-disabled="true"] {
+  pointer-events: auto;
+  background: none;
+}
+
 .chip[aria-current="true"] {
   border-color: var(--c-accent-line);
 }

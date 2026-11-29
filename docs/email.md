@@ -237,7 +237,7 @@ feature picks its model (`accounts.md#model-choice`).
   is none. Both are
   the model's replies (`model`, `account`). The questions are the last
   message's `suggestions` (`vault.md#conversation`): chips that ask them
-  (`assistant.md#conversations`). The email's card marks its chat button
+  (`assistant.md#conversations`). The email's card marks its Ask
   while a conversation is linked to it; talking on in the conversation sends the points
   and the reply along (`assistant.md#context`).
 - **Failures** (the provider's error, an unreadable answer, a failed

@@ -113,8 +113,8 @@ export function joinThreadLocal(doc_id, thread_id) {
 }
 
 // ----------------------------------------------------------------------------
-// Removes `doc_id` from `thread_id` (the remove-from-thread button, or the
-// card dragged onto the table). A thread left with fewer than two members
+// Removes `doc_id` from `thread_id` (Remove from thread in its card's
+// menu, or the card dragged onto the table). A thread left with fewer than two members
 // is dissolved by the host. See `selectionWithout` for what is selected
 // afterwards.
 export function leaveThreadLocal(doc_id, thread_id) {

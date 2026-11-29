@@ -1,11 +1,11 @@
-// The editors' toolbars, cloned from index.html's templates for a card's
-// editor and preview (features/panel/panel.js) and the project
-// description (features/header.js); a tool button with a label
-// (`toolButton`).
+// The editors' toolbar, cloned from index.html's template for a card's
+// editor (features/panel/panel.js) and the project description
+// (features/header.js); a tool button with a label (`toolButton`).
 
 import { $, accEl } from '../core/dom.js';
 import { shortcutText } from '../core/actions.js';
 import { EDITOR_KEYS } from '../editor/editor.js';
+import { iconEl } from './icons.js';
 
 // Clones the shared toolbar markup (index.html #editor-toolbar-template),
 // so each editor (a card's, the project description's) gets its own live
@@ -22,19 +22,13 @@ export function createEditorToolbar() {
   return toolbar;
 }
 
-export function createDocPreviewToolbar() {
-  const template = $('preview-toolbar-template');
-  const toolbar = template.content.firstElementChild.cloneNode(true);
-  toolbar.hidden = false;
-  return toolbar;
-}
-
-// A tool button labelled `label`, `title` its tooltip: `run(btn)` on a
-// click.
-export function toolButton(label, title, run) {
+// A tool button labelled `label`, `title` its tooltip (none if empty),
+// `icon` an icon before the label: `run(btn)` on a click.
+export function toolButton(label, title, run, icon = '') {
   const btn = accEl('button', 'tool label', label);
   btn.type = 'button';
-  btn.title = title;
+  if (title) btn.title = title;
+  if (icon) btn.prepend(iconEl(icon));
   btn.addEventListener('click', () => run(btn));
   return btn;
 }

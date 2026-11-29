@@ -3,8 +3,8 @@
 // the details grid (`renderCardDetails`) with the contacts, the calendar
 // and the account as chips that select what they name, a task's fields, a
 // document's type, a trip event's fields (features/panel/trip-fields.js),
-// a work calendar's event's Work, a record's own fields and every entity's
-// classification editable where the host can write them (`edit_entities`),
+// a work calendar's event's Work and a record's own fields editable where
+// the host can write them (`edit_entities`),
 // a recurring payment's too (`set_recurring_payment`), and a task's tag
 // (`taskTag`), which the day view's task rows and the calendar's grid show
 // too.
@@ -12,7 +12,7 @@
 import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, amountText, fileSize, money, parseAmount, parseDate } from '../../core/format.js';
 import { TIME_FORMAT, isoInstant, localDay, relativeDay } from '../../core/format.js';
-import { addedBy, entities, parseContact, vaultSettings } from '../../model/entities.js';
+import { addedBy, entities, parseContact } from '../../model/entities.js';
 import { googleKept, googleLocked, googleType, isOverdue } from '../../model/calendar.js';
 import { addDays, sameDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
@@ -27,7 +27,6 @@ import { fileIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { textListField } from '../../ui/text-list.js';
-import { CLASSIFICATIONS } from '../workspace/models.js';
 import { openOriginal, selectById } from '../selection.js';
 import { contactFields } from './contact-fields.js';
 import { calendarMenu, plainEventFields, statusField } from './event-fields.js';
@@ -60,13 +59,12 @@ export function dueTag(text) {
 // (`originalField`), a contact's (`contactFields`), a list's items
 // (`listFields`), a bank account's (`bankAccountFields`), a
 // statement's (`statementFields`), a recurring payment's
-// (`recurringPaymentFields`), a record's own fields (`recordFields`),
-// and which models may read it (`classificationField`). A task's fields, the
-// date, a document's author and type, a mail's type, a message's
-// sender and recipient, an event's Work, a record's fields and the classification are editable while
-// the host can write the entity (`taskFields`, `contactField`, `docTypeField`,
-// `workField`). Rows without a value are left
-// out; hidden for an entity with none of them.
+// (`recurringPaymentFields`) and a record's own fields (`recordFields`).
+// A task's fields, the date, a document's author and type, a mail's type,
+// a message's sender and recipient, an event's Work and a record's fields
+// are editable while the host can write the entity (`taskFields`,
+// `contactField`, `docTypeField`, `workField`). Rows without a value are
+// left out; hidden for an entity with none of them.
 //
 // Drawn again on every entity change: while one of its fields has the focus,
 // that waits until the block is left, so what is typed stays (as a title
@@ -100,7 +98,6 @@ export function renderCardDetails(row, doc, occurrence = null) {
     if (doc?.statement) statementFields(doc, add);
     if (doc?.['recurring-payment']) recurringPaymentFields(doc, add);
     if (doc?.kind === 'record') recordFields(doc, add);
-    if (doc?.doc_id) add(t('props.classification'), classificationField(doc));
     const by = addedBy(doc);
     if (by) add(t('props.added_by'), known(by) ? contactChip(by) : t('contact.unknown'));
     keepingFocus(row, () => {
@@ -482,35 +479,6 @@ function newRecordField(doc) {
         }
     });
     return add;
-}
-
-// ----------------------------------------------------------------------------
-// Which models may read the entity (vault.md#metadata): its own
-// classification, else the stricter of its kind's (a bank account, a
-// statement: masked) and the vault's; a menu sets its own, or none.
-function classificationField(doc) {
-    const own = doc.classification ?? null;
-    const vault = vaultSettings().classification ?? 'open';
-    const rank = value => (i => (i < 0 ? CLASSIFICATIONS.length : i))(CLASSIFICATIONS.findIndex(([v]) => v === value));
-    const kind = (doc['bank-account'] || doc.statement) && rank('masked') > rank(vault) ? 'masked' : null;
-    const fallback = kind ?? vault;
-    const name = value => CLASSIFICATIONS.find(([v]) => v === value)?.[1] ?? value;
-    const means = value => CLASSIFICATIONS.find(([v]) => v === value)?.[2] ?? t('class.no_model');
-    const shown = own ? name(own)
-        : kind ? t('class.default_type', { name: name(fallback) }) : t('class.default_vault', { name: name(fallback) });
-    if (!doc.writable) return accEl('span', 'label', shown);
-    const btn = accEl('button', 'tool label', shown);
-    btn.type = 'button';
-    btn.title = means(own ?? fallback);
-    btn.dataset.focusKey = 'classification';
-    const set = value => {
-        if (value !== own) setFieldsLocal(doc.doc_id, { classification: value });
-    };
-    btn.addEventListener('click', () => showMenu(btn, [
-        { label: kind ? t('class.type_s', { name: name(fallback) }) : t('class.vault_s', { name: name(fallback) }), checked: !own, run: () => set(null) },
-        ...CLASSIFICATIONS.map(([value, label, what]) => ({ label, desc: what, checked: own === value, run: () => set(value) })),
-    ], { head: t('class.which_models') }));
-    return btn;
 }
 
 // ----------------------------------------------------------------------------

@@ -74,7 +74,7 @@ export function openLinkedTab(doc_id) {
   selectContextTab('linked', true);
 }
 
-// A card's chat button: the Conversation tab beside the card, the panel
+// A card's Ask: the Conversation tab beside the card, the panel
 // half-open (`panel_size: 'chat'`; at full width it stays so), the input
 // focused. Pressed while the chat is open, it goes back to the normal panel.
 export function toggleCardChat(doc_id) {
