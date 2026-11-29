@@ -48,7 +48,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction` and
 (`app/static/features/panel/panel.js`) builds a `.msg` card:
 
 - a header: icon, title, dirty dot, a pen that renames it
-  (`panel.md#titles`), date, path, for an entity in
+  (`panel.md#titles`), for an entity in
   several threads a line of them (`panel.md#thread-switch`), and last its
   actions (`#card-actions`); in a thread, the header is the card's drag
   handle (`panel.md#structural-edits`);
@@ -139,10 +139,10 @@ Its options: `thread` — a member of the thread shown, whose head drags it
 out and whose menu takes it out; `selectable` — a click selects
 its entity (`panel.md#selection`), in a thread, a leg and a day,
 but not for a lone document, with nothing else on screen to select;
-`occurrence` — a day card's occurrence of its event, whose date the head
-and whose times the details show. A card's head (title, date) and details
-follow its entity in place on `entities_rev`, with its links and threads
-lines and its Ask's dot (`refreshCardChips`).
+`occurrence` — a day card's occurrence of its event, whose times the
+details show, and its own title, where Google gave it one, the head. A
+card's head and details follow its entity in place on `entities_rev`, with
+its links and threads lines and its Ask's dot (`refreshCardChips`).
 
 The `#editor-toolbar-template` element in `index.html` holds the
 bold/italic/heading/list/etc. editing toolbar each card clones, via
@@ -173,6 +173,8 @@ host may do now:
   and the vault's ("Open · the vault's"); the submenu sets its own or none,
   through `edit_entities`' `fields` (`vault.md#metadata`); dim while the
   host can't write the entity.
+- **Show file in folder**: the entity's file in the file manager, picked
+  out in its folder (`show_file`, `api.md`).
 
 ## Panel state <a id="panel-state"></a>
 

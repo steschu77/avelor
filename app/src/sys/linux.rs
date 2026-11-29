@@ -20,7 +20,7 @@ use av_utils::error::Result;
 
 pub use dialogs::open_url;
 pub use dialogs::show_error;
-pub use dialogs::{Owner, open_path, pick_file, pick_folder};
+pub use dialogs::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 pub use images::{ImageThread, preview};
 pub use paths::Paths;
 pub use paths::paths;

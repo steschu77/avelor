@@ -421,6 +421,8 @@
   "card.delete": "Delete",
   "card.leave_thread": "Remove from thread",
   "card.link": "Link",
+  "card.show_file": "Show file in folder",
+  "card.show_file_failed": "Could not show the file in its folder.",
   "card.task": "Task",
   "card.thread": "Thread",
   "category.housing": "housing",
