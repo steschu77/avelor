@@ -38,7 +38,7 @@ import { isDirty, startReload, trySave } from './documents.js';
 // conflict, any other is reported. A failure shows in the status bar, in
 // the host's words (core/rpc.js).
 export function structureCall(cmd, args, select = null, step = undefined) {
-  rpcCall(cmd, args, { step }).then(reply => {
+  return rpcCall(cmd, args, { step }).then(reply => {
     const skipped = reply?.skipped ?? [];
     const conflict = reply?.conflict ?? skipped.find(skip => skip.reason === 'changed_outside');
     if (conflict) {
@@ -51,6 +51,7 @@ export function structureCall(cmd, args, select = null, step = undefined) {
       showError(t('structure.save_failed', { title, reason: SKIP_REASONS[reason] ?? reason }));
     }
     if (select) commitExistingSelection(conflict ? store.getState() : select(reply?.id ?? null));
+    return reply;
   }, e => {
     if (select) commitExistingSelection(store.getState());
     throw e;
@@ -171,9 +172,9 @@ export function setLabelsLocal(doc_id, labels) {
 
 // Link `id` to `to`, null to remove its link; the host writes it and pushes
 // the entity back. The selection stays.
-export function setLinkLocal(id, to) {
+export function setLinkLocal(id, to, step = undefined) {
   if (isDraft(id)) return changeDraft({ linked_to: to });
-  structureCall('set_link', { id, to }, () => store.getState());
+  return structureCall('set_link', { id, to }, () => store.getState(), step);
 }
 
 // Title `id` `title`, an empty one removing it (`set_title`); the host
@@ -186,8 +187,8 @@ export function setTitleLocal(id, title, select = () => store.getState()) {
 // Link the transaction `transaction` of the statement `statement` to `to`, null to
 // remove its link; the host writes the statement and pushes it back. The
 // selection stays.
-export function setTransactionLinkLocal(statement, transaction, to) {
-  structureCall('set_transaction_link', { id: statement, transaction, to }, () => store.getState());
+export function setTransactionLinkLocal(statement, transaction, to, step = undefined) {
+  return structureCall('set_transaction_link', { id: statement, transaction, to }, () => store.getState(), step);
 }
 
 // Unpair the transfer whose half is the transaction `transaction` of the statement

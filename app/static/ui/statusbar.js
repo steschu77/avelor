@@ -13,6 +13,8 @@
 //   not while the mouse is over the bar; one about a single entity shows
 //   that entity in the Documents lens on a click (the `documents.show`
 //   action, features/lenses/documents.js's `showInDocuments`).
+// - what the page did that Ctrl+Z takes back, a delete or a link replaced,
+//   with Undo (`informUndoable`), an info notice too.
 // A file changed outside the app is asked about in a dialog instead
 // (features/conflict.js).
 
@@ -21,6 +23,7 @@ import { titled } from '../core/dom.js';
 import { RpcError, rpcCall, rpcOn } from '../core/rpc.js';
 import { runAction } from '../core/actions.js';
 import { t, textOf } from '../core/text.js';
+import { commitExistingSelection } from '../model/entities.js';
 import { showError, store } from '../model/state.js';
 import { setNotice } from '../model/state.js';
 
@@ -43,11 +46,26 @@ function clearNotice(key) {
 }
 
 // What an undo or a redo did, or what a job brought; `entity`: the one a
-// click on it shows in Documents.
-function showInfo(text, entity = null) {
+// click on it shows in Documents; `actions`: buttons after the text,
+// `{ label, run }`, each taking the notice away.
+function showInfo(text, entity = null, actions = []) {
   const key = `info\n${text}`;
-  setNotice({ key, text, level: 'info', entity });
+  setNotice({ key, text, level: 'info', entity, actions });
   startNoticeTimer(key);
+}
+
+// What the page did as the step of `group` (a delete, a link replaced),
+// said with Undo, which takes that step back alone (`undo {group}`: not if
+// another came after it, which the host says), the selection kept as far
+// as it is there, then runs `after` if it took the step back.
+export function informUndoable(text, group, after = null) {
+  showInfo(text, null, [{
+    label: t('undo.undo'),
+    run: () => rpcCall('undo', { group }).then(undone => {
+      commitExistingSelection(store.getState());
+      if (undone) after?.();
+    }),
+  }]);
 }
 
 // (Re)start the time the info notice `key` is shown; while the mouse is
@@ -92,11 +110,20 @@ function renderStatusbar(notices) {
     text = accEl('span', 'statusbar__text', notice.text);
     text.title = notice.text;
   }
+  const actions = (notice.actions ?? []).map(({ label, run }) => {
+    const btn = accEl('button', 'tool label', label);
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      clearNotice(notice.key);
+      run();
+    });
+    return btn;
+  });
   const dismiss = accEl('button', 'tool', '\u00d7');
   dismiss.type = 'button';
   titled(dismiss, t('status.dismiss'));
   dismiss.addEventListener('click', () => clearNotice(notice.key));
-  el.append(text, dismiss);
+  el.append(text, ...actions, dismiss);
   if (notices.length > 1) el.append(accEl('span', 'meta', t('status.more', { n: notices.length - 1 })));
   statusbarEl.append(el);
 }

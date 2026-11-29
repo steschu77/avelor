@@ -61,6 +61,16 @@ impl History {
     }
 
     // ------------------------------------------------------------------------
+    /// The group of the step `op` would take, if it has one.
+    fn next_group(&self, op: Op) -> Option<&str> {
+        let next = match op {
+            Op::Undo => self.done.last(),
+            Op::Redo => self.undone.last(),
+        };
+        next.and_then(|step| step.group.as_deref())
+    }
+
+    // ------------------------------------------------------------------------
     /// Keep `step`, which `op` took, for the other way.
     fn taken(&mut self, op: Op, step: Step) {
         match op {
@@ -106,18 +116,25 @@ impl App {
 /// `undo` and `redo` (`Op::Undo`, `Op::Redo`): the last step taken back, or
 /// the last one undone done again, said in the status bar (`notice`). A
 /// step whose files changed since is said and dropped, as is one that
-/// failed. Answers `null`.
-pub fn replay(app: &mut App, req: Req, op: Op) {
+/// failed. With `group`, the step of that group alone (a notice's Undo):
+/// none if another came after it, which is said too. Answers whether it
+/// took a step back or did it again.
+pub fn replay(app: &mut App, req: Req, op: Op, group: Option<String>) {
+    if group.is_some() && app.vault.history.next_group(op) != group.as_deref() {
+        app.inform(Text::new("undo.not_last"), None);
+        return req.ok(false);
+    }
     let Some(mut step) = app.vault.history.take(op) else {
         let nothing = match op {
             Op::Undo => Text::new("undo.nothing"),
             Op::Redo => Text::new("undo.nothing_redo"),
         };
         app.inform(nothing, None);
-        return req.ok(());
+        return req.ok(false);
     };
     let result = app.edit(|index, changes| index.replay(&mut step.files, op, changes));
     let name = step.name.clone();
+    let replayed = matches!(result, Ok(SaveOutcome::Saved | SaveOutcome::Unchanged));
     match result {
         Ok(SaveOutcome::Saved | SaveOutcome::Unchanged) => {
             app.vault.history.taken(op, step);
@@ -142,7 +159,7 @@ pub fn replay(app: &mut App, req: Req, op: Op) {
             });
         }
     }
-    req.ok(());
+    req.ok(replayed);
 }
 
 #[cfg(test)]
@@ -169,7 +186,7 @@ mod tests {
             notice(&sent),
             ("info".into(), "Undone: Renamed Note 0".into())
         );
-        assert_eq!(sent.last().unwrap(), &json!({ "re": 1, "ok": null }));
+        assert_eq!(sent.last().unwrap(), &json!({ "re": 1, "ok": true }));
         let sent = h.call("redo", json!({}));
         assert_eq!(
             notice(&sent),
@@ -177,6 +194,35 @@ mod tests {
         );
         let sent = h.call("redo", json!({}));
         assert_eq!(notice(&sent), ("info".into(), "Nothing to redo".into()));
+    }
+
+    #[test]
+    fn a_notices_undo_takes_back_its_step_alone() {
+        let (mut h, ids) = notes("undo-group", 1);
+        let args = json!({ "id": ids[0], "title": "Renamed" });
+        let request = json!({ "id": 2, "cmd": "set_title", "args": args, "step": "rename:1" });
+        h.send(&request.to_string());
+        let sent = h.call("undo", json!({ "group": "rename:1" }));
+        assert_eq!(notice(&sent).1, "Undone: Renamed Note 0");
+        assert_eq!(sent.last().unwrap(), &json!({ "re": 1, "ok": true }));
+    }
+
+    #[test]
+    fn a_notices_undo_takes_nothing_back_after_another_step() {
+        let (mut h, ids) = notes("undo-group-later", 2);
+        let args = json!({ "id": ids[0], "title": "A" });
+        let request = json!({ "id": 2, "cmd": "set_title", "args": args, "step": "rename:1" });
+        h.send(&request.to_string());
+        h.call("set_title", json!({ "id": ids[1], "title": "B" }));
+        let before = h.files();
+        let sent = h.call("undo", json!({ "group": "rename:1" }));
+        let said = (
+            "info".into(),
+            "Not undone: other changes came after it".into(),
+        );
+        assert_eq!(notice(&sent), said);
+        assert_eq!(sent.last().unwrap(), &json!({ "re": 1, "ok": false }));
+        assert_eq!(h.files(), before);
     }
 
     #[test]

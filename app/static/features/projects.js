@@ -2,10 +2,12 @@
 // header (features/sidebar.js, features/header.js): New here, Star,
 // Archive and Delete, last; the header adds its own between them.
 
+import { newGroup } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
 import { projects } from '../model/entities.js';
 import { structureCall } from '../model/structure.js';
+import { informUndoable } from '../ui/statusbar.js';
 import { newTypeItems } from './new.js';
 
 // The menu of the project `id`: `more`, the header's entries before
@@ -47,9 +49,12 @@ function toggleArchive(id) {
 }
 
 // Delete: the host takes the project out of its members and moves its file
-// to `.trash`, and `onEntityDeleted` clears the filter. `before` runs
-// first, so if the delete fails no edit is lost.
+// to `.trash`, and `onEntityDeleted` clears the filter; said with Undo.
+// `before` runs first, so if the delete fails no edit is lost.
 function deleteProject(id, before = null) {
   before?.();
-  structureCall('delete_entity', { id }, () => store.getState());
+  const title = projects.get(id)?.name || t('untitled');
+  const group = newGroup('delete');
+  structureCall('delete_entity', { id }, () => store.getState(), group).then(() =>
+    informUndoable(t('undo.delete_entity', { title }), group));
 }

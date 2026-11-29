@@ -168,8 +168,8 @@ Host module: `undo.rs`. Each edit of the commands above is a step
 
 | Command | Args | Does | Answer |
 |---|---|---|---|
-| `undo` | — | Take the last step back: pushes what it wrote (`entity`), and says what it did (`notice`, level info), or that its files changed since (level error; the step is dropped). | `null` |
-| `redo` | — | Do the last step undone again, in the same way. | `null` |
+| `undo` | `{ group? }` | Take the last step back: pushes what it wrote (`entity`), and says what it did (`notice`, level info), or that its files changed since (level error; the step is dropped). With `group`, only a last step of that group (`step`, a notice's Undo, `saving.md#undo`); another one said instead ("Not undone: other changes came after it"). | `true` if a step was taken back, else `false` |
+| `redo` | — | Do the last step undone again, in the same way. | `true` if a step was done again, else `false` |
 
 ### Jobs and closing
 
