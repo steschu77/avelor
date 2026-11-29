@@ -891,7 +891,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   renderCardThreads(doc_id, threadsEl);
   head.appendChild(threadsEl);
   const { row: actsEl, chatBtn, deleteBtn, moreBtn } = cardActions(doc_id, head,
-    () => cardMenu(doc_id, { thread: thread ? renderedThreadId : null }),
+    anchor => cardMenu(doc_id, { anchor, thread: thread ? renderedThreadId : null }),
     () => deleteEntityLocal(doc_id, thread ? renderedThreadId : null));
   head.appendChild(actsEl);
   card.appendChild(head);
