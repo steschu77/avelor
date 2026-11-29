@@ -148,6 +148,39 @@ export function threadProjects(threadId) {
 }
 
 // ----------------------------------------------------------------------------
+// The entities and threads `ids` with the likeliest for `target` (an
+// entity's, a thread's or a project's id, or none) to link to first: what
+// shares a thread with it, then what shares a project with it, then the
+// rest, each the nearest in time to the target's date first (to `now`
+// without one), the undated last; events after all the others, the
+// calendars bring them in numbers. Else as they come. The link search's
+// (features/linked.js).
+export function likelyFirst(target, ids, now = new Date()) {
+  const threadsOf = id => (threads.has(id) ? [id] : knownThreads(entities.get(id)));
+  const projectsAt = id => (projects.has(id) ? [id]
+    : threads.has(id) ? threadProjects(id) : projectsOf(entities.get(id) ?? {}));
+  const dateOf = id => {
+    const date = entities.get(id)?.date ?? parseDate(threads.get(id)?.date);
+    return date && !isNaN(date) ? date.getTime() : null;
+  };
+  const near = new Set(target ? threadsOf(target) : []);
+  const mine = new Set(target ? projectsAt(target) : []);
+  const at = (target ? dateOf(target) : null) ?? now.getTime();
+  const key = id => {
+    const date = dateOf(id);
+    const tier = threadsOf(id).some(thread => near.has(thread)) ? 0
+      : projectsAt(id).some(project => mine.has(project)) ? 1 : 2;
+    return [entities.get(id)?.event ? 1 : 0, tier, date === null ? Infinity : Math.abs(date - at)];
+  };
+  const keys = new Map(ids.map(id => [id, key(id)]));
+  const order = (a, b) => {
+    const [x, y] = [keys.get(a), keys.get(b)];
+    return x[0] - y[0] || x[1] - y[1] || (x[2] === y[2] ? 0 : x[2] < y[2] ? -1 : 1);
+  };
+  return [...ids].sort(order);
+}
+
+// ----------------------------------------------------------------------------
 // The projects something new for `target` (an entity or thread id, or
 // none) starts in: its own (a thread's, its members'), else the one
 // selected in the sidebar (`projectScope`), which is then its `scope`. A

@@ -12,7 +12,7 @@ import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
 import {
-  entities, matchesFilter, threadMatchesFilter, threads,
+  entities, likelyFirst, matchesFilter, threadMatchesFilter, threads,
 } from '../model/entities.js';
 import { setLinkLocal } from '../model/structure.js';
 import { iconEl } from '../ui/icons.js';
@@ -75,8 +75,7 @@ function buildLinkedTab(target) {
     accEl('div', 'section-head linked__head', t('linked.from')), els.from,
   ];
   if (linkedWritable(target)) {
-    const head = accEl('div', 'section-head linked__head', t('linked.link_to'));
-    head.append(accEl('span', 'section-head__note', t('linked.replaces')));
+    els.head = accEl('div', 'section-head linked__head');
     els.search = accEl('input', 'input linked__search');
     els.search.type = 'search';
     els.search.placeholder = t('linked.search');
@@ -91,16 +90,18 @@ function buildLinkedTab(target) {
       if (first) setLinkLocal(target, first);
     });
     els.results = accEl('div');
-    parts.push(head, els.search, els.results);
+    parts.push(els.head, els.search, els.results);
   }
   linkedTabEl.replaceChildren(...parts);
 }
 
-// The lists of the target shown: its links, both ways, and the results.
+// The lists of the target shown: its links, both ways, and the results,
+// under "Change the link" while it has one, else "Link to...".
 function renderLinkedLists() {
   const target = linkedShown?.target;
   if (!target) return;
   const { to, from, items } = linksOf(target);
+  if (linkedShown.els.head) linkedShown.els.head.textContent = to ? t('linked.change') : t('linked.link_to');
   const unlink = id => (linkedWritable(id) ? () => setLinkLocal(id, null) : null);
   const none = () => accEl('div', 'meta linked__none', t('linked.none'));
 
@@ -130,23 +131,22 @@ function renderLinkedResults() {
 // The entities and threads in the vault panel's filter (project, source,
 // labels: `matchesFilter`; a thread while one of its members is; `scope`
 // makes it another, a project's link's without the project) whose title
-// holds `query` (any case), newest first, at most LINKED_RESULTS -- but
-// `target` and what it links to (`current`, the target's own link by
+// holds `query` (any case), the likeliest for `target` first
+// (`likelyFirst`), at most LINKED_RESULTS -- but `target` and what it
+// links to (`current`, the target's own link by
 // default; a transaction's card passes its transaction's, features/panel/transaction.js).
 function linkedResults(target, query, current = (entities.get(target) ?? threads.get(target))?.linked_to,
   scope = state => state) {
   const q = query.trim().toLowerCase();
-  const time = id => linkTarget(id)?.date?.getTime() ?? 0;
   const state = scope(store.getState());
-  return [
+  const found = [
     ...[...entities.values()].filter(doc => matchesFilter(doc, state)),
     ...[...threads.values()].filter(thread => threadMatchesFilter(thread.id, state)),
   ]
     .map(doc => doc.id)
     .filter(id => id !== target && id !== current)
-    .filter(id => !q || (linkTarget(id)?.title ?? '').toLowerCase().includes(q))
-    .sort((a, b) => time(b) - time(a))
-    .slice(0, LINKED_RESULTS);
+    .filter(id => !q || (linkTarget(id)?.title ?? '').toLowerCase().includes(q));
+  return likelyFirst(target, found).slice(0, LINKED_RESULTS);
 }
 
 // A "+" chip titled `title` whose menu offers what to link to
@@ -162,16 +162,16 @@ export function linkMenuChip(title, pick) {
 }
 
 // The menu at `anchor` that offers what to link to: `before()`'s items,
-// then the newest entities and threads in the vault panel's filter (made
-// another by `scope`), the search finding older ones (`linkedResults`, but
-// `target` and `current`). A pick calls `onPick(id)`. Also a project's Link
+// then the likeliest entities and threads in the vault panel's filter
+// (made another by `scope`), the search finding the others
+// (`linkedResults`, but `target` and `current`). A pick calls `onPick(id)`. Also a project's Link
 // to (features/header.js).
 export function showLinkMenu(anchor, { target = null, current = null, before = () => [], scope = undefined, onPick }) {
   const item = id => ({ label: linkTarget(id)?.title || t('untitled'), icon: linkTarget(id)?.icon ?? '', run: () => onPick(id) });
-  const newest = linkedResults(target, '', current, scope);
-  const listed = new Set(newest);
+  const likely = linkedResults(target, '', current, scope);
+  const listed = new Set(likely);
   const found = text => linkedResults(target, text, current, scope).filter(id => !listed.has(id)).map(item);
-  showMenu(anchor, [...before(), { head: t('linked.newest') }, ...newest.map(item)],
+  showMenu(anchor, [...before(), { head: t('linked.suggested') }, ...likely.map(item)],
     { filter: { placeholder: t('linked.search'), extra: found } });
 }
 

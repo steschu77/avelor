@@ -444,15 +444,22 @@ other side is derived.
   click selects the other entity, × removes the link (on an entity the app
   can't write, there is none). The chips are refreshed on `entities_rev`
   without rebuilding the card.
-- The card's Link button (`openLinkedTab`, `features/context.js`) selects
+- The card's Link (`openLinkedTab`, `features/context.js`) selects
   the card, expands the panel and opens the Linked tab with its search
   focused:
-  "Links to", "Linked from" (conversations and transactions included), and a
+  "Links to", "Linked from" (conversations and transactions included), and,
+  under "Change the link" while the card has one, else "Link to…", a
   search over the titles of the entities and threads in the vault panel's
   filter (words, project, source, labels; `matchesFilter`), so narrowing the
   filter narrows what is offered. Picking a result (a click or Enter)
   links the card to it, replacing an older link. With only a thread shown,
   the tab is about the thread.
+- What the search and every menu that picks a link offer comes the
+  likeliest first (`likelyFirst`, `model/entities.js`): what shares a
+  thread with the card, then what shares a project with it, then the rest,
+  each the nearest in time to the card's date first (to today without
+  one), the undated last; events after all the others, since the calendars
+  bring them in numbers. A menu's list is headed Suggested.
 - A transaction that links here shows as an incoming chip, under its title, and
   as a row of "Linked from"; a click selects the transaction
   (`selectTransaction`), its card in the panel (`#transaction-card`).
@@ -501,10 +508,10 @@ renamed or deleted.
 - The projects it is in through its link, else its recurring payment
   (`linkProjects`), without ×, and "through" what it links to.
 - The link: a chip with × while the statement can be written, then "+",
-  a menu with a filter of the active projects and the newest entities and
-  threads in the vault panel's filter (`linkedResults`,
-  `features/linked.js`), the search finding older ones, but the statement
-  and the current link. A pick or × sends `set_transaction_link`
+  a menu with a filter of the active projects and the likeliest entities
+  and threads in the vault panel's filter (`linkedResults`,
+  `features/linked.js`, `#links`), the search finding the others, but the
+  statement and the current link. A pick or × sends `set_transaction_link`
   (`setTransactionLinkLocal`, `model/structure.js`), and the statement's
   `entity` brings it back.
 
@@ -551,7 +558,7 @@ expanded vault area (`features/recurring-payment-new.js`),
 filled from the transaction: the title and party (the transaction's other side),
 the account, the schedule (monthly on the transaction's day), From, Until,
 the amount, Varies by, the category, Linked to (a chip with × and "+",
-the newest entities in the vault panel's filter and the search, as a
+the likeliest entities in the vault panel's filter and the search, as a
 transaction's link), the projects and labels, and the transactions it starts
 with: the account's transactions of the party that aren't in a recurring payment and go
 the same way, ticked, then those of a similar name (`similarNames`) with
