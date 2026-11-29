@@ -427,6 +427,8 @@
   "card.delete": "Eliminar",
   "card.leave_thread": "Quitar del hilo",
   "card.link": "Enlazar",
+  "card.show_file": "Mostrar el archivo en su carpeta",
+  "card.show_file_failed": "No se pudo mostrar el archivo en su carpeta.",
   "card.task": "Tarea",
   "card.thread": "Hilo",
   "category.housing": "vivienda",

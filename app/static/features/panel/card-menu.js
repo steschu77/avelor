@@ -5,10 +5,11 @@
 
 import { accEl } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
+import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';
 import { getMeta, vaultSettings } from '../../model/entities.js';
-import { store } from '../../model/state.js';
+import { showError, store } from '../../model/state.js';
 import { leaveThreadLocal, setFieldsLocal } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
@@ -65,8 +66,8 @@ export function renderCardActions({ moreBtn, deleteBtn }, doc, title) {
 }
 
 // The more menu of the card `doc_id`: Thread in the thread `thread` shown
-// (null outside one), and which models read it, both submenus. What the
-// host may not do is dim.
+// (null outside one), which models read it, both submenus, and Show file
+// in folder. What the host may not do is dim.
 export function cardMenu(doc_id, { thread = null }) {
   const doc = getMeta(doc_id);
   if (!doc) return [];
@@ -74,7 +75,16 @@ export function cardMenu(doc_id, { thread = null }) {
   return [
     ...(threadItems.length ? [{ label: t('card.thread'), items: threadItems }] : []),
     modelsItem(doc),
+    { label: t('card.show_file'), run: () => showFile(doc_id) },
   ];
+}
+
+// The entity `id`'s file in the file manager, picked out in its folder
+// (`show_file`).
+function showFile(id) {
+  rpcCall('show_file', { id }).catch(e => {
+    if (e.code !== 'cancelled') showError(e.message);
+  });
 }
 
 // Which models may read the entity `doc` (vault.md#metadata): its own

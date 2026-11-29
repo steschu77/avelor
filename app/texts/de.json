@@ -421,6 +421,8 @@
   "card.delete": "Löschen",
   "card.leave_thread": "Aus dem Verlauf entfernen",
   "card.link": "Verknüpfen",
+  "card.show_file": "Datei im Ordner zeigen",
+  "card.show_file_failed": "Die Datei konnte nicht in ihrem Ordner angezeigt werden.",
   "card.task": "Aufgabe",
   "card.thread": "Verlauf",
   "category.housing": "Wohnen",

@@ -21,7 +21,7 @@ import { $, accEl, oncePerFrame } from '../../core/dom.js';
 import { placeChildren } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
-import { DATE_FORMAT, compareText } from '../../core/format.js';
+import { compareText } from '../../core/format.js';
 import { parseDate } from '../../core/format.js';
 import { DAY_LONG_MONTH_YEAR, WEEKDAY_LONG, dayStart, relativeDay } from '../../core/format.js';
 import { fileSize } from '../../core/format.js';
@@ -467,21 +467,18 @@ function renderCardChat(controller) {
   else controller.chatBtn.removeAttribute('title');
 }
 
-// A card's icon, title and date as its entity has them now (a document's
-// icon is its type's); a day card's date is its occurrence's, and so is
-// its title if Google gave it another. A
-// title being renamed keeps what is typed. The pen is hidden for an entity
-// the host can't write, and for an occurrence's own title, which isn't
-// the recurring event's to rename.
+// A card's icon and title as its entity has them now (a document's icon
+// is its type's); a day card's title is its occurrence's if Google gave it
+// another. A title being renamed keeps what is typed. The pen is hidden
+// for an entity the host can't write, and for an occurrence's own title,
+// which isn't the recurring event's to rename.
 function renderCardHead(controller) {
   const doc = entities.get(controller.doc_id);
   if (!doc) return;
-  const date = (controller.occurrence ?? doc).date;
   const ownTitle = controller.occurrence?.exception?.title;
   if (!controller.titleEl.hasAttribute('contenteditable')) {
     controller.titleEl.textContent = ownTitle ?? doc.title ?? '';
   }
-  controller.dateEl.textContent = date ? DATE_FORMAT.format(date) : '';
   controller.iconEl.firstChild.setAttribute('href', docIcon(doc));
   renderCardActions(controller, doc, ownTitle ?? doc.title);
   controller.renameBtn.hidden = !doc.writable || ownTitle !== undefined || googleLocked(doc);
@@ -888,18 +885,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   headTitle.appendChild(dirtyDot);
   headTitle.appendChild(renameBtn);
 
-  const headSub = accEl('div', 'doc-head__sub');
-
-  const dateEl = accEl('span', 'label');
-
-  const pathEl = accEl('span', 'meta truncate-start', msg.path ?? '');
-  pathEl.title = msg.path ?? '';
-
-  headSub.appendChild(dateEl);
-  headSub.appendChild(pathEl);
-
   head.appendChild(headTitle);
-  head.appendChild(headSub);
 
   const threadsEl = accEl('div', 'doc-head__threads');
   renderCardThreads(doc_id, threadsEl);
@@ -978,7 +964,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
 
   const controller = {
     doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, titleEl,
-    dateEl, detailsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
+    detailsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
     blocks: [...headBlocks, ...detailBlocks, ...partBlocks],
   };
   msgControllers.set(doc_id, controller);

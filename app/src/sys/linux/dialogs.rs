@@ -110,6 +110,16 @@ pub fn open_path(path: &Path) -> Result<()> {
 }
 
 // ----------------------------------------------------------------------------
+/// Show the file `path` in the file manager, picked out in its folder where
+/// the file manager can.
+pub fn show_in_folder(path: &Path) -> Result<()> {
+    let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(path)));
+    launched(wait(|done| {
+        launcher.open_containing_folder(None::<&gtk::Window>, None::<&gio::Cancellable>, done)
+    }))
+}
+
+// ----------------------------------------------------------------------------
 /// What a launcher called back with, as the app's result.
 fn launched(launched: Option<std::result::Result<(), glib::Error>>) -> Result<()> {
     match launched {

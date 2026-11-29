@@ -84,6 +84,8 @@ enum Command {
     OpenUrl(Url),
     /// Open a document's original in its default app.
     OpenFile(Target),
+    /// Show an entity's file in the file manager, picked out in its folder.
+    ShowFile(Target),
     /// Stop the job `id` (`jobs::cancel_job`).
     CancelJob(Target),
     /// An error the page didn't expect, to the log.
@@ -411,6 +413,7 @@ impl Command {
             "search" => Command::Search(from_value(args)?),
             "open_url" => Command::OpenUrl(from_value(args)?),
             "open_file" => Command::OpenFile(from_value(args)?),
+            "show_file" => Command::ShowFile(from_value(args)?),
             "cancel_job" => Command::CancelJob(from_value(args)?),
             "page_error" => Command::PageError(from_value(args)?),
             "close_ready" => Command::CloseReady(from_value(args)?),
@@ -527,6 +530,7 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::Search(a) => search::search(app, req, a.text),
         Command::OpenUrl(a) => api::open_url(app, req, a.url),
         Command::OpenFile(a) => api::open_file(app, req, a.id),
+        Command::ShowFile(a) => api::show_file(app, req, a.id),
         Command::CancelJob(a) => jobs::cancel_job(app, req, a.id),
         Command::PageError(a) => api::page_error(req, &a.message, &a.at),
         Command::CloseReady(a) => close::close_ready(app, req, a),

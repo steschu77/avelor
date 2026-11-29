@@ -13,9 +13,10 @@
 //! - `pick_folder(owner: &Owner, title) -> Option<PathBuf>`: a folder the
 //!   user picks; `pick_file(owner, title, kind, pattern)`: a file of those
 //!   `pattern` matches (`*.json`); `open_path(path) -> Result<()>`: a file
-//!   or folder opened in its default app; `open_url(url) -> Result<()>`: a
-//!   link opened in its default app. All four wait in the platform's modal
-//!   loop.
+//!   or folder opened in its default app; `show_in_folder(path) ->
+//!   Result<()>`: a file shown in the file manager, picked out in its
+//!   folder; `open_url(url) -> Result<()>`: a link opened in its default
+//!   app. All five wait in the platform's modal loop.
 //! - `expand_env(text) -> PathBuf`, `collapse_env(path) -> String`: a
 //!   watch's folder as used and as stored: `%NAME%` and `%USERPROFILE%\…`
 //!   on Windows, a leading `~` and `$NAME` and `~/…` on Linux.
@@ -45,7 +46,7 @@ pub use win32::{BRIDGE_JS, UiSignal};
 #[cfg(target_os = "windows")]
 pub use win32::{ImageThread, preview};
 #[cfg(target_os = "windows")]
-pub use win32::{Owner, open_path, pick_file, pick_folder};
+pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
 pub use win32::{Paths, languages, paths, show_error};
 #[cfg(target_os = "windows")]
@@ -62,7 +63,7 @@ pub use linux::{BRIDGE_JS, UiSignal};
 #[cfg(target_os = "linux")]
 pub use linux::{ImageThread, preview};
 #[cfg(target_os = "linux")]
-pub use linux::{Owner, open_path, pick_file, pick_folder};
+pub use linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]
 pub use linux::{Paths, languages, paths, show_error};
 #[cfg(target_os = "linux")]

@@ -5,7 +5,8 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, IShellItem, SIGDN_FILESYSPATH, ShellExecuteW,
+    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, ILCreateFromPathW, ILFree, IShellItem,
+    SHOpenFolderAndSelectItems, SIGDN_FILESYSPATH, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
@@ -92,6 +93,18 @@ pub fn open_url(url: &str) -> Result<()> {
 /// Open `path` in its default app: a folder in Explorer.
 pub fn open_path(path: &Path) -> Result<()> {
     shell_open(&HSTRING::from(path))
+}
+
+// ----------------------------------------------------------------------------
+/// Show the file `path` in Explorer, picked out in its folder.
+pub fn show_in_folder(path: &Path) -> Result<()> {
+    let item = unsafe { ILCreateFromPathW(&HSTRING::from(path)) };
+    if item.is_null() {
+        return Err(Error::NotFound);
+    }
+    let shown = unsafe { SHOpenFolderAndSelectItems(item, None, 0) };
+    unsafe { ILFree(Some(item)) };
+    Ok(shown?)
 }
 
 // ----------------------------------------------------------------------------

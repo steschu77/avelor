@@ -219,6 +219,34 @@ pub fn open_refused(app: &mut App, url: String) {
 }
 
 // ----------------------------------------------------------------------------
+/// `show_file {id}`: show the entity `id`'s file in the file manager, picked
+/// out in its folder, once the handler has returned, as `open_url`. Answers
+/// `null`; `not_found` without the entity, or with its file gone.
+pub fn show_file(app: &mut App, req: Req, id: Id) {
+    let index = app.vault.index();
+    let Some(path) = index
+        .entry(&id)
+        .map(|entry| entry.path.clone())
+        .filter(|p| p.is_file())
+    else {
+        return req.err(Error::NotFound);
+    };
+    app.on_ui(
+        {
+            let path = path.clone();
+            move |_| sys::show_in_folder(&path)
+        },
+        move |_, shown| match shown {
+            Ok(()) => req.ok(()),
+            Err(e) => {
+                log::warn!("Could not show {} in its folder: {e}", path.display());
+                req.fail(e, Text::new("card.show_file_failed"));
+            }
+        },
+    );
+}
+
+// ----------------------------------------------------------------------------
 /// `open_file {id}`: open the document `id`'s original (`vault.md#document`)
 /// in its default app once the handler has returned, as `open_url`. Only a
 /// PDF or an image ([`may_open`]): an attachment could be a program.
