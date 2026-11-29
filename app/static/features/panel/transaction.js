@@ -199,9 +199,10 @@ function renderPair(statement, transaction, pair) {
 }
 
 // The "+" after the link: a menu with a filter of what the transaction can be
-// linked to -- the active projects, then the newest entities and threads
-// in the vault panel's filter (`linkedResults`), the search finding older
-// ones -- but its statement and what it links to. A pick replaces the link.
+// linked to -- the active projects, then the likeliest entities and
+// threads in the vault panel's filter (`linkedResults`), the search finding
+// the others -- but its statement and what it links to. A pick replaces the
+// link.
 function addLinkChip(statement, transaction) {
   const current = transaction['linked-to'] ?? null;
   const link = to => setTransactionLinkLocal(statement.doc_id, transaction.id, to);

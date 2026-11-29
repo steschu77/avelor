@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { entity, vault } from './vault.js';
 import {
-  NO_PROJECT, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, knownThreads, matchesFilter, me, parseContact,
+  NO_PROJECT, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, knownThreads, likelyFirst, matchesFilter, me, parseContact,
   projectNames, projectScope, projects, projectsFor, projectsInOrder, projectsOf, sourceKeyOf, threadMatchesFilter, threadMembers,
   threadOf, threadProjects, threads, watches,
 } from '../../static/model/entities.js';
@@ -190,4 +190,21 @@ test("the tests' entities are as the page keeps them", () => {
     equal(entity(meta), entityOf(meta));
   }
   equal(projects.size, 0);
+});
+
+test('the likely links first: a shared thread, then a shared project, the nearest in time, events last', () => {
+  vault(project('p'), doc('target', { projects: ['p'], threads: ['t'], date: '2027-01-10' }),
+    doc('far', { projects: ['p'], date: '2026-01-10' }), doc('near', { projects: ['p'], date: '2027-01-11' }),
+    doc('mate', { threads: ['t'], date: '2025-01-01' }), doc('other', { date: '2027-01-10' }), doc('undated'),
+    { id: 'event', kind: 'event', title: 'event', event: {}, projects: ['p'], threads: ['t'], date: '2027-01-10' });
+  threads.clear();
+  threads.set('t', { id: 't', title: 't', date: '2027-01-09T10:00:00Z' });
+  equal(likelyFirst('target', ['other', 'undated', 'event', 'far', 'near', 'mate', 't']),
+    ['t', 'mate', 'near', 'far', 'other', 'undated', 'event']);
+  threads.clear();
+});
+
+test('without a target the nearest to now first', () => {
+  vault(doc('old', { date: '2026-01-10' }), doc('soon', { date: '2027-01-20' }), doc('undated'));
+  equal(likelyFirst(null, ['undated', 'old', 'soon'], new Date('2027-01-12')), ['soon', 'old', 'undated']);
 });
