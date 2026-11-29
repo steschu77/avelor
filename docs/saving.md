@@ -327,6 +327,10 @@ leaving edit mode: its saves name the editing session
 (`beginEditSession`, `model/documents.js`), and its body undone comes
 back into the editor (`content`). Ctrl+Z outside the editor leaves edit
 mode first, saving, so the session is the last step.
+A delete and a link replaced are a group of their own too, which the
+status bar's Undo names (`ui.md#status-bar`): `undo` with a `group` takes
+back the last step only if it is that group's, else nothing, and says
+that other changes came after it.
 One step too are New recurring payment's Create, the payment and the
 transactions ticked for it (`newGroup`, `core/rpc.js`); an event picked to
 fill a trip's gap, joining the trip with the gap's kind and places

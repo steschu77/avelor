@@ -122,8 +122,9 @@ enum Command {
     RestoreEntity(TrashPath),
     DeleteTrashed(TrashPath),
     EmptyTrash,
-    // The steps undone and redone (`undo`).
-    Undo,
+    // The steps undone and redone (`undo`): `Undo` the step of a group
+    // alone, if it names one (a notice's Undo).
+    Undo(Option<String>),
     Redo,
     // Google accounts (`google`), and what both kinds of account do alike
     // (`accounts`).
@@ -211,6 +212,13 @@ struct PageError {
 #[derive(Deserialize)]
 struct Target {
     id: Id,
+}
+
+/// `{group?}`: `undo`'s, the group of the step to take back alone.
+#[derive(Deserialize)]
+struct Group {
+    #[serde(default)]
+    group: Option<String>,
 }
 
 /// `{id, markdown, overwrite?}`: `overwrite` writes over a file changed
@@ -444,7 +452,7 @@ impl Command {
             "restore_entity" => Command::RestoreEntity(from_value(args)?),
             "delete_trashed" => Command::DeleteTrashed(from_value(args)?),
             "empty_trash" => Command::EmptyTrash,
-            "undo" => Command::Undo,
+            "undo" => Command::Undo(from_value::<Option<Group>>(args)?.and_then(|a| a.group)),
             "redo" => Command::Redo,
             "connect_google" => Command::ConnectGoogle(from_value(args)?),
             "cancel_connect" => Command::CancelConnect,
@@ -600,8 +608,8 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::RestoreEntity(a) => trash::restore_entity(app, req, a.path),
         Command::DeleteTrashed(a) => trash::delete_trashed(app, req, a.path),
         Command::EmptyTrash => trash::empty_trash(app, req),
-        Command::Undo => undo::replay(app, req, Op::Undo),
-        Command::Redo => undo::replay(app, req, Op::Redo),
+        Command::Undo(group) => undo::replay(app, req, Op::Undo, group),
+        Command::Redo => undo::replay(app, req, Op::Redo, None),
         Command::ConnectGoogle(a) => google::connect_google(app, req, a.account, a.levels),
         Command::CancelConnect => google::cancel_connect(app, req),
         Command::SetGoogleClient(a) => google::oauth::set_google_client(app, req, &a.id, &a.secret),

@@ -457,8 +457,9 @@ other side is derived.
   search over the titles of the entities and threads in the vault panel's
   filter (words, project, source, labels; `matchesFilter`), so narrowing the
   filter narrows what is offered. Picking a result (a click or Enter)
-  links the card to it, replacing an older link. With only a thread shown,
-  the tab is about the thread.
+  links the card to it, replacing an older link, which the status bar says
+  with Undo ("Linked to … instead of …", `replacing`, `ui.md#status-bar`).
+  With only a thread shown, the tab is about the thread.
 - What the search and every menu that picks a link offer comes the
   likeliest first (`likelyFirst`, `model/entities.js`): what shares a
   thread with the card, then what shares a project with it, then the rest,
@@ -518,7 +519,8 @@ renamed or deleted.
   `features/linked.js`, `#links`), the search finding the others, but the
   statement and the current link. A pick or × sends `set_transaction_link`
   (`setTransactionLinkLocal`, `model/structure.js`), and the statement's
-  `entity` brings it back.
+  `entity` brings it back; a pick that replaces a link is said with Undo
+  (`replacing`, `ui.md#status-bar`).
 
 ## A recurring payment's card <a id="a-recurring-card"></a>
 
@@ -690,7 +692,8 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   (`toggleArchived`, not kept across restarts).
 - **Delete**: the last entry of the project's menu, two presses (the
   first says "Delete project?"); the header's saves the description first:
-  `delete_entity` (`deleteProject`, `features/projects.js`). The host takes the
+  `delete_entity` (`deleteProject`, `features/projects.js`), said with Undo
+  once done, as a card's delete (`#structural-edits`). The host takes the
   project out of every member (all writable and unchanged, or nothing is
   written) and moves its file to `.trash`, pushing the members as `entity`
   and the project as `entity_deleted`; `onEntityDeleted` drops it and, if
@@ -1000,7 +1003,9 @@ from the selection. The edits:
   `ui/confirm.js`): the first arms the button (`[data-armed]`, filled red,
   tooltip "Click again to delete"), which disarms after 3 s or when the
   pointer leaves it; the second calls `deleteEntityLocal(doc_id,
-  thread_id)`. A card being edited is saved first (the save reaches the host
+  thread_id)`, as a group of its own (`newGroup`), and once it is done the
+  status bar says so with Undo, which brings the entity back and shows it
+  (`informUndoable`, `ui.md#status-bar`). A card being edited is saved first (the save reaches the host
   before the delete, so a failed delete loses no edit), then `delete_entity`
   is sent. The host (`Index::delete`) dissolves every thread the entity
   leaves with fewer than two members, as Remove from thread does, then moves

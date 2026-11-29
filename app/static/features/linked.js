@@ -8,6 +8,7 @@
 
 import { registerAction } from '../core/actions.js';
 import { $, accEl, oncePerFrame } from '../core/dom.js';
+import { newGroup } from '../core/rpc.js';
 import { titled } from '../core/dom.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -16,6 +17,7 @@ import {
   entities, likelyFirst, matchesFilter, threadMatchesFilter, threads,
 } from '../model/entities.js';
 import { setLinkLocal } from '../model/structure.js';
+import { informUndoable } from '../ui/statusbar.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { selectTransaction, selectById } from './selection.js';
@@ -88,7 +90,7 @@ function buildLinkedTab(target) {
       if (e.key !== 'Enter') return;
       e.preventDefault();
       const first = linkedResults(target, linkedShown.query)[0];
-      if (first) setLinkLocal(target, first);
+      if (first) relink(target, first);
     });
     els.results = accEl('div');
     parts.push(els.head, els.search, els.results);
@@ -124,9 +126,25 @@ function renderLinkedResults() {
   if (!els.results) return;
   const rows = linkedResults(target, query).map(id => linkedRow(id, {
     title: t('linked.link_this'),
-    onPick: () => setLinkLocal(target, id),
+    onPick: () => relink(target, id),
   }));
   els.results.replaceChildren(...(rows.length ? rows : [accEl('div', 'meta linked__none', t('linked.no_match'))]));
+}
+
+// Link `target` to `to` (`setLinkLocal`), the Linked tab's pick.
+function relink(target, to) {
+  const was = (entities.get(target) ?? threads.get(target))?.linked_to;
+  replacing(was, to, step => setLinkLocal(target, to, step));
+}
+
+// `send(step)` links something to `to` in place of `was`: a link replaced is
+// said, with Undo (`informUndoable`). A transaction's link too
+// (features/panel/transaction.js).
+export function replacing(was, to, send) {
+  if (!was || was === to || !linkTarget(was)) return send(undefined);
+  const group = newGroup('link');
+  const title = id => linkTarget(id)?.title || t('untitled');
+  send(group).then(() => informUndoable(t('linked.replaced', { to: title(to), was: title(was) }), group));
 }
 
 // The entities and threads in the vault panel's filter (project, source,

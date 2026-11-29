@@ -23,7 +23,7 @@ import { openNewRecurringPayment } from '../recurring-payment-new.js';
 import { armedButton } from '../../ui/confirm.js';
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
-import { linkMenuChip } from '../linked.js';
+import { linkMenuChip, replacing } from '../linked.js';
 import { panelMode } from '../selection.js';
 import { contactChip, entityChip } from './details.js';
 import { linkChip, linkTarget, pairChip, projectChips } from './panel.js';
@@ -202,10 +202,10 @@ function renderPair(statement, transaction, pair) {
 // linked to -- the active projects, then the likeliest entities and
 // threads in the vault panel's filter (`linkedResults`), the search finding
 // the others -- but its statement and what it links to. A pick replaces the
-// link.
+// link, which is said with Undo (`replacing`).
 function addLinkChip(statement, transaction) {
   const current = transaction['linked-to'] ?? null;
-  const link = to => setTransactionLinkLocal(statement.doc_id, transaction.id, to);
+  const link = to => replacing(current, to, step => setTransactionLinkLocal(statement.doc_id, transaction.id, to, step));
   const projectItems = () => projectsInOrder().filter(p => !p.archived && p.id !== current)
     .map(p => ({ label: p.name, icon: KIND_ICONS.project.icon, run: () => link(p.id) }));
   return linkMenuChip(current ? t('transaction.link_else') : t('transaction.link_paid_for'), {

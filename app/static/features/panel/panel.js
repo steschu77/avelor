@@ -17,6 +17,7 @@
 // model/documents.js and covers every editor in edit mode.
 
 import { runAction } from '../../core/actions.js';
+import { newGroup } from '../../core/rpc.js';
 import { $, accEl, oncePerFrame } from '../../core/dom.js';
 import { placeChildren } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
@@ -46,6 +47,7 @@ import { routeSpot } from '../../model/trip.js';
 import { docIcon, fileIcon, iconEl } from '../../ui/icons.js';
 import { KIND_ICONS } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
+import { informUndoable } from '../../ui/statusbar.js';
 import { createEditorToolbar } from '../../ui/toolbar.js';
 import { editTextInPlace, heldWhileTyping, keepingFocus, penButton } from '../../ui/field.js';
 import {
@@ -152,12 +154,15 @@ export function renameSelected() {
 // standalone (null): the host moves its file to `.trash` and dissolves any
 // thread it leaves with fewer than two members. A card being edited is
 // saved first -- the save reaches the host before the delete, and if the
-// delete fails, no edit is lost.
+// delete fails, no edit is lost. The delete is said with Undo, which shows
+// the entity again (`documents.show_made`).
 function deleteEntityLocal(doc_id, thread_id) {
   if (!entities.has(doc_id)) return;
   if (activeEditId === doc_id) setMessageEditMode(doc_id, false);
-
-  structureCall('delete_entity', { id: doc_id }, selectionWithout(doc_id, thread_id));
+  const title = entities.get(doc_id).title || t('untitled');
+  const group = newGroup('delete');
+  structureCall('delete_entity', { id: doc_id }, selectionWithout(doc_id, thread_id), group).then(() =>
+    informUndoable(t('undo.delete_entity', { title }), group, () => runAction('documents.show_made', doc_id)));
 }
 
 // ----------------------------------------------------------------------------

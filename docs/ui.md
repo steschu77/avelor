@@ -511,6 +511,14 @@ of the others.
   (`showInDocuments`, `features/lenses/documents.js`): the email selected,
   its thread unfolded and scrolled to, a filter that would hide it
   cleared and its type shown.
+- What acts at once and Ctrl+Z takes back is said the same way, with Undo
+  (`informUndoable`): a delete, "Deleted The Money Pit", an entry's or a
+  project's, and a link replaced, "Linked to the invoice instead of the
+  offer", from the Linked tab or a transaction's "+". Undo takes that
+  step back alone (`undo` with its group, `saving.md#undo`): if another
+  came after it, nothing is undone, and the bar says so; an entry deleted
+  comes back shown where it lives (`documents.show_made`). A first link
+  or one removed shows on the card and is no message.
 
 A new message is read out by a screen reader: a live region beside the
 bar holds the newest one's text, there while the bar is hidden too.
