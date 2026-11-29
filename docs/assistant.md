@@ -14,7 +14,7 @@ The assistant lives in the Conversation tab of the panel's context column
 `Conversations/`, each linked to the document or thread the panel showed
 when it started.
 
-- A card's chat button opens the assistant beside the card
+- A card's Ask opens the assistant beside the card
   (`toggleCardChat`): the card is selected, and the panel opens half-open
   (`panel_size: 'chat'`, `app.js`). As at full width, the panel opens
   over the main view (`.panel.is-chat`), which keeps its layout: the card
@@ -143,7 +143,7 @@ the server's default applies (the email analysis sends
 | L5 | Switch sibling | ‹ › | `chat_select` → `active` written → `conversation`, `ok` | — |
 | L6 | Switch / new conversation | switcher menu; Go to's New conversation (`chat.new`), and the dashboard's + New conversation, which clears the selection first | `chat_open`, or a first `chat_send` | — |
 | L7 | Pick the model, setup guide | the head's picker, or the guide's button → `aiShowModels` → a model → `assistantPickModel`; without a provider or key, or at the spend limit, the guide's button opens Accounts | `set_vault_settings {chat_model}` → `vault_settings`, `ok` | chats answered by the picked model |
-| L8 | Chat from a card | card's chat button → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel |
+| L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel |
 | L9 | Save a reply as a document | Save as document under a written reply → `assistantSaveReply` | `create_entity {roles: {document}, title, content, projects, linked_to?}` → `entity`, `ok {id}` | the conversation stays; the reply notes the document, with Open; the card lists it among its links |
 | L10 | Task from a reply | "+ Task from this" → `openTaskWith` → `selectContextTab('task', true)` | — (Create: D8, `panel.md`) | the Task tab for what the panel shows, the reply in its body, the title focused |
 

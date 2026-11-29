@@ -1,0 +1,104 @@
+// A card's actions (panel.md#cards): the row in its head, Ask, Task and
+// Link with their words, then Delete and the more button, whose menu
+// (`cardMenu`) a right-click on the head opens too. The menu is built as it
+// opens, so what it offers is what the host may do now.
+
+import { accEl } from '../../core/dom.js';
+import { titled } from '../../core/dom.js';
+import { t } from '../../core/text.js';
+import { googleLocked } from '../../model/calendar.js';
+import { getMeta, vaultSettings } from '../../model/entities.js';
+import { store } from '../../model/state.js';
+import { leaveThreadLocal, setFieldsLocal } from '../../model/structure.js';
+import { armedButton } from '../../ui/confirm.js';
+import { iconEl } from '../../ui/icons.js';
+import { showMenu } from '../../ui/menu.js';
+import { toolButton } from '../../ui/toolbar.js';
+import { openLinkedTab, openTaskTab, toggleCardChat } from '../context.js';
+import { CLASSIFICATIONS } from '../workspace/models.js';
+
+// The row of the card `doc_id`'s actions, under its head `head`: Ask (the
+// chat beside it, pressed while open, features/assistant/assistant.js),
+// Task (the context column's Task tab, features/new.js), Link (the Linked
+// tab, features/linked.js), Delete (`remove`, at the second click:
+// `armedButton`) and the more button with `menu()`'s items.
+// Returns the row, Ask, Delete and the more button (`renderCardChat` and
+// `renderCardActions` keep their titles and Delete's state).
+export function cardActions(doc_id, head, menu, remove) {
+  const row = accEl('div', 'doc-head__acts');
+  const chatBtn = toolButton(t('card.ask'), '', () => toggleCardChat(doc_id), '#i-chat');
+  chatBtn.dataset.cmd = 'chat';
+  chatBtn.setAttribute('aria-pressed', String(store.getState().panel_size === 'chat'));
+  const taskBtn = toolButton(t('card.task'), '', () => openTaskTab(doc_id), '#i-clipboard-task');
+  const linkBtn = toolButton(t('card.link'), '', () => openLinkedTab(doc_id), '#i-link');
+  const deleteBtn = accEl('button', 'tool tool--danger push');
+  deleteBtn.type = 'button';
+  deleteBtn.dataset.cmd = 'delete';
+  deleteBtn.setAttribute('aria-label', t('card.delete'));
+  deleteBtn.append(iconEl('#i-delete'));
+  armedButton(deleteBtn, t('panel.delete_armed'), remove);
+  const moreBtn = accEl('button', 'icon-btn icon-btn--quiet', '\u22ef');
+  moreBtn.type = 'button';
+  moreBtn.setAttribute('aria-haspopup', 'menu');
+  moreBtn.addEventListener('click', () => showMenu(moreBtn, menu()));
+  // a key's has no point of its own (0, 0): the menu opens at the button; a title
+  // being typed keeps the field's own menu
+  head.addEventListener('contextmenu', e => {
+    if (e.target.closest('[contenteditable]')) return;
+    e.preventDefault();
+    const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
+    showMenu(moreBtn, menu(), at ? { at } : {});
+  });
+  row.append(chatBtn, taskBtn, linkBtn, deleteBtn, moreBtn);
+  return { row, chatBtn, deleteBtn, moreBtn };
+}
+
+// The row of the card of `doc`, titled `title`, as the entity is now: the
+// more button "Actions for" it; Delete dim while the entity isn't
+// `deletable` or Google keeps it (it would come back), its tooltip saying
+// why then.
+export function renderCardActions({ moreBtn, deleteBtn }, doc, title) {
+  titled(moreBtn, t('menu.actions', { name: title || t('untitled') }));
+  const kept = googleLocked(doc);
+  deleteBtn.setAttribute('aria-disabled', String(!doc.deletable || kept));
+  deleteBtn.title = kept ? t('event.read_only_delete') : t('card.delete');
+}
+
+// The more menu of the card `doc_id`: Thread in the thread `thread` shown
+// (null outside one), and which models read it, both submenus. What the
+// host may not do is dim.
+export function cardMenu(doc_id, { thread = null }) {
+  const doc = getMeta(doc_id);
+  if (!doc) return [];
+  const threadItems = thread ? [{ label: t('card.leave_thread'), run: () => leaveThreadLocal(doc_id, thread) }] : [];
+  return [
+    ...(threadItems.length ? [{ label: t('card.thread'), items: threadItems }] : []),
+    modelsItem(doc),
+  ];
+}
+
+// Which models may read the entity `doc` (vault.md#metadata): its own
+// classification, else the stricter of its kind's (a bank account, a
+// statement: masked) and the vault's, said beside the entry; its submenu
+// sets its own, or none.
+function modelsItem(doc) {
+  const own = doc.classification ?? null;
+  const vault = vaultSettings().classification ?? 'open';
+  const rank = value => (i => (i < 0 ? CLASSIFICATIONS.length : i))(CLASSIFICATIONS.findIndex(([v]) => v === value));
+  const kind = (doc['bank-account'] || doc.statement) && rank('masked') > rank(vault) ? 'masked' : null;
+  const fallback = kind ?? vault;
+  const name = value => CLASSIFICATIONS.find(([v]) => v === value)?.[1] ?? value;
+  const shown = own ? name(own)
+    : kind ? t('class.default_type', { name: name(fallback) }) : t('class.default_vault', { name: name(fallback) });
+  const set = value => {
+    if (value !== own) setFieldsLocal(doc.doc_id, { classification: value });
+  };
+  if (!doc.writable) return { label: t('class.which_models'), desc: shown, dim: true };
+  return {
+    label: t('class.which_models'), desc: shown,
+    items: [
+      { label: kind ? t('class.type_s', { name: name(fallback) }) : t('class.vault_s', { name: name(fallback) }), checked: !own, run: () => set(null) },
+      ...CLASSIFICATIONS.map(([value, label, what]) => ({ label, desc: what, checked: own === value, run: () => set(value) })),
+    ],
+  };
+}

@@ -48,9 +48,10 @@ holds `selected_entity`, `selected_thread`, `selected_transaction` and
 (`app/static/features/panel/panel.js`) builds a `.msg` card:
 
 - a header: icon, title, dirty dot, a pen that renames it
-  (`panel.md#titles`), date, path, and for an entity in
-  several threads a line of them (`panel.md#thread-switch`); in a thread,
-  the header is the card's drag handle (`panel.md#structural-edits`);
+  (`panel.md#titles`), date, path, for an entity in
+  several threads a line of them (`panel.md#thread-switch`), and last its
+  actions (`#card-actions`); in a thread, the header is the card's drag
+  handle (`panel.md#structural-edits`);
 - for an event its details — when (a day card's occurrence, and where
   Google moved it from), its schedule in words, where, the guests, its
   calendar with what becomes of a change in Google (two-way, read-only in
@@ -80,23 +81,20 @@ holds `selected_entity`, `selected_thread`, `selected_transaction` and
   (`panel.md#a-recurring-card`), for a record its own fields, a row each by
   its key (a value typed in edited in place, empty removing it, a list or
   a map shown as it is, x removing it, + Field adding one, named first;
-  `vault.md#record`), and for every entity which models may read it
-  (Classification: its own, else the stricter of its kind's, "Masked · its
-  type", and the vault's, "Open · the vault's"; a menu sets its own or none,
-  `vault.md#metadata`), and, last, who added it where its source says
+  `vault.md#record`), and, last, who added it where its source says
   (Added by, `vault.md#sources`: a contact, a name, or Unknown for a contact
   the vault no longer has; `renderCardDetails`,
   `features/panel/details.js`). A task's fields, a document's type, a
   trip event's fields, a plain event's times, where, status and schedule,
-  an event's Work, a recurring payment's fields, a
-  record's fields and the classification are editable in place while the
-  host can write the entity (`panel.md#field-edits`), the last two
+  an event's Work, a recurring payment's fields and a
+  record's fields are editable in place while the
+  host can write the entity (`panel.md#field-edits`), the last
   through `edit_entities`' `fields`; the rest is read-only. An event of a
   calendar read-only in Google (`calendar.md#two-way-sync`,
   `googleLocked`) shows what it syncs as text, its title and its content
-  without the pen, and no Delete, whose tooltip says why;
+  without the pen, and its Delete dim, the tooltip saying why;
 - the blocks other modules add (`registerCardBlock`): after the head,
-  after the details, or after the toolbars before the notes, a part of
+  after the details, or before the editing toolbar and the notes, a part of
   the card under a head of its own; each filled for the card's entity,
   hidden on a card it has nothing for, and refreshed with the chips, as
   the details (`#field-edits`) not while one of its fields is typed in (a
@@ -111,8 +109,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction` and
   a double-click on the row opens the file too (`open_file`, refused for
   anything but a PDF or an image). Refreshed on `entities_rev` with the links; hidden
   without any;
-- an action toolbar (link/chat/task/thread/delete, cloned from
-  `#preview-toolbar-template`), an editing toolbar (cloned from
+- an editing toolbar right above its content (cloned from
   `#editor-toolbar-template`), and its own `createEditor()` instance;
 - its content, with its pen at the end of its first line
   (`ui.md#the-pen`): edit mode while pressed, if the entity is `editable`
@@ -139,29 +136,43 @@ the single scrollable container; each card is a normal, non-scrolling flex
 child of it.
 
 Its options: `thread` — a member of the thread shown, whose head drags it
-out and whose remove-from-thread applies; `selectable` — a click selects
+out and whose menu takes it out; `selectable` — a click selects
 its entity (`panel.md#selection`), in a thread, a leg and a day,
 but not for a lone document, with nothing else on screen to select;
 `occurrence` — a day card's occurrence of its event, whose date the head
 and whose times the details show. A card's head (title, date) and details
 follow its entity in place on `entities_rev`, with its links and threads
-lines and its chat button's dot (`refreshCardChips`).
+lines and its Ask's dot (`refreshCardChips`).
 
-Two `<template>` elements in `index.html` hold the markup each card
-clones from, via `createEditorToolbar()`/`createDocPreviewToolbar()`
-(`ui/toolbar.js`) — cloning and appending only, never mutating or replacing the
-template itself:
+The `#editor-toolbar-template` element in `index.html` holds the
+bold/italic/heading/list/etc. editing toolbar each card clones, via
+`createEditorToolbar()` (`ui/toolbar.js`), and passes to `createEditor()`'s
+`toolbar` option — cloning and appending only, never mutating or
+replacing the template itself; its elements carry no ids.
 
-- **`#editor-toolbar-template`** — the bold/italic/heading/list/etc.
-  editing toolbar, passed to `createEditor()`'s `toolbar` option.
-- **`#preview-toolbar-template`** — the action row:
-  `data-cmd="link"` and `data-cmd="task"` (the
-  context column's Linked and Task tabs), `data-cmd="chat"` (the chat
-  beside the card, `assistant.md#conversations`; a dot in its corner and
-  "· 2 conversations" in its title while conversations are linked to the card,
-  `renderCardChat`), `data-cmd="thread"`
-  (remove from thread) and `data-cmd="delete"`. The template's elements
-  carry no ids, since it is cloned for every card.
+### A card's actions <a id="card-actions"></a>
+
+The last line of a card's head (`cardActions`,
+`features/panel/card-menu.js`), at the same place on every card: Ask, the
+chat beside the card (`assistant.md#conversations`; `data-cmd="chat"`,
+pressed while the chat is open, a dot in its corner and "2 conversations
+about it" in its title while conversations are linked to the card,
+`renderCardChat`), Task and Link (the context column's Task and Linked
+tabs), each with its word, then at the line's right end Delete, its icon
+red (`data-cmd="delete"`, `#structural-edits`), dim while the entity isn't
+`deletable` or Google keeps it, its tooltip saying why then
+(`renderCardActions`), and ⋯, titled "Actions for" the card's title. It
+and a right-click on the head (but on a title being renamed) open the
+card's menu (`cardMenu`), built as it opens, so what it offers is what the
+host may do now:
+
+- **Thread ▸**, on a card shown in a thread: Remove from thread
+  (`#structural-edits`).
+- **Which models read it ▸**, what applies beside it: the entity's own
+  classification, else the stricter of its kind's ("Masked · its type")
+  and the vault's ("Open · the vault's"); the submenu sets its own or none,
+  through `edit_entities`' `fields` (`vault.md#metadata`); dim while the
+  host can't write the entity.
 
 ## Panel state <a id="panel-state"></a>
 
@@ -248,7 +259,7 @@ one in view":
   and rebuilds every card's editor, and never fights the user's own
   scroll position.
 
-Clicking a card (anywhere except one of its own toolbar buttons —
+Clicking a card (anywhere except one of its own buttons —
 `ev.target.closest('button')`) calls `selectDocument(doc_id)`, so
 selecting from inside the panel is symmetric with selecting from the
 Documents lens. Clicking inside the editor body itself (read-only text,
@@ -943,8 +954,8 @@ from the selection. The edits:
   target's folder, never over an existing file, and adds both members. The
   target is then selected in the new thread. Dropping an entity on itself
   does nothing; an entity already in other threads just gains one more.
-- **Remove-from-thread button** (`data-cmd="thread"`, enabled only on cards
-  shown as members of the open thread): `leaveThreadLocal(doc_id,
+- **Remove from thread** (the card's menu, Thread ▸, on cards shown as
+  members of the open thread): `leaveThreadLocal(doc_id,
   renderedThreadId)` sends `leave_thread`. The host (`Index::leave_thread`)
   removes the thread from the entity's `message.threads` (dropping an empty
   `message` role); if fewer than two members are left, the remaining one
@@ -964,7 +975,7 @@ from the selection. The edits:
   lens (`#lens-documents`) and the Timeline lens (`#lens-timeline`) accept
   only such drags (`takeMemberDrops`, `ui/dropzone.js`), highlighted
   (`.is-drop-target`) while dragged over; a drop there calls
-  `leaveThreadLocal`, exactly as the remove button does. Both card panels
+  `leaveThreadLocal`, exactly as Remove from thread does. Both card panels
   ignore them, so a card can't be dropped back into its own thread.
 - **Delete button** (`data-cmd="delete"`, enabled when the entity's
   `deletable` is set: it has a file, and the file isn't read-only). Two
@@ -975,7 +986,7 @@ from the selection. The edits:
   thread_id)`. A card being edited is saved first (the save reaches the host
   before the delete, so a failed delete loses no edit), then `delete_entity`
   is sent. The host (`Index::delete`) dissolves every thread the entity
-  leaves with fewer than two members, as for the remove button, then moves
+  leaves with fewer than two members, as Remove from thread does, then moves
   the entity's file to `.trash` unchanged — a restore brings it back as it
   was (`vault.md#trash`), but a dissolved thread stays dissolved. The
   selection follows `selectionWithout`; a deleted standalone entity leaves
@@ -1098,7 +1109,7 @@ it to another column (`ui.md#dashboard`).
 ### A contact's ID documents <a id="id-documents"></a>
 
 A contact's card has a part for the ID documents it holds
-(`vault.md#id-documents`), after its toolbar
+(`vault.md#id-documents`), before its editing toolbar
 (`features/panel/id-documents.js`): its head, "ID documents", what models
 read of them by the contact's classification ("Private · numbers to local
 models only", a cloud model getting each number as a placeholder; "local
@@ -1256,8 +1267,8 @@ and save their bodies at once.
 | D3 | Edit | the content's pen (if `editable`) → `setMessageEditMode` | — | one card in edit mode at a time; the pen again or Esc leaves |
 | D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntityLocal` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
 | D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabelsLocal` | `set_labels` → `entity` | the card's chips follow |
-| D8 | Task for a card | the card's Task button → `openTaskTab`; Create or Ctrl+Enter → `createNew` | `create_entity`, a task `linked-to` the card → `entity`, `ok {id}` | the card stays shown; the form clears and notes the new task |
-| D9 | Link | the card's Link button → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `set_link {id, to}` → `Index::set_link` → `entity` | the card's chips and the tab follow; an older link is replaced |
+| D8 | Task for a card | the card's Task → `openTaskTab`; Create or Ctrl+Enter → `createNew` | `create_entity`, a task `linked-to` the card → `entity`, `ok {id}` | the card stays shown; the form clears and notes the new task |
+| D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `set_link {id, to}` → `Index::set_link` → `entity` | the card's chips and the tab follow; an older link is replaced |
 | D10 | Unlink | × on a link chip or a Linked tab row → `setLinkLocal(id, null)` on the entity holding the link | `set_link {id, to: null}` → `entity` | the key removed |
 | D11 | Follow a link | a link chip, a Linked tab row, or an `id:` link in a preview (`openLink`) → `selectById` | — | the entity, thread or project selected |
 | D12 | Rename | the pen in a card's head or the thread header → `renameEntity` → `editTextInPlace`; Enter or blur | `set_title` → `entity` | the card's head, the thread header, chips and links follow; the file keeps its name |
@@ -1273,7 +1284,7 @@ and save their bodies at once.
 | E1 | Show a thread | select a member → `threadOf` → `renderThread` | — | members by date, then id; focused and scrolled |
 | E2 | Join | drop a row on `#thread-messages`, or a row or card on a thread's row in Documents → `joinThreadLocal` | `join_thread` → `entity` | card appears in date position |
 | E3 | Create a thread | drop a row on a standalone card → `createThreadLocal` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
-| E4 | Leave | card thread button, or the card's head dropped on the Documents or Timeline lens → `leaveThreadLocal` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
+| E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThreadLocal` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
 | C1 | Create a project | "+ Project" → the New project menu → Project (`addProject`) or a blueprint (`addBlueprintProject`) → `structureCall('create_project', {title, project?})` | `Index::create_project` in `Projects/` → `entity`, `ok {id}` | Project: the new pill in rename mode; a blueprint: the project the filter, its details unfolded, its name in rename mode |
 | C2 | Rename a project | pill pen or the header's pen → inline input, Enter/blur | `set_title` → `entity` | header and chips follow (`projects_rev`) |

@@ -7,7 +7,7 @@
 // #doc-content) -- driven only by store state (`selected_lens`,
 // `selected_day`, `selected_entity`, `selected_thread`, `selected_leg`,
 // `threads_rev`).
-// Structural edits (drops, the remove-from-thread and delete buttons) are host
+// Structural edits (drops, a card's Delete and menu: features/panel/card-menu.js) are host
 // round trips (`structureCall`, model/structure.js) that end in a published
 // selection, never in a direct render call; the requests (`joinThreadLocal`,
 // ...) are model/structure.js's. What a card shows of an event, a task or an
@@ -40,16 +40,13 @@ import { structureCall } from '../../model/structure.js';
 import {
   joinProjectLocal, leaveProjectLocal, setLinkLocal, setLabelsLocal,
 } from '../../model/structure.js';
-import { createThreadLocal, joinThreadLocal, leaveThreadLocal } from '../../model/structure.js';
+import { createThreadLocal, joinThreadLocal } from '../../model/structure.js';
 import { selectionWithout, setTitleLocal } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
 import { docIcon, fileIcon, iconEl } from '../../ui/icons.js';
 import { KIND_ICONS } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
-import { armedButton } from '../../ui/confirm.js';
-import {
-  createDocPreviewToolbar, createEditorToolbar,
-} from '../../ui/toolbar.js';
+import { createEditorToolbar } from '../../ui/toolbar.js';
 import { editTextInPlace, heldWhileTyping, keepingFocus, penButton } from '../../ui/field.js';
 import {
   MEMBER_DRAG, attachDropZone, endDragPreview, startDragPreview,
@@ -57,9 +54,7 @@ import {
 import { openLink, openOriginal, panelMode, selectTransaction, selectDocument } from '../selection.js';
 import { selectById } from '../selection.js';
 import { documentsIfCalendar, setDayListed } from '../selection.js';
-import { openLinkedTab } from '../context.js';
-import { openTaskTab } from '../context.js';
-import { toggleCardChat } from '../context.js';
+import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
 import { taskTag } from './details.js';
 import { renderCardDetails } from './details.js';
 
@@ -153,7 +148,7 @@ export function renameSelected() {
 }
 
 // ----------------------------------------------------------------------------
-// Deletes `doc_id` (the card's delete button), shown in `thread_id` or
+// Deletes `doc_id` (its card's Delete), shown in `thread_id` or
 // standalone (null): the host moves its file to `.trash` and dissolves any
 // thread it leaves with fewer than two members. A card being edited is
 // saved first -- the save reaches the host before the delete, and if the
@@ -462,15 +457,14 @@ const refreshCardChips = oncePerFrame(() => {
   }
 });
 
-// The card's chat button, marked with a dot while conversations are linked to its
-// entity (`assistantConversations`, model/entities.js; the email analysis writes
-// one).
+// The card's Ask, marked with a dot while conversations are linked to its
+// entity (`assistantConversations`, model/entities.js; the email analysis
+// writes one), and titled with how many.
 function renderCardChat(controller) {
   const count = assistantConversations(controller.doc_id).length;
   controller.chatBtn.toggleAttribute('data-conversations', count > 0);
-  controller.chatBtn.title = count
-    ? t('panel.chat_count', { n: count })
-    : t('card.chat');
+  if (count) controller.chatBtn.title = t('panel.chat_count', { n: count });
+  else controller.chatBtn.removeAttribute('title');
 }
 
 // A card's icon, title and date as its entity has them now (a document's
@@ -489,6 +483,7 @@ function renderCardHead(controller) {
   }
   controller.dateEl.textContent = date ? DATE_FORMAT.format(date) : '';
   controller.iconEl.firstChild.setAttribute('href', docIcon(doc));
+  renderCardActions(controller, doc, ownTitle ?? doc.title);
   controller.renameBtn.hidden = !doc.writable || ownTitle !== undefined || googleLocked(doc);
 }
 
@@ -866,10 +861,10 @@ function renderDocument(doc) {
 }
 
 // ----------------------------------------------------------------------------
-// One card: header, event details, chips, attachments, toolbars, and its
-// own editor.
+// One card: its head with its actions, event details, chips, attachments,
+// the editor's toolbar, and its own editor.
 // `thread`: a member of the thread shown -- its head drags it out of the
-// thread, and remove-from-thread applies; `selectable`: a click selects its
+// thread, and its menu takes it out; `selectable`: a click selects its
 // entity, which only makes sense with other cards on screen (a thread, a
 // day); `occurrence`: a day card's occurrence of its event (`date`, `end`).
 function createMessageController(msg, { selectable = false, thread = false, occurrence = null } = {}) {
@@ -909,6 +904,10 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   const threadsEl = accEl('div', 'doc-head__threads');
   renderCardThreads(doc_id, threadsEl);
   head.appendChild(threadsEl);
+  const { row: actsEl, chatBtn, deleteBtn, moreBtn } = cardActions(doc_id, head,
+    () => cardMenu(doc_id, { thread: thread ? renderedThreadId : null }),
+    () => deleteEntityLocal(doc_id, thread ? renderedThreadId : null));
+  head.appendChild(actsEl);
   card.appendChild(head);
   const headBlocks = cardBlocksAt('head', msg);
   card.append(...headBlocks.map(block => block.el));
@@ -945,13 +944,10 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   renderCardAttachments(doc_id, attachmentsEl);
   card.appendChild(attachmentsEl);
 
-  const previewToolbar = createDocPreviewToolbar();
-  card.appendChild(previewToolbar);
-
-  const editorToolbar = createEditorToolbar();
-  card.appendChild(editorToolbar);
   const partBlocks = cardBlocksAt('parts', msg);
   card.append(...partBlocks.map(block => block.el));
+  const editorToolbar = createEditorToolbar();
+  card.appendChild(editorToolbar);
 
   // The content, its pen at the end of its first line (ui.md#the-pen): it
   // toggles edit mode, pressed meanwhile; none where the card can't be
@@ -980,36 +976,9 @@ function createMessageController(msg, { selectable = false, thread = false, occu
 
   const unsubscribeContent = bindDocContent(doc_id, editor, editorRoot);
 
-  // Remove-from-thread: only meaningful on a card shown as a member of the
-  // open thread, and always acts on that thread (an entity may be in
-  // several).
-  const threadBtn = previewToolbar.querySelector('button[data-cmd="thread"]');
-  threadBtn.setAttribute('aria-disabled', String(!thread));
-  threadBtn.addEventListener('click', () => {
-    if (threadBtn.getAttribute('aria-disabled') === 'true') return;
-    leaveThreadLocal(doc_id, renderedThreadId);
-  });
-
-  // New task for this: the context column's Task tab, for this card
-  // (features/new.js); its links: the Linked tab (features/linked.js);
-  // the chat beside it, pressed while open (features/assistant/assistant.js).
-  previewToolbar.querySelector('button[data-cmd="task"]').addEventListener('click', () => openTaskTab(doc_id));
-  previewToolbar.querySelector('button[data-cmd="link"]').addEventListener('click', () => openLinkedTab(doc_id));
-  const chatBtn = previewToolbar.querySelector('button[data-cmd="chat"]');
-  chatBtn.setAttribute('aria-pressed', String(store.getState().panel_size === 'chat'));
-  chatBtn.addEventListener('click', () => toggleCardChat(doc_id));
-
-  // Delete: two clicks, no dialog (`armedButton`).
-  const deleteBtn = previewToolbar.querySelector('button[data-cmd="delete"]');
-  const kept = googleLocked(getMeta(doc_id));
-  deleteBtn.setAttribute('aria-disabled', String(!getMeta(doc_id)?.deletable || kept));
-  if (kept) deleteBtn.title = t('event.read_only_delete');
-  armedButton(deleteBtn, t('panel.delete_armed'),
-    () => deleteEntityLocal(doc_id, thread ? renderedThreadId : null));
-
   const controller = {
     doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, titleEl,
-    dateEl, detailsEl, linksEl, attachmentsEl, threadsEl, chatBtn, occurrence, unsubscribeContent,
+    dateEl, detailsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
     blocks: [...headBlocks, ...detailBlocks, ...partBlocks],
   };
   msgControllers.set(doc_id, controller);
@@ -1018,7 +987,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
 
   if (selectable) {
     // Clicking a card selects that entity, except when the click landed on
-    // one of its own toolbar buttons (those already have their own
+    // one of its own buttons (those already have their own
     // behavior). Clicking inside the editor body itself -- read-only text,
     // or placing a cursor while editing -- still selects the card; it's
     // not exempted.
