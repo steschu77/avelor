@@ -596,7 +596,8 @@ rpcOn('accounts', () => emailSyncForms.clear());
 
 // The Email row's auto-sync: a check, and while it is on, the filter form of
 // what it fetches; `rerender`: the Accounts page's scheduler, for a
-// refused change's note (`emailSetSync`).
+// refused change's note (`emailSetSync`). Beside it Fetch email..., the
+// Fetch email page (`openEmailFetch`).
 export function renderEmailSync(account, rerender) {
   const sync = account.fetch_email?.auto_sync;
   const on = !!sync?.enabled;
@@ -609,9 +610,12 @@ export function renderEmailSync(account, rerender) {
   check.setAttribute('aria-pressed', String(on));
   titled(check, on ? t('accounts.stop_sync') : t('email.sync_title'));
   check.addEventListener('click', () => emailSetSync(account.id, { enabled: !on }));
+  const fetch = accEl('button', 'btn push', t('sidebar.menu_fetch'));
+  fetch.type = 'button';
+  fetch.addEventListener('click', () => openEmailFetch(account.id));
   head.append(check, accEl('span', 'subtitle', t('accounts.auto_sync')), accEl('span', 'note', on
     ? t('email.sync_on', { date: pageDate(sync.since, true) })
-    : t('email.sync_off')));
+    : t('email.sync_off')), fetch);
   box.append(head);
   if (on) {
     box.append(renderEmailFilterForm(form));

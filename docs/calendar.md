@@ -8,7 +8,8 @@
 ## Syncing a calendar <a id="syncing"></a>
 
 Each calendar checked in the account pane is a source in the vault panel.
-Its menu's Sync now syncs that calendar right away, as a job: the jobs panel
+Its menu's Sync now, and the one on its row in the account pane, sync that
+calendar right away, as a job: the jobs panel
 shows it, and the status bar its summary (new, updated, pushed, deleted,
 restored, conflicts, skipped occurrences, failed) once it ended, until
 dismissed, its Show the calendar's events in the Calendar (`jobs::Answer`,
@@ -134,7 +135,7 @@ An auto-synced calendar also syncs sooner:
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| G1 | Sync a calendar | the source's Sync now → `syncCalendar` (`features/sidebar.js`) | `calendar_sync {account, calendar}` → `ok {job}` (refused before any job; the first sync's start, a year back, is the host's) → plan on the UI thread, `run_sync` on a worker, effects applied on the UI thread → job events, `entity`, `content`, a `notice` per failed event, `account` | events in `Calendar/<name>/`, summary in the status bar, with Show |
+| G1 | Sync a calendar | the source's Sync now, or the calendar's on the account pane → `syncCalendar` (`features/sources.js`) | `calendar_sync {account, calendar}` → `ok {job}` (refused before any job; the first sync's start, a year back, is the host's) → plan on the UI thread, `run_sync` on a worker, effects applied on the UI thread → job events, `entity`, `content`, a `notice` per failed event, `account` | events in `Calendar/<name>/`, summary in the status bar, with Show |
 
 ## Design <a id="design"></a>
 

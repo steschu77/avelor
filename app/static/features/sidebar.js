@@ -30,8 +30,8 @@ import { dropTarget } from '../ui/dropzone.js';
 import { selectFilter } from './selection.js';
 import { openNewProject } from './header.js';
 import { projectMenu, toggleStar } from './projects.js';
-import { accountSources, vaultSources } from './sources.js';
-import { importWatch, openWatch, renameWatch } from './workspace/folders.js';
+import { accountSources, syncCalendar, vaultSources } from './sources.js';
+import { importLabel, importWatch, openWatch, renameWatch } from './workspace/folders.js';
 import { openEmailFetch } from './import/email.js';
 import { revealVault, switchVault } from './workspace/vault.js';
 
@@ -368,10 +368,8 @@ function sourceMenu(key) {
   if (!source) return [];
   const { kind, watch, account, autoSync } = source;
   if (watch) {
-    const label = watch.type === 'statements' ? t('sidebar.menu_import_new')
-      : watch.type === 'pdf' ? t('sidebar.menu_import_pdfs') : t('sidebar.menu_import_scans');
     return [
-      { label, dim: !watch.folder, run: watch.folder ? () => importWatch(watch.id) : undefined },
+      { label: importLabel(watch), dim: !watch.folder, run: watch.folder ? () => importWatch(watch.id) : undefined },
       { label: t('sidebar.menu_settings'), run: () => openWatch(watch.id) },
     ];
   }
@@ -419,10 +417,10 @@ registerActions(() => [
 
 // An account's source's sync, its menu's first entry and Go to's: Email
 // opens the Fetch email page (features/import/email.js); a calendar syncs
-// right away, its progress and summary in the jobs panel.
+// right away (`syncCalendar`).
 function syncSource(source) {
   if (source.kind === 'email') return openEmailFetch(source.account);
-  if (source.kind === 'calendar') return syncCalendar(source);
+  if (source.kind === 'calendar') return syncCalendar(source.account, source.calendar, source.name);
 }
 
 registerActions(() => [...accounts.values()].flatMap(accountSources).map(source => ({
@@ -432,14 +430,6 @@ registerActions(() => [...accounts.values()].flatMap(accountSources).map(source 
     : { title: t('sidebar.sync_now', { name: source.name }), icon: '#i-arrow-sync' }),
   run: () => syncSource(source),
 })));
-
-// The sync runs as a job (the jobs panel); a refused one is said in the
-// status bar.
-function syncCalendar(source) {
-  rpcCall('calendar_sync', { account: source.account, calendar: source.calendar }).catch(e => {
-    if (e.code !== 'cancelled') showError(t('sidebar.sync_failed', { name: source.name, error: e.message }));
-  });
-}
 
 // ----------------------------------------------------------------------------
 store.subscribe(state => state.vault_name,

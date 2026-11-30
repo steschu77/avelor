@@ -99,7 +99,9 @@ the Vault page alone.
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Folders;
   Email's Fetch email…, a calendar's Sync now, then Auto-sync, a check,
-  and Settings…, the account's pane under Accounts. A refused auto-sync
+  and Settings…, the account's pane under Accounts, which has Fetch
+  email… and each calendar's Sync now beside their Auto-sync, as a watch's
+  pane has its Import. A refused auto-sync
   is said in the status bar. Created Here, All Projects, No project and
   All Sources have none and keep their count. A project's pen stands right
   after its name, shown with ⋯, and renames it in place; so does a

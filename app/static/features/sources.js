@@ -5,8 +5,9 @@
 // An account's without a row filters no more.
 
 import { registerAction } from '../core/actions.js';
+import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { store } from '../model/state.js';
+import { showError, store } from '../model/state.js';
 import { accounts, watchSourceKey, watches } from '../model/entities.js';
 import { KIND_ICONS } from '../ui/icons.js';
 import { selectFilter } from './selection.js';
@@ -51,6 +52,15 @@ export function accountSources(account) {
     }
   }
   return sources;
+}
+
+// Sync the account `account`'s calendar `calendar` (Google's id), named
+// `name`, now, from its source's menu or its row on the account's pane: a
+// job, whose result the status bar tells; a refused one is said there too.
+export function syncCalendar(account, calendar, name) {
+  rpcCall('calendar_sync', { account, calendar }).catch(e => {
+    if (e.code !== 'cancelled') showError(t('sidebar.sync_failed', { name, error: e.message }));
+  });
 }
 
 // The entries of the source `key` (a job's result, through the
