@@ -14,6 +14,7 @@
   "accounts.open_vault_first": "Öffnen Sie zuerst einen Tresor: Konten werden darin aufbewahrt.",
   "accounts.read_only_title": "Google lässt Sie diesen Kalender nur ansehen: Avelor liest ihn und schreibt nichts zurück.",
   "accounts.reconnect_to_apply": "Verbinden Sie neu, um den geänderten Zugriff zu übernehmen.",
+  "accounts.sends_item": "Ihre Frage und die Einträge dazu, soweit ihre Klassifizierung es erlaubt",
   "accounts.sign_in_missing": "Die Anmeldung für dieses Konto fehlt auf diesem Computer. Verbinden Sie es, um es wieder zu nutzen.",
   "accounts.start_then_test": "Starten Sie {name}, dann Testen.",
   "ai.add_provider": "Für {feature} fügen Sie unter Konten einen KI-Anbieter hinzu.",

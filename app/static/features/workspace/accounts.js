@@ -33,7 +33,7 @@ import {
 import { openVaultOp } from '../../ui/page.js';
 import { fieldEditKey, fieldEdits, renderEditField } from '../../ui/field.js';
 import { accSeg } from '../../ui/segmented.js';
-import { AI_PROVIDERS, aiHost, aiProvider, aiTitle, aiUsd } from './models.js';
+import { AI_PROVIDERS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd } from './models.js';
 import { aiLimitReached } from './models.js';
 import { isAiAccount } from './models.js';
 import { WATCH_READ_STEP, watchType } from './folders.js';
@@ -745,11 +745,6 @@ function aiCost(n) {
   return money(n ?? 0, 'USD');
 }
 
-function aiPrice(price) {
-  if (!price) return '\u2014';
-  if (price.input === 0 && price.output === 0) return t('accounts.free');
-  return `${aiUsd(price.input)} / ${aiUsd(price.output)}`;
-}
 
 // "12 calls this month, 2 not priced": what "This month" counts; calls of a
 // model the price table doesn't know cost nothing there.
@@ -889,7 +884,7 @@ function renderAiStats(id, kind, account) {
   const provider = aiProvider(kind);
   const accountId = account
     ? stat(t('accounts.account_id'), accEl('span', 'edit-field__text mono mono--small',
-      `${account.id.slice(0, 8)}\u2026${account.id.slice(-4)}`), t('accounts.in_ai_blocks'))
+      `${account.id.slice(0, 8)}\u2026${account.id.slice(-4)}`))
     : stat(t('accounts.account_id'), '\u2014', t('accounts.given_on_connect'));
 
   if (!provider.local) {
@@ -925,6 +920,36 @@ function renderAiStats(id, kind, account) {
     accountId);
 }
 
+// While conversations have no model that works, one pick of the account's
+// listed models, with their prices, for them: ticked and picked at once
+// (`aiUseForConversations`).
+function renderForConversations(account) {
+  const row = accEl('div', 'ai-conversations');
+  const list = aiModels.get(account.id);
+  const pick = accEl('button', 'btn btn--primary', t('models.pick'));
+  pick.type = 'button';
+  pick.disabled = !Array.isArray(list) || !list.length;
+  pick.addEventListener('click', ev => {
+    ev.stopPropagation();
+    showMenu(pick, list.map(model => ({
+      label: model.id, hint: aiPrice(model.price), run: () => aiUseForConversations(account.id, model.id),
+    })), { matchWidth: false });
+  });
+  row.append(accEl('span', 'label', t('accounts.for_conversations')), pick);
+  return row;
+}
+
+// Conversations answered by `model` of `account`: ticked first, where it
+// isn't (`set_ai_settings`), then picked for them (`set_vault_settings`, as
+// the assistant's picker does).
+function aiUseForConversations(account, model) {
+  if (!aiSettings(account).offered.includes(model)) aiToggleOffered(account, model, true);
+  rpcCall('set_vault_settings', { chat_model: { account, model } }).catch(e => {
+    accountError = { account, message: e.message };
+    scheduleRenderAccounts();
+  });
+}
+
 // The model list: tick to offer a model in the features' pickers; what
 // picked it is shown, not chosen, here.
 function renderAiModels(account) {
@@ -932,7 +957,7 @@ function renderAiModels(account) {
   const section = accEl('div', 'ai-models');
   const head = accEl('div', 'ai-models__head');
   head.append(
-    accEl('span', 'subtitle ai-models__title', provider.local ? t('accounts.models_on_computer') : t('accounts.models_on_key')),
+    accEl('span', 'subtitle ai-models__title', t('accounts.models_head')),
     accEl('span', 'page-text', t('accounts.ticked_note')));
   const canList = provider.local || !!account.key;
   if (canList) {
@@ -1059,11 +1084,13 @@ function renderAiPane(account, newKind) {
       : t('accounts.listed_after_key')));
     return pane;
   }
+  if (aiModelOf(vaultSettings().chat_model).problem) pane.append(renderForConversations(account));
   pane.append(renderAiModels(account));
 
+  // What leaves this PC, in words: nothing for an Ollama here.
   const sends = accEl('div', 'ai-sends');
   sends.append(accEl('span', 'label', t('accounts.sends')),
-    accEl('span', '', t('accounts.sends_item')));
+    accEl('span', '', aiRunsHere(account) ? t('accounts.local_sends') : t('accounts.sends_item')));
   pane.append(sends);
 
   // A key is disconnected (forgotten) first; the account is then removed.
