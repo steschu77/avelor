@@ -273,7 +273,12 @@ accounts with a detail pane.
 - **AI providers**: the AI provider menu offers Anthropic, OpenAI, Mistral
   and Gemini with an API key, and Ollama by its address. A key or an
   address is checked by listing the provider's models before it is stored;
-  until then it stays an input, with Save and ×. The pane lists the models with their price
+  until then it stays an input, with Save and ×. While conversations have
+  no model that works, the pane offers one first, "For conversations: Pick
+  a model", the account's listed models with their prices: a pick ticks it
+  and picks it for conversations at once (`set_ai_settings`, then
+  `set_vault_settings`). Under "Models you can pick" the pane lists the
+  models with their price
   per million tokens, in the provider's order, ticked or not, a ticked one
   the provider no longer lists after them in red: ticking one offers it in
   the features' pickers, which offer them in that order, and
@@ -281,7 +286,10 @@ accounts with a detail pane.
   Conversations, a watch with its steps that run with it ("Scanner · OCR,
   analysis", a PDF watch's reading as "reading"), or an email filter with
   its ("Fetch email · jan@gmail.com · analysis, reading"); an unticked
-  model still names them, as they are refused until they pick another. A
+  model still names them, as they are refused until they pick another.
+  Under them, what leaves this PC: the question and the entries it is
+  about, as their classification allows (`vault.md#metadata`), or nothing
+  for an Ollama here whose models all run on it (`aiRunsHere`). A
   key provider's pane shows what its calls cost this month
   (`accounts.md#spend-file`); an Ollama account shows whether the server
   answers instead. Disconnecting forgets the key but keeps the account and
@@ -335,7 +343,9 @@ document to another provider. The picker (`aiModelPicker`, `aiShowModels`
 in `features/workspace/models.js`) names the picked model, marked while it is refused:
 a tool in a feature's line (the assistant's head, a watch's step, Import
 scans), or a drop-down box in a form's Model row (Fetch email's reading
-and analysis, an auto-sync's). It opens a menu of every account's offered models, by account; an
+and analysis, an auto-sync's). It opens a menu of every account's offered models, by account,
+each with its price, in and out per million tokens (the account's
+`prices`, the list prices the host knows; `aiPrice`); an
 account without its key is dimmed, and a model on this PC (an Ollama at a
 loopback address, not a cloud tag; `aiModelIsLocal`, as the host's
 `ai::policy::is_local`) says so: the one that reads what is `masked` or

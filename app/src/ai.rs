@@ -12,6 +12,7 @@ use av_utils::id::Id;
 use av_utils::patch::present;
 use serde::{Deserialize, Serialize};
 
+use self::accounts::PriceEntry;
 use crate::app::App;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -48,12 +49,6 @@ struct ModelEntry {
     price: Option<PriceEntry>,
 }
 
-#[derive(Serialize)]
-struct PriceEntry {
-    input: f64,
-    output: f64,
-}
-
 /// `connect_ai`'s answer.
 #[derive(Serialize)]
 struct Connected {
@@ -74,10 +69,7 @@ fn list_models_of(client: &Client, cancel: &Cancel) -> Result<Vec<ModelEntry>> {
     Ok(models
         .into_iter()
         .map(|model| ModelEntry {
-            price: client.price(&model.id).map(|price| PriceEntry {
-                input: price.input,
-                output: price.output,
-            }),
+            price: client.price(&model.id).map(PriceEntry::from),
             id: model.id,
             name: model.name,
             context_window: model.context_window,

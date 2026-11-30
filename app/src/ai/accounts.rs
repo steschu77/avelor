@@ -13,7 +13,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use av_llm::{Client, PROVIDERS, Provider};
+use av_llm::{Client, PROVIDERS, Price, Provider};
 use av_llm::{Ledger, Totals};
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
@@ -182,8 +182,28 @@ pub struct AiAccountMeta<'a> {
     pub status: &'static str,
     pub connected: Option<DateTime>,
     pub offered: &'a [String],
+    /// The offered models' prices, where known (`Client::price`): what the
+    /// pickers show beside them.
+    pub prices: BTreeMap<&'a str, PriceEntry>,
     pub spend_limit: Option<f64>,
     pub spent: Spent,
+}
+
+// ----------------------------------------------------------------------------
+/// A model's price for the page: USD per million tokens.
+#[derive(Serialize)]
+pub struct PriceEntry {
+    pub input: f64,
+    pub output: f64,
+}
+
+impl From<Price> for PriceEntry {
+    fn from(price: Price) -> Self {
+        PriceEntry {
+            input: price.input,
+            output: price.output,
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -292,6 +312,10 @@ impl AiAccount {
 
     // ------------------------------------------------------------------------
     pub fn meta(&self) -> AiAccountMeta<'_> {
+        let client = candidate(self.provider, None, self.address());
+        let prices = (self.settings.offered.iter())
+            .filter_map(|model| Some((model.as_str(), client.price(model)?.into())))
+            .collect();
         AiAccountMeta {
             id: self.id,
             kind: self.provider.as_str(),
@@ -300,6 +324,7 @@ impl AiAccount {
             status: self.status(),
             connected: self.settings.connected,
             offered: &self.settings.offered,
+            prices,
             spend_limit: self.settings.spend_limit,
             spent: self.spent(&month_of(DateTime::now())),
         }
@@ -968,6 +993,24 @@ note: top-level kept
         ollama.set_credentials(None, Some("http://nas:11434".into()));
         assert_eq!(ollama.address(), "http://nas:11434");
         assert!(!ollama.uses_key() && ollama.status() == "unknown");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_accounts_offered_models_carry_their_prices_where_known() {
+        let priced = |provider, offered: &[&str]| {
+            let meta = serde_json::to_value(account(provider, true, offered).meta()).unwrap();
+            meta["prices"].clone()
+        };
+        let anthropic = priced(Provider::Anthropic, &["claude-opus-5-5", "made-up"]);
+        let opus = serde_json::json!({ "claude-opus-5-5": { "input": 4.0, "output": 20.0 } });
+        assert_eq!(anthropic, opus, "an unknown model has none");
+        let free = serde_json::json!({ "llama3": { "input": 0.0, "output": 0.0 } });
+        assert_eq!(
+            priced(Provider::Ollama, &["llama3"]),
+            free,
+            "on this computer"
+        );
     }
 
     // ------------------------------------------------------------------------

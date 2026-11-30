@@ -159,8 +159,8 @@ export function aiModelPicker(choice, onPick, { button = accEl('button'), box = 
 }
 
 // The menu of `aiModelPicker`, at `anchor`: per AI account its offered
-// models (an account without its key dimmed), the pick checked, and the way
-// to Accounts.
+// models with their price, or "on this PC" (an account without its key
+// dimmed), the pick checked, and the way to Accounts.
 function aiShowModels(anchor, choice, onPick) {
   const items = [];
   for (const account of accounts.values()) {
@@ -170,7 +170,8 @@ function aiShowModels(anchor, choice, onPick) {
     for (const model of account.offered) {
       items.push({
         label: model,
-        hint: !usable ? t('models.needs_key') : aiModelIsLocal(account, model) ? t('models.on_this_pc') : '',
+        hint: !usable ? t('models.needs_key') : aiModelIsLocal(account, model) ? t('models.on_this_pc')
+          : account.prices?.[model] ? aiPrice(account.prices[model]) : '',
         checked: choice?.account === account.id && choice?.model === model,
         dim: !usable,
         run: usable ? () => onPick({ account: account.id, model }) : undefined,
@@ -206,6 +207,21 @@ function aiModelIsLocal(account, model) {
   const tag = model.includes(':') ? model.slice(model.lastIndexOf(':') + 1) : model;
   return !!aiProvider(account?.kind)?.local && aiIsLoopback(account.address)
     && tag !== 'cloud' && !tag.endsWith('-cloud');
+}
+
+// A model's price for a row, "$3.00 / $15.00" in and out per million
+// tokens; free, or a dash while unknown.
+export function aiPrice(price) {
+  if (!price) return '\u2014';
+  if (price.input === 0 && price.output === 0) return t('accounts.free');
+  return `${aiUsd(price.input)} / ${aiUsd(price.output)}`;
+}
+
+// Whether what `account`'s offered models are sent stays on this PC: an
+// Ollama at a loopback address, none of its models a cloud tag.
+export function aiRunsHere(account) {
+  return !!aiProvider(account?.kind)?.local && aiIsLoopback(account.address)
+    && (account.offered ?? []).every(model => aiModelIsLocal(account, model));
 }
 
 // The provider's name; Ollama's with "local", or with its host elsewhere.

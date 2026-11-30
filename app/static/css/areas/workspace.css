@@ -200,6 +200,13 @@
 .accounts__pick,
 .accounts__work,
 .accounts__auto,
+/* an AI account's pick for conversations, above its models */
+.ai-conversations {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .accounts__sync {
   display: flex;
   align-items: center;
