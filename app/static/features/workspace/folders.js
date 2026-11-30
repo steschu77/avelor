@@ -16,7 +16,7 @@ import { oncePerFrame } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
-import { registerActions, runAction } from '../../core/actions.js';
+import { registerAction, registerActions, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { showError, store } from '../../model/state.js';
 import { entities, parseContact, watches } from '../../model/entities.js';
@@ -221,11 +221,18 @@ function watchStartDraft(type) {
   scheduleRenderFolders();
 }
 
+// The Folders page with a new watch's pane, of `type`: "+ Source"'s
+// entries (the `folders.add_watch` action, features/sources.js).
+function addWatch(type) {
+  watchStartDraft(type);
+  openVaultOp('folders');
+}
+registerAction({ id: 'folders.add_watch', run: addWatch });
+
 // The Folders page with a new bank account's pane: the Bank lens's empty
 // state.
 export function addBankAccount() {
-  watchStartDraft('statements');
-  openVaultOp('folders');
+  addWatch('statements');
 }
 
 // The Folders page with the watch `id`'s pane: its source's Settings...

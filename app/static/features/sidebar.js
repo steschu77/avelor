@@ -30,7 +30,7 @@ import { dropTarget } from '../ui/dropzone.js';
 import { selectFilter } from './selection.js';
 import { openNewProject } from './header.js';
 import { projectMenu, toggleStar } from './projects.js';
-import { accountSources, syncCalendar, vaultSources } from './sources.js';
+import { accountSources, addSourceItems, syncCalendar, vaultSources } from './sources.js';
 import { importLabel, importWatch, openWatch, renameWatch } from './workspace/folders.js';
 import { openEmailFetch } from './import/email.js';
 import { revealVault, switchVault } from './workspace/vault.js';
@@ -284,6 +284,11 @@ function addBlueprintProject(blueprint) {
     return store.getState();
   });
 }
+
+// Sources' last row, "+ Source": a place things come from set up
+// (`addSourceItems`).
+const addSourceEl = $('add-source');
+addSourceEl.addEventListener('click', () => showMenu(addSourceEl, addSourceItems()));
 
 // The Projects section's "+ Project": the New project menu, a blank
 // project, then the shipped blueprints, each with what it makes.
