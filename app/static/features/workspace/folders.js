@@ -139,12 +139,19 @@ export function watchName(watch) {
 }
 
 // Import, here and on the watch's source: a statements watch's new files
-// go into its account as a job (`statements_import`, its summary in the jobs
-// panel); the others open the import page of their type (`watch.import`).
-// A refusal shows in the status bar.
+// go into its account as a job (`statements_import`, its result in the
+// status bar); the others open the import page of their type
+// (`watch.import`). A refusal shows in the status bar.
 export function importWatch(id) {
   if (watches.get(id)?.type === 'statements') rpcCall('statements_import', { watch: id });
   else runAction('watch.import', id);
+}
+
+// What a watch's Import says it does, on its pane and in its source's
+// menu: a statements watch's imports at once, the others' open their page.
+export function importLabel(watch) {
+  if (watch.type === 'statements') return t('sidebar.menu_import_new');
+  return watch.type === 'pdf' ? t('sidebar.menu_import_pdfs') : t('sidebar.menu_import_scans');
 }
 
 registerActions(() => [...watches.values()].filter(watch => watch.enabled && watch.folder).map(watch => {
@@ -601,15 +608,15 @@ function renderAccountPick(picked, free) {
   return pick;
 }
 
-// The pane's Import button (`importWatch`); without a folder it waits for
-// one.
-function importButton(id, title, folder = true) {
+// The pane's Import button (`importWatch`), named by what it does
+// (`importLabel`); a statements watch's waits for its folder.
+function importButton(watch, folder) {
   const button = accEl('button', 'btn');
   button.type = 'button';
-  button.title = folder ? title : t('watch.choose_folder_first');
+  if (!folder) button.title = t('watch.choose_folder_first');
   button.disabled = !folder;
-  button.append(iconEl(IMPORT_ICON), t('watch.import'));
-  button.addEventListener('click', () => importWatch(id));
+  button.append(iconEl(IMPORT_ICON), importLabel(watch));
+  button.addEventListener('click', () => importWatch(watch.id));
   return button;
 }
 
@@ -622,9 +629,7 @@ function renderWatchPane(watch) {
   const settings = watchSettings(id);
   const statements = watch.type === 'statements';
   const pane = detailPane();
-  const button = statements
-    ? importButton(id, t('watch.import_statements'), !!settings.folder)
-    : importButton(id, t('watch.import_files'));
+  const button = importButton(watch, !statements || !!settings.folder);
   pane.append(detailHead(t('watch.head', { kind: type.kind, date: pageDate(watch.added) }),
     { icon: type.icon, button }));
   pane.append(...(statements ? renderStatementsParts(id, watch) : renderWatchName(id, settings)),

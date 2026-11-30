@@ -35,10 +35,11 @@ there are none. Each enabled watch is listed in the vault panel's Sources
 under its name, a statements watch under its account's; the source counts
 and filters the entities imported from it, a statements watch's its
 account's statements, whichever watch imported them. Its menu's first
-entry, like the Import button on the watch's pane, opens Import scans for
-an images watch (Import scans…) and a PDF watch (Import PDFs…), and
-imports a statements watch's new files into its account (Import new
-statements, `#statements`); its Settings… opens the watch's pane.
+entry, like the button heading the watch's pane, worded alike
+(`importLabel`), opens Import scans for an images watch (Import scans…)
+and a PDF watch (Import PDFs…), and imports a statements watch's new
+files into its account (Import new statements, `#statements`); its
+Settings… opens the watch's pane.
 
 ### Watch files <a id="watch-files"></a>
 
@@ -365,7 +366,7 @@ whichever watch imported it.
 | K4 | Arrange | drag pages, merge with previous/next, split, edit titles, tick | page only (`scanPlace`, `features/import/scans.js`) | documents as arranged |
 | K5 | Import | Import, Import all, Ctrl+Enter → `scanImport` | `scan_import {watch, docs: [{title, files}]}` → `entity` per document, `ok {imported, failed}`; with the watch's analysis on, the job "Analysing scans" or "Analysing PDFs" (G5's steps) → `entity`, `job`, `account` | documents in `Scans/`, analysed; one file kept beside its document |
 | K6 | Open original | double-click a preview | `scan_open {watch, file}` → `on_ui` → ShellExecute (a `FileLauncher` on Linux) | default image viewer |
-| M1 | Import statements | a statements watch's source (Import new statements) or pane (Import), once its folder is chosen → `importWatch` (`features/workspace/folders.js`) | `statements_import {watch}` → `ok {job}` (`invalid_argument` without a folder); the files listed and read on the job's worker → per file `entity` (the statement, the older ones it took pending transactions from, the other accounts' statements holding a transfer's other half, the account) → `job` with its summary, which the status bar tells until dismissed, "Imported into <account> · …", its Show the account's in Bank | statements in `Accounts/`, the account's balance, its transfers paired, its transactions in their recurring payments |
+| M1 | Import statements | a statements watch's source or pane (Import new statements), once its folder is chosen → `importWatch` (`features/workspace/folders.js`) | `statements_import {watch}` → `ok {job}` (`invalid_argument` without a folder); the files listed and read on the job's worker → per file `entity` (the statement, the older ones it took pending transactions from, the other accounts' statements holding a transfer's other half, the account) → `job` with its summary, which the status bar tells until dismissed, "Imported into <account> · …", its Show the account's in Bank | statements in `Accounts/`, the account's balance, its transfers paired, its transactions in their recurring payments |
 | M2 | Change the account | the pane's name, Bank, Number, Type | `set_title {id, title}`; `set_bank_account {entity, bank?, number?, type?}` → `entity`, `ok` | the account, the watch's name |
 
 ## Design <a id="design"></a>

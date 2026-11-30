@@ -7,9 +7,10 @@
 
 ## Fetch email <a id="fetch-email"></a>
 
-The Email source's Fetch email… opens Fetch email (`features/import/email.js`) in
-the expanded vault area, filled with the account's last filter
-(`accounts.md#google-file`).
+The Email source's Fetch email…, and the one beside the Auto-sync of the
+account's Email row (`#email-auto-sync`), open Fetch email
+(`features/import/email.js`) in the expanded vault area, filled with the
+account's last filter (`accounts.md#google-file`).
 
 - **The filter**: labels (any or all of them), starred, with attachment,
   unread, important, sent by the account, from and to (addresses or

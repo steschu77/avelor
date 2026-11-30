@@ -40,6 +40,7 @@ import { WATCH_READ_STEP, watchType } from './folders.js';
 import { renderEmailSync } from '../import/email.js';
 import { hasGoogleClient, ownGoogleClient, renderGoogleClient } from './client.js';
 import { contactMenu } from '../facts.js';
+import { syncCalendar } from '../sources.js';
 
 // The access rows shown; `tasks` stays in the account (and in every
 // reconnect request) without a row.
@@ -323,7 +324,8 @@ function renderAccessRows(account) {
 }
 
 // Checkboxes for the account's calendars: checked ones show as sources in
-// the sidebar, each with its auto-sync and its Work of. Loaded once per
+// the sidebar, each with its Work of, its auto-sync and Sync now
+// (`syncCalendar`). Loaded once per
 // account (and again after a reconnect), once there is a Google client to
 // ask with.
 function renderCalendarSources(account) {
@@ -374,7 +376,10 @@ function renderCalendarSources(account) {
     if (source && !calendarToggles.has(toggle)) {
       const entity = calendarEntityOf(account, source.id);
       if (entity) row.append(renderWorkOf(entity));
-      row.append(renderCalendarSync(account, source));
+      const now = accEl('button', 'btn', t('sidebar.menu_sync_now'));
+      now.type = 'button';
+      now.addEventListener('click', () => syncCalendar(account, source.id, source.name));
+      row.append(renderCalendarSync(account, source), now);
     }
     list.append(row);
   }
