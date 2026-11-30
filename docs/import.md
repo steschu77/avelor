@@ -154,9 +154,11 @@ vault), following the Accounts page:
 ## Import scans <a id="import-scans"></a>
 
 A watch's Import scans… opens Import scans, and Import PDFs… Import PDFs
-for a PDF watch (`features/import/scans.js`), in the expanded vault area:
+for a PDF watch (`features/import/scans.js`), in the expanded vault area,
+its steps numbered as Fetch email's sections are: 1 · Files, 2 · Read the
+text, 3 · Check and 4 · Import, the last two once something is read:
 
-- **Files in folder** lists the watch's files that aren't read yet and
+- **Files** lists the watch's files that aren't read yet and
   aren't in the vault: the files in its folder (and subfolders, if the
   watch says so) whose names match one of its patterns (`*` and `?`, in
   any case), with their date and size. A file's date is when it was made:
@@ -166,17 +168,17 @@ for a PDF watch (`features/import/scans.js`), in the expanded vault area:
   again. The files in the vault are hidden; "Show the N in the vault"
   lists them too, to read them again: read again, a file's pages replace
   its document's text on import.
-- **Previews**: the selected file of "Files in folder" (a click on its row
+- **Previews**: the selected file of Files (a click on its row
   selects it; the first one at first) is shown large beside the list, and
-  each document in "Ready for import" has a strip of its pages' thumbnails
+  each document in Check has a strip of its pages' thumbnails
   (three at a time, with arrows to the others) beside its page rows. A
   click on a thumbnail or a page row makes that page the document's
   current one, marked in both. A double-click on a preview opens the file
   in its default app (the image viewer). Previews are upright by the
   image's EXIF orientation; a file Windows (on Linux gdk-pixbuf) can't
   decode keeps a striped box ("no preview"), and so does a PDF.
-- **Read** sends a file to the model the watch picked for reading it
-  (`models.read`, picked in the page's foot, "Read by", or in the
+- **Read the text**: Read sends a file to the model the watch picked for
+  reading it (`models.read`, picked in the step, "Read by", or in the
   watch's pane; `accounts.md#model-choice`),
   with the instruction to transcribe the page into Markdown (`reader.rs`,
   which reads an email's attachments too, `email.md#attachments`), one file
@@ -188,8 +190,13 @@ for a PDF watch (`features/import/scans.js`), in the expanded vault area:
   scanned pages need; an encrypted PDF reads as "encrypted", without
   text.
   What a file read to is kept while the app runs, as long as the file
-  doesn't change; reading it again replaces it.
-- **Ready for import** groups the read pages into documents: with the
+  doesn't change; reading it again replaces it. With nothing left to read
+  there is no Read; while the pick can't read (no provider, no key, its
+  limit reached, no model picked), the step's button is what is missing,
+  as the assistant's guide has it (`aiFix`, `assistant.md#conversations`):
+  Set up an AI provider, Enter Gemini's key, Raise the limit, Choose a
+  model, or Pick a model with the menu of models.
+- **Check** groups the read pages into documents: with the
   watch's Collect "taken within 2 min", a page joins the document with a
   page taken within two minutes of it, in the order they were taken; with
   "one per image", every page is a document of its own. Documents go by

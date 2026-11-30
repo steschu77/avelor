@@ -182,6 +182,10 @@
     "other": "Sin leer: {failed} de {n} archivos"
   },
   "ai.failures": "{failed}; {error}",
+  "ai.fix.key": "Introducir la clave de {name}",
+  "ai.fix.limit": "Subir el límite",
+  "ai.fix.pick": "Elegir un modelo",
+  "ai.fix.provider": "Configurar un proveedor de IA",
   "ai.item_failed": "«{title}»: {error}",
   "ai.kept_from": {
     "one": "{n} elemento queda para un modelo en este PC, por su clasificación",
@@ -455,15 +459,12 @@
   "chat.empty_answer": "La respuesta estaba vacía.",
   "chat.failed_label": "Asistente · falló",
   "chat.gone": "La conversación ya no existe.",
-  "chat.guide.choose": "Elegir un modelo",
   "chat.guide.gone": "La cuenta de {model}, el modelo elegido para las conversaciones, ya no existe.",
   "chat.guide.key": "{name} necesita su clave de API antes de que {model} pueda conversar.",
   "chat.guide.limit": "{name} ha alcanzado su límite de gasto de {limit} este mes.",
   "chat.guide.offered": "{name} ya no ofrece {model}, el modelo elegido para las conversaciones.",
   "chat.guide.pick": "Elige el modelo con el que se responden las conversaciones.",
   "chat.guide.provider": "Las conversaciones necesitan un proveedor de IA: una clave de API de Anthropic, OpenAI, Mistral o Gemini, o un Ollama local.",
-  "chat.guide.raise": "Subir el límite",
-  "chat.guide.set_up": "Configurar un proveedor de IA",
   "chat.guide.tick": "Marca un modelo en Cuentas y luego elígelo para las conversaciones.",
   "chat.kept_from": "Retenido para {model}: {kept}",
   "chat.kept_from_model": "Retenido para el modelo: {kept}",
@@ -1527,7 +1528,6 @@
   "scans.drop_new_doc": "Suelta aquí para hacer de ella un documento propio",
   "scans.encrypted": "cifrado",
   "scans.failed_with": "falló · {status}",
-  "scans.files_in_folder": "Archivos en la carpeta",
   "scans.gone": "{name} ya no está en la carpeta.",
   "scans.hide_in_vault": "Ocultar los archivos de la bóveda",
   "scans.images_only": "Solo se pueden leer imágenes JPEG, PNG, GIF y WebP.",
@@ -1589,7 +1589,6 @@
   "scans.reading": "Leyendo escaneos · {watch}",
   "scans.reading_pdfs": "Leyendo PDF · {watch}",
   "scans.reading_words": "leyendo · {n} palabras",
-  "scans.ready": "Listo para importar",
   "scans.replace_again": {
     "one": "Haz clic de nuevo para sustituir {n} texto",
     "other": "Haz clic de nuevo para sustituir {n} textos"
@@ -1602,6 +1601,10 @@
     "one": "{n} documento ya está en la bóveda: importarlo sustituye su texto y se pierden sus cambios; el análisis vuelve a ejecutarse sobre él.",
     "other": "{n} documentos ya están en la bóveda: importarlos sustituye sus textos y se pierden sus cambios; el análisis vuelve a ejecutarse sobre ellos."
   },
+  "scans.section.check": "3 · Revisar",
+  "scans.section.files": "1 · Archivos",
+  "scans.section.import": "4 · Importar",
+  "scans.section.read": "2 · Leer el texto",
   "scans.show_in_vault": "Mostrar los {n} de la bóveda",
   "scans.size": "Tamaño",
   "scans.split": "Dividir",

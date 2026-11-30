@@ -182,6 +182,10 @@
     "other": "Nicht gelesen: {failed} von {n} Dateien"
   },
   "ai.failures": "{failed}; {error}",
+  "ai.fix.key": "{name}-Schlüssel eingeben",
+  "ai.fix.limit": "Limit erhöhen",
+  "ai.fix.pick": "Modell auswählen",
+  "ai.fix.provider": "KI-Anbieter einrichten",
   "ai.item_failed": "„{title}“: {error}",
   "ai.kept_from": {
     "one": "{n} Eintrag bleibt wegen seiner Klassifizierung einem Modell auf diesem PC vorbehalten",
@@ -449,15 +453,12 @@
   "chat.empty_answer": "Die Antwort war leer.",
   "chat.failed_label": "Assistent · fehlgeschlagen",
   "chat.gone": "Die Unterhaltung gibt es nicht mehr.",
-  "chat.guide.choose": "Modell auswählen",
   "chat.guide.gone": "Das Konto von {model}, dem für Unterhaltungen gewählten Modell, gibt es nicht mehr.",
   "chat.guide.key": "{name} braucht seinen API-Schlüssel, bevor {model} antworten kann.",
   "chat.guide.limit": "{name} hat sein Ausgabenlimit von {limit} in diesem Monat erreicht.",
   "chat.guide.offered": "{name} bietet {model}, das für Unterhaltungen gewählte Modell, nicht mehr an.",
   "chat.guide.pick": "Wähle das Modell, mit dem Unterhaltungen beantwortet werden.",
   "chat.guide.provider": "Unterhaltungen brauchen einen KI-Anbieter: einen API-Schlüssel für Anthropic, OpenAI, Mistral oder Gemini oder ein lokales Ollama.",
-  "chat.guide.raise": "Limit erhöhen",
-  "chat.guide.set_up": "KI-Anbieter einrichten",
   "chat.guide.tick": "Hake unter Konten ein Modell an und wähle es dann für Unterhaltungen.",
   "chat.kept_from": "Vor {model} zurückgehalten: {kept}",
   "chat.kept_from_model": "Vor dem Modell zurückgehalten: {kept}",
@@ -1452,7 +1453,6 @@
   "scans.drop_new_doc": "Hier ablegen, um ein eigenes Dokument daraus zu machen",
   "scans.encrypted": "verschlüsselt",
   "scans.failed_with": "fehlgeschlagen · {status}",
-  "scans.files_in_folder": "Dateien im Ordner",
   "scans.gone": "{name} ist nicht mehr im Ordner.",
   "scans.hide_in_vault": "Die Dateien im Tresor ausblenden",
   "scans.images_only": "Nur JPEG-, PNG-, GIF- und WebP-Bilder können gelesen werden.",
@@ -1514,7 +1514,6 @@
   "scans.reading": "Scans werden gelesen · {watch}",
   "scans.reading_pdfs": "PDFs werden gelesen · {watch}",
   "scans.reading_words": "wird gelesen · {n} Wörter",
-  "scans.ready": "Bereit zum Import",
   "scans.replace_again": {
     "one": "Erneut klicken, um {n} Text zu ersetzen",
     "other": "Erneut klicken, um {n} Texte zu ersetzen"
@@ -1527,6 +1526,10 @@
     "one": "{n} Dokument ist schon im Tresor: Importieren ersetzt seinen Text, und Änderungen daran gehen verloren; die Analyse läuft erneut darüber.",
     "other": "{n} Dokumente sind schon im Tresor: Importieren ersetzt ihre Texte, und Änderungen daran gehen verloren; die Analyse läuft erneut darüber."
   },
+  "scans.section.check": "3 · Prüfen",
+  "scans.section.files": "1 · Dateien",
+  "scans.section.import": "4 · Importieren",
+  "scans.section.read": "2 · Text lesen",
   "scans.show_in_vault": "Die {n} im Tresor zeigen",
   "scans.size": "Größe",
   "scans.split": "Teilen",

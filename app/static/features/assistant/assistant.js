@@ -38,8 +38,7 @@ import { registerContextTab, selectContextTab } from '../context.js';
 import { createdNote } from '../context.js';
 import { linkTarget } from '../panel/panel.js';
 import {
-  aiAnyOffered, aiModelOf, aiModelPicker, aiOpenAccounts, aiProvider,
-  aiShowModels,
+  aiAnyOffered, aiFix, aiModelOf, aiModelPicker, aiProvider,
 } from '../workspace/models.js';
 import { aiUsd } from '../workspace/models.js';
 import {
@@ -490,43 +489,24 @@ function renderAssistantSuggestions(message, setup) {
   return row;
 }
 
-// What keeps the picked model from answering, with the way out: the menu
-// of models, or Accounts.
+// What keeps the picked model from answering, with the way out as its
+// button (`aiFix`): the menu of models, or Accounts.
 function renderAssistantGuide(setup) {
   const guide = accEl('div', 'chat__hint chat__guide');
   const name = setup.account ? aiProvider(setup.account.kind).name : '';
-  const pickable = aiAnyOffered();
   let text;
-  let label = t('models.pick');
-  let pick = pickable;
-  if (setup.problem === 'provider') {
-    text = t('chat.guide.provider');
-    label = t('chat.guide.set_up');
-    pick = false;
-  } else if (setup.problem === 'key') {
-    text = t('chat.guide.key', { name, model: setup.model });
-    label = t('open.named', { name });
-    pick = false;
-  } else if (setup.problem === 'limit') {
-    text = t('chat.guide.limit', { name, limit: aiUsd(setup.account.spend_limit) });
-    label = t('chat.guide.raise');
-    pick = false;
-  } else if (setup.problem === 'gone') {
-    text = t('chat.guide.gone', { model: setup.model });
-  } else if (setup.problem === 'offered') {
-    text = t('chat.guide.offered', { name, model: setup.model });
-  } else if (pickable) {
-    text = t('chat.guide.pick');
-  } else {
-    text = t('chat.guide.tick');
-    label = t('chat.guide.choose');
-  }
-  const button = accEl('button', 'btn', label);
+  if (setup.problem === 'provider') text = t('chat.guide.provider');
+  else if (setup.problem === 'key') text = t('chat.guide.key', { name, model: setup.model });
+  else if (setup.problem === 'limit') text = t('chat.guide.limit', { name, limit: aiUsd(setup.account.spend_limit) });
+  else if (setup.problem === 'gone') text = t('chat.guide.gone', { model: setup.model });
+  else if (setup.problem === 'offered') text = t('chat.guide.offered', { name, model: setup.model });
+  else text = aiAnyOffered() ? t('chat.guide.pick') : t('chat.guide.tick');
+  const fix = aiFix(setup, vaultSettings().chat_model, assistantPickModel);
+  const button = accEl('button', 'btn', fix.label);
   button.type = 'button';
   button.addEventListener('click', ev => {
-    if (!pick) return aiOpenAccounts(setup.account?.id);
-    ev.stopPropagation();
-    aiShowModels(button, vaultSettings().chat_model, assistantPickModel);
+    if (fix.menu) ev.stopPropagation();
+    fix.run(button);
   });
   guide.append(accEl('div', '', text), button);
   return guide;

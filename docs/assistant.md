@@ -77,8 +77,11 @@ when it started.
   (`chat-model`, `set_vault_settings`). With no model picked, or one the
   host would refuse (its account gone or without its key, no longer
   offered, its spend limit reached), the head is marked and a setup guide
-  replaces the input (`renderAssistantGuide`), with the menu of models or a
-  button to Accounts. A refused message comes back in the host's words,
+  replaces the input (`renderAssistantGuide`), its button what is missing
+  (`aiFix`, shared with a scan's read): Set up an AI provider, Enter
+  Gemini's key and Raise the limit open Accounts, as does Choose a model
+  while no account offers one, else Pick a model opens the menu of models.
+  A refused message comes back in the host's words,
   nothing written, the draft back in the input.
 
 ## Context <a id="context"></a>

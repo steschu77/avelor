@@ -38,7 +38,7 @@ import {
   closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage,
 } from '../../ui/page.js';
 import {
-  aiMissingHint, aiModelOf, aiModelPicker,
+  aiFix, aiMissingHint, aiModelOf, aiModelPicker,
 } from '../workspace/models.js';
 import {
   WATCH_READ_STEP, watchName, watchSetModel, watchSettings, watchType,
@@ -513,8 +513,8 @@ function renderScans() {
   const watch = watches.get(scan.watch);
   if (!watch) return;
   const page = accEl('div', 'page');
-  page.append(...renderScanHead(watch), renderScanFiles());
-  if (scan.docs.length) page.append(renderScanDocs());
+  page.append(...renderScanHead(watch), renderScanFiles(), renderScanRead());
+  if (scan.docs.length) page.append(renderScanDocs(), renderScanImport());
   replaceVaultPage(page);
 }
 
@@ -529,7 +529,8 @@ function renderScanHead(watch) {
   return [head, accEl('div', 'page-text', `${blurb} ${t('scans.nothing_written')}`)];
 }
 
-// The files not read yet: each with a Read button, or where its read stands.
+// Its steps, numbered as Fetch email's sections are. Files, the first: the
+// files not read yet, each with a Read button, or where its read stands.
 function renderScanFiles() {
   const part = accEl('section', 'scans__part');
   const files = [...scan.files.values()];
@@ -537,7 +538,7 @@ function renderScanFiles() {
   const inVault = files.filter(f => f.in_vault).length;
   const fresh = unread.filter(f => !f.in_vault).length;
 
-  const head = accEl('div', 'section-head', t('scans.files_in_folder'));
+  const head = accEl('div', 'section-head', t('scans.section.files'));
   const note = scan.listed
     ? [t('scans.to_read', { n: fresh }), inVault && t('email.in_vault_n', { n: inVault }),
       t('scans.listed_at', { time: TIME_FORMAT.format(scan.listed) })]
@@ -555,7 +556,6 @@ function renderScanFiles() {
   part.append(head);
   if (scan.listError) part.append(accEl('div', 'error-note', scan.listError));
 
-  const ai = scanSetup();
   const blocked = scanReadBlocked();
   if (unread.length) {
     const list = accEl('div', 'scans__files');
@@ -573,16 +573,38 @@ function renderScanFiles() {
       ? t('scans.all_read')
       : t('scans.none_match')));
   }
+  return part;
+}
 
+// Read the text, the second step: Read for the files not read yet -- none
+// with nothing to read -- or, while the read's model can't, what is missing
+// as its button (`aiFix`); Stop while reading, and the model it reads with.
+function renderScanRead() {
+  const part = accEl('section', 'scans__part');
+  part.append(accEl('div', 'section-head', t('scans.section.read')));
+  const files = [...scan.files.values()];
+  const ai = scanSetup();
   const foot = accEl('div', 'scans__foot');
-  const readable = unread.filter(f => !scanBusy(f));
-  const readAll = accEl('button', 'btn btn--primary');
-  readAll.type = 'button';
-  readAll.append(iconEl(SCAN_READ_ICON),
-    readable.length === 1 ? t('scans.read_one') : t('scans.read_all', { n: readable.length }));
-  readAll.disabled = !readable.length || blocked;
-  readAll.addEventListener('click', () => scanRead(readable.map(f => f.file)));
-  foot.append(readAll);
+  const readable = scanUnread().filter(f => !scanBusy(f));
+  const fix = readable.length && ai.problem && !scanType()?.read.optional
+    ? aiFix(ai, scanReadModel(), scanPickModel) : null;
+  if (fix) {
+    const button = accEl('button', 'btn btn--primary', fix.label);
+    button.type = 'button';
+    button.addEventListener('click', ev => {
+      if (fix.menu) ev.stopPropagation();
+      fix.run(button);
+    });
+    foot.append(button);
+  } else if (readable.length) {
+    const readAll = accEl('button', 'btn btn--primary');
+    readAll.type = 'button';
+    readAll.append(iconEl(SCAN_READ_ICON),
+      readable.length === 1 ? t('scans.read_one') : t('scans.read_all', { n: readable.length }));
+    readAll.disabled = scanReadBlocked();
+    readAll.addEventListener('click', () => scanRead(readable.map(f => f.file)));
+    foot.append(readAll);
+  }
   if (files.some(scanBusy)) {
     const stop = accEl('button', 'btn', t('scans.stop_reading'));
     stop.type = 'button';
@@ -592,7 +614,7 @@ function renderScanFiles() {
   const by = accEl('span', 'note');
   by.append(...parts('scans.read_by', { picker: aiModelPicker(scanReadModel(), scanPickModel) }));
   foot.append(by);
-  if (ai.problem) foot.append(...aiMissingHint(ai, scanType()?.read.what ?? t('feature.ocr')));
+  if (ai.problem) foot.append(...aiMissingHint(ai, scanType()?.read.what ?? t('feature.ocr'), { open: !fix }));
   if (scanAnalysisBlocked()) foot.append(renderScanAnalysisNote());
   part.append(foot);
   if (scan.error) part.append(accEl('div', 'error-note', scan.error));
@@ -659,11 +681,11 @@ function renderScanFigure(f) {
   return figure;
 }
 
-// The documents of the read pages, then Import.
+// Check, the third step: the documents of the read pages.
 function renderScanDocs() {
   const part = accEl('section', 'scans__part');
   const pages = scan.docs.reduce((n, doc) => n + doc.pages.length, 0);
-  const head = accEl('div', 'section-head', t('scans.ready'));
+  const head = accEl('div', 'section-head', t('scans.section.check'));
   head.append(accEl('span', 'section-head__note',
     `${t('types.count_documents', { n: scan.docs.length })} \u00b7 ${t('scans.pages', { n: pages })}`));
 
@@ -688,6 +710,13 @@ function renderScanDocs() {
     list.append(zone);
   }
 
+  part.append(head, select, list);
+  return part;
+}
+
+// Import, the fourth step: the ticked documents into the vault.
+function renderScanImport() {
+  const part = accEl('section', 'scans__part');
   const foot = accEl('div', 'scans__foot');
   const checked = scan.docs.filter(doc => doc.checked);
   const replacing = checked.filter(scanDocReplaces);
@@ -710,7 +739,7 @@ function renderScanDocs() {
     foot.append(accEl('div', 'note scans__warning', t('scans.replacing', { n: replacing.length })));
   }
   if (scanAnalysisBlocked()) foot.append(renderScanAnalysisNote());
-  part.append(head, select, list, foot);
+  part.append(accEl('div', 'section-head', t('scans.section.import')), foot);
   return part;
 }
 
