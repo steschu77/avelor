@@ -125,7 +125,13 @@ the Vault page alone.
   until its row goes (`features/sources.js`);
   its menu syncs it: a calendar right away (`calendar.md`), Email
   opens Fetch email (`email.md`). While auto-sync
-  is on, "auto" follows its name (`.nav-item__auto`).
+  is on, "auto" follows its name (`.nav-item__auto`). The last row, "+
+  Source", sets up another place things come from, a menu
+  (`addSourceItems`): Email and calendar… (Accounts at Google's sign-in,
+  in a build with Google), Scans and photos… and PDFs… (Folders at a new
+  watch of that kind), Bank statements… (Folders at a new bank account).
+  Each opens its page as it is, nothing is made until it is finished
+  there, and an entry's source stays the one it came in by.
 - **Workspace**: Accounts, Folders, Vault, Trash.
 - **Help and settings**: at the foot, under what scrolls, a menu: the
   keyboard shortcuts (`ui.md#go-to`) and Settings (`ui.md#settings`).

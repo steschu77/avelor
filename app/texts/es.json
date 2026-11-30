@@ -1758,6 +1758,7 @@
   "shell.vault_menu": "Menú de la bóveda",
   "shell.vault_panel": "Panel de la bóveda",
   "sidebar.add_project": "+ Proyecto",
+  "sidebar.add_source": "+ Fuente",
   "sidebar.all_projects": "Todos los proyectos",
   "sidebar.all_sources": "Todas las fuentes",
   "sidebar.archived": "Archivados",
@@ -1799,6 +1800,10 @@
   "size.bytes": "{n} B",
   "size.kb": "{n} KB",
   "size.mb": "{n} MB",
+  "source.add.email": "Correo y calendario…",
+  "source.add.pdfs": "PDF…",
+  "source.add.scans": "Escaneos y fotos…",
+  "source.add.statements": "Extractos bancarios…",
   "start.failed": "Avelor no pudo iniciarse.\n\nEl registro en {folder} explica por qué.",
   "start.failed_no_log": "Avelor no pudo iniciarse.",
   "statement.pending": {

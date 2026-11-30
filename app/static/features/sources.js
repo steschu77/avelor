@@ -1,10 +1,11 @@
 // The sources (ui.md#vault-panel): what was made in the app, each enabled
 // folder watch's, each connected account's; the vault panel lists them
 // (features/sidebar.js), the lens head names the one filtering
-// (features/header.js), a job's result shows their entries (`sources.show`).
-// An account's without a row filters no more.
+// (features/header.js), a job's result shows their entries (`sources.show`),
+// "+ Source" sets up another (`addSourceItems`). An account's without a row
+// filters no more.
 
-import { registerAction } from '../core/actions.js';
+import { registerAction, runAction } from '../core/actions.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { showError, store } from '../model/state.js';
@@ -52,6 +53,22 @@ export function accountSources(account) {
     }
   }
   return sources;
+}
+
+// What "+ Source" offers, and P8's setup card: each opens the page that
+// sets up a place things come from, as it is -- Accounts at Google's
+// sign-in (in a build with Google), Folders at a new watch of images or
+// PDFs, or at a new bank account. Nothing is made until it is finished
+// there; an entry's source stays the one it came in by.
+export function addSourceItems() {
+  return [
+    ...(store.getState().google
+      ? [{ label: t('source.add.email'), icon: KIND_ICONS.email.icon, run: () => runAction('accounts.open', 'new') }]
+      : []),
+    { label: t('source.add.scans'), icon: watchType('images').icon, run: () => runAction('folders.add_watch', 'images') },
+    { label: t('source.add.pdfs'), icon: watchType('pdf').icon, run: () => runAction('folders.add_watch', 'pdf') },
+    { label: t('source.add.statements'), icon: watchType('statements').icon, run: () => runAction('bank.add_account') },
+  ];
 }
 
 // Sync the account `account`'s calendar `calendar` (Google's id), named
