@@ -1,6 +1,8 @@
 // The jobs panel (#jobs): a card per job the host runs, from its `job`
 // events (api.md#events), removed a short while after it ends.
-// A job that can be stopped has a Stop button while it runs.
+// A job that can be stopped has a Stop button while it runs. One the user
+// started tells its result in the status bar (`answered`), so its card
+// goes at once.
 
 import { $, accEl } from '../core/dom.js';
 import { rpcOn } from '../core/rpc.js';
@@ -13,9 +15,10 @@ const JOB_REMOVE_DELAY_MS = 1500;
 const JOB_SUMMARY_DELAY_MS = 8000;
 const JOB_STOP_ICON = '#i-stop';
 
-// Show `job` ({ id, label, state, done, total, summary, stoppable }): its card,
-// made on the first event. `summary` is shown after the count, e.g. an ended
-// job's summary; a card with a summary stays a while longer, so it can be read.
+// Show `job` ({ id, label, state, done, total, summary, stoppable, answered }):
+// its card, made on the first event. `summary` is shown after the count, e.g.
+// an ended job's summary; a card with a summary stays a while longer, so it
+// can be read, unless the status bar tells it (`answered`).
 function renderJob(job) {
   let el = jobCards.get(job.id);
   if (!el) {
@@ -38,7 +41,8 @@ function renderJob(job) {
   if (job.state === 'done') {
     jobCards.delete(job.id);
     el.classList.add('is-done');
-    setTimeout(() => el.remove(), job.summary.length ? JOB_SUMMARY_DELAY_MS : JOB_REMOVE_DELAY_MS);
+    const read = job.summary.length && !job.answered;
+    setTimeout(() => el.remove(), read ? JOB_SUMMARY_DELAY_MS : JOB_REMOVE_DELAY_MS);
   }
 }
 

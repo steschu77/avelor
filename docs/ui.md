@@ -503,14 +503,24 @@ of the others.
   the host's log's. So does an error of the page's own, an exception no
   code expected ("Something went wrong: …"), which the host logs too
   (`page_error`); each message once, 20 at most per load.
-- A message about what an undo or a redo did, or what a job brought, goes
-  on its own after 6 seconds, but not while the mouse is over it:
-  "Undone: Renamed The Money Pit"; after a fetch or an auto-sync wrote new
+- A message about what an undo or a redo did, or what an auto-sync
+  brought, goes on its own after 6 seconds, but not while the mouse is
+  over it: "Undone: Renamed The Money Pit"; after an auto-sync wrote new
   email, "3 new emails · jan@gmail.com", or for a single email "New email:
-  <subject>", which a click shows in the Documents lens
-  (`showInDocuments`, `features/lenses/documents.js`): the email selected,
-  its thread unfolded and scrolled to, a filter that would hide it
-  cleared and its type shown.
+  <subject>", whose Show shows it where it lives
+  (`documents.show_made`, `features/lenses/documents.js`): the email
+  selected in the Documents lens, its thread unfolded and scrolled to, a
+  filter that would hide it cleared and its type shown.
+- What a job the user started wrote stays until dismissed, its summary
+  after what it did: "Imported into Checking account · 1 statement · 28
+  transactions", "Fetched from jan@gmail.com · 3 new", "Synced Family · 2
+  new", "Imported from Shoebox · 4 documents" (the scans page's, which is
+  no job; `informResult`). Its Show shows the one entry where it lives, or
+  more as their source's: the vault panel filtered to it, in the lens they
+  live in, a bank account's in Bank, a calendar's in the Calendar, any
+  other's in Documents (`sources.show`, `features/sources.js`). One that
+  wrote nothing, "Imported into Checking account · No new statements",
+  goes on its own; one that failed is an error, under the job's label.
 - What acts at once and Ctrl+Z takes back is said the same way, with Undo
   (`informUndoable`): a delete, "Deleted The Money Pit", an entry's or a
   project's, and a link replaced, "Linked to the invoice instead of the
@@ -530,7 +540,8 @@ jobs panel, not in the status bar.
 
 A card per job from the `job` event (`features/jobs.js`, `renderJob`): its label,
 its progress, a Stop button while it is `stoppable` (an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; an indexing can't be stopped), and its summary when it ends. A card is removed 1.5 s after its job is done, 8 s
-when it has a summary. How jobs run on the host: `architecture.md#jobs`.
+when it has a summary, but for a job the user started, whose summary the
+status bar tells (`answered`). How jobs run on the host: `architecture.md#jobs`.
 
 ## Keys and actions <a id="keys-and-actions"></a>
 
@@ -764,7 +775,7 @@ the days as they were.
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
 | A5 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
-| A7 | Job progress | the `job` event → `renderJob` (`features/jobs.js`) | — | a card per job, removed 1.5 s after done (8 s with a summary) |
+| A7 | Job progress | the `job` event → `renderJob` (`features/jobs.js`) | — | a card per job, removed 1.5 s after done (8 s with a summary, but for one the status bar tells) |
 | A8 | Stop a job | the card's Stop | `cancel_job` → the job's requests cancelled; it ends `stopped · …` | email fetch, calendar sync |
 | A9 | Language | Settings → the language or its form of address → `setLanguage` (`features/workspace/settings.js`) | `set_language {language, formal}` → `config.yaml` `language` | the row says what the next start shows (`localization.md#language`) |
 | A10 | Theme | Settings → System, Light, Dark → `setTheme` | `set_theme {theme}` → `config.yaml` `theme`, the title bar (`UiSignal::theme`) | the page in the theme (`data-theme`) |

@@ -217,7 +217,9 @@ for a PDF watch (`features/import/scans.js`), in the expanded vault area:
   and its body stays empty. A document whose pages aren't read (or
   changed since), are no longer in the folder or are in the vault already,
   isn't written and shows why. Imported documents leave the page; their
-  files count as in the vault from then on.
+  files count as in the vault from then on, and the status bar tells them
+  until dismissed, "Imported from Shoebox · 4 documents", its Show the one
+  document where it lives or the watch's (`informResult`).
 - **Import again**: pages in the vault, read again, form a document of
   their own (an images watch joins them only with pages of the same
   document), marked "replaces “<title>”" and shown with the title the
@@ -363,7 +365,7 @@ whichever watch imported it.
 | K4 | Arrange | drag pages, merge with previous/next, split, edit titles, tick | page only (`scanPlace`, `features/import/scans.js`) | documents as arranged |
 | K5 | Import | Import, Import all, Ctrl+Enter → `scanImport` | `scan_import {watch, docs: [{title, files}]}` → `entity` per document, `ok {imported, failed}`; with the watch's analysis on, the job "Analysing scans" or "Analysing PDFs" (G5's steps) → `entity`, `job`, `account` | documents in `Scans/`, analysed; one file kept beside its document |
 | K6 | Open original | double-click a preview | `scan_open {watch, file}` → `on_ui` → ShellExecute (a `FileLauncher` on Linux) | default image viewer |
-| M1 | Import statements | a statements watch's source (Import new statements) or pane (Import), once its folder is chosen → `importWatch` (`features/workspace/folders.js`) | `statements_import {watch}` → `ok {job}` (`invalid_argument` without a folder); the files listed and read on the job's worker → per file `entity` (the statement, the older ones it took pending transactions from, the other accounts' statements holding a transfer's other half, the account) → `job` with its summary | statements in `Accounts/`, the account's balance, its transfers paired, its transactions in their recurring payments |
+| M1 | Import statements | a statements watch's source (Import new statements) or pane (Import), once its folder is chosen → `importWatch` (`features/workspace/folders.js`) | `statements_import {watch}` → `ok {job}` (`invalid_argument` without a folder); the files listed and read on the job's worker → per file `entity` (the statement, the older ones it took pending transactions from, the other accounts' statements holding a transfer's other half, the account) → `job` with its summary, which the status bar tells until dismissed, "Imported into <account> · …", its Show the account's in Bank | statements in `Accounts/`, the account's balance, its transfers paired, its transactions in their recurring payments |
 | M2 | Change the account | the pane's name, Bank, Number, Type | `set_title {id, title}`; `set_bank_account {entity, bank?, number?, type?}` → `entity`, `ok` | the account, the watch's name |
 
 ## Design <a id="design"></a>

@@ -559,7 +559,7 @@ fn finish(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.remove(&job) else {
         return;
     };
-    app.end_job_with(job, run.counts.summary(&run.queue), run.queue.limit());
+    app.end_job_with(job, run.counts.summary(&run.queue), run.queue.limit(), None);
     ai::account_used(app, run.ai.account);
     if let Some(notice) = run.queue.failures(run.notices.clone(), run.failed.clone()) {
         app.notice(notice);

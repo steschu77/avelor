@@ -27,12 +27,13 @@ import { fileSize } from '../../core/format.js';
 import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
 import { store } from '../../model/state.js';
-import { entities, watches } from '../../model/entities.js';
+import { entities, watchSourceKey, watches } from '../../model/entities.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { penButton } from '../../ui/field.js';
 import { IMPORT_ICON } from '../../ui/icons.js';
 import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
+import { informResult } from '../../ui/statusbar.js';
 import {
   closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage,
 } from '../../ui/page.js';
@@ -40,7 +41,7 @@ import {
   aiMissingHint, aiModelOf, aiModelPicker,
 } from '../workspace/models.js';
 import {
-  WATCH_READ_STEP, watchSetModel, watchSettings, watchType,
+  WATCH_READ_STEP, watchName, watchSetModel, watchSettings, watchType,
 } from '../workspace/folders.js';
 
 const SCAN_GROUP_MS = 2 * 60 * 1000; // pages taken this close are one document
@@ -156,8 +157,10 @@ rpcOn('scan_page', page => {
 });
 
 // Imported documents (`scan_import`'s answer) leave the page, their files
-// now in the vault; a document that failed stays, with its error.
+// now in the vault, and the status bar tells them (`tellImported`); a
+// document that failed stays, with its error.
 function onScanImported(reply) {
+  tellImported(reply.imported);
   for (const { files, id } of reply.imported) {
     for (const file of files) {
       const f = scanFile(file);
@@ -171,6 +174,16 @@ function onScanImported(reply) {
   }
   scanArrange();
   scheduleRenderScans();
+}
+
+// What an import wrote, until its x: "Imported from Shoebox \u00b7 4 documents",
+// one shown where it lives, more as the watch's entries.
+function tellImported(imported) {
+  if (!imported.length) return;
+  const watch = watches.get(scan.watch);
+  const text = [t('scans.imported_from', { watch: watch ? watchName(watch) : '' }),
+    t('types.count_documents', { n: imported.length })].join(' \u00b7 ');
+  informResult(text, imported.length === 1 ? { entity: imported[0].id } : { source: watchSourceKey(scan.watch) });
 }
 
 // ----------------------------------------------------------------------------

@@ -87,6 +87,8 @@ struct CalendarSync {
     account: Id,
     /// Google's id of the synced calendar.
     source: String,
+    /// Its name, for the answer of a sync the user started.
+    name: String,
     /// The vault's calendar entity of the synced calendar.
     calendar: Id,
     events: PlannedEvents,
@@ -408,6 +410,7 @@ fn start(
         job_id,
         account,
         source: source.id.clone(),
+        name: source.name.clone(),
         calendar,
         events,
         auto_sync,
