@@ -182,6 +182,10 @@
     "other": "{failed} of {n} files couldn't be read"
   },
   "ai.failures": "{failed}; {error}",
+  "ai.fix.key": "Enter {name}’s key",
+  "ai.fix.limit": "Raise the limit",
+  "ai.fix.pick": "Choose a model",
+  "ai.fix.provider": "Set up an AI provider",
   "ai.item_failed": "“{title}”: {error}",
   "ai.kept_from": {
     "one": "{n} entry left for a model on this PC, by their classification",
@@ -449,15 +453,12 @@
   "chat.empty_answer": "The answer was empty.",
   "chat.failed_label": "Assistant · failed",
   "chat.gone": "The conversation is gone.",
-  "chat.guide.choose": "Choose a model",
   "chat.guide.gone": "The account of {model}, the model picked for conversations, is gone.",
   "chat.guide.key": "{name} needs its API key before {model} can chat.",
   "chat.guide.limit": "{name} has reached its spend limit of {limit} this month.",
   "chat.guide.offered": "{name} no longer offers {model}, the model picked for conversations.",
   "chat.guide.pick": "Pick the model conversations are answered with.",
   "chat.guide.provider": "Conversations need an AI provider: an API key for Anthropic, OpenAI, Mistral or Gemini, or a local Ollama.",
-  "chat.guide.raise": "Raise the limit",
-  "chat.guide.set_up": "Set up an AI provider",
   "chat.guide.tick": "Tick a model under Accounts, then pick it for conversations.",
   "chat.kept_from": "Kept from {model}: {kept}",
   "chat.kept_from_model": "Kept from the model: {kept}",
@@ -1457,7 +1458,6 @@
   "scans.drop_new_doc": "Drop here to make it a document of its own",
   "scans.encrypted": "encrypted",
   "scans.failed_with": "failed · {status}",
-  "scans.files_in_folder": "Files in folder",
   "scans.gone": "{name} is no longer in the folder.",
   "scans.hide_in_vault": "Hide the files in the vault",
   "scans.images_only": "Only JPEG, PNG, GIF and WebP images can be read.",
@@ -1519,7 +1519,6 @@
   "scans.reading": "Reading scans · {watch}",
   "scans.reading_pdfs": "Reading PDFs · {watch}",
   "scans.reading_words": "reading · {n} words",
-  "scans.ready": "Ready for import",
   "scans.replace_again": {
     "one": "Click again to replace {n} text",
     "other": "Click again to replace {n} texts"
@@ -1532,6 +1531,10 @@
     "one": "{n} document is in the vault already: importing replaces its text, and edits to it are lost; the analysis runs on it again.",
     "other": "{n} documents are in the vault already: importing replaces their texts, and edits to them are lost; the analysis runs on them again."
   },
+  "scans.section.check": "3 · Check",
+  "scans.section.files": "1 · Files",
+  "scans.section.import": "4 · Import",
+  "scans.section.read": "2 · Read the text",
   "scans.show_in_vault": "Show the {n} in the vault",
   "scans.size": "Size",
   "scans.split": "Split",

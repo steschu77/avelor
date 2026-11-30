@@ -73,8 +73,9 @@ export function aiAnyOffered() {
 
 // What `aiModelOf` found wrong (`ai.problem`) for `feature` (a `feature.` text:
 // OCR, the scan analysis), in the host's words, and a button to Accounts where the fix
-// is there: elements to put into a note beside the feature's picker.
-export function aiMissingHint(ai, feature) {
+// is there, unless `open` is false (the step's own button is the fix,
+// `aiFix`): elements to put into a note beside the feature's picker.
+export function aiMissingHint(ai, feature, { open = true } = {}) {
   const name = ai.account ? aiProvider(ai.account.kind).name : '';
   const pick = aiAnyOffered() ? t('ai.pick_model', { feature }) : t('ai.tick_then_pick', { feature });
   const text = {
@@ -86,11 +87,27 @@ export function aiMissingHint(ai, feature) {
     limit: t('ai.limit_for', { feature, name }),
   }[ai.problem];
   const atAccounts = ai.problem !== 'gone' && (ai.problem !== 'pick' || !aiAnyOffered());
-  if (!atAccounts) return [accEl('span', '', text)];
-  const open = accEl('button', 'btn btn--ghost', t('workspace.accounts'));
-  open.type = 'button';
-  open.addEventListener('click', () => aiOpenAccounts(ai.account?.id));
-  return [accEl('span', '', text), open];
+  if (!atAccounts || !open) return [accEl('span', '', text)];
+  const button = accEl('button', 'btn btn--ghost', t('workspace.accounts'));
+  button.type = 'button';
+  button.addEventListener('click', () => aiOpenAccounts(ai.account?.id));
+  return [accEl('span', '', text), button];
+}
+
+// The way out of what `aiModelOf` found wrong (`setup.problem`), as the
+// button of a step that can't run (the assistant's guide, a scan's read):
+// `{ label, run(button), menu }` -- Accounts to set up a provider, enter the
+// account's key or raise its limit, or to tick a model while no account
+// offers any; else the menu of the models (`aiShowModels` at the button,
+// `choice` checked, calling `onPick`; `menu`).
+export function aiFix(setup, choice, onPick) {
+  const name = setup.account ? aiProvider(setup.account.kind).name : '';
+  const atAccounts = label => ({ label, run: () => aiOpenAccounts(setup.account?.id), menu: false });
+  if (setup.problem === 'provider') return atAccounts(t('ai.fix.provider'));
+  if (setup.problem === 'key') return atAccounts(t('ai.fix.key', { name }));
+  if (setup.problem === 'limit') return atAccounts(t('ai.fix.limit'));
+  if (!aiAnyOffered()) return atAccounts(t('ai.fix.pick'));
+  return { label: t('models.pick'), run: button => aiShowModels(button, choice, onPick), menu: true };
 }
 
 // An analysis that is off (`{level, model}`, an email filter's or a watch's;
@@ -144,7 +161,7 @@ export function aiModelPicker(choice, onPick, { button = accEl('button'), box = 
 // The menu of `aiModelPicker`, at `anchor`: per AI account its offered
 // models (an account without its key dimmed), the pick checked, and the way
 // to Accounts.
-export function aiShowModels(anchor, choice, onPick) {
+function aiShowModels(anchor, choice, onPick) {
   const items = [];
   for (const account of accounts.values()) {
     if (!isAiAccount(account) || !account.offered?.length) continue;
@@ -167,7 +184,7 @@ export function aiShowModels(anchor, choice, onPick) {
 
 // Open Workspace -> Accounts on `account`'s pane, or on the page as it is
 // (the `accounts.open` action, features/workspace/accounts.js).
-export function aiOpenAccounts(account) {
+function aiOpenAccounts(account) {
   runAction('accounts.open', account);
 }
 
