@@ -20,6 +20,7 @@ use crate::app::App;
 use crate::documents;
 use crate::google;
 use crate::jobs;
+use crate::jobs::{Answer, Wrote};
 use crate::texts::Text;
 use av_vault::schema::layout;
 use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT, SYNC_TOKEN, TIME_MIN};
@@ -71,14 +72,14 @@ pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
     let Some(sync) = app.calendar.sync.take_if(|s| s.job_id == job_id) else {
         return;
     };
+    let failed = |app: &mut App, why: Text| {
+        app.end_job_answering(job_id, vec![why], answer(&sync, Wrote::Failed));
+    };
     let output = match result {
         Ok(output) => output,
         Err(Error::Cancelled) => return app.end_job(job_id, vec![Text::new("job.stopped")]),
-        Err(Error::Expired) => return app.end_job(job_id, vec![Text::new("calendar.reconnect")]),
-        Err(e) => {
-            let failed = Text::new("job.failed").arg("error", e.to_string());
-            return app.end_job(job_id, vec![failed]);
-        }
+        Err(Error::Expired) => return failed(app, Text::new("calendar.reconnect")),
+        Err(e) => return failed(app, Text::new("job.failed").arg("error", e.to_string())),
     };
 
     // What the stop cancelled isn't a failure; the next sync does it.
@@ -522,8 +523,19 @@ pub(super) fn keep_local_version(app: &mut App, id: Id) -> Result<()> {
 
 // ----------------------------------------------------------------------------
 /// The sync is done: finish the account's sync (`google::finish_sync`), and
-/// end the job with its summary.
+/// end the job with its summary, answered if the user started it.
 fn finish(app: &mut App, sync: CalendarSync, counts: &Counts) {
     google::finish_sync(app, sync.account, |_| {});
-    app.end_job_with(sync.job_id, counts.summary(), false);
+    let wrote =
+        counts.created + counts.updated + counts.deleted + counts.restored + counts.conflicts;
+    let source = Wrote::calendar(sync.account, &sync.source).if_any(wrote > 0);
+    app.end_job_with(sync.job_id, counts.summary(), false, answer(&sync, source));
+}
+
+// ----------------------------------------------------------------------------
+/// What a sync the user started tells once it ended, as `wrote` says; an
+/// auto-sync's tells nothing (`jobs::Answer`).
+fn answer(sync: &CalendarSync, wrote: Wrote) -> Option<Answer> {
+    let done = Text::new("calendar.synced").arg("name", sync.name.as_str());
+    (!sync.auto_sync).then_some(Answer { done, wrote })
 }

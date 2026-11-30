@@ -1,12 +1,15 @@
 // The sources (ui.md#vault-panel): what was made in the app, each enabled
 // folder watch's, each connected account's; the vault panel lists them
 // (features/sidebar.js), the lens head names the one filtering
-// (features/header.js). An account's without a row filters no more.
+// (features/header.js), a job's result shows their entries (`sources.show`).
+// An account's without a row filters no more.
 
+import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
 import { accounts, watchSourceKey, watches } from '../model/entities.js';
 import { KIND_ICONS } from '../ui/icons.js';
+import { selectFilter } from './selection.js';
 import { watchName, watchType } from './workspace/folders.js';
 
 // The sources as the vault panel lists them: what was made in the app; each
@@ -49,6 +52,17 @@ export function accountSources(account) {
   }
   return sources;
 }
+
+// The entries of the source `key` (a job's result, through the
+// `sources.show` action): the vault panel filtered to it, in the lens they
+// live in -- a bank account's in Bank, a calendar's in the Calendar, any
+// other's in Documents.
+function showSource(key) {
+  const watch = watches.get(key.replace(/^watch:/, ''));
+  const lens = watch?.type === 'statements' ? 'bank' : key.includes('\ncalendar\n') ? 'calendar' : 'documents';
+  selectFilter({ selected_source: key, selected_lens: lens });
+}
+registerAction({ id: 'sources.show', run: showSource });
 
 // An account's source that has no row any more -- the account removed or
 // disconnected, its access or the calendar off -- is no filter either, as a

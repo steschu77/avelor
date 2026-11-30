@@ -1,8 +1,9 @@
 //! Long operations as jobs (`architecture.md#jobs`): each has a card
 //! in the page's jobs panel (the `job` event, `api.md#events`), its
 //! requests run under one `Cancel`, and the stoppable ones end early on
-//! `cancel_job`. A vault switch stops the jobs that write into the vault and
-//! opens the new vault once they have ended.
+//! `cancel_job`. One the user started tells its result in the status bar
+//! once it ended (`Answer`). A vault switch stops the jobs that write into
+//! the vault and opens the new vault once they have ended.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,7 @@ use av_utils::cancel::Cancel;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use serde::Serialize;
+use serde_json::json;
 
 use crate::analysis;
 use crate::app::App;
@@ -110,11 +112,65 @@ struct JobEvent<'a> {
     /// failed.
     summary: &'a [Text],
     stoppable: bool,
+    /// The ended job told its result in the status bar (`Answer`).
+    answered: bool,
+}
+
+// ----------------------------------------------------------------------------
+/// What a job the user started tells in the status bar once it ended
+/// (`App::end_job_answering`, `ui.md#status-bar`): what it did, "Imported
+/// into Checking account", before its summary, and what it wrote. An
+/// auto-sync's job tells nothing there.
+pub struct Answer {
+    pub done: Text,
+    pub wrote: Wrote,
+}
+
+// ----------------------------------------------------------------------------
+/// What a job wrote into the vault: whether its answer stays, and what its
+/// Show shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Wrote {
+    /// Nothing: the answer goes on its own.
+    Nothing,
+    /// It failed: the answer is an error, which stays.
+    Failed,
+    /// One entity, which Show shows where it lives.
+    One(Id),
+    /// Entries of the source keyed so, as the vault panel keys its pills
+    /// (the page's `sourceKeyOf`): Show filters to it.
+    Of(String),
+}
+
+impl Wrote {
+    // ------------------------------------------------------------------------
+    /// Entries of the email of the Google account `account`.
+    pub fn email(account: Id) -> Self {
+        Wrote::Of(format!("{account}\nemail"))
+    }
+
+    // ------------------------------------------------------------------------
+    /// Entries of the Google calendar `calendar` of the account `account`.
+    pub fn calendar(account: Id, calendar: &str) -> Self {
+        Wrote::Of(format!("{account}\ncalendar\n{calendar}"))
+    }
+
+    // ------------------------------------------------------------------------
+    /// Entries of the watch `watch`.
+    pub fn watch(watch: Id) -> Self {
+        Wrote::Of(format!("watch:{watch}"))
+    }
+
+    // ------------------------------------------------------------------------
+    /// `self` if `any` was written, else nothing.
+    pub fn if_any(self, any: bool) -> Self {
+        if any { self } else { Wrote::Nothing }
+    }
 }
 
 // ----------------------------------------------------------------------------
 /// The `job` event's data for `job` as it is now.
-fn event(id: Id, job: &Job, summary: &[Text], ended: bool) -> serde_json::Value {
+fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> serde_json::Value {
     let state = match (ended, job.stopping) {
         (true, _) => "done",
         (false, true) => "stopping",
@@ -128,6 +184,7 @@ fn event(id: Id, job: &Job, summary: &[Text], ended: bool) -> serde_json::Value 
         total: job.total,
         summary,
         stoppable: !ended && !job.stopping && job.kind.stoppable(),
+        answered,
     };
     serde_json::to_value(event).unwrap_or_default()
 }
@@ -145,7 +202,7 @@ impl App {
             cancel: Cancel::new(),
             stopping: false,
         };
-        self.post_event("job", event(id, &job, &[], false));
+        self.post_event("job", event(id, &job, &[], false, false));
         self.jobs.running.insert(id, job);
         id
     }
@@ -157,15 +214,23 @@ impl App {
             return;
         };
         (job.done, job.total) = (done, total);
-        let data = event(id, job, &[], false);
+        let data = event(id, job, &[], false, false);
         self.post_event("job", data);
     }
 
     // ------------------------------------------------------------------------
     /// The job `id` ended, with its `summary`'s parts, which the log keeps
-    /// too. One that wasn't stopped did all its steps. Then a pending vault
-    /// switch may go on.
+    /// too: `end_job_answering` without an answer.
     pub fn end_job(&mut self, id: Id, summary: Vec<Text>) {
+        self.end_job_answering(id, summary, None);
+    }
+
+    // ------------------------------------------------------------------------
+    /// The job `id` ended, with its `summary`'s parts, which the log keeps
+    /// too; one the user started tells it in the status bar as `answer`
+    /// says. One that wasn't stopped did all its steps. Then a pending vault
+    /// switch may go on.
+    pub fn end_job_answering(&mut self, id: Id, summary: Vec<Text>, answer: Option<Answer>) {
         let Some(mut job) = self.jobs.running.remove(&id) else {
             return;
         };
@@ -174,7 +239,11 @@ impl App {
         if !job.stopping {
             job.done = job.total;
         }
-        self.post_event("job", event(id, &job, &summary, true));
+        let answered = answer.is_some();
+        self.post_event("job", event(id, &job, &summary, true, answered));
+        if let Some(answer) = answer {
+            self.answer(answer, job.label, summary);
+        }
         if self.jobs.pending_vault.is_some() {
             // Not from inside the job's own continuation, which may still
             // be using the vault.
@@ -185,10 +254,35 @@ impl App {
     // ------------------------------------------------------------------------
     /// End the job `id` with a summary of its `counts`, which says
     /// whether it was stopped, or stopped at the spend limit (`limit`,
-    /// `job_summary`).
-    pub fn end_job_with(&mut self, id: Id, counts: Vec<Text>, limit: bool) {
+    /// `job_summary`), and with `answer` if the user started it.
+    pub fn end_job_with(&mut self, id: Id, counts: Vec<Text>, limit: bool, answer: Option<Answer>) {
         let summary = job_summary(counts, self.job_stopping(id), limit);
-        self.end_job(id, summary);
+        self.end_job_answering(id, summary, answer);
+    }
+
+    // ------------------------------------------------------------------------
+    /// Tell in the status bar (the event `notice`) what the job labelled
+    /// `label` did, as `answer` says, its `summary` after it: what it wrote
+    /// stays until dismissed, with Show (`stays`, `entity` or `source`);
+    /// nothing written goes on its own; a failure is an error, under the
+    /// job's own label.
+    fn answer(&self, answer: Answer, label: Text, summary: Vec<Text>) {
+        let head = if answer.wrote == Wrote::Failed {
+            label
+        } else {
+            answer.done
+        };
+        log::info!("Notice: {}", head.key);
+        let text: Vec<Text> = std::iter::once(head).chain(summary).collect();
+        let notice = match answer.wrote {
+            Wrote::Nothing => json!({ "level": "info", "text": text }),
+            Wrote::Failed => json!({ "level": "error", "text": text }),
+            Wrote::One(id) => json!({ "level": "info", "text": text, "stays": true, "entity": id }),
+            Wrote::Of(source) => {
+                json!({ "level": "info", "text": text, "stays": true, "source": source })
+            }
+        };
+        self.post_event("notice", notice);
     }
 
     // ------------------------------------------------------------------------
@@ -252,7 +346,7 @@ impl App {
         }
         job.stopping = true;
         job.cancel.cancel();
-        let data = event(id, job, &[], false);
+        let data = event(id, job, &[], false, false);
         self.post_event("job", data);
     }
 
@@ -455,8 +549,55 @@ mod tests {
             .app
             .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
         h.app.end_job(id, vec![Text::new("count.new").arg("n", 3)]);
-        let jobs = events(&h.take(), "job");
+        let sent = h.take();
+        let jobs = events(&sent, "job");
         assert_eq!(state(&jobs[1]), ("done", 1, 1, false));
+        assert_eq!(jobs[1]["answered"], false);
+        assert!(
+            events(&sent, "notice").is_empty(),
+            "an auto-sync's says nothing"
+        );
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_job_the_user_started_tells_what_it_wrote_until_dismissed() {
+        let mut h = Harness::new("job-answer");
+        let watch = Id::generate();
+        let id = h
+            .app
+            .start_job(JobKind::StatementImport, Text::new("bank.importing"), 1);
+        let answer = Answer {
+            done: Text::new("bank.imported").arg("account", "Checking"),
+            wrote: Wrote::watch(watch),
+        };
+        let summary = vec![Text::new("bank.count.statements").arg("n", 1)];
+        h.app.end_job_answering(id, summary, Some(answer));
+        let sent = h.take();
+        assert_eq!(events(&sent, "job")[1]["answered"], true);
+        let notice = &events(&sent, "notice")[0];
+        assert_eq!(notice["stays"], true);
+        assert_eq!(notice["source"], format!("watch:{watch}"));
+        assert_eq!(
+            shown(&notice["text"]),
+            "Imported into Checking · 1 statement"
+        );
+
+        let id = h
+            .app
+            .start_job(JobKind::StatementImport, Text::new("bank.importing"), 1);
+        let answer = Answer {
+            done: Text::new("bank.imported"),
+            wrote: Wrote::Nothing,
+        };
+        h.app
+            .end_job_answering(id, vec![Text::new("bank.no_new_statements")], Some(answer));
+        let notice = &events(&h.take(), "notice")[0];
+        assert_eq!(notice["level"], "info");
+        assert!(
+            notice.get("stays").is_none(),
+            "nothing written goes on its own"
+        );
     }
 
     // ------------------------------------------------------------------------

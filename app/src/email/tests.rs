@@ -398,16 +398,25 @@ fn a_fetch_answers_its_job_and_finishes_the_accounts_sync() {
     let shapes = shape(&sent);
     assert_eq!(
         shapes,
-        ["job", "reply", "account", "job", "reply"],
+        ["job", "reply", "account", "job", "notice", "reply"],
         "{sent:?}"
     );
     let job = &sent[0]["data"]["id"];
     assert_eq!(sent[1]["ok"]["job"], *job);
     assert_eq!(sent[3]["data"]["state"], "done");
     assert_eq!(shown(&sent[3]["data"]["summary"]), "nothing to fetch");
-    assert_eq!(sent[4]["err"]["code"], "unsupported", "one fetch at a time");
+    let told = &sent[4]["data"];
     assert_eq!(
-        shown(&sent[4]["err"]["text"]),
+        (shown(&told["text"]), told.get("stays")),
+        (
+            format!("Fetched from {CONNECTED}@example.com · nothing to fetch"),
+            None
+        ),
+        "nothing written goes on its own"
+    );
+    assert_eq!(sent[5]["err"]["code"], "unsupported", "one fetch at a time");
+    assert_eq!(
+        shown(&sent[5]["err"]["text"]),
         "Another fetch is still running."
     );
 
@@ -684,6 +693,15 @@ fn new_email_is_told_by_its_title_or_its_count() {
 // ------------------------------------------------------------------------
 #[test]
 fn a_fetch_that_wrote_email_tells_the_page_after_its_end() {
+    for origin in [Origin::Manual, Origin::AutoSync] {
+        a_fetch_wrote_one_email(origin);
+    }
+}
+
+// ------------------------------------------------------------------------
+/// One email written by a fetch of `origin`: the user's fetch tells its end
+/// until dismissed, with the email; an auto-sync's says "New email".
+fn a_fetch_wrote_one_email(origin: Origin) {
     let known = format!(
         "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b32\ntitle: Nebenkosten 2026\nremote:\n  account: {CONNECTED}\n  remote:\n  - gmail-id: g1\nemail: {{}}\n---\nBody\n"
     );
@@ -697,7 +715,7 @@ fn a_fetch_that_wrote_email_tells_the_page_after_its_end() {
         queue: VecDeque::new(),
         skipped: 0,
         replace: HashSet::new(),
-        origin: Origin::Manual,
+        origin,
         started: DateTime::now(),
         analysis: None,
         attachments: None,
@@ -719,14 +737,19 @@ fn a_fetch_that_wrote_email_tells_the_page_after_its_end() {
         "{sent:?}"
     );
     assert_eq!(shown(&sent[2]["data"]["summary"]), "1 new");
+    let told = &sent[3]["data"];
     assert_eq!(
-        (&sent[3]["data"]["level"], &sent[3]["data"]["entity"]),
+        (&told["level"], &told["entity"]),
         (&json!("info"), &json!(email))
     );
-    assert_eq!(
-        shown(&sent[3]["data"]["text"]),
-        "New email: Nebenkosten 2026"
-    );
+    if origin == Origin::Manual {
+        assert_eq!(told["stays"], true);
+        let text = format!("Fetched from {CONNECTED}@example.com · 1 new");
+        assert_eq!(shown(&told["text"]), text);
+    } else {
+        assert!(told.get("stays").is_none());
+        assert_eq!(shown(&told["text"]), "New email: Nebenkosten 2026");
+    }
 }
 
 // ------------------------------------------------------------------------

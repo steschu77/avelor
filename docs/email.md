@@ -124,9 +124,13 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
 
 ## New-email notices
 
-After a fetch or an auto-sync run wrote new email, the status bar says so
+After an auto-sync run wrote new email, the status bar says so
 (`email::fetch::new_email_notice` → `App::inform`, an `info` notice;
-`ui.md#status-bar`).
+`ui.md#status-bar`). A fetch the user started tells its end instead, until
+dismissed: "Fetched from jan@gmail.com · 3 new", its Show the one new
+email or the account's email (`jobs::Answer`). The reading of its
+attachments and its analysis end on their job cards, so the fetch's
+notice is its one.
 
 ## Email analysis <a id="analysis"></a>
 

@@ -385,7 +385,12 @@ fn finish(app: &mut App, job: Id) {
         return;
     };
     let stopped = app.job_stopping(job);
-    app.end_job_with(job, read.counts.summary(&read.queue), read.queue.limit());
+    app.end_job_with(
+        job,
+        read.counts.summary(&read.queue),
+        read.queue.limit(),
+        None,
+    );
     if let Some(account) = read.queue.account() {
         ai::account_used(app, account);
     }

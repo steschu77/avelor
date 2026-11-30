@@ -25,6 +25,7 @@ use crate::google::accounts::AttachmentSettings;
 use crate::google::accounts::FetchEmail;
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
+use crate::jobs::{Answer, Wrote};
 use crate::protocol::Req;
 use crate::texts::Text;
 use crate::watches::READ_STEP;
@@ -410,7 +411,9 @@ pub fn stop(app: &mut App) {
 /// when it started (the page's "Since last time", or where the next
 /// auto-sync starts) only if it fetched all and nothing failed, so the next
 /// one still covers what it didn't write -- and end the job with its
-/// summary. Unless it was stopped, the attachments it saved (and those of
+/// summary, which a fetch the user started tells in the status bar
+/// (`wrote`), and an auto-sync's new email its notice. Unless it was
+/// stopped, the attachments it saved (and those of
 /// a replaced email without text) are read if its filter says so, then the
 /// analysis it asks for starts on the emails it created, and on those it
 /// replaced for the type they lack (`Batch::replaced`).
@@ -439,16 +442,23 @@ pub(super) fn finish(app: &mut App) {
     });
 
     let counts = &fetch.counts;
-    app.end_job_with(fetch.job_id, counts.summary(), false);
-
     let email = find_account_email(app, fetch.account);
+    let manual = origin == Origin::Manual;
+    let answer = manual.then(|| Answer {
+        done: Text::new("email.fetched").arg("email", email.as_str()),
+        wrote: wrote(counts, fetch.account),
+    });
+    app.end_job_with(fetch.job_id, counts.summary(), false, answer);
+
     let title_of = |id: Id| {
         app.vault
             .index()
             .entry(&id)
             .map(|e| e.doc.title().to_string())
     };
-    if let Some((text, entity)) = new_email_notice(&counts.created, title_of, &email) {
+    if origin == Origin::AutoSync
+        && let Some((text, entity)) = new_email_notice(&counts.created, title_of, &email)
+    {
         app.inform(text, entity);
     }
     let FetchCounts {
@@ -475,8 +485,20 @@ pub(super) fn finish(app: &mut App) {
 }
 
 // ----------------------------------------------------------------------------
-/// What the status bar says about the emails a fetch wrote (`created`):
-/// nothing for none; the title of one, which a click shows; the count of
+/// What a fetch the user started wrote, for its answer: one new email, or
+/// the account's email; nothing, or a failure if every email failed.
+fn wrote(counts: &FetchCounts, account: Id) -> Wrote {
+    match (counts.created.as_slice(), counts.replaced.len()) {
+        ([], 0) if counts.failed > 0 => Wrote::Failed,
+        ([], 0) => Wrote::Nothing,
+        ([id], 0) => Wrote::One(*id),
+        _ => Wrote::email(account),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// What the status bar says about the emails an auto-sync wrote (`created`):
+/// nothing for none; the title of one, which its Show shows; the count of
 /// more, and whose they are.
 pub(super) fn new_email_notice(
     created: &[Id],

@@ -248,7 +248,10 @@ before the stop and ends itself. Feature slots that hold snapshots for
 failure of one entity (an email, an event) is a `notice` plus the job's
 summary. `end_job` keeps its summary in the log too, under the job's kind;
 `end_job_with` makes it of the job's counts, "stopped · " before
-them or "· spend limit reached" after them (`job_summary`). A job that has
+them or "· spend limit reached" after them (`job_summary`). A job the user
+started ends through `end_job_answering`, its `Answer` telling the status
+bar what it did and what it wrote (`Wrote`: nothing, a failure, one
+entity, or a source's entries), which an auto-sync's doesn't. A job that has
 a model take its items one after the other keeps them in an `AiQueue`
 (`ai/queue.rs`). A vault switch stops the jobs bound to the vault and the
 assistant's replies, and opens the new vault once they have ended

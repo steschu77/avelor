@@ -9,8 +9,10 @@
 
 Each calendar checked in the account pane is a source in the vault panel.
 Its menu's Sync now syncs that calendar right away, as a job: the jobs panel
-shows it and its summary (new, updated, pushed, deleted, restored,
-conflicts, skipped occurrences, failed), and its Stop ends it early — what
+shows it, and the status bar its summary (new, updated, pushed, deleted,
+restored, conflicts, skipped occurrences, failed) once it ended, until
+dismissed, its Show the calendar's events in the Calendar (`jobs::Answer`,
+`ui.md#status-bar`); an auto-sync's stays on the job card. Its Stop ends it early — what
 it already did is kept, the rest waits for the next sync. One calendar
 syncs at a time: a sync asked for while another runs is refused, with a
 message in the status bar.
@@ -132,7 +134,7 @@ An auto-synced calendar also syncs sooner:
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| G1 | Sync a calendar | the source's Sync now → `syncCalendar` (`features/sidebar.js`) | `calendar_sync {account, calendar}` → `ok {job}` (refused before any job; the first sync's start, a year back, is the host's) → plan on the UI thread, `run_sync` on a worker, effects applied on the UI thread → job events, `entity`, `content`, a `notice` per failed event, `account` | events in `Calendar/<name>/`, summary on the job card |
+| G1 | Sync a calendar | the source's Sync now → `syncCalendar` (`features/sidebar.js`) | `calendar_sync {account, calendar}` → `ok {job}` (refused before any job; the first sync's start, a year back, is the host's) → plan on the UI thread, `run_sync` on a worker, effects applied on the UI thread → job events, `entity`, `content`, a `notice` per failed event, `account` | events in `Calendar/<name>/`, summary in the status bar, with Show |
 
 ## Design <a id="design"></a>
 

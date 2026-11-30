@@ -67,6 +67,16 @@ fn connected() -> Id {
 }
 
 // ------------------------------------------------------------------------
+/// The job's end among `sent`: the last `job` event; a sync the user
+/// started tells it in a `notice` after it.
+fn ended(sent: &[Value]) -> &Value {
+    sent.iter()
+        .rev()
+        .find(|m| m["ev"] == "job")
+        .expect("the job's end")
+}
+
+// ------------------------------------------------------------------------
 /// A sync of `CAL` that has started, planned with `events`; its job.
 fn begin(h: &mut Harness, events: HashMap<PathBuf, (Id, String)>) -> Id {
     let job_id = h
@@ -76,6 +86,7 @@ fn begin(h: &mut Harness, events: HashMap<PathBuf, (Id, String)>) -> Id {
         job_id,
         account: connected(),
         source: "cal1".into(),
+        name: "Family".into(),
         calendar: Id::parse(CAL).unwrap(),
         events,
         auto_sync: false,
@@ -174,9 +185,15 @@ fn a_sync_writes_its_events_and_finishes_the_accounts_sync() {
     let sent = parse(&h.take());
     assert_eq!(
         shape(&sent),
-        ["entity", "entity", "account", "job"],
+        ["entity", "entity", "account", "job", "notice"],
         "{sent:?}"
     );
+    let told = &sent[4]["data"];
+    assert_eq!(
+        (&told["stays"], &told["source"]),
+        (&json!(true), &json!(format!("{CONNECTED}\ncalendar\ncal1")))
+    );
+    assert_eq!(shown(&told["text"]), "Synced Family · 1 new");
     let event = &sent[0]["data"];
     let path = Path::new(event["path"].as_str().unwrap());
     assert!(path.starts_with("Calendar/Personal"), "{path:?}");
@@ -234,7 +251,7 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
     let ours = &h.app.vault.index().entry(&copy).unwrap().doc;
     assert_eq!(ours.title(), "Dentist at 10");
     assert!(ours.content().contains("Local body"));
-    let job = sent.last().unwrap();
+    let job = ended(&sent);
     assert_eq!(job["data"]["state"], "done");
     assert_eq!(shown(&job["data"]["summary"]), "1 conflict");
 }
@@ -388,7 +405,11 @@ fn a_recurring_event_takes_googles_instances_and_its_conflict_copy_doesnt() {
     apply(&mut h.app, job_id, Ok(output));
     h.run_queue();
     let sent = parse(&h.take());
-    assert_eq!(shape(&sent), ["entity", "account", "job"], "{sent:?}");
+    assert_eq!(
+        shape(&sent),
+        ["entity", "account", "job", "notice"],
+        "{sent:?}"
+    );
     let exceptions = json!([{ "original": "2026-10-19T08:00:00Z", "status": "cancelled" }]);
     assert_eq!(sent[0]["data"]["event"]["exceptions"], exceptions);
     assert_eq!(shown(&sent[2]["data"]["summary"]), "1 updated");
@@ -919,7 +940,7 @@ fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
     apply(&mut h.app, job_id, Ok(output));
     h.run_queue();
     let sent = parse(&h.take());
-    assert_eq!(shown(&sent.last().unwrap()["data"]["summary"]), "1 deleted");
+    assert_eq!(shown(&ended(&sent)["data"]["summary"]), "1 deleted");
     let file = h.vault().join(".trash").join(event_file().0);
     let text = fs::read_to_string(&file).unwrap();
     assert!(text.contains("status: cancelled"), "{text}");
@@ -969,10 +990,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
         parse(&h.take())
     };
     let sent = come_back(&mut h);
-    assert_eq!(
-        shown(&sent.last().unwrap()["data"]["summary"]),
-        "1 restored"
-    );
+    assert_eq!(shown(&ended(&sent)["data"]["summary"]), "1 restored");
     let doc = &h.app.vault.index().entry(&id).unwrap().doc;
     assert_eq!(doc.title(), "Dentist", "Google's version");
     assert_eq!(doc.labels(), ["dentist"], "its labels kept");
@@ -986,7 +1004,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
     h.call("delete_entity", json!({ "id": EV }));
     fs::write(h.vault().join(event_file().0), "taken\n").unwrap();
     let sent = come_back(&mut h);
-    assert_eq!(shown(&sent.last().unwrap()["data"]["summary"]), "1 new");
+    assert_eq!(shown(&ended(&sent)["data"]["summary"]), "1 new");
     let file = h.vault().join(".trash").join(event_file().0);
     let text = fs::read_to_string(&file).unwrap();
     assert!(text.contains("status: cancelled"), "{text}");

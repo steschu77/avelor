@@ -21,7 +21,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
-use crate::jobs::{JobKind, count_summary};
+use crate::jobs::{Answer, JobKind, Wrote, count_summary};
 use crate::protocol::Req;
 use crate::recurring_payments;
 use crate::structure;
@@ -403,7 +403,8 @@ struct Counts {
 /// into its account as a job, "Importing statements · <account>": listed and
 /// read on a worker, then written oldest first (`plan`). Answers `{job}`;
 /// the job's summary counts what came in and names each file left out and each
-/// statement whose balances don't add up.
+/// statement whose balances don't add up, and the status bar tells it, "Imported
+/// into <account>" (`jobs::Answer`).
 pub fn statements_import(app: &mut App, req: Req, watch: Id) {
     let settings = match app.watches.get(watch) {
         Ok(found) => found.settings().clone(),
@@ -425,6 +426,7 @@ pub fn statements_import(app: &mut App, req: Req, watch: Id) {
     };
     let in_vault = account_origins(app, account.id);
     let label = Text::new("bank.importing").arg("account", account.title.as_str());
+    let done = Text::new("bank.imported").arg("account", account.title.as_str());
     let job = app.start_job(JobKind::StatementImport, label, 1);
     log::info!(
         "Statement import {job}: {} into {}",
@@ -436,19 +438,22 @@ pub fn statements_import(app: &mut App, req: Req, watch: Id) {
         job,
         move |_| read_new(&settings, &in_vault),
         move |app, read| {
-            let summary = match read {
-                _ if app.job_stopping(job) => vec![Text::new("job.stopped")],
+            let (summary, wrote) = match read {
+                _ if app.job_stopping(job) => (vec![Text::new("job.stopped")], Wrote::Nothing),
                 Ok(files) => import_files(app, watch, files),
                 Err(Error::FileNotFound { path }) => {
                     let path = path.display().to_string();
-                    vec![Text::new("watch.no_folder").arg("path", path)]
+                    (
+                        vec![Text::new("watch.no_folder").arg("path", path)],
+                        Wrote::Failed,
+                    )
                 }
                 Err(e) => {
                     log::warn!("Could not list the folder of the watch {watch}: {e}");
-                    vec![Text::new("watch.list_failed")]
+                    (vec![Text::new("watch.list_failed")], Wrote::Failed)
                 }
             };
-            app.end_job(job, summary);
+            app.end_job_answering(job, summary, Some(Answer { done, wrote }));
         },
     );
 }
@@ -479,15 +484,16 @@ fn read_new(settings: &WatchSettings, in_vault: &HashSet<String>) -> Result<Vec<
 // ----------------------------------------------------------------------------
 /// Write the statements of `files` into the account of the watch `watch`,
 /// oldest first, but a file whose transactions the account has all; the job's
-/// note.
-fn import_files(app: &mut App, watch: Id, mut files: Vec<NewFile>) -> Vec<Text> {
+/// note, and what it wrote: the account's statements, nothing, or a failure
+/// when only problems are left.
+fn import_files(app: &mut App, watch: Id, mut files: Vec<NewFile>) -> (Vec<Text>, Wrote) {
     let settings = match app.watches.get(watch) {
         Ok(found) => found.settings().clone(),
-        Err(_) => return vec![Text::new("bank.watch_removed")],
+        Err(_) => return (vec![Text::new("bank.watch_removed")], Wrote::Failed),
     };
     let account = match account_of(app, &settings) {
         Ok(account) => account,
-        Err(text) => return vec![text],
+        Err(text) => return (vec![text], Wrote::Failed),
     };
     let last_day = |file: &NewFile| {
         let statement = file.statement.as_ref().ok()?;
@@ -549,8 +555,13 @@ fn import_files(app: &mut App, watch: Id, mut files: Vec<NewFile>) -> Vec<Text> 
         ],
         Text::new("bank.no_new_statements"),
     );
+    let wrote = match (counts.statements, problems.is_empty()) {
+        (0, true) => Wrote::Nothing,
+        (0, false) => Wrote::Failed,
+        _ => Wrote::watch(watch),
+    };
     note.extend(problems);
-    note
+    (note, wrote)
 }
 
 // ----------------------------------------------------------------------------

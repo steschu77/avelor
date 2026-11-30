@@ -8,13 +8,18 @@
 //   until its x dismisses it; the same text again doesn't stack up (autosave
 //   retries a failed save every 4 s).
 // - an error of the page's own (below), which the host logs too.
-// - what an undo or a redo did, or what a job brought (the `notice` event
-//   at level info): new email. It goes on its own after `NOTICE_INFO_MS`,
-//   not while the mouse is over the bar; one about a single entity shows
-//   that entity in the Documents lens on a click (the `documents.show`
-//   action, features/lenses/documents.js's `showInDocuments`).
+// - what an undo or a redo did, or an auto-sync's new email (the `notice`
+//   event at level info). It goes on its own after `NOTICE_INFO_MS`, not
+//   while the mouse is over the bar.
+// - what a job the user started wrote (the `notice` event with `stays`,
+//   jobs.rs's `Answer`), or an import of the page's own (`informResult`):
+//   it stays until its x.
 // - what the page did that Ctrl+Z takes back, a delete or a link replaced,
 //   with Undo (`informUndoable`), an info notice too.
+// One about an entity has Show, which shows it where it lives (the
+// `documents.show_made` action, features/lenses/documents.js); one about a
+// source's entries shows them filtered to it, in their lens (`sources.show`,
+// features/sources.js).
 // A file changed outside the app is asked about in a dialog instead
 // (features/conflict.js).
 
@@ -45,13 +50,28 @@ function clearNotice(key) {
   }
 }
 
-// What an undo or a redo did, or what a job brought; `entity`: the one a
-// click on it shows in Documents; `actions`: buttons after the text,
-// `{ label, run }`, each taking the notice away.
-function showInfo(text, entity = null, actions = []) {
+// What the host or the page tells: `show`, what its Show button runs;
+// `actions`: more buttons after it, `{ label, run }`, each taking the notice
+// away; `stays`: until its x, else it goes after `NOTICE_INFO_MS`.
+function showInfo(text, { show = null, actions = [], stays = false } = {}) {
   const key = `info\n${text}`;
-  setNotice({ key, text, level: 'info', entity, actions });
-  startNoticeTimer(key);
+  const buttons = show ? [{ label: t('status.show'), run: show }, ...actions] : actions;
+  setNotice({ key, text, level: 'info', actions: buttons, stays });
+  if (!stays) startNoticeTimer(key);
+}
+
+// What Show runs for a notice about `entity`, or about the entries of
+// `source` (a vault panel's key, `sourceKeyOf`); none for neither.
+function showOf(entity, source) {
+  if (entity) return () => runAction('documents.show_made', entity);
+  if (source) return () => runAction('sources.show', source);
+  return null;
+}
+
+// What an import of the page's own wrote, until its x: `entity`, the one
+// entity, or `source`, whose entries it wrote.
+export function informResult(text, { entity = null, source = null } = {}) {
+  showInfo(text, { show: showOf(entity, source), stays: true });
 }
 
 // What the page did as the step of `group` (a delete, a link replaced),
@@ -59,13 +79,15 @@ function showInfo(text, entity = null, actions = []) {
 // another came after it, which the host says), the selection kept as far
 // as it is there, then runs `after` if it took the step back.
 export function informUndoable(text, group, after = null) {
-  showInfo(text, null, [{
-    label: t('undo.undo'),
-    run: () => rpcCall('undo', { group }).then(undone => {
-      commitExistingSelection(store.getState());
-      if (undone) after?.();
-    }),
-  }]);
+  showInfo(text, {
+    actions: [{
+      label: t('undo.undo'),
+      run: () => rpcCall('undo', { group }).then(undone => {
+        commitExistingSelection(store.getState());
+        if (undone) after?.();
+      }),
+    }],
+  });
 }
 
 // (Re)start the time the info notice `key` is shown; while the mouse is
@@ -84,7 +106,7 @@ statusbarEl.addEventListener('mouseenter', () => {
 statusbarEl.addEventListener('mouseleave', () => {
   statusbarHovered = false;
   for (const notice of store.getState().notices) {
-    if (notice.level === 'info') startNoticeTimer(notice.key);
+    if (notice.level === 'info' && !notice.stays) startNoticeTimer(notice.key);
   }
 });
 
@@ -97,19 +119,8 @@ function renderStatusbar(notices) {
 
   statusbarEl.replaceChildren();
   const el = accEl('div', notice.level === 'info' ? 'statusbar__notice' : 'statusbar__notice error-note');
-  let text;
-  if (notice.entity) {
-    text = accEl('button', 'statusbar__text statusbar__link', notice.text);
-    text.type = 'button';
-    text.title = t('status.show_in_documents');
-    text.addEventListener('click', () => {
-      clearNotice(notice.key);
-      runAction('documents.show', notice.entity);
-    });
-  } else {
-    text = accEl('span', 'statusbar__text', notice.text);
-    text.title = notice.text;
-  }
+  const text = accEl('span', 'statusbar__text', notice.text);
+  text.title = notice.text;
   const actions = (notice.actions ?? []).map(({ label, run }) => {
     const btn = accEl('button', 'tool label', label);
     btn.type = 'button';
@@ -129,8 +140,8 @@ function renderStatusbar(notices) {
 }
 
 store.subscribe(state => state.notices, renderStatusbar);
-rpcOn('notice', ({ level, text, entity }) => {
-  if (level === 'info') showInfo(textOf(text), entity);
+rpcOn('notice', ({ level, text, entity = null, source = null, stays = false }) => {
+  if (level === 'info') showInfo(textOf(text), { show: showOf(entity, source), stays });
   else showError(textOf(text));
 });
 
