@@ -84,7 +84,12 @@ holds `selected_entity`, `selected_thread`, `selected_transaction` and
   `vault.md#record`), and, last, who added it where its source says
   (Added by, `vault.md#sources`: a contact, a name, or Unknown for a contact
   the vault no longer has; `renderCardDetails`,
-  `features/panel/details.js`). A task's fields, a document's type, a
+  `features/panel/details.js`). A document's, a mail's and a message's
+  date, author, From, To and type show only filled: while empty they are
+  behind + Field, the last row of a card the host can write, a menu of
+  their names (an undated document's Date first); one picked there shows
+  its editor with the focus, and stays, empty too, until the panel shows
+  another entry. A task's fields, a document's type, a
   trip event's fields, a plain event's times, where, status and schedule,
   an event's Work, a recurring payment's fields and a
   record's fields are editable in place while the
@@ -353,7 +358,8 @@ page, which covers it, closes:
 
 - **The card** is a made entity's (`#cards`): its title typed in at its
   head, under it the type and the folder the host writes it into; its
-  details with their editors (`renderCardDetails`, `#field-edits`); its
+  details with their editors (`renderCardDetails`, `#field-edits`), a
+  note's Date and Type set, its Author, From and To behind + Field; its
   projects and labels; the body's editor, editable from the start (none
   for a list or a record). A draft event's calendar is a button naming it
   that opens the vault's calendars but those read-only in Google (none
@@ -1039,17 +1045,19 @@ one shows them as text:
 - **Date** (any entity's but an event's, whose start it is): its day
   typed in (`dateField`), a scan's or a mail's wrong date corrected; a
   time of day it has is kept. Through `edit_entities`' `{date}`; as text
-  while the host can't write the entity.
+  while the host can't write the entity. An undated document's is behind
+  + Field.
 - **Author** (a document, `document.author`): typed in as the Assignee
-  is (`contactField`), "Unknown" while there is none; through
-  `edit_entities`' `{fields}`; a chip while the host can't write it.
+  is (`contactField`), "Unknown" while it is empty, picked from + Field;
+  through `edit_entities`' `{fields}`; a chip while the host can't write
+  it.
 - **From** and **To** (a document, and a message that isn't a mail, a
   letter or a document in a thread: `message.sender`,
   `message.recipient`): as the Author, under it, each through `edit_entities`' `{fields}`, into the
   message block it has; a document without one, a scanned letter outside a
-  thread, shows them too, the first one typed in making its block, which
-  stays when both are emptied. The draft card's document has them as
-  well.
+  thread, has them behind + Field too, the first one typed in making its
+  block, which stays when both are emptied. The draft card's document has
+  them as well.
 - **A bank account's Bank, Number and Holder** (`bankAccountFields`,
   `vault.md#bank-account`): typed in, the holder as the Author is, each
   through `set_bank_account` (`setBankAccountLocal`, `model/structure.js`),
@@ -1057,8 +1065,8 @@ one shows them as text:
 - **Type** (a document, and a mail: `document: {type}` beside its
   `email` block, its kind a mail's still): typed in, with the types the
   vault's documents and mails use offered (`#type-list`); empty removes
-  it, a mail's block with it when nothing else is in it. A document's icon
-  follows.
+  it, a mail's block with it when nothing else is in it, and it is behind
+  + Field while empty. A document's icon follows.
 - **A contact's fields** (`contactFields`,
   `features/panel/contact-fields.js`, `vault.md#contact`): Type, Person
   or Organization; Email, Phone and Address, each a list (`textListField`,

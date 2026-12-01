@@ -31,6 +31,7 @@ import { openOriginal, selectById } from '../selection.js';
 import { contactFields } from './contact-fields.js';
 import { calendarMenu, plainEventFields, statusField } from './event-fields.js';
 import { draftDoc, isDraft } from '../../model/drafts.js';
+import { store } from '../../model/state.js';
 import { eventScheduleField, scheduleField, scheduleText } from './schedule-field.js';
 import { eventTypeField, meetsField, tripFields } from './trip-fields.js';
 
@@ -64,7 +65,10 @@ export function dueTag(text) {
 // a message's sender and recipient, an event's Work and a record's fields
 // are editable while the host can write the entity (`taskFields`,
 // `contactField`, `docTypeField`, `workField`). Rows without a value are
-// left out; hidden for an entity with none of them.
+// left out; hidden for an entity with none of them. A document's, a mail's
+// and a message's date, author, From, To and type show only filled: while
+// empty they are behind + Field, a menu of their names (`OPTIONAL`), and
+// one picked there shows, empty too, until the panel shows another entry.
 //
 // Drawn again on every entity change: while one of its fields has the focus,
 // that waits until the block is left, so what is typed stays (as a title
@@ -85,11 +89,12 @@ export function renderCardDetails(row, doc, occurrence = null) {
     if (doc?.task && doc.writable) taskFields(doc, add);
     else if (doc?.task) taskText(doc, add);
     if (doc?.email) emailFields(doc, add);
-    if (doc && !doc.event && !isNaN(doc.date)) add(t('props.date'), doc.writable ? dateField(doc) : DATE_FORMAT.format(doc.date));
-    if (doc?.kind === 'document' && doc.writable) add(t('props.author'), authorField(doc));
+    const shows = key => !OPTIONAL[key].empty(doc) || isPicked(doc, key);
+    if (doc && !doc.event && (!isNaN(doc.date) || isPicked(doc, 'date'))) add(t('props.date'), doc.writable ? dateField(doc) : DATE_FORMAT.format(doc.date));
+    if (doc?.kind === 'document' && doc.writable && shows('author')) add(t('props.author'), authorField(doc));
     else if (doc?.kind === 'document' && doc.document?.author) add(t('props.author'), contactChip(doc.document.author));
-    if (!doc?.email && (doc?.message || doc?.kind === 'document')) messageFields(doc, add);
-    if (takesType(doc) && doc.writable) add(t('props.type'), docTypeField(doc));
+    if (takesPeople(doc)) messageFields(doc, add, shows);
+    if (takesType(doc) && doc.writable && shows('type')) add(t('props.type'), docTypeField(doc));
     else if (takesType(doc) && doc.type) add(t('props.type'), doc.type);
     if (doc?.document?.original) add(t('props.file'), ...originalField(doc));
     if (doc?.contact) contactFields(doc, add);
@@ -98,12 +103,55 @@ export function renderCardDetails(row, doc, occurrence = null) {
     if (doc?.statement) statementFields(doc, add);
     if (doc?.['recurring-payment']) recurringPaymentFields(doc, add);
     if (doc?.kind === 'record') recordFields(doc, add);
+    const empty = doc?.writable ? Object.keys(OPTIONAL).filter(key => OPTIONAL[key].empty(doc) && !isPicked(doc, key)) : [];
+    if (empty.length) add('', addFieldButton(row, doc, empty, occurrence));
     const by = addedBy(doc);
     if (by) add(t('props.added_by'), known(by) ? contactChip(by) : t('contact.unknown'));
     keepingFocus(row, () => {
         row.replaceChildren(...parts);
         row.hidden = !parts.length;
     });
+}
+
+// ----------------------------------------------------------------------------
+// The rows a document's, a mail's or a message's card shows only filled, in
+// their order: whether one is empty (of the entity's it applies to), and
+// its name in + Field's menu. Its editor's focus key is its key.
+const OPTIONAL = {
+    date: { empty: doc => doc?.kind === 'document' && isNaN(doc.date), label: t('props.date') },
+    author: { empty: doc => doc?.kind === 'document' && !doc.document?.author, label: t('props.author') },
+    sender: { empty: doc => takesPeople(doc) && !doc.message?.sender, label: t('props.from') },
+    recipient: { empty: doc => takesPeople(doc) && !doc.message?.recipient, label: t('props.to') },
+    type: { empty: doc => takesType(doc) && !doc.type, label: t('props.type') },
+};
+
+// The rows picked from + Field, by entity id, until the panel shows
+// another entry.
+const picked = new Map();
+store.subscribe([state => state.selected_entity, state => state.selected_thread], () => picked.clear());
+
+const isPicked = (doc, key) => picked.get(doc?.doc_id)?.has(key) ?? false;
+
+// + Field: a menu of the `keys` that are empty; a pick shows that row on the
+// card drawn into `row` and focuses its editor.
+function addFieldButton(row, doc, keys, occurrence) {
+    const button = accEl('button', 'tool label', t('props.add_field'));
+    button.type = 'button';
+    button.dataset.focusKey = 'field-add';
+    button.setAttribute('aria-haspopup', 'menu');
+    button.addEventListener('click', ev => {
+        ev.stopPropagation();
+        showMenu(button, keys.map(key => ({
+            label: OPTIONAL[key].label,
+            run: () => {
+                if (!picked.has(doc.doc_id)) picked.set(doc.doc_id, new Set());
+                picked.get(doc.doc_id).add(key);
+                renderCardDetails(row, entities.get(doc.doc_id) ?? draftDoc(doc.doc_id) ?? doc, occurrence);
+                row.querySelector(`[data-focus-key="${key}"]`)?.focus();
+            },
+        })));
+    });
+    return button;
 }
 
 // ----------------------------------------------------------------------------
@@ -351,12 +399,15 @@ function emailFields(doc, add) {
 // author: typed in while the host can write it, the first one giving a
 // document its message block; else as chips.
 const MESSAGE_PEOPLE = [['sender', t('props.from')], ['recipient', t('props.to')]];
+const takesPeople = doc => !doc?.email && (!!doc?.message || doc?.kind === 'document');
 
-function messageFields(doc, add) {
+// `shows(key)`: whether a writable card shows the row (filled, or picked
+// from + Field).
+function messageFields(doc, add, shows) {
     for (const [key, label] of MESSAGE_PEOPLE) {
         const ref = doc.message?.[key];
         const write = value => setFieldsLocal(doc.doc_id, { [`message.${key}`]: value });
-        if (doc.writable) add(label, contactField(key, ref, t('contact.unknown'), write));
+        if (doc.writable && shows(key)) add(label, contactField(key, ref, t('contact.unknown'), write));
         else if (ref) add(label, contactChip(ref));
     }
 }
@@ -451,7 +502,7 @@ function typedAs(text, before) {
 }
 
 function newRecordField(doc) {
-    const add = accEl('button', 'tool label', t('record.add_field'));
+    const add = accEl('button', 'tool label', t('props.add_field'));
     add.type = 'button';
     add.dataset.focusKey = 'field-new';
     add.addEventListener('click', () => {
