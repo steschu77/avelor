@@ -56,7 +56,11 @@ kept as plain files in a folder of yours, the vault."), and two tiles:
   name that is no folder's, or a folder of that name that isn't empty,
   is said on the sheet.
 - **Open a vault…** (a folder you already use): the picker, as the vault
-  menu's Switch vault… (`switch_vault`).
+  menu's Switch vault… (`switch_vault`). A folder that isn't a vault yet
+  and is the home folder, a drive, or holds 10,000 files or more is asked
+  about first, in the status bar until its ×: "D:\ is a whole drive, and
+  not a vault yet. Avelor would read every markdown and YAML file on it."
+  with Open anyway and Choose another….
 
 Its foot: "Nothing leaves this PC until you connect an account." Once a
 vault opens, the welcome goes and never comes back in that run.

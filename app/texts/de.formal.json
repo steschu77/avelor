@@ -93,6 +93,7 @@
   "settings.who_note": "Was Sie zum Tresor hinzufügen und in ihm fragen, trägt diesen Namen.",
   "settings.you": "Sie in {vault}",
   "settings.you_none": "Sie in einem Tresor",
+  "vault.ask_home": "{folder} ist Ihr Benutzerordner und noch kein Tresor. Avelor würde jede Markdown- und YAML-Datei darin lesen.",
   "vault.first": "Öffnen Sie zuerst einen Tresor",
   "vault.needs": "Dafür braucht es einen Tresor. Legen Sie zuerst einen an oder öffnen Sie einen.",
   "vault.not_empty": "{folder} gibt es schon, und er ist nicht leer. Geben Sie dem Tresor einen anderen Namen oder wählen Sie einen anderen Ordner.",

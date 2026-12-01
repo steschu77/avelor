@@ -2,8 +2,8 @@
 //! (`architecture.md#platforms`). Each backend provides the same items,
 //! re-exported here, so the rest of the app never names a platform:
 //!
-//! - `paths() -> Result<Paths>`: the app's folders; `documents_dir() ->
-//!   PathBuf`: the user's Documents folder.
+//! - `paths() -> Result<Paths>`: the app's folders; `home_dir() -> PathBuf`
+//!   and `documents_dir() -> PathBuf`: the user's home and Documents folders.
 //! - `run(paths: &Paths, config: ConfigStore) -> Result<bool>`: show the main
 //!   window and run the main loop; returns once the window is gone, and
 //!   whether what Avelor keeps on this PC is to go too (`Shell::removes`).
@@ -51,7 +51,7 @@ pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
 pub use win32::{Paths, languages, paths, show_error};
 #[cfg(target_os = "windows")]
-pub use win32::{collapse_env, documents_dir, expand_env, mark_downloaded};
+pub use win32::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -68,7 +68,7 @@ pub use linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]
 pub use linux::{Paths, languages, paths, show_error};
 #[cfg(target_os = "linux")]
-pub use linux::{collapse_env, documents_dir, expand_env, mark_downloaded};
+pub use linux::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 compile_error!("Windows and Linux only.");
