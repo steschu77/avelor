@@ -28,6 +28,7 @@ import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { textListField } from '../../ui/text-list.js';
 import { openOriginal, selectById } from '../selection.js';
+import { classificationOf } from './classification.js';
 import { contactFields } from './contact-fields.js';
 import { calendarMenu, plainEventFields, statusField } from './event-fields.js';
 import { draftDoc, isDraft } from '../../model/drafts.js';
@@ -60,7 +61,9 @@ export function dueTag(text) {
 // (`originalField`), a contact's (`contactFields`), a list's items
 // (`listFields`), a bank account's (`bankAccountFields`), a
 // statement's (`statementFields`), a recurring payment's
-// (`recurringPaymentFields`) and a record's own fields (`recordFields`).
+// (`recurringPaymentFields`), a record's own fields (`recordFields`), and
+// which models may read it where its own classification differs
+// (`classificationRow`).
 // A task's fields, the date, a document's author and type, a mail's type,
 // a message's sender and recipient, an event's Work and a record's fields
 // are editable while the host can write the entity (`taskFields`,
@@ -103,6 +106,7 @@ export function renderCardDetails(row, doc, occurrence = null) {
     if (doc?.statement) statementFields(doc, add);
     if (doc?.['recurring-payment']) recurringPaymentFields(doc, add);
     if (doc?.kind === 'record') recordFields(doc, add);
+    if (doc) classificationRow(doc, add);
     const empty = doc?.writable ? Object.keys(OPTIONAL).filter(key => OPTIONAL[key].empty(doc) && !isPicked(doc, key)) : [];
     if (empty.length) add('', addFieldButton(row, doc, empty, occurrence));
     const by = addedBy(doc);
@@ -111,6 +115,32 @@ export function renderCardDetails(row, doc, occurrence = null) {
         row.replaceChildren(...parts);
         row.hidden = !parts.length;
     });
+}
+
+// ----------------------------------------------------------------------------
+// Which models may read it, where its own classification isn't what it
+// would have without one (`classificationOf`): its name, what it means as
+// the title; while the host can write it, a button with the card menu's
+// choices.
+function classificationRow(doc, add) {
+    const { own, fallback, name, means, choices } = classificationOf(doc);
+    if (!own || own === fallback) return;
+    if (!doc.writable) {
+        const value = accEl('span', '', name(own));
+        value.title = means(own);
+        add(t('class.which_models'), value);
+        return;
+    }
+    const button = accEl('button', 'tool label', name(own));
+    button.type = 'button';
+    button.title = means(own);
+    button.dataset.focusKey = 'classification';
+    button.setAttribute('aria-haspopup', 'menu');
+    button.addEventListener('click', ev => {
+        ev.stopPropagation();
+        showMenu(button, choices);
+    });
+    add(t('class.which_models'), button);
 }
 
 // ----------------------------------------------------------------------------

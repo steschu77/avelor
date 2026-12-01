@@ -9,15 +9,15 @@ import { titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';
-import { getMeta, knownThreads, threads, vaultSettings } from '../../model/entities.js';
+import { getMeta, knownThreads, threads } from '../../model/entities.js';
 import { showError, store } from '../../model/state.js';
-import { createThreadLocal, joinThreadLocal, leaveThreadLocal, setFieldsLocal } from '../../model/structure.js';
+import { createThreadLocal, joinThreadLocal, leaveThreadLocal } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { toolButton } from '../../ui/toolbar.js';
 import { openLinkedTab, openTaskTab, toggleCardChat } from '../context.js';
-import { CLASSIFICATIONS } from '../workspace/models.js';
+import { classificationOf } from './classification.js';
 
 // The row of the card `doc_id`'s actions, under its head `head`: Ask (the
 // chat beside it, pressed while open, features/assistant/assistant.js),
@@ -111,28 +111,12 @@ function showFile(id) {
   });
 }
 
-// Which models may read the entity `doc` (vault.md#metadata): its own
-// classification, else the stricter of its kind's (a bank account, a
-// statement: masked) and the vault's, said beside the entry; its submenu
-// sets its own, or none.
+// Which models may read the entity `doc` (`classificationOf`), said beside
+// the entry; its submenu sets its own, or none.
 function modelsItem(doc) {
-  const own = doc.classification ?? null;
-  const vault = vaultSettings().classification ?? 'open';
-  const rank = value => (i => (i < 0 ? CLASSIFICATIONS.length : i))(CLASSIFICATIONS.findIndex(([v]) => v === value));
-  const kind = (doc['bank-account'] || doc.statement) && rank('masked') > rank(vault) ? 'masked' : null;
-  const fallback = kind ?? vault;
-  const name = value => CLASSIFICATIONS.find(([v]) => v === value)?.[1] ?? value;
+  const { own, fallback, byKind, name, choices } = classificationOf(doc);
   const shown = own ? name(own)
-    : kind ? t('class.default_type', { name: name(fallback) }) : t('class.default_vault', { name: name(fallback) });
-  const set = value => {
-    if (value !== own) setFieldsLocal(doc.doc_id, { classification: value });
-  };
+    : byKind ? t('class.default_type', { name: name(fallback) }) : t('class.default_vault', { name: name(fallback) });
   if (!doc.writable) return { label: t('class.which_models'), desc: shown, dim: true };
-  return {
-    label: t('class.which_models'), desc: shown,
-    items: [
-      { label: kind ? t('class.type_s', { name: name(fallback) }) : t('class.vault_s', { name: name(fallback) }), checked: !own, run: () => set(null) },
-      ...CLASSIFICATIONS.map(([value, label, what]) => ({ label, desc: what, checked: own === value, run: () => set(value) })),
-    ],
-  };
+  return { label: t('class.which_models'), desc: shown, items: choices };
 }
