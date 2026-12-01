@@ -17,6 +17,7 @@ import { CLASSIFICATIONS } from './models.js';
 import { trySave } from '../../model/documents.js';
 import { replaceVaultPage } from '../../ui/page.js';
 import { leaveEditModes } from '../header.js';
+import { vaultButtons } from '../welcome.js';
 
 const scheduleRenderVault = oncePerFrame(renderVault);
 
@@ -28,7 +29,7 @@ function renderVault() {
   if (!vaultOpen()) {
     page.append(accEl('div', 'page-title', t('workspace.vault')),
       accEl('div', 'page-text', t('vault.none_text')),
-      renderVaultActions(false));
+      vaultButtons());
     replaceVaultPage(page);
     return;
   }
@@ -38,7 +39,7 @@ function renderVault() {
     accEl('span', 'meta', vaultSummary(state)));
   page.append(head,
     accEl('div', 'mono truncate-start', state.vault_path),
-    renderVaultActions(true),
+    renderVaultActions(),
     renderVaultClassification());
   if (state.vault_errors.length) page.append(renderVaultErrors(state.vault_errors));
   replaceVaultPage(page);
@@ -50,24 +51,20 @@ function vaultSummary({ vault_state, files_total }) {
   return vault_state === 'indexing' ? t('vault.indexing', { files }) : files;
 }
 
-// Show in folder and Rebuild index (only for an open vault), and Switch
-// vault.
-function renderVaultActions(open) {
+// The open vault's Show in folder, Rebuild index and Switch vault.
+function renderVaultActions() {
   const actions = accEl('div', 'vault__actions');
-  if (open) {
-    const reveal = accEl('button', 'btn', t('sidebar.show_in_folder'));
-    reveal.type = 'button';
-    reveal.addEventListener('click', revealVault);
-    const rebuild = accEl('button', 'btn', t('vault.rebuild'));
-    rebuild.type = 'button';
-    rebuild.title = t('vault.rebuild_title');
-    rebuild.addEventListener('click', rebuildIndex);
-    actions.append(reveal, rebuild);
-  }
-  const change = accEl('button', 'btn', open ? t('sidebar.switch_vault') : t('vault.open_dots'));
+  const reveal = accEl('button', 'btn', t('sidebar.show_in_folder'));
+  reveal.type = 'button';
+  reveal.addEventListener('click', revealVault);
+  const rebuild = accEl('button', 'btn', t('vault.rebuild'));
+  rebuild.type = 'button';
+  rebuild.title = t('vault.rebuild_title');
+  rebuild.addEventListener('click', rebuildIndex);
+  const change = accEl('button', 'btn', t('sidebar.switch_vault'));
   change.type = 'button';
   change.addEventListener('click', switchVault);
-  actions.append(change);
+  actions.append(reveal, rebuild, change);
   return actions;
 }
 

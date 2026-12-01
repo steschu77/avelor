@@ -61,6 +61,19 @@ kept as plain files in a folder of yours, the vault."), and two tiles:
 Its foot: "Nothing leaves this PC until you connect an account." Once a
 vault opens, the welcome goes and never comes back in that run.
 
+Meanwhile what needs a vault (marked `data-needs-vault` in `index.html`:
+the lens tabs, Filter by words, New, the Projects and Sources rows, + Project,
++ Source and the Workspace pages) is greyed and titled "Open a vault
+first"; a press on it, and Ctrl+N, says so in the status bar instead ("This
+needs a vault. Make or open one first.") with New vault… and Open a
+vault… (`askForVault`). Help and settings and Go to stay. The pages that
+say they need a vault (Accounts, Folders, Vault, Settings' "You in a
+vault") carry the same two buttons (`vaultButtons`). The vault button's
+menu has New vault… and Open a vault… without a vault; with one, Switch
+vault…, Show in folder and New vault…, whose sheet is then a page of the
+expanded vault area, closed once the new vault opens. Go to has New vault…
+too (`vault.new`).
+
 ## The pen <a id="the-pen"></a>
 
 The pen edits the text next to it, a name or a content, and nothing else
@@ -557,6 +570,8 @@ of the others.
   came after it, nothing is undone, and the bar says so; an entry deleted
   comes back shown where it lives (`documents.show_made`). A first link
   or one removed shows on the card and is no message.
+- What needs a vault while none is open says so the same way, with New
+  vault… and Open a vault… (`informActions`, `ui.md#the-welcome`).
 
 A new message is read out by a screen reader: a live region beside the
 bar holds the newest one's text, there while the bar is hidden too.
@@ -586,7 +601,8 @@ What a key, a menu, a button or Go to starts is a registered action
   the editor; in an editor it leaves edit mode.
 - **Ctrl+Enter** runs the open page's main action (Fetch, Import all,
   Create), else creates the draft shown.
-- **Ctrl+N** opens New's menu.
+- **Ctrl+N** opens New's menu; without a vault it says it needs one
+  (`ui.md#the-welcome`).
 - **Ctrl+Z** undoes the last edit, **Ctrl+Y** or **Ctrl+Shift+Z** does it
   again, outside a field or an editor (`saving.md#undo`).
 - **Ctrl+F** goes to the words box, unless an editor or a field has the

@@ -3,13 +3,16 @@
 // opens says so only once its files are listed). `body[data-vault="none"]`
 // says it is shown (css/areas/welcome.css). New vault... makes a vault in a
 // folder of its own (`new_vault`, its sheet `newVaultSheet`); Open a
-// vault... picks one on the host (`switchVault`).
+// vault... picks one on the host (`vault.switch`). Meanwhile what needs a
+// vault is greyed and says so (`askForVault`).
 
+import { registerAction, runAction } from '../core/actions.js';
 import { $, accEl } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
-import { switchVault } from './workspace/vault.js';
+import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
+import { informActions } from '../ui/statusbar.js';
 
 const welcomeEl = $('welcome');
 let making = false; // New vault's sheet is open on the welcome
@@ -19,6 +22,7 @@ function renderWelcome() {
   const shown = welcome && vault_state === 'none';
   if (shown) document.body.dataset.vault = 'none';
   else delete document.body.dataset.vault;
+  markNeedsVault(shown);
   welcomeEl.hidden = !shown;
   if (!shown) {
     making = false;
@@ -34,7 +38,7 @@ function renderWelcome() {
   });
   make.classList.add('welcome__tile--main');
   make.setAttribute('aria-expanded', String(making));
-  tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), switchVault));
+  tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), openVault));
   col.append(tiles);
   if (making) {
     col.append(newVaultSheet(() => {
@@ -54,6 +58,78 @@ function welcomeTile(name, note, tag, run) {
   tile.addEventListener('click', run);
   return tile;
 }
+
+const openVault = () => runAction('vault.switch');
+
+// New vault...: on the welcome its sheet; with a vault open a page of its
+// own, which closes once the new vault opens (app.js).
+function newVault() {
+  if (document.body.dataset.vault === 'none') {
+    making = true;
+    return renderWelcome();
+  }
+  openVaultOp('new-vault', t('vault.new_head'));
+  const page = accEl('div', 'page');
+  page.append(newVaultSheet(closeVaultArea));
+  replaceVaultPage(page);
+  page.querySelector('input').focus();
+}
+registerVaultPage('new-vault', { close: closeVaultArea });
+registerAction({ id: 'vault.new', group: 'vault', title: t('vault.new_dots'), icon: '#i-library', page: true, run: newVault });
+
+// New vault... and Open a vault..., where a page says it needs a vault.
+export function vaultButtons() {
+  const row = accEl('div', 'welcome__actions');
+  const make = accEl('button', 'btn btn--primary', t('vault.new_dots'));
+  make.type = 'button';
+  make.addEventListener('click', newVault);
+  const open = accEl('button', 'btn', t('vault.open_dots'));
+  open.type = 'button';
+  open.addEventListener('click', openVault);
+  row.append(make, open);
+  return row;
+}
+
+// What was pressed needs a vault: the status bar says so, with New vault...
+// and Open a vault....
+export function askForVault() {
+  informActions(t('vault.needs'), [
+    { label: t('vault.new_dots'), run: newVault },
+    { label: t('vault.open_dots'), run: openVault },
+  ]);
+}
+
+// What needs a vault, marked `data-needs-vault` in index.html: while none is
+// open it is greyed and titled "Open a vault
+// first", its field off, and a press on it asks for a vault instead
+// (caught before its own handler).
+const titles = new Map(); // a marked control -> its own title (null: none), while it is greyed
+
+function markNeedsVault(none) {
+  for (const el of document.querySelectorAll('[data-needs-vault]')) {
+    if (none === titles.has(el)) continue;
+    if (none) {
+      titles.set(el, el.getAttribute('title'));
+      el.title = t('vault.first');
+      el.setAttribute('aria-disabled', 'true');
+    } else {
+      const own = titles.get(el);
+      if (own === null) el.removeAttribute('title');
+      else el.title = own;
+      titles.delete(el);
+      el.removeAttribute('aria-disabled');
+    }
+    for (const input of el.querySelectorAll('input')) input.disabled = none;
+  }
+}
+
+document.addEventListener('click', e => {
+  const el = document.body.dataset.vault === 'none' && e.target.closest?.('[data-needs-vault]');
+  if (!el) return;
+  e.preventDefault();
+  e.stopPropagation();
+  askForVault();
+}, true);
 
 // New vault's sheet: its name and the folder it goes into, `vaults_in` (the
 // user's Documents\Avelor) until another is picked; Create vault makes it

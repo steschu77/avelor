@@ -29,6 +29,7 @@ import {
   addChip, linkChip, linkTarget, projectChips, labelChips,
 } from './panel/panel.js';
 import { watchFormGrid } from './workspace/folders.js';
+import { askForVault } from './welcome.js';
 
 // The types New makes: their derived kind, what Go to calls it (`command`,
 // `also`), the folder the host writes them into (shown only; av-vault's
@@ -94,8 +95,7 @@ function newDraft(kind, { linked = null, projects = [], scope = null, onCreated 
 
 registerAction({
   id: 'new', group: 'new', title: t('new.menu'), icon: '#i-add', shortcut: 'Ctrl+N',
-  when: vaultOpen,
-  run: anchor => showNewMenu(anchor ?? $('new-item')),
+  run: anchor => (vaultOpen() ? showNewMenu(anchor ?? $('new-item')) : askForVault()),
 });
 for (const type of NEW_TYPES) {
   registerAction({

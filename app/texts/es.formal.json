@@ -118,6 +118,8 @@
   "transaction.unpair_armed": "Haga clic otra vez para separar",
   "trash.delete_again": "Haga clic de nuevo para eliminar para siempre",
   "trash.empty_again": "Haga clic de nuevo para vaciar la papelera",
+  "vault.first": "Abra primero una bóveda",
+  "vault.needs": "Para esto hace falta una bóveda. Cree o abra una primero.",
   "vault.not_empty": "{folder} ya existe y no está vacía. Dé otro nombre a la bóveda o elija otra carpeta.",
   "watch.choose_account": "Elija la cuenta bancaria.",
   "watch.choose_folder_first": "Elija primero la carpeta de sus extractos",

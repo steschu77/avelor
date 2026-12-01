@@ -67,11 +67,11 @@
   <div class="shell">
     <header class="topbar">
       <nav class="tabs" data-t-aria-label="shell.lenses">
-        <button type="button" data-lens="dashboard" aria-selected="true" data-t="lens.dashboard"></button>
-        <button type="button" data-lens="documents" aria-selected="false" data-t="lens.documents"></button>
-        <button type="button" data-lens="timeline" aria-selected="false" data-t="lens.timeline"></button>
-        <button type="button" data-lens="calendar" aria-selected="false" data-t="lens.calendar"></button>
-        <button type="button" data-lens="bank" aria-selected="false" data-t="lens.bank"></button>
+        <button type="button" data-lens="dashboard" aria-selected="true" data-needs-vault data-t="lens.dashboard"></button>
+        <button type="button" data-lens="documents" aria-selected="false" data-needs-vault data-t="lens.documents"></button>
+        <button type="button" data-lens="timeline" aria-selected="false" data-needs-vault data-t="lens.timeline"></button>
+        <button type="button" data-lens="calendar" aria-selected="false" data-needs-vault data-t="lens.calendar"></button>
+        <button type="button" data-lens="bank" aria-selected="false" data-needs-vault data-t="lens.bank"></button>
       </nav>
       <button type="button" class="tool label push topbar__open" id="panel-open-btn" data-t-title="panel.open" hidden><svg class="icon"><use href="#i-panel-right" /></svg><span data-t="panel.open_label"></span></button>
     </header>
@@ -85,14 +85,14 @@
         </div>
         <div class="sidebar__scroll">
           <!-- Filter by words (features/words.js) -->
-          <label class="search" id="words-box">
+          <label class="search" id="words-box" data-needs-vault>
             <svg class="icon"><use href="#i-search" /></svg>
             <input class="search__input" id="words-input" data-t-placeholder="words.placeholder" data-t-aria-label="words.placeholder"
               autocomplete="off" spellcheck="false">
             <button type="button" class="search__clear" id="words-clear" data-t-title="words.clear"><svg class="icon"><use href="#i-dismiss" /></svg></button>
             <kbd data-shortcut="words.focus"></kbd>
           </label>
-          <a class="nav-item nav-item--compact" id="new-item" tabindex="0" role="button" aria-haspopup="menu">
+          <a class="nav-item nav-item--compact" id="new-item" tabindex="0" role="button" aria-haspopup="menu" data-needs-vault>
             <svg class="icon"><use href="#i-add" /></svg>
             <span data-t="sidebar.new"></span><kbd data-shortcut="new"></kbd>
           </a>
@@ -104,14 +104,14 @@
 
           <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.projects"></span>
             <button type="button" id="add-project-btn" class="nav-section__add" aria-haspopup="menu"
-              data-t="sidebar.add_project"></button>
+              data-needs-vault data-t="sidebar.add_project"></button>
           </div>
-          <a class="nav-item nav-item--compact" id="all-projects" tabindex="0" role="button">
+          <a class="nav-item nav-item--compact" id="all-projects" tabindex="0" role="button" data-needs-vault>
             <svg class="icon nav-item__icon"><use href="#i-layer" /></svg>
             <span data-t="sidebar.all_projects"></span>
             <span class="meta nav-item__count"></span>
           </a>
-          <a class="nav-item nav-item--compact" id="no-project" tabindex="0" role="button" data-t-title="sidebar.no_project_title">
+          <a class="nav-item nav-item--compact" id="no-project" tabindex="0" role="button" data-t-title="sidebar.no_project_title" data-needs-vault>
             <svg class="icon nav-item__icon"><use href="#i-folder" /></svg>
             <span class="nav-item__name" data-t="sidebar.no_project"></span>
             <span class="meta nav-item__count"></span>
@@ -119,20 +119,20 @@
           <div id="projects"></div>
 
           <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.sources"></span></div>
-          <a class="nav-item nav-item--compact" id="all-sources" tabindex="0" role="button">
+          <a class="nav-item nav-item--compact" id="all-sources" tabindex="0" role="button" data-needs-vault>
             <svg class="icon nav-item__icon"><use href="#i-arrow-import" /></svg>
             <span data-t="sidebar.all_sources"></span>
             <span class="meta nav-item__count"></span>
           </a>
           <div id="sources"></div>
           <a class="nav-item nav-item--compact nav-item--add" id="add-source" tabindex="0" role="button" aria-haspopup="menu"
-            data-t="sidebar.add_source"></a>
+            data-needs-vault data-t="sidebar.add_source"></a>
 
           <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.workspace"></span></div>
-          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="accounts" data-t-data-also="workspace.accounts_also"><svg class="icon"><use href="#i-cloud" /></svg><span data-t="workspace.accounts"></span></a>
-          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="folders" data-t-data-also="workspace.folders_also"><svg class="icon"><use href="#i-folder" /></svg><span data-t="workspace.folders"></span></a>
-          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="vault" data-t-data-also="workspace.vault_also"><svg class="icon"><use href="#i-pin" /></svg><span data-t="workspace.vault"></span></a>
-          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="trash" data-t-data-also="workspace.trash_also"><svg class="icon"><use href="#i-delete" /></svg><span data-t="workspace.trash"></span></a>
+          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="accounts" data-t-data-also="workspace.accounts_also" data-needs-vault><svg class="icon"><use href="#i-cloud" /></svg><span data-t="workspace.accounts"></span></a>
+          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="folders" data-t-data-also="workspace.folders_also" data-needs-vault><svg class="icon"><use href="#i-folder" /></svg><span data-t="workspace.folders"></span></a>
+          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="vault" data-t-data-also="workspace.vault_also" data-needs-vault><svg class="icon"><use href="#i-pin" /></svg><span data-t="workspace.vault"></span></a>
+          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="trash" data-t-data-also="workspace.trash_also" data-needs-vault><svg class="icon"><use href="#i-delete" /></svg><span data-t="workspace.trash"></span></a>
         </div>
 
         <div class="sidebar__foot">

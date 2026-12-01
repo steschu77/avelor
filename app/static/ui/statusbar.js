@@ -15,7 +15,9 @@
 //   jobs.rs's `Answer`), or an import of the page's own (`informResult`):
 //   it stays until its x.
 // - what the page did that Ctrl+Z takes back, a delete or a link replaced,
-//   with Undo (`informUndoable`), an info notice too.
+//   with Undo (`informUndoable`), an info notice too; so is what needs a
+//   vault while none is open, with what makes or opens one
+//   (`informActions`, features/welcome.js).
 // One about an entity has Show, which shows it where it lives (the
 // `documents.show_made` action, features/lenses/documents.js); one about a
 // source's entries shows them filtered to it, in their lens (`sources.show`,
@@ -74,20 +76,25 @@ export function informResult(text, { entity = null, source = null } = {}) {
   showInfo(text, { show: showOf(entity, source), stays: true });
 }
 
+// What the page tells with what can be done about it: `actions`, buttons
+// `{ label, run }`, each taking the notice away; it goes on its own as an
+// info notice does.
+export function informActions(text, actions) {
+  showInfo(text, { actions });
+}
+
 // What the page did as the step of `group` (a delete, a link replaced),
 // said with Undo, which takes that step back alone (`undo {group}`: not if
 // another came after it, which the host says), the selection kept as far
 // as it is there, then runs `after` if it took the step back.
 export function informUndoable(text, group, after = null) {
-  showInfo(text, {
-    actions: [{
-      label: t('undo.undo'),
-      run: () => rpcCall('undo', { group }).then(undone => {
-        commitExistingSelection(store.getState());
-        if (undone) after?.();
-      }),
-    }],
-  });
+  informActions(text, [{
+    label: t('undo.undo'),
+    run: () => rpcCall('undo', { group }).then(undone => {
+      commitExistingSelection(store.getState());
+      if (undone) after?.();
+    }),
+  }]);
 }
 
 // (Re)start the time the info notice `key` is shown; while the mouse is

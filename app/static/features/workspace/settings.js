@@ -18,6 +18,7 @@ import {
 } from '../../ui/page.js';
 import { contactMenu } from '../facts.js';
 import { calendarMenu } from '../panel/event-fields.js';
+import { vaultButtons } from '../welcome.js';
 
 const SHORTCUT = 'Ctrl+,';
 
@@ -261,11 +262,7 @@ function calendarRow() {
 }
 
 function noVaultRow() {
-  const open = accEl('button', 'btn', t('vault.open_dots'));
-  open.type = 'button';
-  open.dataset.focusKey = 'open-vault';
-  open.addEventListener('click', () => runAction('vault.switch'));
-  return settingRow(t('settings.who'), [t('settings.per_vault')], open);
+  return settingRow(t('settings.who'), [t('settings.per_vault')], vaultButtons());
 }
 
 // ----------------------------------------------------------------------------

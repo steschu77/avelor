@@ -440,11 +440,17 @@ registerActions(() => [...accounts.values()].flatMap(accountSources).map(source 
 store.subscribe(state => state.vault_name,
   vault_name => { $('vault-name').textContent = vault_name || t('sidebar.no_vault'); });
 
+// The vault menu: without a vault New vault... and Open a vault...; with one
+// Switch vault..., Show in folder and New vault....
 $('vault-menu-btn').addEventListener('click', ev => {
   ev.stopPropagation();
-  const items = [
-    { label: t('sidebar.switch_vault'), run: switchVault },
-    { label: t('sidebar.show_in_folder'), run: revealVault },
-  ];
+  const make = { label: t('vault.new_dots'), run: () => runAction('vault.new') };
+  const items = vaultOpen()
+    ? [
+      { label: t('sidebar.switch_vault'), run: switchVault },
+      { label: t('sidebar.show_in_folder'), run: revealVault },
+      make,
+    ]
+    : [make, { label: t('vault.open_dots'), run: switchVault }];
   showMenu(ev.currentTarget, items);
 });
