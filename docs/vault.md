@@ -1003,7 +1003,9 @@ the indexing skips like every dot-folder:
   (1, `av_vault::schema::VAULT_FORMAT`), is written with every save, and
   1 when absent; a vault of a higher one, written by a newer Avelor,
   isn't opened: `switch_vault` answers `unsupported`, the start's open a
-  `notice` (`api.md`, `ready`), and nothing is written into it.
+  `notice` (`api.md`, `ready`), and nothing is written into it. A vault
+  made with New vault (`new_vault`) has it from the start, with nothing
+  but its `format`.
 
 ```yaml
 format: 1

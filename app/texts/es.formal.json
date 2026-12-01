@@ -118,6 +118,7 @@
   "transaction.unpair_armed": "Haga clic otra vez para separar",
   "trash.delete_again": "Haga clic de nuevo para eliminar para siempre",
   "trash.empty_again": "Haga clic de nuevo para vaciar la papelera",
+  "vault.not_empty": "{folder} ya existe y no está vacía. Dé otro nombre a la bóveda o elija otra carpeta.",
   "watch.choose_account": "Elija la cuenta bancaria.",
   "watch.choose_folder_first": "Elija primero la carpeta de sus extractos",
   "watch.enter_folder": "Indique una carpeta.",
@@ -126,5 +127,12 @@
   "watch.open_vault_first": "Abra primero una bóveda: las carpetas vigiladas se guardan en ella.",
   "watch.remove_again": "Haga clic de nuevo para quitar",
   "watch.step.pair_off": "Los movimientos hacia y desde sus otras cuentas cuentan en Entradas y Salidas. Las transferencias emparejadas antes siguen emparejadas.",
-  "watch.step.pair_on": "Un movimiento de salida de esta cuenta a otra suya, nombrada por su IBAN, y el mismo importe de entrada en esa cuenta en 3 días se convierten en una transferencia. No cuenta ni en Entradas ni en Salidas."
+  "watch.step.pair_on": "Un movimiento de salida de esta cuenta a otra suya, nombrada por su IBAN, y el mismo importe de entrada en esa cuenta en 3 días se convierten en una transferencia. No cuenta ni en Entradas ni en Salidas.",
+  "welcome.foot": "Nada sale de este PC hasta que conecte una cuenta.",
+  "welcome.new_note": "Una carpeta vacía para sus papeles.",
+  "welcome.new_tag": "Empiece aquí",
+  "welcome.open_note": "Una bóveda que ya creó, aquí o en otro PC.",
+  "welcome.open_tag": "Una carpeta que ya usa",
+  "welcome.text": "Sus documentos, mensajes y registros, conectados en un espacio de trabajo. Todo se guarda como archivos sencillos en una carpeta suya, la bóveda.",
+  "welcome.title": "Le damos la bienvenida a Avelor"
 }

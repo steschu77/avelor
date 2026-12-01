@@ -41,6 +41,7 @@ import './features/linked.js';
 import './features/undo.js';
 import './features/layout.js';
 import './features/window.js';
+import './features/welcome.js';
 import { scheduleRenderSidebar } from './features/sidebar.js';
 import { initDocumentsLens } from './features/lenses/documents.js';
 import { revealInDocuments } from './features/lenses/documents.js';
@@ -110,6 +111,7 @@ rpcOn('vault', ({ state }) => {
 });
 
 // The page listens: the host opens the vault of the last session, and
-// says whether this build has Google, its client, the language, and who the
-// user is.
-rpcCall('ready').then(({ google, google_client, language, me }) => store.setState({ google, google_client, language, me }));
+// says which (none: the welcome), whether this build has Google, its
+// client, the language, who the user is, and where a new vault goes.
+rpcCall('ready').then(({ vault, google, google_client, language, me, vaults_in }) =>
+  store.setState({ welcome: !vault, google, google_client, language, me, vaults_in }));

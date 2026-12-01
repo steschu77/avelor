@@ -10,6 +10,8 @@ export const store = createStore({
   vault_path: '',
   vault_state: 'none', // 'none' | 'indexing' | 'open' (the `vault` event)
   vault_errors: [], // [{ path, error }] the indexing couldn't read (`vault_error`); always replaced, never mutated
+  welcome: false, // the host opens no vault at start (`ready`): the welcome shows while none is open
+  vaults_in: '', // the folder a new vault goes into unless another is picked (`ready`)
   google: true, // whether this build has Google (`ready`)
   google_client: 'built-in', // its client: 'built-in', the user's own, or null (`ready`, features/workspace/client.js)
   // the language picked for the next start and the run's (`ready`,

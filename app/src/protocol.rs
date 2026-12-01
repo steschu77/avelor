@@ -63,6 +63,7 @@ enum Command {
     // The vault and the page's preferences (`api`).
     Ready,
     SwitchVault(SwitchTo),
+    NewVault(NewVault),
     SetPrefs(PagePrefs),
     // The Settings page (`settings`).
     SetLanguage(settings::LanguageChange),
@@ -179,6 +180,15 @@ enum Command {
 struct SwitchTo {
     #[serde(default)]
     path: Option<PathBuf>,
+}
+
+/// `{name, parent?}`: the new vault's folder name, and where it goes; none:
+/// the default (`api::vaults_in`).
+#[derive(Deserialize)]
+struct NewVault {
+    name: String,
+    #[serde(default)]
+    parent: Option<PathBuf>,
 }
 
 /// `{prefs}`: the page's preferences, strings.
@@ -392,11 +402,14 @@ struct OfWatch {
     watch: Id,
 }
 
-/// `{title?}`: the folder picker's heading.
+/// `{title?, full?}`: the folder picker's heading; `full`: the folder's
+/// whole path, not as a watch stores it.
 #[derive(Deserialize)]
 struct PickFolder {
     #[serde(default)]
     title: Option<String>,
+    #[serde(default)]
+    full: bool,
 }
 
 impl Command {
@@ -407,6 +420,7 @@ impl Command {
         Ok(match cmd {
             "ready" => Command::Ready,
             "switch_vault" => Command::SwitchVault(from_value(args)?),
+            "new_vault" => Command::NewVault(from_value(args)?),
             "set_prefs" => Command::SetPrefs(from_value(args)?),
             "set_language" => Command::SetLanguage(from_value(args)?),
             "set_theme" => Command::SetTheme(from_value(args)?),
@@ -524,6 +538,7 @@ fn route(app: &mut App, req: Req, command: Command) {
     match command {
         Command::Ready => api::ready(app, req),
         Command::SwitchVault(a) => api::switch_vault(app, req, a.path),
+        Command::NewVault(a) => api::new_vault(app, req, &a.name, a.parent),
         Command::SetPrefs(a) => api::set_prefs(app, req, a.prefs),
         Command::SetLanguage(a) => settings::set_language(app, req, a),
         Command::SetTheme(a) => settings::set_theme(app, req, a),
@@ -626,7 +641,7 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::CreateWatch(a) => watches::folders::create_watch(app, req, a),
         Command::SetWatch(a) => watches::folders::set_watch(app, req, a),
         Command::RemoveWatch(a) => watches::folders::remove_watch(app, req, a.watch),
-        Command::PickFolder(a) => watches::folders::pick_folder(app, req, a.title),
+        Command::PickFolder(a) => watches::folders::pick_folder(app, req, a.title, a.full),
         Command::ScanList(a) => scans::scan_list(app, req, a.watch),
         Command::ScanRead(a) => scans::scan_read(app, req, a),
         Command::ScanPreviews(a) => scans::scan_previews(app, req, a),

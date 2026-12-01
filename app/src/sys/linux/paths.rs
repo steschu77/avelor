@@ -55,6 +55,15 @@ impl Paths {
 }
 
 // ----------------------------------------------------------------------------
+/// The user's Documents folder (`XDG_DOCUMENTS_DIR`), where a new vault goes
+/// unless the user picks another (`api::new_vault`); `~/Documents` if none
+/// is set.
+pub fn documents_dir() -> PathBuf {
+    glib::user_special_dir(glib::UserDirectory::Documents)
+        .unwrap_or_else(|| glib::home_dir().join("Documents"))
+}
+
+// ----------------------------------------------------------------------------
 /// `text` with a leading `~` replaced by the home folder, and each `$NAME`
 /// or `${NAME}` by the environment variable `NAME`; a name that isn't set
 /// is left as it is, as a shell does.

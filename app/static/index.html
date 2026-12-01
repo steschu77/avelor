@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="css/areas/import.css">
   <link rel="stylesheet" href="css/areas/header.css">
   <link rel="stylesheet" href="css/areas/palette.css">
+  <link rel="stylesheet" href="css/areas/welcome.css">
 </head>
 
 <body>
@@ -149,6 +150,8 @@
     </aside>
 
     <main class="main" id="main">
+      <!-- the welcome, while no vault is open (features/welcome.js) -->
+      <div class="welcome" id="welcome" hidden></div>
       <div class="pane-head">
         <span class="project-name" id="project-name" data-t="sidebar.all_projects"></span>
         <button type="button" class="icon-btn icon-btn--quiet pen" id="project-rename-btn"

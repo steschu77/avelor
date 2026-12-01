@@ -41,6 +41,26 @@ right end of what its menu is for: a pill (`#vault-panel`), the project's
 header (`panel.md#projects`) and a card's head (`panel.md#card-actions`);
 a right-click on it opens the same menu.
 
+## The welcome <a id="the-welcome"></a>
+
+While no vault is open, the main view is the welcome (`features/welcome.js`):
+the lenses, the vault header and the side panel are hidden
+(`body[data-vault="none"]`). The page knows it once `ready` has answered
+that the host opens no vault; a vault it opens says so only once its
+files are listed. "Welcome to Avelor", what the vault is ("Everything is
+kept as plain files in a folder of yours, the vault."), and two tiles:
+
+- **New vault…** (Start here): its sheet, the vault's name and the folder
+  it goes into, `Avelor` in the user's Documents unless Browse… picks
+  another; Create vault makes it a vault and opens it (`new_vault`). A
+  name that is no folder's, or a folder of that name that isn't empty,
+  is said on the sheet.
+- **Open a vault…** (a folder you already use): the picker, as the vault
+  menu's Switch vault… (`switch_vault`).
+
+Its foot: "Nothing leaves this PC until you connect an account." Once a
+vault opens, the welcome goes and never comes back in that run.
+
 ## The pen <a id="the-pen"></a>
 
 The pen edits the text next to it, a name or a content, and nothing else
