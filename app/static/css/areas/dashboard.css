@@ -486,3 +486,8 @@
   display: flex;
   gap: 6px;
 }
+
+/* the empty vault's line under the steps */
+.setup__empty {
+  margin: 10px 0 0;
+}

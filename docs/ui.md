@@ -245,10 +245,13 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
   reads scans and answers questions, "when you want it", done once
   conversations have a model that works, its button the fix `aiFix` offers
   (Set up an AI provider, Enter its key, Pick a model, Raise the limit),
-  a model picked there the one conversations use. Once all are done, the
-  card closes itself, as its × does, once a run: the Cards menu has it
-  unchecked, and checking it, Show all cards or Getting started (Help and
-  settings, Go to) shows it again, to stay.
+  a model picked there the one conversations use. While the vault holds
+  nothing but contacts and bank accounts, a line under the steps says it
+  won't stay so: "This looks pretty empty now. But no worries, after
+  enough time has passed, this will look messier than you can imagine."
+  Once all are done, the card closes itself, as its × does, once a run:
+  the Cards menu has it unchecked, and checking it, Show all cards or
+  Getting started (Help and settings, Go to) shows it again, to stay.
 - **Week** (full width): seven days from today, or the calendar week from
   Monday (the `week_start` preference, from the card's gear), with
   previous, next and Today; each day its open tasks due ("due") and its
@@ -267,7 +270,8 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
   would go to is marked, and its own column takes no drop. The drag
   carries the task as a type only the columns take, and as text too, so
   a project pill in the vault panel takes it like an entity's row in
-  the Documents lens.
+  the Documents lens. Without any task, To do says how one is made ("A
+  task is made with New, or from a document's card.").
 - **Upcoming**: the next six events and open tasks due after the Week's
   seven days (from today while the Week card is closed), within a year.
 - **Payments**: what the recurring payments of the bank accounts in the
@@ -293,7 +297,8 @@ card's head drags it before or after another (its own drag type, which
 nothing else takes); its × closes it. The lens header shows the date and
 the Cards menu: each card, checked while shown, and Reset layout; the
 button counts the closed cards. With every card closed, the lens says so
-and offers Show all cards. The order and the closed cards are
+and offers Show all cards. An empty card says what fills it ("Nothing
+yet. What you add or change shows here."). The order and the closed cards are
 preferences (`dashboard_cards`, `dashboard_closed`); an id they don't
 know is dropped, a card they don't name joins at the end.
 
