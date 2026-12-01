@@ -1,9 +1,11 @@
-// The dashboard's cards (ui.md#dashboard): Week, Tasks, Upcoming, Payments,
-// Recent files and Recent conversations, each drawn from the page's data in the
-// vault panel's filter (`matchesFilter`). A card is `{ id, title, size, render }`:
-// `size` is `full`, `wide` or none (a third of the grid), and
-// `render(ctx)` gives the nodes of its head (after its title) and of its
-// body. `ctx`: `today`, `shown(id)` (whether a card is shown) and
+// The dashboard's cards (ui.md#dashboard): Getting started
+// (features/dashboard/setup.js), Week, Tasks, Upcoming, Payments, Recent
+// files and Recent conversations, each drawn from the page's data in the
+// vault panel's filter (`matchesFilter`). A card is `{ id, title, size,
+// render, done? }`: `size` is `full`, `wide` or none (a third of the grid),
+// and `render(ctx)` gives the nodes of its head (after its title) and of
+// its body; once `done()` holds, the card closes itself, as its x does,
+// once a run (dashboard.js). `ctx`: `today`, `shown(id)` (whether a card is shown) and
 // `refresh()` (draw the dashboard again). The cards, their order and the
 // layout are features/dashboard/dashboard.js's.
 //
@@ -36,6 +38,7 @@ import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
 import { showMenu } from '../../ui/menu.js';
 import { selectTransaction, selectDocument } from '../selection.js';
 import { TASK_STATUSES } from '../panel/details.js';
+import { renderSetup, setupDone } from './setup.js';
 
 // ----------------------------------------------------------------------------
 // An element that selects the entity `id` on a click, or Enter or Space, or
@@ -444,6 +447,7 @@ function feed(rows, empty) {
 // ----------------------------------------------------------------------------
 // The cards in their default order.
 export const CARDS = [
+  { id: 'setup', title: t('dash.card.setup'), size: 'full', render: renderSetup, done: setupDone },
   { id: 'week', title: t('dash.card.week'), size: 'full', render: renderWeek },
   { id: 'tasks', title: t('dash.card.tasks'), size: 'wide', render: renderTasks },
   { id: 'upcoming', title: t('dash.card.upcoming'), render: renderUpcoming },

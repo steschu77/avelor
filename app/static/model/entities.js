@@ -6,7 +6,8 @@
 // selection, published minus what no longer exists
 // (`commitExistingSelection`).
 
-import { store } from './state.js';
+import { showError, store } from './state.js';
+import { rpcCall } from '../core/rpc.js';
 import { parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 
@@ -292,6 +293,20 @@ export function parseContact(ref) {
 // The user as a contact of the open vault, its id, or null.
 export function me() {
   return store.getState().me.find(id => entities.get(id)?.kind === 'contact') ?? null;
+}
+
+// Who the user is in the open vault set to the contact `contact` (null:
+// no one), as `set_me` answers it; a refusal is shown.
+export function setMe(contact) {
+  rpcCall('set_me', { contact }).then(me => store.setState({ me })).catch(e => showError(e.message));
+}
+
+// Who the user is: a new contact named `title` (the Settings page's New
+// contact, the Getting started card).
+export function makeMe(title) {
+  rpcCall('create_entity', { title, roles: { contact: { type: 'person' } } })
+    .then(({ id }) => setMe(id))
+    .catch(e => showError(e.message));
 }
 
 // ----------------------------------------------------------------------------

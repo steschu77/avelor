@@ -444,3 +444,45 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Getting started (features/dashboard/setup.js): a step a row, its mark
+   filled once done, a dashed ring before */
+.setup__step {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.setup__mark {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--c-ink-mute);
+  border-radius: 50%;
+}
+
+.setup__step--done .setup__mark {
+  border: none;
+  color: var(--c-ink);
+}
+
+.setup__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setup__step--done .row-title {
+  color: var(--c-ink-mute);
+}
+
+.setup__answer {
+  display: flex;
+  gap: 6px;
+}

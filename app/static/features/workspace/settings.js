@@ -8,7 +8,7 @@ import { fileSize } from '../../core/format.js';
 import { rpcCall } from '../../core/rpc.js';
 import { locale, t } from '../../core/text.js';
 import { newEventCalendar, pickNewEventCalendar } from '../../model/calendar.js';
-import { entities, me } from '../../model/entities.js';
+import { entities, makeMe, me, setMe } from '../../model/entities.js';
 import { showError, store, vaultOpen } from '../../model/state.js';
 import { iconEl } from '../../ui/icons.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
@@ -242,15 +242,6 @@ function meRow() {
     box => contactMenu(box, id && `@${id}`, ref => setMe(ref?.slice(1) ?? null), name, { make: makeMe }), indexing()));
 }
 
-function setMe(contact) {
-  rpcCall('set_me', { contact }).then(me => store.setState({ me })).catch(e => showError(e.message));
-}
-
-function makeMe(title) {
-  rpcCall('create_entity', { title, roles: { contact: { type: 'person' } } })
-    .then(({ id }) => setMe(id))
-    .catch(e => showError(e.message));
-}
 
 // The calendar a new event starts with (`openDraft`, model/drafts.js).
 function calendarRow() {
@@ -404,6 +395,7 @@ for (const [id, title, also, control, when] of [
 const helpItem = $('help-item');
 helpItem.addEventListener('click', () => {
   showMenu(helpItem, [
+    { label: t('dash.card.setup'), run: () => runAction('help.getting_started') },
     { label: t('palette.shortcuts'), run: () => runAction('keys') },
     { label: t('settings.name'), hint: shortcutText(SHORTCUT), run: () => openSettings() },
   ], { matchWidth: true });

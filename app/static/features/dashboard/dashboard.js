@@ -2,15 +2,19 @@
 // features/dashboard/cards.js in a grid, in the order and with the closed
 // ones the preferences keep (`dashboard_cards`, `dashboard_closed`); a
 // card's head drags it before or after another, its x closes it; the lens
-// header's Cards menu shows and hides them and resets the layout. The lens
-// registers itself (features/lenses/registry.js) and is drawn again when
-// the entities, the filter, a project's name, the layout or the day
-// change; the selected entity is marked on its rows.
+// header's Cards menu shows and hides them and resets the layout. A card
+// that is done (Getting started, set up) closes itself, as its x does, once
+// a run; shown again by the user, it stays (`settled`). The lens registers itself
+// (features/lenses/registry.js) and is drawn again when the entities, the
+// filter, a project's name, the accounts, the watches, the vault's
+// settings, who the user is, the layout or the day change; the selected
+// entity is marked on its rows.
 
 import { $, accEl, placeChildren } from '../../core/dom.js';
 import { LONG_DATE, dayStart, everyMidnight } from '../../core/format.js';
 import { t } from '../../core/text.js';
-import { savePrefs, store } from '../../model/state.js';
+import { registerAction, runAction } from '../../core/actions.js';
+import { savePrefs, store, vaultOpen } from '../../model/state.js';
 import { iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
@@ -44,7 +48,14 @@ function layout() {
   };
 }
 
+// The cards that closed themselves for being done this run, and those the
+// user showed again: they stay as they are.
+const settled = new Set();
+
 function saveLayout(order, closed) {
+  for (const id of layout().closed) {
+    if (!closed.has(id)) settled.add(id);
+  }
   savePrefs({ dashboard_cards: order.join(','), dashboard_closed: [...closed].join(',') });
 }
 
@@ -138,11 +149,19 @@ for (const card of CARDS) {
 // ----------------------------------------------------------------------------
 const refresh = () => invalidateLenses('dashboard');
 
-// Draw the shown cards in their order; with every card closed, the lens
-// says so.
+// Draw the shown cards in their order, a card that is done closed first;
+// with every card closed, the lens says so.
 function renderDashboard() {
   const today = dayStart(new Date());
   const { order, closed } = layout();
+  const finished = CARDS.filter(card => !closed.has(card.id) && !settled.has(card.id) && card.done?.());
+  if (finished.length) {
+    for (const card of finished) {
+      settled.add(card.id);
+      closed.add(card.id);
+    }
+    saveLayout(order, closed);
+  }
   const ctx = { today, shown: id => !closed.has(id), refresh };
   for (const card of CARDS) {
     const { section, head, title, close } = sections.get(card.id);
@@ -192,6 +211,17 @@ cardsBtn.addEventListener('click', () => {
 
 $('dash-show-all').addEventListener('click', () => saveLayout(layout().order, new Set()));
 
+// Getting started (Help and settings, Go to): the Dashboard with its card,
+// shown again if it was closed.
+registerAction({
+  id: 'help.getting_started', group: 'help', title: t('dash.card.setup'), icon: '#i-checkmark',
+  when: vaultOpen,
+  run: () => {
+    if (layout().closed.has('setup')) showCard('setup', true);
+    runAction('lens.dashboard');
+  },
+});
+
 store.subscribe(state => state.selected_lens, showHeader);
 store.subscribe(
   [({ prefs }) => prefs.dashboard_cards, ({ prefs }) => prefs.dashboard_closed, ({ prefs }) => prefs.week_start],
@@ -201,6 +231,11 @@ store.subscribe(
   });
 // a project's name shows on the tasks and the conversations
 store.subscribe(state => state.projects_rev, refresh);
+// Getting started's steps
+store.subscribe([
+  state => state.accounts_rev, state => state.watches_rev, state => state.settings_rev,
+  state => state.me, state => state.vault_state,
+], refresh);
 everyMidnight(refresh);
 
 showHeader(store.getState().selected_lens);

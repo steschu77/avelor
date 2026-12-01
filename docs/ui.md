@@ -170,8 +170,9 @@ the Vault page alone.
   Each opens its page as it is, nothing is made until it is finished
   there, and an entry's source stays the one it came in by.
 - **Workspace**: Accounts, Folders, Vault, Trash.
-- **Help and settings**: at the foot, under what scrolls, a menu: the
-  keyboard shortcuts (`ui.md#go-to`) and Settings (`ui.md#settings`).
+- **Help and settings**: at the foot, under what scrolls, a menu: Getting
+  started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`) and
+  Settings (`ui.md#settings`).
 
 **Labels** filter from the lens head, for every lens: after the project's
 name the active labels, each a label chip whose × takes it out of the
@@ -234,6 +235,20 @@ shaded canvas, their days and tasks on card. A row, an event or a task
 selects its entity (`selectDocument`), by click or Enter, and the
 selected one is marked, every occurrence of a recurring event (`markSelection`).
 
+- **Getting started** (full width, `features/dashboard/setup.js`): the
+  vault's setup in four steps, each done when the page says so, none
+  ticked by hand; the head counts them ("1 of 4 set up"). Make a vault
+  (its folder); Say who you are, a name and Save, made a contact and the
+  vault's `me` (`makeMe`, as Settings' New contact does); Put something
+  in, done once the vault holds anything but contacts and bank accounts,
+  Add source… with + Source's entries (`addSourceItems`); Choose who
+  reads scans and answers questions, "when you want it", done once
+  conversations have a model that works, its button the fix `aiFix` offers
+  (Set up an AI provider, Enter its key, Pick a model, Raise the limit),
+  a model picked there the one conversations use. Once all are done, the
+  card closes itself, as its × does, once a run: the Cards menu has it
+  unchecked, and checking it, Show all cards or Getting started (Help and
+  settings, Go to) shows it again, to stay.
 - **Week** (full width): seven days from today, or the calendar week from
   Monday (the `week_start` preference, from the card's gear), with
   previous, next and Today; each day its open tasks due ("due") and its
@@ -272,7 +287,8 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 
 The cards (`features/dashboard/cards.js`) are drawn by the lens
 (`features/dashboard/dashboard.js`), again when the entities, the filter,
-a project's name, the layout or the day change (`everyMidnight`). A
+a project's name, the accounts, the watches, the vault's settings, who
+the user is, the layout or the day change (`everyMidnight`). A
 card's head drags it before or after another (its own drag type, which
 nothing else takes); its × closes it. The lens header shows the date and
 the Cards menu: each card, checked while shown, and Reset layout; the
