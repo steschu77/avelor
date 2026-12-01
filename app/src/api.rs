@@ -22,6 +22,7 @@ use crate::watches;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_utils::url::{is_link, without_query};
+use av_vault::schema::layout;
 use serde_json::json;
 
 // ----------------------------------------------------------------------------
@@ -52,16 +53,22 @@ pub fn ready(app: &mut App, req: Req) {
 }
 
 // ----------------------------------------------------------------------------
-/// `switch_vault {path?}`: open the vault at `path`, or the folder the user
-/// picks, and remember it for the next start. Answers `ok {path}`, the vault
-/// being opened, once the switch is under way; `path` is null when the
-/// picker was cancelled, which keeps the vault that is open.
-pub fn switch_vault(app: &mut App, req: Req, path: Option<PathBuf>) {
+/// How many files a folder that isn't a vault yet may hold before opening
+/// it is asked about first (`asking`).
+const FOLDER_ASK_FILES: usize = 10_000;
+
+// ----------------------------------------------------------------------------
+/// `switch_vault {path?, sure?}`: open the vault at `path`, or the folder the
+/// user picks, and remember it for the next start. Answers `ok {path}`, the
+/// vault being opened, once the switch is under way; `path` is null when the
+/// picker was cancelled, which keeps the vault that is open. Unless `sure`,
+/// a folder `asking` names is not opened: `ok {path, ask}`.
+pub fn switch_vault(app: &mut App, req: Req, path: Option<PathBuf>, sure: bool) {
     match path {
-        Some(path) => switch_answering(app, req, Some(path)),
+        Some(path) => switch_answering(app, req, Some(path), sure),
         None => app.on_ui(
             |owner| sys::pick_folder(owner, texts::text("vault.pick")),
-            |app, picked| switch_answering(app, req, picked),
+            move |app, picked| switch_answering(app, req, picked, sure),
         ),
     }
 }
@@ -69,16 +76,70 @@ pub fn switch_vault(app: &mut App, req: Req, path: Option<PathBuf>) {
 // ----------------------------------------------------------------------------
 /// Switch to `path` (none: the dialog was cancelled) and answer `{path}`; a
 /// vault of a newer format is `unsupported`, in words
-/// (`vault_settings::refused`), and the open vault stays.
-fn switch_answering(app: &mut App, req: Req, path: Option<PathBuf>) {
+/// (`vault_settings::refused`), and the open vault stays; so it does for a
+/// folder to ask about first, unless `sure`.
+fn switch_answering(app: &mut App, req: Req, path: Option<PathBuf>, sure: bool) {
     if let Some(path) = &path {
         if let Some(why) = vault_settings::refused(path) {
             let what = "a vault of a newer format".to_string();
             return req.fail(Error::Unsupported { what }, why);
         }
+        let ask = || asking(path, &sys::home_dir(), FOLDER_ASK_FILES);
+        if let Some(ask) = (!sure).then(ask).flatten() {
+            return req.ok(json!({ "path": path, "ask": ask }));
+        }
         switch_to(app, path.clone());
     }
     req.ok(json!({ "path": path }));
+}
+
+// ----------------------------------------------------------------------------
+/// Why opening `path` is asked about first, `{why, files}`: a folder that
+/// isn't a vault yet (no `.avelor/`) and is the user's home folder `home`
+/// (`home`), a drive's root (`root`), or holds `limit` files or more
+/// (`many`); `files`, how many it holds, counted up to `limit` as the
+/// indexing walks it, without dot-folders.
+fn asking(path: &Path, home: &Path, limit: usize) -> Option<serde_json::Value> {
+    if path.join(layout::VAULT_SETTINGS).parent()?.is_dir() {
+        return None;
+    }
+    let files = count_files(path, limit);
+    let why = if path == home {
+        "home"
+    } else if path.parent().is_none() {
+        "root"
+    } else if files >= limit {
+        "many"
+    } else {
+        return None;
+    };
+    Some(json!({ "why": why, "files": files }))
+}
+
+// ----------------------------------------------------------------------------
+/// The files in `root` and its folders but dot-folders, up to `limit`.
+fn count_files(root: &Path, limit: usize) -> usize {
+    let mut files = 0;
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => folders.push(entry.path()),
+                Ok(t) if t.is_file() => files += 1,
+                _ => {}
+            }
+            if files >= limit {
+                return files;
+            }
+        }
+    }
+    files
 }
 
 // ----------------------------------------------------------------------------
@@ -518,6 +579,33 @@ mod tests {
             json!({ "path": empty }),
             "an empty folder is taken"
         );
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_folder_that_isnt_a_vault_yet_is_asked_about_first() {
+        let h = Harness::new("ask-first");
+        let folder = h.dir().join("Notes");
+        for file in ["a.md", "b.md", "Sub/c.md", ".git/d", ".git/e"] {
+            fs::create_dir_all(folder.join(file).parent().unwrap()).unwrap();
+            fs::write(folder.join(file), "x").unwrap();
+        }
+        let elsewhere = h.dir().join("home");
+        let ask = |path: &Path, home: &Path, limit| asking(path, home, limit);
+        let many = json!({ "why": "many", "files": 3 });
+        assert_eq!(
+            ask(&folder, &elsewhere, 3),
+            Some(many),
+            "dot-folders aren't counted"
+        );
+        assert_eq!(ask(&folder, &elsewhere, 4), None);
+        let home = json!({ "why": "home", "files": 3 });
+        assert_eq!(ask(&folder, &folder, 100), Some(home));
+        let root = Path::new(if cfg!(windows) { "C:\\" } else { "/" });
+        assert_eq!(ask(root, &elsewhere, 1).unwrap()["why"], "root");
+
+        fs::create_dir_all(folder.join(".avelor")).unwrap();
+        assert_eq!(ask(&folder, &folder, 1), None, "a vault already");
     }
 
     // ------------------------------------------------------------------------

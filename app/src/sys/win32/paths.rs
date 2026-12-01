@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use av_utils::error::{Error, Result};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
-    FOLDERID_Documents, FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+    FOLDERID_Documents, FOLDERID_LocalAppData, FOLDERID_Profile, KF_FLAG_DEFAULT,
+    SHGetKnownFolderPath,
 };
 
 // ----------------------------------------------------------------------------
@@ -52,13 +53,20 @@ impl Paths {
 }
 
 // ----------------------------------------------------------------------------
+/// The user's profile folder, `%USERPROFILE%`.
+pub fn home_dir() -> PathBuf {
+    known_folder(&FOLDERID_Profile)
+        .unwrap_or_else(|_| PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()))
+}
+
+// ----------------------------------------------------------------------------
 /// The user's Documents folder, where a new vault goes unless the user picks
 /// another (`api::new_vault`); the profile's `Documents` if Windows names
 /// none.
 pub fn documents_dir() -> PathBuf {
     known_folder(&FOLDERID_Documents).unwrap_or_else(|e| {
         log::warn!("No Documents folder: {e}");
-        PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Documents")
+        home_dir().join("Documents")
     })
 }
 

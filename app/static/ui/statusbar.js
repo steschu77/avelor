@@ -17,7 +17,8 @@
 // - what the page did that Ctrl+Z takes back, a delete or a link replaced,
 //   with Undo (`informUndoable`), an info notice too; so is what needs a
 //   vault while none is open, with what makes or opens one
-//   (`informActions`, features/welcome.js).
+//   (`informActions`, features/welcome.js). A folder asked about before it
+//   opens as a vault stays (features/workspace/vault.js).
 // One about an entity has Show, which shows it where it lives (the
 // `documents.show_made` action, features/lenses/documents.js); one about a
 // source's entries shows them filtered to it, in their lens (`sources.show`,
@@ -78,9 +79,9 @@ export function informResult(text, { entity = null, source = null } = {}) {
 
 // What the page tells with what can be done about it: `actions`, buttons
 // `{ label, run }`, each taking the notice away; it goes on its own as an
-// info notice does.
-export function informActions(text, actions) {
-  showInfo(text, { actions });
+// info notice does, unless it `stays` until its x.
+export function informActions(text, actions, stays = false) {
+  showInfo(text, { actions, stays });
 }
 
 // What the page did as the step of `group` (a delete, a link replaced),

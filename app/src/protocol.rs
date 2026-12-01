@@ -175,11 +175,14 @@ enum Command {
     ChatSelect(chat::SelectRequest),
 }
 
-/// `{path?}`: no `path` shows the folder picker.
+/// `{path?, sure?}`: no `path` shows the folder picker; `sure`: opened
+/// without asking first.
 #[derive(Deserialize)]
 struct SwitchTo {
     #[serde(default)]
     path: Option<PathBuf>,
+    #[serde(default)]
+    sure: bool,
 }
 
 /// `{name, parent?}`: the new vault's folder name, and where it goes; none:
@@ -537,7 +540,7 @@ fn route(app: &mut App, req: Req, command: Command) {
     use Index as S;
     match command {
         Command::Ready => api::ready(app, req),
-        Command::SwitchVault(a) => api::switch_vault(app, req, a.path),
+        Command::SwitchVault(a) => api::switch_vault(app, req, a.path, a.sure),
         Command::NewVault(a) => api::new_vault(app, req, &a.name, a.parent),
         Command::SetPrefs(a) => api::set_prefs(app, req, a.prefs),
         Command::SetLanguage(a) => settings::set_language(app, req, a),
