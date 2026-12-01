@@ -84,7 +84,11 @@ holds `selected_entity`, `selected_thread`, `selected_transaction` and
   `vault.md#record`), and, last, who added it where its source says
   (Added by, `vault.md#sources`: a contact, a name, or Unknown for a contact
   the vault no longer has; `renderCardDetails`,
-  `features/panel/details.js`). A document's, a mail's and a message's
+  `features/panel/details.js`); before Added by, which models may read it
+  where the entity's own classification differs from what it would have
+  without one (a sealed letter in an open vault), its name with what it
+  means, a button with the card menu's choices while the host can write
+  it (`#card-actions`). A document's, a mail's and a message's
   date, author, From, To and type show only filled: while empty they are
   behind + Field, the last row of a card the host can write, a menu of
   their names (an undated document's Date first); one picked there shows
@@ -180,7 +184,9 @@ host may do now:
   classification, else the stricter of its kind's ("Masked · its type")
   and the vault's ("Open · the vault's"); the submenu sets its own or none,
   through `edit_entities`' `fields` (`vault.md#metadata`); dim while the
-  host can't write the entity.
+  host can't write the entity (`classificationOf`,
+  `features/panel/classification.js`). Where its own differs from what it
+  would have without one, the card's details show it too (`#cards`).
 - **Show file in folder**: the entity's file in the file manager, picked
   out in its folder (`show_file`, `api.md`).
 

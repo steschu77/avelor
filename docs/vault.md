@@ -245,7 +245,9 @@ and everything else kept verbatim.
 doesn't know counts as `sealed`. An entity's own wins; without one, the
 stricter of its kind's and the vault's default (`open`) applies, in the
 order open, masked, local, sealed: a bank account and its statements are
-`masked` by their kind.
+`masked` by their kind. An entity's own shows on its card where it differs
+from that (`panel.md#cards`), and in the card's menu always
+(`panel.md#card-actions`).
 
 `starred` marks a favorite. It is only written as `starred: true`; a
 missing key means not starred.
