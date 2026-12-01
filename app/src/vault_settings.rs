@@ -121,6 +121,17 @@ impl VaultSettings {
 }
 
 // ----------------------------------------------------------------------------
+/// Make the folder `root` a vault (`api::new_vault`): its settings with
+/// nothing but the format, so it is one from the start.
+pub(crate) fn create(root: &Path) -> Result<()> {
+    let file = SettingsFile {
+        format: Some(VAULT_FORMAT),
+        ..SettingsFile::default()
+    };
+    write_yaml(&root.join(layout::VAULT_SETTINGS), &file)
+}
+
+// ----------------------------------------------------------------------------
 /// Why the vault `root` isn't opened, if its settings name a format newer
 /// than this app's (`schema::VAULT_FORMAT`).
 pub(crate) fn refused(root: &Path) -> Option<Text> {

@@ -93,6 +93,7 @@
   "settings.who_note": "Was Sie zum Tresor hinzufügen und in ihm fragen, trägt diesen Namen.",
   "settings.you": "Sie in {vault}",
   "settings.you_none": "Sie in einem Tresor",
+  "vault.not_empty": "{folder} gibt es schon, und er ist nicht leer. Geben Sie dem Tresor einen anderen Namen oder wählen Sie einen anderen Ordner.",
   "watch.choose_account": "Wählen Sie das Bankkonto.",
   "watch.choose_folder_first": "Wählen Sie zuerst den Ordner seiner Kontoauszüge",
   "watch.enter_folder": "Geben Sie einen Ordner an.",
@@ -100,5 +101,10 @@
   "watch.none_yet": "Noch wird kein Ordner überwacht. Wählen Sie Ordner überwachen und dann die Art der Dateien darin, oder Bankkonto hinzufügen.",
   "watch.open_vault_first": "Öffnen Sie zuerst einen Tresor: Ordnerüberwachungen werden darin gespeichert.",
   "watch.step.pair_off": "Buchungen von und zu Ihren anderen Konten zählen bei Ein und Aus. Früher gepaarte Umbuchungen bleiben gepaart.",
-  "watch.step.pair_on": "Eine Buchung aus diesem Konto auf ein anderes Ihrer Konten, genannt durch seine IBAN, und derselbe Betrag auf jenes Konto innerhalb von 3 Tagen werden eine Umbuchung. Sie zählt weder bei Ein noch bei Aus."
+  "watch.step.pair_on": "Eine Buchung aus diesem Konto auf ein anderes Ihrer Konten, genannt durch seine IBAN, und derselbe Betrag auf jenes Konto innerhalb von 3 Tagen werden eine Umbuchung. Sie zählt weder bei Ein noch bei Aus.",
+  "welcome.foot": "Nichts verlässt diesen PC, bevor Sie ein Konto verbinden.",
+  "welcome.new_note": "Ein leerer Ordner für Ihre Unterlagen.",
+  "welcome.open_note": "Ein Tresor, den Sie schon angelegt haben, hier oder auf einem anderen PC.",
+  "welcome.open_tag": "Ein Ordner, den Sie schon nutzen",
+  "welcome.text": "Ihre Dokumente, Nachrichten und Unterlagen, verbunden in einem Arbeitsbereich. Alles liegt als einfache Dateien in einem Ordner von Ihnen, dem Tresor."
 }

@@ -1,9 +1,10 @@
 //! The app's own commands (`api.md#the-page-side`): `ready`, switching,
-//! revealing and rebuilding the vault, opening a link or a document's
+//! making, revealing and rebuilding the vault, opening a link or a document's
 //! original, and the page's preferences; and opening a vault with its
 //! accounts, watches and settings (`open_vault`).
 
-use std::path::{Path, PathBuf};
+use std::fs;
+use std::path::{Component, Path, PathBuf};
 
 use crate::accounts;
 use crate::app::App;
@@ -28,8 +29,10 @@ use serde_json::json;
 /// at start, and was set aside (`config::load_config`, which logs why), is
 /// told now, in the status bar. Opens the vault of the last session (or the
 /// command line's, `ConfigStore::vault`), with its accounts and watches;
-/// answers whether this build has Google, its client (`google::oauth::meta`),
-/// the language (`settings::language`), and who the user is (`me`).
+/// answers the vault it opens (none: the page shows its welcome), whether
+/// this build has Google, its client (`google::oauth::meta`), the language
+/// (`settings::language`), who the user is (`me`), and where a new vault
+/// goes (`vaults_in`).
 pub fn ready(app: &mut App, req: Req) {
     if app.config.take_error().is_some() {
         app.notice(Text::new("config.unread"));
@@ -39,10 +42,12 @@ pub fn ready(app: &mut App, req: Req) {
     }
     let google = app.google_client != GoogleClient::Absent;
     req.ok(json!({
+        "vault": app.vault.root(),
         "google": google,
         "google_client": oauth::meta(app),
         "language": settings::language(app),
         "me": app.config.me(),
+        "vaults_in": vaults_in(),
     }));
 }
 
@@ -73,6 +78,47 @@ fn switch_answering(app: &mut App, req: Req, path: Option<PathBuf>) {
         }
         switch_to(app, path.clone());
     }
+    req.ok(json!({ "path": path }));
+}
+
+// ----------------------------------------------------------------------------
+/// Where a new vault goes unless the user picks another place: `Avelor` in
+/// the user's Documents.
+fn vaults_in() -> PathBuf {
+    sys::documents_dir().join("Avelor")
+}
+
+// ----------------------------------------------------------------------------
+/// `new_vault {name, parent?}`: make the folder `name` in `parent` (none:
+/// `vaults_in`), a vault from the start (`vault_settings::create`), and
+/// switch to it as `switch_vault` does. Answers `{path}`. A name that isn't
+/// one folder's is `invalid_argument`, a folder of that name that isn't
+/// empty `file_exists`, each in words, and nothing is made.
+pub fn new_vault(app: &mut App, req: Req, name: &str, parent: Option<PathBuf>) {
+    let name = name.trim();
+    let mut parts = Path::new(name).components();
+    if !matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    ) {
+        let error = Error::InvalidArgument {
+            arg: "name".to_string(),
+        };
+        return req.fail(error, Text::new("vault.bad_name").arg("name", name));
+    }
+    let path = parent.unwrap_or_else(vaults_in).join(name);
+    if fs::read_dir(&path).is_ok_and(|mut entries| entries.next().is_some()) {
+        let text = Text::new("vault.not_empty").arg("folder", path.display().to_string());
+        return req.fail(Error::FileExists { path }, text);
+    }
+    let made = fs::create_dir_all(&path)
+        .map_err(Error::from)
+        .and_then(|()| vault_settings::create(&path));
+    if let Err(e) = made {
+        let text = Text::new("vault.not_made").arg("folder", path.display().to_string());
+        return req.save_failed(e, text);
+    }
+    switch_to(app, path.clone());
     req.ok(json!({ "path": path }));
 }
 
@@ -428,6 +474,50 @@ mod tests {
         let at = |m: &Value| sent.iter().position(|s| s == m).unwrap();
         assert!(at(vault[0]) < at(failed) && at(failed) < at(vault[1]));
         assert_eq!(events(&sent, "entity").len(), 1);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_new_vault_is_made_a_vault_and_opened() {
+        let mut h = Harness::new("new-vault");
+        let parent = h.dir().join("Vaults");
+        let root = parent.join("papers");
+        let mut sent = h.call("new_vault", json!({ "name": " papers ", "parent": parent }));
+        h.wait_indexed();
+        sent.extend(parse(&h.take()));
+        let reply = sent.iter().find(|m| m["re"] == 1).unwrap();
+        assert_eq!(reply["ok"], json!({ "path": root }));
+        let settings = fs::read_to_string(root.join(".avelor/vault.yaml")).unwrap();
+        assert_eq!(
+            settings,
+            "format: 1
+"
+        );
+        assert_eq!(h.app.config.vault(), Some(&*root));
+        assert_eq!(
+            events(&sent, "vault").len(),
+            2,
+            "indexing, then open: {sent:?}"
+        );
+
+        // Its folder isn't empty now, and a name must be one folder's.
+        let code = |h: &mut Harness, name: &str| {
+            let sent = h.call("new_vault", json!({ "name": name, "parent": parent }));
+            sent[0]["err"]["code"].clone()
+        };
+        assert_eq!(code(&mut h, "papers"), "file_exists");
+        for name in ["", " ", "..", "a/b"] {
+            assert_eq!(code(&mut h, name), "invalid_argument", "{name:?}");
+        }
+        let empty = parent.join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        let sent = h.call("new_vault", json!({ "name": "empty", "parent": parent }));
+        let reply = sent.iter().find(|m| m.get("re").is_some()).unwrap();
+        assert_eq!(
+            reply["ok"],
+            json!({ "path": empty }),
+            "an empty folder is taken"
+        );
     }
 
     // ------------------------------------------------------------------------

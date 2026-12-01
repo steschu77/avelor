@@ -1,0 +1,59 @@
+/* The welcome (features/welcome.js): the main view while no vault is open.
+   body[data-vault="none"] hides the rest of the main view and the panel. */
+
+body[data-vault="none"] .main> :not(.welcome),
+body[data-vault="none"] .panel,
+body[data-vault="none"] .topbar__open {
+  display: none;
+}
+
+body[data-vault="none"] .main {
+  padding-right: 0;
+}
+
+.welcome {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  padding: 56px var(--p-page-x);
+}
+
+.welcome__col {
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.welcome__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.welcome__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.welcome__tile--main {
+  border-color: var(--c-ink);
+}
+
+/* New vault's sheet, on the welcome or as a page of its own */
+.welcome__sheet {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+}
+
+.welcome__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
