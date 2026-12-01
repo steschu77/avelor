@@ -3,8 +3,9 @@
 // vault; Say who you are (a name made a contact and the vault's `me`,
 // `makeMe`); Put something in (+ Source's entries, `addSourceItems`); and,
 // when the user wants it, Choose who reads scans and answers questions (the
-// fix `aiFix` offers, as the assistant's guide does). Once all are done the
-// card closes itself (`setupDone`, features/dashboard/dashboard.js).
+// fix `aiFix` offers, as the assistant's guide does). While the vault holds
+// nothing, a line under the steps says it won't stay so. Once all are done
+// the card closes itself (`setupDone`, features/dashboard/dashboard.js).
 
 import { accEl } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
@@ -57,13 +58,15 @@ export function setupDone() {
   return steps().every(step => step.done);
 }
 
-// The card's head (how many are done) and its steps.
+// The card's head (how many are done), its steps, and while the vault holds
+// nothing the line under them.
 export function renderSetup() {
   const all = steps();
   const count = accEl('span', 'meta', t('setup.count', { n: all.filter(step => step.done).length, total: all.length }));
   const list = accEl('div', 'setup');
   list.append(...all.map(stepEl));
-  return { head: [count], body: [list] };
+  const empty = holdsSomething() ? [] : [accEl('p', 'note setup__empty', t('dash.empty_vault'))];
+  return { head: [count], body: [list, ...empty] };
 }
 
 function stepEl({ done, title, tag, note, action }) {

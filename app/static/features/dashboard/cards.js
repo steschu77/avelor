@@ -177,7 +177,9 @@ function renderTasks({ today, refresh }) {
     for (const task of clipped && !doneUnfolded ? list.slice(0, DONE_SHOWN) : list) {
       col.append(taskCard(task, status, today));
     }
-    if (!list.length) col.append(accEl('p', 'note board__empty', t('dash.no_tasks')));
+    // Without any task, To do says how one is made, and the others say nothing.
+    if (!list.length && tasks.length) col.append(accEl('p', 'note board__empty', t('dash.no_tasks')));
+    if (!tasks.length && status === TASK_STATUSES[0][0]) col.append(accEl('p', 'note board__empty', t('dash.no_tasks_yet')));
     if (clipped) {
       const more = doneUnfolded ? t('dash.show_fewer') : t('dash.n_more', { n: list.length - DONE_SHOWN });
       col.append(toolButton('btn btn--ghost board__more', more, '', () => {

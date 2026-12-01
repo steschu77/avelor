@@ -660,15 +660,17 @@
     "one": "{n} pendiente hasta el {day}",
     "other": "{n} pendientes hasta el {day}"
   },
+  "dash.empty_vault": "Esto se ve bastante vacío ahora. Pero no te preocupes: con el tiempo estará más desordenado de lo que puedes imaginar.",
   "dash.n_more": "{n} más",
   "dash.new_conversation": "+ Conversación nueva",
   "dash.next_week": "Semana siguiente",
-  "dash.no_conversations": "Aún no hay conversaciones.",
-  "dash.no_files": "Aún no hay archivos.",
-  "dash.no_payments": "Aún no hay pagos.",
+  "dash.no_conversations": "Aún no hay conversaciones. Empieza una con «+ Conversación nueva» o con «Preguntar» en una ficha.",
+  "dash.no_files": "Aún nada. Aquí aparece lo que añades o cambias.",
+  "dash.no_payments": "Aún no hay pagos. Llegan con los extractos de una cuenta bancaria.",
   "dash.no_tasks": "No hay tareas",
+  "dash.no_tasks_yet": "Aún no hay nada que hacer. Una tarea se crea con «Nuevo» o desde la ficha de un documento.",
   "dash.no_transaction_for": "Ningún movimiento para el {day}",
-  "dash.nothing_planned": "Nada previsto.",
+  "dash.nothing_planned": "Nada planificado. Aquí aparece un evento o una tarea con fecha de vencimiento.",
   "dash.open_n": {
     "one": "{n} abierta",
     "other": "{n} abiertas"
