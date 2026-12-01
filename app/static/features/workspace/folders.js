@@ -33,6 +33,7 @@ import {
 import { fieldEditKey, fieldEdits, renderEditField, renderPatternField } from '../../ui/field.js';
 import { accSeg } from '../../ui/segmented.js';
 import { AI_ANALYSIS_OFF, aiPickerWithHint } from './models.js';
+import { vaultButtons } from '../welcome.js';
 
 // The reading step's key in a watch's `models` (the host's `READ_STEP`).
 export const WATCH_READ_STEP = 'read';
@@ -364,7 +365,7 @@ function renderFolders() {
 function renderWatchList() {
   const list = pageList(t('vault_op.folders'), t('watch.intro'));
   if (!store.getState().vault_path) {
-    list.append(accEl('div', 'page-text', t('watch.no_vault')));
+    list.append(accEl('div', 'page-text', t('watch.no_vault')), vaultButtons());
     return list;
   }
   const all = [...watches.values()];

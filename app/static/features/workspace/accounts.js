@@ -41,6 +41,7 @@ import { renderEmailSync } from '../import/email.js';
 import { hasGoogleClient, ownGoogleClient, renderGoogleClient } from './client.js';
 import { contactMenu } from '../facts.js';
 import { syncCalendar } from '../sources.js';
+import { vaultButtons } from '../welcome.js';
 
 // The access rows shown; `tasks` stays in the account (and in every
 // reconnect request) without a row.
@@ -255,7 +256,7 @@ function renderAccountDetail() {
 function renderAccountList() {
   const list = pageList(t('workspace.accounts'), t('accounts.intro'));
   if (!store.getState().vault_path) {
-    list.append(accEl('div', 'page-text', t('accounts.no_vault')));
+    list.append(accEl('div', 'page-text', t('accounts.no_vault')), vaultButtons());
     return list;
   }
 

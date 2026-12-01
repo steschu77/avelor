@@ -11,6 +11,16 @@ body[data-vault="none"] .main {
   padding-right: 0;
 }
 
+/* what needs a vault, while none is open: greyed, a press asks for one */
+body[data-vault="none"] [data-needs-vault] {
+  color: var(--c-ink-faint);
+  cursor: default;
+}
+
+body[data-vault="none"] [data-needs-vault]:hover {
+  background: none;
+}
+
 .welcome {
   flex: 1;
   overflow: auto;

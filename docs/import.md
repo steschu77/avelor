@@ -112,8 +112,8 @@ folder-watch:
 
 Workspace → Folders (`features/workspace/folders.js`) lists the open vault's
 watches and adds new ones (with no vault open, the page says that
-watches are kept in the
-vault), following the Accounts page:
+watches are kept in the vault, with New vault… and Open a vault…),
+following the Accounts page:
 
 - "Watch a folder" asks for the type first (Images, PDF), then for the
   folder, suggested per type (Pictures, Documents), typed or picked with
