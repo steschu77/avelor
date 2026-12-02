@@ -21,7 +21,7 @@ import { classificationOf } from './classification.js';
 
 // The row of the card `doc_id`'s actions, under its head `head`: Ask (the
 // chat beside it, pressed while open, features/assistant/assistant.js),
-// Task (the context column's Task tab, features/new.js), Link (the Linked
+// Task (the context column's Tasks tab, features/new.js), Link (the Linked
 // tab, features/linked.js), Delete (`remove`, at the second click:
 // `armedButton`) and the more button with `menu(button)`'s items.
 // Returns the row, Ask, Delete and the more button (`renderCardChat` and

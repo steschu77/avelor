@@ -193,8 +193,8 @@ function renderCardChips(doc_id, msg) {
 // `onRemove(project_id)` -- no x without it (an entity the host can't
 // write). Projects not in the vault are left out. `renameProjectChips`
 // keeps the names in the panel current. The card's, the thread's, the
-// draft card's (features/panel/draft.js) and the Task tab's
-// (features/new.js).
+// draft card's (features/panel/draft.js) and New recurring payment's
+// (features/recurring-payment-new.js).
 export function projectChips(project_ids, onRemove) {
   return project_ids.filter(project_id => projects.has(project_id)).map(project_id => {
     const chip = accEl('span', 'chip');
@@ -246,8 +246,8 @@ const STAR_ICON = '#i-star-filled';
 // a filter: the active projects, starred first (none without `onJoin`), and
 // the labels in use -- but those in `has` ({ projects, labels }) -- and "New
 // label" for a text that names none. A pick calls `onJoin(project_id)` or
-// `onAddLabel(label)`. The card's, the draft card's, the Task tab's and a
-// project's own labels' (features/header.js).
+// `onAddLabel(label)`. The card's, the draft card's, New recurring
+// payment's and a project's own labels' (features/header.js).
 export function addChip(has, { onJoin = null, onAddLabel }) {
   const add = accEl('button', 'chip chip--action', '+');
   add.type = 'button';
@@ -313,8 +313,8 @@ export function linksOf(id) {
 // links here; `pair`: a transfer's other half, `id` its account), its icon
 // and title -- `label` instead of the title, for a transaction -- which select
 // it (`onSelect` instead, a transaction's), and an x that calls `onRemove` (none
-// without it). The card's, a transaction's, the Bank lens's and the New form's
-// (features/new.js).
+// without it). The card's, the draft card's, a transaction's, the Bank
+// lens's and New recurring payment's (features/recurring-payment-new.js).
 export function linkChip(id, { incoming = false, pair = false, label = null, onSelect = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const title = label ?? (target?.title || t('untitled'));

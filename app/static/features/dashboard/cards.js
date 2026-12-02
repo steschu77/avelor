@@ -201,8 +201,9 @@ function isDate(date) {
   return !!date && !isNaN(date);
 }
 
-// Open tasks by due date (none last), then title.
-function byDue(a, b) {
+// Open tasks by due date (none last), then title: the board's, and the
+// Tasks tab's (features/new.js).
+export function byDue(a, b) {
   const da = isDate(a.due) ? a.due.getTime() : Infinity;
   const db = isDate(b.due) ? b.due.getTime() : Infinity;
   return (da === db ? 0 : da < db ? -1 : 1) || compareText(a.title ?? '', b.title ?? '');
@@ -221,24 +222,30 @@ function byDateDesc(a, b) {
 }
 
 // Done tasks: the last done first, then those without a done date (a file
-// edited by hand), the newest first.
-function byDoneDesc(a, b) {
+// edited by hand), the newest first. The Tasks tab's too.
+export function byDoneDesc(a, b) {
   return newestFirst(a.done, b.done) || byDateDesc(a, b);
 }
 
-// A task on the board in its column's `status`: its title; when it is due,
-// as a chip once overdue, or when it was done; its projects.
+// When `task` is due, as a chip once overdue, or when it was done
+// (`done`); null for neither. The board's, and the Tasks tab's
+// (features/new.js).
+export function taskWhen(task, done, today) {
+  if (done) return isDate(task.done) ? accEl('span', 'meta', t('dash.done_on', { day: shortDate(task.done) })) : null;
+  if (!isDate(task.due)) return null;
+  return isOverdue(task, today)
+    ? accEl('span', 'chip chip--danger', t('dash.overdue_on', { day: shortDate(task.due) }))
+    : accEl('span', 'meta', t('dash.due_on', { day: shortDate(task.due) }));
+}
+
+// A task on the board in its column's `status`: its title, when
+// (`taskWhen`), its projects.
 function taskCard(task, status, today) {
   const done = status === 'done';
   const el = entityEl('div', done ? 'task task--done' : 'task', task.doc_id);
   const meta = accEl('span', 'task__meta');
-  if (done && isDate(task.done)) {
-    meta.append(accEl('span', 'meta', t('dash.done_on', { day: shortDate(task.done) })));
-  } else if (!done && isDate(task.due)) {
-    meta.append(isOverdue(task, today)
-      ? accEl('span', 'chip chip--danger', t('dash.overdue_on', { day: shortDate(task.due) }))
-      : accEl('span', 'meta', t('dash.due_on', { day: shortDate(task.due) })));
-  }
+  const when = taskWhen(task, done, today);
+  if (when) meta.append(when);
   const names = projectNames(task);
   if (names) meta.append(accEl('span', 'meta', names));
   el.append(accEl('span', 'task__title', task.title), meta);

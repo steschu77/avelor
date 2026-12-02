@@ -1,6 +1,6 @@
 // The panel's context column, expanded or half-open (index.html,
 // .panel__context, `panel_size`): tabs about what the panel shows --
-// Conversation (features/assistant/assistant.js), Task (features/new.js) and
+// Conversation (features/assistant/assistant.js), Tasks (features/new.js) and
 // Linked (features/linked.js). One tab shows at a time, the one picked last
 // while the app runs. A tab registers itself, in the order the strip shows
 // them, which is the order app.js imports their files in; a card's buttons
@@ -37,7 +37,7 @@ export function registerContextTab(tab) {
   selectContextTab(contextTab ?? tab.id);
 }
 
-// What the Task and Linked tabs are about: the selected card (a thread's,
+// What the Tasks and Linked tabs are about: the selected card (a thread's,
 // a leg's or a day's focused one, the document shown), else the thread
 // shown, a draft's covered one too (`coveredMode`); '' for nothing.
 export function contextTarget(state) {
@@ -59,7 +59,8 @@ export function selectContextTab(id, focus = false) {
 }
 
 // ----------------------------------------------------------------------------
-// A card's Task button: the Task tab for the card, in the expanded panel.
+// A card's Task button: the Tasks tab for the card, in the expanded panel,
+// + Task focused.
 export function openTaskTab(doc_id) {
   selectDocument(doc_id);
   expandPanel();
@@ -89,8 +90,8 @@ export function toggleCardChat(doc_id) {
 
 // ----------------------------------------------------------------------------
 // The note that `id` was made -- `text`, and Open, which shows it (`hint`
-// its tooltip): the Task tab's, and an assistant reply's saved as a
-// document (features/assistant/assistant.js).
+// its tooltip): an assistant reply's saved as a document
+// (features/assistant/assistant.js).
 export function createdNote(text, id, hint) {
   const note = accEl('div', 'note new__created', text);
   const open = accEl('button', 'tool', t('context.open'));

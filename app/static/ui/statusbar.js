@@ -84,18 +84,22 @@ export function informActions(text, actions, stays = false) {
   showInfo(text, { actions, stays });
 }
 
-// What the page did as the step of `group` (a delete, a link replaced),
-// said with Undo, which takes that step back alone (`undo {group}`: not if
-// another came after it, which the host says), the selection kept as far
-// as it is there, then runs `after` if it took the step back.
-export function informUndoable(text, group, after = null) {
-  informActions(text, [{
-    label: t('undo.undo'),
-    run: () => rpcCall('undo', { group }).then(undone => {
-      commitExistingSelection(store.getState());
-      if (undone) after?.();
-    }),
-  }]);
+// What the page did as the step of `group` (a delete, a link replaced, a
+// task made for an entry), said with Undo, which takes that step back alone
+// (`undo {group}`: not if another came after it, which the host says), the
+// selection kept as far as it is there, then runs `after` if it took the
+// step back; `show`, what a Show before it runs.
+export function informUndoable(text, group, after = null, show = null) {
+  showInfo(text, {
+    show,
+    actions: [{
+      label: t('undo.undo'),
+      run: () => rpcCall('undo', { group }).then(undone => {
+        commitExistingSelection(store.getState());
+        if (undone) after?.();
+      }),
+    }],
+  });
 }
 
 // (Re)start the time the info notice `key` is shown; while the mouse is

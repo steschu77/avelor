@@ -29,11 +29,9 @@
   box-shadow: 0 1px 0 var(--c-card);
 }
 
-/* a tab of the column besides the assistant: Task, the New form
-   (features/new.js) for a task about what is shown, with its inset;
-   Linked (features/linked.js) */
+/* a tab of the column besides the assistant: Tasks (features/new.js), the
+   tasks linked to what is shown; Linked (features/linked.js) */
 .context__pane {
-  --p-new-x: var(--p-pane);
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -59,6 +57,19 @@
 
 .linked__none {
   padding: 8px 0;
+}
+
+/* a done task in the Tasks tab, as on the board */
+.linked__row--done .linked__name {
+  color: var(--c-label);
+  text-decoration: line-through;
+  text-decoration-color: var(--c-ink-faint);
+}
+
+/* + Task, under the Tasks tab's list */
+.tasks__add {
+  align-self: flex-start;
+  margin-top: 8px;
 }
 
 .linked__search {

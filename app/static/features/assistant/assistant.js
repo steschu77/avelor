@@ -328,7 +328,7 @@ function assistantSaveReply(node) {
   const item = assistantConversation?.linked_to ?? null;
   const linked = item && linkTarget(item) ? item : null;
   const title = assistantTitleOf(content) || assistantConversation?.title || t('chat.assistant_reply');
-  const args = { roles: { document: { type: 'note' } }, title, content, projects: projectsFor(linked).projects };
+  const args = { roles: { document: { type: 'note' } }, title, content, projects: projectsFor(linked) };
   if (linked) args.linked_to = linked;
   if (node.personal) args.classification = 'masked';
   assistantSaved.set(node.id, { busy: true });
@@ -605,7 +605,7 @@ function createAssistantReplyNode(message) {
   task.title = t('chat.task_from_this_title');
   el.append(label, body, actions);
   const node = { id: message.id, el, label, body, role: 'assistant', actions, task, saved: null, content: '', html: null, personal: false };
-  task.addEventListener('click', () => runAction('task.with', node.content, node.personal));
+  task.addEventListener('click', () => runAction('task.with', node.html, node.personal));
   return node;
 }
 

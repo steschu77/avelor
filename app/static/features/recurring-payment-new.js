@@ -22,10 +22,9 @@ import { setTransactionRecurringPaymentLocal } from '../model/structure.js';
 import { KIND_ICONS, iconEl } from '../ui/icons.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage, setPageFocus } from '../ui/page.js';
 import { linkMenuChip } from './linked.js';
-import { draftChips, newDateInput, newTextInput } from './new.js';
 import { offerCategories } from './panel/details.js';
 import { scheduleField } from './panel/schedule-field.js';
-import { linkChip, linkTarget } from './panel/panel.js';
+import { addChip, labelChips, linkChip, linkTarget, projectChips } from './panel/panel.js';
 import { selectDocument } from './selection.js';
 import { watchFormGrid } from './workspace/folders.js';
 
@@ -283,4 +282,49 @@ function createRecurringPayment(d) {
     d.error = e.message;
     renderFoot(d);
   });
+}
+
+// ----------------------------------------------------------------------------
+// fields
+
+// An input of the form `d`'s `key`, of `type`; `onInput` after each change.
+function newTextInput(d, key, placeholder, { type = 'text', className = 'form-input', onInput = null } = {}) {
+  const input = accEl('input', className);
+  input.type = type;
+  input.placeholder = placeholder;
+  input.value = d[key];
+  input.addEventListener('input', () => {
+    d[key] = input.value;
+    onInput?.();
+  });
+  return input;
+}
+
+// The projects and labels of the form `d` into `el`: a chip each, with x,
+// and "+" (`addChip`); `rerender` after a change.
+function draftChips(d, el, rerender) {
+  const leave = project_id => {
+    d.projects = d.projects.filter(p => p !== project_id);
+    rerender();
+  };
+  const setLabels = labels => {
+    d.labels = labels;
+    rerender();
+  };
+  const add = addChip({ projects: d.projects, labels: d.labels }, {
+    onJoin: project_id => {
+      d.projects = [...d.projects, project_id];
+      rerender();
+    },
+    onAddLabel: label => setLabels([...d.labels, label]),
+  });
+  el.replaceChildren(...projectChips(d.projects, leave), ...labelChips(d.labels, setLabels), add);
+}
+
+function newDateInput(value, onChange) {
+  const input = accEl('input', 'form-input new__date');
+  input.type = 'date';
+  input.value = value;
+  input.addEventListener('change', () => onChange(input.value));
+  return input;
 }

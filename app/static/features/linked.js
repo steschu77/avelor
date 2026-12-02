@@ -204,16 +204,17 @@ export function showLinkMenu(anchor, {
 registerAction({ id: 'linked.pick', run: showLinkMenu });
 
 // One row: the icon, the title -- `label` instead, for a transaction --
-// and the date of `id`. A click on the title selects it, or runs `onPick`
+// and the date of `id`, `meta` in its place (the Tasks tab's,
+// features/new.js). A click on the title selects it, or runs `onPick`
 // (titled `title`); an x calls `onRemove` (none without it).
-function linkedRow(id, { label = null, title = t('linked.show_it'), onPick = null, onRemove = null } = {}) {
+export function linkedRow(id, { label = null, title = t('linked.show_it'), meta = null, onPick = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const row = accEl('div', 'list-row linked__row');
   const name = accEl('button', 'row-title linked__name', label ?? (target?.title || t('untitled')));
   name.type = 'button';
   name.title = title;
   name.addEventListener('click', onPick ?? (() => selectById(id)));
-  const date = accEl('span', 'meta', target?.date ? DATE_FORMAT.format(target.date) : '');
+  const date = meta ?? accEl('span', 'meta', target?.date ? DATE_FORMAT.format(target.date) : '');
   row.append(iconEl(target?.icon ?? '', 'linked__icon'), name, date);
   if (onRemove) {
     const remove = accEl('button', 'tool');
