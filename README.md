@@ -122,6 +122,10 @@ AI assistance is a tool in the development process, not a substitute for code ow
 
 This project is licensed under the [MIT license](LICENSE).
 
+The licenses of the third-party components Avelor is built with are in
+[`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt)
+([how it is made](docs/development.md#notices)).
+
 The icons in `app/static/icons` are from
 [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons)
 by Microsoft, under the MIT license

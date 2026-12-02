@@ -46,6 +46,8 @@
   tests. It checks the catalogs too (`localization.md#check`), with
   `av-texts`' rules tested the same way.
 - `cargo clippy --workspace`.
+- `python tools/notices.py --check`, the third-party notices as
+  `Cargo.lock` has them now (`development.md#notices`).
 - `markdown.selftest.html` for the editor's markdown: the build's copy in
   `OUT_DIR`, opened from disk, in CI by Chrome (`markdown.md#testing`).
 - What every AI provider is sent (method, URL, headers, with and without
@@ -58,9 +60,9 @@
 ## CI and releases
 
 CI (`.github/workflows/ci.yml`) builds on Windows and Linux and runs
-fmt, clippy and the tests on Linux, and checks every catalog as one from
+fmt, clippy and the tests on Linux, checks every catalog as one from
 outside is checked (`tools/check_catalog.py`,
-`localization.md#new-language`). The build, clippy and the tests have
+`localization.md#new-language`) and the notices (`#notices`). The build, clippy and the tests have
 the feature `google-account` without the client's variables, so what CI
 builds, a release too, signs in through the user's own client
 (`accounts.md#own-client`), and CI needs no secrets; clippy runs once
@@ -83,6 +85,22 @@ compiler takes as it is, so it is written by hand as `<version>.0`;
 `build.rs` fails the build when it differs. The exe's VERSIONINFO comes
 from the same version: `build.rs` hands `avelor.rc` its numbers and its
 text, and the `.rc` never changes for a raise.
+
+## Third-party notices <a id="notices"></a>
+
+The licenses of what the exe is built from are in the repository, in
+`THIRD-PARTY-NOTICES.txt` beside `LICENSE`, not in the exe or a release.
+`tools/notices.py` writes the file from `cargo metadata`, for Windows and
+Linux together: the crates the app reaches along normal dependencies,
+without the proc-macros, which run in the build only, and without the
+workspace's own. Of an OR it takes MIT where it is offered, as Avelor's own
+is; of an AND each. A text is the crate's own file for that license; the
+crates that ship none have theirs in `tools/notices/`, named by
+`tools/notices/extra.json`, which also lists what isn't a crate: the icons,
+LodePNG and the WebView2 loader. A crate without a text, or under a license
+the script doesn't know, fails it. Each text is written once, after the
+components under it. A change to `Cargo.lock` runs it again; CI fails
+while the file is out of date (`--check`).
 
 ## The bundled page <a id="the-bundled-page"></a>
 
