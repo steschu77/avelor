@@ -22,7 +22,8 @@ import { LOCAL_ZONE } from './trip.js';
 const ROLES = ['document', 'message', 'task', 'event', 'contact', 'list', 'record'];
 
 // { meta: the entity as its `entity` event would carry it, doc: as the
-// page keeps it (`entityOf`) }, or none
+// page keeps it (`entityOf`), back: the entry a task was made for (null:
+// New's), html: the body it starts with }, or none
 let draft = null;
 
 // ----------------------------------------------------------------------------
@@ -33,12 +34,16 @@ let draft = null;
 // for them (`newEventCalendar`). `prefill`: an event's `day`, or fields of
 // its block (`event`: a gap's stay or journey, features/gaps.js); the
 // `project` it starts in, in place of the selected one (a project's New
-// here, features/projects.js).
+// here, features/projects.js), or its `projects`; what it is `linked_to`;
+// the entry a task is made for, which Create goes `back` to (+ Task,
+// features/new.js; '' while nothing was shown); the `html` its body
+// starts with.
 export function openDraft(kind, prefill = {}) {
   const scope = prefill.project ?? projectScope();
   const meta = {
     id: newItemId(), kind, title: '', path: '', source: null, type: null,
-    date: isoInstant(new Date()), projects: scope ? [scope] : [], labels: [], linked_to: null,
+    date: isoInstant(new Date()), projects: prefill.projects ?? (scope ? [scope] : []), labels: [],
+    linked_to: prefill.linked_to ?? null,
     starred: false, archived: false, threads: [], editable: true, writable: true, deletable: false,
   };
   if (kind === 'document') {
@@ -63,7 +68,7 @@ export function openDraft(kind, prefill = {}) {
     meta.record = {};
     meta.fields = {};
   }
-  draft = { meta, doc: entityOf(meta) };
+  draft = { meta, doc: entityOf(meta), back: prefill.back ?? null, html: prefill.html ?? '' };
   showDraft();
 }
 
@@ -87,6 +92,16 @@ export function dropDraft() {
 // The draft as the page keeps it, if there is one.
 export function currentDraft() {
   return draft?.doc ?? null;
+}
+
+// The entry the draft was made for (`openDraft`'s `back`), null for none.
+export function draftBack() {
+  return draft?.back ?? null;
+}
+
+// The body the draft started with, as HTML.
+export function draftHtml() {
+  return draft?.html ?? '';
 }
 
 // Whether `id` is the draft's.
@@ -155,8 +170,9 @@ function setPath(meta, path, value) {
 // ----------------------------------------------------------------------------
 // Make the draft (`create_entity`, api.md#structure), its body `content`
 // (markdown; none for a list or a record), and drop it: the new entity's
-// id. Refused, the draft stays as it is.
-export async function createDraft(content) {
+// id; `step`, the group of edits it is one step of (saving.md#undo).
+// Refused, the draft stays as it is.
+export async function createDraft(content, step = undefined) {
   const { meta } = draft;
   const roles = Object.fromEntries(ROLES.filter(role => meta[role]).map(role => [role, meta[role]]));
   const args = { roles, title: meta.title.trim(), projects: meta.projects, labels: meta.labels };
@@ -165,7 +181,7 @@ export async function createDraft(content) {
   if (meta.kind !== 'event') args.date = meta.date;
   if (meta.kind === 'record' && Object.keys(meta.fields ?? {}).length) args.fields = meta.fields;
   if (!['list', 'record'].includes(meta.kind) && content.trim()) args.content = content;
-  const { id } = await rpcCall('create_entity', args);
+  const { id } = await rpcCall('create_entity', args, { step });
   dropDraft();
   return id;
 }

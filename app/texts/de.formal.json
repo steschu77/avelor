@@ -103,6 +103,7 @@
   "setup.me_note": "Ihr Name steht an dem, was Sie hinzufügen und fragen. Ein Tresor kann einem ganzen Haushalt gehören.",
   "setup.when_you_want": "wenn Sie möchten",
   "setup.your_name": "Ihr Name",
+  "task.select_hint": "Wählen Sie ein Dokument, um seine Aufgaben zu sehen.",
   "vault.ask_home": "{folder} ist Ihr Benutzerordner und noch kein Tresor. Avelor würde jede Markdown- und YAML-Datei darin lesen.",
   "vault.first": "Öffnen Sie zuerst einen Tresor",
   "vault.needs": "Dafür braucht es einen Tresor. Legen Sie zuerst einen an oder öffnen Sie einen.",

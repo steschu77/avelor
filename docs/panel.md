@@ -166,7 +166,7 @@ The last line of a card's head (`cardActions`,
 chat beside the card (`assistant.md#conversations`; `data-cmd="chat"`,
 pressed while the chat is open, a dot in its corner and "2 conversations
 about it" in its title while conversations are linked to the card,
-`renderCardChat`), Task and Link (the context column's Task and Linked
+`renderCardChat`), Task and Link (the context column's Tasks and Linked
 tabs), each with its word, then at the line's right end Delete, its icon
 red (`data-cmd="delete"`, `#structural-edits`), dim while the entity isn't
 `deletable` or Google keeps it, its tooltip saying why then
@@ -381,6 +381,14 @@ page, which covers it, closes:
   fields (`api.md#structure`), and shows the new entity where it lives
   (`ui.md#documents`); refused, the card says why and stays. **Discard** (Esc, with the focus outside a
   field and the editor) drops it.
+- **A task made for an entry**, by the Tasks tab's + Task
+  (`#context-column`) or an assistant reply's + Task from this
+  (`assistant.md#conversations`), starts linked to it, in its projects,
+  and shows its link as a chip under its labels, whose × removes it.
+  Its Create is one step (`saving.md#undo`) and goes back to that entry,
+  which the tab lists it under; the status bar says "Created “…”", with
+  Show and Undo (`ui.md#status-bar`). A task draft kept for the entry is
+  shown again in place of a new one (`draftBack`, `model/drafts.js`).
 - **One at a time**: another selection hides it and keeps it, New's menu
   offering it again first ("Back to the draft: ..."); a type picked there
   starts another in its place; a vault switch drops it. The day view's
@@ -440,14 +448,16 @@ the entry under it, the one Discard goes back to (`coveredMode`,
   button (`toggleCardChat`) selects the card and opens the panel half-open
   on this tab: the card keeps its width and the column comes beside it
   (`assistant.md#conversations`).
-- **Task** — the New form for a task `linked-to` the selected card, else
-  the shown thread (`features/new.js`); a draft per card. The card's Task button
-  (`openTaskTab`) selects the card, expands the panel and opens the tab;
-  an assistant reply's "+ Task from this" (`openTaskWith`) opens it with
-  the reply in the body (`assistant.md#conversations`). The projects are
-  the card's, else the sidebar's (`projectsFor`). Create or Ctrl+Enter
-  (focus in the tab) creates the task; the card stays shown, and the form
-  clears and notes the new task, with Open (`createdNote`).
+- **Tasks** — the tasks `linked-to` the selected card, else the shown
+  thread (`features/new.js`), as the dashboard's board orders and dates
+  them (`byDue`, `byDoneDesc`, `taskWhen`): the open ones by due date, an
+  overdue one marked, then the done ones, struck through, the last done
+  first; a row selects its task (the Linked tab's row, `linkedRow`).
+  Under them, + Task makes a task as a draft card (`#draft`), linked to
+  the card and in its projects, else the sidebar's (`projectsFor`). The
+  card's Task button (`openTaskTab`) selects the card, expands the panel
+  and opens the tab, + Task focused. Nothing shown, the tab says to
+  select a document.
 - **Linked** — `panel.md#links`.
 
 ## Links <a id="links"></a>
@@ -603,8 +613,9 @@ entity (`renderCardChips`, `features/panel/panel.js`).
 - A project picked joins it (`joinProjectLocal` → `join_project`), a label
   is added (`setLabelsLocal` → `set_labels`); a label chip's × removes it.
 - The filter is `showMenu`'s (`ui/menu.js`), its `filter` option. The
-  draft card (`#draft`) and the Task tab have the same row and "+" (the
-  Task tab's `renderNewChips`, `features/new.js`), which fill the draft.
+  draft card (`#draft`) and New recurring payment have the same row and
+  "+" (`draftChips`, `features/recurring-payment-new.js`), which fill the
+  draft.
 
 ## Titles <a id="titles"></a>
 
@@ -1306,7 +1317,7 @@ and save their bodies at once.
 | D3 | Edit | the content's pen (if `editable`) → `setMessageEditMode` | — | one card in edit mode at a time; the pen again or Esc leaves |
 | D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntityLocal` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
 | D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabelsLocal` | `set_labels` → `entity` | the card's chips follow |
-| D8 | Task for a card | the card's Task → `openTaskTab`; Create or Ctrl+Enter → `createNew` | `create_entity`, a task `linked-to` the card → `entity`, `ok {id}` | the card stays shown; the form clears and notes the new task |
+| D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `openDraft('task')`, the draft card; Create or Ctrl+Enter → `createDraft` with a step | `create_entity`, a task `linked-to` the card → `entity`, `ok {id}` | the card shown again, the Tasks tab listing the task; "Created …" with Show and Undo |
 | D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `set_link {id, to}` → `Index::set_link` → `entity` | the card's chips and the tab follow; an older link is replaced |
 | D10 | Unlink | × on a link chip or a Linked tab row → `setLinkLocal(id, null)` on the entity holding the link | `set_link {id, to: null}` → `entity` | the key removed |
 | D11 | Follow a link | a link chip, a Linked tab row, or an `id:` link in a preview (`openLink`) → `selectById` | — | the entity, thread or project selected |

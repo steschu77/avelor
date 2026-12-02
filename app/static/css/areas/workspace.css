@@ -2,11 +2,11 @@
    (features/workspace/: accounts, folders, vault, trash) and Settings. The
    page itself and the list + detail page are components. */
 
-/* the form of an entity being made (the Task tab's, features/new.js; New
-   recurring payment's; Set the dates'), raised on the card layer */
+/* the form of an entity being made (New recurring payment's,
+   features/recurring-payment-new.js; Set the dates'), raised on the card
+   layer */
 .new__sheet {
-  /* the form's inset, which its foot's rule spans (the Task tab's is the
-     pane's) */
+  /* the form's inset, which its foot's rule spans */
   --p-new-x: var(--p-sheet-x);
   max-width: var(--w-new-sheet);
   display: flex;
@@ -64,18 +64,6 @@
   margin-top: 22px;
 }
 
-.new__body {
-  display: block;
-  width: 100%;
-  height: auto;
-  min-height: 132px;
-  margin-top: 8px;
-  padding: 10px 12px;
-  resize: vertical;
-  font: 400 var(--fs-body)/var(--lh-body) var(--f-serif);
-  color: var(--c-ink-soft);
-}
-
 .new__error {
   margin-top: 16px;
 }
@@ -90,7 +78,8 @@
   gap: 4px 10px;
 }
 
-/* the task the Task tab made before, with a button that shows it */
+/* the note of what was made, with a button that shows it (`createdNote`,
+   features/context.js) */
 .new__created {
   margin-top: 16px;
   display: flex;

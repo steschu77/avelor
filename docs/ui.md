@@ -590,7 +590,9 @@ of the others.
 - What acts at once and Ctrl+Z takes back is said the same way, with Undo
   (`informUndoable`): a delete, "Deleted The Money Pit", an entry's or a
   project's, and a link replaced, "Linked to the invoice instead of the
-  offer", from the Linked tab or a transaction's "+". Undo takes that
+  offer", from the Linked tab or a transaction's "+"; a task made for an
+  entry, "Created “Pay the invoice”", with Show before it
+  (`panel.md#draft`). Undo takes that
   step back alone (`undo` with its group, `saving.md#undo`): if another
   came after it, nothing is undone, and the bar says so; an entry deleted
   comes back shown where it lives (`documents.show_made`). A first link
@@ -736,8 +738,9 @@ Ctrl+Enter sends `create_entity`, which writes the entity into its type's
 folder (`vault.md#vault-layout`), and shows it where it lives
 (`#documents`); a refusal stays on the card; Esc or Discard drops it. The day view's New event starts one on its
 day (`panel.md#the-day-view`), a trip's gaps a stay or a journey
-(`panel.md#route-gaps`). The Task tab of the context column has a form of
-its own (`panel.md#context-column`).
+(`panel.md#route-gaps`). The Tasks tab of the context column lists the
+tasks linked to what is shown, its + Task a draft linked to it
+(`panel.md#context-column`).
 
 ## Settings <a id="settings"></a>
 

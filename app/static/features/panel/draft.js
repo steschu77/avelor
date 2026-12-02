@@ -4,26 +4,33 @@
 // is. The parts of a made entity's card (features/panel/panel.js): the
 // title typed in at its head; the details and their editors
 // (`renderCardDetails`), which write to the draft through
-// model/structure.js; the projects and labels; the body's editor, editable
-// from the start and kept from the host until Create. Then Create
-// (Ctrl+Enter), which selects the new entity, and Discard (Esc, with the
+// model/structure.js; the projects and labels; its link; the body's
+// editor, editable from the start and kept from the host until Create.
+// Then Create (Ctrl+Enter), which selects the new entity, or goes back to
+// the entry a task was made for (`draftBack`), and Discard (Esc, with the
 // focus outside a field or the editor); the host's refusal under them. The
 // card stays built while the draft is kept, hidden or shown.
 
 import { registerAction, runAction, shortcutText } from '../../core/actions.js';
 import { $, accEl } from '../../core/dom.js';
+import { newGroup } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { serializeMarkdown } from '../../editor/markdown.js';
-import { changeDraft, createDraft, currentDraft, dropDraft } from '../../model/drafts.js';
+import {
+  changeDraft, createDraft, currentDraft, draftBack, draftHtml, dropDraft,
+} from '../../model/drafts.js';
 import { store } from '../../model/state.js';
-import { joinProjectLocal, leaveProjectLocal, setLabelsLocal } from '../../model/structure.js';
+import { joinProjectLocal, leaveProjectLocal, setLabelsLocal, setLinkLocal } from '../../model/structure.js';
 import { keepingFocus } from '../../ui/field.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
+import { informUndoable } from '../../ui/statusbar.js';
 import { createEditorToolbar } from '../../ui/toolbar.js';
+import { contextTarget } from '../context.js';
 import { NEW_TYPES } from '../new.js';
+import { selectById } from '../selection.js';
 import { renderCardDetails } from './details.js';
-import { addChip, labelChips, projectChips } from './panel.js';
+import { addChip, labelChips, linkChip, linkTarget, projectChips } from './panel.js';
 
 const viewEl = $('panel-draft-view');
 
@@ -61,6 +68,7 @@ function build(doc) {
 
   const details = accEl('div', 'pane-section props');
   const chips = accEl('div', 'pane-section msg__chips');
+  const links = accEl('div', 'pane-section msg__chips');
   const toolbar = createEditorToolbar();
   const root = accEl('div', 'pane-section editor prose');
   const foot = accEl('div', 'pane-section draft__foot');
@@ -75,11 +83,12 @@ function build(doc) {
     onChange: () => {},
     onLinkClick: () => {},
   }) : null;
+  if (draftHtml()) editor?.setHTML(draftHtml());
   editor?.setEditable(true, false);
 
-  card.append(head, details, chips, toolbar, root, foot, error);
+  card.append(head, details, chips, links, toolbar, root, foot, error);
   viewEl.replaceChildren(card);
-  shown = { id: doc.doc_id, type, editor, hasBody, busy: false, error: null, els: { icon, details, chips, root, foot, error } };
+  shown = { id: doc.doc_id, type, editor, hasBody, busy: false, error: null, els: { icon, details, chips, links, root, foot, error } };
   title.focus();
 }
 
@@ -96,6 +105,9 @@ function refresh(doc) {
       onAddLabel: label => setLabelsLocal(id, [...doc.labels, label]),
     }),
   );
+  const linked = doc.linked_to && linkTarget(doc.linked_to) ? doc.linked_to : null;
+  els.links.replaceChildren(...(linked ? [linkChip(linked, { onRemove: () => setLinkLocal(id, null) })] : []));
+  els.links.hidden = !linked;
   renderFoot(doc);
 }
 
@@ -122,16 +134,27 @@ function renderFoot(doc) {
 }
 
 // Make the draft, its body as markdown, and show the new entity where it
-// lives (`documents.show_made`); refused, the card says why and stays.
+// lives (`documents.show_made`); refused, the card says why and stays. A
+// task made for an entry (`draftBack`) is one step instead: the panel
+// shows that entry again, and the status bar says it was made, with Show
+// and Undo.
 async function create_() {
   const doc = currentDraft();
   if (!shown || shown.busy || !doc?.title?.trim()) return;
   shown.busy = true;
   shown.error = null;
   renderFoot(doc);
+  const back = draftBack();
+  const title = doc.title.trim();
+  const step = back === null ? undefined : newGroup('task');
   try {
-    const id = await createDraft(shown.hasBody ? serializeMarkdown(shown.els.root) : '');
-    runAction('documents.show_made', id);
+    const id = await createDraft(shown.hasBody ? serializeMarkdown(shown.els.root) : '', step);
+    if (back === null) {
+      runAction('documents.show_made', id);
+      return;
+    }
+    if (back && linkTarget(back) && contextTarget(store.getState()) !== back) selectById(back);
+    informUndoable(t('new.created', { title }), step, null, () => runAction('documents.show_made', id));
   } catch (e) {
     if (!shown) return;
     shown.busy = false;
@@ -145,6 +168,14 @@ function teardown() {
   shown = null;
   viewEl.replaceChildren();
 }
+
+// `html` below the draft's body: an assistant reply's for a task kept
+// (features/new.js, which this file imports).
+function addToBody(html) {
+  const editor = shown?.editor;
+  if (editor) editor.setHTML(editor.getHTML() + html);
+}
+registerAction({ id: 'draft.add_body', run: addToBody });
 
 // ----------------------------------------------------------------------------
 // The keys, while the draft card shows: Ctrl+Enter creates, Esc outside a

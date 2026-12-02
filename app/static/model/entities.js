@@ -184,15 +184,15 @@ export function likelyFirst(target, ids, now = new Date()) {
 // ----------------------------------------------------------------------------
 // The projects something new for `target` (an entity or thread id, or
 // none) starts in: its own (a thread's, its members'), else the one
-// selected in the sidebar (`projectScope`), which is then its `scope`. A
-// task's in the Task tab, a reply's saved as a document
+// selected in the sidebar (`projectScope`). A task's made for it (+ Task,
+// features/new.js), a reply's saved as a document
 // (features/assistant/assistant.js).
 export function projectsFor(target) {
   const doc = target ? getMeta(target) : null;
   const own = doc ? doc.projects ?? [] : threads.has(target) ? threadProjects(target) : [];
-  if (own.length) return { projects: own, scope: null };
+  if (own.length) return own;
   const scope = projectScope();
-  return { projects: scope ? [scope] : [], scope };
+  return scope ? [scope] : [];
 }
 
 // ----------------------------------------------------------------------------
