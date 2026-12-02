@@ -28,6 +28,14 @@ It is a personal project, not a commercial product or a claim to have solved per
 - **Stay focused and lightweight.** The application avoids an npm or JavaScript bundler dependency and keeps its underlying documents accessible outside the application.
 - **AI-friendly by design.** Markdown and YAML are human-readable, structured, and compact. This makes it cheaper for AI features to understand your data, especially when running local models.
 
+## What Leaves Your PC
+
+- **Google**, only for the accounts you add: their email, calendars, contacts, and tasks, as far as you allow each, through Google's APIs and your own OAuth client.
+- **AI providers**, only the ones you set up, and only what a conversation or an analysis sends them. A local Ollama model keeps it on your PC.
+- **Nothing else.** No telemetry, no crash reports, no update check. The app's page loads nothing from the web, not even the images an email links to.
+
+The window shows its page in the system's web view (WebView2 on Windows, WebKitGTK on Linux), under the system's settings. Help and settings → About in the app says the same.
+
 ## Features
 
 - **A vault of plain files.** Documents, emails, notes, tasks, events, contacts, lists, and records are Markdown and YAML files in a folder you own. Edits are saved straight to the file; deleted entities move to a trash folder inside the vault.
@@ -111,6 +119,10 @@ cargo test --workspace
 ## Documentation
 
 [`docs/architecture.md`](docs/architecture.md) is the entry point: what the app is, the rules it is built on, and [the map of the other documents](docs/architecture.md#documents).
+
+## Reporting Problems
+
+A bug or an idea goes into the [issues](https://github.com/steschu77/avelor/issues); About in the app shows the version and the folder of the log to go with it. A vulnerability is reported privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## Development and AI Assistance
 
