@@ -85,6 +85,11 @@ jobs:
       - name: Toolchain
         run: rustup update stable && rustup default stable && rustup component add rustfmt clippy
 
+      # The third-party notices as Cargo.lock has them now
+      # (docs/development.md#notices).
+      - name: Notices
+        run: python3 tools/notices.py --check
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         uses: ./.github/actions/linux-deps

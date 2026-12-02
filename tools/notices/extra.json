@@ -1,0 +1,31 @@
+{
+  "crates": {
+    "javascriptcore6": "webkit6-rs.txt",
+    "javascriptcore6-sys": "webkit6-rs.txt",
+    "webkit6": "webkit6-rs.txt",
+    "webkit6-sys": "webkit6-rs.txt",
+    "webview2-com": "webview2-rs.txt",
+    "webview2-com-macros": "webview2-rs.txt",
+    "webview2-com-sys": "webview2-rs.txt"
+  },
+  "components": [
+    {
+      "name": "Fluent UI System Icons",
+      "license": "MIT",
+      "text": "app/static/icons/LICENSE",
+      "note": "the icons"
+    },
+    {
+      "name": "LodePNG",
+      "license": "Zlib",
+      "text": "tools/notices/lodepng.txt",
+      "note": "av-utils' inflate.rs is based on it"
+    },
+    {
+      "name": "WebView2 loader",
+      "license": "BSD-3-Clause",
+      "text": "tools/notices/webview2-sdk.txt",
+      "note": "Microsoft's WebView2 SDK, linked into the Windows exe"
+    }
+  ]
+}
