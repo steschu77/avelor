@@ -10,11 +10,10 @@ import { locale, t } from '../../core/text.js';
 import { newEventCalendar, pickNewEventCalendar } from '../../model/calendar.js';
 import { entities, makeMe, me, setMe } from '../../model/entities.js';
 import { showError, store, vaultOpen } from '../../model/state.js';
-import { iconEl } from '../../ui/icons.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import {
-  closeVaultArea, detailPane, listDetailPage, listSection, openVaultOp, registerVaultPage, replaceVaultPage, setPageFocus,
+  closeVaultArea, openVaultOp, partRow, partsPage, registerVaultPage, replaceVaultPage, setPageFocus,
 } from '../../ui/page.js';
 import { contactMenu } from '../facts.js';
 import { calendarMenu } from '../panel/event-fields.js';
@@ -24,31 +23,15 @@ const SHORTCUT = 'Ctrl+,';
 
 const scheduleRenderSettings = oncePerFrame(renderSettings);
 
+// A page of parts (`partsPage`), each saying where its settings hold (`scope`)
+// and what it is set to now, as the list says it (`now`).
 function renderSettings() {
   const { vault_op, language } = store.getState();
   if (vault_op !== 'settings' || !language) return;
-  const parts = [lookPart(language), youPart(), pcPart()];
-
-  const links = accEl('div', 'settings__links');
-  links.append(...parts.map(({ id, title, now }) => linkRow(title, accEl('span', 'meta', now), () => showPart(id))));
-  const places = accEl('div', 'settings__links');
-  places.append(...PLACES.map(([name, where, open]) => {
-    const end = accEl('span', 'meta settings__place', where);
-    end.append(iconEl('#i-chevron-right'));
-    return linkRow(name, end, open);
+  replaceVaultPage(partsPage({
+    title: t('settings.name'), text: t('settings.intro'), elsewhere: t('settings.elsewhere'), places: PLACES,
+    parts: [lookPart(language), youPart(), pcPart()],
   }));
-  const list = accEl('div', 'page list-detail__list');
-  const inner = accEl('div', 'settings__list');
-  inner.append(accEl('div', 'page-title', t('settings.name')), accEl('div', 'page-text', t('settings.intro')),
-    listSection(t('settings.here')), links, listSection(t('settings.elsewhere')), places);
-  list.append(inner);
-
-  const detail = detailPane();
-  detail.classList.add('settings__parts');
-  detail.append(...parts.map(partEl));
-  const page = listDetailPage(list, detail);
-  page.classList.add('list-detail--settings');
-  replaceVaultPage(page);
 }
 
 // What is set elsewhere: its name, the place, and how it opens.
@@ -64,50 +47,7 @@ const PLACES = [
   [t('palette.shortcuts'), t('palette.name'), () => runAction('keys')],
 ];
 
-// A row of the list: its name, and at its end what it is set to or where.
-function linkRow(name, end, open) {
-  const row = accEl('button', 'list-row settings__link');
-  row.type = 'button';
-  const title = accEl('span', 'row-title', name);
-  title.title = name;
-  row.append(title, end);
-  row.addEventListener('click', open);
-  return row;
-}
-
 // ----------------------------------------------------------------------------
-// A part of the page: its `title`, where its settings hold (`scope`), what it
-// is set to now, as the list says it (`now`), and its `rows`.
-function partEl({ id, title, scope, rows }) {
-  const part = accEl('section', 'settings__part');
-  part.id = `settings-${id}`;
-  part.setAttribute('aria-label', title);
-  const head = accEl('div', 'label section-head', title);
-  head.append(accEl('span', 'section-head__note', scope));
-  part.append(head, ...rows);
-  return part;
-}
-
-function showPart(id) {
-  const part = $(`settings-${id}`);
-  part.scrollIntoView({ block: 'start' });
-  part.querySelector('[data-focus-key]:not([aria-pressed="false"])')?.focus({ preventScroll: true });
-}
-
-// A row: its name over what it does (`note`, texts and elements), its
-// controls at the end.
-function settingRow(name, note, ...controls) {
-  const row = accEl('div', 'setting');
-  const text = accEl('div', 'setting__text');
-  const noteEl = accEl('span', 'note');
-  noteEl.append(...note);
-  text.append(accEl('span', 'setting__name', name), noteEl);
-  const control = accEl('div', 'setting__control');
-  control.append(...controls);
-  row.append(text, control);
-  return row;
-}
-
 // The controls of a row, `name` their setting's, found again by `key`. What
 // is the vault's waits until it is read (`busy`): until then it isn't known
 // which of the ids kept are its own.
@@ -150,7 +90,7 @@ function languageRow({ picked, formal, run, run_formal, system, all }) {
   const note = [t('settings.language_note')];
   if (id !== run || (form && formal !== run_formal)) {
     const language = form ? t('settings.in_form', { language: languageName(id), form: form.name }) : languageName(id);
-    note.splice(0, 1, accEl('span', 'setting__next', t('settings.next', { language })));
+    note.splice(0, 1, accEl('span', 'settings__next', t('settings.next', { language })));
     if (form) note.push(` ${form.says}`);
   }
   const controls = [];
@@ -167,7 +107,7 @@ function languageRow({ picked, formal, run, run_formal, system, all }) {
   ];
   controls.push(settingBox(name, 'language', picked ? languageName(id) : t('settings.system'), picked ? '' : languageName(id),
     box => showMenu(box, items, { matchWidth: true })));
-  return settingRow(name, note, ...controls);
+  return partRow(name, note, ...controls);
 }
 
 // A language by its own name, which some write small, and in another's words.
@@ -199,7 +139,7 @@ function themeRow() {
   const name = t('settings.theme');
   const picked = pickedTheme();
   const note = THEME_NOTES[picked] ?? t('settings.theme_system', { theme: shownTheme() });
-  return settingRow(name, [note], settingSeg(name, 'theme', THEMES, picked, setTheme));
+  return partRow(name, [note], settingSeg(name, 'theme', THEMES, picked, setTheme));
 }
 
 function setTheme(theme) {
@@ -238,7 +178,7 @@ function meRow() {
   const name = t('settings.who');
   const id = me();
   const label = id ? entities.get(id).title || t('untitled') : t('facts.nobody');
-  return settingRow(name, [t('settings.who_note')], settingBox(name, 'who', label, '',
+  return partRow(name, [t('settings.who_note')], settingBox(name, 'who', label, '',
     box => contactMenu(box, id && `@${id}`, ref => setMe(ref?.slice(1) ?? null), name, { make: makeMe }), indexing()));
 }
 
@@ -248,12 +188,12 @@ function calendarRow() {
   const name = t('settings.calendar');
   const id = newEventCalendar();
   const label = id ? entities.get(id).title || t('untitled') : t('watch.none');
-  return settingRow(name, [t('settings.calendar_note')], settingBox(name, 'calendar', label, '',
+  return partRow(name, [t('settings.calendar_note')], settingBox(name, 'calendar', label, '',
     box => calendarMenu(box, id, pickNewEventCalendar, name, { writable: true }), indexing()));
 }
 
 function noVaultRow() {
-  return settingRow(t('settings.who'), [t('settings.per_vault')], vaultButtons());
+  return partRow(t('settings.who'), [t('settings.per_vault')], vaultButtons());
 }
 
 // ----------------------------------------------------------------------------
@@ -320,7 +260,7 @@ function removeRow() {
   remove.type = 'button';
   remove.dataset.focusKey = 'remove';
   remove.addEventListener('click', () => showRemoval(true));
-  const row = settingRow(t('settings.remove'), [t('settings.remove_note')], ...(removing ? [] : [remove]));
+  const row = partRow(t('settings.remove'), [t('settings.remove_note')], ...(removing ? [] : [remove]));
   if (removing) row.append(removalEl());
   return row;
 }

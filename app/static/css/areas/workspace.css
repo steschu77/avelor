@@ -413,9 +413,9 @@
   min-height: var(--h-row);
 }
 
-/* Settings (features/workspace/settings.js): the list, what can be set and
-   where, which stays while the parts scroll */
-.settings__list {
+/* A page of parts (`partsPage`, ui/page.js; Settings): the list, what is
+   there and where else, which stays while the parts scroll */
+.parts__list {
   position: sticky;
   top: var(--p-page-y);
   display: flex;
@@ -423,13 +423,13 @@
   gap: 10px;
 }
 
-.settings__links {
+.parts__links {
   margin-top: -4px;
   display: flex;
   flex-direction: column;
 }
 
-.settings__link {
+.parts__link {
   --cols: minmax(0, 1fr) auto;
   width: 100%;
   min-height: var(--h-row);
@@ -440,11 +440,11 @@
   cursor: pointer;
 }
 
-.settings__link:hover {
+.parts__link:hover {
   background: var(--c-hover);
 }
 
-.settings__link>.meta {
+.parts__link>.meta {
   max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -452,33 +452,33 @@
 }
 
 /* opens another page: a menu's caret, sideways */
-.settings__place {
+.parts__place {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.settings__place>.icon {
+.parts__place>.icon {
   width: 10px;
   height: 10px;
 }
 
 /* the parts, one under the other */
-.settings__parts {
+.parts__detail {
   gap: 34px;
   container-type: inline-size;
 }
 
-.settings__part {
+.parts__part {
   max-width: 780px;
   display: flex;
   flex-direction: column;
   scroll-margin-top: var(--p-page-y);
 }
 
-/* a row: its name over what it does, its controls at the end, under them
+/* a row: its name over what it is, its controls at the end, under them
    where there is no room */
-.setting {
+.part-row {
   min-height: 58px;
   padding: 11px 0;
   border-bottom: 1px solid var(--c-line);
@@ -488,7 +488,7 @@
   gap: 8px 24px;
 }
 
-.setting__text {
+.part-row__text {
   flex: 1 1 250px;
   min-width: 0;
   display: flex;
@@ -496,17 +496,17 @@
   gap: 3px;
 }
 
-.setting__name {
+.part-row__name {
   font: 400 var(--fs-sub)/1.25 var(--f-serif);
   color: var(--c-ink);
 }
 
-/* what is from the next start, in the place of what the row does */
-.setting__next {
+/* Settings: what is from the next start, in the place of what the row does */
+.settings__next {
   color: var(--c-ink);
 }
 
-.setting__control {
+.part-row__control {
   flex: none;
   max-width: 100%;
   display: flex;
@@ -516,7 +516,7 @@
   gap: 8px;
 }
 
-.setting__control>.drop-box {
+.part-row__control>.drop-box {
   width: 200px;
 }
 
@@ -582,22 +582,22 @@
 }
 
 @media (max-width: 1240px) {
-  .list-detail--settings {
+  .list-detail--parts {
     grid-template-columns: 264px minmax(0, 1fr);
   }
 
-  .list-detail--settings>.page {
+  .list-detail--parts>.page {
     padding-inline: 24px;
   }
 }
 
 /* no room beside the text: every row's controls under it */
 @container (max-width: 480px) {
-  .setting__text {
+  .part-row__text {
     flex-basis: 100%;
   }
 
-  .setting__control {
+  .part-row__control {
     justify-content: flex-start;
   }
 
