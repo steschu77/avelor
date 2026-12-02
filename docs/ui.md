@@ -171,8 +171,8 @@ the Vault page alone.
   there, and an entry's source stays the one it came in by.
 - **Workspace**: Accounts, Folders, Vault, Trash.
 - **Help and settings**: at the foot, under what scrolls, a menu: Getting
-  started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`) and
-  Settings (`ui.md#settings`).
+  started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`),
+  Settings (`ui.md#settings`) and About (`ui.md#about`).
 
 **Labels** filter from the lens head, for every lens: after the project's
 name the active labels, each a label chip whose × takes it out of the
@@ -779,6 +779,31 @@ start says so in the row. Another vault opening leaves the page open.
   logs, each with its size, and the folder to show. **Remove Avelor's data**
   removes them: a first click says what goes and what stays, a second quits
   and does it; Esc takes the first back.
+
+The page is a page of parts (`partsPage`, `ui/page.js`), as About is.
+
+## About <a id="about"></a>
+
+Which Avelor this is and what it comes with: the last row of Help and
+settings and a page of Go to (`features/workspace/about.js`), its list
+beside its parts as Settings' is, from the host's `about` (`about.rs`),
+asked once.
+
+- **Avelor**: the version, Cargo's, the copyright and the license, its
+  text on Show; Source code opens the repository, and the third-party
+  licenses their file there (`development.md#notices`).
+- **What leaves this PC**: Google's APIs, only for the accounts the user
+  adds; the AI providers the user sets up, only what a conversation or an
+  analysis sends them, and a local Ollama model nothing; nothing else, no
+  telemetry, no crash reports, no update check, and the page loads nothing
+  from the web (`architecture.md#threats`). The window's web view is the
+  system's, under its settings.
+- **Report a problem**: New issue opens one on GitHub, Report privately
+  GitHub's form for a vulnerability; the log's folder, with Show in folder
+  (`reveal_log`), to be looked through before it is attached.
+
+Elsewhere, On this PC opens Settings, where the folders Avelor keeps are
+shown and removed.
 
 ## Preferences <a id="preferences"></a>
 

@@ -89,7 +89,8 @@ text, and the `.rc` never changes for a raise.
 ## Third-party notices <a id="notices"></a>
 
 The licenses of what the exe is built from are in the repository, in
-`THIRD-PARTY-NOTICES.txt` beside `LICENSE`, not in the exe or a release.
+`THIRD-PARTY-NOTICES.txt` beside `LICENSE`, not in the exe or a release;
+About links to it (`ui.md#about`).
 `tools/notices.py` writes the file from `cargo metadata`, for Windows and
 Linux together: the crates the app reaches along normal dependencies,
 without the proc-macros, which run in the build only, and without the

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::about;
 use crate::api;
 use crate::app::Prefs;
 use crate::app::{App, UiQueue};
@@ -73,6 +74,9 @@ enum Command {
     Kept,
     RevealData,
     RemoveData,
+    // About (`about`).
+    About,
+    RevealLog,
     /// The vault's own settings (`vault_settings`).
     SetVaultSettings(vault_settings::SettingsChange),
     RevealVault,
@@ -431,6 +435,8 @@ impl Command {
             "kept" => Command::Kept,
             "reveal_data" => Command::RevealData,
             "remove_data" => Command::RemoveData,
+            "about" => Command::About,
+            "reveal_log" => Command::RevealLog,
             "set_vault_settings" => Command::SetVaultSettings(from_value(args)?),
             "reveal_vault" => Command::RevealVault,
             "rebuild_index" => Command::RebuildIndex,
@@ -549,6 +555,8 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::Kept => kept::kept(app, req),
         Command::RevealData => kept::reveal_data(app, req),
         Command::RemoveData => kept::remove_data(app, req),
+        Command::About => about::about(app, req),
+        Command::RevealLog => about::reveal_log(app, req),
         Command::SetVaultSettings(a) => vault_settings::set_vault_settings(app, req, a),
         Command::RevealVault => api::reveal_vault(app, req),
         Command::RebuildIndex => api::rebuild_index(app, req),

@@ -433,6 +433,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `settings.rs` | what the Settings page sets: the language as `ready` tells it (`language`), `set_language`, `set_theme`; its dispatch tests |
 | `me.rs` | who the user is in the open vault (`config.yaml` `me`): `set_me`, `by`, which `App::edit` has a new entity's source name (`vault.md#sources`); its dispatch tests |
 | `kept.rs` | what Avelor keeps on this PC outside the vaults (`Folders`): `kept`, `reveal_data`, `remove_data`, and the removal once the window is gone (`remove`); its dispatch tests |
+| `about.rs` | About (`ui.md#about`): `about`, the version, the license and the log's folder, and `reveal_log`; its dispatch tests |
 | `vault_settings.rs` | the vault's own settings (`.avelor/vault.yaml`): the `VaultSettings` sub-state, loaded on vault open, `set_vault_settings`, the event `vault_settings`; its dispatch tests |
 | `ai/context.rs` | the context builder: what the AI is told about a conversation's linked document or thread, each as its file with its attachments' read text, within a budget, each as far as its classification reaches the model; its tests |
 | `ai/policy.rs` | what reaches a model: how far an entity's classification reaches one on this PC and one off it, whether a model runs on this PC, a `masked` entity's values as placeholders and the reply's values filled in; its tests |
@@ -603,6 +604,7 @@ nothing imports `app.js`.
 | `features/new.js`, `features/recurring-payment-new.js`, `features/linked.js` | New: the menu of types, each a draft card (`panel.md#draft`); the Tasks tab: the tasks linked to what is shown, + Task a draft linked to it; New recurring payment, filled from a transaction (`panel.md#a-new-recurring`); the Linked tab: links to, linked from, a search to link to |
 | `features/workspace/vault.js` | the Vault page; `switchVault`, `revealVault`, Rebuild index |
 | `features/workspace/settings.js` | the Settings page (`ui.md#settings`), its rows as commands, Help and settings |
+| `features/workspace/about.js` | the About page (`ui.md#about`) |
 | `features/assistant/tree.js`, `features/assistant/assistant.js` | conversation tree helpers; the assistant |
 | `features/layout.js` | the shell's layout: the resizing grips with the widths in the preferences, the vault area's and the panel's layout, the page items, the sidebar's sections, the panel's close, open and expand buttons |
 | `app.js` | the entry: its imports run the modules that act when they load, in the order they act; the lenses' start, the renders wired to the model, the dirty dots, `ready` |

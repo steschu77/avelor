@@ -84,6 +84,7 @@ const vaultOpTitles = {
   folders: t('vault_op.folders'),
   vault: t('vault_op.vault'),
   settings: t('settings.name'),
+  about: t('about.name'),
   trash: t('vault_op.trash'),
 };
 const vaultAreaTitle = $("vault-area-title");
@@ -91,7 +92,8 @@ const vaultAreaTitle = $("vault-area-title");
 // Selecting an op titles the vault area and expands it. Each op renders
 // its own body (features/workspace/: accounts.js, folders.js, trash.js;
 // features/import/: email.js, scans.js; features/new.js,
-// features/workspace/vault.js, features/workspace/settings.js). Ops without
+// features/workspace/vault.js, features/workspace/settings.js,
+// features/workspace/about.js). Ops without
 // a sidebar entry (Fetch email, Import scans) pass their title.
 export function openVaultOp(op, title) {
   vaultAreaTitle.textContent = title ?? vaultOpTitles[op];
@@ -215,10 +217,10 @@ export function detailFooter(text, button) {
 }
 
 // ----------------------------------------------------------------------------
-// A page of parts (Settings): the parts one under the other, beside a list
-// that stays while they scroll. The list names each part with what it is
-// now, a press going to the part, and the pages where more is, a press
-// going there.
+// A page of parts (Settings, About): the parts one under the other, beside
+// a list that stays while they scroll. The list names each part with what
+// it is now, a press going to the part, and the pages where more is, a
+// press going there.
 
 // The page: the list's `title` and `text`, the parts' links, the `places`
 // ([name, where, open]) under `elsewhere`, and the `parts`

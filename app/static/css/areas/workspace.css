@@ -413,7 +413,7 @@
   min-height: var(--h-row);
 }
 
-/* A page of parts (`partsPage`, ui/page.js; Settings): the list, what is
+/* A page of parts (`partsPage`, ui/page.js; Settings, About): the list, what is
    there and where else, which stays while the parts scroll */
 .parts__list {
   position: sticky;
@@ -579,6 +579,25 @@
   margin-top: 4px;
   display: flex;
   gap: 8px;
+}
+
+/* About (features/workspace/about.js): the license's text under its row,
+   and the log's folder */
+.about__text {
+  flex: 1 0 100%;
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  font: 400 var(--fs-ui)/1.45 var(--f-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--c-ink-soft);
+  border-left: 2px solid var(--c-line);
+  background: var(--c-tint);
+}
+
+.about__path {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 1240px) {
