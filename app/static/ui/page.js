@@ -215,6 +215,81 @@ export function detailFooter(text, button) {
 }
 
 // ----------------------------------------------------------------------------
+// A page of parts (Settings): the parts one under the other, beside a list
+// that stays while they scroll. The list names each part with what it is
+// now, a press going to the part, and the pages where more is, a press
+// going there.
+
+// The page: the list's `title` and `text`, the parts' links, the `places`
+// ([name, where, open]) under `elsewhere`, and the `parts`
+// ({ id, title, scope, now, rows }).
+export function partsPage({ title, text, elsewhere, places, parts }) {
+  const links = accEl('div', 'parts__links');
+  links.append(...parts.map(({ id, title, now }) => partLink(title, accEl('span', 'meta', now), () => showPart(id))));
+  const others = accEl('div', 'parts__links');
+  others.append(...places.map(([name, where, open]) => {
+    const end = accEl('span', 'meta parts__place', where);
+    end.append(iconEl('#i-chevron-right'));
+    return partLink(name, end, open);
+  }));
+  const inner = accEl('div', 'parts__list');
+  inner.append(accEl('div', 'page-title', title), accEl('div', 'page-text', text),
+    listSection(t('page.here')), links, listSection(elsewhere), others);
+  const list = accEl('div', 'page list-detail__list');
+  list.append(inner);
+
+  const detail = detailPane();
+  detail.classList.add('parts__detail');
+  detail.append(...parts.map(pagePart));
+  const page = listDetailPage(list, detail);
+  page.classList.add('list-detail--parts');
+  return page;
+}
+
+// A row of the list: its name, and at its end what it is now or where.
+function partLink(name, end, open) {
+  const row = accEl('button', 'list-row parts__link');
+  row.type = 'button';
+  const title = accEl('span', 'row-title', name);
+  title.title = name;
+  row.append(title, end);
+  row.addEventListener('click', open);
+  return row;
+}
+
+// A part: its `title`, what it holds for (`scope`), and its `rows`.
+function pagePart({ id, title, scope, rows }) {
+  const part = accEl('section', 'parts__part');
+  part.id = `part-${id}`;
+  part.setAttribute('aria-label', title);
+  const head = accEl('div', 'label section-head', title);
+  head.append(accEl('span', 'section-head__note', scope));
+  part.append(head, ...rows);
+  return part;
+}
+
+// Go to the part `id`, its first control focused.
+function showPart(id) {
+  const part = $(`part-${id}`);
+  part.scrollIntoView({ block: 'start' });
+  part.querySelector('[data-focus-key]:not([aria-pressed="false"])')?.focus({ preventScroll: true });
+}
+
+// A row of a part: its name over what it is (`note`, texts and elements), its
+// controls at the end.
+export function partRow(name, note, ...controls) {
+  const row = accEl('div', 'part-row');
+  const text = accEl('div', 'part-row__text');
+  const noteEl = accEl('span', 'note');
+  noteEl.append(...note);
+  text.append(accEl('span', 'part-row__name', name), noteEl);
+  const control = accEl('div', 'part-row__control');
+  control.append(...controls);
+  row.append(text, control);
+  return row;
+}
+
+// ----------------------------------------------------------------------------
 // Changes sent to the host for an item, shown until the last call for it
 // has settled (the host's event, which comes before each answer, has the
 // item then): `get(id)` the changes still shown; `send(id, change, call)`
