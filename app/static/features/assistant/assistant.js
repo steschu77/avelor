@@ -33,7 +33,7 @@ import { projectsFor } from '../../model/entities.js';
 import { iconEl } from '../../ui/icons.js';
 import { penButton } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
-import { dayShows, openLink, panelMode } from '../selection.js';
+import { coveredMode, dayShows, openLink } from '../selection.js';
 import { registerContextTab, selectContextTab } from '../context.js';
 import { createdNote } from '../context.js';
 import { linkTarget } from '../panel/panel.js';
@@ -82,12 +82,12 @@ function assistantItemTitle(item) {
 // what is shown
 
 // The item the panel shows: the thread in the thread view, the entity in
-// the document view, the focused card's in the leg and the day view. An AI
-// conversation shown in the panel opens in the assistant, with the item it is
-// linked to.
+// the document view, the focused card's in the leg and the day view, a
+// draft's covered one too (`coveredMode`). An AI conversation shown in the
+// panel opens in the assistant, with the item it is linked to.
 function assistantShow(state) {
   let item = null;
-  const mode = panelMode(state);
+  const mode = coveredMode(state);
   if (mode === 'thread') item = state.selected_thread;
   else if (mode === 'document' || mode === 'leg') item = state.selected_entity;
   else if (mode === 'day' && dayShows(state.selected_entity)) item = state.selected_entity;

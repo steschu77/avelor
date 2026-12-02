@@ -9,7 +9,7 @@
 import { $, accEl } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
-import { expandPanel, panelMode, selectDocument } from './selection.js';
+import { coveredMode, expandPanel, selectDocument } from './selection.js';
 import { dayShows } from './selection.js';
 
 const contextTabsEl = $('context-tabs');
@@ -39,9 +39,9 @@ export function registerContextTab(tab) {
 
 // What the Task and Linked tabs are about: the selected card (a thread's,
 // a leg's or a day's focused one, the document shown), else the thread
-// shown; '' for nothing.
+// shown, a draft's covered one too (`coveredMode`); '' for nothing.
 export function contextTarget(state) {
-  const mode = panelMode(state);
+  const mode = coveredMode(state);
   if (mode === 'day') return dayShows(state.selected_entity) ? state.selected_entity : '';
   if (mode !== 'document' && mode !== 'thread' && mode !== 'leg') return '';
   return state.selected_entity ?? state.selected_thread ?? '';
