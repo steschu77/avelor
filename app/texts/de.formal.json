@@ -1,4 +1,8 @@
 {
+  "about.ai_note": "Nur an die Anbieter, die Sie einrichten, und nur, was eine Unterhaltung oder eine Analyse ihnen schickt. Ein lokales Ollama-Modell behält es auf diesem PC.",
+  "about.google_note": "Nur für die Google-Konten, die Sie hinzufügen: ihre E-Mails, Kalender, Kontakte und Aufgaben, so weit Sie es jedem erlauben.",
+  "about.intro": "Welches Avelor das ist, unter welchen Lizenzen es kommt, was diesen PC verlässt und wo Sie ein Problem melden.",
+  "about.log_note": "Eine Datei je Lauf. Sehen Sie sie vor dem Anhängen auf Persönliches durch.",
   "accounts.calendars_need_client": "Die Kalender erscheinen, sobald Ihr Google-Client gespeichert ist.",
   "accounts.client.head": "Ihr Google-Client",
   "accounts.client.text": "Avelor meldet sich über einen Client an, den Sie in Ihrem eigenen Google-Cloud-Projekt anlegen. Geben Sie seine ID und seinen Schlüssel ein oder laden Sie die Datei, die Google dafür ausgibt.",

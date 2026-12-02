@@ -1,4 +1,7 @@
 {
+  "about.ai_note": "Solo a los proveedores que configura, y solo lo que una conversación o un análisis les envía. Un modelo local de Ollama lo deja en este PC.",
+  "about.google_note": "Solo para las cuentas de Google que añade: su correo, calendarios, contactos y tareas, en la medida en que lo permita a cada una.",
+  "about.log_note": "Un archivo por sesión. Revíselo por si tiene algo personal antes de adjuntarlo.",
   "accounts.calendars_need_client": "Los calendarios aparecen en cuanto se guarde su cliente de Google.",
   "accounts.client.head": "Su cliente de Google",
   "accounts.client.text": "Avelor inicia sesión con un cliente que crea en su propio proyecto de Google Cloud. Introduzca su ID y su secreto, o cargue el archivo que Google entrega para él.",

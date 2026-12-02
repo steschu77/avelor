@@ -338,8 +338,9 @@ helpItem.addEventListener('click', () => {
     { label: t('dash.card.setup'), run: () => runAction('help.getting_started') },
     { label: t('palette.shortcuts'), run: () => runAction('keys') },
     { label: t('settings.name'), hint: shortcutText(SHORTCUT), run: () => openSettings() },
+    { label: t('about.name'), separator: true, run: () => runAction('about') },
   ], { matchWidth: true });
 });
 store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vault_op, vault_expanded]) => {
-  setAria(helpItem, 'aria-current', vault_expanded && vault_op === 'settings');
+  setAria(helpItem, 'aria-current', vault_expanded && (vault_op === 'settings' || vault_op === 'about'));
 });

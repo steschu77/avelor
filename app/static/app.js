@@ -35,6 +35,7 @@ import './features/import/email.js';
 import './features/workspace/accounts.js';
 import './features/workspace/trash.js';
 import './features/workspace/settings.js';
+import './features/workspace/about.js';
 import './features/assistant/assistant.js';
 import './features/new.js';
 import './features/linked.js';
