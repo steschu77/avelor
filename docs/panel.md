@@ -431,7 +431,10 @@ day set (`new.event`).
 The context column of the expanded or half-open panel has tabs about what
 the panel shows (`features/context.js`: `registerContextTab`,
 `selectContextTab`).
-A tab picked by its button focuses its first field.
+A tab picked by its button focuses its first field. A draft card
+(`#draft`) covers the selection without replacing it: the tabs stay about
+the entry under it, the one Discard goes back to (`coveredMode`,
+`features/selection.js`).
 
 - **Conversation** — the assistant (`assistant.md`). The card's chat
   button (`toggleCardChat`) selects the card and opens the panel half-open

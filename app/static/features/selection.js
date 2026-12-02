@@ -231,6 +231,13 @@ export function panelMode({ selected_draft, selected_lens, selected_entity, sele
   return 'none';
 }
 
+// The mode of what a draft covers: the draft card hides the selection
+// without replacing it, so the context column and the assistant stay
+// about it, the entry Discard goes back to.
+export function coveredMode(state) {
+  return panelMode({ ...state, selected_draft: null });
+}
+
 // ----------------------------------------------------------------------------
 // The entities the panel's day view lists, as the panel last rendered the
 // day (`setDayListed`, features/panel/panel.js).

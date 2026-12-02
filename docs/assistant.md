@@ -25,7 +25,9 @@ when it started.
   goes back to the normal panel. At full width the panel stays as it is.
   Expand, collapse and × work as in the normal panel.
 - The tab shows the last or newest conversation linked to the shown entity
-  (`assistantShow`), and follows the selection. The page finds the
+  (`assistantShow`), and follows the selection; a draft card
+  (`panel.md#draft`) covers the selection without replacing it, so the
+  conversation stays with the entry under it. The page finds the
   conversations itself, from the `entity` events (`linked_to`). An AI
   conversation selected, in a lens, on the dashboard or through Go to,
   opens itself: the panel half-open on this tab (at full width it stays
