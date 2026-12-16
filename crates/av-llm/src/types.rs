@@ -264,6 +264,9 @@ pub struct ChatRequest {
     /// Whether a model that can reason does so before it answers; `None`:
     /// the model's default. Ollama only (`think`).
     pub think: Option<bool>,
+    /// The most tokens the answer may take; `None`: no limit asked for.
+    /// Ollama only (`num_predict`), which sets none itself.
+    pub max_output: Option<u32>,
 }
 
 impl ChatRequest {
@@ -274,6 +277,7 @@ impl ChatRequest {
             system: None,
             messages: Vec::new(),
             think: None,
+            max_output: None,
         }
     }
 
@@ -292,6 +296,12 @@ impl ChatRequest {
     // ------------------------------------------------------------------------
     pub fn think(mut self, think: bool) -> Self {
         self.think = Some(think);
+        self
+    }
+
+    // ------------------------------------------------------------------------
+    pub fn max_output(mut self, tokens: u32) -> Self {
+        self.max_output = Some(tokens);
         self
     }
 }

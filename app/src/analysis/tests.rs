@@ -10,8 +10,8 @@ use super::answer::{
 use super::apply::{apply_document, apply_lite, medium_messages};
 use super::context::{BODY_CHARS, Context, DocText, EmailText, context};
 use super::request::{
-    DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, LITE_SHAPE, MEDIUM_SHAPE, again, document_request,
-    request_for,
+    DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, LITE_SHAPE, LITE_TOKENS, MEDIUM_SHAPE, MEDIUM_TOKENS,
+    again, document_request, request_for,
 };
 use crate::ai;
 use crate::ai::accounts::ModelChoice;
@@ -847,6 +847,9 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
         user(0)
     );
     assert!(user(1).contains("File: Rechnung.pdf\nAttached to the email: Abschlag"));
+    let limit = |i: usize| &requests[i]["options"]["num_predict"];
+    assert_eq!(limit(0), MEDIUM_TOKENS);
+    assert_eq!(limit(1), LITE_TOKENS, "an attachment is Lite's");
     let text = fs::read_to_string(h.vault().join("Attachments/r.md")).unwrap();
     assert!(text.contains("title: Stadtwerke Rechnung"), "{text}");
     assert!(text.contains("date: 2026-10-01T12:00:00Z"), "{text}");
@@ -865,6 +868,7 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
         ..doc_text("Betrag 42 EUR", None)
     };
     let request = document_request(AnalysisLevel::Medium, "m", &ctx(), &doc);
+    assert_eq!(request.max_output, Some(MEDIUM_TOKENS));
     let system = request.system.as_deref().unwrap();
     assert!(
         system.contains(DOCUMENT_MEDIUM_SHAPE) && system.contains("- check:"),
@@ -1067,6 +1071,7 @@ fn a_cut_off_answer_is_not_asked_again() {
     assert_eq!(requests.len(), 1, "not asked again");
     assert_eq!(requests[0]["think"], false);
     assert_eq!(requests[0]["options"]["num_ctx"], ai::CONTEXT_TOKENS);
+    assert_eq!(requests[0]["options"]["num_predict"], LITE_TOKENS);
 }
 
 // ------------------------------------------------------------------------

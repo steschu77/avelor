@@ -84,6 +84,9 @@ pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
     if let Some(think) = req.think {
         body["think"] = json!(think);
     }
+    if let Some(tokens) = req.max_output {
+        body["options"]["num_predict"] = json!(tokens);
+    }
     Ok(body)
 }
 
@@ -91,7 +94,7 @@ pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
 /// `body`, asking for the client's context length (`Client::with_context`).
 fn with_context(mut body: Value, tokens: Option<u32>) -> Value {
     if let Some(tokens) = tokens {
-        body["options"] = json!({"num_ctx": tokens});
+        body["options"]["num_ctx"] = json!(tokens);
     }
     body
 }
@@ -311,11 +314,17 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn think_and_the_context_go_to_ollama() {
+    fn think_and_the_limits_go_to_ollama() {
         let body = chat_body(&ChatRequest::new("qwen3").think(false)).unwrap();
         let body = with_context(body, Some(8192));
         assert_eq!(body["think"], json!(false));
         assert_eq!(body["options"], json!({"num_ctx": 8192}));
+        let limited = chat_body(&ChatRequest::new("qwen3").max_output(100)).unwrap();
+        assert_eq!(limited["options"], json!({"num_predict": 100}));
+        assert_eq!(
+            with_context(limited, Some(8192))["options"],
+            json!({"num_ctx": 8192, "num_predict": 100})
+        );
         let plain = with_context(chat_body(&ChatRequest::new("qwen3")).unwrap(), None);
         assert!(plain.get("think").is_none() && plain.get("options").is_none());
     }

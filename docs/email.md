@@ -181,7 +181,10 @@ feature picks its model (`accounts.md#model-choice`).
   is turned off (`think: false`; sorting an email needs none), and Ollama
   runs it with the context length of every request
   (`assistant.md#context`): its default of 4,096 left a long email no room
-  for the answer, the reasoning filling the rest.
+  for the answer, the reasoning filling the rest. Ollama also gets a limit
+  for the answer (`num_predict`, `ChatRequest::max_output`): 1,024 tokens,
+  Medium 4,096 for its reply. It sets none itself, and a small model now
+  and then writes on without an end.
 - **Medium** asks in the same request for three more fields: `check`, up
   to three points a closer look should check (an amount, a deadline, a
   claim, a condition), one sentence each; `reply`, a short reply ready to
