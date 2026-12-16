@@ -130,13 +130,16 @@ selected sends only what is typed; the hint of a new conversation says which. Th
 request also carries the conversation's shown path.
 
 The model is the one picked for conversations, checked by the host
-(`accounts.md#model-choice`). A local Ollama model takes only as much of
-a request as its context length allows (often 4k tokens): older Ollama
-versions kept the end of a longer one, newer ones refuse it (400,
-`exceed_context_size_error`). For long documents, raise the context
-length in Ollama's settings. The host sends no `num_ctx`, by choice, so
-the server's default applies (the email analysis sends
-`ai::CONTEXT_TOKENS`).
+(`accounts.md#model-choice`). An Ollama model takes only as much of a
+request as its context length allows: older Ollama versions kept the end
+of a longer one, newer ones refuse it (400,
+`exceed_context_size_error`). The host asks for 16,384 tokens
+(`num_ctx`, `ai::CONTEXT_TOKENS`), the same for every request, the email
+analysis' and a scan's too: Ollama loads a model anew whenever the length
+changes. The length is the client's (`AiAccounts::choose`,
+`Client::with_context`), so no request goes without it. A model
+ollama.com runs, a cloud tag or an account at its address, gets none and
+runs at its maximum.
 
 ## Flows
 

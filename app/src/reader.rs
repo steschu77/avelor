@@ -371,8 +371,7 @@ pub fn ask(
     let asked = if kind == Kind::Pdf { DOCUMENT } else { PAGE };
     let request = ChatRequest::new(model)
         .system(SYSTEM)
-        .message(Message::user(asked).with(Part::Inline(data)))
-        .context(ai::CONTEXT_TOKENS);
+        .message(Message::user(asked).with(Part::Inline(data)));
     let mut text = String::new();
     let mut sent = 0;
     client.chat_stream(cancel, &request, |delta| {

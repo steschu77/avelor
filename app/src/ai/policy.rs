@@ -91,13 +91,24 @@ pub fn is_local(provider: Provider, address: &str, model: &str) -> bool {
     provider == Provider::Ollama && is_loopback(address) && !is_cloud_tag(model)
 }
 
-fn is_loopback(address: &str) -> bool {
+// ----------------------------------------------------------------------------
+/// Whether ollama.com runs the `model` of an Ollama account at `address`:
+/// one of its cloud tags, or any model at its own address.
+pub fn on_ollama_com(address: &str, model: &str) -> bool {
+    is_cloud_tag(model) || host_of(address).eq_ignore_ascii_case("ollama.com")
+}
+
+fn host_of(address: &str) -> &str {
     let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
     let authority = rest.split('/').next().unwrap_or_default();
-    let host = match authority.strip_prefix('[') {
+    match authority.strip_prefix('[') {
         Some(v6) => v6.split(']').next().unwrap_or_default(),
         None => authority.split(':').next().unwrap_or_default(),
-    };
+    }
+}
+
+fn is_loopback(address: &str) -> bool {
+    let host = host_of(address);
     host.eq_ignore_ascii_case("localhost")
         || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
@@ -332,6 +343,18 @@ mod tests {
             "http://localhost:8080",
             "gpt-5"
         ));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn ollama_com_runs_its_cloud_tags_and_what_is_at_its_address() {
+        assert!(on_ollama_com(
+            "http://localhost:11434",
+            "gpt-oss:120b-cloud"
+        ));
+        assert!(on_ollama_com("https://ollama.com", "gpt-oss:120b"));
+        assert!(!on_ollama_com("http://localhost:11434", "qwen3:8b"));
+        assert!(!on_ollama_com("http://192.168.1.20:11434", "qwen3:8b"));
     }
 
     #[test]

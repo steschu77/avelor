@@ -179,8 +179,9 @@ feature picks its model (`accounts.md#model-choice`).
   tags, at most 80 characters); up to three labels
   and two projects from the lists, none if unsure. The model's reasoning
   is turned off (`think: false`; sorting an email needs none), and Ollama
-  runs it with a context of 16,384 tokens (`ai::CONTEXT_TOKENS`): its default of 4,096 left a long email no room for
-  the answer, the reasoning filling the rest.
+  runs it with the context length of every request
+  (`assistant.md#context`): its default of 4,096 left a long email no room
+  for the answer, the reasoning filling the rest.
 - **Medium** asks in the same request for three more fields: `check`, up
   to three points a closer look should check (an amount, a deadline, a
   claim, a condition), one sentence each; `reply`, a short reply ready to

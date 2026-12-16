@@ -53,6 +53,7 @@ pub struct Client {
     api_key: Option<String>,
     base_url: String,
     ledger: Arc<Ledger>,
+    context: Option<u32>,
 }
 
 impl Client {
@@ -65,6 +66,7 @@ impl Client {
             api_key: api_key.filter(|key| !key.is_empty()),
             base_url: provider.spec().default_url.to_string(),
             ledger: Arc::new(Ledger::new()),
+            context: None,
         }
     }
 
@@ -81,6 +83,21 @@ impl Client {
     pub fn with_ledger(mut self, ledger: Arc<Ledger>) -> Self {
         self.ledger = ledger;
         self
+    }
+
+    // ------------------------------------------------------------------------
+    /// Run the models with a context of `tokens`; `None`: the server's
+    /// default. Ollama only (`num_ctx`): the cloud providers' windows are
+    /// fixed. The client's and not a request's, as Ollama loads a model anew
+    /// whenever the length changes.
+    pub fn with_context(mut self, tokens: Option<u32>) -> Self {
+        self.context = tokens;
+        self
+    }
+
+    // ------------------------------------------------------------------------
+    pub(crate) fn context(&self) -> Option<u32> {
+        self.context
     }
 
     // ------------------------------------------------------------------------

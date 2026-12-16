@@ -23,11 +23,12 @@ pub(crate) mod context;
 pub(crate) mod policy;
 pub(crate) mod queue;
 
-/// The context window Ollama runs the model with for the email analysis and
-/// the reading of scans; one value, as Ollama loads the model anew when it
-/// changes. A scanned page alone comes to about 4,100 tokens, the largest
-/// analysis request to about 4,000; the answer and a thinking model's
-/// reasoning need the rest. Ollama's default of 4,096 refuses the page.
+/// The context length Ollama runs a model with, the same for every request
+/// (a conversation's, the email analysis', a scan's), as Ollama loads the
+/// model anew when it changes. A scanned page alone comes to about 4,100
+/// tokens, the largest analysis request to about 4,000; the answer and a
+/// thinking model's reasoning need the rest. Ollama's default of 4,096
+/// refuses the page.
 pub const CONTEXT_TOKENS: u32 = 16_384;
 
 // ----------------------------------------------------------------------------
