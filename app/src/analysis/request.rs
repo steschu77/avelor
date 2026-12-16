@@ -12,6 +12,11 @@ pub(super) const MEDIUM_SHAPE: &str = "{\"type\": \"...\", \"title\": \"...\", \
 \"labels\": [\"...\"], \"projects\": [\"...\"], \"check\": [\"...\"], \"reply\": \"...\", \
 \"questions\": [\"...\"]}";
 
+/// The most tokens an answer may take: a small model now and then writes on
+/// without an end. Lite's takes about 100; Medium's has a reply to write.
+pub(super) const LITE_TOKENS: u32 = 1024;
+pub(super) const MEDIUM_TOKENS: u32 = 4096;
+
 const LITE_RULES: &str = "
 - type: the one type from the list of types that fits the email itself: a bill or a booking \
 confirmation written in the email, a \"newsletter\" (news, offers or marketing sent to many), a \
@@ -114,6 +119,7 @@ pub fn request_for(
         // Sorting an email needs no reasoning, and on a small context window
         // the reasoning leaves no room for the answer.
         .think(false)
+        .max_output(max_output(medium))
 }
 
 // ----------------------------------------------------------------------------
@@ -140,7 +146,8 @@ pub fn document_request(
         "Types:\n{types}\nLabels:\n{labels}\nProjects:\n{projects}\nThe document:\nFile: {}\n{email}\n{}",
         doc.name, doc.body
     );
-    let system = match doc.medium(level) {
+    let medium = doc.medium(level);
+    let system = match medium {
         true => format!(
             "You sort documents and prepare them for their reader. Answer with one JSON object \
 and nothing else: {DOCUMENT_MEDIUM_SHAPE}.{DOCUMENT_RULES}{DOCUMENT_MEDIUM_RULES}"
@@ -153,6 +160,15 @@ and nothing else: {DOCUMENT_MEDIUM_SHAPE}.{DOCUMENT_RULES}{DOCUMENT_MEDIUM_RULES
         .system(system)
         .message(Message::user(text))
         .think(false)
+        .max_output(max_output(medium))
+}
+
+// ----------------------------------------------------------------------------
+fn max_output(medium: bool) -> u32 {
+    match medium {
+        true => MEDIUM_TOKENS,
+        false => LITE_TOKENS,
+    }
 }
 
 // ----------------------------------------------------------------------------
