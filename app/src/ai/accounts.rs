@@ -119,6 +119,23 @@ pub struct Refusal {
 }
 
 // ----------------------------------------------------------------------------
+/// How long a context Ollama runs an account's models with: in the account
+/// file and on the page a number, or `ollama`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ContextLength {
+    /// As set in Ollama.
+    Ollama,
+    #[serde(untagged)]
+    Tokens(u32),
+}
+
+impl ContextLength {
+    /// An account's that names none.
+    pub const DEFAULT: Self = Self::Tokens(CONTEXT_TOKENS);
+}
+
+// ----------------------------------------------------------------------------
 /// An AI account's block. Unknown keys are kept, so hand-added settings
 /// survive the app rewriting the file.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -133,6 +150,9 @@ pub struct AiSettings {
     /// USD a month.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spend_limit: Option<f64>,
+    /// Ollama's, if not `ContextLength::DEFAULT`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_length: Option<ContextLength>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connected: Option<DateTime>,
     /// When the key was forgotten: the account is meant to have none.
@@ -187,6 +207,8 @@ pub struct AiAccountMeta<'a> {
     /// pickers show beside them.
     pub prices: BTreeMap<&'a str, PriceEntry>,
     pub spend_limit: Option<f64>,
+    /// Ollama's only.
+    pub context_length: Option<ContextLength>,
     pub spent: Spent,
 }
 
@@ -282,12 +304,23 @@ impl AiAccount {
     }
 
     // ------------------------------------------------------------------------
-    /// The context length to run `model` with; `None` where it isn't ours to
-    /// say: another provider's model, or one ollama.com runs, at its maximum.
+    /// An Ollama account's context length; `None` for another provider's.
+    fn context_length(&self) -> Option<ContextLength> {
+        let length = self.settings.context_length;
+        (self.provider == Provider::Ollama).then(|| length.unwrap_or(ContextLength::DEFAULT))
+    }
+
+    // ------------------------------------------------------------------------
+    /// The tokens of context to ask for with `model`; `None` where it isn't
+    /// ours to say: another provider's model, one left to Ollama's setting,
+    /// or one ollama.com runs, at its maximum.
     fn context(&self, model: &str) -> Option<u32> {
-        let ollama = self.provider == Provider::Ollama;
-        let ours = ollama && !policy::on_ollama_com(self.address(), model);
-        ours.then_some(CONTEXT_TOKENS)
+        match self.context_length()? {
+            ContextLength::Tokens(tokens) if !policy::on_ollama_com(self.address(), model) => {
+                Some(tokens)
+            }
+            _ => None,
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -336,6 +369,7 @@ impl AiAccount {
             offered: &self.settings.offered,
             prices,
             spend_limit: self.settings.spend_limit,
+            context_length: self.context_length(),
             spent: self.spent(&month_of(DateTime::now())),
         }
     }
@@ -1058,6 +1092,27 @@ note: top-level kept
         assert_eq!(ollama.context("gpt-oss:120b"), None);
         let openai = account(Provider::OpenAi, true, &[]);
         assert_eq!(openai.context("gpt-5"), None);
+        assert_eq!(openai.meta().context_length, None);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_account_file_names_its_context_length_or_leaves_it_to_ollama() {
+        let dirs = Dirs::new();
+        let read = |block: &str| {
+            let file = format!("id: 01a0e1cc-a24c-7490-82fe-e75669985b30\nollama:{block}\n");
+            fs::write(dirs.folder.join("ollama.yaml"), file).unwrap();
+            let account = dirs.load("ollama.yaml");
+            (account.meta().context_length.unwrap(), account.context("m"))
+        };
+        let tokens = ContextLength::Tokens;
+        assert_eq!(read(""), (ContextLength::DEFAULT, Some(CONTEXT_TOKENS)));
+        let picked = read("\n  context-length: 32768");
+        assert_eq!(picked, (tokens(32_768), Some(32_768)));
+        let by_hand = read("\n  context-length: 12000");
+        assert_eq!(by_hand, (tokens(12_000), Some(12_000)));
+        let own = read("\n  context-length: ollama");
+        assert_eq!(own, (ContextLength::Ollama, None));
     }
 
     // ------------------------------------------------------------------------

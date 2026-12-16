@@ -134,12 +134,14 @@ The model is the one picked for conversations, checked by the host
 request as its context length allows: older Ollama versions kept the end
 of a longer one, newer ones refuse it (400,
 `exceed_context_size_error`). The host asks for 16,384 tokens
-(`num_ctx`, `ai::CONTEXT_TOKENS`), the same for every request, the email
+(`num_ctx`, `ai::CONTEXT_TOKENS`) or the account's own length
+(`accounts.md#ai-account-file`), the same for every request, the email
 analysis' and a scan's too: Ollama loads a model anew whenever the length
 changes. The length is the client's (`AiAccounts::choose`,
-`Client::with_context`), so no request goes without it. A model
-ollama.com runs, a cloud tag or an account at its address, gets none and
-runs at its maximum.
+`Client::with_context`), so no request goes without it. An account left to
+Ollama's setting asks for none, nor does a model ollama.com runs, a cloud
+tag or an account at its address: that one runs at its maximum. For long
+documents, raise the length under Accounts.
 
 ## Flows
 

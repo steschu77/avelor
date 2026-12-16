@@ -1024,15 +1024,15 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   margin-left: auto;
 }
 
-/* a row of facts under the detail's title, each a label over its value and
-   a note */
+/* the facts under the detail's title, four to a row, each a label over its
+   value and a note */
 .stats {
   padding: 12px 0;
   border-top: 1px solid var(--c-line);
   border-bottom: 1px solid var(--c-line);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0 24px;
+  gap: 12px 24px;
 }
 
 .stat {
