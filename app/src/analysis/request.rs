@@ -4,7 +4,6 @@ use av_llm::{ChatRequest, Message};
 
 use super::AnalysisLevel;
 use super::context::{Context, DocText, EmailText};
-use crate::ai;
 
 /// The JSON object each level asks for.
 pub(super) const LITE_SHAPE: &str = "{\"type\": \"...\", \"title\": \"...\", \
@@ -115,7 +114,6 @@ pub fn request_for(
         // Sorting an email needs no reasoning, and on a small context window
         // the reasoning leaves no room for the answer.
         .think(false)
-        .context(ai::CONTEXT_TOKENS)
 }
 
 // ----------------------------------------------------------------------------
@@ -155,7 +153,6 @@ and nothing else: {DOCUMENT_MEDIUM_SHAPE}.{DOCUMENT_RULES}{DOCUMENT_MEDIUM_RULES
         .system(system)
         .message(Message::user(text))
         .think(false)
-        .context(ai::CONTEXT_TOKENS)
 }
 
 // ----------------------------------------------------------------------------

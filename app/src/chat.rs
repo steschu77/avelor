@@ -1041,6 +1041,9 @@ mod tests {
             "{system}"
         );
         assert_eq!(requests[0]["messages"][1]["content"], "What do I owe?");
+        // As the analysis and the reading of scans run it, so Ollama keeps
+        // the model loaded between them.
+        assert_eq!(requests[0]["options"]["num_ctx"], ai::CONTEXT_TOKENS);
     }
 
     // ------------------------------------------------------------------------

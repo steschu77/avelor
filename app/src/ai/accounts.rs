@@ -21,6 +21,7 @@ use av_utils::id::Id;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
 
+use crate::ai::{CONTEXT_TOKENS, policy};
 use crate::config::files::{
     ConnectionStatus, SecretFile, free_stem, remove_if_exists, secret_hint, write_yaml,
 };
@@ -278,6 +279,15 @@ impl AiAccount {
     pub fn client(&self) -> Client {
         candidate(self.provider, self.key.clone(), self.address())
             .with_ledger(Arc::clone(&self.ledger))
+    }
+
+    // ------------------------------------------------------------------------
+    /// The context length to run `model` with; `None` where it isn't ours to
+    /// say: another provider's model, or one ollama.com runs, at its maximum.
+    fn context(&self, model: &str) -> Option<u32> {
+        let ollama = self.provider == Provider::Ollama;
+        let ours = ollama && !policy::on_ollama_com(self.address(), model);
+        ours.then_some(CONTEXT_TOKENS)
     }
 
     // ------------------------------------------------------------------------
@@ -742,7 +752,7 @@ impl AiAccounts {
         Ok(Resolved {
             account: account.id(),
             model: model.clone(),
-            client: account.client(),
+            client: account.client().with_context(account.context(model)),
             provider: account.provider(),
             address: account.address().to_string(),
         })
@@ -1034,6 +1044,20 @@ note: top-level kept
             account: account.id(),
             model: model.to_string(),
         }
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn every_model_ollama_runs_itself_gets_the_one_context_length() {
+        let mut ollama = account(Provider::Ollama, false, &[]);
+        assert_eq!(ollama.context("qwen3:8b"), Some(CONTEXT_TOKENS));
+        assert_eq!(ollama.context("gpt-oss:120b-cloud"), None, "its maximum");
+        ollama.settings.address = Some("http://192.168.1.20:11434".into());
+        assert_eq!(ollama.context("qwen3:8b"), Some(CONTEXT_TOKENS));
+        ollama.settings.address = Some("https://ollama.com".into());
+        assert_eq!(ollama.context("gpt-oss:120b"), None);
+        let openai = account(Provider::OpenAi, true, &[]);
+        assert_eq!(openai.context("gpt-5"), None);
     }
 
     // ------------------------------------------------------------------------

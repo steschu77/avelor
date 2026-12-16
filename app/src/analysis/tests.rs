@@ -129,10 +129,7 @@ fn the_request_lists_the_choices_and_cuts_the_body() {
     };
     assert!(reminder.starts_with("That wasn't the JSON object"));
     assert!(reminder.contains(LITE_SHAPE), "{reminder}");
-    assert_eq!(
-        (request.think, request.context),
-        (Some(false), Some(ai::CONTEXT_TOKENS))
-    );
+    assert_eq!(request.think, Some(false));
     let system = request.system.as_deref().unwrap();
     assert!(
         !system.contains("- kind:") && system.contains("- type:") && !system.contains("- check:"),

@@ -408,10 +408,9 @@ whichever watch imported it.
   pick is checked once (`AiAccounts::choose`; a PDF watch without a usable
   one reads with `Engine::None`, its text layers only), the spend limit
   checked before each file (`check_limit`). The read text is kept in
-  memory while the app runs. Ollama runs the model with a context of
-  16,384 tokens (`ai::CONTEXT_TOKENS`, shared with the email analysis, so
-  the model isn't loaded anew between them): a scanned page alone came to
-  4,118 tokens, which its default of 4,096 refuses.
+  memory while the app runs. Ollama runs the model with the
+  context length of every request (`assistant.md#context`): a scanned page
+  alone came to 4,118 tokens, which its default of 4,096 refuses.
 - **Importing**: `scans::import::gather_pages` gathers the pages (the plan), and
   `scans::import::scan_document` turns pages into a document — a pure function
   with tests — written through the vault edit. The import has no run step:
