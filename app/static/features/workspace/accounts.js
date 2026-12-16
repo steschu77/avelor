@@ -24,7 +24,7 @@ import { watches } from '../../model/entities.js';
 import { calendarEntityOf, parseContact } from '../../model/entities.js';
 import { editEntityLocal } from '../../model/structure.js';
 import { kindName } from '../../ui/icons.js';
-import { showMenu } from '../../ui/menu.js';
+import { dropBox, showMenu } from '../../ui/menu.js';
 import { armedButton } from '../../ui/confirm.js';
 import {
   addTile, detailFooter, detailHead, detailPane, draftKind, failedRetry, itemCard, listDetailPage,
@@ -544,7 +544,7 @@ const AI_STATUS_LABELS = {
 
 // account id -> 'loading' | { error } | [{ id, name, context_window, price }]
 const aiModels = new Map();
-// account id -> { offered?, spend_limit? } sent, until done
+// account id -> { offered?, spend_limit?, context_length? } sent, until done
 const aiSettingsDrafts = sentDrafts();
 // account id -> 'testing' | { ok, message } of the last Test
 const aiTests = new Map();
@@ -722,6 +722,7 @@ function aiSettings(account) {
   return {
     offered: draft.offered ?? saved.offered ?? [],
     spend_limit: 'spend_limit' in draft ? draft.spend_limit : saved.spend_limit ?? null,
+    context_length: draft.context_length ?? saved.context_length,
   };
 }
 
@@ -881,6 +882,36 @@ function renderAiSpendStat(account) {
   return stat(t('accounts.spend_limit'), field, note ?? hint);
 }
 
+// The context lengths an Ollama account's menu offers, in tokens, the
+// host's default first; a model made for less gets its own maximum from
+// Ollama. 'ollama' leaves it to Ollama's setting.
+const AI_CONTEXT_LENGTHS = [16, 32, 64, 128, 256].map(k => k * 1024);
+
+// "16k"; a number written into the account's file by hand as it is.
+function aiContextText(length) {
+  if (length === 'ollama') return t('accounts.context_ollama');
+  return length % 1024 ? t('accounts.context_tokens', { n: length }) : `${length / 1024}k`;
+}
+
+function renderAiContextStat(account) {
+  const current = aiSettings(account.id).context_length;
+  const items = [...AI_CONTEXT_LENGTHS, 'ollama'].map((length, i) => ({
+    label: aiContextText(length),
+    hint: i === 0 ? t('accounts.context_default') : '',
+    checked: length === current,
+    separator: length === 'ollama',
+    run: () => aiSetSettings(account.id, { context_length: length }),
+  }));
+  const box = dropBox(accEl('button'), aiContextText(current));
+  box.dataset.focusKey = `${account.id}\ncontext_length`;
+  box.setAttribute('aria-label', `${t('accounts.context')}: ${aiContextText(current)}`);
+  box.addEventListener('click', ev => {
+    ev.stopPropagation();
+    showMenu(box, items, { matchWidth: true });
+  });
+  return stat(t('accounts.context'), box, current === 'ollama' ? t('accounts.context_ollama_note') : t('accounts.context_note'));
+}
+
 function renderAiStats(id, kind, account) {
   const provider = aiProvider(kind);
   const accountId = account
@@ -918,6 +949,7 @@ function renderAiStats(id, kind, account) {
     stat(t('props.status'), status, statusNote),
     stat(t('accounts.offered'), offered == null ? '\u2014'
       : Array.isArray(list) ? t('count.of_total', { at: offered, n: list.length }) : String(offered), t('accounts.in_pickers')),
+    account ? renderAiContextStat(account) : stat(t('accounts.context'), '\u2014'),
     accountId);
 }
 

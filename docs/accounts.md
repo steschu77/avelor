@@ -166,6 +166,9 @@ last-sync: 2026-09-27T10:30:00Z
     the Accounts page; `accounts.md#model-choice`)
   * `spend-limit`: USD a month; once this month's calls cost that much,
     the account takes no more until the next month or a higher limit
+  * `context-length`: Ollama's: the tokens of context it runs the
+    account's models with (`assistant.md#context`), or `ollama`, as set in
+    Ollama; without it 16,384
   * `connected`: when the account was first connected
   * `disconnected`: when its key was forgotten, as for a Google account
 
@@ -292,7 +295,8 @@ accounts with a detail pane.
   for an Ollama here whose models all run on it (`aiRunsHere`). A
   key provider's pane shows what its calls cost this month
   (`accounts.md#spend-file`); an Ollama account shows whether the server
-  answers instead. Disconnecting forgets the key but keeps the account and
+  answers instead, and its context length, a drop-down box: 16k to 256k,
+  or Ollama's own setting. Disconnecting forgets the key but keeps the account and
   its id, marked `disconnected`; removing deletes its files (Ollama
   accounts are removed directly).
 - The page widgets the Workspace pages share are `ui/`'s (`ui/page.js`,
@@ -370,6 +374,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 | I3 | Offer a model | tick | `set_ai_settings {account, offered}` → `account`, `ok` | pickers offer it |
 | I8 | Pick a model | a feature's picker → `aiShowModels` → a model | the feature's own command: `set_vault_settings {chat_model}` → `vault_settings`, `ok`; `set_watch {watch, models}` → `watch`, `ok`; `email_fetch {…, analysis}`, `set_email_sync {account, analysis}` → `account` | the feature uses it; "Used by" names the feature |
 | I4 | Spend limit | its pen, then Enter or leaving it | `set_ai_settings {account, spend_limit}` → `account`, `ok` | enforced: at the limit a chat is refused and a scan read stops before its next page |
+| I9 | Context length | an Ollama account's box → a length, or Ollama's own setting | `set_ai_settings {account, context_length}` → `account`, `ok` | every request from then on; Ollama loads the model anew once |
 | I5 | Replace key | edit key | `connect_ai {account, key}` | — |
 | I6 | Disconnect / remove | two clicks within 3 s | `disconnect_account` / `remove_account`, shared with Google (H6) | — |
 | I7 | Spending | an assistant reply, a page read | `ai::account_used`: what the ledger recorded → this month in `<name>.spend.yaml` → `account` | "This month", also after a restart |

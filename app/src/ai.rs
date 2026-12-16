@@ -12,7 +12,7 @@ use av_utils::id::Id;
 use av_utils::patch::present;
 use serde::{Deserialize, Serialize};
 
-use self::accounts::PriceEntry;
+use self::accounts::{ContextLength, PriceEntry};
 use crate::app::App;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -23,12 +23,12 @@ pub(crate) mod context;
 pub(crate) mod policy;
 pub(crate) mod queue;
 
-/// The context length Ollama runs a model with, the same for every request
-/// (a conversation's, the email analysis', a scan's), as Ollama loads the
-/// model anew when it changes. A scanned page alone comes to about 4,100
-/// tokens, the largest analysis request to about 4,000; the answer and a
-/// thinking model's reasoning need the rest. Ollama's default of 4,096
-/// refuses the page.
+/// The context length Ollama runs a model with unless its account names
+/// another (`ContextLength`), the same for every request (a conversation's,
+/// the email analysis', a scan's), as Ollama loads the model anew when it
+/// changes. A scanned page alone comes to about 4,100 tokens, the largest
+/// analysis request to about 4,000; the answer and a thinking model's
+/// reasoning need the rest. Ollama's default of 4,096 refuses the page.
 pub const CONTEXT_TOKENS: u32 = 16_384;
 
 // ----------------------------------------------------------------------------
@@ -278,12 +278,15 @@ pub struct SettingsChange {
     /// USD a month; `null` for no limit.
     #[serde(default, deserialize_with = "present")]
     spend_limit: Option<Option<f64>>,
+    /// An Ollama account's; `ContextLength::DEFAULT` isn't written.
+    #[serde(default)]
+    context_length: Option<ContextLength>,
 }
 
 // ----------------------------------------------------------------------------
-/// `set_ai_settings {account, offered?, spend_limit?}`: change the offered
-/// models or the spend limit. Answered after the `account` event; nothing
-/// changes if saving fails.
+/// `set_ai_settings {account, offered?, spend_limit?, context_length?}`:
+/// change the offered models, the spend limit or the context length.
+/// Answered after the `account` event; nothing changes if saving fails.
 pub fn set_ai_settings(app: &mut App, req: Req, change: SettingsChange) {
     let id = change.account;
     if let Some(Some(limit)) = change.spend_limit {
@@ -293,12 +296,26 @@ pub fn set_ai_settings(app: &mut App, req: Req, change: SettingsChange) {
             return req.fail(Error::InvalidArgument { arg }, text);
         }
     }
+    if let Some(length) = change.context_length {
+        let account = match app.ai.get(id) {
+            Ok(account) => account,
+            Err(e) => return req.err(e),
+        };
+        let short = matches!(length, ContextLength::Tokens(tokens) if tokens < CONTEXT_TOKENS);
+        if short || account.provider() != Provider::Ollama {
+            let arg = "context_length".to_string();
+            return req.err(Error::InvalidArgument { arg });
+        }
+    }
     let updated = app.ai.update(id, |settings| {
         if let Some(offered) = change.offered {
             settings.offered = unique_trimmed(offered);
         }
         if let Some(limit) = change.spend_limit {
             settings.spend_limit = limit;
+        }
+        if let Some(length) = change.context_length {
+            settings.context_length = (length != ContextLength::DEFAULT).then_some(length);
         }
     });
     match updated {
@@ -478,5 +495,51 @@ mod tests {
         assert_eq!(sent[0]["err"]["code"], "not_found");
         let sent = h.call("list_ai_models", json!({ "account": unknown }));
         assert_eq!(sent[0]["err"]["code"], "not_found");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_ollama_accounts_context_length_is_saved_unless_the_default() {
+        let (ollama, openai) = (Id::generate(), Id::generate());
+        let files = [
+            (
+                ".avelor/accounts/ollama.yaml",
+                format!("id: {ollama}\nollama: {{}}\n"),
+            ),
+            (
+                ".avelor/accounts/openai.yaml",
+                format!("id: {openai}\nopenai: {{}}\n"),
+            ),
+        ];
+        let mut h = Harness::with_vault("ai-context", &files);
+        let file = h.vault().join(".avelor/accounts/ollama.yaml");
+        let mut set = |account: Id, length: Value| {
+            let args = json!({ "account": account, "context_length": length });
+            let sent = h.call("set_ai_settings", args);
+            let saved = std::fs::read_to_string(&file).unwrap();
+            let line = saved.lines().find(|line| line.contains("context-length"));
+            (sent, line.map(|line| line.trim().to_string()))
+        };
+
+        let (sent, line) = set(ollama, json!(32_768));
+        assert_eq!(shape(&sent), ["account", "reply"]);
+        assert_eq!(sent[0]["data"]["context_length"], 32_768);
+        assert_eq!(line.as_deref(), Some("context-length: 32768"));
+        let (sent, line) = set(ollama, json!("ollama"));
+        assert_eq!(sent[0]["data"]["context_length"], "ollama");
+        assert_eq!(line.as_deref(), Some("context-length: ollama"));
+
+        // Refused, what was saved kept: too short, and not an Ollama's.
+        let (sent, line) = set(ollama, json!(4096));
+        assert_eq!(sent[0]["err"]["code"], "invalid_argument");
+        assert_eq!(line.as_deref(), Some("context-length: ollama"));
+        let (sent, _) = set(openai, json!(32_768));
+        assert_eq!(sent[0]["err"]["code"], "invalid_argument");
+        let (sent, _) = set(Id::generate(), json!(32_768));
+        assert_eq!(sent[0]["err"]["code"], "not_found");
+
+        let (sent, line) = set(ollama, json!(CONTEXT_TOKENS));
+        assert_eq!(sent[0]["data"]["context_length"], CONTEXT_TOKENS);
+        assert_eq!(line, None, "the default isn't written");
     }
 }
