@@ -752,6 +752,24 @@ pub struct ConversationMessage {
     /// What the reply's model wasn't given, by their classification.
     #[serde(rename = "left-out", default, skip_serializing_if = "Vec::is_empty")]
     pub left_out: Vec<String>,
+    /// What the reply proposes to write (assistant.md#proposals).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proposals: Vec<Proposal>,
+}
+
+// ----------------------------------------------------------------------------
+/// A task offered under a reply, written once the user applies it: it is
+/// applied while the vault has an entity with its id.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Proposal {
+    /// The id the task gets.
+    pub id: Id,
+    pub title: String,
+    /// Why, in the words of what it comes from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    #[serde(default)]
+    pub task: Task,
 }
 
 // ----------------------------------------------------------------------------
@@ -1646,6 +1664,20 @@ contact:
         let plain = "conversation:\n  messages:\n  - content: Hi\n";
         let composed = Envelope::parse(plain).unwrap().compose().unwrap();
         assert!(!composed.contains("suggestions"), "{composed}");
+    }
+
+    #[test]
+    fn a_messages_proposals_round_trip() {
+        let yaml = format!(
+            "conversation:\n  messages:\n  - model: m\n    proposals:\n    - id: {ID}\n      title: Pay the bill\n      why: Please pay by Friday.\n      task:\n        status: todo\n        due: 2026-11-20\n"
+        );
+        let env = Envelope::parse(&yaml).unwrap();
+        let message = &env.roles.conversation.as_ref().unwrap().messages[0];
+        let proposal = &message.proposals[0];
+        assert_eq!(proposal.title, "Pay the bill");
+        assert_eq!(proposal.task.due.unwrap().as_iso8601(), "2026-11-20");
+        assert_eq!(env.compose().unwrap(), yaml);
+        assert!(env.text().is_empty(), "a search doesn't read them");
     }
 
     #[test]

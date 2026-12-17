@@ -14,7 +14,8 @@
 // card (`toggleCardChat`). A written reply can be saved as a document, or
 // start a task (`assistantSaveReply`; the `task.with` action,
 // features/new.js). A reply that ends the path may offer questions to ask
-// next, as chips (the email analysis's conversation, `renderAssistantSuggestions`).
+// next, as chips (the email analysis's conversation, `renderAssistantSuggestions`);
+// any may propose tasks (features/assistant/proposals.js).
 
 import { $, accEl, oncePerFrame } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
@@ -41,6 +42,7 @@ import {
   aiAnyOffered, aiFix, aiModelOf, aiModelPicker, aiProvider,
 } from '../workspace/models.js';
 import { aiUsd } from '../workspace/models.js';
+import { renderProposals } from './proposals.js';
 import {
   childrenByParent, firstLeafFrom, pathToActive, siblingsOf,
 } from './tree.js';
@@ -604,7 +606,7 @@ function createAssistantReplyNode(message) {
   task.type = 'button';
   task.title = t('chat.task_from_this_title');
   el.append(label, body, actions);
-  const node = { id: message.id, el, label, body, role: 'assistant', actions, task, saved: null, content: '', html: null, personal: false };
+  const node = { id: message.id, el, label, body, role: 'assistant', actions, task, saved: null, content: '', html: null, personal: false, proposals: [], proposalsEl: null };
   task.addEventListener('click', () => runAction('task.with', node.html, node.personal));
   return node;
 }
@@ -648,7 +650,9 @@ function updateAssistantNode(node, message, children) {
   node.html = html;
   node.content = message.content ?? '';
   node.personal = !!message.personal;
+  node.body.hidden = message.status === 'done' && !node.content.trim();
   renderAssistantLeftOut(node, message);
+  renderAssistantProposals(node, message.proposals ?? []);
   node.actions.hidden = !['done', 'stopped'].includes(message.status) || !node.content.trim();
   if (!node.actions.hidden) renderAssistantReplyActions(node);
 }
@@ -668,6 +672,25 @@ function renderAssistantLeftOut(node, message) {
   }
   const kept = left.join(' \u00b7 ');
   note.textContent = message.model ? t('chat.kept_from', { model: message.model, kept }) : t('chat.kept_from_model', { kept });
+}
+
+// What the reply proposes to write, under it and what was left out.
+function renderAssistantProposals(node, proposals) {
+  node.proposals = proposals;
+  if (!proposals.length) {
+    node.proposalsEl?.remove();
+    node.proposalsEl = null;
+    return;
+  }
+  if (!node.proposalsEl) {
+    node.proposalsEl = accEl('div', 'chat__proposals');
+    node.actions.before(node.proposalsEl);
+  }
+  renderProposals(node.proposalsEl, assistantOpen, proposals, message => {
+    if (assistantNodes.get(node.id) !== node) return showError(message);
+    assistantNotice = message;
+    renderAssistant();
+  });
 }
 
 // The input's button: send (dimmed without text), or stop while the reply
@@ -756,13 +779,16 @@ store.subscribe(state => state.panel_size, panel_size => {
 
 // A conversation written (or deleted) changes the switcher's count; the conversation shown
 // leaving the vault is gone; a reply's saved document leaving it brings
-// back Save as document; a sender's name may change.
-store.subscribe(state => state.entities_rev, () => {
+// back Save as document, a proposal's task its proposal; a sender's name may
+// change.
+store.subscribe([state => state.entities_rev, state => state.vault_state], () => {
   if (assistantConversation && !entities.has(assistantOpen)) onConversation(assistantOpen, null);
   scheduleRenderAssistantHead();
   if (assistantConversation?.messages.some(message => message.sender)) scheduleRenderAssistant();
   for (const node of assistantNodes.values()) {
-    if (node.role === 'assistant' && !node.actions.hidden) renderAssistantReplyActions(node);
+    if (node.role !== 'assistant') continue;
+    if (!node.actions.hidden) renderAssistantReplyActions(node);
+    renderAssistantProposals(node, node.proposals);
   }
 });
 

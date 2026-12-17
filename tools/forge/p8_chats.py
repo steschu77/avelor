@@ -7,9 +7,10 @@ SONNET = 'claude-sonnet-5-5'
 
 def build(f):
     def conversation(key, title, source, messages, *, linked=None, active=None, projects=(),
-                     tags=(), id=None, ids=None):
+                     tags=(), id=None, ids=None, proposals=None):
         """messages: (name, parent name or None, who, when, text); who is 'me', a model
-        (AI, through `account`) as ('model', account), or a sender's name (imports)."""
+        (AI, through `account`) as ('model', account), or a sender's name (imports);
+        proposals: the tasks a message offers, by its name, as (title, why, due)."""
         made, by_name = [], {}
         for i, (name, parent, who, when, text) in enumerate(messages):
             date = f.t(when)
@@ -25,6 +26,12 @@ def build(f):
                 m['sender'] = who
             m['date'] = date
             m['content'] = text
+            offered = (proposals or {}).get(name, ())
+            if offered:
+                m['proposals'] = [
+                    {'id': f.sub_id(f'{key}/{name}/p{j}', date), 'title': offer, 'why': why,
+                     'task': {'status': 'todo', 'due': f.d(due)}}
+                    for j, (offer, why, due) in enumerate(offered)]
             made.append(m)
         conv = {'messages': made, 'active': by_name[active or messages[-1][0]]}
         return f.ent(key, 'Conversations', title, f.t(messages[0][3]), source,
@@ -237,6 +244,17 @@ def build(f):
         ('a3', 'q3', qwen, '2026-12-10 15:23:35',
          'Dann ab jetzt bitte nicht mehr. Und sagen Sie Alex Bescheid.'),
     ], linked='doc:fridgenote', tags=['oma'])
+
+    # -- C13 The email analysis, on the local model -------------------------------------------------
+    conversation('cvn:exit', 'Email analysis · Your exit checklist', f.ai(), [
+        ('a1', None, qwen, '2026-10-26 09:02:20',
+         '- All four sets of forklift keys are on the list: count them before you go.\n'
+         '- The stapler they want back is the red one.'),
+    ], linked='eml:exit', proposals={'a1': [
+        ('Return the badge', 'Before you leave, please return: your badge', '2026-11-27'),
+        ('Return all four sets of forklift keys',
+         'Before you leave, please return: the forklift keys (all four sets)', '2026-11-27'),
+    ]})
 
     # -- imported chat logs ------------------------------------------------------------------------
     def chat(key, title, origin, lines, **kw):

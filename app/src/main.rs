@@ -24,6 +24,7 @@ mod jobs;
 mod kept;
 mod me;
 mod page;
+mod proposals;
 mod protocol;
 mod reader;
 mod recurring_payments;

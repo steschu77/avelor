@@ -2,7 +2,7 @@
 
 > The AI assistant: conversations about the shown document or thread, also
 > beside a card in the half-open panel, a reply kept as a document or a
-> task, the context it sends, and how a reply streams. The model that answers is
+> task, the tasks a reply proposes, the context it sends, and how a reply streams. The model that answers is
 > picked in the
 > assistant's head (`accounts.md#model-choice`); the conversation format,
 > `vault.md#conversation`; the commands, `api.md#chat`.
@@ -87,6 +87,29 @@ when it started.
   A refused message comes back in the host's words,
   nothing written, the draft back in the input.
 
+## Proposals <a id="proposals"></a>
+
+A reply can propose tasks (`proposals`, `vault.md#conversation`). They stand
+under it, a row each with a box, the title, the day it is due and why
+(`features/assistant/proposals.js`), and nothing is written until the user
+applies them. A reply can have proposals and no text.
+
+- Every row is ticked at first; what is unticked stays so for the session.
+- **Apply** (`apply_proposals`) makes the ticked ones' tasks, one step to
+  undo, which the status bar offers (`saving.md#undo`). A task is linked to
+  what the conversation is linked to, in its projects and with its own
+  classification, all as they are then, so that its words reach no model
+  the entity itself wouldn't; why becomes the task's text. If one fails,
+  those made before it stay, and Apply again makes the rest.
+- An applied proposal offers Open. Nothing marks it in the conversation: it
+  is applied while the vault has an entity with its `id`. So undoing it, or
+  deleting the task, opens it again, however far the conversation went on;
+  and one applied is refused a second time. Apply waits while the vault is
+  being read (`api.md#rules`).
+- × drops one for good (`drop_proposal`), no step to undo.
+
+The model isn't told of the proposals when the conversation goes on.
+
 ## Context <a id="context"></a>
 
 Every question in a conversation is sent with the entity it is linked to, as it is
@@ -158,6 +181,8 @@ documents or long conversations, raise the length under Accounts.
 | L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel |
 | L9 | Save a reply as a document | Save as document under a written reply → `assistantSaveReply` | `create_entity {roles: {document}, title, content, projects, linked_to?}` → `entity`, `ok {id}` | the conversation stays; the reply notes the document, with Open; the card lists it among its links |
 | L10 | Task from a reply | "+ Task from this" → `openTaskWith` → `openDraft('task')` | — (Create: D8, `panel.md`) | a task draft for what the panel shows, the reply in its body, the title focused |
+| L11 | Apply proposals | Apply under a reply → `applyTicked` | `apply_proposals {conversation, proposals}` → `entity` each, `ok` | the ticked ones' tasks, as one step; their rows offer Open, the status bar Undo |
+| L12 | Drop a proposal | a row's × | `drop_proposal {conversation, proposal}` → `conversation`, `ok` | the row is gone, for good |
 
 ## Design <a id="design"></a>
 
