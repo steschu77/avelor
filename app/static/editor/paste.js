@@ -2,6 +2,7 @@
 // own tags and inserted.
 
 import { CONTENT_TAGS, ROOT_BLOCK_TAGS } from './tags.js';
+import { createBox } from './checklist.js';
 import { safeUrl } from './links.js';
 
 export function createPaste(editor, {
@@ -16,6 +17,13 @@ export function createPaste(editor, {
   const RENAMED_PASTE_TAGS = new Map([['B', 'STRONG'], ['I', 'EM'], ['S', 'DEL'], ['STRIKE', 'DEL']]);
   const DISCARDED_PASTE_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'IFRAME', 'OBJECT', 'EMBED', 'VIDEO', 'AUDIO']);
 
+  // A code block's language: the app's own `data-lang`, or the class other
+  // pages give its <code>; a word, as the fence holds it.
+  function languageOf(pre) {
+    const named = /(?:^|\s)language-(\S+)/.exec(pre.querySelector('code')?.className ?? '')?.[1];
+    return /^[^\s`]+/.exec(pre.getAttribute('data-lang') ?? named ?? '')?.[0];
+  }
+
   function sanitizePastedHTML(html) {
     const source = document.createElement('template');
     source.innerHTML = html;
@@ -27,6 +35,11 @@ export function createPaste(editor, {
         return;
       }
       if (node.nodeType !== Node.ELEMENT_NODE || DISCARDED_PASTE_TAGS.has(node.tagName)) return;
+      // A box outside a list item goes with the edit's end (`settleBoxes`).
+      if (node.tagName === 'INPUT') {
+        if (node.type === 'checkbox') parent.appendChild(createBox(node.hasAttribute('checked')));
+        return;
+      }
       const tagName = RENAMED_PASTE_TAGS.get(node.tagName) || node.tagName;
       // Code blocks are a bare <pre>; a nested <code> is flattened away.
       const allowed = ALLOWED_PASTE_TAGS.get(tagName);
@@ -42,6 +55,8 @@ export function createPaste(editor, {
           }
           clean.setAttribute(name, value);
         }
+        const language = tagName === 'PRE' && languageOf(node);
+        if (language) clean.setAttribute('data-lang', language);
         if (tagName === 'A' && !clean.hasAttribute('href')) {
           Array.from(node.childNodes).forEach(child => appendSanitized(parent, child, inPre));
           return;
