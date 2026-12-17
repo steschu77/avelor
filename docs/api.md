@@ -81,8 +81,7 @@ which answers through a `Req`.
   an `RpcError {cmd, code, message}`.
 - Of the calls on one channel only the latest counts: the one before is
   rejected as `superseded` at once (a code the page adds), and its late
-  reply is ignored. Channels in use: `connect_ai`, `email-preview`,
-  `chat-open`, `search`.
+  reply is ignored.
 - `rpcOn(event, fn)` listens for the pushes.
 - A failed call nobody handles is shown in the status bar as an error that
   stays until dismissed, unless it is `superseded` or `cancelled`, so no
@@ -95,8 +94,8 @@ The structural commands go through `structureCall`
 
 ### Vault commands
 
-Host modules: `api.rs`, `settings.rs`, `me.rs`, `kept.rs`, `indexing.rs`,
-`vault_settings.rs`, `search.rs`.
+Host modules: `api.rs`, `settings.rs`, `me.rs`, `kept.rs`, `about.rs`,
+`indexing.rs`, `vault_settings.rs`, `search.rs`.
 
 | Command | Args | Reply and pushes |
 |---|---|---|
@@ -115,7 +114,7 @@ Host modules: `api.rs`, `settings.rs`, `me.rs`, `kept.rs`, `indexing.rs`,
 | `remove_data` | — | Close the window as its Close does (`saving.md#closing-the-app`) and remove what `kept` counts once it is gone; a close that doesn't come about leaves both, and a later one is just that. `null`. |
 | `reveal_vault` | — | Open the vault's folder in Explorer (on Linux the file manager) once the handler has returned. `null`; `invalid_path` ("No vault is open."), or the shell's error ("Could not show the vault's folder."). |
 | `rebuild_index` | — | Empty the open vault's catalog and open the vault again, as `switch_vault` to the same folder does, so every file is read (`vault.md#catalog`); not remembered. With a switch waiting for the old vault's jobs, its vault is the one rebuilt. `null` once it is under way; `not_initialized` ("No vault is open."). The page sends its unsaved edits first. |
-| `window` | `{ step }` | What the host's own keys do, from the page (`ui.md#go-to`): `zoom_in`, `zoom_out` and `zoom_reset` zoom the page a step in or out or back to 100%, `fullscreen` enters or leaves fullscreen. `null`; `bad_request` for another step. |
+| `window` | `{ step }` | What the host's own keys do, from the page (`ui.md#keys-and-actions`): `zoom_in`, `zoom_out` and `zoom_reset` zoom the page a step in or out or back to 100%, `fullscreen` enters or leaves fullscreen. `null`; `bad_request` for another step. |
 | `search` | `{ text }` | The entities holding every word of `text`, in any order and case, also inside a longer word (`vault.md#search`). `ok {terms, hits: [{id, excerpt?, where?}]}` in no order: `terms`, the words as searched (lower case, each once); per hit, when its title lacks a word, `excerpt`, the first line of its text holding one, cut around it, or a label with `where`, the text "Label". A newer `search` supersedes a running one, which answers `cancelled` (channel `search`). `invalid_argument` without a word; `not_initialized` ("No vault is open."); `unsupported` ("Search isn't available: the catalog couldn't be opened.", or "… is behind; open the vault again." after a failed write); `sqlite` ("… can't be read."). |
 | `open_url` | `{ url }` | Open a link in its default app (the browser, the email app). Only `http://`, `https://`, `mailto:` and `tel:` links, else `invalid_argument`: anything else could start a program or open a file. `null` once the shell has taken the link, or the shell's error ("Could not open …"). An `id:` link never reaches the host (`editor.md#links`). |
 | `open_file` | `{ id }` | Open the document's original (`vault.md#document`; an email's attachment) in its default app once the handler has returned. Only a PDF or an image (`.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`), the types the app takes in, else `invalid_argument` ("… isn't opened from the app: only PDFs and images are."): any other could run a program (`api::may_open`). `null`, or the shell's error ("Could not open …"); `not_found` without an original, or with its file gone. |
@@ -176,11 +175,11 @@ Host module: `undo.rs`. Each edit of the commands above is a step
 
 ### Jobs and closing
 
-Host module: `jobs.rs`, `close.rs`.
+Host modules: `jobs.rs`, `close.rs`, `api.rs` (`page_error`).
 
 | Command | Args | Reply and pushes |
 |---|---|---|
-| `cancel_job` | `{ id }` | Stop the job `id`: its requests are cancelled and it ends through its `job` events — an email fetch at once, writing nothing more; a calendar sync once it has recorded what it already did; the reading of scans with the files left `stopped`. `null` once the stop is under way; `not_found` for a job that isn't running, `unsupported` for an indexing. |
+| `cancel_job` | `{ id }` | Stop the job `id`: its requests are cancelled and it ends through its `job` events — an email fetch at once, writing nothing more; a calendar sync once it has recorded what it already did; the reading of scans with the files left `stopped`. `null` once the stop is under way; `not_found` for a job that isn't running, `unsupported` for an indexing or a statements import. |
 | `page_error` | `{ message, at? }` | An error the page didn't expect, an exception or a rejection that isn't a failed call (`ui.md#status-bar`), logged with `at`, where it was thrown (its stack's first frame). `null`. |
 | `close_ready` | `{ id, ready }` | The page's answer to the `close` event `id`, sent once every save it sent is answered (`saving.md#closing-the-app`): `ready` closes the window; not ready keeps it. An answer to an earlier close changes nothing. `null`. |
 
@@ -305,7 +304,7 @@ What the host pushes; the page listens with `rpcOn`.
 | `activated` | `null` | The window is active again: the page saves its unsaved edits and looks at the files of the others (`check_files`). |
 | `close` | `{ id }` | The window's Close (`saving.md#closing-the-app`). |
 | `job` | `{ id, label, state: "running"\|"stopping"\|"done", done, total, summary, stoppable, answered }`, `label` a text and `summary` a list of them (`localization.md#host-texts`) | A job started, made progress, is stopping, or ended: an indexing, an email fetch, a calendar sync, the reading of scans, the reading of attachments ("Reading attachments · <email>": one step per file; the summary "3 read · 1 failed · 1 unread"; as the analysis's below, its failures and a refused pick in a `notice`), an email analysis ("Analysing email · <email>": one step per email; the summary "18 analysed · 4 conversations · 1 unchanged · 1 failed", "… · spend limit reached"; its failures in one `notice` at the end, a refused pick in one `notice` and no job). `summary` is an ended job's summary (what it did, what failed, or why it failed); a job that ended without a stop did all its steps (`done` = `total`). `answered`: the ended job, one the user started, tells its result in a `notice` too (`ui.md#status-bar`). |
-| `entity` | `{ id, kind, title, path, source, type, date, projects, labels, linked_to, starred, archived, threads, editable, writable, deletable }` plus the role blocks, flattened | An entity as it is on disk now, one shape for every kind: once per entity during an indexing, and for every entity an edit created or rewrote, whatever the edit (a structural command, an email fetch, a calendar sync, the assistant, an import, a file read again). `kind` is the derived type (kebab-case, e.g. `bank-account`); `threads` is `message.threads`; an email's `email` block carries `subject` and `kind` once the email analysis wrote them (`vault.md#email`). A calendar synced with a Google account carries `access`, what becomes of a change to its events in Google: `two-way` (written back), `read-only` (the account's calendar access is Read, or Google lets the account only see the calendar: `accounts.md#google-file`) or `not-synced` (unchecked, its account signed out or without calendar access: it waits); it is sent again whenever that may have changed. A thread carries no member list: members are derived from their `threads`. |
+| `entity` | `{ id, kind, title, path, source, type, date, projects, labels, linked_to, starred, archived, threads, editable, writable, deletable, classification?, fields? }` plus the role blocks, flattened | An entity as it is on disk now, one shape for every kind: once per entity during an indexing, and for every entity an edit created or rewrote, whatever the edit (a structural command, an email fetch, a calendar sync, the assistant, an import, a file read again). `kind` is the derived type (kebab-case, e.g. `bank-account`); `threads` is `message.threads`; `classification` its own, where it has one (`vault.md#metadata`); `fields` a record's own fields (`vault.md#record`); an email's `email` block carries `subject` and `kind` once the email analysis wrote them (`vault.md#email`). A calendar synced with a Google account carries `access`, what becomes of a change to its events in Google: `two-way` (written back), `read-only` (the account's calendar access is Read, or Google lets the account only see the calendar: `accounts.md#google-file`) or `not-synced` (unchecked, its account signed out or without calendar access: it waits); it is sent again whenever that may have changed. A thread carries no member list: members are derived from their `threads`. |
 | `entity_deleted` | `{ id }` | The entity left the vault: its file was moved to `.trash` (a delete, a dissolved thread) or is gone. |
 | `content` | `{ id, source, html }` | The entity's body as it is now, sent unasked: an edit rewrote it (a sync, an email fetched again, an undo or a redo), or its file was read again. `load_doc_content` answers with the same `source` and `html`. |
 | `accounts` | `{ items: [account…] }` | A vault opened: its accounts, from `.avelor/accounts/`, replacing the ones the page has. Each item is an `account`'s data. |

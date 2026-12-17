@@ -45,7 +45,8 @@
   (`development.md#the-bundled-page`); `av-bundle`'s rules have their own
   tests. It checks the catalogs too (`localization.md#check`), with
   `av-texts`' rules tested the same way.
-- `cargo clippy --workspace`.
+- `cargo fmt --all --check` and
+  `cargo clippy --workspace --all-targets -- -D warnings`.
 - `python tools/notices.py --check`, the third-party notices as
   `Cargo.lock` has them now (`development.md#notices`).
 - `markdown.selftest.html` for the editor's markdown: the build's copy in
@@ -159,8 +160,9 @@ thread, message and location before the abort. A start that fails names the
 log's folder in its box. The page's own errors are logged as `Page: …`
 with where they were thrown. Requests that take
 multiples of 21 s are TCP connect timeouts on a network whose IPv6 goes
-nowhere, not the code: compare the `in N ms` lines with older logs, then
-`curl -4` and `curl -6` to the host. av-http's IPv6 fast fallback
+nowhere, not the code: compare the `in N ms` lines with older logs (a
+debug build's; a release build logs a request's time only when it fails,
+`after N ms`), then `curl -4` and `curl -6` to the host. av-http's IPv6 fast fallback
 (`architecture.md#crates`) covers the usual case.
 
 The log keeps paths and file names, an attachment's among them, the

@@ -184,7 +184,7 @@ flowchart LR
 
 Three variants: plain (`run`), with ordered progress callbacks
 (`run_with_progress`), and superseding per channel (`run_superseding`;
-channels `connect_ai`, `email-preview`, `search`); continuations are
+channels `connect_ai`, `google_client`, `email-preview`, `search`); continuations are
 `FnOnce(&mut App, T)`. `run_on_catalog` and `run_superseding_on_catalog`
 run the work on the catalog's thread instead, after the changes queued
 there before it (`catalog.rs`). One OS thread per task is right without an async runtime:
@@ -201,7 +201,7 @@ still runs, and so does progress queued before the abort.
 
 `Progress::send_latest` (`app.rs`) replaces a not-yet-delivered update
 of the same stream, so at most one `ai_delta` per run of the UI queue. The
-reply's worker and the indexing read's word count use it; previews keep
+reply's worker and a scan read's word count use it; previews keep
 `send`, where every item counts.
 
 ### One way in <a id="one-way-in"></a>
@@ -307,7 +307,7 @@ vault's folder and index, keeps both private: the index is read through
 `Vault::index` and changed only by `App::edit`, the indexing and these
 methods.
 
-`App` posts through an **outbox** (`Box<dyn Fn(String)>`, given to
+`App` posts through an **outbox** (`Box<dyn Fn(&str)>`, given to
 `App::new`): the web view in the app, a `Vec<String>` in tests. With the
 test running the UI queue itself, a command is dispatched against a
 temporary vault and its events and reply asserted (`testing.rs`:
@@ -347,13 +347,13 @@ flowchart BT
 | Crate | Owns | Notes |
 |---|---|---|
 | av-utils | shared `Error`, `DateTime`, the serde skip `is_false`, the days of an RRULE line (`schedule`), `Id` (UUIDv7), base64, SHA-256 (BCrypt), FNV, DPAPI `secret`, logger, random (BCrypt), url (the link schemes, `is_link`), text normalization, unique names and a text cut with a marker (`text`), charsets, a file's stamp and atomic writes (`fs`: `FileStamp`, `write_atomic`), MIME types by extension (`mime`), a patch's fields, absent or null (`patch`), cross-thread `Cancel`, DEFLATE and zlib data inflated (`inflate`, from the author's miniz-rs) | |
-| av-http | blocking `Client` / `Request` / `Response`; the process's one session (`Client::shared`); `Request::send_logged`, the one way the APIs are called: logged as `METHOD host/path`, timed, a non-2xx status as `Error::Http` with the reason the caller's parser reads from the body | WinHTTP; libsoup 3 on Linux, one session per worker thread; WinHTTP's IPv6 fast fallback on (a network whose IPv6 goes nowhere cost 21 s per new connection); a streamed read takes what has arrived (`WinHttpQueryDataAvailable`) |
+| av-http | blocking `Client` / `Request` / `Response`; the process's one session (`Client::shared`); `Request::send_logged`, the one way the APIs are called: logged as `METHOD host/path` (a failure always, a success with its time in a debug build only), a non-2xx status as `Error::Http` with the reason the caller's parser reads from the body | WinHTTP; libsoup 3 on Linux, one session per worker thread; WinHTTP's IPv6 fast fallback on (a network whose IPv6 goes nowhere cost 21 s per new connection); a streamed read takes what has arrived (`WinHttpQueryDataAvailable`) |
 | av-vault | entity model (`envelope.rs`, `document.rs`, `shared.rs`), the schema's names (`schema.rs`), `Index` with structural ops, `Changes` and their steps undone and redone (`vault.rs`, its parts in `vault/`: `indexing.rs`, `create.rs`, `structure.rs`, `properties.rs`, `trash.rs`, the tests in `vault/tests.rs`), the entity edits' `Change` (`change.rs`, `Index::edit_entities`), the indexing (`index_vault`, events applied by `Index::apply`), filenames, `to_html`, `MdWriter`, `plain_title`, a document's `plain_text`, HTML → markdown, MIME parser, conversation trees | no network, no UI; also hosts email parsing |
 | av-store | what Avelor keeps beside a vault, nothing only it holds: the catalog, a row per file of the index with its words in FTS5 (`Catalog`: `open`, `cached` with each file's `FileStamp`, `put`, `forget`, `keep_only`, `search`; `SETTLED`; `vault.md#catalog`), the SQLite binding (`sqlite.rs`: `Db`, `Stmt`, closed on drop) | plain types only, no av-vault; the system's SQLite (`architecture.md#platforms`); a connection stays on the thread that opened it |
 | av-google | OAuth loopback + PKCE (the wait under a `av_utils::cancel::Cancel`), token refresh, Gmail (filter → query, ids, headers, raw), Calendar v3 subset, the two-way sync engine (`plan` is pure); Google's error bodies (`reason`) | sends through `send_logged` |
 | av-bundle | the page's bundler (oxc): the ES modules from the entry through their imports, in the order they run, each a function scope in one classic script; its checks (no import cycle, named imports and exports only, no exported `let`, no write to an import, no name used without its import, the layers; `development.md#the-bundled-page`) | build-only: `app`'s build dependency, nothing of it in the exe |
 | av-texts | the app's texts (`localization.md#catalogs`): a catalog read (`Catalog::parse`) and checked against English and the keys used (`check`), a language over English (`over`), the keys the page's script uses (its `t` calls, through oxc) and the host's (`texts::text`) | build-only: `app`'s build dependency, nothing of it in the exe |
-| av-pdf | a PDF read (`Document::parse`: cross-reference tables and streams, object streams, rebuilt by scanning for `n g obj`; the page tree) and its pages (`Document::page` → `Page`: the text layer through the fonts' `ToUnicode` maps or encodings, laid out in lines and paragraphs, `usable`; `blank`; `cover`; an indexing's JPEG); writing one (`Writer`, `zlib_stored`), a PDF of image pages (`image_pages`: a JPEG as it is, its headers read by `jpeg.rs`; a PNG's image data with its predictors, its chunks read by `png.rs`); Flate through av-utils' `inflate` | av-utils only; an encrypted file refused (`Error::Encrypted`); tolerant: what can't be read is left out, never a panic; the module doc lists what it leaves out |
+| av-pdf | a PDF read (`Document::parse`: cross-reference tables and streams, object streams, rebuilt by scanning for `n g obj`; the page tree) and its pages (`Document::page` → `Page`: the text layer through the fonts' `ToUnicode` maps or encodings, laid out in lines and paragraphs, `usable`; `blank`; `cover`; `scan`, a scanned page's JPEG as a `Scan`); writing one (`Writer`, `zlib_stored`), a PDF of image pages (`image_pages`: a JPEG as it is, its headers read by `jpeg.rs`; a PNG's image data with its predictors, its chunks read by `png.rs`); Flate through av-utils' `inflate` | av-utils only; an encrypted file refused (`Error::Encrypted`); tolerant: what can't be read is left out, never a panic; the module doc lists what it leaves out |
 | av-llm | `Client` over Anthropic, OpenAI (Responses API, not Chat Completions), Mistral, Gemini, Ollama; the providers' facts in one table (`ProviderSpec`, `PROVIDERS`: names, alias, default URL, key, uploads, auth) and one request builder from it (`Client::request`); streaming (SSE/NDJSON); normalized `Usage`, price table, `Ledger`; the providers' error bodies | sends through `send_logged`; dispatch by macro, no trait |
 
 The graph is acyclic and the network
@@ -363,12 +363,13 @@ knows neither: `app` turns the indexing's texts into its rows.
 ### av-vault's core
 
 - **`schema`**: the remote keys and folder names as constants, next to the
-  roles they describe; the app imports them (`vault.md#remote`,
+  roles they describe, and the vault's format (`VAULT_FORMAT`,
+  `vault.md#vault-config`); the app imports them (`vault.md#remote`,
   `vault.md#vault-layout`).
 
   ```rust
-  pub mod remote { pub const GMAIL_ID: &str = "gmail-id"; pub const MESSAGE_ID: &str = "message-id"; /* calendar-id, sync-token, time-min, event-id, etag, snapshot */ }
-  pub mod layout { pub const PROJECTS: &str = "Projects"; pub const EMAIL: &str = "Email"; /* the folders New writes to, Calendar, Conversations, .trash, .avelor/accounts, .avelor/watches */ }
+  pub mod remote { pub const GMAIL_ID: &str = "gmail-id"; pub const MESSAGE_ID: &str = "message-id"; /* calendar-id, sync-token, time-min, event-id, etag, snapshot, event-type */ }
+  pub mod layout { pub const PROJECTS: &str = "Projects"; pub const EMAIL: &str = "Email"; /* the folders New writes to, Calendar, Conversations, Scans, Attachments, Accounts (BANK_ACCOUNTS), .trash, .avelor/accounts, .avelor/watches, .avelor/vault.yaml */ }
   ```
 
 - **One copy of the truth in `Document`**: the envelope holds the metadata,
@@ -377,8 +378,9 @@ knows neither: `app` turns the indexing's texts into its rows.
   metadata is set, where an empty `Envelope` would write `{}` — and
   `Document` keeps its `id` beside it, since a file without `id` gets one
   made up per indexing. `OnDisk` holds what the file held at the last read or
-  write, with its stamp (`saving.md#the-stamp`); a failed write in
-  `Index::update` puts back a clone of envelope and body.
+  write, with its stamp (`saving.md#the-stamp`); a conflict or a failed
+  write in `Index::write_change`, which `update` and `save_content` call,
+  puts back a clone of envelope and body.
 
   ```rust
   pub struct Document {
@@ -410,13 +412,13 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `sys/win32/images.rs` | image previews with WIC (`preview`): decoded, upright by the EXIF orientation, scaled to fit, JPEG; COM on a worker (`ComThread`) |
 | `sys/win32/webview.rs` | WebView2 environment/controller, message handler, the page held to itself (`hold`), `NavigateToString`; App's outbox (`PostWebMessageAsString`) |
 | `sys/linux/paths.rs`, `sys/linux/dialogs.rs` | the same in the XDG folders, with GTK |
-| `sys/linux.rs`, `sys/linux/window.rs` | `run`: the `gtk::Application`, the session's end; the window, size persistence; the clock (a GLib timeout); `UiSignal` (`glib::idle_add_once`); Close to `App` |
+| `sys/linux.rs`, `sys/linux/window.rs` | `run`: the `gtk::Application`, the page loaded (`load_html`), the session's end; the window, size persistence; the clock (a GLib timeout); `UiSignal` (`glib::idle_add_once`); Close to `App` |
 | `sys/linux/images.rs` | the same with gdk-pixbuf |
-| `sys/linux/webview.rs` | the WebKitGTK web view with its network session, the script message handler `host`, the page held to itself (`hold`), App's outbox (`evaluate_javascript`), `load_html` |
+| `sys/linux/webview.rs` | the WebKitGTK web view with its network session, the script message handler `host`, the page held to itself (`hold`), App's outbox (`evaluate_javascript`) |
 | `app.rs` | `App` (all state) and `Vault` (the open vault's folder, av-vault's `Index` and the catalog's thread, private: read through `index`, edited through `App::edit`; `content`, `save_content`, `reload`, `refresh`, `changed_at`, `require_written`; every change of the index sent to the catalog in its order, `catalog_key`; its steps, `history`), the config writes no request asked for (`save_window_state`, `remember_vault`), `on_web_message` (every message to `protocol`), `post_text` / `post_event` through the outbox, `edit` and `edit_written`, `run*` (with `run_on_catalog`), `on_ui`, `Progress` (`send`, coalescing `send_latest`), `UiQueue` / `UiTask` (`close_window`), entity pushes, the pending sign-in, `on_clock` |
 | `catalog.rs` | the catalog's thread (`CatalogThread`, `vault.md#catalog`): `open`, the writes `put`, `forget`, `keep_only`, logged when they fail and leaving the catalog behind, `ask` for a worker; what it holds (`CatalogState::current`, `Unavailable`) |
 | `search.rs` | `search` (`vault.md#search`): an entity's words (`words_of`), the catalog's rows on its thread, one rule for them (`holds`), the excerpt; its dispatch tests |
-| `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, which asks the catalog for its cached rows, its batches into the index (`Vault::apply_indexed`, the reads to the catalog with `keep_indexed`, the catalog left with the index's files by `indexing_done`) and to the page (`vault`, `entity`, `vault_error`, the indexing's `job`), a replaced scan's batches dropped, `indexing`; its dispatch tests |
+| `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, which asks the catalog for its cached rows, its batches into the index (`Vault::apply_indexed`, the reads to the catalog with `keep_indexed`, the catalog left with the index's files by `indexing_done`) and to the page (`vault`, `entity`, `vault_error`, the indexing's `job`), a replaced indexing's batches dropped, `indexing`; its dispatch tests |
 | `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
@@ -442,7 +444,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `ai/queue.rs` | an AI job's queue (`AiQueue`): its items one after the other on one account, what a stop left, the spend limit, the failures and their notice; the email analysis's, the attachments' and the scans' reading; its tests |
 | `email.rs`, `email/` | Fetch email: `email_labels`, `email_search`, `email_headers`, `email_fetch`, `set_email_sync`; `EmailState`; the fetch job as plan → run → apply with its pure pieces (`plan_fetch`, `Downloaded::parse`, `attachment_wanted`, `fetch_action`, `email_entity`, `attachment_entity`); the attachments saved in the apply; the auto-sync (`auto_sync`, `sync_query`); a fetch's attachments handed to their reading, its new emails to the analysis; their tests; its parts in `email/`: `preview.rs`, `fetch.rs`, `entities.rs`, `apply.rs`, `auto_sync.rs`, the tests in `email/tests.rs` |
 | `attachments.rs` | the attachments' reading (`email.md#attachments`): what a document takes (`step_for`, pure), the read job one file at a time (`read`, `AttachmentState`), the text written while the body is empty, the analysis started at its end; its tests against a fake Ollama |
-| `analysis.rs`, `analysis/` | the email analysis (`email.md#analysis`): the vault's `context`, the request per level, its parser and its writes (pure: `request_for`, `parse`, `apply_lite`, `medium_messages`), a document's, an attachment or an indexing (`document_request`, `parse_document`, `apply_document`), the analysis job one email or document at a time (`analyse`, named by its `Batch`, `AnalysisState`), the `Analysis` settings an email filter and a watch share; its tests against a fake Ollama; its parts in `analysis/`: `context.rs`, `request.rs`, `answer.rs`, `apply.rs`, `job.rs`, the tests in `analysis/tests.rs` |
+| `analysis.rs`, `analysis/` | the email analysis (`email.md#analysis`): the vault's `context`, the request per level, its parser and its writes (pure: `request_for`, `parse`, `apply_lite`, `medium_messages`), a document's, an attachment or a scan (`document_request`, `parse_document`, `apply_document`), the analysis job one email or document at a time (`analyse`, named by its `Batch`, `AnalysisState`), the `Analysis` settings an email filter and a watch share; its tests against a fake Ollama; its parts in `analysis/`: `context.rs`, `request.rs`, `answer.rs`, `apply.rs`, `job.rs`, the tests in `analysis/tests.rs` |
 | `calendar.rs`, `calendar/` | Google ⟷ vault event mapping (pure: `from_google`, `to_google`, `event_entity`, `exception_of`); `calendar_sync` and `set_calendar_sync`; `CalendarState`; the sync job as plan → run → apply, with the trash's deletes; the auto-sync (`auto_sync`, `on_auto_listed`) and its sync points (`changed`, `activated`, `waiting_delete`); their dispatch tests; its parts in `calendar/`: `mapping.rs`, `auto_sync.rs`, `plan.rs`, `apply.rs`, the tests in `calendar/tests.rs` |
 | `watches.rs`, `watches/folders.rs` | watch files in `.avelor/watches/` (`images` and `pdf` watches, with a watch's analysis and Keep original; `statements` watches with their bank account), the `Watches` sub-state, globbing, listing; the watch commands, the events `watches` / `watch` / `watch_removed`, their dispatch tests |
 | `bank.rs`, `bank/` | account statements (`import.md#statements`): the reader of comdirect's CSV export (`read`, pure), what a statement adds to its account (`plan`, pure: what is there, the pending transactions replaced, the balances checked), the transfers it pairs with the vault's other accounts (`pairs`, pure), `statements_import` as a job, `new_account`, `set_bank_account`; their tests, the reader's on `data/statements`; its parts in `bank/`: `comdirect.rs`, `plan.rs`, the tests in `bank/tests.rs` |
@@ -477,22 +479,14 @@ knows neither: `app` turns the indexing's texts into its rows.
 | Icons and fonts | inline SVGs from Fluent UI System Icons (MIT), one sprite (`app/static/icons`, `build.rs`); Segoe UI | `css/tokens.css` (`--f-chrome`) | the same SVGs, since the Segoe font can't be shipped; `--f-chrome` already ends in `system-ui` |
 
 **The platform layer.** `app/src/sys/` holds a module per platform;
-`sys.rs` states the contract and re-exports one backend's items. It is
-the only `cfg(target_os)` in `app/src`:
-
-- `paths()`: the config, log, web view and catalog folders.
-- `run(paths, config)`: the window, the web view and the main loop;
-  returns once the window is gone.
-- `UiSignal` (`Send + Sync`): `wake()`, `close()` and `step()`, the page's zoom
-  or fullscreen (`WindowStep`). `UiQueue` holds one instead of an
-  `HWND`; tests use `UiSignal::none()`.
-- `Owner`: what a `UiTask::Modal` gets instead of an `HWND`.
-  `pick_folder(&Owner, title)` and `pick_file` wait in the platform's
-  modal loop (`IFileOpenDialog`; `gtk::FileDialog` in a nested
-  `glib::MainLoop`), so `App::on_ui` keeps its meaning.
-- `open_url`, `open_path`, `show_error` (a failed start: `MessageBoxW`, or `gtk::AlertDialog` if GTK
-  is up, else stderr), `preview`, the watch folder expansion,
-  `mark_downloaded`, the user's `languages`, and `BRIDGE_JS`.
+`sys.rs` states the contract, what each backend provides, and re-exports
+one backend's items. It is the only `cfg(target_os)` in `app/src`
+outside tests. Two of its items stand in for an `HWND`: `UiSignal`
+(`Send + Sync`), which `UiQueue` holds to reach the window (tests use
+`UiSignal::none()`), and `Owner`, what a `UiTask::Modal` gets. Its
+dialogs wait in the platform's modal loop (`IFileOpenDialog`;
+`gtk::FileDialog` in a nested `glib::MainLoop`), so `App::on_ui` keeps
+its meaning.
 
 **The shared shell.** `shell.rs` holds what the main window decides:
 
@@ -583,8 +577,8 @@ nothing imports `app.js`.
 | `ui/statusbar.js`, `ui/dropzone.js` | the snackbar of the store's notices, failed calls nobody handled among them, an info notice going on its own, one with Undo (`informUndoable`); what takes a drop and marks where it would land (`dropTarget`, one mark page-wide, every drop target of the page), and dragging an entity between the lenses and the panel (the drag preview, `MEMBER_DRAG` and the lenses that take it, the panel's drop zones) |
 | `features/selection.js`, `features/context.js` | the selection (`selectDocument`, `selectById`, `selectDay`, a trip's leg: `selectLeg`, the filter, `openLink`, `panelMode`, what a draft covers: `coveredMode`, the day view's listing, the marks on what shows the selected entity: `markSelection`; kept across restarts: `restoreSelection`); the context column's tabs and the card's buttons that open them |
 | `features/lenses/registry.js` | the lens registry: the tabs, the lenses' elements and renders (`registerLens`), at most one render per frame of the shown lens (`invalidateLenses`), the lens shown last on start (`restoreLens`) |
-| `features/panel/details.js`, `features/panel/id-documents.js`, `features/panel/trip-fields.js`, `features/panel/event-fields.js`, `features/panel/schedule-field.js`, `features/panel/contact-fields.js`, `features/panel/draft.js`, `features/panel/card-menu.js`, `features/panel/classification.js`, `features/panel/panel.js`, `features/panel/transaction.js`, `features/panel/recurring-payment.js`, `features/panel/find.js` | what a card shows of its event, task, email, document, recurring payment, record or contact, a task's fields, a type, the fields a document shows only filled and their + Field, a record's own fields, a contact's ID documents (`panel.md#id-documents`), a trip event's fields (`panel.md#trip-fields`; also New's place inputs), an event's times and Where (also New's zones' menu) and the menu of calendars (`calendarMenu`), a schedule as a field and in words, a contact's fields, the draft card (`panel.md#draft`), and a recurring payment's fields editable in place; a card's actions and its menu (`cardActions`, `cardMenu`: which models read it, `classificationOf`, also a card's row where its own differs); the side panel renderer (day view, thread, a trip's leg, standalone card, the blocks other modules add to a card, `registerCardBlock`), a transaction's card (`panel.md#transaction-card`), a recurring payment's sum and occurrences (`panel.md#a-recurring-card`), its chips, the structural edits it starts, its subscriptions; the find strip, the words marked in the cards shown and stepped through (`panel.md#find`) |
-| `features/dashboard/dashboard.js`, `features/dashboard/cards.js` | the Dashboard lens: its cards' order and the closed ones, the Cards menu, dragging a card; the cards Week, Tasks (a task dragged to another column), Upcoming, Payments, Recent files and Recent conversations |
+| `features/panel/details.js`, `features/panel/id-documents.js`, `features/panel/trip-fields.js`, `features/panel/event-fields.js`, `features/panel/schedule-field.js`, `features/panel/contact-fields.js`, `features/panel/draft.js`, `features/panel/card-menu.js`, `features/panel/classification.js`, `features/panel/panel.js`, `features/panel/transaction.js`, `features/panel/recurring-payment.js`, `features/panel/find.js` | what a card shows of its event, task, email, document, recurring payment, record or contact, a task's fields, a type, the fields a document shows only filled and their + Field, a record's own fields, a contact's ID documents (`panel.md#id-documents`), a trip event's fields (`panel.md#trip-fields`), an event's times and Where and the menu of calendars (`calendarMenu`), a schedule as a field and in words, a contact's fields, the draft card (`panel.md#draft`), and a recurring payment's fields editable in place; a card's actions and its menu (`cardActions`, `cardMenu`: which models read it, `classificationOf`, also a card's row where its own differs); the side panel renderer (day view, thread, a trip's leg, standalone card, the blocks other modules add to a card, `registerCardBlock`), a transaction's card (`panel.md#transaction-card`), a recurring payment's sum and occurrences (`panel.md#a-recurring-card`), its chips, the structural edits it starts, its subscriptions; the find strip, the words marked in the cards shown and stepped through (`panel.md#find`) |
+| `features/dashboard/dashboard.js`, `features/dashboard/cards.js`, `features/dashboard/setup.js` | the Dashboard lens: its cards' order and the closed ones, the Cards menu, dragging a card; the cards Getting started (the vault's setup in steps, `setupDone`), Week, Tasks (a task dragged to another column), Upcoming, Payments, Recent files and Recent conversations |
 | `features/lenses/documents.js`, `features/lenses/timeline.js`, `features/lenses/calendar.js`, `features/lenses/bank.js`, `features/lenses/recurring.js`, `features/lenses/read-only.js` | lenses, a row's read-only tag; Documents groups its rows by project and thread, takes entities dropped on those rows, and shows an entity on request (`showInDocuments`, `revealInDocuments`); Timeline has the scrubber with its range (a trip's stop's too, `showWeeks`) and the feed of day blocks, a trip's gaps among them; Bank has the accounts in the scope as tiles, the cash flow and the transactions by month, and its Recurring view the fixed costs (`ui.md#bank`) |
 | `features/lenses/types.js` | the type selection of the Documents and Timeline lenses: the types (`DOC_TYPES`, `typeOf`), a lens's bar of toggles and its preferences (`typeBar`), the lens head's Types button |
 | `features/lenses/scrub.js` | the scrubber of the Timeline and Bank lenses (`scrubber`): its head with the range picked, Clear and Today, a track of a bar per week the lens draws, a dashed line at today and the labels under it, the range dragged across it or picked (`pick`); the weeks (`weeksBetween`, `weekOf`) |
@@ -603,6 +597,7 @@ nothing imports `app.js`.
 | `features/header.js`, `features/sidebar.js`, `features/sources.js`, `features/projects.js` | the lens header: the project's name, the words' and the source's chips, the active labels and their "+" menu, Clear filters, the project's details and description, a new project's (`openNewProject`), `leaveEditModes`; the vault panel: projects, the New project menu, No project and sources with their counts and their menus, the filter, the vault menu; the sources as both list them (`vaultSources`); a project's menu, its pill's and its header's (`projectMenu`) |
 | `features/new.js`, `features/recurring-payment-new.js`, `features/linked.js` | New: the menu of types, each a draft card (`panel.md#draft`); the Tasks tab: the tasks linked to what is shown, + Task a draft linked to it; New recurring payment, filled from a transaction (`panel.md#a-new-recurring`); the Linked tab: links to, linked from, a search to link to |
 | `features/workspace/vault.js` | the Vault page; `switchVault`, `revealVault`, Rebuild index |
+| `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
 | `features/workspace/settings.js` | the Settings page (`ui.md#settings`), its rows as commands, Help and settings |
 | `features/workspace/about.js` | the About page (`ui.md#about`) |
 | `features/assistant/tree.js`, `features/assistant/assistant.js` | conversation tree helpers; the assistant |
@@ -669,7 +664,7 @@ project, a source. A global command is registered beside what it runs. The
 pages of the expanded vault area register what Esc and Ctrl+Enter do on them
 (`registerVaultPage`, `ui/page.js`). An action is also how a lower layer
 starts something above it: a new email's notice in the status bar runs
-`documents.show` (`showInDocuments`, `features/lenses/documents.js`). The
+`documents.show_made` (`showMade`, `features/lenses/documents.js`). The
 keys in use: `ui.md#keys-and-actions`.
 
 ### CSS <a id="css"></a>
@@ -685,7 +680,7 @@ order into the page's one `<style>`. The order stands in one place, as
 | `css/base.css` | the box model, the page's ground, links, the global states (`[hidden]`, `.is-resizing`), controls |
 | `css/type.css` | the type roles (`label`, `meta`, `row-title`, `page-title`, …) and the utilities (`mono`, `icon`, `truncate-start`, `push`, `stack`) |
 | `css/components.css` | what several areas share: `btn`, `tool`, `seg`, `chip`, `check`, `input`, `menu`, `tile`, `list-row`, `section-head`, the lenses' scrubber (`scrub`), the words marked (`mark`, `::highlight`), the forms, `pane-head`, the dialogs, the vault area's `page`, the list + detail page (`ui/page.js`), a proposal's rows to tick (`proposal`, Set the dates), … |
-| `css/areas/*.css` | one file per area, in this order: shell, sidebar (with the jobs), dashboard, documents, timeline, calendar, bank, panel, editor, assistant (with the context column), workspace (the vault area's pages and New), import (Import scans, Fetch email), header (the lens header, the titles edited in place), palette (Go to) |
+| `css/areas/*.css` | one file per area, in this order: shell, sidebar (with the jobs), dashboard, documents, timeline, calendar, bank, panel, editor, assistant (with the context column), workspace (the vault area's pages, the form of New recurring payment and Set the dates), import (Import scans, Fetch email), header (the lens header, the titles edited in place), palette (Go to), welcome |
 
 Conventions the page keeps:
 
@@ -753,7 +748,7 @@ catalogs are UTF-8, outside it (`localization.md#catalogs`).
 ## Storage and configuration <a id="storage"></a>
 
 The app's configuration lives in `%LOCALAPPDATA%\Avelor\` (`config.rs`,
-`config_dir`), on Linux in the XDG folders (`architecture.md#platforms`):
+`Paths::config_dir` in `sys/*/paths.rs`), on Linux in the XDG folders (`architecture.md#platforms`):
 
 - `config.yaml`: the vault of the last session (`vault`), the window's
   size and maximized state, the language the user picked (`language`,
