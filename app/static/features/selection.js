@@ -119,13 +119,14 @@ export function selectLens(selected_lens) {
 // selects its target; a web, email or phone link opens in its
 // default app, through the host (`open_url`).
 export function openLink(href) {
-  const vault = /^id:(.+)$/i.exec(href?.trim() ?? '');
+  const url = href?.trim() ?? '';
+  const vault = /^id:(.+)$/i.exec(url);
   if (vault) {
     selectById(vault[1]);
     return;
   }
-  if (!isLink(href ?? '')) return;
-  rpcCall('open_url', { url: href }).catch(e => {
+  if (!isLink(url)) return;
+  rpcCall('open_url', { url }).catch(e => {
     if (e.code !== 'cancelled') showError(e.message);
   });
 }

@@ -9,7 +9,7 @@ import { addBox, boxOf, settleBoxes } from './checklist.js';
 import { createTables } from './tables.js';
 import { createShortcuts } from './shortcuts.js';
 import { createPaste } from './paste.js';
-import { isSafeUrl } from './links.js';
+import { safeUrl } from './links.js';
 
 // The commands with a key of their own. No Ctrl+Alt combinations -- see
 // editor.md#toolbar.
@@ -185,8 +185,8 @@ export function createEditor(editor, {
       return;
     }
     if (hasAncestorTag(range.startContainer, 'PRE')) return;
-    const href = window.prompt(t('editor.link_url'));
-    if (!href || !isSafeUrl(href)) return;
+    const href = safeUrl(window.prompt(t('editor.link_url')) ?? '');
+    if (!href) return;
     const link = document.createElement('a');
     link.setAttribute('href', href);
     if (range.collapsed) {
@@ -202,8 +202,8 @@ export function createEditor(editor, {
   function insertImage() {
     const range = getSelectionRange();
     if (!range || hasAncestorTag(range.startContainer, 'PRE')) return;
-    const src = window.prompt(t('editor.image_url'));
-    if (!src || !isSafeUrl(src)) return;
+    const src = safeUrl(window.prompt(t('editor.image_url')) ?? '');
+    if (!src) return;
     const img = document.createElement('img');
     img.setAttribute('src', src);
     img.setAttribute('alt', '');
