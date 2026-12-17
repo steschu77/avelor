@@ -14,8 +14,8 @@ use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
 use serde::Deserialize;
 
+use super::Origin;
 use super::fetch::{FetchPlan, find_account_email, plan_fetch, pump, start_fetch};
-use super::{MATCH_CAP, Origin};
 use crate::analysis::Analysis;
 use crate::app::App;
 use crate::google;
@@ -152,9 +152,11 @@ pub fn auto_sync(app: &mut App, now: DateTime) {
     log::info!("Email auto-sync of {account}: searching");
     log::debug!("Email auto-sync of {account}: the search `{query}`");
     app.run(
-        move |cancel| gmail::list_message_ids(&client, cancel, &query, MATCH_CAP),
+        // All of them: the next run starts after this one, so what a limit
+        // left out would never come.
+        move |cancel| gmail::list_message_ids(&client, cancel, &query, usize::MAX),
         move |app, result| {
-            let ids = result.map(|(ids, _truncated)| ids);
+            let ids = result.map(|(ids, _more)| ids);
             on_sync_listed(app, account, root, started, ids);
         },
     );

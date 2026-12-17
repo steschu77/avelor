@@ -23,7 +23,7 @@ pub(crate) use fetch::{FetchRequest, email_fetch, stop};
 pub(crate) use preview::{
     HeadersRequest, SearchRequest, email_headers, email_labels, email_search,
 };
-/// The most matches a search lists.
+/// The most matches Fetch email's search lists.
 const MATCH_CAP: usize = 2000;
 
 // ----------------------------------------------------------------------------

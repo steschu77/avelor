@@ -53,6 +53,7 @@ switched on, then since its last complete run.
 - A run that finds nothing new leaves no trace; one that does is a
   "Syncing email · <email>" job, and the account's `last-sync` moves on.
 - Emails already in the vault are skipped, never replaced.
+- It takes every match: Fetch email's limit of 2000 is only that page's.
 - Its own attachments, set under its filter, are saved and read with the
   new emails (`email.md#attachments`); its own analysis, under them, takes
   the new emails after a run (`email.md#analysis`).
