@@ -91,8 +91,15 @@ const fn flat(input: f64, output: f64) -> Price {
 
 /// List prices, standard tier, from the providers' pricing pages. A model
 /// id matches its entry exactly or with a `-` suffix (a dated version); the
-/// longest entry wins. Gemini: prompts up to 200k tokens.
+/// longest entry wins. Below a provider's long-context threshold: Gemini's
+/// 200k tokens, OpenAI's 272k, Claude Haiku 5.5's 100k. A price that changes
+/// on a date is the later one.
 const PRICES: &[(Provider, &str, Price)] = &[
+    (
+        Provider::Anthropic,
+        "claude-fable-5-2",
+        anthropic(8.0, 40.0, 0.2),
+    ),
     (
         Provider::Anthropic,
         "claude-fable-5-1",
@@ -136,7 +143,7 @@ const PRICES: &[(Provider, &str, Price)] = &[
     (
         Provider::Anthropic,
         "claude-sonnet-5-5",
-        anthropic(2.0, 10.0, 0.2),
+        anthropic(2.0, 10.0, 0.1),
     ),
     (
         Provider::Anthropic,
@@ -155,13 +162,23 @@ const PRICES: &[(Provider, &str, Price)] = &[
     ),
     (
         Provider::Anthropic,
+        "claude-haiku-5-5",
+        anthropic(0.1, 0.5, 0.01),
+    ),
+    (
+        Provider::Anthropic,
         "claude-haiku-4-5",
         anthropic(1.0, 5.0, 0.1),
     ),
+    (Provider::OpenAi, "gpt-6.3-astra", cached(8.0, 40.0, 0.4)),
+    (Provider::OpenAi, "gpt-6.2-astra", cached(8.0, 40.0, 0.4)),
     (Provider::OpenAi, "gpt-6-astra", cached(10.0, 50.0, 1.0)),
+    (Provider::OpenAi, "gpt-6.2-sol", cached(2.0, 10.0, 0.1)),
+    (Provider::OpenAi, "gpt-6.1-sol", cached(2.0, 10.0, 0.1)),
     (Provider::OpenAi, "gpt-6-sol", cached(2.0, 10.0, 0.2)),
+    (Provider::OpenAi, "gpt-6.1-terra", cached(1.0, 5.0, 0.05)),
     (Provider::OpenAi, "gpt-6-luna", cached(0.1, 0.5, 0.01)),
-    (Provider::OpenAi, "gpt-5.6-sol", cached(4.0, 20.0, 0.4)),
+    (Provider::OpenAi, "gpt-5.6-sol", cached(5.0, 30.0, 0.5)),
     (Provider::OpenAi, "gpt-5.6-terra", cached(2.0, 12.0, 0.2)),
     (Provider::OpenAi, "gpt-5.6-luna", cached(0.2, 1.2, 0.02)),
     (Provider::OpenAi, "gpt-5.5", cached(5.0, 30.0, 0.5)),
@@ -190,33 +207,67 @@ const PRICES: &[(Provider, &str, Price)] = &[
     (Provider::OpenAi, "o3-pro", flat(20.0, 80.0)),
     (Provider::OpenAi, "o3-mini", cached(1.1, 4.4, 0.55)),
     (Provider::OpenAi, "o4-mini", cached(1.1, 4.4, 0.275)),
+    (Provider::Mistral, "mistral-large", cached(0.7, 2.1, 0.07)),
+    (
+        Provider::Mistral,
+        "mistral-large-4-0",
+        cached(0.7, 2.1, 0.07),
+    ),
+    (
+        Provider::Mistral,
+        "mistral-5-flash",
+        cached(0.21, 0.6, 0.025),
+    ),
+    (
+        Provider::Mistral,
+        "mistral-5-0-flash",
+        cached(0.21, 0.6, 0.025),
+    ),
+    (
+        Provider::Mistral,
+        "mistral-5-nano",
+        cached(0.105, 0.3, 0.0125),
+    ),
+    (
+        Provider::Mistral,
+        "mistral-5-0-nano",
+        cached(0.105, 0.3, 0.0125),
+    ),
     (Provider::Mistral, "mistral-medium-latest", flat(1.5, 7.5)),
     (Provider::Mistral, "mistral-medium-2604", flat(1.5, 7.5)),
     (Provider::Mistral, "mistral-small-latest", flat(0.15, 0.6)),
     (Provider::Mistral, "mistral-small-2603", flat(0.15, 0.6)),
+    (
+        Provider::Mistral,
+        "mistral-small-4-0-26-03",
+        flat(0.15, 0.6),
+    ),
     (Provider::Mistral, "mistral-large-latest", flat(0.5, 1.5)),
     (Provider::Mistral, "mistral-large-2512", flat(0.5, 1.5)),
+    (Provider::Mistral, "mistral-large-3-25-12", flat(0.5, 1.5)),
     (Provider::Mistral, "ministral-14b-latest", flat(0.2, 0.2)),
     (Provider::Mistral, "ministral-14b-2512", flat(0.2, 0.2)),
+    (Provider::Mistral, "ministral-3-14b-25-12", flat(0.2, 0.2)),
     (Provider::Mistral, "ministral-8b-latest", flat(0.15, 0.15)),
     (Provider::Mistral, "ministral-8b-2512", flat(0.15, 0.15)),
+    (Provider::Mistral, "ministral-3-8b-25-12", flat(0.15, 0.15)),
     (Provider::Mistral, "ministral-3b-latest", flat(0.1, 0.1)),
     (Provider::Mistral, "ministral-3b-2512", flat(0.1, 0.1)),
+    (Provider::Mistral, "ministral-3-3b-25-12", flat(0.1, 0.1)),
+    (Provider::Gemini, "gemini-4-carbon", cached(4.0, 20.0, 0.2)),
+    (Provider::Gemini, "gemini-4-neon", cached(3.0, 15.0, 0.15)),
     (
         Provider::Gemini,
-        "gemini-3.8-flash",
-        cached(0.75, 3.75, 0.075),
+        "gemini-4-hydrogen",
+        cached(1.5, 7.5, 0.075),
     ),
+    (Provider::Gemini, "gemini-3.8-flash", cached(1.5, 7.5, 0.15)),
     (
         Provider::Gemini,
         "gemini-3.7-flash",
         cached(0.75, 3.75, 0.075),
     ),
-    (
-        Provider::Gemini,
-        "gemini-3.6-flash",
-        cached(0.75, 3.75, 0.075),
-    ),
+    (Provider::Gemini, "gemini-3.6-flash", cached(1.5, 7.5, 0.15)),
     (Provider::Gemini, "gemini-3.5-flash", cached(1.5, 9.0, 0.15)),
     (
         Provider::Gemini,
@@ -227,6 +278,11 @@ const PRICES: &[(Provider, &str, Price)] = &[
         Provider::Gemini,
         "gemini-3.1-flash-lite",
         cached(0.25, 1.5, 0.025),
+    ),
+    (
+        Provider::Gemini,
+        "gemini-3-flash-preview",
+        cached(0.5, 3.0, 0.05),
     ),
     (
         Provider::Gemini,
@@ -345,6 +401,11 @@ mod tests {
         assert_eq!(
             price(Provider::Anthropic, "claude-opus-5-5"),
             Some((4.0, 20.0))
+        );
+        assert_eq!(
+            price(Provider::Anthropic, "claude-fable-5-2"),
+            Some((8.0, 40.0)),
+            "not Fable 5's"
         );
         assert_eq!(
             price(Provider::Anthropic, "claude-opus-5"),
