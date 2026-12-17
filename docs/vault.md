@@ -1161,7 +1161,8 @@ may write a file the walk then finds too (New, a restore): `Index::apply`
 skips an entry whose id the index already has, since the app's own entry
 is the newer one. Until the indexing ends (`App::indexing`), the index holds
 the files read so far: a command for an entity not read yet answers
-`not_found`, and the auto-syncs wait.
+`not_found`, the auto-syncs wait, and a sync or an import is refused
+(`api.md#rules`).
 
 An indexing starts only when a vault opens, so `vault` (indexing) starts the
 page's vault over (`forgetVault`, `model/events.js`). The page forgets:

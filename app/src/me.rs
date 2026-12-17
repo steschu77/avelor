@@ -28,9 +28,9 @@ pub fn set_me(app: &mut App, req: Req, pick: Pick) {
     if app.vault.root().is_none() {
         return req.fail(Error::NotInitialized, Text::new("vault.none_open"));
     }
-    if app.indexing() {
-        return req.fail(Error::NotInitialized, Text::new("settings.indexing"));
-    }
+    let Some(req) = app.once_indexed(req) else {
+        return;
+    };
     if let Some(id) = pick.contact {
         if app.vault.index().entry(&id).is_none() {
             return req.err(Error::NotFound);
@@ -132,7 +132,7 @@ mod tests {
         let sent = h.call("set_me", json!({ "contact": null }));
         let replies: Vec<&Value> = sent.iter().filter(|m| m["re"] == 1).collect();
         assert_eq!(replies[0]["ok"]["me"], json!([MAYA]));
-        assert_eq!(replies[1]["err"]["text"]["key"], "settings.indexing");
+        assert_eq!(replies[1]["err"]["text"]["key"], "vault.being_read");
         assert_eq!(load_config(h.dir()).unwrap().me(), [MAYA]);
         h.wait_indexed();
         assert_eq!(set(&mut h, json!(null))["ok"], json!([]));

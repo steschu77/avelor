@@ -80,6 +80,10 @@ export const store = createStore({
 // Whether a vault is open, or being indexed.
 export const vaultOpen = () => store.getState().vault_state !== 'none';
 
+// Whether the vault is still being read: the host refuses until then what
+// has to know every entity (api.md#rules).
+export const vaultIndexing = () => store.getState().vault_state === 'indexing';
+
 // The words filter cleared: the box empty, its answer gone.
 export const NO_WORDS = Object.freeze({ words: '', word_filter: null });
 

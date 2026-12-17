@@ -22,7 +22,7 @@ import { isoInstant, localDay, shortMonthDate } from '../../core/format.js';
 import { pageDate } from '../../core/format.js';
 import { shortcutText } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { store } from '../../model/state.js';
+import { store, vaultIndexing } from '../../model/state.js';
 import { accounts } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { armedButton } from '../../ui/confirm.js';
@@ -280,6 +280,7 @@ function emailFilterChanged() {
 }
 
 // Search with the current filter; a newer search or page supersedes it.
+// While the vault is being read the search waits for its end (below).
 function emailSearch() {
   clearTimeout(email.timer);
   email.timer = null;
@@ -288,11 +289,16 @@ function emailSearch() {
   m.listFilter = JSON.stringify(filter);
   m.searching = true;
   m.error = null;
+  scheduleRenderEmailMatches();
+  if (vaultIndexing()) return;
   rpcCall('email_search', { account: m.account, filter }, { channel: 'email-preview' }).then(reply => {
     if (email === m) onEmailMatches(reply);
   }, e => emailPreviewFailed(m, e));
-  scheduleRenderEmailMatches();
 }
+
+store.subscribe(state => state.vault_state, vault_state => {
+  if (vault_state === 'open' && email?.searching) emailSearch();
+});
 
 // Whether the list was read with another filter than the current one.
 function emailIsStale() {

@@ -18,7 +18,7 @@ import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerAction, registerActions, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { showError, store } from '../../model/state.js';
+import { showError, store, vaultIndexing } from '../../model/state.js';
 import { entities, parseContact, watches } from '../../model/entities.js';
 import { ACCOUNT_TYPES, ledger, statementsOf } from '../../model/bank.js';
 import { setBankAccountLocal, structureCall } from '../../model/structure.js';
@@ -148,6 +148,12 @@ export function importWatch(id) {
   else runAction('watch.import', id);
 }
 
+// Whether a watch's Import works now: its folder is chosen, and a statements
+// watch's, which imports at once, waits until the vault is read.
+export function canImport(watch) {
+  return !!watch.folder && !(watch.type === 'statements' && vaultIndexing());
+}
+
 // What a watch's Import says it does, on its pane and in its source's
 // menu: a statements watch's imports at once, the others' open their page.
 export function importLabel(watch) {
@@ -155,7 +161,7 @@ export function importLabel(watch) {
   return watch.type === 'pdf' ? t('sidebar.menu_import_pdfs') : t('sidebar.menu_import_scans');
 }
 
-registerActions(() => [...watches.values()].filter(watch => watch.enabled && watch.folder).map(watch => {
+registerActions(() => [...watches.values()].filter(watch => watch.enabled && canImport(watch)).map(watch => {
   const type = watchType(watch.type);
   return {
     id: `import.${watch.id}`, group: 'get', title: type.command(watchName(watch)), icon: IMPORT_ICON,
@@ -617,12 +623,13 @@ function renderAccountPick(picked, free) {
 }
 
 // The pane's Import button (`importWatch`), named by what it does
-// (`importLabel`); a statements watch's waits for its folder.
+// (`importLabel`); without `folder` or while it can't (`canImport`) it waits.
 function importButton(watch, folder) {
   const button = accEl('button', 'btn');
   button.type = 'button';
   if (!folder) button.title = t('watch.choose_folder_first');
-  button.disabled = !folder;
+  else if (!canImport({ ...watch, folder })) button.title = t('vault.being_read');
+  button.disabled = !!button.title;
   button.append(iconEl(IMPORT_ICON), importLabel(watch));
   button.addEventListener('click', () => importWatch(watch.id));
   return button;
@@ -925,5 +932,5 @@ function renderWatchCollect(id, settings) {
 // watch's account) change.
 store.subscribe(
   [state => state.vault_op, state => state.vault_path, state => state.watches_rev, state => state.accounts_rev,
-    state => state.entities_rev],
+    state => state.entities_rev, state => state.vault_state],
   () => scheduleRenderFolders());

@@ -16,7 +16,7 @@ import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { store } from '../../model/state.js';
+import { store, vaultIndexing } from '../../model/state.js';
 import { accounts } from '../../model/entities.js';
 import { vaultSettings } from '../../model/entities.js';
 import { entities } from '../../model/entities.js';
@@ -377,6 +377,8 @@ function renderCalendarSources(account) {
       if (entity) row.append(renderWorkOf(entity));
       const now = accEl('button', 'btn', t('sidebar.menu_sync_now'));
       now.type = 'button';
+      now.disabled = vaultIndexing();
+      if (now.disabled) now.title = t('vault.being_read');
       now.addEventListener('click', () => syncCalendar(account, source.id, source.name));
       row.append(renderCalendarSync(account, source), now);
     }
@@ -526,6 +528,7 @@ function renderAccountPane(account) {
 store.subscribe([
   state => state.vault_op, state => state.vault_path, state => state.accounts_rev,
   state => state.entities_rev, state => state.watches_rev, state => state.settings_rev,
+  state => state.vault_state,
 ], () => scheduleRenderAccounts());
 
 // ----------------------------------------------------------------------------

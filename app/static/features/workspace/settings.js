@@ -9,7 +9,7 @@ import { rpcCall } from '../../core/rpc.js';
 import { locale, t } from '../../core/text.js';
 import { newEventCalendar, pickNewEventCalendar } from '../../model/calendar.js';
 import { entities, makeMe, me, setMe } from '../../model/entities.js';
-import { showError, store, vaultOpen } from '../../model/state.js';
+import { showError, store, vaultIndexing, vaultOpen } from '../../model/state.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import {
@@ -171,7 +171,6 @@ function youPart() {
   };
 }
 
-const indexing = () => store.getState().vault_state === 'indexing';
 
 // Who the user is: a contact of the vault, or a new one by its name.
 function meRow() {
@@ -179,7 +178,7 @@ function meRow() {
   const id = me();
   const label = id ? entities.get(id).title || t('untitled') : t('facts.nobody');
   return partRow(name, [t('settings.who_note')], settingBox(name, 'who', label, '',
-    box => contactMenu(box, id && `@${id}`, ref => setMe(ref?.slice(1) ?? null), name, { make: makeMe }), indexing()));
+    box => contactMenu(box, id && `@${id}`, ref => setMe(ref?.slice(1) ?? null), name, { make: makeMe }), vaultIndexing()));
 }
 
 
@@ -189,7 +188,7 @@ function calendarRow() {
   const id = newEventCalendar();
   const label = id ? entities.get(id).title || t('untitled') : t('watch.none');
   return partRow(name, [t('settings.calendar_note')], settingBox(name, 'calendar', label, '',
-    box => calendarMenu(box, id, pickNewEventCalendar, name, { writable: true }), indexing()));
+    box => calendarMenu(box, id, pickNewEventCalendar, name, { writable: true }), vaultIndexing()));
 }
 
 function noVaultRow() {

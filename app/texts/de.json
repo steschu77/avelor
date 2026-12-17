@@ -1659,7 +1659,6 @@
   "settings.gone.vaults": "Die Tresore sind, wie sie waren, jeder in seinem Ordner.",
   "settings.help": "Hilfe und Einstellungen",
   "settings.in_form": "{language} ({form})",
-  "settings.indexing": "Der Tresor wird noch gelesen; versuche es gleich noch einmal.",
   "settings.intro": "Wie Avelor für dich auf diesem PC arbeitet. Eine Änderung gilt sofort; was auf den nächsten Start wartet, sagt es. Was alle teilen, die den Tresor öffnen, steht auf seinen eigenen Seiten.",
   "settings.kept.ai": {
     "one": "{n} KI-Schlüssel",
@@ -2030,6 +2029,7 @@
   "vault.ask_many": "{folder} ist noch kein Tresor und enthält {files} oder mehr. Avelor würde jede Markdown- und YAML-Datei darin lesen.",
   "vault.ask_root": "{folder} ist ein ganzes Laufwerk und noch kein Tresor. Avelor würde jede Markdown- und YAML-Datei darauf lesen.",
   "vault.bad_name": "„{name}“ kann kein Ordnername sein.",
+  "vault.being_read": "Der Tresor wird noch gelesen; versuche es gleich noch einmal.",
   "vault.choose_another": "Einen anderen wählen …",
   "vault.classification": "Klassifizierung",
   "vault.classification_note": "Was keine eigene hat: {means}. Die eigene eines Eintrags geht vor, die seiner Art, wo sie strenger ist.",

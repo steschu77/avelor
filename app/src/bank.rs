@@ -404,8 +404,11 @@ struct Counts {
 /// read on a worker, then written oldest first (`plan`). Answers `{job}`;
 /// the job's summary counts what came in and names each file left out and each
 /// statement whose balances don't add up, and the status bar tells it, "Imported
-/// into <account>" (`jobs::Answer`).
+/// into <account>" (`jobs::Answer`). Refused while the vault is indexed.
 pub fn statements_import(app: &mut App, req: Req, watch: Id) {
+    let Some(req) = app.once_indexed(req) else {
+        return;
+    };
     let settings = match app.watches.get(watch) {
         Ok(found) => found.settings().clone(),
         Err(e) => return req.err(e),

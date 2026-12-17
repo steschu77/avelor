@@ -100,9 +100,13 @@ pub(crate) struct SyncRequest {
 /// written, a `notice` per failure, then the account (`account`, its
 /// `last_sync`) and the job's end with its summary. Stopped (`cancel_job`),
 /// the sync still records what it did so far. Refused before any job while
-/// another sync runs, for an account that isn't connected or has no
-/// calendar access, and for a calendar that isn't one of its sources.
+/// another sync runs, while the vault is indexed, for an account that isn't
+/// connected or has no calendar access, and for a calendar that isn't one of
+/// its sources.
 pub fn calendar_sync(app: &mut App, req: Req, request: SyncRequest) {
+    let Some(req) = app.once_indexed(req) else {
+        return;
+    };
     if app.calendar.sync.is_some() {
         let what = "a second calendar sync".to_string();
         return req.fail(

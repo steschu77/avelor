@@ -14,7 +14,7 @@ import { TIME_FORMAT, compareText, pageDate, parseDate } from '../../core/format
 import { fileSize } from '../../core/format.js';
 import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
-import { store } from '../../model/state.js';
+import { store, vaultIndexing } from '../../model/state.js';
 import { entities, watchSourceKey, watches } from '../../model/entities.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
@@ -330,9 +330,12 @@ function scanPreviewBox(tag, className, f, title) {
 // actions: each answer is dropped if the page was opened for another watch
 // meanwhile (`scan` is no longer the state that asked)
 
+// While the vault is being read the list waits for its end (below).
 function scanList() {
   const s = scan;
   s.listing = true;
+  scheduleRenderScans();
+  if (vaultIndexing()) return;
   rpcCall('scan_list', { watch: s.watch }, { channel: 'scan_list' }).then(listing => {
     if (scan === s) onScanFiles(listing);
   }, e => {
@@ -341,8 +344,11 @@ function scanList() {
     s.listError = e.message;
     scheduleRenderScans();
   });
-  scheduleRenderScans();
 }
+
+store.subscribe(state => state.vault_state, vault_state => {
+  if (vault_state === 'open' && scan?.listing) scanList();
+});
 
 // The model the watch picked for reading its files, or what keeps it from
 // reading (`aiModelOf`).
