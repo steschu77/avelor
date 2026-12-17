@@ -112,7 +112,7 @@ pub(crate) fn vault_opened(app: &mut App) {
 // ----------------------------------------------------------------------------
 /// The clock ticked, or the indexing ended (`App::on_clock`): start
 /// the auto-sync of the first account that is due -- one with auto-sync on
-/// and a connection, whose last run is `google::SYNC_EVERY` ago -- unless
+/// and a client, whose last run is `google::SYNC_EVERY` ago -- unless
 /// the indexing, a fetch or another auto-sync still runs. One run at a
 /// time; the next tick takes the next account.
 pub fn auto_sync(app: &mut App, now: DateTime) {
@@ -131,7 +131,7 @@ pub fn auto_sync(app: &mut App, now: DateTime) {
                 .as_ref()?
                 .auto_sync
                 .as_ref()?;
-            let client = account.client.clone()?;
+            let client = app.google.connected(account.id()).ok()?;
             sync.enabled
                 .then(|| (account.id(), client, sync.filter.clone(), sync.since))
         })
