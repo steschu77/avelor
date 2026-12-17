@@ -45,8 +45,7 @@ different inputs:
   no browser-serialized HTML string to send and no hand-written HTML parser
   on the host to undo the browser serializer's quirks. Because it is local
   and synchronous, the webview can tell exactly whether the content differs
-  from the file (`saving.md#dirty-state`), and a source view can show the
-  markdown without a host round trip.
+  from the file (`saving.md#dirty-state`).
 - **The one string channel that remains is benign.** `to_html`'s output is
   parsed by the browser's own HTML parser (`editor.setHTML()` assigns
   `innerHTML`). The producer is under our control and the consumer is
@@ -62,8 +61,9 @@ in one exact shape. This is what `to_html` produces, what the editor
 preserves (`editor.md#principles`), and what `serializeMarkdown`
 expects:
 
-- **No whitespace between block elements.** A stray root-level text node
-  would be wrapped into a paragraph by the editor's `ensureBlockStructure`.
+- **No whitespace between block elements.** Inside a list item it would be
+  written as part of the item's text; at the root the editor's
+  `ensureBlockStructure` discards it.
 - **Fenced code is a bare `<pre>` with `<br>` line breaks**, never
   `<pre><code>`. `contenteditable`'s merge/split logic only understands
   the outer block boundary; a nested `<code>` breaks it.
@@ -234,8 +234,11 @@ The re-rendered HTML the host returns after every save (the answer to
 produced in the webview, that re-render can differ from the live DOM only
 when `pulldown-cmark` reads the serializer's output differently than the
 serializer intended — an escaping bug, not routine normalization. It is
-kept as a cheap consistency check: the webview shows it once editing has
-stopped, and never while the document is being edited.
+kept as a cheap consistency check: the webview shows a reply that arrives
+once editing has stopped, usually that of the save leaving edit mode, and
+drops one that arrives while the document is being edited
+(`saving.md#live-document`). Leaving edit mode with nothing changed since
+the last save sends nothing, so no re-render comes.
 
 ## Testing <a id="testing"></a>
 
@@ -244,7 +247,8 @@ test tables that must be kept in step:
 
 - `crates/av-vault/src/markdown.rs`, `#[cfg(test)]` — `to_html` over the
   mapping table, the DOM invariants, raw-HTML escaping, and a read-back
-  case for every character the serializer escapes. Runs with
+  case for every character the serializer escapes, except a leading `+`
+  and `N)`. Runs with
   `cargo test -p av-vault`.
 - `app/static/editor/markdown.selftest.js` — `serializeMarkdown` over the
   same samples plus the serializer-only rules (unwrapping, placeholders,
