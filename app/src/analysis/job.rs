@@ -18,6 +18,7 @@ use super::request::{
 use super::{Analysis, AnalysisLevel, email_analysis, scan_analysis};
 use crate::ai;
 use crate::ai::accounts::Resolved;
+use crate::ai::calls::Caller;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
 use crate::chat;
@@ -348,9 +349,11 @@ fn pump(app: &mut App, job: Id) {
     if let Some(answer) = &ask.unread {
         request = again(request, answer, ask.item.shape(run.level));
     }
-    let client = run.ai.client.clone();
-    app.run_job(
-        job,
+    let ai = run.ai.clone();
+    let client = ai.client.clone();
+    app.call_model(
+        Caller::Job(job),
+        &ai,
         // Streamed like every other call (the deltas aren't needed): one
         // code path per provider.
         move |cancel| client.chat_stream(cancel, &request, |_| {}),

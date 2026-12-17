@@ -46,7 +46,8 @@ when it started.
 - Enter sends the input (`assistantSendInput`). The reply streams in and
   is written once it is complete; Stop ends it, and what it wrote so far
   is kept as the reply. A failed reply is shown with its error and never
-  written.
+  written. While another call to a model on this PC is under way, the
+  reply's label says what it waits for (`architecture.md#model-calls`).
 - A user's message is headed "You", or with the name of who asked if its
   `sender` is someone else (`otherSender`), and when; one without a `sender`
   is the user's. The name isn't told to the model.
@@ -187,7 +188,7 @@ documents or long conversations, raise the length under Accounts.
 ## Design <a id="design"></a>
 
 An AI reply and an OCR read (`import.md#import-scans`) share one shape:
-`run_with_progress` streams from av-llm on a worker; what it has so far is
+`App::call_model` (`architecture.md#model-calls`) streams from av-llm on a worker; what it has so far is
 queued to the UI thread with `Progress::send_latest`, which replaces what
 hasn't arrived yet, so there is at most one update per run of the UI queue
 (`architecture.md#progress`).

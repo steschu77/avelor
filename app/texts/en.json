@@ -245,6 +245,8 @@
   "ai.tick_then_pick": "For {feature}, tick a model under Accounts, then pick it.",
   "ai.timeout": "{name} didn't answer in time.",
   "ai.unreachable": "{name} isn't reachable: {why}",
+  "ai.waits_for": "waiting for “{job}”",
+  "ai.waits_for_chat": "waiting for a reply in a conversation",
   "analysis.asked": {
     "one": "{error} (asked once)",
     "other": "{error} (asked {n} times)"
@@ -528,6 +530,7 @@
   "chat.task_from_this": "+ Task from this",
   "chat.task_from_this_title": "A new task with this reply, linked to what is shown",
   "chat.today_at": "today {time}",
+  "chat.waiting_label": "Assistant · {what}",
   "chat.writing": "A reply is still being written.",
   "chat.writing_label": "Assistant · writing",
   "chat.you_at": "You · {time}",

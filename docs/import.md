@@ -401,7 +401,7 @@ whichever watch imported it.
   change (size and modified time), like the read text; a newer request
   stops what is left of the one before. The page keeps one `<img>` per
   file and moves it into each render, so a preview is decoded once.
-- **Reading**: reading is a job (`App::run_job_with_progress`, `jobs.rs`)
+- **Reading**: reading is a job (`App::read_for_job`, `reader.rs`)
   through `reader::read`, streaming from av-llm with `Part::Inline` images
   where a model reads; the words so far reach the page coalesced
   (`assistant.md#design` shows the shared streaming shape). The watch's

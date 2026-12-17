@@ -2,6 +2,7 @@
 //! ollama.com (with an API key). No file store: images go inline.
 
 use std::io::Read;
+use std::time::Duration;
 
 use av_http::Method;
 use av_utils::base64::to_base64;
@@ -18,6 +19,12 @@ use crate::types::FileData;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, StopReason};
 use crate::usage::Usage;
+
+/// Limits each request of `unload`.
+const UNLOAD_TIMEOUT: Duration = Duration::from_secs(10);
+/// How often `unload` looks whether the model is gone, and how long apart.
+const UNLOAD_CHECKS: u32 = 50;
+const UNLOAD_WAIT: Duration = Duration::from_millis(100);
 
 // ----------------------------------------------------------------------------
 /// The pulled models, by name.
@@ -112,6 +119,28 @@ pub(crate) fn chat(
         .timeout(CHAT_TIMEOUT)
         .json(&with_context(body, client.context()))?;
     read_stream(open(req)?, on_delta)
+}
+
+// ----------------------------------------------------------------------------
+/// Take `model` out of memory, if it is there, and wait until it is gone:
+/// Ollama answers before. It keeps a model for five minutes after its last
+/// request, and loads another beside it.
+pub(crate) fn unload(client: &Client, cancel: &Cancel, model: &str) -> Result<()> {
+    let request = client
+        .request(cancel, Method::Post, "/api/generate")
+        .timeout(UNLOAD_TIMEOUT)
+        .json(&json!({ "model": model, "keep_alive": 0 }))?;
+    let _: Value = send_json(request)?;
+    for _ in 0..UNLOAD_CHECKS {
+        let request = client.request(cancel, Method::Get, "/api/ps");
+        let loaded: Value = send_json(request.timeout(UNLOAD_TIMEOUT))?;
+        let mut loaded = loaded["models"].as_array().into_iter().flatten();
+        if !loaded.any(|m| m["name"] == model) {
+            return Ok(());
+        }
+        std::thread::sleep(UNLOAD_WAIT);
+    }
+    Err(Error::Timeout)
 }
 
 // ----------------------------------------------------------------------------

@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use crate::ai::accounts::AiAccounts;
+use crate::ai::calls::ModelCalls;
 use crate::analysis::AnalysisState;
 use crate::attachments::AttachmentState;
 use crate::calendar;
@@ -449,6 +450,9 @@ pub struct App {
     /// (`chat`); neither is in the vault.
     pub chat: ChatState,
 
+    /// The calls to the models on this PC, which take turns (`ai::calls`).
+    pub calls: ModelCalls,
+
     /// The email analyses running (`analysis`), each a job.
     pub analysis: AnalysisState,
 
@@ -485,6 +489,7 @@ impl App {
             close: CloseState::default(),
             scans: ScanState::default(),
             chat: ChatState::default(),
+            calls: ModelCalls::default(),
             analysis: AnalysisState::default(),
             attachments: AttachmentState::default(),
         }

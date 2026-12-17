@@ -252,11 +252,36 @@ started ends through `end_job_answering`, its `Answer` telling the status
 bar what it did and what it wrote (`Wrote`: nothing, a failure, one
 entity, or a source's entries; `ui.md#status-bar`), which an auto-sync's doesn't. A job that has
 a model take its items one after the other keeps them in an `AiQueue`
-(`ai/queue.rs`). A vault switch stops the jobs bound to the vault and the
+(`ai/queue.rs`), and asks it in turn (`architecture.md#model-calls`). A vault switch stops the jobs bound to the vault and the
 assistant's replies, and opens the new vault once they have ended
 (`switch_vault_when_stopped`); Rebuild index opens the same vault this
 way. A new long operation becomes a job through
 this helper, not a slot with callbacks of its own.
+
+### Calls to a model <a id="model-calls"></a>
+
+Every call to a model starts in `App::call_model` (`ai/calls.rs`): a chat's
+reply, the email analysis's questions, the reading of attachments and scans.
+A cloud model's starts at once. The models on this PC (`policy::is_local`)
+share its memory and its processor, so their calls take turns:
+
+- **One call at a time**, whatever the model and the account. A call under
+  way isn't interrupted.
+- **A chat's reply first**, as the user waits for it, then the jobs in the
+  order they started. A job keeps its turn until it is done: it asks for
+  its next call before the turn is passed on. Two jobs in alternation would
+  load their models anew for every item.
+- **One model in memory**: before another model than the last one, the last
+  is unloaded (`Client::unload`). Ollama keeps a model for five minutes
+  after its last request and loads a second one beside it, which can take
+  more memory than the PC has.
+- **What waits says for what**: `waiting` in the `job` event and in the
+  reply's message.
+- The turn ends when the call's worker has returned, after a stop too, as
+  Ollama works on until then. A call stopped while it waits is dropped.
+
+A PDF takes its turn even if its text layer turns out to be enough, which
+only its worker finds out.
 
 ### The clock <a id="the-clock"></a>
 
@@ -442,6 +467,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `chat.rs` | the assistant: `chat_open`, `chat_send`, `chat_stop`, `chat_select`, the events `conversation` and `ai_delta`; streamed replies, the request from the shown path and the linked entity; `create`, a new AI conversation (also the email analysis's chat); dispatch tests against a fake Ollama |
 | `proposals.rs` | the tasks a reply proposes (`assistant.md#proposals`): `apply_proposals`, `drop_proposal`; their dispatch tests |
 | `ai/accounts.rs`, `ai.rs` | AI account files, key and spend file, the `AiAccounts` sub-state with `choose` and `check_limit` (a feature's model pick, `ModelChoice`, checked; the spend limit); the AI commands (connect, models, settings) and `account_used` |
+| `ai/calls.rs` | every call to a model (`App::call_model`): those to the models on this PC one at a time, one model in memory (`architecture.md#model-calls`); its tests |
 | `ai/queue.rs` | an AI job's queue (`AiQueue`): its items one after the other on one account, what a stop left, the spend limit, the failures and their notice; the email analysis's, the attachments' and the scans' reading; its tests |
 | `email.rs`, `email/` | Fetch email: `email_labels`, `email_search`, `email_headers`, `email_fetch`, `set_email_sync`; `EmailState`; the fetch job as plan → run → apply with its pure pieces (`plan_fetch`, `Downloaded::parse`, `attachment_wanted`, `fetch_action`, `email_entity`, `attachment_entity`); the attachments saved in the apply; the auto-sync (`auto_sync`, `sync_query`); a fetch's attachments handed to their reading, its new emails to the analysis; their tests; its parts in `email/`: `preview.rs`, `fetch.rs`, `entities.rs`, `apply.rs`, `auto_sync.rs`, the tests in `email/tests.rs` |
 | `attachments.rs` | the attachments' reading (`email.md#attachments`): what a document takes (`step_for`, pure), the read job one file at a time (`read`, `AttachmentState`), the text written while the body is empty, the analysis started at its end; its tests against a fake Ollama |

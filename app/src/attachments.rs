@@ -241,11 +241,14 @@ fn pump(app: &mut App, job: Id) {
         }
         read.queue.start();
         let engine = read.engine.clone();
-        return app.run_job(
+        let reader = engine.clone();
+        return app.read_for_job(
             job,
+            &engine,
+            kind,
             move |cancel| {
                 let data = std::fs::read(&path).map_err(|e| ReadError::File(e.into()))?;
-                reader::read(&engine, cancel, &name, kind, data, |_| {})
+                reader::read(&reader, cancel, &name, kind, data, |_| {})
             },
             move |app, result| on_read(app, job, id, kind, result),
         );

@@ -530,7 +530,7 @@ function renderAssistantLabel(node, message, children) {
     const name = otherSender(message);
     who = name ? t('chat.name_at', { name, time }) : t('chat.you_at', { time });
   } else if (message.status === 'writing') {
-    who = t('chat.writing_label');
+    who = message.waiting ? t('chat.waiting_label', { what: textOf(message.waiting) }) : t('chat.writing_label');
   } else if (message.status === 'failed') {
     who = t('chat.failed_label');
   } else {
