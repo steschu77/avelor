@@ -155,7 +155,7 @@ function buildMenu(items, options, sub) {
       const check = accEl('span', 'menu__check', it.checked ? '\u2713' : '');
       mi.appendChild(check);
     }
-    if (icons) mi.appendChild(iconEl(it.icon ?? '', 'menu__icon'));
+    if (icons) mi.appendChild(iconEl(it.icon ?? ''));
     const label = accEl('span', 'menu__label', it.label);
     mi.appendChild(label);
     if (it.hint) {

@@ -84,7 +84,7 @@ function renderBlueprint({ id, project, writable }) {
   openedFor = id;
   const missing = result.missing.map(gap => gapRow(gap, ctx));
   const next = result.next.map(nextRow);
-  const rowsOr = (rows, none) => () => (rows.length ? rows : [accEl('p', 'note bp__none', none)]);
+  const rowsOr = (rows, none) => () => (rows.length ? rows : [accEl('p', 'note', none)]);
   // each list: its tab's label and count, and its rows
   const lists = {
     ...(when && { when: [t('props.when'), when.fits.length, () => whenEls(ctx, when, render)] }),

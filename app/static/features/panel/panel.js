@@ -920,7 +920,6 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   // The pen renames the entity in place (`renameEntity`), shown where
   // `renderCardHead` says so -- like the thread header's.
   const renameBtn = penButton(t('panel.rename'), () => renameEntity(doc_id, titleEl));
-  renameBtn.classList.add('doc-head__rename');
   headTitle.appendChild(kindIconEl);
   headTitle.appendChild(titleEl);
   headTitle.appendChild(dirtyDot);
