@@ -110,7 +110,8 @@ pub(crate) fn plan(holder: Option<&ContactRef>, known: &[Known], statement: &Exp
                         transaction.id,
                         transaction.linked_to,
                         transaction.recurring_payment,
-                    ) = (item.id, item.linked_to, item.recurring_payment);
+                        transaction.extra,
+                    ) = (item.id, item.linked_to, item.recurring_payment, item.extra);
                     *taken = true;
                 }
             }

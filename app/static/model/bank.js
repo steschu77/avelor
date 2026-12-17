@@ -286,10 +286,12 @@ export function amountsOf(recurring) {
 }
 
 // The role `recurring-payment` with `amount` from the day `from` (yyyy-mm-dd) on, in
-// place of one from that day.
+// place of one from that day, whose other keys it keeps.
 export function withAmount(recurring, from, amount) {
-  const kept = amountsOf(recurring).filter(entry => localDay(parseDate(entry.from)) !== from);
-  return { ...recurring, amounts: amountsOf({ amounts: [...kept, { from, amount }] }) };
+  const ofDay = entry => localDay(parseDate(entry.from)) === from;
+  const amounts = amountsOf(recurring);
+  const kept = amounts.filter(entry => !ofDay(entry));
+  return { ...recurring, amounts: amountsOf({ amounts: [...kept, { ...amounts.find(ofDay), from, amount }] }) };
 }
 
 // The recurring payment's amount on `day`: its last amount from that day or before,

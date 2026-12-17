@@ -1477,6 +1477,48 @@ fn what_a_recurring_event_keeps_compares_equal_to_googles_instance() {
 }
 
 #[test]
+fn an_occurrences_own_keys_stay_whatever_google_says() {
+    let original = "2026-10-12T10:00:00+02:00";
+    let moved = google_instance(
+        original,
+        "2026-10-13T10:00:00+02:00",
+        "2026-10-13T11:00:00+02:00",
+    );
+    let mut doc = event_entity(&google_event(), Id::generate(), connected(), "cal1");
+    take_exceptions(&mut doc, std::slice::from_ref(&moved));
+    let mut event = doc.roles().event.clone().unwrap();
+    event.exceptions[0].extra = [("room".into(), "the small one".into())].into();
+    doc.set_event(Some(event));
+
+    let kept = |doc: &Document| doc.roles().event.clone().unwrap().exceptions;
+    let cancelled = GoogleEvent {
+        status: Some("cancelled".into()),
+        ..moved
+    };
+    take_exceptions(&mut doc, &[cancelled]);
+    let [exception] = &kept(&doc)[..] else {
+        panic!("one occurrence")
+    };
+    assert_eq!(exception.status.as_deref(), Some("cancelled"));
+    assert_eq!(exception.extra["room"], "the small one");
+
+    // As the recurring event has it again: only the key stays, and the next
+    // sync has nothing to take.
+    let usual = google_instance(original, original, "2026-10-12T11:00:00+02:00");
+    take_exceptions(&mut doc, std::slice::from_ref(&usual));
+    let [exception] = &kept(&doc)[..] else {
+        panic!("the key keeps it")
+    };
+    assert_eq!((&exception.status, exception.start), (&None, None));
+    assert_eq!(exception.extra["room"], "the small one");
+    let local = local_event(&doc, Path::new("x.evt.md"), connected());
+    assert_eq!(
+        local.exceptions,
+        [super::mapping::exception(&usual, &local.payload)]
+    );
+}
+
+#[test]
 fn a_schedule_with_an_end_goes_to_google_and_back() {
     for rule in [
         "RRULE:FREQ=WEEKLY;BYDAY=TH,SA;UNTIL=20270301T225900Z",

@@ -248,6 +248,7 @@ fn the_newest_statement_replaces_the_pending_transactions() {
     let (bill, recurring_payment) = (Id::generate(), Id::generate());
     first.items[1].linked_to = Some(bill);
     first.items[1].recurring_payment = Some(recurring_payment);
+    first.items[1].extra = [("receipt".into(), "shoebox 3".into())].into();
     let pending_id = first.items[1].id;
     let first_id = first.id;
 
@@ -275,6 +276,10 @@ fn the_newest_statement_replaces_the_pending_transactions() {
         (twin.id, twin.linked_to, twin.recurring_payment),
         (pending_id, Some(bill), Some(recurring_payment)),
         "the pending one, posted"
+    );
+    assert_eq!(
+        twin.extra["receipt"], "shoebox 3",
+        "with the user's own key"
     );
     assert_eq!(next.replaced.len(), 1);
     let (id, kept) = &next.replaced[0];

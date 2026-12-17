@@ -202,6 +202,7 @@ pub(super) fn exception_of(instance: &GoogleEvent, recurring: &EventFields) -> O
         end: None,
         title: None,
         location: None,
+        extra: Default::default(),
     };
     if instance.status.as_deref() == Some(CANCELLED) {
         exception.status = Some(CANCELLED.to_string());
@@ -238,7 +239,8 @@ fn span_of(fields: &EventFields) -> Option<i64> {
 
 // ----------------------------------------------------------------------------
 /// Whether `exception` keeps nothing but its original start: the
-/// occurrence is as the recurring event has it.
+/// occurrence is as the recurring event has it, and has no keys of the
+/// user's own.
 pub(super) fn keeps_nothing(exception: &Exception) -> bool {
     let Exception {
         original: _,
@@ -247,8 +249,14 @@ pub(super) fn keeps_nothing(exception: &Exception) -> bool {
         end,
         title,
         location,
+        extra,
     } = exception;
-    status.is_none() && start.is_none() && end.is_none() && title.is_none() && location.is_none()
+    status.is_none()
+        && start.is_none()
+        && end.is_none()
+        && title.is_none()
+        && location.is_none()
+        && extra.is_empty()
 }
 
 // ----------------------------------------------------------------------------
@@ -278,15 +286,19 @@ pub(super) fn exception(instance: &GoogleEvent, recurring: &GoogleEvent) -> Goog
 
 // ----------------------------------------------------------------------------
 /// Take Google's `instances` of the recurring event `doc`, each relative to the
-/// recurring event as it is now: it replaces what the vault kept of its occurrence,
-/// or removes it if it differs from the recurring event in nothing kept.
+/// recurring event as it is now: it replaces what the vault kept of its occurrence
+/// but the keys the app doesn't know, or removes it if nothing is kept.
 pub(super) fn take_exceptions(doc: &mut Document, instances: &[GoogleEvent]) {
     let recurring = of_doc(doc);
     let mut event = doc.roles().event.clone().unwrap_or_default();
-    for exception in instances.iter().filter_map(|i| exception_of(i, &recurring)) {
-        event
-            .exceptions
-            .retain(|x| x.original != exception.original);
+    for mut exception in instances.iter().filter_map(|i| exception_of(i, &recurring)) {
+        event.exceptions.retain_mut(|x| {
+            let other = x.original != exception.original;
+            if !other {
+                exception.extra.append(&mut x.extra);
+            }
+            other
+        });
         if !keeps_nothing(&exception) {
             event.exceptions.push(exception);
         }
