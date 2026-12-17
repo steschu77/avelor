@@ -9,6 +9,7 @@ use av_utils::id::Id;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::ai::calls::Caller;
 use crate::analysis;
 use crate::app::App;
 use crate::attachments;
@@ -57,6 +58,16 @@ impl JobKind {
     }
 
     // ------------------------------------------------------------------------
+    /// Whether `pause_job` can pause it: those that have a model take their
+    /// items one after the other (`AiQueue`).
+    fn pausable(self) -> bool {
+        matches!(
+            self,
+            JobKind::ScanRead | JobKind::EmailAnalysis | JobKind::AttachmentRead
+        )
+    }
+
+    // ------------------------------------------------------------------------
     /// What the log calls it.
     fn name(self) -> &'static str {
         match self {
@@ -83,6 +94,16 @@ struct Job {
     stopping: bool,
     /// What its next call to a model waits for (`ai::calls`).
     waiting: Option<Text>,
+    paused: Option<Pause>,
+}
+
+// ----------------------------------------------------------------------------
+/// A job paused: it starts no item until it is resumed.
+struct Pause {
+    /// Why, if not the user paused it (`App::hold_job`).
+    why: Option<Text>,
+    /// The item under way when it was paused has ended.
+    resting: bool,
 }
 
 // ----------------------------------------------------------------------------
@@ -96,8 +117,17 @@ pub struct Jobs {
     pending_vault: Option<(PathBuf, bool)>,
 }
 
+impl Jobs {
+    // ------------------------------------------------------------------------
+    pub fn is_paused(&self, id: Id) -> bool {
+        self.running
+            .get(&id)
+            .is_some_and(|job| job.paused.is_some())
+    }
+}
+
 // ----------------------------------------------------------------------------
-/// `job`: a job started, made progress, is stopping, or ended.
+/// `job`: a job started, made progress, is paused or stopping, or ended.
 #[derive(Serialize)]
 struct JobEvent<'a> {
     id: Id,
@@ -110,7 +140,11 @@ struct JobEvent<'a> {
     summary: &'a [Text],
     #[serde(skip_serializing_if = "Option::is_none")]
     waiting: Option<&'a Text>,
+    /// Why it is paused, if not the user paused it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    why: Option<&'a Text>,
     stoppable: bool,
+    pausable: bool,
     /// The ended job told its result in the status bar (`Answer`).
     answered: bool,
 }
@@ -170,11 +204,14 @@ impl Wrote {
 // ----------------------------------------------------------------------------
 /// The `job` event's data for `job` as it is now.
 fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> serde_json::Value {
-    let state = match (ended, job.stopping) {
-        (true, _) => "done",
-        (false, true) => "stopping",
-        (false, false) => "running",
+    let state = match &job.paused {
+        _ if ended => "done",
+        _ if job.stopping => "stopping",
+        Some(pause) if pause.resting => "paused",
+        Some(_) => "pausing",
+        None => "running",
     };
+    let stoppable = !ended && !job.stopping && job.kind.stoppable();
     let event = JobEvent {
         id,
         label: &job.label,
@@ -183,7 +220,9 @@ fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> se
         total: job.total,
         summary,
         waiting: job.waiting.as_ref().filter(|_| state == "running"),
-        stoppable: !ended && !job.stopping && job.kind.stoppable(),
+        why: job.paused.as_ref().and_then(|pause| pause.why.as_ref()),
+        stoppable,
+        pausable: stoppable && job.kind.pausable(),
         answered,
     };
     serde_json::to_value(event).unwrap_or_default()
@@ -202,6 +241,7 @@ impl App {
             cancel: Cancel::new(),
             stopping: false,
             waiting: None,
+            paused: None,
         };
         self.post_event("job", event(id, &job, &[], false, false));
         self.jobs.running.insert(id, job);
@@ -232,6 +272,45 @@ impl App {
         job.waiting = waiting;
         let data = event(id, job, &[], false, false);
         self.post_event("job", data);
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether the job `id` is paused, which its feature asks before it
+    /// starts an item: then none is under way any more, and the page is told
+    /// so.
+    pub fn job_rests(&mut self, id: Id) -> bool {
+        let Some(job) = self.jobs.running.get_mut(&id) else {
+            return false;
+        };
+        let Some(pause) = &mut job.paused else {
+            return false;
+        };
+        if !pause.resting {
+            pause.resting = true;
+            let data = event(id, job, &[], false, false);
+            self.post_event("job", data);
+        }
+        true
+    }
+
+    // ------------------------------------------------------------------------
+    /// Pause the job `id`, none of whose items is under way, for `why`: what
+    /// keeps every item of it from being done, not one (its account's spend
+    /// limit, a server out of reach). Told in the status bar too.
+    pub fn hold_job(&mut self, id: Id, why: Text) {
+        let Some(job) = self.jobs.running.get_mut(&id) else {
+            return;
+        };
+        log::info!("Job {id}: paused: {why}");
+        let notice = Text::new("job.held").arg("job", job.label.clone());
+        let notice = notice.arg("why", why.clone());
+        job.paused = Some(Pause {
+            why: Some(why),
+            resting: true,
+        });
+        let data = event(id, job, &[], false, false);
+        self.post_event("job", data);
+        self.notice(notice);
     }
 
     // ------------------------------------------------------------------------
@@ -275,11 +354,12 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// End the job `id` with a summary of its `counts`, which says
-    /// whether it was stopped, or stopped at the spend limit (`limit`,
-    /// `job_summary`), and with `answer` if the user started it.
-    pub fn end_job_with(&mut self, id: Id, counts: Vec<Text>, limit: bool, answer: Option<Answer>) {
-        let summary = job_summary(counts, self.job_stopping(id), limit);
-        self.end_job_answering(id, summary, answer);
+    /// whether it was stopped, and with `answer` if the user started it.
+    pub fn end_job_with(&mut self, id: Id, mut counts: Vec<Text>, answer: Option<Answer>) {
+        if self.job_stopping(id) {
+            counts.insert(0, Text::new("job.stopped"));
+        }
+        self.end_job_answering(id, counts, answer);
     }
 
     // ------------------------------------------------------------------------
@@ -424,6 +504,57 @@ pub fn cancel_job(app: &mut App, req: Req, id: Id) {
 }
 
 // ----------------------------------------------------------------------------
+/// `pause_job {id}`: start no more items of the job `id` until it is resumed;
+/// the one under way is finished, and one whose call to the model waits its
+/// turn waits on.
+pub fn pause_job(app: &mut App, req: Req, id: Id) {
+    let waits = app.calls.waits(Caller::Job(id));
+    let Some(job) = app.jobs.running.get_mut(&id) else {
+        return req.err(Error::NotFound);
+    };
+    if !job.kind.pausable() {
+        let what = format!("pausing {}", job.label.key);
+        return req.err(Error::Unsupported { what });
+    }
+    if job.paused.is_none() && !job.stopping {
+        log::info!("Job {id}: paused");
+        job.waiting = None;
+        job.paused = Some(Pause {
+            why: None,
+            resting: waits,
+        });
+        let data = event(id, job, &[], false, false);
+        app.post_event("job", data);
+    }
+    req.ok(());
+}
+
+// ----------------------------------------------------------------------------
+/// `resume_job {id}`: go on with the paused job `id`.
+pub fn resume_job(app: &mut App, req: Req, id: Id) {
+    let Some(job) = app.jobs.running.get_mut(&id) else {
+        return req.err(Error::NotFound);
+    };
+    if job.paused.take().is_some() && !job.stopping {
+        log::info!("Job {id}: resumed");
+        let kind = job.kind;
+        let data = event(id, job, &[], false, false);
+        app.post_event("job", data);
+        match kind {
+            JobKind::ScanRead => scans::go_on(app),
+            JobKind::EmailAnalysis => analysis::go_on(app, id),
+            JobKind::AttachmentRead => attachments::go_on(app, id),
+            JobKind::Indexing
+            | JobKind::EmailFetch
+            | JobKind::CalendarSync
+            | JobKind::StatementImport => {}
+        }
+        app.next_call();
+    }
+    req.ok(());
+}
+
+// ----------------------------------------------------------------------------
 /// Stop the job `id`: its requests are cancelled, and the job ends -- at once
 /// (email fetch, scan read, email analysis, attachment read), or once it has
 /// kept what it did (calendar sync, whose continuation runs with what the
@@ -454,18 +585,6 @@ pub(crate) fn count_summary(counts: Vec<(usize, Text)>, none: Text) -> Vec<Text>
         .map(|(n, text)| text.arg("n", n))
         .collect();
     if parts.is_empty() { vec![none] } else { parts }
-}
-
-// ----------------------------------------------------------------------------
-/// A job's summary from its `counts`: "spend limit reached" after them if
-/// the account's spend limit stopped it (`limit`), else "stopped" before
-/// them if it was `stopped`.
-pub(crate) fn job_summary(counts: Vec<Text>, stopped: bool, limit: bool) -> Vec<Text> {
-    match (limit, stopped) {
-        (true, _) => [counts, vec![Text::new("job.spend_limit")]].concat(),
-        (false, true) => [vec![Text::new("job.stopped")], counts].concat(),
-        (false, false) => counts,
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -633,6 +752,26 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
+    fn only_a_job_that_asks_a_model_can_be_paused() {
+        let mut h = Harness::new("pause-job");
+        let pause = |h: &mut Harness, id| {
+            let request = json!({ "id": 1, "cmd": "pause_job", "args": { "id": id } });
+            reply(&h.send(&request.to_string()), 1)
+        };
+        assert_eq!(pause(&mut h, Id::generate())["err"]["code"], "not_found");
+        for kind in [JobKind::EmailFetch, JobKind::CalendarSync] {
+            let id = h.app.start_job(kind, Text::new("email.fetching"), 1);
+            assert_eq!(pause(&mut h, id)["err"]["code"], "unsupported");
+            assert!(!h.app.jobs.is_paused(id));
+        }
+        let read = JobKind::AttachmentRead;
+        let id = h.app.start_job(read, Text::new("email.fetching"), 1);
+        assert_eq!(pause(&mut h, id)["ok"], json!(null));
+        assert!(h.app.job_rests(id) && !h.app.job_stopping(id));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
     fn a_stopped_jobs_work_is_cancelled_and_still_applied() {
         let mut h = Harness::new("run-job");
         let id = h
@@ -766,19 +905,6 @@ mod tests {
             [
                 json!({ "ev": "notice", "data": { "level": "error", "text": { "key": "email.fetch_failed", "args": { "id": "17" } } } })
             ]
-        );
-    }
-
-    // ------------------------------------------------------------------------
-    #[test]
-    fn a_summary_note_says_a_stop_and_the_spend_limit() {
-        let read = || vec![Text::new("count.read").arg("n", 2)];
-        let words = |summary: Vec<Text>| shown(&serde_json::to_value(summary).unwrap());
-        assert_eq!(words(job_summary(read(), false, false)), "2 read");
-        assert_eq!(words(job_summary(read(), true, false)), "stopped · 2 read");
-        assert_eq!(
-            words(job_summary(read(), true, true)),
-            "2 read · spend limit reached"
         );
     }
 

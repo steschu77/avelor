@@ -1,7 +1,7 @@
 //! An AI job's queue (`architecture.md#jobs`): the items it has a model
 //! take one after the other on one account (the email analysis, the reading
-//! of attachments and of scans), what a stop left, whether the spend limit
-//! stopped it, and its failures, the first one in words.
+//! of attachments and of scans), what a stop left, and its failures, the
+//! first one in words.
 
 use std::collections::VecDeque;
 
@@ -20,10 +20,8 @@ pub struct AiQueue<T> {
     /// The item the model has; stopping the job cancels it.
     current: Option<T>,
     total: usize,
-    /// Not done: stopped, or the spend limit reached.
+    /// Not done when it was stopped.
     left: usize,
-    /// Stopped at the account's spend limit.
-    limit: bool,
     failed: usize,
     /// The first failure, in words, for the notice.
     first_error: Option<Text>,
@@ -38,7 +36,6 @@ impl<T> AiQueue<T> {
             waiting: items,
             current: None,
             left: 0,
-            limit: false,
             failed: 0,
             first_error: None,
         }
@@ -93,16 +90,13 @@ impl<T> AiQueue<T> {
 
     // ------------------------------------------------------------------------
     /// Whether the account may take another item now: the items so far are
-    /// counted (`ai::account_used`). At its spend limit the queue is stopped
-    /// by it, and the refusal's words come back.
-    pub fn check_limit(&mut self, ai: &AiAccounts) -> Result<(), Text> {
+    /// counted (`ai::account_used`). At its spend limit the refusal's words.
+    pub fn check_limit(&self, ai: &AiAccounts) -> Result<(), Text> {
         let Some(account) = self.account else {
             return Ok(());
         };
-        ai.check_limit(account, DateTime::now()).map_err(|refusal| {
-            self.limit = true;
-            refusal.text
-        })
+        ai.check_limit(account, DateTime::now())
+            .map_err(|refusal| refusal.text)
     }
 
     // ------------------------------------------------------------------------
@@ -165,11 +159,6 @@ impl<T> AiQueue<T> {
     // ------------------------------------------------------------------------
     pub fn left(&self) -> usize {
         self.left
-    }
-
-    // ------------------------------------------------------------------------
-    pub fn limit(&self) -> bool {
-        self.limit
     }
 
     // ------------------------------------------------------------------------
@@ -239,8 +228,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn without_an_account_there_is_no_limit() {
-        let mut q = queue(&["a"]);
+        let q = queue(&["a"]);
         assert_eq!(q.check_limit(&AiAccounts::default()), Ok(()));
-        assert!(!q.limit());
     }
 }

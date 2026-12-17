@@ -1229,38 +1229,123 @@ fn unreadable_answers_leave_the_mails_and_are_told_once() {
 }
 
 // ------------------------------------------------------------------------
+/// Both emails analysed as Lite with `m` at `address`, until the job is
+/// paused: its id, and what was sent.
+fn until_paused(h: &mut Harness) -> (Id, Vec<Value>) {
+    let paused = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"paused""#));
+    let sent = parse_sent(&h.wait_for(paused));
+    let job = of(&sent, "job").last().unwrap()["id"].clone();
+    (serde_json::from_value(job).unwrap(), sent)
+}
+
+// ------------------------------------------------------------------------
+fn two_emails() -> Batch {
+    let ids = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(EMAIL_2).unwrap()];
+    Batch::email("jan@example.com", ids, Vec::new())
+}
+
+// ------------------------------------------------------------------------
+/// `job` resumed and run to its end: its summary.
+fn resumed(h: &mut Harness, job: Id) -> String {
+    let ended = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
+    let sent = parse_sent(&h.call_until("resume_job", json!({ "id": job }), ended));
+    shown(&of(&sent, "job").last().unwrap()["summary"])
+}
+
+// ------------------------------------------------------------------------
 #[test]
-fn the_spend_limit_stops_it_between_emails() {
+fn the_spend_limit_pauses_it_between_emails() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
     let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
     let mut h = with_emails("analysis-limit", &address, "");
-    let ids = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(EMAIL_2).unwrap()];
-    analyse(
-        &mut h.app,
-        Batch::email("jan@example.com", ids, Vec::new()),
-        &at(AnalysisLevel::Lite),
-    );
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
     // The first email is on its way; then the limit is reached.
     let account = Id::parse(OLLAMA_ID).unwrap();
-    h.app
-        .ai
-        .update(account, |s| s.spend_limit = Some(0.0))
-        .unwrap();
-    let sent = until_done(&mut h);
-
-    let note = shown(&of(&sent, "job").last().unwrap()["summary"]);
-    assert_eq!(note, "1 analysed · 1 left · spend limit reached");
-    let notices = of(&sent, "notice");
-    let message = shown(&notices[0]["text"]);
-    assert!(
-        message.starts_with("Email analysis · jan@example.com: Ollama has reached its spend limit"),
-        "{message}"
+    let limit = |h: &mut Harness, usd| {
+        let set = h.app.ai.update(account, |s| s.spend_limit = usd);
+        set.unwrap();
+    };
+    limit(&mut h, Some(0.0));
+    let (job, sent) = until_paused(&mut h);
+    let paused = *of(&sent, "job").last().unwrap();
+    assert_eq!((&paused["done"], &paused["total"]), (&json!(1), &json!(2)));
+    let why = shown(&paused["why"]);
+    assert!(why.starts_with("Ollama has reached its spend"), "{why}");
+    assert_eq!(
+        shown(&of(&sent, "notice")[0]["text"]),
+        format!("Analysing email \u{b7} jan@example.com is paused: {why}")
     );
     let text = fs::read_to_string(h.vault().join("Email/b.md")).unwrap();
     assert!(
         text.contains("title: 'Abschlag'"),
-        "the second email stays: {text}"
+        "the second email waits: {text}"
     );
+
+    let sent = h.call("resume_job", json!({ "id": job }));
+    let still = of(&sent, "job");
+    assert_eq!(still.last().unwrap()["state"], "paused", "{sent:?}");
+    limit(&mut h, None);
+    assert_eq!(resumed(&mut h, job), "2 analysed");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_model_out_of_reach_pauses_it_and_its_new_address_counts() {
+    let mut h = with_emails("analysis-unreachable", "http://127.0.0.1:9", "");
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
+    let (job, sent) = until_paused(&mut h);
+    let paused = *of(&sent, "job").last().unwrap();
+    assert_eq!(paused["done"], 0, "no email failed");
+    assert_eq!(paused["pausable"], true);
+    let why = shown(&paused["why"]);
+    assert!(why.contains("127.0.0.1:9"), "{why}");
+
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
+    let account = Id::parse(OLLAMA_ID).unwrap();
+    let set = h.app.ai.update(account, |s| s.address = Some(address));
+    set.unwrap();
+    assert_eq!(resumed(&mut h, job), "2 analysed");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_pause_lets_the_email_under_way_finish() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
+    let mut h = with_emails("analysis-pause", &address, "");
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
+    let job = *h.app.analysis.runs.keys().next().unwrap();
+    let sent = h.call("pause_job", json!({ "id": job }));
+    let states = |sent: &[Value]| -> Vec<Value> {
+        let jobs = of(sent, "job");
+        jobs.iter().map(|job| job["state"].clone()).collect()
+    };
+    assert_eq!(states(&sent)[..2], ["running", "pausing"]);
+    let done = |sent: &[Value]| of(sent, "job").last().unwrap()["done"].clone();
+    let sent = match states(&sent).last() {
+        Some(state) if state == "paused" => sent,
+        _ => until_paused(&mut h).1,
+    };
+    assert_eq!(done(&sent), 1);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    h.run_queue();
+    assert!(h.take().is_empty(), "the second isn't asked about");
+    assert_eq!(resumed(&mut h, job), "2 analysed");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_paused_one_can_be_stopped() {
+    let mut h = with_emails("analysis-pause-stop", "http://127.0.0.1:9", "");
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
+    let (job, _) = until_paused(&mut h);
+    let sent = h.call("cancel_job", json!({ "id": job }));
+    let last = *of(&sent, "job").last().unwrap();
+    assert_eq!(last["state"], "done");
+    assert_eq!(shown(&last["summary"]), "stopped \u{b7} 2 left");
+    let sent = h.call("resume_job", json!({ "id": job }));
+    assert_eq!(sent[0]["err"]["code"], "not_found");
 }
 
 // ------------------------------------------------------------------------

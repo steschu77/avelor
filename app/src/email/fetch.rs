@@ -451,7 +451,7 @@ pub(super) fn finish(app: &mut App) {
         done: Text::new("email.fetched").arg("email", email.as_str()),
         wrote: wrote(counts, fetch.account),
     });
-    app.end_job_with(fetch.job_id, counts.summary(), false, answer);
+    app.end_job_with(fetch.job_id, counts.summary(), answer);
 
     let title_of = |id: Id| {
         app.vault

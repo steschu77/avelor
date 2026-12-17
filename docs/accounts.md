@@ -346,9 +346,10 @@ a request; `aiModelOf(choice)` mirrors the check for its hints. Refused:
 - the model no longer offered (unticked): "gpt-5 is no longer offered;
   tick it under Accounts or pick another model.";
 - the spend limit reached: the assistant shows "has reached its spend
-  limit" and takes no input; Import scans stops before its next file, the
-  attachments' reading before its next file and the email analysis before
-  its next email (each with a notice; `check_limit` before each); a call already running finishes (`Error::SpendLimit`).
+  limit" and takes no input; Import scans and the attachments' reading
+  pause before their next file, the email analysis before its next email
+  (each with a notice; `check_limit` before each), and go on with Resume
+  once the limit allows (`architecture.md#jobs`); a call already running finishes (`Error::SpendLimit`).
 
 No other model is ever tried in place of the pick: it could send a
 document to another provider. The picker (`aiModelPicker`, `aiShowModels`
@@ -380,7 +381,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 | I2 | Models, refresh, test | pane renders, Refresh, Test | `list_ai_models {account}` → `account` (Ollama: running?), `ok {models}` | — |
 | I3 | Offer a model | tick | `set_ai_settings {account, offered}` → `account`, `ok` | pickers offer it |
 | I8 | Pick a model | a feature's picker → `aiShowModels` → a model | the feature's own command: `set_vault_settings {chat_model}` → `vault_settings`, `ok`; `set_watch {watch, models}` → `watch`, `ok`; `email_fetch {…, analysis}`, `set_email_sync {account, analysis}` → `account` | the feature uses it; "Used by" names the feature |
-| I4 | Spend limit | its pen, then Enter or leaving it | `set_ai_settings {account, spend_limit}` → `account`, `ok` | enforced: at the limit a chat is refused and a scan read stops before its next file |
+| I4 | Spend limit | its pen, then Enter or leaving it | `set_ai_settings {account, spend_limit}` → `account`, `ok` | enforced: at the limit a chat is refused and a job that asks the model pauses before its next item |
 | I9 | Context length | an Ollama account's box → a length, or Ollama's own setting | `set_ai_settings {account, context_length}` → `account`, `ok` | every request from then on; Ollama loads the model anew once |
 | I5 | Replace key | edit key | `connect_ai {account, key}` | — |
 | I6 | Disconnect / remove | two clicks within 3 s | `disconnect_account` / `remove_account`, shared with Google (H6) | — |

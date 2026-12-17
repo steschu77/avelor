@@ -529,7 +529,7 @@ fn finish(app: &mut App, sync: CalendarSync, counts: &Counts) {
     let wrote =
         counts.created + counts.updated + counts.deleted + counts.restored + counts.conflicts;
     let source = Wrote::calendar(sync.account, &sync.source).if_any(wrote > 0);
-    app.end_job_with(sync.job_id, counts.summary(), false, answer(&sync, source));
+    app.end_job_with(sync.job_id, counts.summary(), answer(&sync, source));
 }
 
 // ----------------------------------------------------------------------------

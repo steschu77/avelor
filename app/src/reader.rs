@@ -18,7 +18,7 @@ use av_utils::text::normalize;
 use av_vault::{email, html, md_writer};
 
 use crate::ai;
-use crate::ai::accounts::Resolved;
+use crate::ai::accounts::{AiAccounts, Refusal, Resolved};
 use crate::ai::calls::Caller;
 use crate::app::App;
 use crate::texts::{self, Text};
@@ -100,6 +100,15 @@ impl Engine {
             Engine::None { .. } => false,
         }
     }
+
+    // ------------------------------------------------------------------------
+    /// It with its account as it is now (`AiAccounts::again`).
+    pub fn again(&self, accounts: &AiAccounts, what: Text) -> Result<Engine, Refusal> {
+        match self {
+            Engine::Ai(ai) => accounts.again(ai, what).map(Engine::Ai),
+            Engine::None { .. } => Ok(self.clone()),
+        }
+    }
 }
 
 impl App {
@@ -145,6 +154,13 @@ pub enum ReadError {
 }
 
 impl ReadError {
+    // ------------------------------------------------------------------------
+    /// Whether it would meet every file, not this one alone
+    /// (`ai::meets_all`).
+    pub fn meets_all(&self) -> bool {
+        matches!(self, ReadError::Model(e) if ai::meets_all(e))
+    }
+
     // ------------------------------------------------------------------------
     /// The failure in words, a model's failure named after `engine`'s
     /// account.

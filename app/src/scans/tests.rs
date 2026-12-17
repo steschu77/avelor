@@ -545,7 +545,7 @@ fn the_listing_tells_what_is_read_and_what_is_in_the_vault() {
 
 // ------------------------------------------------------------------------
 #[test]
-fn a_read_stops_before_its_next_page_at_the_spend_limit() {
+fn a_read_pauses_before_its_next_page_at_the_spend_limit() {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let address = FakeOllama::new(&["m"])
         .replying(&["# A"])
@@ -559,35 +559,39 @@ fn a_read_stops_before_its_next_page_at_the_spend_limit() {
     // The first page is on its way; then the limit is reached.
     let id = Id::parse(OLLAMA_ID).unwrap();
     h.app.ai.update(id, |s| s.spend_limit = Some(0.0)).unwrap();
-    let ended = |t: &String| t.contains(r#""state":"done""#);
-    let sent = parse(&h.wait_for(|sent| sent.iter().any(ended)));
+    let paused = |t: &String| t.contains(r#""state":"paused""#);
+    let sent = parse(&h.wait_for(|sent| sent.iter().any(paused)));
 
     let last_of = |file: &str| {
         let mut pages = sent.iter().filter(|m| m["ev"] == "scan_page");
         pages.rfind(|m| m["data"]["file"] == file).unwrap()["data"]["status"].clone()
     };
     assert_eq!(last_of("a.jpg"), "read");
-    assert_eq!(last_of("b.jpg"), "stopped");
+    assert_eq!(last_of("b.jpg"), "queued");
     let requests = requests.lock().unwrap().clone();
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0]["options"]["num_ctx"], ai::CONTEXT_TOKENS);
     let notice = sent.iter().find(|m| m["ev"] == "notice").unwrap();
     let message = shown(&notice["data"]["text"]);
     assert!(
-        message.starts_with("Ollama has reached its spend limit"),
+        message.contains(" is paused: Ollama has reached its spend limit"),
         "{message}"
     );
+
+    // Resumed below the limit, it reads the other page.
+    let job = h.app.scans.read.as_ref().unwrap().job;
+    h.app.ai.update(id, |s| s.spend_limit = None).unwrap();
+    let ended = |sent: &[String]| sent.iter().any(|t| t.contains(r#""state":"done""#));
+    let sent = parse(&h.call_until("resume_job", json!({ "id": job }), ended));
     let job = sent.iter().rfind(|m| m["ev"] == "job").unwrap();
-    assert_eq!(
-        shown(&job["data"]["summary"]),
-        "1 read \u{b7} 1 stopped \u{b7} spend limit reached"
-    );
+    assert_eq!(shown(&job["data"]["summary"]), "2 read");
     assert!(h.app.scans.read.is_none());
+    h.app.ai.update(id, |s| s.spend_limit = Some(0.0)).unwrap();
 
     // The next read is refused before it starts.
     let sent = h.call(
         "scan_read",
-        json!({ "watch": WATCH_ID, "files": ["b.jpg"] }),
+        json!({ "watch": WATCH_ID, "files": ["b.jpg"], "again": true }),
     );
     assert_eq!(sent[0]["err"]["code"], "spend_limit");
 }
@@ -688,18 +692,12 @@ fn statuses_and_summaries_read_well() {
         }),
         r#"{"status":"read","words":0,"title":"","encrypted":true}"#
     );
-    let mut counts = ReadCounts {
+    let counts = ReadCounts {
         read: 2,
         failed: 0,
         stopped: 1,
-        limit: false,
     };
     assert_eq!(words(&counts.summary()), "2 read · 1 stopped");
-    counts.limit = true;
-    assert_eq!(
-        words(&counts.summary()),
-        "2 read · 1 stopped · spend limit reached"
-    );
     assert_eq!(words(&ReadCounts::default().summary()), "nothing to read");
 }
 

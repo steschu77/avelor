@@ -101,6 +101,18 @@ pub fn chat_error(provider: Provider, address: &str, err: &Error) -> Text {
 }
 
 // ----------------------------------------------------------------------------
+/// Whether `err` would meet every request to the model, not this one alone:
+/// the server out of reach, the key refused, nothing left to pay with, the
+/// model gone, too many requests.
+pub fn meets_all(err: &Error) -> bool {
+    match err {
+        Error::Network { .. } => true,
+        Error::Http { status, .. } => matches!(status, 401 | 402 | 403 | 404 | 429),
+        _ => false,
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// A rejected key, an HTTP error, or an unreachable server, in words;
 /// `None` for anything else.
 fn error_text(provider: Provider, address: &str, err: &Error) -> Option<Text> {

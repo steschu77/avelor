@@ -407,7 +407,8 @@ whichever watch imported it.
   (`assistant.md#design` shows the shared streaming shape). The watch's
   pick is checked once (`AiAccounts::choose`; a PDF watch without a usable
   one reads with `Engine::None`, its text layers only), the spend limit
-  checked before each file (`check_limit`). The read text is kept in
+  checked before each file (`check_limit`), the read paused at it
+  (`architecture.md#jobs`). The read text is kept in
   memory while the app runs. Ollama runs the model with the
   context length of every request (`assistant.md#context`): a scanned page
   alone came to 4,118 tokens, which its default of 4,096 refuses.

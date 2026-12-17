@@ -92,6 +92,10 @@ enum Command {
     ShowFile(Target),
     /// Stop the job `id` (`jobs::cancel_job`).
     CancelJob(Target),
+    /// Pause the job `id` (`jobs::pause_job`).
+    PauseJob(Target),
+    /// Go on with it (`jobs::resume_job`).
+    ResumeJob(Target),
     /// An error the page didn't expect, to the log.
     PageError(PageError),
     /// The page's answer to the event `close` (`close::close_ready`).
@@ -448,6 +452,8 @@ impl Command {
             "open_file" => Command::OpenFile(from_value(args)?),
             "show_file" => Command::ShowFile(from_value(args)?),
             "cancel_job" => Command::CancelJob(from_value(args)?),
+            "pause_job" => Command::PauseJob(from_value(args)?),
+            "resume_job" => Command::ResumeJob(from_value(args)?),
             "page_error" => Command::PageError(from_value(args)?),
             "close_ready" => Command::CloseReady(from_value(args)?),
             "load_doc_content" => Command::LoadDocContent(from_value(args)?),
@@ -570,6 +576,8 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::OpenFile(a) => api::open_file(app, req, a.id),
         Command::ShowFile(a) => api::show_file(app, req, a.id),
         Command::CancelJob(a) => jobs::cancel_job(app, req, a.id),
+        Command::PauseJob(a) => jobs::pause_job(app, req, a.id),
+        Command::ResumeJob(a) => jobs::resume_job(app, req, a.id),
         Command::PageError(a) => api::page_error(req, &a.message, &a.at),
         Command::CloseReady(a) => close::close_ready(app, req, a),
         Command::LoadDocContent(a) => documents::load_doc_content(app, req, a.id),
