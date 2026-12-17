@@ -261,14 +261,15 @@ that function's point of view.
   list, comes out after the paragraph.
 - **Enter in a list with blank lines**, whose items hold paragraphs, makes
   a new item from the caret on (`splitListItem`), as in one without; the
-  browser would add a paragraph to the item.
+  browser would add a paragraph to the item. With Shift it breaks the line.
 - **Tab** (`indentListItem`) nests the current item as a child list under
   the previous sibling item. **Shift+Tab** (`outdentListItem`) moves it out
   one level, taking any items that followed it along as its own nested
   list; at the top level it becomes a plain paragraph instead.
 - **Toolbar bullet/numbered buttons** (`toggleList`) convert the current
   block to a list, or — if already in a list of the other kind — switch
-  the whole list between `ul` and `ol` in place.
+  the whole list between `ul` and `ol` in place. In a list of their own
+  kind they move the item out one level.
 
 | State | Input | Result |
 |---|---|---|
@@ -453,6 +454,8 @@ supplies its own markup and the editor doesn't hardcode a layout.
   heading level) is manual DOM surgery, reusing the exact same primitives
   the typed shortcuts use — there is no second implementation of "make
   this a bullet list" for the toolbar button versus the typed `"- "`.
+- **An empty document** gets a paragraph first (`ensureBlock`), since a
+  command needs a block to act on.
 - **The toolbar reacts to `mousedown`, not `click`**, with the default
   prevented: a `click` handler runs after the browser has already moved
   focus (and the selection) to the button. `updateToolbarState()` reflects

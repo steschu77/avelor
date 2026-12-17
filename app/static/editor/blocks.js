@@ -466,14 +466,15 @@ export function createBlocks(editor, {
     placeCaretAtStart(p);
   }
 
-  function tryExitBlockOnEnter() {
+  // `newLine`: with Shift, Enter only breaks the line.
+  function tryExitBlockOnEnter(newLine) {
     const range = getSelectionRange();
     if (!range || !range.collapsed) return false;
     const block = getBlockNode(range.startContainer);
     if (!block) return false;
     const li = getEnclosingListItem(block);
     if (li && isEmptyListItem(li)) return outdentListItem(li);
-    if (block.tagName === 'P' && block.parentNode === li) {
+    if (!newLine && block.tagName === 'P' && block.parentNode === li) {
       splitListItem(block, range);
       return true;
     }
@@ -511,8 +512,8 @@ export function createBlocks(editor, {
   }
 
   return {
-    CONVERTIBLE_TAGS, MERGEABLE_TAGS, convertListItemToParagraph, emptyParagraph, ensureBlockStructure,
-    ensureTrailingParagraph, getAncestorTag, getBlockNode, getCurrentBlockTag, getEnclosingListItem,
+    CONVERTIBLE_TAGS, MERGEABLE_TAGS, emptyParagraph, ensureBlockStructure, ensureTrailingParagraph,
+    getAncestorTag, getBlockNode, getCurrentBlockTag, getEnclosingListItem,
     getRootBlock, getSelectionBlock, hasAncestorTag, indentListItem, indentQuotedBlock, insertRule,
     isEmptyBlock, mergeBlockIntoPrevious, normalizeInlineTags, outdentListItem, removeTrailingParagraph,
     replaceBlockTag, replaceBlockWithRule, strikeForCommand, tryExitBlockOnEnter, unwrapElement, unwrapFromQuote,
