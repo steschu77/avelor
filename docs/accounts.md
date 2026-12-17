@@ -1,10 +1,10 @@
 # Avelor — Accounts
 
-> The accounts the app works with: Google accounts (Gmail, Calendar,
-> Contacts, Tasks) and AI providers (chat, OCR) — their files, secrets and
-> states, the Accounts page, and how a feature picks its AI model. What a
-> Google account syncs is in `email.md` and `calendar.md`; the assistant,
-> `assistant.md`.
+> The accounts the app works with: Google accounts (Gmail, Calendar; the
+> access to Contacts and Tasks has no use, `#access-levels`) and AI
+> providers (chat, OCR) — their files, secrets and states, the Accounts
+> page, and how a feature picks its AI model. What a Google account syncs
+> is in `email.md` and `calendar.md`; the assistant, `assistant.md`.
 
 ## Accounts in a vault <a id="vault-accounts"></a>
 
@@ -219,6 +219,9 @@ Access is chosen per service — `email` (Gmail), `calendar`, `contacts`,
 file (a service not listed is off), and `av_google::auth::ScopeAccess {
 None, ReadOnly, Full }` in the code. Full means read and write; for `email`
 it includes sending. Name and email address (identity) are always requested.
+Nothing reads or writes contacts or tasks: their level only says what
+Google grants. `tasks` has no row on the account's pane and is off for a
+new account.
 There is no Write or Send level; vocabulary elsewhere
 maps onto these three.
 
@@ -233,7 +236,8 @@ who gave it:
 
 1. In the Google Cloud console, a new project.
 2. Under APIs & Services → Library, the Gmail API, the Google Calendar
-   API, the Google Tasks API and the People API, each enabled.
+   API, the Google Tasks API and the People API, each enabled; the last
+   two are for tasks and contacts, which nothing uses (`#access-levels`).
 3. Under Google Auth Platform:
    - Branding: the app's name (Avelor), and the user's email as its
      support and developer contact.
