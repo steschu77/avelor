@@ -4,9 +4,12 @@
 //! * based on the excellent LodePNG implementation by Lode Vandevenne:
 //!   https://lodev.org/lodepng/
 
+use crate::error;
+
 // ----------------------------------------------------------------------------
+/// What is wrong with the data, only for the message of `InvalidData`.
 #[derive(Debug, PartialEq)]
-pub enum Error {
+enum Error {
     Underflow,
     /// The output would pass its limit.
     Overflow,
@@ -423,7 +426,7 @@ fn inflate_no_compression(
 // ----------------------------------------------------------------------------
 /// Inflate the raw DEFLATE data `src` onto `dst`, at most `limit` bytes. On
 /// an error `dst` keeps what was inflated before it.
-pub fn inflate(dst: &mut Vec<u8>, src: &[u8], limit: usize) -> Result<(), Error> {
+fn inflate(dst: &mut Vec<u8>, src: &[u8], limit: usize) -> Result<(), Error> {
     let mut sptr = 0;
     loop {
         let b_final = read_bits(src, &mut sptr, 1)?;
@@ -456,8 +459,17 @@ pub fn inflate(dst: &mut Vec<u8>, src: &[u8], limit: usize) -> Result<(), Error>
 // ----------------------------------------------------------------------------
 /// Inflate zlib data (RFC 1950), as PDF's `FlateDecode` stores it: its
 /// header skipped, its checksum ignored. Data without a valid header is
-/// taken as raw DEFLATE, which some writers produce.
-pub fn zlib(dst: &mut Vec<u8>, src: &[u8], limit: usize) -> Result<(), Error> {
+/// taken as raw DEFLATE, which some writers produce. On an error
+/// (`InvalidData`) `dst` keeps what was inflated before it.
+pub fn zlib(dst: &mut Vec<u8>, src: &[u8], limit: usize) -> error::Result<()> {
+    inflate_zlib(dst, src, limit).map_err(|e| {
+        let msg = format!("deflate: {e:?}");
+        error::Error::InvalidData { msg }
+    })
+}
+
+// ----------------------------------------------------------------------------
+fn inflate_zlib(dst: &mut Vec<u8>, src: &[u8], limit: usize) -> Result<(), Error> {
     let header = match src {
         [cmf, flg, ..] => (*cmf as u16) << 8 | *flg as u16,
         _ => return Err(Error::Underflow),

@@ -3,7 +3,7 @@
 //! decisions, each documented where it matters:
 //! - The file: cross-reference tables and streams, `/Prev` updates, object
 //!   streams; when the offsets don't match the file, its objects are found
-//!   by scanning it. An encrypted file is refused (`Error::Encrypted`):
+//!   by scanning it. An encrypted file is refused (`Encrypted`):
 //!   decrypting is left out.
 //! - Streams: Flate (with PNG predictors), ASCIIHex and ASCII85 are undone;
 //!   other filters are named, a `DCTDecode` image handed out as its JPEG.
@@ -33,31 +33,6 @@ pub use document::Document;
 pub use layout::{Line, to_text};
 pub use object::{Dict, Object, Ref, Stream};
 pub use write::{Writer, image_pages, zlib_stored};
-
-// ----------------------------------------------------------------------------
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Error {
-    /// No `%PDF-` in the file.
-    NotPdf,
-    Encrypted,
-    /// What the file lacks to be read.
-    Broken(&'static str),
-    /// A page to write that isn't a JPEG, or a PNG a PDF takes as it is.
-    NotImage,
-}
-
-impl std::fmt::Display for Error {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        match self {
-            Error::NotPdf => f.write_str("not a PDF"),
-            Error::Encrypted => f.write_str("encrypted"),
-            Error::Broken(what) => write!(f, "broken: {what}"),
-            Error::NotImage => f.write_str("not a JPEG or PNG"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
