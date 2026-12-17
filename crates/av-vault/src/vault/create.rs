@@ -6,7 +6,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use super::{Changes, Entry, FileStep, Index, SaveOutcome, original_file};
+use super::{Changes, Entry, FileStep, Index, Op, SaveOutcome, original_file};
 use crate::document::{Document, FileFormat};
 use crate::envelope::DocumentType;
 use crate::envelope::Original;
@@ -34,6 +34,7 @@ pub struct NewEntity {
     #[serde(skip)]
     pub id: Option<Id>,
     pub roles: Roles,
+    /// Empty: none, an untitled entity.
     pub title: String,
     /// Not given: now; an event's is its `start`.
     pub date: Option<DateTime>,
@@ -137,8 +138,7 @@ impl Index {
     /// {}`), a list or record as YAML without a body, the others as
     /// markdown, in the conventional folder of its type
     /// ([`layout`]). Its `date` is an event's start, else the one given,
-    /// else now. Nothing is written if the title is empty, an event has no
-    /// start or names a calendar that isn't one of the vault's, one of
+    /// else now. Nothing is written if an event has no start or names a calendar that isn't one of the vault's, one of
     /// `projects` isn't a project, `linked_to` isn't in the vault, a message
     /// block names threads (a thread's own command adds them), or its
     /// `fields` reach more than its own fields, or its `id` is in the vault.
@@ -155,10 +155,6 @@ impl Index {
         };
         if new.id.is_some_and(|id| self.get(&id).is_some()) {
             return Err(invalid("id"));
-        }
-        let title = new.title.trim().to_string();
-        if title.is_empty() {
-            return Err(invalid("title"));
         }
         if new
             .roles
@@ -188,10 +184,11 @@ impl Index {
         let mut doc = Document::create(
             new.roles,
             Source::Created(Bare::default()),
-            title,
+            String::new(),
             new.projects,
             format,
         );
+        doc.set_title(new.title);
         if let Some(id) = new.id {
             doc.set_id(id);
         }
@@ -232,6 +229,66 @@ impl Index {
         changes.wrote(step);
         changes.created = Some(id);
         Ok(id)
+    }
+
+    /// Take the making of a new entity back, `made` its file's part in that
+    /// step: its file is removed, not trashed, as if it had never been made
+    /// (saving.md#new-entries). Whether it was: only one that holds what it
+    /// was made with, in memory and on disk, that says nothing
+    /// ([`says_nothing`]) and that nothing links to.
+    pub fn take_back(&mut self, made: &FileStep, changes: &mut Changes) -> Result<bool> {
+        let id = made.id;
+        let Some(entry) = self.entry(&id) else {
+            return Ok(false);
+        };
+        let (held, gone) = made.transition(Op::Undo);
+        if !self.holds(made, held, gone)? || !says_nothing(&entry.doc) || self.is_linked(&id) {
+            return Ok(false);
+        }
+        fs::remove_file(&entry.path)?;
+        if let Some(entry) = self.remove(&id) {
+            changes.trashed_files.push(entry.local);
+            changes.trashed.push(id);
+        }
+        Ok(true)
+    }
+
+    /// Give the file of the new entity `id` the name it would get if it were
+    /// made now ([`filename::generated_name`]), in its folder; its new
+    /// vault-relative path, `None` if it keeps its name. A file changed
+    /// outside the app keeps it.
+    pub fn name_anew(&mut self, id: &Id, changes: &mut Changes) -> Result<Option<PathBuf>> {
+        let Some(&i) = self.by_id.get(id) else {
+            return Ok(None);
+        };
+        let entry = &self.documents[i];
+        let name = filename::generated_name(&entry.doc);
+        if !entry.is_writable() || entry.local.ends_with(&name) || entry.changed_on_disk()? {
+            return Ok(None);
+        }
+        let (path, local) = (
+            entry.path.with_file_name(&name),
+            entry.local.with_file_name(&name),
+        );
+        if path.try_exists()? {
+            return Err(Error::FileExists { path: local });
+        }
+        fs::rename(&entry.path, &path)?;
+        let entry = &mut self.documents[i];
+        entry.path = path;
+        let before = std::mem::replace(&mut entry.local, local.clone());
+        changes.trashed_files.push(before);
+        changes.saved.push(*id);
+        Ok(Some(local))
+    }
+
+    /// Whether an entity or a transaction of the vault is linked to `id`.
+    fn is_linked(&self, id: &Id) -> bool {
+        self.documents.iter().any(|entry| {
+            let statement = entry.doc.roles().statement.as_ref();
+            let mut transactions = statement.iter().flat_map(|s| &s.transactions);
+            entry.doc.linked_to() == Some(*id) || transactions.any(|t| t.linked_to == Some(*id))
+        })
     }
 
     /// Write the new entity `doc` to the file `local` (vault-relative),
@@ -296,6 +353,22 @@ impl Index {
         let entry = self.entry(id)?;
         Some(entry.path.with_file_name(original_file(&entry.doc)?))
     }
+}
+
+// ----------------------------------------------------------------------------
+/// Whether the new entity `doc` says nothing yet: no title and no body, an
+/// event no more than its time, and no other program has it either (a
+/// calendar it was synced to). A trip's stay or journey, which New makes
+/// with its days and places, says something.
+fn says_nothing(doc: &Document) -> bool {
+    doc.title().is_empty()
+        && doc.content().trim().is_empty()
+        && doc
+            .roles()
+            .event
+            .as_ref()
+            .is_none_or(|e| e.event_type.is_none())
+        && matches!(doc.source(), Some(Source::Created(_)))
 }
 
 // ----------------------------------------------------------------------------

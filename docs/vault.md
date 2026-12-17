@@ -993,9 +993,10 @@ in place of `md` (`….ab12.doc.pdf`), so the two sort together. An
 extension the indexing reads gets `.txt` after it (`….doc.md.txt`), and one
 that isn't a short ASCII word becomes `bin`.
 
-Only the files the app creates get generated names, and the app renames no
-file later: a file keeps the slug of the title it was created with, and the
-`rename` key is ignored.
+Only the files the app creates get generated names. One made with New gets
+its name once its card is left, as it has no title before
+(`saving.md#new-entries`); the app renames no file later: it keeps the slug
+of the title it had then, and the `rename` key is ignored.
 
 ## Vault Configuration <a id="vault-config"></a>
 

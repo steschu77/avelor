@@ -689,14 +689,43 @@ fn a_new_event_is_dated_by_its_start() {
 }
 
 #[test]
-fn new_refuses_other_types_empty_titles_and_unknown_references() {
+fn a_new_entity_without_a_title_writes_none() {
+    let (root, _) = thread_vault();
+    let mut index = Index::build(&root);
+    let new = NewEntity {
+        roles: roles("document: {type: note}"),
+        title: "  ".into(),
+        ..Default::default()
+    };
+    let (id, local, text) = create_new(&mut index, new);
+    assert!(!text.contains("title"), "{text}");
+    let name = local.file_name().unwrap().to_string_lossy().to_string();
+    assert!(
+        name.contains(".untitled.") && name.ends_with(".doc.md"),
+        "{name}"
+    );
+
+    let mut changes = Changes::default();
+    let unchanged = index.name_anew(&id, &mut changes).unwrap();
+    assert_eq!(unchanged, None, "nothing it is named after changed");
+    let _ = index.set_title(&id, "Pickup".into(), &mut changes).unwrap();
+    let named = index.name_anew(&id, &mut changes).unwrap().unwrap();
+    assert!(named.to_string_lossy().contains(".pickup."));
+    assert_eq!(changes.trashed_files, [local]);
+    let reindexed = Index::build(&root);
+    assert_eq!(reindexed.entry(&id).unwrap().local, named);
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn new_refuses_other_types_and_unknown_references() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
     let refused = [
         (roles("project: {}"), "Move", vec![], "roles"),
         (roles("thread: {}"), "Trip", vec![], "roles"),
         (Roles::default(), "Nothing", vec![], "roles"),
-        (roles("task: {}"), "  ", vec![], "title"),
         (roles("event: {}"), "No start", vec![], "event.start"),
         (
             roles(&format!(

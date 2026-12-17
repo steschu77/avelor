@@ -146,11 +146,11 @@ fn auto_sync_failed(app: &mut App, key: SourceKey, name: &str, error: &Error) {
 /// (`App::edit`), saved from an editor, taken in from outside, or
 /// leaving edit mode (`documents::set_editing`). An event that waits to be
 /// pushed makes its calendar's auto-sync due -- unless it is in edit mode,
-/// whose end is the sync point. Only for a calendar that syncs on its own,
-/// two-way.
+/// or new and its card open, whose end is the sync point. Only for a
+/// calendar that syncs on its own, two-way.
 pub(crate) fn changed<'a>(app: &mut App, ids: impl IntoIterator<Item = &'a Id>) {
     for id in ids {
-        if app.documents.is_editing(id) {
+        if app.documents.is_editing(id) || app.new_entries.is_open(id) {
             continue;
         }
         if let Some(key) = waiting_push(app, id) {

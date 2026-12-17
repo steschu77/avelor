@@ -176,12 +176,36 @@ project description's pen — after the save that ends an edit, so the host
 has the last text first (`reportEditing`, sent only when the list
 changed). Edit mode is a session of edits: leaving it, not each autosave,
 is the point to act on what was edited. The calendar's sync points use it
-(`calendar.md#sync-points`). The host
-forgets the list when a vault opens, and the page loading opens one.
+(`calendar.md#sync-points`). A new entity is in the list until its card is left (`#new-entries`). The
+host forgets the list when a vault opens, and the page loading opens one.
 Before a vault switch or Rebuild index every editor leaves edit mode,
 saving (`leaveEditModes`, as closing the app does). When the new vault opens, the
 page forgets its unsaved state, so nothing of the old vault is saved into
 the new one (`vault.md#opening`).
+
+### New entities <a id="new-entries"></a>
+
+An entity made without a title (`create_entity`, `api.md#structure`) is new
+until its card is left (`new_entries.rs`): the page names it in
+`set_editing` as long as it shows the card, whether or not it has a text to
+edit, and once the list lacks it, or the session ends or another vault
+opens, the host finishes it.
+
+- **Left untouched, it is taken back** (`Index::take_back`), as if it had
+  never been made: its file is removed, not trashed, `entity_deleted` is
+  sent, and no step has a part of it any more (`#undo`). Untouched is one
+  that says nothing -- no title, no text, no type of an event -- that holds
+  what it was made with, in memory and on disk, and that nothing is linked
+  to. The day, project or link it was made with doesn't keep it.
+- **Else its file gets its name** (`Index::name_anew`), from its date,
+  title and type as they are now: the one it was made with says
+  `untitled` (`vault.md#filenames`). A file changed outside the app since
+  keeps it.
+- Until then no sync sends a new event to Google
+  (`calendar.md#sync-points`), and it goes to any calendar, or none
+  (`calendar.md#two-way-sync`).
+
+After a crash a new entity stays in the vault, untouched or not.
 
 ## Conflicts <a id="conflicts"></a>
 
@@ -348,7 +372,10 @@ an import of scans or of statements, `import.md#import-scans`,
 `import.md#statements`), the calendar entity a check makes
 (`calendar.md#syncing`); nor are a conversation with the assistant and a proposal dropped
 (`assistant.md`), the folder watches (`import.md#folder-watches`),
-Delete for good and Empty trash (`vault.md#trash`).
+Delete for good and Empty trash (`vault.md#trash`). Making an entity is a
+step like any other, gone again with one taken back untouched
+(`#new-entries`); the name its file gets then is none, and its steps follow
+the file.
 
 ## Closing the app <a id="closing-the-app"></a>
 
@@ -388,7 +415,8 @@ disk, a second behind the typing once it paused, at most about 4 seconds
 while it went on (`saving.md#triggers`), and
 at `WM_ENDSESSION` the app's version of a document still in conflict becomes
 a conflict copy beside its file (`close::on_session_end`,
-`saving.md#held-saves`). What was typed since the last save is lost. On
+`saving.md#held-saves`), and a new entity's card counts as left
+(`saving.md#new-entries`). What was typed since the last save is lost. On
 Linux the session manager's `query-end`, SIGTERM and SIGHUP do the same.
 Both messages are logged as they arrive. How to test it:
 `development.md#session-end`.

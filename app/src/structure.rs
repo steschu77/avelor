@@ -18,6 +18,7 @@ use av_vault::vault::NewEntity;
 use av_vault::vault::SaveOutcome;
 use av_vault::vault::{Changes, Index};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::app::App;
 use crate::calendar;
@@ -92,15 +93,24 @@ pub(crate) fn answer(app: &App, req: Req, result: Result<SaveOutcome>, id: Optio
 
 // ----------------------------------------------------------------------------
 /// What a step names `id` by (`saving.md#undo`): its title, or `instead`
-/// while it has none.
-pub(crate) fn named(app: &App, id: &Id, instead: &str) -> String {
+/// while it has none, "Untitled" without either.
+pub(crate) fn named(app: &App, id: &Id, instead: &str) -> Value {
     let title = app
         .vault
         .index()
         .get(id)
         .map(|d| d.title())
         .unwrap_or_default();
-    if title.is_empty() { instead } else { title }.to_string()
+    titled(if title.is_empty() { instead } else { title })
+}
+
+// ----------------------------------------------------------------------------
+/// `title` for a text, "Untitled" for an empty one.
+fn titled(title: &str) -> Value {
+    match title.trim() {
+        "" => Text::new("untitled").into(),
+        title => title.into(),
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -120,8 +130,9 @@ pub fn create_thread(app: &mut App, req: Req, title: String, members: Vec<Id>) {
 // ----------------------------------------------------------------------------
 /// `create_entity`: the entity `new`, made with New -- a document, task,
 /// event, contact, list or record (`Index::create_new`), in its type's
-/// folder.
-pub fn create_entity(app: &mut App, req: Req, new: NewEntity) {
+/// folder. One without a title is known as new until its card is left
+/// (`new_entries`).
+pub fn create_entity(app: &mut App, req: Req, mut new: NewEntity) {
     let calendar = new.roles.event.as_ref().and_then(|e| e.calendar);
     if calendar.is_some_and(|id| calendar::read_only(app, &id)) {
         let arg = "event.calendar".to_string();
@@ -130,8 +141,16 @@ pub fn create_entity(app: &mut App, req: Req, new: NewEntity) {
             Text::new("calendar.read_only"),
         );
     }
-    let step = Text::new("undo.create_entity").arg("title", new.title.clone());
+    let step = Text::new("undo.create_entity").arg("title", titled(&new.title));
+    let id = Id::generate();
+    if new.title.trim().is_empty() {
+        app.new_entries.opened(id);
+    }
+    new.id = Some(id);
     let created = app.step(&req, step, |index, changes| index.create_new(new, changes));
+    if created.is_err() {
+        app.new_entries.refused(&id);
+    }
     let id = created.as_ref().ok().copied();
     answer(app, req, created.map(|_| SaveOutcome::Saved), id);
 }

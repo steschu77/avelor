@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_yaml_ng::Value;
 
 use crate::document::Document;
-use crate::envelope::{DocumentType, Event};
+use crate::envelope::{DocumentType, Event, Source};
 #[cfg(test)]
 use crate::shared::Classification;
 use crate::shared::{ContactRef, DocType};
@@ -102,7 +102,8 @@ pub struct EventChange {
     /// event.
     #[serde(default, deserialize_with = "present")]
     pub schedule: Option<Option<Vec<String>>>,
-    /// Another calendar entity of the vault; it can't be removed.
+    /// Another calendar entity of the vault; none only for an event that
+    /// didn't come from one or go to one yet ([`Change::fits`]).
     #[serde(default, deserialize_with = "present")]
     pub calendar: Option<Option<Id>>,
 }
@@ -119,8 +120,8 @@ pub struct CalendarChange {
 
 impl EventChange {
     // ------------------------------------------------------------------------
-    /// A status the app doesn't set, a type that isn't one, no start or
-    /// calendar, or a schedule that isn't one (`is_schedule`).
+    /// A status the app doesn't set, a type that isn't one, no start, or a
+    /// schedule that isn't one (`is_schedule`).
     fn check(&self) -> Result<()> {
         let invalid = |arg: &str| Err(Error::InvalidArgument { arg: arg.into() });
         let outside = |field: &Option<Option<String>>, values: &[&str]| {
@@ -134,9 +135,6 @@ impl EventChange {
         }
         if self.start == Some(None) {
             return invalid("start");
-        }
-        if self.calendar == Some(None) {
-            return invalid("calendar");
         }
         if let Some(Some(lines)) = &self.schedule
             && !lines.is_empty()
@@ -176,8 +174,8 @@ impl EventChange {
         if let Some(schedule) = &self.schedule {
             event.schedule = schedule.clone().unwrap_or_default();
         }
-        if let Some(Some(calendar)) = self.calendar {
-            event.calendar = Some(calendar);
+        if let Some(calendar) = self.calendar {
+            event.calendar = calendar;
         }
     }
 }
@@ -205,9 +203,10 @@ impl Change {
     // ------------------------------------------------------------------------
     /// Whether `doc` can take the change: a type a document or a mail, a task's
     /// field a task, an event's an event, leaving its times in order
-    /// (`in_order`; a recurring event's move all its occurrences) and a
-    /// timed schedule given with a zone, a calendar's a calendar; its own
-    /// fields one they leave readable, its core as it was.
+    /// (`in_order`; a recurring event's move all its occurrences), a timed
+    /// schedule given with a zone and a synced one in a calendar, a
+    /// calendar's a calendar; its own fields one they leave readable, its
+    /// core as it was.
     pub fn fits(&self, doc: &Document) -> bool {
         let kind = doc.kind();
         match self {
@@ -222,7 +221,9 @@ impl Change {
                     && timed
                     && !event.schedule.is_empty()
                     && event.tz.is_none();
-                kind == DocumentType::Event && in_order(&event) && !zoneless
+                let synced = matches!(doc.source(), Some(Source::Remote(_)));
+                let removed = change.calendar == Some(None) && synced;
+                kind == DocumentType::Event && in_order(&event) && !zoneless && !removed
             }
             Change::Calendar(_) => kind == DocumentType::Calendar,
             Change::Fields(fields) => doc.with_fields(fields).is_some(),
@@ -471,7 +472,7 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn an_event_takes_another_calendar_but_not_none() {
+    fn an_event_takes_another_calendar_and_none_before_it_is_synced() {
         let other = Id::generate();
         let mut doc = entity(
             "event:\n  calendar: 01a0e1cc-a24c-7490-82fe-e75669985b50\n  start: 2026-10-05\n",
@@ -481,7 +482,13 @@ mod tests {
         moved.apply(&mut doc, date(NOW));
         assert_eq!(doc.roles().event.as_ref().unwrap().calendar, Some(other));
         let none = event_change("{calendar: null}");
-        assert!(matches!(none.check(), Err(Error::InvalidArgument { .. })));
+        assert!(none.check().is_ok() && none.fits(&doc));
+        none.apply(&mut doc, date(NOW));
+        assert_eq!(doc.roles().event.as_ref().unwrap().calendar, None);
+        let synced = entity(
+            "remote:\n  account: 01a0e1cc-a24c-7490-82fe-e75669985b52\nevent:\n  calendar: 01a0e1cc-a24c-7490-82fe-e75669985b50\n  start: 2026-10-05\n",
+        );
+        assert!(!none.fits(&synced));
     }
 
     // ------------------------------------------------------------------------

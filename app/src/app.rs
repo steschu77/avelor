@@ -26,6 +26,7 @@ use crate::indexing::Indexing;
 use crate::jobs::Jobs;
 use crate::kept::Folders;
 use crate::me;
+use crate::new_entries::NewEntries;
 use crate::protocol::{self, Req};
 use crate::scans::ScanState;
 use crate::search;
@@ -427,6 +428,9 @@ pub struct App {
     /// mode, and the app's version of each one in conflict.
     pub documents: DocumentState,
 
+    /// The new entities whose card is open (`new_entries`).
+    pub new_entries: NewEntries,
+
     /// Fetch email (`email`): the fetch in progress; one at a time.
     pub email: EmailState,
 
@@ -475,6 +479,7 @@ impl App {
             superseding: HashMap::new(),
             jobs: Jobs::default(),
             documents: DocumentState::default(),
+            new_entries: NewEntries::default(),
             email: EmailState::default(),
             calendar: CalendarState::default(),
             close: CloseState::default(),

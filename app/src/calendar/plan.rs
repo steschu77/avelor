@@ -77,10 +77,11 @@ pub(super) fn calendar_entity(app: &mut App, account: Id, source: &CalendarSourc
 // ----------------------------------------------------------------------------
 /// The job for the calendar entity `calendar`, two-way if `push`, with the
 /// changes an auto-sync `listed` already; and its events' ids and snapshots
-/// by path. Two-way, it also holds the calendar's events in the trash that
-/// Google still has, to delete there, under their path in `.trash`. The
-/// events last synced with it that are another calendar's now are left to
-/// that one (`CalendarJob::elsewhere`), whose sync moves them.
+/// by path, without a new one whose card is open (`new_entries`). Two-way,
+/// it also holds the calendar's events in the trash that Google still has,
+/// to delete there, under their path in `.trash`. The events last synced
+/// with it that are another calendar's now are left to that one
+/// (`CalendarJob::elsewhere`), whose sync moves them.
 pub(super) fn build_job(
     app: &App,
     account: Id,
@@ -95,7 +96,7 @@ pub(super) fn build_job(
         .index()
         .all()
         .iter()
-        .filter(|e| of_calendar(&e.doc, calendar))
+        .filter(|e| of_calendar(&e.doc, calendar) && !app.new_entries.is_open(&e.doc.id()))
         .map(|entry| {
             let local = local_event(&entry.doc, &entry.local, account);
             events.insert(

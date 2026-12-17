@@ -9,6 +9,7 @@ use serde_json::json;
 
 use crate::app::App;
 use crate::documents;
+use crate::new_entries;
 use crate::protocol::Req;
 
 // ----------------------------------------------------------------------------
@@ -119,11 +120,13 @@ fn waited(app: &mut App, id: Id) {
 /// returns. The page isn't asked: it may be gone already (WebView2 ends its
 /// processes at their own `WM_ENDSESSION`). What it saved is on disk, as
 /// far behind the typing as `saving.md#triggers` says; a save refused for a
-/// conflict is kept as a conflict copy (`documents::keep_held`).
+/// conflict is kept as a conflict copy (`documents::keep_held`), and the
+/// card of a new entity is left (`new_entries`).
 /// Nothing of the app's is removed then (`and_remove`).
 pub fn on_session_end(app: &mut App) {
     app.close.removing = false;
     documents::keep_held(app);
+    new_entries::leave_all(app);
 }
 
 // ----------------------------------------------------------------------------
