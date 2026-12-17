@@ -362,8 +362,9 @@ fn path_of(dir: &Path, root: &Path) -> PathBuf {
 }
 
 // ----------------------------------------------------------------------------
-/// The start of the vault's file names: a hash of its path, in hex.
-fn name_hash(root: &Path) -> String {
+/// The start of the vault's file names here, and in the app's journals: a
+/// hash of its path, in hex.
+pub fn name_hash(root: &Path) -> String {
     format!("{:016x}", fnv1a_64(root.as_os_str().as_encoded_bytes()))
 }
 

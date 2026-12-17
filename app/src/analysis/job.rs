@@ -24,9 +24,12 @@ use crate::app::App;
 use crate::chat;
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
+use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::texts::{self, Text};
 use crate::watches::WatchKind;
 use av_vault::markdown::plain_title;
+use av_vault::vault::Index;
+use serde::{Deserialize, Serialize};
 
 /// A longer title of Medium's conversation is cut.
 const CHAT_TITLE_CHARS: usize = 60;
@@ -59,6 +62,8 @@ struct Ask {
     item: Item,
     attempt: u32,
     unread: Option<String>,
+    /// The id Medium's conversation about it gets.
+    chat: Option<Id>,
 }
 
 // ----------------------------------------------------------------------------
@@ -84,6 +89,15 @@ impl Item {
         match self {
             Item::Email(email) => &email.title,
             Item::Document(doc) => &doc.title,
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether it is asked for Medium's conversation at `level`.
+    fn medium(&self, level: AnalysisLevel) -> bool {
+        match self {
+            Item::Email(email) => email.level(level) == AnalysisLevel::Medium,
+            Item::Document(doc) => doc.medium(level),
         }
     }
 
@@ -150,20 +164,37 @@ impl Counts {
 }
 
 // ----------------------------------------------------------------------------
-/// What an analysis takes, and how its job and notices name it.
+/// What an analysis takes, and whose it is, which names its job and notices.
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Batch {
-    /// The job's label: "Analysing email · <email>".
-    pub(super) label: Text,
-    /// What its notices start with: "Email analysis · <email>".
-    pub(super) notices: Text,
-    /// What it is called where its pick is refused (`AiAccounts::choose`).
-    pub(super) what: Text,
+    of: BatchOf,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     emails: Vec<Id>,
     /// Emails a fetch replaced, asked for the type they lack.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     replaced: Vec<Id>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) documents: Vec<Id>,
     /// The documents whose title the user gave: it stays.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     titled: Vec<Id>,
+}
+
+// ----------------------------------------------------------------------------
+/// Whose a batch is: an email account's, or a watch's.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum BatchOf {
+    Email { email: String },
+    Scans { kind: WatchKind, watch: String },
+}
+
+// ----------------------------------------------------------------------------
+/// An analysis as its journal keeps it (`journal.rs`).
+#[derive(Serialize, Deserialize)]
+pub struct AnalysisWork {
+    pub(crate) batch: Batch,
+    pub(crate) analysis: Analysis,
 }
 
 impl Batch {
@@ -172,14 +203,63 @@ impl Batch {
     /// `documents`.
     pub fn email(email: &str, emails: Vec<Id>, documents: Vec<Id>) -> Self {
         Self {
-            label: Text::new("analysis.label.email").arg("email", email),
-            notices: Text::new("analysis.notices.email").arg("email", email),
-            what: email_analysis(),
+            of: BatchOf::Email {
+                email: email.to_string(),
+            },
             emails,
             replaced: Vec::new(),
             documents,
             titled: Vec::new(),
         }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The job's label: "Analysing email · <email>".
+    pub(super) fn label(&self) -> Text {
+        match &self.of {
+            BatchOf::Email { email } => {
+                Text::new("analysis.label.email").arg("email", email.as_str())
+            }
+            BatchOf::Scans { kind, watch } => match kind {
+                WatchKind::Pdf => Text::new("analysis.label.pdfs"),
+                // A statements watch imports no documents to analyse.
+                WatchKind::Images | WatchKind::Statements => Text::new("analysis.label.scans"),
+            }
+            .arg("watch", watch.as_str()),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// What its notices start with: "Email analysis · <email>".
+    pub(super) fn notices(&self) -> Text {
+        match &self.of {
+            BatchOf::Email { email } => {
+                Text::new("analysis.notices.email").arg("email", email.as_str())
+            }
+            BatchOf::Scans { kind, watch } => match kind {
+                WatchKind::Pdf => Text::new("analysis.notices.pdfs"),
+                WatchKind::Images | WatchKind::Statements => Text::new("analysis.notices.scans"),
+            }
+            .arg("watch", watch.as_str()),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// What it is called where its pick is refused (`AiAccounts::choose`).
+    pub(super) fn what(&self) -> Text {
+        match &self.of {
+            BatchOf::Email { .. } => email_analysis(),
+            BatchOf::Scans { kind, .. } => scan_analysis(*kind),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Leave out what `done` says is done or left out.
+    fn without(mut self, done: impl Fn(&Id) -> bool) -> Self {
+        for ids in [&mut self.emails, &mut self.replaced, &mut self.documents] {
+            ids.retain(|id| !done(id));
+        }
+        self
     }
 
     // ------------------------------------------------------------------------
@@ -201,21 +281,11 @@ impl Batch {
     /// The documents `documents` imported from the watch `watch` of the type
     /// `kind`, those in `titled` with the title the user gave.
     pub fn scans(kind: WatchKind, watch: &str, documents: Vec<Id>, titled: Vec<Id>) -> Self {
-        let (label, notices) = match kind {
-            // A statements watch imports no documents to analyse.
-            WatchKind::Images | WatchKind::Statements => (
-                Text::new("analysis.label.scans"),
-                Text::new("analysis.notices.scans"),
-            ),
-            WatchKind::Pdf => (
-                Text::new("analysis.label.pdfs"),
-                Text::new("analysis.notices.pdfs"),
-            ),
-        };
         Self {
-            label: label.arg("watch", watch),
-            notices: notices.arg("watch", watch),
-            what: scan_analysis(kind),
+            of: BatchOf::Scans {
+                kind,
+                watch: watch.to_string(),
+            },
             emails: Vec::new(),
             replaced: Vec::new(),
             documents,
@@ -231,21 +301,57 @@ impl Batch {
 /// attachment as Lite). Nothing to analyse starts nothing; a refused pick
 /// is a notice; what is no longer in the vault, and a document without
 /// text, is left out, and so is what its classification keeps from the
-/// model (`ai::policy`), which a notice counts.
+/// model (`ai::policy`), which a notice counts. Its journal keeps what is
+/// left (`journal.rs`).
 pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
+    start(app, batch, analysis, None);
+}
+
+// ----------------------------------------------------------------------------
+/// Go on with the analysis `work`, of which `going_on` says what is left
+/// (`journal::go_on`). An email whose Medium conversation is in the vault
+/// was done, though its line didn't make it. The account's spend limit
+/// pauses it, as it would a running one; any other refusal of its pick
+/// ends it.
+pub fn go_on(app: &mut App, work: AnalysisWork, mut going_on: GoingOn) {
+    let index = app.vault.index();
+    let written = going_on.begun.iter();
+    let written =
+        written.filter(|begun| begun.chat.is_some_and(|chat| index.entry(&chat).is_some()));
+    let written: Vec<Done> = written.map(|begun| Done::of(&begun.item)).collect();
+    for done in written {
+        going_on.mark_done(done);
+    }
+    let batch = work.batch.without(|id| going_on.handled(&id.to_string()));
+    start(app, batch, &work.analysis, Some(going_on));
+}
+
+// ----------------------------------------------------------------------------
+/// `analyse`, or `go_on` with `going_on`: then the job starts even with
+/// nothing left, so that its end says what was left out, and goes on with
+/// its journal.
+fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<GoingOn>) {
     let index = app.vault.index();
     let refill: Vec<Id> = (batch.replaced.iter().copied())
         .filter(|id| !batch.emails.contains(id))
         .filter(|id| index.entry(id).is_some_and(|entry| lacks_type(&entry.doc)))
         .collect();
-    if batch.emails.is_empty() && refill.is_empty() && batch.documents.is_empty() {
+    let nothing = batch.emails.is_empty() && refill.is_empty() && batch.documents.is_empty();
+    if nothing && going_on.is_none() {
         return;
     }
     let choice = analysis.model.as_ref();
-    let resolved = match app.ai.choose(choice, batch.what.clone(), DateTime::now()) {
+    let resolved = match &going_on {
+        Some(_) => app.ai.resolve(choice, batch.what()),
+        None => app.ai.choose(choice, batch.what(), DateTime::now()),
+    };
+    let resolved = match resolved {
         Ok(resolved) => resolved,
         Err(refusal) => {
-            let notice = Text::new("job.notice").arg("job", batch.notices.clone());
+            if let Some(going_on) = going_on {
+                going_on.journal.remove();
+            }
+            let notice = Text::new("job.notice").arg("job", batch.notices());
             return app.notice(notice.arg("text", refusal.text));
         }
     };
@@ -262,7 +368,7 @@ pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
         .filter(|entry| !reads(&entry.doc))
         .count();
     if kept > 0 {
-        let notice = Text::new("job.notice").arg("job", batch.notices.clone());
+        let notice = Text::new("job.notice").arg("job", batch.notices());
         app.notice(notice.arg("text", ai::policy::kept_from(kept)));
     }
     let index = app.vault.index();
@@ -287,15 +393,17 @@ pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
             doc.keep_title = batch.titled.contains(&doc.id);
             Item::Document(doc)
         });
+    let level = analysis.level;
     let queue: VecDeque<Ask> = emails
         .chain(documents)
         .map(|item| Ask {
+            chat: item.medium(level).then(Id::generate),
             item,
             attempt: 1,
             unread: None,
         })
         .collect();
-    if queue.is_empty() {
+    if queue.is_empty() && going_on.is_none() {
         return;
     }
     let total = queue.len();
@@ -308,18 +416,32 @@ pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
         (0, _) => Text::new("ai.failed.documents"),
         _ => Text::new("ai.failed.emails_documents"),
     };
-    let job = app.start_job(JobKind::EmailAnalysis, batch.label.clone(), total);
+    let job = app.start_job(JobKind::EmailAnalysis, batch.label(), total);
     log::info!(
         "Analysis {job} ({}): {} emails and {documents} documents with {}, {:?}",
-        batch.label,
+        batch.label(),
         total - documents,
         resolved.model,
         analysis.level
     );
+    let mut queue = AiQueue::new(Some(resolved.account), queue);
+    match going_on {
+        Some(going_on) => {
+            left_out(app.vault.index(), &going_on.out, &mut queue);
+            app.keep_journal(job, going_on);
+        }
+        None => {
+            let work = AnalysisWork {
+                batch: batch.clone(),
+                analysis: analysis.clone(),
+            };
+            app.journal_job(job, Work::Analysis(work));
+        }
+    }
     let run = Run {
-        notices: batch.notices,
-        what: batch.what,
-        queue: AiQueue::new(Some(resolved.account), queue),
+        notices: batch.notices(),
+        what: batch.what(),
+        queue,
         ai: resolved,
         level: analysis.level,
         context: context(app.vault.index()),
@@ -328,6 +450,17 @@ pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
     };
     app.analysis.runs.insert(job, run);
     pump(app, job);
+}
+
+// ----------------------------------------------------------------------------
+/// The items in `out`, left out of a job that goes on (`journal::go_on`),
+/// counted as failed in `queue`, by their titles.
+pub(crate) fn left_out<T>(index: &Index, out: &[String], queue: &mut AiQueue<T>) {
+    for item in out {
+        let entry = Id::parse(item).ok().and_then(|id| index.entry(&id));
+        let title = entry.map_or(item.clone(), |entry| entry.doc.title().to_string());
+        queue.fail(&title, Text::new("job.left_out"));
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -358,8 +491,13 @@ fn pump(app: &mut App, job: Id) {
     if let Some(answer) = &ask.unread {
         request = again(request, answer, ask.item.shape(run.level));
     }
+    let begun = Begun {
+        item: ask.item.id().to_string(),
+        chat: ask.chat,
+    };
     let ai = run.ai.clone();
     let client = ai.client.clone();
+    app.job_begun(job, begun);
     app.call_model(
         Caller::Job(job),
         &ai,
@@ -400,6 +538,7 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
                     item: ask.item,
                     attempt: attempt + 1,
                     unread: Some(response.text),
+                    chat: ask.chat,
                 });
                 ai::account_used(app, account);
                 return pump(app, job);
@@ -419,9 +558,12 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
             Err(why)
         }
     };
-    let item = ask.item;
+    let (item, chat) = (ask.item, ask.chat);
     let by = (run.ai.model.clone(), account);
-    let written = found.and_then(|(lite, medium)| write(app, &item, lite, medium, by));
+    let written = found.and_then(|(lite, medium)| write(app, &item, lite, medium, by, chat));
+    let mut done = Done::of(id);
+    done.failed = written.is_err();
+    app.job_done(job, done);
 
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
@@ -469,7 +611,8 @@ fn lacks_type(doc: &Document) -> bool {
 // ----------------------------------------------------------------------------
 /// Write `lite` into the email or document `item`, then `medium` as a conversation
 /// linked to it, by the model and account `by`, titled "Email analysis ·
-/// <the email's title>" or "Document analysis · <its title>". A title or a
+/// <the email's title>" or "Document analysis · <its title>", with the id
+/// `chat` given it when it was begun (`journal.rs`). A title or a
 /// document's date the user changed since the plan stays, and a title the
 /// user gave; a type it has stays (`apply_lite`, `apply_document`);
 /// an email filled in (`EmailText::fill`) gets only a type;
@@ -481,6 +624,7 @@ fn write(
     mut lite: Lite,
     medium: Option<Medium>,
     by: (String, Id),
+    chat: Option<Id>,
 ) -> std::result::Result<Written, Text> {
     let gone = Written {
         email: false,
@@ -541,7 +685,7 @@ fn write(
     let title = plain_title(&title, CHAT_TITLE_CHARS);
     let (model, account) = by;
     let messages = medium_messages(&medium, &model, account, DateTime::now());
-    match chat::create(app, title, messages, Some(id)) {
+    match chat::create(app, title, messages, Some(id), chat) {
         Ok(_) => Ok(Written {
             email: changed,
             chat: Some(medium.tasks.len()),
@@ -568,7 +712,7 @@ pub fn stop(app: &mut App, job: Id) {
 // ----------------------------------------------------------------------------
 /// Go on with the analysis `job`, which was paused, with its account as it is
 /// now; paused again if that refuses.
-pub fn go_on(app: &mut App, job: Id) {
+pub fn resume(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
     };

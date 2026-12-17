@@ -84,6 +84,43 @@ impl Harness {
     }
 
     // ------------------------------------------------------------------------
+    /// Open the vault again, as the app does after a restart: indexed, and
+    /// what its journals left going on (`journal::go_on`). What the page got
+    /// meanwhile.
+    pub fn reopen(&mut self) -> Vec<String> {
+        let root = self.vault();
+        api::switch_to(&mut self.app, root);
+        self.wait_indexed();
+        self.take()
+    }
+
+    // ------------------------------------------------------------------------
+    /// Write the journal of the job `id` on the open vault, its `lines`
+    /// (`journal.rs`).
+    pub fn write_journal(&self, id: Id, lines: &[String]) {
+        let root = self.app.vault.root().unwrap();
+        let name = format!("{}-{id}.jsonl", av_store::catalog::name_hash(root));
+        let dir = &self.app.folders.journal;
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(name), lines.join("\n") + "\n").unwrap();
+    }
+
+    // ------------------------------------------------------------------------
+    /// The journals in the app's folder: each one's lines.
+    pub fn journals(&self) -> Vec<Vec<String>> {
+        let Ok(entries) = std::fs::read_dir(&self.app.folders.journal) else {
+            return Vec::new();
+        };
+        let mut paths: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
+        paths.sort();
+        let lines = |path: &PathBuf| {
+            let text = std::fs::read_to_string(path).unwrap();
+            text.lines().map(str::to_string).collect()
+        };
+        paths.iter().map(lines).collect()
+    }
+
+    // ------------------------------------------------------------------------
     /// The vault's folder (`with_vault`).
     pub fn vault(&self) -> PathBuf {
         self.dir.join("vault")

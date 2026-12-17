@@ -339,7 +339,7 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// Give an entity just made ([`Document::create`]) the id `id`.
-    pub(crate) fn set_id(&mut self, id: Id) {
+    pub fn set_id(&mut self, id: Id) {
         self.id = id;
         self.envelope_mut().id = Some(id);
     }

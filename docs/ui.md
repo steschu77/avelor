@@ -759,8 +759,9 @@ start says so in the row. Another vault opening leaves the page open.
     `panel.md#new-entries`).
 - **On this PC**: what Avelor keeps outside the vaults
   (`architecture.md#storage`), counted as the page opens: the settings, the
-  sign-ins and keys of every vault, the index, the web view's files and the
-  logs, each with its size, and the folder to show. **Remove Avelor's data**
+  sign-ins and keys of every vault, the index, the unfinished work
+  (`architecture.md#journal`), the web view's files and the logs, each
+  with its size, and the folder to show. **Remove Avelor's data**
   removes them: a first click says what goes and what stays, a second quits
   and does it; Esc takes the first back.
 

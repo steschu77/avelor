@@ -266,7 +266,8 @@ met it is asked again on Resume, not counted as failed. Stop ends a
 paused job as a running one. A vault switch stops the jobs bound to the vault and the
 assistant's replies, and opens the new vault once they have ended
 (`switch_vault_when_stopped`); Rebuild index opens the same vault this
-way. A new long operation becomes a job through
+way. Those that keep a journal go on when their vault is open again
+(`#journal`). A new long operation becomes a job through
 this helper, not a slot with callbacks of its own.
 
 ### Calls to a model <a id="model-calls"></a>
@@ -295,6 +296,51 @@ share its memory and its processor, so their calls take turns:
 
 A PDF takes its turn even if its text layer turns out to be enough, which
 only its worker finds out.
+
+### The journal <a id="journal"></a>
+
+A job cut short by a close, a vault switch or a crash goes on by itself
+when its vault is open again: the email fetch, the reading of attachments
+and the email analysis keep a journal (`journal.rs`), a file per job in
+the app's folder of this PC (`#storage`), named after the vault's path and
+the job. Not in the vault: another PC would do the same work again.
+
+- **What it holds**: first the work as the job began (`Work`: the account,
+  its settings, the items), then a line per item begun and done, the
+  user's Pause and Resume, and `closed` when the window closes or the
+  vault is left. Each line is on the disk before the job goes on. Ids and
+  settings, and the account's address for the job's name; never an
+  email's or a document's text: the items are read from the vault again,
+  so their classification is checked again too.
+- **`jobs.rs` keeps it**: a job started with its `Work` has one
+  (`App::journal_job`), a feature tells its items through `job_begun` and
+  `job_done`, and the job's end removes it, Stop's too. A vault switch and
+  the window's close (`App::close_journals`, the session's end too) leave
+  it.
+- **Going on** (`journal::go_on`): once the vault is indexed, before the
+  auto-syncs, each journal of the vault that no other Avelor holds (each
+  is locked while it is open) starts its job again with what is left. One
+  the user paused stays paused; one paused for a reason tries again, and
+  pauses at the spend limit as a running job does (`AiAccounts::resolve`);
+  any other refusal of its pick ends it. One fetch at a time: a second
+  waits for the next opening.
+- **The chain**: a fetch's `done` names the email and the attachments it
+  wrote, which the jobs after it take. A job hands its work on before it
+  ends (`App::hand_over`), and the next job's journal names the one it
+  follows: after a crash between the two, the one named goes.
+- **Nothing twice**: a read writes a text only into an empty body, Lite
+  changes nothing the second time, and Medium's conversation gets the id
+  its `begun` line names, so an email whose conversation is in the vault
+  counts as done.
+- **No crash loop**: going on writes `crashed` for each item that was
+  under way when the app ended without closing; one that was under way at
+  two such ends is left out and counted as failed, as it may be what ended
+  the app.
+- A line cut off at the end is ignored. Left out: the reading of scans
+  (the page holds how they are arranged, and Read starts again), a
+  statements import (run again, it leaves out what is there), a calendar's
+  sync and the indexing (both catch up by themselves), a chat's reply
+  (Retry).
 
 ### The clock <a id="the-clock"></a>
 
@@ -459,7 +505,8 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
-| `jobs.rs` | the jobs helper: start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
+| `jobs.rs` | the jobs helper: start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
+| `journal.rs` | a job's journal on this PC (`Journal`, `Work`, its lines) and the going on when a vault is open (`go_on`): what is left, the chain, what ended the app twice; its tests |
 | `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the conflict copy shared with calendar sync (`keep_conflict_copy`, `keep_held`); their dispatch tests |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |
@@ -472,7 +519,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `config/files.rs` | the config-file helpers (`accounts.md#design`): `SecretFile`, `ConnectionStatus`, `write_yaml`, `load_config_files`, `free_stem` |
 | `settings.rs` | what the Settings page sets: the language as `ready` tells it (`language`), `set_language`, `set_theme`; its dispatch tests |
 | `me.rs` | who the user is in the open vault (`config.yaml` `me`): `set_me`, `by`, which `App::edit` has a new entity's source name (`vault.md#sources`); its dispatch tests |
-| `kept.rs` | what Avelor keeps on this PC outside the vaults (`Folders`): `kept`, `reveal_data`, `remove_data`, and the removal once the window is gone (`remove`); its dispatch tests |
+| `kept.rs` | what Avelor keeps on this PC outside the vaults (`Folders`), the journals among it: `kept`, `reveal_data`, `remove_data`, and the removal once the window is gone (`remove`); its dispatch tests |
 | `about.rs` | About (`ui.md#about`): `about`, the version, the license and the log's folder, and `reveal_log`; its dispatch tests |
 | `vault_settings.rs` | the vault's own settings (`.avelor/vault.yaml`): the `VaultSettings` sub-state, loaded on vault open, `set_vault_settings`, the event `vault_settings`; its dispatch tests |
 | `ai/context.rs` | the context builder: what the AI is told about a conversation's linked document or thread, each as its file with its attachments' read text, within a budget, each as far as its classification reaches the model; its tests |
@@ -498,7 +545,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 
 | Area | Windows | Where | Linux |
 |---|---|---|---|
-| Folders | `%LOCALAPPDATA%\Avelor` (known folder): config, log, WebView2 profile, catalogs | `sys/*/paths.rs` | `$XDG_CONFIG_HOME/avelor` for the config; `$XDG_STATE_HOME/avelor/log`; `$XDG_DATA_HOME/avelor/webkit` and the cache folder for the web view; `$XDG_CACHE_HOME/avelor/catalog` for the catalogs |
+| Folders | `%LOCALAPPDATA%\Avelor` (known folder): config, log, WebView2 profile, catalogs, journals | `sys/*/paths.rs` | `$XDG_CONFIG_HOME/avelor` for the config; `$XDG_STATE_HOME/avelor/log` and `…/journal`; `$XDG_DATA_HOME/avelor/webkit` and the cache folder for the web view; `$XDG_CACHE_HOME/avelor/catalog` for the catalogs |
 | Window, main loop, UI queue | Win32 window; `PostMessageW(WM_TASK)` wakes `run_tasks` | `sys/*/window.rs` (`UiSignal`) | `gtk::Application` (`NON_UNIQUE`, one process per start as on Windows) and an `ApplicationWindow`; `glib::idle_add_once` wakes the queue (`MainContext::invoke` would run it at once on the UI thread, inside the task that woke it) |
 | Fullscreen | F11 from the controller's `AcceleratorKeyPressed`, or the page's `window`; the frame removed and the monitor filled, the placement from before restored | `sys/*/window.rs`, `sys/win32/webview.rs` | F11 from an `EventControllerKey` in the capture phase, ahead of the web view; `fullscreen()`, `unfullscreen()` |
 | Zoom | Ctrl+Plus, Ctrl+Minus and Ctrl+0 from the controller's `AcceleratorKeyPressed`, or the page's `window`, `SetZoomFactor`; Ctrl+wheel and a pinch are WebView2's own (`SetIsZoomControlEnabled`) | `sys.rs` (`Zoom`: Chromium's levels), `sys/linux/window.rs`, `sys/win32/webview.rs` | the keys from F11's `EventControllerKey`, Ctrl+wheel from an `EventControllerScroll`, both in the capture phase, ahead of the web view; `set_zoom_level`; a pinch is WebKitGTK's own |
@@ -804,7 +851,9 @@ The app's configuration lives in `%LOCALAPPDATA%\Avelor\` (`config.rs`,
 - the log files, one per run, in `…\Avelor\log`
   (`development.md#diagnosis`);
 - the vaults' catalogs in `…\Avelor\catalog` (`vault.md#catalog`),
-  written through SQLite's transactions.
+  written through SQLite's transactions;
+- the journals of unfinished jobs in `…\Avelor\journal`
+  (`#journal`).
 
 Settings shows what is kept there and can remove it (`ui.md#settings`):
 once the window is gone, the app's files by their names (`kept::remove`),

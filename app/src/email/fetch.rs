@@ -10,7 +10,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::Origin;
@@ -26,6 +26,7 @@ use crate::google::accounts::FetchEmail;
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
 use crate::jobs::{Answer, Wrote};
+use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::protocol::Req;
 use crate::texts::Text;
 use crate::watches::READ_STEP;
@@ -71,6 +72,25 @@ pub(super) struct FetchPlan {
     pub(super) started: DateTime,
     pub(super) analysis: Option<Analysis>,
     pub(super) attachments: Option<AttachmentSettings>,
+}
+
+// ----------------------------------------------------------------------------
+/// A fetch as its journal keeps it (`journal.rs`): the account, the Gmail ids
+/// to download and how many it skipped, and what its plan says.
+#[derive(Serialize, Deserialize)]
+pub struct FetchWork {
+    account: Id,
+    ids: Vec<String>,
+    #[serde(default)]
+    skipped: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    replace: Vec<String>,
+    origin: Origin,
+    started: DateTime,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    analysis: Option<Analysis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    attachments: Option<AttachmentSettings>,
 }
 
 // ----------------------------------------------------------------------------
@@ -213,11 +233,104 @@ pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
 }
 
 // ----------------------------------------------------------------------------
-/// Start the fetch of `plan` as a job shown as `label`; its id. The caller
-/// starts the downloads (`pump`), or finishes an empty fetch.
+/// Start the fetch of `plan` as a job shown as `label`, with a journal
+/// (`journal.rs`); its id. The caller starts the downloads (`pump`), or
+/// finishes an empty fetch.
 pub(super) fn start_fetch(app: &mut App, label: Text, plan: FetchPlan) -> Id {
+    let work = FetchWork {
+        account: plan.account,
+        ids: plan.queue.iter().cloned().collect(),
+        skipped: plan.skipped,
+        replace: plan.replace.iter().cloned().collect(),
+        origin: plan.origin,
+        started: plan.started,
+        analysis: plan.analysis.clone(),
+        attachments: plan.attachments.clone(),
+    };
+    let job = start_job(app, label, plan, FetchCounts::default());
+    app.journal_job(job, Work::Fetch(work));
+    job
+}
+
+// ----------------------------------------------------------------------------
+/// Go on with the fetch `work`, of which `going_on` says what is left
+/// (`journal::go_on`), with what it wrote before. An account no longer
+/// connected fetches nothing more, which counts as failed: the emails it
+/// wrote are handed on, and the next sync covers the rest.
+pub fn go_on(app: &mut App, work: FetchWork, going_on: GoingOn) {
+    let FetchWork {
+        account,
+        ids,
+        skipped,
+        replace,
+        origin,
+        started,
+        analysis,
+        attachments,
+    } = work;
+    let replace: HashSet<String> = replace.into_iter().collect();
+    let mut counts = FetchCounts {
+        skipped,
+        failed: going_on.out.len(),
+        ..FetchCounts::default()
+    };
+    for done in &going_on.done {
+        match done.email {
+            _ if done.failed => counts.failed += 1,
+            Some(id) if replace.contains(&done.item) => counts.replaced.push(id),
+            Some(id) => counts.created.push(id),
+            None => counts.skipped += 1,
+        }
+        counts.attachments.created.extend(&done.read);
+    }
+    let queue: VecDeque<String> = ids.into_iter().filter(|id| !going_on.handled(id)).collect();
+    let email = find_account_email(app, account);
+    let client = match app.google.connected(account) {
+        Ok(client) => client,
+        Err(e) => {
+            log::warn!("Email fetch {}: can't go on: {e}", going_on.journal.id());
+            let why = match e {
+                Error::Unsupported { .. } => Text::new("google.no_client"),
+                _ => Text::new("google.not_connected"),
+            };
+            let label = Text::new("email.fetching").arg("email", email.as_str());
+            app.notice(Text::new("job.notice").arg("job", label).arg("text", why));
+            counts.failed += queue.len();
+            let after = Some(going_on.journal.id());
+            app.hand_over_from(after, |app| {
+                hand_on(app, &email, counts, analysis, attachments);
+            });
+            return going_on.journal.remove();
+        }
+    };
+    let plan = FetchPlan {
+        account,
+        client,
+        skipped: 0,
+        queue,
+        replace,
+        origin,
+        started,
+        analysis,
+        attachments,
+    };
+    let label = Text::new("email.fetching").arg("email", email.as_str());
+    let empty = plan.queue.is_empty();
+    let job = start_job(app, label, plan, counts);
+    app.keep_journal(job, going_on);
+    if empty {
+        finish(app);
+    } else {
+        pump(app);
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The job of `start_fetch` and `go_on`, with what was `done` before.
+fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> Id {
+    let before = done.created.len() + done.replaced.len() + done.skipped + done.failed;
     let (skipped, account) = (plan.skipped, plan.account);
-    let total = plan.queue.len() + skipped;
+    let total = plan.queue.len() + skipped + before;
     let job_id = app.start_job(JobKind::EmailFetch, label, total);
     log::info!(
         "Email fetch {job_id} ({:?}): {total} emails from {account}, {skipped} in the vault already",
@@ -231,18 +344,18 @@ pub(super) fn start_fetch(app: &mut App, label: Text, plan: FetchPlan) -> Id {
         replace: plan.replace,
         in_flight: 0,
         total,
-        done: skipped,
+        done: skipped + before,
         counts: FetchCounts {
-            skipped,
-            ..FetchCounts::default()
+            skipped: done.skipped + skipped,
+            ..done
         },
         origin: plan.origin,
         started: plan.started,
         analysis: plan.analysis,
         attachments: plan.attachments,
     });
-    if skipped > 0 {
-        app.update_job(job_id, skipped, total);
+    if skipped + before > 0 {
+        app.update_job(job_id, skipped + before, total);
     }
     job_id
 }
@@ -326,6 +439,7 @@ pub(super) fn pump(app: &mut App) {
     let (job, client) = (fetch.job_id, Arc::clone(&fetch.client));
     let attachments = fetch.attachments.clone();
     for id in starting {
+        app.job_begun(job, Begun::of(&id));
         let client = Arc::clone(&client);
         let gmail_id = id.clone();
         let attachments = attachments.clone();
@@ -370,6 +484,17 @@ fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Result<Downlo
         log::warn!("Could not fetch email {gmail_id}: {e}");
         app.notice(Text::new("email.fetch_failed").arg("id", gmail_id.as_str()));
     }
+
+    let mut done = Done::of(&gmail_id);
+    match &stored {
+        Ok((Stored::Created(id) | Stored::Replaced(id), saved)) => {
+            done.email = Some(*id);
+            done.read = saved.created.iter().chain(&saved.unread).copied().collect();
+        }
+        Ok((Stored::Skipped, _)) => {}
+        Err(_) => done.failed = true,
+    }
+    app.job_done(job, done);
 
     let Some(fetch) = app.email.fetch.as_mut() else {
         return;
@@ -416,10 +541,7 @@ pub fn stop(app: &mut App) {
 /// one still covers what it didn't write -- and end the job with its
 /// summary, which a fetch the user started tells in the status bar
 /// (`wrote`), and an auto-sync's new email its notice. Unless it was
-/// stopped, the attachments it saved (and those of
-/// a replaced email without text) are read if its filter says so, then the
-/// analysis it asks for starts on the emails it created, and on those it
-/// replaced for the type they lack (`Batch::replaced`).
+/// stopped, what it wrote is handed on first (`hand_on`).
 pub(super) fn finish(app: &mut App) {
     let Some(fetch) = app.email.fetch.take() else {
         return;
@@ -451,33 +573,64 @@ pub(super) fn finish(app: &mut App) {
         done: Text::new("email.fetched").arg("email", email.as_str()),
         wrote: wrote(counts, fetch.account),
     });
-    app.end_job_with(fetch.job_id, counts.summary(), answer);
-
+    let summary = counts.summary();
     let title_of = |id: Id| {
         app.vault
             .index()
             .entry(&id)
             .map(|e| e.doc.title().to_string())
     };
-    if origin == Origin::AutoSync
-        && let Some((text, entity)) = new_email_notice(&counts.created, title_of, &email)
-    {
+    let notice = (origin == Origin::AutoSync)
+        .then(|| new_email_notice(&counts.created, title_of, &email))
+        .flatten();
+    // Handed on first, so that the next job's journal is written before
+    // this one goes (`journal.rs`).
+    if !stopped {
+        let job = fetch.job_id;
+        let EmailFetch {
+            counts,
+            analysis,
+            attachments,
+            ..
+        } = fetch;
+        app.hand_over(job, |app| {
+            hand_on(app, &email, counts, analysis, attachments)
+        });
+        app.end_job_with(job, summary, answer);
+    } else {
+        app.end_job_with(fetch.job_id, summary, answer);
+    }
+    if let Some((text, entity)) = notice {
         app.inform(text, entity);
     }
+}
+
+// ----------------------------------------------------------------------------
+/// What a fetch wrote (`counts`) handed on: the attachments it saved, and
+/// those of a replaced email without text, are read if its `attachments`
+/// say so, then the `analysis` starts on the emails it created, and on
+/// those it replaced for the type they lack (`Batch::replaced`).
+fn hand_on(
+    app: &mut App,
+    email: &str,
+    counts: FetchCounts,
+    analysis: Option<Analysis>,
+    attachments: Option<AttachmentSettings>,
+) {
     let FetchCounts {
         created,
         replaced,
         attachments: saved,
         ..
-    } = fetch.counts;
-    let analysis = fetch.analysis.filter(|a| a.is_on() && !stopped);
-    let batch = Batch::email(&email, created, Vec::new()).replaced(replaced);
+    } = counts;
+    let analysis = analysis.filter(Analysis::is_on);
+    let batch = Batch::email(email, created, Vec::new()).replaced(replaced);
     let then = analysis.map(|analysis| (batch, analysis));
-    let reading = fetch.attachments.filter(|a| a.read && !stopped);
+    let reading = attachments.filter(|a| a.read);
     let to_read: Vec<Id> = saved.created.into_iter().chain(saved.unread).collect();
     match reading {
         Some(reading) if !to_read.is_empty() => {
-            attachments::read(app, &email, to_read, reading.model(READ_STEP), then);
+            attachments::read(app, email, to_read, reading.model(READ_STEP), then);
         }
         _ => {
             if let Some((batch, analysis)) = then {

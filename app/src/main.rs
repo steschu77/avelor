@@ -21,6 +21,7 @@ mod email;
 mod google;
 mod indexing;
 mod jobs;
+mod journal;
 mod kept;
 mod me;
 mod new_entries;

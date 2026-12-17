@@ -1,6 +1,6 @@
 //! What Avelor keeps on this PC outside the vaults (`architecture.md#storage`):
-//! its settings, the sign-ins and keys, the vaults' catalogs, the web view's
-//! files and the logs, as Settings shows them (ui.md#settings), and their
+//! its settings, the sign-ins and keys, the vaults' catalogs, the journals of
+//! unfinished jobs, the web view's files and the logs, as Settings shows them (ui.md#settings), and their
 //! removal. Each is known by its name, the web view's by their folder: a file
 //! of another name isn't counted, and stays.
 
@@ -17,6 +17,7 @@ use crate::app::App;
 use crate::close;
 use crate::config;
 use crate::google::oauth;
+use crate::journal::is_journal_file;
 use crate::protocol::Req;
 use crate::sys;
 use crate::texts::{self, Text};
@@ -35,6 +36,7 @@ const LEFT_NAMED: usize = 8;
 pub struct Folders {
     pub config: PathBuf,
     pub catalog: PathBuf,
+    pub journal: PathBuf,
     pub log: PathBuf,
     pub web: Vec<PathBuf>,
 }
@@ -48,6 +50,7 @@ enum What {
     AiKey,
     GoogleClient,
     Catalog,
+    Journal,
     Log,
 }
 
@@ -64,6 +67,7 @@ struct Kept {
     ai: usize,
     client: bool,
     catalog: u64,
+    journal: u64,
     web: u64,
     log: u64,
 }
@@ -74,6 +78,7 @@ impl Folders {
         Self {
             config: paths.config_dir(),
             catalog: paths.catalog_dir(),
+            journal: paths.journal_dir(),
             log: paths.log_dir(),
             web: paths.web_dirs(),
         }
@@ -86,6 +91,7 @@ impl Folders {
         Self {
             config: dir.to_path_buf(),
             catalog: dir.join("catalog"),
+            journal: dir.join("journal"),
             log: dir.join("log"),
             web: vec![dir.join("web")],
         }
@@ -96,8 +102,10 @@ impl Folders {
     fn files(&self) -> Vec<(What, PathBuf)> {
         let catalog = |name: &str| is_catalog_file(name).then_some(What::Catalog);
         let log = |name: &str| is_run_log(name).then_some(What::Log);
+        let journal = |name: &str| is_journal_file(name).then_some(What::Journal);
         let mut files = files_in(&self.config, config_file);
         files.extend(files_in(&self.catalog, catalog));
+        files.extend(files_in(&self.journal, journal));
         files.extend(files_in(&self.log, log));
         files
     }
@@ -114,6 +122,7 @@ impl Folders {
             match what {
                 What::Settings => kept.settings += bytes,
                 What::Catalog => kept.catalog += bytes,
+                What::Journal => kept.journal += bytes,
                 What::Log => kept.log += bytes,
                 What::GoogleSignIn | What::AiKey | What::GoogleClient => kept.secrets += bytes,
             }
@@ -148,7 +157,8 @@ impl Folders {
         }
         // Each with the folder of the app's it is in, and that of the
         // settings, unless a file of another name is there.
-        for dir in [&self.catalog, &self.log].into_iter().chain(&self.web) {
+        let dirs = [&self.catalog, &self.journal, &self.log];
+        for dir in dirs.into_iter().chain(&self.web) {
             let _ = fs::remove_dir(dir);
             let _ = dir.parent().map(fs::remove_dir);
         }
@@ -270,6 +280,10 @@ mod tests {
         ("catalog/00000000000000ab-v1.db", 1000),
         ("catalog/00000000000000ab-v1.db-wal", 2000),
         ("catalog/00000000000000cd-v12.db", 4000),
+        (
+            "journal/00000000000000ab-01a0e1cc-a24c-7490-82fe-e75669985b40.jsonl",
+            500,
+        ),
         ("log/20261125_101500.log", 10_000),
         ("web/Default/Cache/data_0", 100_000),
         ("web/Local State", 200_000),
@@ -283,6 +297,7 @@ mod tests {
         "google.client/file",
         "catalog/photo.db",
         "catalog/00000000000000ab.db",
+        "journal/00000000000000ab-notes.jsonl",
         "log/20261125.log",
         "log/20261125_101500.log.bak",
     ];
@@ -327,7 +342,7 @@ mod tests {
         let sent = h.call_waiting("kept", json!({}));
         let expected = json!({
             "folder": h.dir(), "settings": 31, "secrets": 400, "google": 1, "ai": 2,
-            "client": true, "catalog": 7000, "web": 300_000, "log": 10_000,
+            "client": true, "catalog": 7000, "journal": 500, "web": 300_000, "log": 10_000,
         });
         assert_eq!(sent[0]["ok"], expected);
     }
@@ -390,12 +405,14 @@ mod tests {
         let folders = Folders {
             config: h.dir().join("config/avelor"),
             catalog: of("cache", "catalog"),
+            journal: of("state", "journal"),
             log: of("state", "log"),
             web: vec![of("data", "webkit"), of("cache", "webkit")],
         };
         let files = [
             folders.config.join("config.yaml"),
             folders.catalog.join(format!("{HASH}-v1.db")),
+            folders.journal.join(format!("{HASH}-{SIGN_IN}.jsonl")),
             folders.log.join("20261125_101500.log"),
             folders.web[0].join("storage/a"),
             folders.web[1].join("a"),

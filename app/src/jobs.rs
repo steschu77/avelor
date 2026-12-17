@@ -14,6 +14,7 @@ use crate::analysis;
 use crate::app::App;
 use crate::attachments;
 use crate::email;
+use crate::journal::{Begun, Done, GoingOn, Head, Journal, Work};
 use crate::protocol::Req;
 use crate::scans;
 use crate::texts::Text;
@@ -95,6 +96,8 @@ struct Job {
     /// What its next call to a model waits for (`ai::calls`).
     waiting: Option<Text>,
     paused: Option<Pause>,
+    /// What it has to do, and what of it is done (`journal.rs`).
+    journal: Option<Journal>,
 }
 
 // ----------------------------------------------------------------------------
@@ -115,6 +118,11 @@ pub struct Jobs {
     /// ended (`App::switch_vault_when_stopped`), and whether its catalog
     /// starts over.
     pending_vault: Option<(PathBuf, bool)>,
+    /// The journal of the job that hands its work on now, which a journal
+    /// made meanwhile names (`App::hand_over`).
+    after: Option<Id>,
+    /// The window closes: no journal is made any more.
+    closing: bool,
 }
 
 impl Jobs {
@@ -242,10 +250,115 @@ impl App {
             stopping: false,
             waiting: None,
             paused: None,
+            journal: None,
         };
         self.post_event("job", event(id, &job, &[], false, false));
         self.jobs.running.insert(id, job);
         id
+    }
+
+    // ------------------------------------------------------------------------
+    /// Keep a journal of the job `id`, which does `work` (`journal.rs`); it
+    /// names the job that handed it on, if one does (`hand_over`). Without
+    /// one, as when its folder can't be written, the job runs as it would.
+    pub fn journal_job(&mut self, id: Id, work: Work) {
+        let Some(root) = self.vault.root() else {
+            return;
+        };
+        if self.jobs.closing || !self.jobs.running.contains_key(&id) {
+            return;
+        }
+        let head = Head {
+            work,
+            after: self.jobs.after,
+        };
+        match Journal::create(&self.folders.journal, root, id, &head) {
+            Ok(journal) => {
+                if let Some(job) = self.jobs.running.get_mut(&id) {
+                    job.journal = Some(journal);
+                }
+            }
+            Err(e) => log::warn!("Job {id}: no journal: {e}"),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The job `id` goes on with what `going_on` says is left; paused, if
+    /// the user had paused it.
+    pub fn keep_journal(&mut self, id: Id, going_on: GoingOn) {
+        let Some(job) = self.jobs.running.get_mut(&id) else {
+            return going_on.journal.remove();
+        };
+        job.journal = Some(going_on.journal);
+        if going_on.paused {
+            job.paused = Some(Pause {
+                why: None,
+                resting: true,
+            });
+            let data = event(id, job, &[], false, false);
+            self.post_event("job", data);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The job `id` has begun an item (`journal.rs`).
+    pub fn job_begun(&mut self, id: Id, begun: Begun) {
+        if let Some(journal) = self.journal_of(id) {
+            journal.begun(&begun);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The job `id` is done with an item.
+    pub fn job_done(&mut self, id: Id, done: Done) {
+        if let Some(journal) = self.journal_of(id) {
+            journal.done(&done);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    fn journal_of(&mut self, id: Id) -> Option<&mut Journal> {
+        self.jobs.running.get_mut(&id)?.journal.as_mut()
+    }
+
+    // ------------------------------------------------------------------------
+    /// The job `from`, done, hands its work on through `start`: the journals
+    /// made in it name `from`'s, which then goes with the job's end. After a
+    /// crash in between, the one named is left out (`journal::go_on`).
+    pub fn hand_over(&mut self, from: Id, start: impl FnOnce(&mut App)) {
+        let after = self.journal_of(from).map(|journal| journal.id());
+        self.hand_over_from(after, start);
+    }
+
+    // ------------------------------------------------------------------------
+    /// As `hand_over`, from the journal `after`.
+    pub fn hand_over_from(&mut self, after: Option<Id>, start: impl FnOnce(&mut App)) {
+        let before = std::mem::replace(&mut self.jobs.after, after);
+        start(self);
+        self.jobs.after = before;
+    }
+
+    // ------------------------------------------------------------------------
+    /// The window closes: each journal is closed and kept, and none is made
+    /// any more, so that the jobs go on when their vault is open again.
+    pub fn close_journals(&mut self) {
+        self.jobs.closing = true;
+        let ids: Vec<Id> = self.jobs.running.keys().copied().collect();
+        for id in ids {
+            self.close_journal(id);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    fn close_journal(&mut self, id: Id) {
+        let journal = self
+            .jobs
+            .running
+            .get_mut(&id)
+            .and_then(|job| job.journal.take());
+        if let Some(journal) = journal {
+            journal.close();
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -337,6 +450,9 @@ impl App {
         };
         let said = serde_json::to_string(&summary).unwrap_or_default();
         log::info!("{} {id}: {said}", job.kind.name());
+        if let Some(journal) = job.journal.take() {
+            journal.remove();
+        }
         if !job.stopping {
             job.done = job.total;
         }
@@ -452,6 +568,8 @@ impl App {
             .map(|(id, _)| *id)
             .collect();
         for id in bound {
+            // A switch leaves the work for when the vault is open again.
+            self.close_journal(id);
             stop(self, id);
         }
         self.jobs.pending_vault = Some((root, rebuild));
@@ -518,6 +636,9 @@ pub fn pause_job(app: &mut App, req: Req, id: Id) {
     }
     if job.paused.is_none() && !job.stopping {
         log::info!("Job {id}: paused");
+        if let Some(journal) = &mut job.journal {
+            journal.paused(true);
+        }
         job.waiting = None;
         job.paused = Some(Pause {
             why: None,
@@ -537,13 +658,16 @@ pub fn resume_job(app: &mut App, req: Req, id: Id) {
     };
     if job.paused.take().is_some() && !job.stopping {
         log::info!("Job {id}: resumed");
+        if let Some(journal) = &mut job.journal {
+            journal.paused(false);
+        }
         let kind = job.kind;
         let data = event(id, job, &[], false, false);
         app.post_event("job", data);
         match kind {
-            JobKind::ScanRead => scans::go_on(app),
-            JobKind::EmailAnalysis => analysis::go_on(app, id),
-            JobKind::AttachmentRead => attachments::go_on(app, id),
+            JobKind::ScanRead => scans::resume(app),
+            JobKind::EmailAnalysis => analysis::resume(app, id),
+            JobKind::AttachmentRead => attachments::resume(app, id),
             JobKind::Indexing
             | JobKind::EmailFetch
             | JobKind::CalendarSync

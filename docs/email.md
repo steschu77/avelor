@@ -30,7 +30,9 @@ account's last filter (`accounts.md#google-file`).
   it lacks (`email.md#analysis`); the page asks for a second click before
   doing that, Fetch red while it can run. The fetch is a job
   (`ui.md#jobs-panel`); the page closes, and Fetch email reads its matches
-  again when the job ends. Esc closes the page.
+  again when the job ends. Cut short by a close or a crash, it goes on
+  when the vault is open again, and so do the reading and the analysis
+  after it (`architecture.md#journal`). Esc closes the page.
 - **Attachments** (section 2): Off or On, the file types, the size they
   are saved up to, and whether they are read, with the model that reads
   them in a Model row; on, the fetch saves the emails' attached files
@@ -107,9 +109,10 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
   that fails keeps its document without text. A body is written only while
   it is still empty. The spend limit is checked before each file the model
   reads, and the read pauses at it (`architecture.md#jobs`). The summary: "3 read · 1 failed · 1 unread · 1 encrypted"; one
-  notice names the first failure. Stop ends it, and so does a vault
-  switch; the analysis starts when it ends, unless it was stopped, and
-  takes the attachments read too (`email.md#analysis`).
+  notice names the first failure. Stop ends it; a vault switch leaves it
+  for when the vault is open again (`architecture.md#journal`). The
+  analysis starts as it ends, unless it was stopped, and takes the
+  attachments read too (`email.md#analysis`).
 - **Explicit picks**: with Read on, the model is a row of its own under
   Read, a drop-down box (`aiModelPicker`, `accounts.md#model-choice`).
   Until a pick works, what keeps it shows in red under the attachments'
@@ -156,8 +159,9 @@ feature picks its model (`accounts.md#model-choice`).
   attachments read. A replaced email is asked at Lite, whatever the
   filter's level, and gets only that; it is asked again at the next
   Replace while it still lacks one (a reply has none). The
-  section says so under the sentence of what is sent; Stop ends it, and so does a vault
-  switch. The spend limit is checked before each email and attachment; once
+  section says so under the sentence of what is sent; Stop ends it; a
+  vault switch leaves it for when the vault is open again
+  (`architecture.md#journal`). The spend limit is checked before each email and attachment; once
   it is reached, the analysis pauses, a notice says so, and Resume goes on
   (`architecture.md#jobs`).
   The summary counts the conversations Medium wrote and the tasks they

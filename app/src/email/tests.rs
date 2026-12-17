@@ -986,3 +986,127 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
         assert_eq!(refused, asked, "{replaced}: {sent:?}");
     }
 }
+
+// ------------------------------------------------------------------------
+const OLLAMA: &str = "01a0e1cc-a24c-7490-82fe-e75669985b27";
+const FETCHED: &str = "01a0e1cc-a24c-7490-82fe-e75669985b28";
+
+// ------------------------------------------------------------------------
+/// A vault with the connected Google account, an Ollama account at
+/// `address`, and the email `FETCHED` a fetch wrote before the app ended.
+fn with_fetched(name: &str, address: &str) -> Harness {
+    let ollama = format!("id: {OLLAMA}\nollama:\n  address: {address}\n  offered: [m]\n");
+    let email = format!(
+        "---\nid: {FETCHED}\ntitle: Abschlag\nemail:\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
+    );
+    let files = [
+        (".avelor/accounts/ollama.yaml", ollama),
+        ("Email/a.md", email),
+    ];
+    with_google(name, EMAIL, &files)
+}
+
+// ------------------------------------------------------------------------
+/// The journal of a fetch of two emails, one written (`FETCHED`), with Lite
+/// to follow; its id.
+fn fetch_journal(h: &Harness) -> Id {
+    let model = json!({ "account": OLLAMA, "model": "m" });
+    let head = json!({ "work": { "fetch": {
+        "account": CONNECTED, "ids": ["g1", "g2"], "origin": "manual",
+        "started": "2026-12-18T09:00:00Z",
+        "analysis": { "level": "lite", "model": model },
+    } } });
+    let id = Id::generate();
+    let lines = [
+        head.to_string(),
+        r#"{"begun":{"item":"g1"}}"#.to_string(),
+        format!(r#"{{"done":{{"item":"g1","email":"{FETCHED}"}}}}"#),
+        r#"{"begun":{"item":"g2"}}"#.to_string(),
+        r#"{"done":{"item":"g2","failed":true}}"#.to_string(),
+    ];
+    h.write_journal(id, &lines);
+    id
+}
+
+// ------------------------------------------------------------------------
+fn jobs_of(sent: &[Value]) -> Vec<(String, String)> {
+    let jobs = sent.iter().filter(|m| m["ev"] == "job");
+    let jobs = jobs.map(|m| {
+        (
+            m["data"]["label"]["key"].clone(),
+            m["data"]["state"].clone(),
+        )
+    });
+    let jobs =
+        jobs.map(|(key, state)| (key.as_str().unwrap().into(), state.as_str().unwrap().into()));
+    jobs.filter(|(key, _): &(String, String)| key != "indexing.label")
+        .collect()
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_fetch_cut_off_hands_on_what_it_wrote_when_its_vault_opens() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let address = crate::testing::FakeOllama::new(&["m"])
+        .replying(&[answer])
+        .start();
+    let mut h = with_fetched("email-journal-fetch", &address);
+    fetch_journal(&h);
+    let mut sent = h.reopen();
+    let ended = |sent: &[String]| {
+        sent.iter()
+            .any(|m| m.contains("analysis.label.email") && m.contains(r#""state":"done""#))
+    };
+    sent.extend(h.wait_for(ended));
+    let sent = parse(&sent);
+
+    let jobs = jobs_of(&sent);
+    let at = |key: &str, state: &str| jobs.iter().position(|(k, s)| k == key && s == state);
+    let analysis = at("analysis.label.email", "running").unwrap();
+    let fetched = at("email.fetching", "done").unwrap();
+    assert!(analysis < fetched, "handed on before it ends: {jobs:?}");
+    let ends = sent
+        .iter()
+        .filter(|m| m["ev"] == "job" && m["data"]["state"] == "done");
+    let summaries: Vec<String> = ends.map(|m| shown(&m["data"]["summary"])).collect();
+    let last = &summaries[summaries.len() - 2..];
+    assert_eq!(
+        last,
+        ["1 new \u{b7} 1 failed", "1 analysed"],
+        "{summaries:?}"
+    );
+    let text = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
+    assert!(text.contains("title: Abschlag Oktober"), "{text}");
+    assert!(h.journals().is_empty());
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_fetch_that_handed_on_goes_and_the_next_job_goes_on() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let address = crate::testing::FakeOllama::new(&["m"])
+        .replying(&[answer])
+        .start();
+    let mut h = with_fetched("email-journal-after", &address);
+    let fetch = fetch_journal(&h);
+    let model = json!({ "account": OLLAMA, "model": "m" });
+    let head = json!({
+        "work": { "analysis": {
+            "batch": { "of": { "email": { "email": "a@example.com" } }, "emails": [FETCHED] },
+            "analysis": { "level": "lite", "model": model },
+        } },
+        "after": fetch,
+    });
+    h.write_journal(Id::generate(), &[head.to_string()]);
+    let mut sent = h.reopen();
+    let ended = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
+    sent.extend(h.wait_for(ended));
+    let sent = parse(&sent);
+
+    let jobs = jobs_of(&sent);
+    let analyses = jobs.iter().all(|(key, _)| key == "analysis.label.email");
+    assert!(analyses, "no fetch: {jobs:?}");
+    let text = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
+    assert!(text.contains("title: Abschlag Oktober"), "{text}");
+    assert!(h.journals().is_empty());
+}
