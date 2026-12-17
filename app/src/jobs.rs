@@ -81,6 +81,8 @@ struct Job {
     cancel: Cancel,
     /// Stopped (`cancel_job`, a vault switch), not ended yet.
     stopping: bool,
+    /// What its next call to a model waits for (`ai::calls`).
+    waiting: Option<Text>,
 }
 
 // ----------------------------------------------------------------------------
@@ -106,6 +108,8 @@ struct JobEvent<'a> {
     /// The summary of an ended job, its parts: what it did, or why it
     /// failed.
     summary: &'a [Text],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    waiting: Option<&'a Text>,
     stoppable: bool,
     /// The ended job told its result in the status bar (`Answer`).
     answered: bool,
@@ -178,6 +182,7 @@ fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> se
         done: job.done,
         total: job.total,
         summary,
+        waiting: job.waiting.as_ref().filter(|_| state == "running"),
         stoppable: !ended && !job.stopping && job.kind.stoppable(),
         answered,
     };
@@ -196,6 +201,7 @@ impl App {
             total,
             cancel: Cancel::new(),
             stopping: false,
+            waiting: None,
         };
         self.post_event("job", event(id, &job, &[], false, false));
         self.jobs.running.insert(id, job);
@@ -211,6 +217,27 @@ impl App {
         (job.done, job.total) = (done, total);
         let data = event(id, job, &[], false, false);
         self.post_event("job", data);
+    }
+
+    // ------------------------------------------------------------------------
+    /// What the job `id`'s next call to a model waits for; `None`: it is
+    /// under way.
+    pub fn set_job_waiting(&mut self, id: Id, waiting: Option<Text>) {
+        let Some(job) = self.jobs.running.get_mut(&id) else {
+            return;
+        };
+        if job.waiting == waiting {
+            return;
+        }
+        job.waiting = waiting;
+        let data = event(id, job, &[], false, false);
+        self.post_event("job", data);
+    }
+
+    // ------------------------------------------------------------------------
+    /// The label of the job `id`, while it runs.
+    pub fn job_label(&self, id: Id) -> Option<&Text> {
+        self.jobs.running.get(&id).map(|job| &job.label)
     }
 
     // ------------------------------------------------------------------------
@@ -301,26 +328,9 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// `run_job`, with progress reported as `App::run_with_progress`
-    /// does.
-    pub fn run_job_with_progress<P, T>(
-        &self,
-        id: Id,
-        work: impl FnOnce(crate::app::Progress<P>, &Cancel) -> T + Send + 'static,
-        on_progress: impl FnMut(&mut App, P) + Send + 'static,
-        apply: impl FnOnce(&mut App, T) + Send + 'static,
-    ) where
-        P: Send + 'static,
-        T: Send + 'static,
-    {
-        let progress = self.progress(on_progress);
-        self.run_job(id, move |cancel| work(progress, cancel), apply);
-    }
-
-    // ------------------------------------------------------------------------
     /// The `Cancel` of the job `id`; a cancelled one if the job has ended,
     /// so late work stops at once.
-    fn job_cancel(&self, id: Id) -> Cancel {
+    pub(crate) fn job_cancel(&self, id: Id) -> Cancel {
         if let Some(job) = self.jobs.running.get(&id) {
             return job.cancel.clone();
         }

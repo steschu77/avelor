@@ -12,12 +12,15 @@ use av_pdf::Document;
 use av_utils::cancel::Cancel;
 use av_utils::charsets::from_utf8_or_windows1252;
 use av_utils::error::Error;
+use av_utils::id::Id;
 use av_utils::mime::type_for;
 use av_utils::text::normalize;
 use av_vault::{email, html, md_writer};
 
 use crate::ai;
 use crate::ai::accounts::Resolved;
+use crate::ai::calls::Caller;
+use crate::app::App;
 use crate::texts::{self, Text};
 
 /// How many more words a file must have before its progress is sent again.
@@ -95,6 +98,28 @@ impl Engine {
         match self {
             Engine::Ai(ai) => ai.provider.spec().pdf,
             Engine::None { .. } => false,
+        }
+    }
+}
+
+impl App {
+    // ------------------------------------------------------------------------
+    /// Run `work`, which reads a file of the kind `kind` with `engine`, for
+    /// the job `job`, then `apply` its output: as a call to the model if one
+    /// may read it (`App::call_model`), whether or not its text layer does.
+    pub fn read_for_job<T: Send + 'static>(
+        &mut self,
+        job: Id,
+        engine: &Engine,
+        kind: Kind,
+        work: impl FnOnce(&Cancel) -> T + Send + 'static,
+        apply: impl FnOnce(&mut App, T) + Send + 'static,
+    ) {
+        match engine {
+            Engine::Ai(ai) if kind.by_model() => {
+                self.call_model(Caller::Job(job), ai, work, apply);
+            }
+            _ => self.run_job(job, work, apply),
         }
     }
 }

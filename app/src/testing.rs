@@ -439,7 +439,7 @@ pub fn with_google(name: &str, google: &str, files: &[(&str, String)]) -> Harnes
 
 // ----------------------------------------------------------------------------
 /// A fake Ollama on this computer, for the AI commands: `GET /api/tags`
-/// lists its models; `POST /api/chat` streams its reply as Ollama does (one
+/// lists its models, `/api/ps` that none is loaded; `POST /api/chat` streams its reply as Ollama does (one
 /// JSON object per line, chunked), or, holding, sends the first piece and
 /// keeps the answer open until the client goes away (a reply to stop).
 #[derive(Default)]
@@ -483,7 +483,7 @@ impl FakeOllama {
     }
 
     // ------------------------------------------------------------------------
-    /// Keep the chat requests in `requests`.
+    /// Keep the chat requests, and those that unload a model, in `requests`.
     pub fn recording(mut self, requests: &Arc<Mutex<Vec<Value>>>) -> Self {
         self.requests = Some(Arc::clone(requests));
         self
@@ -544,11 +544,14 @@ impl FakeOllama {
         }
         let mut body = vec![0; length];
         let _ = reader.read_exact(&mut body);
-        if let (Some(requests), "/api/chat") = (&self.requests, path.as_str()) {
+        if let (Some(requests), "/api/chat" | "/api/generate") = (&self.requests, path.as_str()) {
             let request = serde_json::from_slice(&body).unwrap_or_default();
             requests.lock().unwrap().push(request);
         }
 
+        if path == "/api/ps" {
+            return write_json(&mut stream, &json!({ "models": [] }));
+        }
         if path != "/api/chat" {
             let models: Vec<Value> = self
                 .models

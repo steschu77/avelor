@@ -15,9 +15,9 @@ const JOB_REMOVE_DELAY_MS = 1500;
 const JOB_SUMMARY_DELAY_MS = 8000;
 const JOB_STOP_ICON = '#i-stop';
 
-// Show `job` ({ id, label, state, done, total, summary, stoppable, answered }):
-// its card, made on the first event. `summary` is shown after the count, e.g.
-// an ended job's summary; a card with a summary stays a while longer, so it
+// Show `job` ({ id, label, state, done, total, summary, waiting?, stoppable,
+// answered }): its card, made on the first event. After the count comes what it
+// waits for (`waiting`) or an ended job's `summary`; a card with a summary stays a while longer, so it
 // can be read, unless the status bar tells it (`answered`).
 function renderJob(job) {
   let el = jobCards.get(job.id);
@@ -33,7 +33,7 @@ function renderJob(job) {
   el.querySelector('.job__name').textContent = textOf(job.label);
   const pct = job.total > 0 ? Math.round((job.done / job.total) * 100) : 100;
   el.querySelector('.progress > i').style.width = `${pct}%`;
-  const summary = job.state === 'stopping' ? t('job.stopping') : textOf(job.summary);
+  const summary = job.state === 'stopping' ? t('job.stopping') : textOf(job.waiting ?? job.summary);
   el.querySelector('.job__details').textContent = summary
     ? `${job.done} / ${job.total} \u00B7 ${summary}` : `${job.done} / ${job.total}`;
   renderJobStop(el, job);

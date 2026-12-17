@@ -281,14 +281,18 @@ fn pump(app: &mut App) {
     post_page(app, watch, &name, &PageStatus::Reading { words: 0 });
 
     let (file, progress_file, done_file) = (name.clone(), name.clone(), name);
-    app.run_job_with_progress(
+    let progress =
+        app.progress(move |app, words: usize| on_progress(app, job, &progress_file, words));
+    let reader = engine.clone();
+    app.read_for_job(
         job,
-        move |progress, cancel| {
-            read_file(&engine, cancel, &root, &file, kind, |words| {
+        &engine,
+        kind,
+        move |cancel| {
+            read_file(&reader, cancel, &root, &file, kind, |words| {
                 progress.send_latest(words)
             })
         },
-        move |app, words: usize| on_progress(app, job, &progress_file, words),
         move |app, result| on_read(app, job, done_file, result),
     );
 }

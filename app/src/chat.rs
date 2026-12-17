@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use av_llm::{ChatRequest, ChatResponse, Message, Provider, Role, StopReason};
+use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
@@ -21,9 +22,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::ai;
 use crate::ai::accounts::Resolved;
+use crate::ai::calls::Caller;
 use crate::ai::context::Gate;
 use crate::ai::policy::Placeholders;
-use crate::app::{App, Task};
+use crate::app::App;
 use crate::me;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -54,8 +56,9 @@ struct Writing {
     text: String,
     /// What its model wasn't given (`ai::context::Described`).
     left_out: Vec<String>,
-    /// `None` until its worker started: `chat_send` answers first.
-    task: Option<Task>,
+    cancel: Cancel,
+    /// What its call to the model waits for (`ai::calls`).
+    waiting: Option<Text>,
 }
 
 // ----------------------------------------------------------------------------
@@ -132,6 +135,9 @@ struct MessageView<'a> {
     html: String,
     /// `done`, `writing`, `stopped`, or `failed`.
     status: &'static str,
+    /// What one being written waits for (`ai::calls`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    waiting: Option<&'a Text>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<Text>,
     /// Questions offered to ask next (vault.md#conversation).
@@ -311,9 +317,7 @@ fn stop_reply(app: &mut App, id: Id) {
     let Some(writing) = app.chat.writing.remove(&id) else {
         return;
     };
-    if let Some(task) = &writing.task {
-        task.abort();
-    }
+    writing.cancel.cancel();
     log::info!("Chat {id}: reply {} stopped", writing.id);
     if !writing.text.trim().is_empty() {
         app.chat.stopped.insert(writing.id);
@@ -489,7 +493,8 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
         date: DateTime::now(),
         text: String::new(),
         left_out,
-        task: None,
+        cancel: Cancel::new(),
+        waiting: None,
     };
     app.chat.writing.insert(id, writing);
     Some(Start {
@@ -500,34 +505,51 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
 }
 
 // ----------------------------------------------------------------------------
-/// Start the worker writing the reply of `start` in the conversation `id`.
+/// The `Cancel` of the reply being written in the conversation `id`; a
+/// cancelled one if there is none.
+pub fn cancel_of(app: &App, id: Id) -> Cancel {
+    if let Some(writing) = app.chat.writing.get(&id) {
+        return writing.cancel.clone();
+    }
+    let cancel = Cancel::new();
+    cancel.cancel();
+    cancel
+}
+
+// ----------------------------------------------------------------------------
+/// What the reply being written in the conversation `id` waits for before
+/// its model is asked; `None`: it is asked now.
+pub fn set_waiting(app: &mut App, id: Id, waiting: Option<Text>) {
+    let Some(writing) = app.chat.writing.get_mut(&id) else {
+        return;
+    };
+    if writing.waiting != waiting {
+        writing.waiting = waiting;
+        post_conversation(app, id);
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Have the model write the reply of `start` in the conversation `id`.
 /// It sends the text so far as it streams in, coalesced
 /// (`Progress::send_latest`): at most one `ai_delta` per run of the UI
 /// queue.
 fn start_reply(app: &mut App, id: Id, start: Start) {
     let Start { reply, request, ai } = start;
-    let Resolved {
-        client,
-        provider,
-        address,
-        ..
-    } = ai;
-    let task = app.run_with_progress(
-        move |progress, cancel| {
+    let (client, provider, address) = (ai.client.clone(), ai.provider, ai.address.clone());
+    let progress = app.progress(move |app, text: String| on_delta(app, id, reply, text));
+    app.call_model(
+        Caller::Chat(id),
+        &ai,
+        move |cancel| {
             let mut text = String::new();
             client.chat_stream(cancel, &request, |delta| {
                 text.push_str(delta);
                 progress.send_latest(text.clone());
             })
         },
-        move |app, text: String| on_delta(app, id, reply, text),
         move |app, result| on_done(app, id, reply, provider, &address, result),
     );
-    // The continuations run on this (the UI) thread, so they can't look
-    // before this.
-    if let Some(writing) = app.chat.writing.get_mut(&id).filter(|w| w.id == reply) {
-        writing.task = Some(task);
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -642,7 +664,7 @@ fn view(app: &App, id: Id) -> Result<ConversationView<'_>> {
 
 // ----------------------------------------------------------------------------
 fn view_of<'a>(
-    chat: &ChatState,
+    chat: &'a ChatState,
     id: Id,
     doc: &'a Document,
     conversation: &'a Conversation,
@@ -668,6 +690,7 @@ fn view_of<'a>(
                 html: markdown::to_html(&content),
                 content,
                 status: if stopped { "stopped" } else { "done" },
+                waiting: None,
                 error: None,
                 suggestions: m.suggestions.clone(),
                 left_out: m.left_out.clone(),
@@ -687,6 +710,7 @@ fn view_of<'a>(
             content: String::new(),
             html: String::new(),
             status: "failed",
+            waiting: None,
             error: Some(failed.error.clone()),
             suggestions: Vec::new(),
             left_out: Vec::new(),
@@ -707,6 +731,7 @@ fn view_of<'a>(
             html: markdown::to_html(&content),
             content,
             status: "writing",
+            waiting: writing.waiting.as_ref(),
             error: None,
             suggestions: Vec::new(),
             left_out: writing.left_out.clone(),
@@ -787,6 +812,7 @@ fn title_for(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::jobs::JobKind;
     use crate::testing::{self, FakeOllama, Harness, parse, shape};
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
@@ -1377,6 +1403,52 @@ mod tests {
             "Ollama has reached its spend limit of $1.00 this month; raise it under Accounts."
         );
         assert_eq!(conversation(&h, id).messages.len(), 3);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_reply_waits_for_a_job_s_call_and_goes_before_the_next() {
+        let address = FakeOllama::new(&["m"])
+            .replying(&["Yes."])
+            .holding()
+            .start();
+        let mut h = with_chat("chat-waits", &address);
+        let picked = h.app.settings.chat_model();
+        let what = Text::new("feature.conversations");
+        let ai = h.app.ai.choose(picked, what, DateTime::now()).unwrap();
+        let label = Text::new("email.fetching").arg("email", "jan@example.com");
+        let job = h.app.start_job(JobKind::EmailAnalysis, label, 2);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let order = Arc::new(Mutex::new(Vec::new()));
+        let asked = Arc::clone(&order);
+        let next = ai.clone();
+        h.app.call_model(
+            Caller::Job(job),
+            &ai,
+            move |_| wait.recv(),
+            move |app, _| {
+                let work = move |_: &Cancel| asked.lock().unwrap().push("the job's next");
+                app.call_model(Caller::Job(job), &next, work, |_, ()| {});
+            },
+        );
+        let args = json!({ "conversation": CHAT_ID, "retry": Q1 });
+        let sent = h.call("chat_send", args);
+        let shown = events(&sent, "conversation");
+        let waiting = shown[0]["messages"].as_array().unwrap().last().unwrap();
+        assert_eq!(waiting["status"], "writing");
+        assert_eq!(
+            testing::shown(&waiting["waiting"]),
+            "waiting for \u{201c}Fetching email \u{b7} jan@example.com\u{201d}"
+        );
+
+        go.send(()).unwrap();
+        let sent = parse(&h.wait_for(|sent| sent.iter().any(|t| t.contains("ai_delta"))));
+        let shown = events(&sent, "conversation");
+        let asked = shown[0]["messages"].as_array().unwrap().last().unwrap();
+        assert!(asked.get("waiting").is_none(), "{asked}");
+        assert!(order.lock().unwrap().is_empty(), "the reply first");
+        h.call("chat_stop", json!({ "conversation": CHAT_ID }));
+        h.wait_for(|_| !order.lock().unwrap().is_empty());
     }
 
     // ------------------------------------------------------------------------

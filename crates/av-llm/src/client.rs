@@ -120,6 +120,17 @@ impl Client {
     }
 
     // ------------------------------------------------------------------------
+    /// Free the memory `model` takes on the server, before another model is
+    /// loaded. Ollama only: the cloud providers' models aren't the user's to
+    /// load.
+    pub fn unload(&self, cancel: &Cancel, model: &str) -> Result<()> {
+        match self.provider {
+            Provider::Ollama => ollama::unload(self, cancel, model),
+            _ => Ok(()),
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// Cancelling `cancel` stops the answer.
     pub fn chat_stream(
         &self,

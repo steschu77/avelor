@@ -1,0 +1,327 @@
+//! The calls to a model (`architecture.md#model-calls`): each starts here.
+//! The models on this PC share its memory and its processor, so their calls
+//! take turns, with one model loaded at a time; a cloud model's start at
+//! once.
+
+use av_utils::cancel::Cancel;
+use av_utils::id::Id;
+
+use super::accounts::Resolved;
+use super::policy;
+use crate::app::App;
+use crate::chat;
+use crate::texts::Text;
+
+// ----------------------------------------------------------------------------
+/// What a call is for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Caller {
+    /// The reply being written in this conversation.
+    Chat(Id),
+    Job(Id),
+}
+
+impl Caller {
+    // ------------------------------------------------------------------------
+    /// Its place in the order: a chat before every job, as the user waits for
+    /// it, and the jobs as they started (ids sort by time), not as they ask:
+    /// two jobs taking turns would load their models anew for every item.
+    fn place(self) -> Option<Id> {
+        match self {
+            Caller::Chat(_) => None,
+            Caller::Job(id) => Some(id),
+        }
+    }
+}
+
+type Done = Box<dyn FnOnce(&mut App) + Send>;
+
+// ----------------------------------------------------------------------------
+struct Waiting {
+    caller: Caller,
+    ai: Resolved,
+    cancel: Cancel,
+    work: Box<dyn FnOnce(&Cancel) -> Done + Send>,
+}
+
+// ----------------------------------------------------------------------------
+/// The calls to the models on this PC (`App::calls`).
+#[derive(Default)]
+pub struct ModelCalls {
+    /// Whose call is under way, until its worker has returned: Ollama works
+    /// on a stopped one until then.
+    running: Option<Caller>,
+    waiting: Vec<Waiting>,
+    /// The model used last, still in memory.
+    loaded: Option<Resolved>,
+}
+
+impl ModelCalls {
+    // ------------------------------------------------------------------------
+    /// Take out the call whose turn it is. Stopped ones are dropped.
+    fn next(&mut self) -> Option<Waiting> {
+        self.waiting.retain(|call| !call.cancel.is_cancelled());
+        let places = self.waiting.iter().map(|call| call.caller.place());
+        let (i, _) = places.enumerate().min_by_key(|(_, place)| *place)?;
+        Some(self.waiting.remove(i))
+    }
+
+    // ------------------------------------------------------------------------
+    /// `ai`'s model is used from now on: the one to unload for it.
+    fn load(&mut self, ai: &Resolved) -> Option<Resolved> {
+        let before = self.loaded.replace(ai.clone())?;
+        let same = (&before.address, &before.model) == (&ai.address, &ai.model);
+        (!same).then_some(before)
+    }
+}
+
+impl App {
+    // ------------------------------------------------------------------------
+    /// Run `work`, which asks `ai`'s model, on a worker for `caller`, under
+    /// its `Cancel`, then `apply` its output on the UI thread -- also after a
+    /// stop, so `apply` checks it is still wanted. A model on this PC takes
+    /// one call at a time: until it is its turn, the job or the reply tells
+    /// what it waits for.
+    pub fn call_model<T: Send + 'static>(
+        &mut self,
+        caller: Caller,
+        ai: &Resolved,
+        work: impl FnOnce(&Cancel) -> T + Send + 'static,
+        apply: impl FnOnce(&mut App, T) + Send + 'static,
+    ) {
+        let cancel = match caller {
+            Caller::Chat(id) => chat::cancel_of(self, id),
+            Caller::Job(id) => self.job_cancel(id),
+        };
+        if !policy::is_local(ai.provider, &ai.address, &ai.model) {
+            return self.spawn(cancel, true, work, apply);
+        }
+        self.calls.waiting.push(Waiting {
+            caller,
+            ai: ai.clone(),
+            cancel,
+            work: Box::new(move |cancel| {
+                let out = work(cancel);
+                Box::new(move |app| apply(app, out))
+            }),
+        });
+        self.next_call();
+    }
+
+    // ------------------------------------------------------------------------
+    /// Start the next call, unless one is under way, and tell the others
+    /// what they wait for.
+    fn next_call(&mut self) {
+        if self.calls.running.is_none()
+            && let Some(call) = self.calls.next()
+        {
+            let Waiting {
+                caller,
+                ai,
+                cancel,
+                work,
+            } = call;
+            self.calls.running = Some(caller);
+            let before = self.calls.load(&ai);
+            self.tell_waiting(caller, None);
+            self.spawn(
+                cancel,
+                true,
+                move |cancel| {
+                    if let Some(before) = before {
+                        unload(&before, &ai.model);
+                    }
+                    work(cancel)
+                },
+                // The job asks for its next call first, so it keeps its turn.
+                |app, done| {
+                    done(app);
+                    app.calls.running = None;
+                    app.next_call();
+                },
+            );
+        }
+        self.tell_waiting_calls();
+    }
+
+    // ------------------------------------------------------------------------
+    /// Tell every waiting caller whose call is under way. One whose own it is
+    /// follows at once.
+    fn tell_waiting_calls(&mut self) {
+        let Some(running) = self.calls.running else {
+            return;
+        };
+        let text = match running {
+            Caller::Chat(_) => Text::new("ai.waits_for_chat"),
+            Caller::Job(id) => match self.job_label(id) {
+                Some(label) => Text::new("ai.waits_for").arg("job", label.clone()),
+                None => return, // ended, its call about to return
+            },
+        };
+        let waiting = self.calls.waiting.iter();
+        let callers: Vec<Caller> = waiting
+            .filter(|call| !call.cancel.is_cancelled() && call.caller != running)
+            .map(|call| call.caller)
+            .collect();
+        for caller in callers {
+            self.tell_waiting(caller, Some(text.clone()));
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    fn tell_waiting(&mut self, caller: Caller, text: Option<Text>) {
+        match caller {
+            Caller::Chat(id) => chat::set_waiting(self, id, text),
+            Caller::Job(id) => self.set_job_waiting(id, text),
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Take the model of `before` out of memory for `next`: both may not fit. Not
+/// stopped with the call: it would stay then.
+fn unload(before: &Resolved, next: &str) {
+    log::info!("Unloading {} for {next}", before.model);
+    if let Err(e) = before.client.unload(&Cancel::new(), &before.model) {
+        log::warn!("Could not unload {}: {e}", before.model);
+    }
+}
+
+// ----------------------------------------------------------------------------
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jobs::{self, JobKind};
+    use crate::testing::{FakeOllama, Harness, parse, shown};
+    use av_llm::{Client, Provider};
+    use serde_json::Value;
+    use std::sync::mpsc::{Sender, channel};
+    use std::sync::{Arc, Mutex};
+
+    // ------------------------------------------------------------------------
+    /// `model` of the Ollama at `address`.
+    fn local(address: &str, model: &str) -> Resolved {
+        Resolved {
+            account: Id::generate(),
+            model: model.to_string(),
+            client: Client::new(Provider::Ollama, None).with_base_url(address),
+            provider: Provider::Ollama,
+            address: address.to_string(),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// A job labelled `label`, whose id sorts after those before.
+    fn job(h: &mut Harness, label: &str) -> Id {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let label = Text::new("job.notice").arg("job", label).arg("text", "x");
+        h.app.start_job(JobKind::EmailAnalysis, label, 1)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Ask `ai` for `job`: the call returns once told to, and notes `name` in
+    /// `log` when it begins and once it is applied.
+    fn ask(h: &mut Harness, log: &Log, job: Id, ai: &Resolved, name: &'static str) -> Sender<()> {
+        let (go, wait) = channel();
+        let (began, applied) = (Arc::clone(log), Arc::clone(log));
+        h.app.call_model(
+            Caller::Job(job),
+            ai,
+            move |_| {
+                began.lock().unwrap().push(format!("{name} asked"));
+                let _ = wait.recv();
+            },
+            move |_, ()| applied.lock().unwrap().push(format!("{name} applied")),
+        );
+        go
+    }
+
+    type Log = Arc<Mutex<Vec<String>>>;
+
+    // ------------------------------------------------------------------------
+    /// `log` once it has `n` entries, and what the page got until then.
+    fn logged(h: &mut Harness, log: &Log, n: usize) -> (Vec<String>, Vec<Value>) {
+        let sent = h.wait_for(|_| log.lock().unwrap().len() >= n);
+        (log.lock().unwrap().clone(), parse(&sent))
+    }
+
+    // ------------------------------------------------------------------------
+    /// What `job` waits for, as its last event among `sent` says.
+    fn waits(sent: &[Value], job: Id) -> String {
+        let mut events = sent.iter().filter(|m| m["data"]["id"] == job.to_string());
+        shown(&events.next_back().expect("an event")["data"]["waiting"])
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn calls_on_this_pc_take_turns_in_the_order_of_their_jobs() {
+        let mut h = Harness::new("calls-turns");
+        let address = FakeOllama::new(&["m"]).start();
+        let ai = local(&address, "m");
+        let log = Log::default();
+        let [a, b, c] = ["a", "b", "c"].map(|label| job(&mut h, label));
+        let b1 = ask(&mut h, &log, b, &ai, "b");
+        logged(&mut h, &log, 1);
+        h.take();
+        let c1 = ask(&mut h, &log, c, &ai, "c");
+        let a1 = ask(&mut h, &log, a, &ai, "a");
+        let sent = parse(&h.take());
+        assert_eq!(waits(&sent, a), "waiting for \u{201c}b: x\u{201d}");
+        assert_eq!(waits(&sent, c), "waiting for \u{201c}b: x\u{201d}");
+
+        b1.send(()).unwrap();
+        let (said, sent) = logged(&mut h, &log, 3);
+        assert_eq!(said[1..], ["b applied", "a asked"]);
+        assert_eq!(waits(&sent, a), "", "asked now");
+        assert_eq!(waits(&sent, c), "waiting for \u{201c}a: x\u{201d}");
+        a1.send(()).unwrap();
+        c1.send(()).unwrap();
+        assert_eq!(logged(&mut h, &log, 6).0[5], "c applied");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_stopped_call_gives_its_turn_away() {
+        let mut h = Harness::new("calls-stopped");
+        let address = FakeOllama::new(&["m"]).start();
+        let ai = local(&address, "m");
+        let log = Log::default();
+        let [a, b, c] = ["a", "b", "c"].map(|label| job(&mut h, label));
+        let a1 = ask(&mut h, &log, a, &ai, "a");
+        logged(&mut h, &log, 1);
+        let _b1 = ask(&mut h, &log, b, &ai, "b");
+        let c1 = ask(&mut h, &log, c, &ai, "c");
+        jobs::stop(&mut h.app, b);
+        a1.send(()).unwrap();
+        c1.send(()).unwrap();
+        let (said, _) = logged(&mut h, &log, 4);
+        assert_eq!(said, ["a asked", "a applied", "c asked", "c applied"]);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_model_is_unloaded_before_another_and_a_cloud_one_waits_for_nobody() {
+        let mut h = Harness::new("calls-unload");
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let address = FakeOllama::new(&["m", "n"]).recording(&requests).start();
+        let log = Log::default();
+        let [a, b] = ["a", "b"].map(|label| job(&mut h, label));
+        for (job, model, name) in [(a, "m", "1"), (a, "m", "2"), (b, "n", "3")] {
+            let go = ask(&mut h, &log, job, &local(&address, model), name);
+            go.send(()).unwrap();
+        }
+        logged(&mut h, &log, 6);
+        let unload = serde_json::json!({ "model": "m", "keep_alive": 0 });
+        assert_eq!(*requests.lock().unwrap(), [unload]);
+
+        let held = ask(&mut h, &log, a, &local(&address, "n"), "4");
+        let cloud = local(&address, "gpt-oss:120b-cloud");
+        let go = ask(&mut h, &log, b, &cloud, "5");
+        go.send(()).unwrap();
+        let (said, _) = logged(&mut h, &log, 9);
+        assert!(said.contains(&"5 applied".to_string()), "{said:?}");
+        assert!(!said.contains(&"4 applied".to_string()), "{said:?}");
+        held.send(()).unwrap();
+        assert_eq!(requests.lock().unwrap().len(), 1, "n stays");
+    }
+}
