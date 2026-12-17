@@ -166,7 +166,7 @@ instead (`editor.md#toolbar`).
 
 ### Keeping a caret placeable <a id="caret"></a>
 
-Three Chrome behaviors, worked around in `blocks.js` and `editor.js`:
+Two Chrome behaviors, worked around in `blocks.js` and `editor.js`:
 
 - **A container with only a zero-length text node refuses a caret.**
   `ensureCaretable(el)` strips any empty text-node children and appends a
@@ -179,18 +179,28 @@ Three Chrome behaviors, worked around in `blocks.js` and `editor.js`:
   text right after creating it, and `healLeakedTyping()` (called at the top
   of every `input` event) detects growth and moves the grown tail back out
   as a plain sibling. This only ever needs to fire once per closed span.
-- **Chromium leaves bare text directly under the editor root** after the
-  document is cleared (e.g. select-all-delete). `ensureBlockStructure()`
-  wraps meaningful root-level content that isn't already one of
-  `ROOT_BLOCK_TAGS` in a fresh paragraph, while discarding whitespace-only
-  text nodes introduced by HTML formatting. It runs after essentially every
-  edit.
+
+### The block structure <a id="block-structure"></a>
+
+The browsers' own edits can leave the shape `editor.md#block-model`
+describes. `ensureBlockStructure()` brings it back, after essentially every
+edit, with the caret where it was:
+
+- **Text directly under the editor root** goes into a fresh paragraph, as
+  does anything there that isn't one of `ROOT_BLOCK_TAGS`; whitespace-only
+  text nodes from HTML formatting are dropped. It comes from typing into an
+  empty editor, or after the document was cleared (select-all-delete). A
+  caret left outside the paragraph would start a new one with every letter.
+- **A list directly inside a list** goes to the end of the item before it,
+  into the nested list that is there; with no item before it, its own items
+  move up. The markdown has no form for it, so it would be lost with the
+  next save.
 
 ### The trailing paragraph <a id="trailing"></a>
 
 Paragraphs, headings, and lists let the user leave them with Enter on their
-own — a list exits on an empty final item, paragraphs/headings just split.
-Code blocks, blockquotes, tables, and rules don't: if the document's *last*
+own — a list exits on an empty item (`editor.md#lists`),
+paragraphs/headings just split. Code blocks, blockquotes, tables, and rules don't: if the document's *last*
 block were one of these, there would be nothing after it to click into.
 
 `ensureTrailingParagraph()` appends an empty `<p><br></p>` whenever the
@@ -241,7 +251,14 @@ that function's point of view.
 - **Backspace at the very start of a list item** un-indents it to a plain
   paragraph first (`convertListItemToParagraph`), splitting the list around
   it if it was in the middle — the same two-step behavior as Notion,
-  Google Docs, and Word.
+  Google Docs, and Word. What the item holds besides, more paragraphs or a
+  nested list, comes out after the paragraph.
+- **Enter on an empty item** moves it out one level, as Shift+Tab does, so
+  it ends the list at the top level. An item is empty if it has nothing of
+  its own; a nested list in it goes along.
+- **Enter in a list with blank lines**, whose items hold paragraphs, makes
+  a new item from the caret on (`splitListItem`), as in one without; the
+  browser would add a paragraph to the item.
 - **Tab** (`indentListItem`) nests the current item as a child list under
   the previous sibling item. **Shift+Tab** (`outdentListItem`) moves it out
   one level, taking any items that followed it along as its own nested
@@ -256,6 +273,8 @@ that function's point of view.
 | Caret in a paragraph, `1. ` (or any number of up to three digits followed by `. `) typed | space | Converts to a numbered list item; that number becomes the list's `start`. |
 | Caret in a list item with a previous sibling item | Tab | Nests the item one level deeper, under the previous item. |
 | Caret in a nested list item | Shift+Tab | Un-nests one level; a top-level item becomes a plain paragraph instead. |
+| Caret in an empty list item | Enter | Un-nests one level, with the items after it as its own nested list; a top-level item becomes a plain paragraph, splitting the list if the item was in the middle. |
+| Caret in a list item's paragraph (a list with blank lines) | Enter | Splits the item there. |
 | Caret at the start of an `LI` | Backspace | Un-indents to a plain paragraph (splitting the list if the item was in the middle) — it does **not** merge into the previous item's text. |
 
 ### Blockquotes <a id="blockquotes"></a>
