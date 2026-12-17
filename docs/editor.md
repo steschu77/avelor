@@ -19,7 +19,8 @@ and so on): `selection.js` (`editor.md#selection`), `blocks.js`
 (`editor.md#block-model`, `editor.md#caret`, `editor.md#trailing`,
 `editor.md#merging`, `editor.md#lists`, `editor.md#blockquotes`,
 `editor.md#code-blocks`), `tables.js` (`editor.md#tables`), `shortcuts.js`
-(`editor.md#shortcuts`), `paste.js` (`editor.md#paste`); `checklist.js`
+(`editor.md#shortcuts`), `copy.js` (`editor.md#copy`), `paste.js`
+(`editor.md#paste`); `checklist.js`
 (`editor.md#checklists`) and `links.js` (`editor.md#links`) are plain
 functions, as they hold no state.
 
@@ -514,6 +515,35 @@ supplies its own markup and the editor doesn't hardcode a layout.
 | Caret in an `H1` | click H2 toolbar button | Becomes `H2`. |
 | Caret in an `H2`, H2 toolbar button clicked again | click | Toggles back to a plain paragraph. |
 | Bold toggled via toolbar/Ctrl+B | click / Ctrl+B | Produces `<strong>`, never raw `<b>` (renamed immediately). |
+
+### Copy and cut <a id="copy"></a>
+
+A selection over several blocks is put on the clipboard by the editor
+(`copy.js`), in edit mode and while the content is read, in two forms:
+
+- **HTML**, the blocks selected with the list or quote that holds them, for
+  what takes formatted text, the app's own paste (`editor.md#paste`) too.
+- **Plain text**, the same as markdown (`serializeMarkdown`): a task's `[x]`,
+  a code block's fence and language, a link's URL. The browser's has the
+  words alone.
+
+The browser's own copy stays for a selection within one paragraph, list
+item or code block, which is copied for its words, within one table, whose
+cells it parts with tabs, as a spreadsheet takes them, and for one that
+leaves the content.
+
+- **The first item keeps its box** (`keepFirstBox`): the caret can't stand
+  before it (`editor.md#checklists`), so the selection lacks it.
+- **A table beside other blocks comes whole**, as markdown has none without
+  its header.
+- **Whole lines selected** end at the start of the next block, which is
+  left out (`dropEmptyEnd`).
+
+| State | Input | Result |
+|---|---|---|
+| Two tasks selected | Ctrl+C, pasted as plain text | `- [x] one` and `- [ ] two` |
+| Words within one item selected | Ctrl+C | The words, without bullet and box. |
+| Several blocks selected, edit mode | Ctrl+X | Copied the same way, then deleted as by Delete. |
 
 ### Paste and drop sanitization <a id="paste"></a>
 
