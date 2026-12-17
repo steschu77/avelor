@@ -691,8 +691,9 @@ Conventions the page keeps:
   `row-title`, `page-title`, …) come before the areas' files, so a block
   rule can override a component; values that must change together live in
   one token or class; BEM without prefix; states as ARIA attributes where
-  one fits, `is-*` otherwise; every class used is defined and nothing
-  defined goes unused (`development.md#measuring-size`).
+  one fits, `is-*` otherwise; every class defined is used, and one used
+  has a rule or is what a script finds the element by. No check holds
+  this.
 - **Layers** (the Recede design): the chrome sits on `--c-shade`, lists on
   `--c-paper`, the active content on `--c-card` with `--shadow-raise` /
   `--shadow-card`. New UI follows these layers.
