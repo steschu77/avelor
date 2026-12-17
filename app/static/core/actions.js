@@ -1,9 +1,4 @@
-// The page's actions (architecture.md#actions): what a key, a menu, a
-// button or Go to (ui.md#go-to) starts, registered once by id. One keydown
-// handler runs them by their shortcut: the first action with the key's
-// shortcut whose `when` holds. A key something else already handled
-// (`defaultPrevented`, e.g. Ctrl+I as italic in an editor) is left alone,
-// and none acts behind an open dialog.
+// The page's actions and their one keydown handler: architecture.md#actions.
 // The menu registers its Esc (ui/menu.js) before the vault pages theirs
 // and their Ctrl+Enter (ui/page.js): app.js imports the menu first.
 

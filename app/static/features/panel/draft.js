@@ -1,15 +1,8 @@
-// The draft card (panel.md#draft): the side panel's card of an entity not
-// made yet (model/drafts.js), drawn in a view of its own while the panel's
-// mode is `draft` (`panelMode`, features/selection.js), as a transaction's card
-// is. The parts of a made entity's card (features/panel/panel.js): the
-// title typed in at its head; the details and their editors
-// (`renderCardDetails`), which write to the draft through
-// model/structure.js; the projects and labels; its link; the body's
-// editor, editable from the start and kept from the host until Create.
-// Then Create (Ctrl+Enter), which selects the new entity, or goes back to
-// the entry a task was made for (`draftBack`), and Discard (Esc, with the
-// focus outside a field or the editor); the host's refusal under them. The
-// card stays built while the draft is kept, hidden or shown.
+// The draft card: panel.md#draft. It draws itself in a view of its own
+// while the panel's mode is `draft`, as a transaction's card does, from the
+// parts of a made entity's card (features/panel/panel.js); the body is kept
+// from the host until Create. The card stays built while the draft is
+// kept, hidden or shown.
 
 import { registerAction, runAction, shortcutText } from '../../core/actions.js';
 import { $, accEl } from '../../core/dom.js';

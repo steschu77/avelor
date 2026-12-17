@@ -53,11 +53,9 @@ store.subscribe(
     else projectNameEl.textContent = t('sidebar.all_projects');
   });
 
-// After the name, the header names the words filtering, the source and the
-// active labels, each with an x that takes it out of the filter, and a "+"
-// that adds a label, while any label is in use: looked at once per frame,
-// not once per entity of an indexing. After more than one, Clear filters
-// ends them all; the project, the head's name, stays.
+// The filter's chips after the name, the "+" and Clear filters:
+// ui.md#vault-panel. Whether any label is in use is looked at once per
+// frame, not once per entity of an indexing.
 const labelFilterEl = $('label-filter');
 const labelAddBtn = $('label-add-btn');
 const clearFiltersBtn = $('clear-filters-btn');
@@ -318,13 +316,9 @@ projectDescAddBtn.addEventListener('click', () => {
   projectDescEl.focus();
 });
 
-// The project's menu: its pill's (`projectMenu`), the description saved
-// before a delete, with two of the header's own. Blueprint: a project
-// without one gets a shipped blueprint, from a submenu as New project's
-// (features/sidebar.js); its name, and the checks and labels it brings, go
-// into the project's block (`withBlueprint`), which keeps what it has. A
-// blueprint stays: once set, the entry is gone. Link to: a project without
-// a link picks one, as its "+" among its details does.
+// The project's menu, its pill's (`projectMenu`) with the header's
+// Blueprint and Link to: panel.md#projects, panel.md#blueprint. The
+// description is saved before a delete.
 const projectMoreBtn = $('project-more-btn');
 projectMoreBtn.addEventListener('click', () => {
   const project = projects.get(descProjectId);

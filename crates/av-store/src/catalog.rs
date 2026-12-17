@@ -1,8 +1,6 @@
-//! The catalog: a row per file of a vault's index, its text as the app
-//! holds it and the words a search reads (`vault.md#search`), in an SQLite
-//! file per vault outside it. A text read from its file once it had settled
-//! keeps the file's stamp: it is cached, and stands for the file while the
-//! two stamps agree; the caller compares them.
+//! The catalog (`vault.md#catalog`): a row per file of a vault's index, in
+//! an SQLite file per vault outside it. Whether a row's stamp is its file's,
+//! the caller compares.
 
 use std::collections::HashSet;
 use std::ffi::{CStr, OsString};
@@ -17,14 +15,12 @@ use av_utils::fs::FileStamp;
 
 use crate::sqlite::{self, Db};
 
-/// The version of what a row holds, part of the file's name: another
-/// version is another file, read afresh, never migrated. The app makes the
-/// words (`search::words_of`), so a change to how is another version too.
+/// The version of what a row holds, part of the file's name
+/// (`vault.md#catalog`, Formats).
 pub const FORMAT: u32 = 1;
 
-/// A file read sooner than this after its last change keeps no stamp: a
-/// second change within the same clock tick and of the same size keeps the
-/// stamp, and the row's text would come back on every start.
+/// A file read sooner than this after its last change keeps no stamp
+/// (`vault.md#catalog`, The stamp).
 pub const SETTLED: Duration = Duration::from_secs(2);
 
 const SCHEMA: &CStr = c"

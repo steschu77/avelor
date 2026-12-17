@@ -197,17 +197,7 @@ export function expandPanel() {
 }
 
 // ----------------------------------------------------------------------------
-// Which panel shows what, derived from store state alone:
-// - 'draft': `selected_draft`, the draft card (features/panel/draft.js),
-//   whatever the lens,
-// - 'day': the calendar lens is active: `selected_day`'s events,
-// - 'transaction': `selected_transaction` is a transaction of `selected_entity`,
-// - 'leg': `selected_entity` is one of the parts of `selected_leg`,
-// - 'thread': `selected_thread` exists and `selected_entity` (if any) is one
-//   of its members,
-// - 'document': `selected_entity` is a known entity, shown standalone,
-// - 'none': nothing selected (or the selection was deleted): the empty
-//   preview.
+// Which panel shows what, from the store alone: panel.md#panel-state.
 export function panelMode({ selected_draft, selected_lens, selected_entity, selected_thread, selected_transaction, selected_leg }) {
   if (selected_draft) {
     return 'draft';

@@ -1,30 +1,8 @@
-// The status bar (index.html footer.statusbar), a snackbar: it floats over
-// the bottom of the main area and slides in while the store's `notices` has
-// one to show -- the newest -- and out when it has none. A notice is
-// something the host reported:
-// - an error (`showError`, model/state.js; the `notice` event at level
-//   error, or a failed call nobody handled, below): a failed save,
-//   settings it couldn't write, an email a fetch couldn't write. It stays
-//   until its x dismisses it; the same text again doesn't stack up (autosave
-//   retries a failed save every 4 s).
-// - an error of the page's own (below), which the host logs too.
-// - what an undo or a redo did, or an auto-sync's new email (the `notice`
-//   event at level info). It goes on its own after `NOTICE_INFO_MS`, not
-//   while the mouse is over the bar.
-// - what a job the user started wrote (the `notice` event with `stays`,
-//   jobs.rs's `Answer`), or an import of the page's own (`informResult`):
-//   it stays until its x.
-// - what the page did that Ctrl+Z takes back, a delete or a link replaced,
-//   with Undo (`informUndoable`), an info notice too; so is what needs a
-//   vault while none is open, with what makes or opens one
-//   (`informActions`, features/welcome.js). A folder asked about before it
-//   opens as a vault stays (features/workspace/vault.js).
-// One about an entity has Show, which shows it where it lives (the
-// `documents.show_made` action, features/lenses/documents.js); one about a
-// source's entries shows them filtered to it, in their lens (`sources.show`,
-// features/sources.js).
-// A file changed outside the app is asked about in a dialog instead
-// (features/conflict.js).
+// The status bar (index.html footer.statusbar), a snackbar of the store's
+// `notices`: ui.md#status-bar. The same error again doesn't stack up, as
+// autosave retries a failed save every 4 s. A job's notice that stays is
+// jobs.rs's `Answer`. A file changed outside the app is asked about in a
+// dialog instead (features/conflict.js).
 
 import { accEl } from '../core/dom.js';
 import { titled } from '../core/dom.js';

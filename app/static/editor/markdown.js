@@ -17,8 +17,7 @@ const MD_KNOWN_TAGS = new Set([...CONTENT_TAGS, 'INPUT']);
 
 const MD_BLOCK_TAGS = new Set(ROOT_BLOCK_TAGS);
 
-// Render the editor root's content as a markdown body: blocks separated by
-// one blank line, one trailing newline, or the empty string for no content.
+// The editor root's content as a markdown body (markdown.md#serializing).
 export function serializeMarkdown(root) {
   const blocks = [];
   for (const node of mdChildren(root)) {
@@ -229,9 +228,8 @@ function mdRenderTableRow(cells) {
 // ---------------------------------------------------------------------------
 // Inline content.
 
-// The inline content of a leaf block. A trailing <br> is a placeholder
-// (or a hard break with nothing after it, which is the same thing on
-// screen), never a line break to keep.
+// The inline content of a leaf block, without its trailing <br>s
+// (markdown.md#serializing).
 function mdRenderInlineBlock(el) {
   const nodes = mdChildren(el);
   while (nodes.length > 0 && mdIsTag(nodes[nodes.length - 1], 'BR')) nodes.pop();
@@ -270,19 +268,12 @@ function mdOptionalTitle(el) {
 // ---------------------------------------------------------------------------
 // Escaping.
 
-// Exactly the characters that could be misread as markdown syntax if they
-// came from literal text -- unconditionally, regardless of position. Never
-// applied inside <pre>/<code>, whose content is written verbatim.
+// Tier 1 of markdown.md#escaping.
 function mdEscapeText(text) {
   return text.replace(/[\\`*_~[\]<]/g, '\\$&');
 }
 
-// A line's rendered text needs `#`/`-`/`+`/`>` or a leading `N.`/`N)`
-// escaped only when it is genuinely the first thing on that markdown line
-// -- and only those, since every other marker-capable character is already
-// escaped by `mdEscapeText` wherever it came from literal text, so a leading
-// one of *those* in the rendered output can only be real syntax this
-// serializer inserted (e.g. `**bold**`), never a leftover literal.
+// Tier 2 of markdown.md#escaping, on every line of `text`.
 function mdEscapeLeadingMarkers(text) {
   return text.split('\n').map(mdEscapeLeadingMarker).join('\n');
 }

@@ -1,10 +1,9 @@
-// The panel's context column, expanded or half-open (index.html,
-// .panel__context, `panel_size`): tabs about what the panel shows --
-// Conversation (features/assistant/assistant.js), Tasks (features/new.js) and
-// Linked (features/linked.js). One tab shows at a time, the one picked last
-// while the app runs. A tab registers itself, in the order the strip shows
-// them, which is the order app.js imports their files in; a card's buttons
-// open them.
+// The panel's context column (index.html, .panel__context):
+// panel.md#context-column. Its tabs are Conversation
+// (features/assistant/assistant.js), Tasks (features/new.js) and Linked
+// (features/linked.js); one shows at a time, the one picked last while the
+// app runs. A tab registers itself, and the strip shows them in the order
+// app.js imports their files.
 
 import { $, accEl } from '../core/dom.js';
 import { t } from '../core/text.js';

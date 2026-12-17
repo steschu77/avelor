@@ -23,16 +23,15 @@ const LAYERS: &[&str] = &["core/", "editor/", "model/", "ui/", "features/"];
 const OWN_LANGUAGES: &[&str] = &["en", "de", "es"];
 
 // ----------------------------------------------------------------------------
-/// The page source `path` under `static_dir`. The sources are ASCII-only,
-/// with escapes for anything else (`architecture.md#page`): a non-ASCII
-/// character is an error that names its line and column.
+/// The page source `path` under `static_dir`, ASCII-only
+/// (`architecture.md#ascii`).
 fn read_source(static_dir: &Path, path: &str) -> Result<String, String> {
     let text = fs::read_to_string(static_dir.join(path)).map_err(|e| e.to_string())?;
     for (row, line) in text.lines().enumerate() {
         if let Some((col, c)) = line.chars().enumerate().find(|(_, c)| !c.is_ascii()) {
             return Err(format!(
                 "line {}, column {}: {c:?} (U+{:04X}) isn't ASCII; write it as an escape \
-                 (architecture.md#page)",
+                 (architecture.md#ascii)",
                 row + 1,
                 col + 1,
                 c as u32
@@ -567,7 +566,7 @@ fn blueprints(root: &Path) -> Vec<String> {
 // ----------------------------------------------------------------------------
 /// The manifest's version (`res/avelor.exe.manifest`, `assemblyIdentity`),
 /// which the resource compiler takes as it is: the workspace's with `.0`,
-/// or the build fails (development.md, CI and releases).
+/// or the build fails (`development.md#ci`).
 fn check_manifest(root: &Path) {
     let path = root.join("res/avelor.exe.manifest");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
@@ -585,7 +584,7 @@ fn check_manifest(root: &Path) {
     assert!(
         version == want,
         "res/avelor.exe.manifest: assemblyIdentity's version is {version}, not {want}, the \
-         workspace's version (development.md, CI and releases)"
+         workspace's version (development.md#ci)"
     );
 }
 

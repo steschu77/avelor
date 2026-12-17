@@ -1,9 +1,8 @@
 //! Google accounts (accounts.md#google-file): one YAML file per account in
-//! the vault's `.avelor/accounts/`, its refresh token DPAPI-encrypted with the
-//! app (on Linux, in a file only the user can read;
-//! `config::files::SecretFile`); the token never enters the YAML or the
-//! vault. `GoogleAccounts` holds the open vault's accounts; the rest of the
-//! app reaches them only through it.
+//! the vault's `.avelor/accounts/`, its refresh token kept with the app
+//! (accounts.md#secrets, `config::files::SecretFile`). `GoogleAccounts`
+//! holds the open vault's accounts; the rest of the app reaches them only
+//! through it.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -252,8 +251,8 @@ fn max_size_default() -> u32 {
 }
 
 // ----------------------------------------------------------------------------
-/// The account's email auto-sync (`email::auto_sync`): every 15 minutes, the
-/// email that matches `filter` and arrived since `since` is fetched.
+/// The account's email auto-sync (email.md#email-auto-sync), run every
+/// `SYNC_EVERY` by `email::auto_sync`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct AutoSync {
@@ -301,7 +300,7 @@ pub struct CalendarSource {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
-    /// Synced every 15 minutes (`calendar::auto_sync`); written only when
+    /// Synced every `SYNC_EVERY` (`calendar::auto_sync`); written only when
     /// on.
     #[serde(default, skip_serializing_if = "is_false")]
     pub auto_sync: bool,

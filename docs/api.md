@@ -92,7 +92,7 @@ The structural commands go through `structureCall`
 
 ## Commands
 
-### Vault commands
+### Vault commands <a id="vault-cmds"></a>
 
 Host modules: `api.rs`, `settings.rs`, `me.rs`, `kept.rs`, `about.rs`,
 `indexing.rs`, `vault_settings.rs`, `search.rs`.

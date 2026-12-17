@@ -47,7 +47,7 @@ pub(super) fn auto_sync_sources(app: &App) -> Vec<SourceKey> {
 // ----------------------------------------------------------------------------
 /// The clock ticked, or the indexing ended (`App::on_clock`): list
 /// the changes of the first calendar that is due -- one with auto-sync on,
-/// of a connected account with calendar access, last synced 15 minutes ago
+/// of a connected account with calendar access, last synced `SYNC_EVERY` ago
 /// or made due sooner, none of whose events is in edit mode -- unless the
 /// indexing, a sync or another auto-sync's list still runs. One at a time; the
 /// next tick takes the next calendar. The list writes nothing;
@@ -132,8 +132,8 @@ pub(super) fn on_auto_listed(
 }
 
 // ----------------------------------------------------------------------------
-/// An auto-sync of `key` failed before its job: said once, not every 15
-/// minutes while offline.
+/// An auto-sync of `key` failed before its job: said once, not every
+/// `SYNC_EVERY` while offline.
 fn auto_sync_failed(app: &mut App, key: SourceKey, name: &str, error: &Error) {
     log::warn!("Calendar auto-sync of {name} failed: {error}");
     if app.calendar.auto.failed(key) {

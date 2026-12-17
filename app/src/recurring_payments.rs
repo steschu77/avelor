@@ -327,11 +327,8 @@ impl Joinable {
 
 // ----------------------------------------------------------------------------
 /// Put each transaction of `transactions` without a recurring payment, in their order (a
-/// statement's: oldest first), into the recurring payment it pays: on whose party it
-/// names (case aside), going the same way, in or out, and near an
-/// occurrence no transaction pays yet (`Joinable::open_near`). Of several, the
-/// one whose amount is nearest, then whose occurrence is. The amount
-/// doesn't decide: one off the recurring payment's is off on its card. How many joined.
+/// statement's: oldest first), into the recurring payment it pays
+/// (`Joinable::open_near`); the rules: import.md#statements. How many joined.
 pub(crate) fn join(payments: &mut [Joinable], transactions: &mut [Transaction]) -> usize {
     let mut joined = 0;
     for transaction in transactions.iter_mut() {

@@ -5,7 +5,7 @@
 > preferences. The side panel is `panel.md`; the Workspace pages belong to
 > their features (`accounts.md`, `import.md`, `vault.md`).
 
-## Layout
+## Layout <a id="layout"></a>
 
 Three panels:
 

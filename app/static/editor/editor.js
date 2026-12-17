@@ -1,17 +1,5 @@
-// Self-contained WYSIWYG editor for markdown-shaped HTML. See
-// editor.md for the full rationale, block model, and behavior
-// reference.
-//
-//   const ed = createEditor(rootEl, { toolbar, onChange, onEscape, onSubmit, onLinkClick });
-//   ed.setHTML(html); ed.setEditable(true); ed.getHTML(); ed.destroy();
-//
-// `onSubmit`, if given, takes Enter (Shift+Enter keeps its usual meaning),
-// e.g. to send a chat message. `setEditable(true, false)` doesn't focus.
-//
-// Toolbar buttons are looked up by `data-cmd` (bold, italic, strike, code,
-// ul, ol, quote, codeblock, hr, link, image, table, row-add, row-del,
-// col-add, col-del, table-del) and `data-block` (H1..H6); `data-table-only`
-// elements show only while the caret is inside a table.
+// Self-contained WYSIWYG editor for markdown-shaped HTML. Its API, block
+// model and keys: editor.md; the toolbar's buttons: editor.md#toolbar.
 
 import { oncePerFrame } from '../core/dom.js';
 import { t } from '../core/text.js';
@@ -520,8 +508,8 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     scheduleToolbarUpdate();
   }
 
-  // Replace the whole content. `html` must be in the shape described in
-  // av-vault's markdown module (no whitespace between blocks etc.).
+  // Replace the whole content, `html` in the shape of
+  // markdown.md#dom-contract.
   function setHTML(html) {
     justClosedInline = null;
     editor.innerHTML = html;

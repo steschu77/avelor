@@ -1,14 +1,6 @@
-// A transaction's card (panel.md#transaction-card): a transaction of a statement,
-// shown in the panel's transaction view while it is selected (`selectTransaction`,
-// `panelMode`). Its head is who paid or was paid (a transfer's other
-// account), the day and the statement's file; then the amount, the
-// account, the other side, a transfer's other half with Not a transfer
-// (`unpair_transfer`), the memo and reference, the statement, the
-// balance after it and its recurring payment (`set_transaction_recurring_payment`); the projects
-// it is in through its link or its recurring payment (no x: they are the linked
-// entity's), and the link, set or removed with `set_transaction_link`. A
-// transaction is an item of its statement's file: nothing of it is renamed,
-// edited or deleted here.
+// A transaction's card in the panel's transaction view:
+// panel.md#transaction-card. Its projects have no x: they come from what it
+// links to, or from its recurring payment.
 
 import { $, accEl } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';

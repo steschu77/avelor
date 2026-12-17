@@ -89,9 +89,7 @@ impl fmt::Display for DocumentType {
 }
 
 // ----------------------------------------------------------------------------
-/// A project's blueprint (vault.md#project): what it needs, as data in its
-/// own file. Every part is optional; a project without one is `project: {}`.
-/// Keys the app doesn't know stay, at every level (`extra`).
+/// A project's block, its blueprint (vault.md#project).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     /// The shipped blueprint it came from (its file's name, `travel`);
@@ -187,10 +185,7 @@ pub struct Back {
 }
 
 // ----------------------------------------------------------------------------
-/// A lane of a trip's When: the all-day events of a calendar, one event, or
-/// spans typed in, and how they count (`cant`, `worse`, `reason`; a
-/// calendar's also `only`, the days outside its events can't; `none`
-/// leaves the lane out).
+/// A lane of a trip's When (vault.md#project).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Lane {
     /// Its name; else its calendar's or event's title.
@@ -785,11 +780,8 @@ pub struct Placeholder {
 }
 
 // ----------------------------------------------------------------------------
-/// The roles an entity carries (vault.md#roles). Each role is a
-/// top-level, role-named block in the frontmatter; any number of them may
-/// be present at once. An adopted role is always written, even when empty
-/// (`document: {}`), so the block itself is the role marker. In each, the
-/// keys the app doesn't know stay (`extra`).
+/// The roles an entity carries (vault.md#roles). In each, the keys the app
+/// doesn't know stay (`extra`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Roles {
     #[serde(default, skip_serializing_if = "Option::is_none")]

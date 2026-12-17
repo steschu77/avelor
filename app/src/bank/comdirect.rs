@@ -67,10 +67,8 @@ impl Row {
 }
 
 // ----------------------------------------------------------------------------
-/// The statement in `bytes`, a CSV export of comdirect's ("Umsätze"):
-/// UTF-8 or Windows-1252, quoted cells each followed by `;`, the balances
-/// before and after the transactions, German dates and amounts. Or why it isn't
-/// one.
+/// The statement in `bytes`, a CSV export of comdirect's in the format
+/// import.md#statements describes; or why it isn't one.
 pub(crate) fn read(bytes: &[u8]) -> Result<Export, Text> {
     let text = from_utf8_or_windows1252(bytes);
     let mut statement = Export::default();
@@ -223,10 +221,8 @@ pub(super) fn cents(text: &str) -> Option<i64> {
 }
 
 // ----------------------------------------------------------------------------
-/// What a row's Buchungstext says: who (`Auftraggeber:`, `Empfänger:` with
-/// their account, or the account's own number on a pending row), then after
-/// `Buchungstext:` the memo (a card payment's merchant line and the
-/// card's day), then the reference (`Ref.`).
+/// What a row's Buchungstext says, its parts as import.md#statements names
+/// them.
 fn buchungstext(row: &mut Row, text: &str) {
     let (head, rest) = text.split_once("Buchungstext:").unwrap_or(("", text));
     let head = head.trim();

@@ -113,7 +113,7 @@ HTML, and `serializeMarkdown` of that HTML must produce the markdown.
 | `![alt](img.png "T")` | `<p><img src="img.png" alt="alt" title="T"></p>` |
 | `\| a \| b \| c \|` ␤ `\| --- \| :---: \| ---: \|` ␤ `\| 1 \| 2 \| 3 \|` | `<table><thead><tr><th>a</th><th align="center">b</th><th align="right">c</th></tr></thead><tbody><tr><td>1</td>…</tr></tbody></table>` |
 
-## Loading
+## Loading <a id="loading"></a>
 
 `to_html` is a custom `pulldown-cmark` event writer, not the crate's stock
 `push_html` — the stock renderer emits whitespace between blocks and

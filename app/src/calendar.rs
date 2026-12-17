@@ -7,21 +7,9 @@
 //! the vault, the engine lists and pushes on a worker, and its effects are
 //! applied through the vault edit.
 //!
-//! A calendar's auto-sync syncs it every 15 minutes, started by the clock
-//! (`App::on_clock`): a quiet list of Google's changes first, then -- only if
-//! there is something to pull or push -- a sync job like the sidebar's, with
-//! what was listed. It also syncs sooner: when one of its events waits to be
-//! pushed -- one being edited once it leaves edit mode -- and when the window
-//! is active again. While one of its events is in edit mode, it waits.
-//!
-//! A two-way sync deletes in Google the calendar's events deleted in the vault
-//! (their files in the trash), and marks each trashed file cancelled; one that
-//! Google changed since comes back from the trash.
-//!
-//! The bookkeeping lives in the files' `remote:` blocks (vault.md#remote): a
-//! calendar entity names its Google calendar, sync token and time-min; an
-//! event its Google id and calendar, its etag, and the snapshot of what was
-//! last synced.
+//! The auto-sync and its sync points: calendar.md#auto-sync,
+//! calendar.md#sync-points; the trash's deletes: calendar.md#two-way-sync;
+//! the bookkeeping in the files' `remote:` blocks: vault.md#remote.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -385,7 +373,7 @@ pub fn set_calendar_sync(app: &mut App, req: Req, setting: SyncSetting) {
 /// Sync `source` with its calendar entity `calendar` as a job, run on a
 /// worker: the job built from the vault (`build_job`). A job with changes
 /// listed already is an auto-sync's. The calendar's next auto-sync is then
-/// 15 minutes away. The job's id.
+/// `SYNC_EVERY` away. The job's id.
 fn start(
     app: &mut App,
     client: Arc<Client>,

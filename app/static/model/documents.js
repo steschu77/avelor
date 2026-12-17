@@ -16,23 +16,11 @@ import { commitExistingSelection } from './entities.js';
 
 const docContent = createCache();
 
-// Save path -- see saving.md. The editor's DOM is serialized to
-// markdown here (`serializeMarkdown`, markdown.js); `save_doc_content`
-// carries it, and the host answers with the saved source and its
-// re-rendered HTML.
-//
-// Dirty state is content-based (saving.md#dirty-state): `baseline` holds, per
-// document, the markdown the editor's content last matched on disk -- the
-// serialization of the DOM as loaded, never the host's `source`, so a
-// non-canonical file isn't rewritten just for being opened -- and a
-// document is dirty exactly when its current serialization differs.
-// `editSeq` is only the stale-reply guard (saving.md#staleness).
-//
-// A save the host refused because the file changed outside the app
-// (`{conflict}`, saving.md#held-saves) puts the document in `conflicted`
-// until the user answers in the conflict dialog: no save of it is sent, and its
-// latest markdown is kept there for Overwrite, even once its card is gone.
-// Reload marks it `reloading` until the file's content arrives.
+// The save path (saving.md): the DOM serialized here (`serializeMarkdown`)
+// and sent as `save_doc_content`. `baseline` and the dirty state:
+// saving.md#dirty-state; `editSeq`, the stale-reply guard:
+// saving.md#staleness; `conflicted` and `reloading`, the saves held while a
+// conflict waits: saving.md#held-saves.
 const editSeq = new Map(); // doc_id -> generation of the latest edit
 const baseline = new Map(); // doc_id -> markdown last known to match the file
 const sentMarkdown = new Map(); // doc_id -> markdown of the latest save sent
@@ -68,12 +56,8 @@ function isEditing(doc_id) {
   return editorRoots.get(doc_id)?.getAttribute('contenteditable') === 'true';
 }
 
-// Tell the host which documents are in edit mode (`set_editing`): more
-// edits of them are coming, so one leaving edit mode is the point to sync
-// it (saving.md#edit-mode). Called after every change of edit mode --
-// after the save that ends an edit, which so reaches the host first. The
-// whole list each time, sent only when it changed; a failed send is
-// repeated with the next change.
+// Tell the host which documents are in edit mode (`set_editing`,
+// saving.md#edit-mode). A failed send is repeated with the next change.
 let reportedEditing = '';
 export function reportEditing() {
   const ids = [...editorRoots.keys()].filter(isEditing).sort();
@@ -254,13 +238,8 @@ function endConflict(doc_id) {
   clearConflict(doc_id);
 }
 
-// Autosave (saving.md#triggers): a flat poll over the documents edited
-// since their last autosave. One is saved once its typing has paused for a
-// second, and at the latest 4 seconds after its first unsaved edit while the
-// typing goes on: the file is never far behind, which is all Windows ending
-// the session can count on (saving.md#session-end). A document no longer
-// in edit mode was saved by leaving it. `trySave` only posts when the
-// markdown changed.
+// Autosave, a flat poll: saving.md#triggers. A document no longer in edit
+// mode was saved by leaving it.
 const SAVE_PAUSE_MS = 1000;
 const SAVE_LATEST_MS = 4000;
 setInterval(() => {

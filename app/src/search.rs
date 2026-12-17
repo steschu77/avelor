@@ -64,9 +64,8 @@ struct Found {
 }
 
 // ----------------------------------------------------------------------------
-/// `doc`'s words: its title, its labels a line each, and its text
-/// (`Document::plain_text`). A change to them is a new format of the
-/// catalog (`av_store::catalog::FORMAT`).
+/// `doc`'s words (`vault.md#search`), its labels a line each. A change to
+/// them is a new format of the catalog (`av_store::catalog::FORMAT`).
 pub fn words_of(doc: &Document) -> Words {
     Words {
         title: doc.title().to_string(),

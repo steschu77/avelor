@@ -301,12 +301,9 @@ pub fn blueprint_keys(yaml: &str) -> BTreeSet<String> {
 }
 
 // ----------------------------------------------------------------------------
-/// The catalogs' problems, each naming the catalog's file and the key:
-/// English against what `used` names (a key used that it lacks, one used
-/// nowhere, a count's forms where the host needs a plain text); each of
-/// `others` against English (a key English lacks, a placeholder English's
-/// text doesn't have, a count's forms for a host's text); and a key English
-/// has that one of the app's `own` lacks.
+/// The catalogs' problems (`localization.md#check`), each naming the
+/// catalog's file and the key: English against what `used` names, each of
+/// `others` against English, and the app's `own` against English's keys.
 pub fn check(english: &Catalog, others: &[Catalog], own: &[&str], used: &Used) -> Vec<String> {
     let mut problems = Vec::new();
     let in_use: BTreeSet<&String> = used.page.iter().chain(&used.host).collect();

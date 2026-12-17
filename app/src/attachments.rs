@@ -1,10 +1,6 @@
-//! Reading an email's attachments (email.md#attachments): after a fetch, the
-//! files its filter saved are read into their documents' bodies through
-//! `reader` -- an image by the filter's read model, a PDF from its text
-//! layer or by the model, a text file as it is -- one after the other as a
-//! job, "Reading attachments · <email>".
-//! The analysis, if the filter asks for one, starts when it ends, with the
-//! attachments it read.
+//! Reading the attachments a fetch saved into their documents' bodies, as a
+//! job through `reader`, then the analysis it was handed:
+//! email.md#attachments, email.md#design.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;

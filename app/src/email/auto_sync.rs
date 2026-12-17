@@ -112,9 +112,9 @@ pub(crate) fn vault_opened(app: &mut App) {
 // ----------------------------------------------------------------------------
 /// The clock ticked, or the indexing ended (`App::on_clock`): start
 /// the auto-sync of the first account that is due -- one with auto-sync on
-/// and a connection, whose last run is 15 minutes ago -- unless the indexing, a
-/// fetch or another auto-sync still runs. One run at a time; the next tick
-/// takes the next account.
+/// and a connection, whose last run is `google::SYNC_EVERY` ago -- unless
+/// the indexing, a fetch or another auto-sync still runs. One run at a
+/// time; the next tick takes the next account.
 pub fn auto_sync(app: &mut App, now: DateTime) {
     let email = &app.email;
     if app.indexing() || email.fetch.is_some() || email.auto.is_listing() {
@@ -193,7 +193,7 @@ pub(super) fn on_sync_listed(
         }
         Err(e) => {
             log::warn!("Email auto-sync of {account} failed: {e}");
-            // Shown once, not every 15 minutes while offline.
+            // Shown once, not at every run while offline.
             if app.email.auto.failed(account) {
                 let email = find_account_email(app, account);
                 app.notice(Text::new("email.auto_sync_failed").arg("email", email));

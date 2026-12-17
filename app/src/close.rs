@@ -1,16 +1,5 @@
-//! Closing the app (`saving.md#closing-the-app`): the window's Close asks the
-//! page first, with the event `close {id}`. The page leaves edit mode in every
-//! editor, saving as it does, and once every save is answered it says whether
-//! it is ready (`close_ready`). Not ready -- a save found its file changed
-//! outside the app, and the conflict dialog asks -- the window stays, and
-//! closing again goes on once that is answered. A page that doesn't answer
-//! within `CLOSE_WAIT` is hung or broken and can't save anything: the window
-//! closes then. The app closes the window through the UI queue
-//! (`UiQueue::close_window`), never from a worker. Removing what Avelor keeps
-//! on this PC (`kept::remove_data`) closes it the same way.
-//!
-//! The session ending is answered at once, without the page: the UI thread
-//! never waits for it (`architecture.md#principles`, principle 8).
+//! Closing the app, the page asked first (`saving.md#closing-the-app`), and
+//! the session's end, answered without it (`saving.md#session-end`).
 
 use std::time::Duration;
 

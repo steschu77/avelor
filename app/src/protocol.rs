@@ -42,9 +42,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 // ----------------------------------------------------------------------------
-/// A request from the page: `{"id": 17, "cmd": "open_url", "args": {…}}`.
-/// Read before its command, so a request whose command or arguments don't
-/// decode still has an `id` to answer.
+/// A request from the page: `{"id": 17, "cmd": "open_url", "args": {…}}`,
+/// read before its command (`api.md#rules`).
 #[derive(Deserialize)]
 struct Envelope {
     id: u64,
@@ -58,8 +57,7 @@ struct Envelope {
 
 // ----------------------------------------------------------------------------
 /// The commands of the typed protocol: one variant per command, holding the
-/// command's `args`. Decoded by hand (`decode`): serde's derive for an
-/// adjacently tagged enum grows by kilobytes per variant.
+/// command's `args`. Decoded by hand (`decode`, `api.md#rules`).
 enum Command {
     // The vault and the page's preferences (`api`).
     Ready,
@@ -682,12 +680,9 @@ fn route(app: &mut App, req: Req, command: Command) {
 }
 
 // ----------------------------------------------------------------------------
-/// The answer to the page's request `id`, given exactly once: `ok`, `err`,
-/// `fail` and `answer` consume it. Dropped unanswered -- its task aborted, a
-/// branch that forgot it -- it answers `cancelled`, so every call on the
-/// page settles. It is `Send`, to move into a worker's continuation: it
-/// holds the UI queue, never the web view, and its reply is posted on the
-/// UI thread, after the events its handler posted.
+/// The answer to the page's request `id`, a must-answer token
+/// (`api.md#rules`): `ok`, `err`, `fail`, `save_failed` and `answer`
+/// consume it.
 pub struct Req {
     id: u64,
     cmd: String,

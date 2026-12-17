@@ -45,12 +45,8 @@ pub(crate) struct Plan {
 
 // ----------------------------------------------------------------------------
 /// What `statement` adds to the account whose statements are `known`, the
-/// account's `holder` on its side of each transaction: a transaction the account has
-/// (its reference, or without one its day, amount and memo) is left out;
-/// as the newest statement it replaces the account's pending transactions, a new
-/// transaction of a replaced one's card day and amount taking its id, link and
-/// recurring payment, and as an older one it brings none; its balances are checked
-/// against its transactions and the statement before it.
+/// account's `holder` on its side of each transaction. The rules (what is
+/// there, the pending transactions, the balances): import.md#statements.
 pub(crate) fn plan(holder: Option<&ContactRef>, known: &[Known], statement: &Export) -> Plan {
     let all_items = || known.iter().flat_map(|s| s.items.iter());
     let refs: HashSet<&str> = all_items()
@@ -200,10 +196,8 @@ pub(crate) struct Pair {
 
 // ----------------------------------------------------------------------------
 /// The transfers between `transactions`, new transactions of the account numbered
-/// `number`, and the transactions of `others`, the vault's other accounts: money
-/// out whose `iban` names the account it goes to (`same_number`), and the
-/// same amount into that account, at most `PAIR_DAYS` apart, the nearest
-/// first. Only posted transactions without a pair pair, each once.
+/// `number`, and the transactions of `others`, the vault's other accounts
+/// (`same_number`, `PAIR_DAYS`). The rules: import.md#statements.
 pub(crate) fn pairs(
     number: Option<&str>,
     transactions: &[Transaction],

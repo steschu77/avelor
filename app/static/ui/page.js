@@ -1,4 +1,4 @@
-// The pages of the expanded vault area (ui.md). A page registers what Esc and
+// The pages of the expanded vault area (ui.md#layout). A page registers what Esc and
 // Ctrl+Enter do on it (ui.md#keys-and-actions); `replaceVaultPage` shows it in
 // place of the one shown, and the input focused before stays focused.
 

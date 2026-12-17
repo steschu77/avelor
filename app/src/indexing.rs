@@ -1,9 +1,4 @@
-//! The indexing (`vault.md#opening`): av-vault's `indexing`
-//! walks and reads the vault's files on a worker, the unchanged ones from
-//! the vault's catalog (`vault.md#catalog`), and sends what it read in
-//! batches; the UI thread puts each batch into the index, which hands the
-//! reads to the catalog, and tells the page (`vault`, `entity`,
-//! `vault_error`, the indexing's `job`). A new indexing replaces the one running.
+//! The open vault's indexing (`vault.md#opening`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

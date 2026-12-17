@@ -29,12 +29,9 @@ export function newGroup(what) {
   return `${what}:${++groupsBegun}`;
 }
 
-// Send `cmd` with `args`; `step` names the group of edits its edit is one
-// step with (saving.md#undo). The promise resolves with the reply's value
-// and rejects with an RpcError. Of the calls on one `channel` only the
-// latest counts: the one before is rejected as `superseded` at once, and
-// its late reply is ignored. Without a host (a test page) a call is
-// `cancelled`.
+// Send `cmd` with `args` (api.md#the-page-side); `step` names the group of
+// edits its edit is one step with (saving.md#undo). Without a host (a test
+// page) a call is `cancelled`.
 export function rpcCall(cmd, args = {}, { channel, step } = {}) {
   const id = rpcNextId++;
   if (channel) {

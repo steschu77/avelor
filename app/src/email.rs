@@ -2,25 +2,10 @@
 //! labels, live query, match preview and paging, and the fetch job that
 //! downloads, converts, and writes the selected emails into `Email/`.
 //!
-//! A fetch goes plan → run → apply (email.md#design): the plan decides from the
-//! vault what to download, workers download and parse the emails, and each one
-//! is applied on the UI thread through the vault edit.
-//!
-//! Every email written carries `remote: {account, remote: [{message-id},
-//! {gmail-id}]}` (vault.md#remote), which is how a later preview tells the
-//! emails already in the vault from the new ones.
-//!
-//! An account's auto-sync fetches the new email that matches its own filter
-//! every 15 minutes, started by the clock (`App::on_clock`): a quiet search
-//! first, then -- only if there is new email -- a fetch job like the page's.
-//!
-//! A fetch whose filter turns the analysis on (email.md#analysis) hands its new
-//! emails to `analysis::analyse` when it ends, with the attachments it read.
-//!
-//! A fetch whose filter saves attachments (email.md#attachments) keeps the
-//! wanted parts on the worker, and writes each as a document with its
-//! original in `Attachments/`, `linked-to` its email. Read on, it hands them
-//! to `attachments::read` when it ends, which starts the analysis after.
+//! The fetch as plan → run → apply, its attachments, and what it hands on to
+//! their reading and the analysis: email.md#design. The auto-sync:
+//! email.md#email-auto-sync. A later preview tells the emails already in the
+//! vault by their `remote:` block (vault.md#remote).
 
 use av_utils::id::Id;
 

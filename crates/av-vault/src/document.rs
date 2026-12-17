@@ -1,9 +1,5 @@
-//! Markdown + YAML frontmatter: splitting, parsing, and composing.
-//!
-//! The envelope models the common keys from
-//! vault.md#metadata. Unknown
-//! keys are preserved verbatim in `extra` so round-tripping a document
-//! through the app never loses user data.
+//! An entity: its envelope (`envelope.rs`) and its body, split from and
+//! composed into its file (vault.md#files).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -649,18 +645,14 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// The envelope with `fields` set (vault.md#record): each a path of
-    /// keys by dots, a list's item by its `id` (or its index), to a value,
-    /// null removing it, a map under an item id not there adding the item.
-    /// `None` if a path leads nowhere, if the result doesn't read as an
-    /// envelope, or if it touches more than the entity's own fields: its
-    /// id, title, date, labels, projects, link, flags and source stay, and
-    /// its threads, conversation, project and event blocks have their own
-    /// commands, but for the sender and recipient of a document or of a
-    /// message that isn't a mail (vault.md#message), the first one giving a
-    /// document its block (a plain file `document: {}` beside it, so it stays
-    /// a document, vault.md#kind-derivation); a mail's block is as the mail
-    /// came (vault.md#email).
+    /// The envelope with `fields` set by path (vault.md#record); a map under
+    /// an item id the list lacks adds the item. `None` if a path leads
+    /// nowhere, if the result doesn't read as an envelope, or if it changes
+    /// the fields that stay. The `message`, `thread`, `conversation`,
+    /// `project` and `event` blocks have their own commands, and the `email`
+    /// block is as the mail came: their paths are refused, but for the
+    /// sender and recipient of a document or of a message that isn't a mail
+    /// (vault.md#message).
     pub fn with_fields(&self, fields: &BTreeMap<String, Value>) -> Option<Envelope> {
         const OWN_COMMANDS: [&str; 5] = ["message", "thread", "conversation", "project", "event"];
         let roles = self.roles();

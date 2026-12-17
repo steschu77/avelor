@@ -1,15 +1,7 @@
-//! The Google Calendar sync engine.
-//!
-//! The caller (the app shell) collects a snapshot of the linked calendars'
-//! events on its UI thread and hands over a `SyncJob`; `run_sync` does all the
-//! HTTP and returns *effects* plus a report — it never touches vault files
-//! itself (they are only ever written on the caller's UI thread). Effects are
-//! applied in order; each calendar's `SetSyncToken` comes last and must only
-//! be applied if everything before it was.
-//!
-//! A caller that syncs on its own (an auto-sync) can list a calendar's changes
-//! first, writing nothing, hand them to the job and run it only if it has
-//! something to do.
+//! The Google Calendar sync engine; its shape, the exceptions and the
+//! deletes: calendar.md#design. Effects are applied in order; each
+//! calendar's `SetSyncToken` comes last and must only be applied if
+//! everything before it was.
 //!
 //! The decision core is `plan()`, a pure function over (local snapshot, remote
 //! deltas) — unit-tested with no HTTP anywhere near it. Change detection: an
@@ -17,14 +9,6 @@
 //! from the one stored at the last sync (state lives in the files, never in a
 //! cache); remotely changed iff the snapshot of the delta, as the local side
 //! would store it, differs from that stored snapshot.
-//!
-//! A recurring event's instances that Google reports (occurrences moved, retitled or
-//! cancelled) are pulled only, outside change detection: the local side keeps
-//! them on the recurring event, and only an instance that changes what it keeps is
-//! pulled.
-//!
-//! A two-way sync also deletes in Google what was deleted locally (the
-//! caller's trash) -- unless Google changed it since: then it comes back.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;

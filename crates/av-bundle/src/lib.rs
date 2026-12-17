@@ -1,12 +1,10 @@
 //! The page's ES modules bundled into the one classic script the page
-//! loads (`development.md#the-bundled-page`): the modules the entry imports, in
-//! the order browsers run them, each a function scope that returns its exports,
-//! an import a `const` taken from them. The bundle also checks what the
-//! modules may do: no import cycle; named imports and exports only, and
-//! imports for a module's side effects; no exported `let`; no write to an
-//! import; no name used that another module declares without importing it;
-//! the page's layers; and, across a build's bundles, no export that no
-//! module imports (`unused_exports`). Build-time only.
+//! loads (`development.md#the-bundled-page`, with what it refuses): the
+//! modules the entry imports, in the order browsers run them, each a function
+//! scope that returns its exports, an import a `const` taken from them. It
+//! takes only named imports and exports, and imports for a module's side
+//! effects; unused exports are found across a build's bundles
+//! (`unused_exports`). Build-time only.
 
 use oxc::{
     allocator::Allocator,
