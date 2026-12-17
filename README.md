@@ -47,7 +47,7 @@ The window shows its page in the system's web view (WebView2 on Windows, WebKitG
 - **Bank accounts.** CSV account statements are imported into the bank view, transfers paired and recurring payments recognized.
 - **Project blueprints.** A project can start from a blueprint: the facts it needs, the documents and payments it expects, and checks that show what is missing and what comes next. The one shipped is for trips: a travel project shows its route, the days it could take, what it still lacks, and the travelers' ID documents.
 - **An assistant.** Conversations about a document, a thread, or a project, with Anthropic, OpenAI, Mistral, Gemini, or a local Ollama model, within a spend limit.
-- **Analysis.** New email and imported documents are sorted by a model of your choice (what it is, a clean title, a document's date, labels, projects); a closer look adds the points to check and the questions to ask, for an email a draft reply, as a conversation.
+- **Analysis.** New email and imported documents are sorted by a model of your choice (what it is, a clean title, a document's date, labels, projects); a closer look adds the points to check, the questions to ask and the tasks it proposes, for an email a draft reply, as a conversation.
 - **In your language.** English, German, and Spanish: the system's language or the one picked in Settings, informal by default and formal on request. A new language is a catalog of texts, checked by a script.
 - **Light or dark, by mouse or keyboard.** Avelor follows the system's light or dark theme, on Windows its title bar too; every control is in the keyboard's reach, with a visible focus, and every place, entry and command is found by its name (Ctrl+Shift+P).
 

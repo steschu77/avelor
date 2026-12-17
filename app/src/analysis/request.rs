@@ -10,7 +10,7 @@ pub(super) const LITE_SHAPE: &str = "{\"type\": \"...\", \"title\": \"...\", \
 \"labels\": [\"...\"], \"projects\": [\"...\"]}";
 pub(super) const MEDIUM_SHAPE: &str = "{\"type\": \"...\", \"title\": \"...\", \
 \"labels\": [\"...\"], \"projects\": [\"...\"], \"check\": [\"...\"], \"reply\": \"...\", \
-\"questions\": [\"...\"]}";
+\"questions\": [\"...\"], \"tasks\": [{\"title\": \"...\", \"due\": \"YYYY-MM-DD\", \"why\": \"...\"}]}";
 
 /// The most tokens an answer may take: a small model now and then writes on
 /// without an end. Lite's takes about 100; Medium's has a reply to write.
@@ -37,7 +37,12 @@ placeholders; only if the email expects an answer from its recipient, else null;
 notification or a newsletter.
 - questions: 1 to 3 short questions the recipient might ask about this email; none for a \
 newsletter.
-Write the points and the questions in the email's language too.";
+- tasks: up to 3 things the recipient has to do because of this email, an appointment to keep \
+among them; none if there is nothing to do, and none for a newsletter. Each has a title: what to \
+do, starting with a verb, at most 80 characters, with an appointment's time; due: the day it has \
+to be done by or the appointment is on, as YYYY-MM-DD, null if the email names none; why: the \
+sentence of the email that says so, word for word.
+Write the points, the questions and the tasks' titles in the email's language too.";
 
 const LISTS_ONLY: &str = "\nUse only types, labels and projects from the lists, spelled as given.";
 
@@ -57,16 +62,21 @@ if unsure.
 Use only types, labels and projects from the lists, spelled as given.";
 
 /// What a document without an email (a scan) is asked for at Medium: its
-/// points to check, which no email's conversation carries.
+/// points to check and its tasks, which no email's conversation carries.
 pub(super) const DOCUMENT_MEDIUM_SHAPE: &str = "{\"title\": \"...\", \"date\": \"YYYY-MM-DD\", \
 \"type\": \"...\", \"labels\": [\"...\"], \"projects\": [\"...\"], \"check\": [\"...\"], \
-\"questions\": [\"...\"]}";
+\"questions\": [\"...\"], \"tasks\": [{\"title\": \"...\", \"due\": \"YYYY-MM-DD\", \"why\": \"...\"}]}";
 
 const DOCUMENT_MEDIUM_RULES: &str = "
 - check: up to 3 points a closer look at the document should check, one sentence each: an \
 amount, a deadline, a claim, a condition; none if there is nothing to check.
 - questions: 1 to 3 short questions its reader might ask about the document.
-Write the points and the questions in the document's language.";
+- tasks: up to 3 things its reader has to do because of the document, an appointment to keep \
+among them; none if there is nothing to do. Each has a title: what to do, starting with a verb, \
+at most 80 characters, with an appointment's time; due: the day it has to be done by or the \
+appointment is on, as YYYY-MM-DD, null if the document names none; why: the sentence of the \
+document that says so, word for word.
+Write the points, the questions and the tasks' titles in the document's language.";
 
 // ----------------------------------------------------------------------------
 /// `names` as the request lists them: a line each, or "(none)".

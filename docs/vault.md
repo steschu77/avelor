@@ -717,7 +717,7 @@ It carries the following additional fields:
     (`assistant.md#proposals`), each with
     * `id`: UUIDv7, the ID the task gets,
     * `title`: string,
-    * `why`: string, the words it comes from,
+    * `why`: string, the reason the model gives,
     * `task`: the task's block (`#task`).
 * `active`: UUIDv7, ID of the leaf message of the currently shown path.
 * `placeholders`: map, what each placeholder a model was given stands for

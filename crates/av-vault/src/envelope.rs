@@ -765,7 +765,7 @@ pub struct Proposal {
     /// The id the task gets.
     pub id: Id,
     pub title: String,
-    /// Why, in the words of what it comes from.
+    /// Why, as the model says it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     #[serde(default)]

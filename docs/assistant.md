@@ -38,7 +38,7 @@ when it started.
   (`renderCardChat`, `panel.md#card-actions`).
 - The email analysis's Medium level writes a conversation about an email
   (`email.md#analysis`) that starts with the model's replies: the points to
-  check, then the quick reply. Its questions show as chips under the last
+  check with the tasks it proposes (`#proposals`), then the quick reply. Its questions show as chips under the last
   message while it ends the shown path (`renderAssistantSuggestions`, the
   message's `suggestions`); a click asks one, as if it were typed, after
   that message. They are disabled while a reply is being written or the

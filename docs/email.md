@@ -159,8 +159,9 @@ feature picks its model (`accounts.md#model-choice`).
   section says so under the sentence of what is sent; Stop ends it, and so does a vault
   switch. The spend limit is checked before each email and attachment; once
   it is reached, the rest is left and a notice says so.
-  The summary counts the conversations Medium wrote: "18 analysed · 4 conversations · 1
-  unchanged · 1 failed".
+  The summary counts the conversations Medium wrote and the tasks they
+  propose: "18 analysed · 4 conversations · 3 tasks proposed · 1 unchanged ·
+  1 failed".
 - **Lite**: one request per email (`analysis::request::request_for`). It lists the
   types, as an attachment's request does, the labels in use (the 100
   used most) and the active projects (the first 50), then the email: its
@@ -178,13 +179,17 @@ feature picks its model (`accounts.md#model-choice`).
   tags, at most 80 characters); up to three labels
   and two projects from the lists, none if unsure. On Ollama the model's
   reasoning is off and its answer limited (`analysis::request`).
-- **Medium** asks in the same request for three more fields: `check`, up
+- **Medium** asks in the same request for four more fields: `check`, up
   to three points a closer look should check (an amount, a deadline, a
   claim, a condition), one sentence each; `reply`, a short reply ready to
   send, in the email's language, without a signature or placeholders, only
   when the email expects an answer from its recipient; `questions`, one to
-  three questions the recipient might ask about the email. The points and
-  the questions are in the email's language, as the title is.
+  three questions the recipient might ask about the email; `tasks`, up to
+  three things the recipient has to do, each `{title, due, why}`: the day
+  only if the email names one, and the email's own sentence as why. An
+  appointment is a task too, due on its day, its time in the title. The
+  points, the questions and the titles are in the email's language, as the
+  email's title is.
 - **The answer** is read by a pure parser (`analysis::answer::parse`): the JSON
   object in it (code fences and text around it ignored); the title trimmed
   and cut at 120 characters, no change if it is empty or the email's own;
@@ -192,8 +197,11 @@ feature picks its model (`accounts.md#model-choice`).
   kept in the vault's spelling, unknown ones and repeats dropped. Medium's points and
   questions are trimmed, cut at 300 characters and three at most, the
   reply cut at 4,000; a newsletter keeps none of them, a notification no
-  reply, and an email left with neither a reply nor a point gets no conversation
-  (questions alone don't make one). A text left at the "..." of the object
+  reply, and an email left without a reply, a point or a task gets no conversation
+  (questions alone don't make one). A task counts with a title, each title
+  once; a `due` that is no `YYYY-MM-DD`, or lies before the email, is
+  dropped and the task stays. Its `why` isn't held against the email: a
+  small model often writes its own words in place of the email's. A text left at the "..." of the object
   asked for counts as empty. An answer without
   such an object is asked again, the answer sent back with a reminder of
   the object asked for (an empty one just again), three times in all;
@@ -214,8 +222,9 @@ feature picks its model (`accounts.md#model-choice`).
 - **Scans**: a watch's analysis takes the documents Import scans wrote
   the same way (`import.md#import-scans`), named "Analysing scans ·
   <watch>" and "Scan analysis · <watch>" (`analysis::Batch`). A scan has no
-  email, so at Medium it is asked for `check` and `questions` too (no
-  reply), and gets a conversation "Document analysis · <title>" linked to it.
+  email, so at Medium it is asked for `check`, `questions` and `tasks` too
+  (no reply), and gets a conversation "Document analysis · <title>" linked to
+  it. A task's `due` is held against the date the document carries.
 - **Attachments**: each attachment read gets a request of its own after
   the emails (`analysis::request::document_request`), Lite at either level: the types
   it may get (av-vault's well-known ones, then those the vault's
@@ -234,9 +243,10 @@ feature picks its model (`accounts.md#model-choice`).
 - **Medium's conversation** (`analysis::apply::medium_messages`, written by `chat::create`
   after the email): an AI conversation in `Conversations/`, `linked-to` the
   email, titled "Email analysis · <the email's title>". Its first message
-  lists the points to check, the second is the quick reply on its own, so
+  lists the points to check and proposes the tasks
+  (`assistant.md#proposals`), the second is the quick reply on its own, so
   Save as document keeps just the reply; either is left out when there
-  is none. Both are
+  is none. Nothing is made of a task until the user applies it. Both are
   the model's replies (`model`, `account`). The questions are the last
   message's `suggestions` (`vault.md#conversation`): chips that ask them
   (`assistant.md#conversations`). The email's card marks its Ask
