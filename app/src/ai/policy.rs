@@ -47,8 +47,9 @@ pub fn reach(class: &Classification, local: bool) -> Reach {
 }
 
 // ----------------------------------------------------------------------------
-/// The classification of `doc`: its own, else its kind's, else the
-/// vault's `default` (`Envelope::classification`).
+/// The classification of `doc`: its own, else the stricter of its kind's
+/// and the vault's `default` (`Envelope::classification`,
+/// `vault.md#metadata`).
 pub fn class_of(doc: &Document, default: &Classification) -> Classification {
     doc.envelope().map_or_else(
         || default.clone(),

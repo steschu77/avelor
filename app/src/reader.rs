@@ -83,7 +83,8 @@ pub enum Engine {
     /// A model of an AI account; its address names the account in failures.
     Ai(Resolved),
     /// No model: only text files and text layers read, the rest fails with
-    /// `why` (the refused pick's message).
+    /// `why` (the refused pick's message, or why the vault's classification
+    /// keeps the files from the picked model).
     None { why: Text },
 }
 

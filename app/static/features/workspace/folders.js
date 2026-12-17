@@ -673,7 +673,7 @@ function renderWatchName(id, settings) {
 }
 
 // A statements watch's bank account (import.md#the-folders-page): what it
-// holds, its name (the watch's), bank, number and type, its currency, holder
+// holds, its name (the watch's), bank, number, type and holder, its currency
 // and file as they are. Import writes the new files into the account at
 // once, once the folder is chosen.
 function renderStatementsParts(id, watch) {

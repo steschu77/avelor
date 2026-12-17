@@ -1,6 +1,6 @@
 //! The vault domain: envelopes (YAML frontmatter with lossless unknown-key
-//! round-trips), the `remote:` sync-bookkeeping block, the scanned
-//! in-memory index, and the typed models built on top (calendar events,
+//! round-trips), the `remote:` sync-bookkeeping block, the in-memory index
+//! an indexing builds, and the typed models built on top (calendar events,
 //! conversation trees).
 //!
 //! Pure file-and-data logic — no UI, no network.

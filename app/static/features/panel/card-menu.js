@@ -1,4 +1,4 @@
-// A card's actions (panel.md#cards): the row in its head, Ask, Task and
+// A card's actions (panel.md#card-actions): the row in its head, Ask, Task and
 // Link with their words, then Delete and the more button, whose menu
 // (`cardMenu`) a right-click on the head opens too. The menu is built as it
 // opens, so what it offers is what the host may do now.

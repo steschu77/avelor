@@ -108,8 +108,9 @@ pub struct WatchSettings {
     /// absent: off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analysis: Option<Analysis>,
-    /// Whether a document of one file keeps the file beside it
-    /// (`document.original`).
+    /// Whether a document keeps its file beside it (`document.original`), one
+    /// of several images a PDF of them (import.md#import-scans); an encrypted
+    /// PDF keeps its file either way.
     #[serde(default, skip_serializing_if = "is_false")]
     pub keep_original: bool,
     /// Off: the watch isn't listed under Sources.

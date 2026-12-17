@@ -25,8 +25,8 @@ use crate::structure;
 use crate::texts::Text;
 
 /// How many days from an occurrence a transaction still pays it: a debit
-/// posted after a weekend or a holiday. Half the gap to the next
-/// occurrence, when that is less.
+/// posted after a weekend or a holiday. Half the smaller gap to the
+/// occurrence before or after it, when that is less.
 const PAY_DAYS: i32 = 7;
 /// How far past the newest transaction the occurrences are read, so the last
 /// one's gap to the next is known.
@@ -242,8 +242,9 @@ fn payments_of(index: &Index, account: Id, last: Date) -> Vec<Joinable> {
 }
 
 // ----------------------------------------------------------------------------
-/// The days of `recurring`'s schedule up to `last`: of its one RRULE line;
-/// `None` for a schedule of more lines.
+/// The days of `recurring`'s schedule up to `last`: its RRULE line less its
+/// EXDATE lines' days; `None` without a `from` or an RRULE `occurrences`
+/// reads.
 fn days_of(recurring: &RecurringPayment, last: Date) -> Option<Vec<Date>> {
     let until = recurring.until.map(|until| until.date);
     occurrences(&recurring.schedule, recurring.from?.date, until, last)

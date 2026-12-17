@@ -42,8 +42,8 @@ const noProjectEl = $('no-project');
 const allSourcesEl = $('all-sources');
 
 // ----------------------------------------------------------------------------
-// The sidebar's per-project counts are derived, never sent (vault.md#thread:
-// membership is always computed): the entities whose `projects` list the
+// The sidebar's per-project counts are derived, never sent
+// (panel.md#host-pushes): the entities whose `projects` list the
 // project, those in none for No project, and every one for All Projects
 // and All Sources -- the entries, as the lenses count them; the files only
 // on the Vault page. Re-rendered at most once per frame, since every

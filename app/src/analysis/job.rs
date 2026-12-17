@@ -359,8 +359,9 @@ fn pump(app: &mut App, job: Id) {
 /// The model answered for the email or attachment being analysed: write what
 /// it found, or count the failure; then the next. An answer that isn't the JSON
 /// object is asked again, up to `LITE_ATTEMPTS` times in all, unless it was
-/// cut off. Every answer is logged whole with the model's reasoning (debug;
-/// info when it can't be read). Ignored if the run is gone (stopped).
+/// cut off. Every answer is logged whole with the model's reasoning, at
+/// debug level (`development.md#diagnosis`). Ignored if the run is gone
+/// (stopped).
 fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;

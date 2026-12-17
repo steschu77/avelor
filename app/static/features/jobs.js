@@ -2,7 +2,7 @@
 // events (api.md#events), removed a short while after it ends.
 // A job that can be stopped has a Stop button while it runs. One the user
 // started tells its result in the status bar (`answered`), so its card
-// goes at once.
+// goes after `JOB_REMOVE_DELAY_MS`, as one without a summary does.
 
 import { $, accEl } from '../core/dom.js';
 import { rpcOn } from '../core/rpc.js';

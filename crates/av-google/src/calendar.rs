@@ -1,7 +1,8 @@
 //! Thin typed client for the Google Calendar API v3 — only the calls and
 //! fields the sync uses. Calendar's own status-code meanings (409 id taken,
 //! 410 sync token expired or event deleted, 412 etag mismatch) are
-//! interpreted here and nowhere else.
+//! interpreted here, but for a move's 404 or 410 (the event gone), which
+//! `calendar_sync::push_one` reads.
 
 use std::collections::BTreeMap;
 

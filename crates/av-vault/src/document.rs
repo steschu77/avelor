@@ -87,7 +87,7 @@ static NO_ROLES: Roles = Roles {
 #[derive(Debug)]
 pub struct Document {
     /// The entity's identity in the index: the envelope's `id`, or one made
-    /// up for a file without (a new one at every scan).
+    /// up for a file without (a new one at every indexing).
     id: Id,
     /// The frontmatter; `None` for a file without (or with broken)
     /// frontmatter, which stays without one until metadata is set.
@@ -575,8 +575,7 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// Link the entity to `to`, replacing an older link; `None` removes the
-    /// `linked-to` key.
+    /// Set the entity's own `classification`; `None` removes the key.
     pub fn set_classification(&mut self, class: Option<Classification>) {
         match class {
             Some(class) => self.envelope_mut().classification = Some(class),
@@ -589,6 +588,8 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
+    /// Link the entity to `to`, replacing an older link; `None` removes the
+    /// `linked-to` key.
     pub fn set_link(&mut self, to: Option<Id>) {
         match to {
             Some(to) => self.envelope_mut().linked_to = Some(to),

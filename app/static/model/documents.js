@@ -139,7 +139,7 @@ export function trySave(doc_id) {
   if (!doc_id || !root) return;
   const markdown = serializeMarkdown(root);
   if (conflicted.has(doc_id)) {
-    conflicted.set(doc_id, markdown); // waits for Reload or Overwrite
+    conflicted.set(doc_id, markdown); // waits for Use theirs or Use ours
     return;
   }
   if (markdown === (baseline.get(doc_id) ?? '')) {
@@ -193,7 +193,7 @@ function onDocConflict(doc_id, changed) {
   showConflict(doc_id, markdown !== undefined, changed);
 }
 
-// Overwrite: save `doc_id` over its changed file -- the editor's content
+// Use ours: save `doc_id` over its changed file -- the editor's content
 // if it is loaded, else what was kept when the save was refused. The
 // conflict ends with the save's answer (`onDocSaved`).
 export function overwriteDocContent(doc_id) {
@@ -203,7 +203,7 @@ export function overwriteDocContent(doc_id) {
   saveDocContent(doc_id, markdown, true);
 }
 
-// Reload (`reloadEntity`, model/structure.js): `doc_id`'s file is read
+// Use theirs (`reloadEntity`, model/structure.js): `doc_id`'s file is read
 // again, and its saves are held back until the content arrives
 // (`onDocContent`).
 export function startReload(doc_id) {
@@ -259,7 +259,7 @@ setInterval(() => {
 // A save of `doc_id`, sent at edit generation `seq`, went through: the file
 // holds `source` now.
 function onDocSaved(doc_id, seq, source, html) {
-  endConflict(doc_id); // an Overwrite went through
+  endConflict(doc_id); // a Use ours went through
   const current = seq === (editSeq.get(doc_id) ?? 0);
   // A body that changed has other words to search (features/words.js).
   if (baseline.get(doc_id) !== source) store.setState({ saved_rev: store.getState().saved_rev + 1 });
@@ -281,7 +281,7 @@ function onDocSaved(doc_id, seq, source, html) {
 // `onDocContent` is part of the document lifecycle -- see saving.md#messages.
 // `source` is the markdown body, `html` its editor rendering
 export function onDocContent(doc_id, source, html) {
-  // The file's content after a Reload: the unsaved changes are dropped,
+  // The file's content after Use theirs: the unsaved changes are dropped,
   // and an in-flight reply is stale (saving.md#held-saves).
   if (reloading.has(doc_id)) {
     endConflict(doc_id);

@@ -982,7 +982,8 @@ fn visit(root: &Path, local: &Path, file: &DirEntry, cb: &mut impl FnMut(Found))
 }
 
 // ----------------------------------------------------------------------------
-/// Recursive walk, skipping dot-directories (`.assistant`, `.obsidian`, …).
+/// Recursive walk, skipping every name that starts with a dot, files and
+/// folders (`.obsidian`, `.trash`, …).
 fn walk(root: &Path, folders: &Path, cb: &mut impl FnMut(Found)) {
     let path = root.join(folders);
     let Ok(entries) = fs::read_dir(&path) else {

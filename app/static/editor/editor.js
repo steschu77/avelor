@@ -485,7 +485,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
   document.addEventListener('selectionchange', onSelectionChange);
   if (toolbar) toolbar.addEventListener('mousedown', onToolbarMouseDown);
   // The toolbar is the mouse's: the keyboard formats by its keys and by
-  // typing (editor.md#toolbar), so Tab passes it by.
+  // typing, so Tab passes it by (editor.md#keys).
   for (const btn of toolbar?.querySelectorAll('button') ?? []) btn.tabIndex = -1;
 
   // ---------------------------------------------------------------------------

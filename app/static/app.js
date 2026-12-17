@@ -104,8 +104,9 @@ store.subscribe(
     scheduleRenderSidebar();
   });
 
-// Another vault opens (`forgetVault`, model/events.js): a page about the
-// old one (New, Fetch email, Import scans) closes.
+// Another vault opens (`forgetVault`, model/events.js): the page shown
+// closes, unless it isn't about a vault (`ofVault: false`: Accounts, the
+// Vault page, Settings and About).
 rpcOn('vault', ({ state }) => {
   const page = shownVaultPage();
   if (state === 'indexing' && page && page.ofVault !== false) page.close();

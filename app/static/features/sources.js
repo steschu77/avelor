@@ -55,7 +55,8 @@ export function accountSources(account) {
   return sources;
 }
 
-// What "+ Source" offers, and P8's setup card: each opens the page that
+// What "+ Source" offers, and the Getting started card's Add source...
+// (features/dashboard/setup.js): each opens the page that
 // sets up a place things come from, as it is -- Accounts at Google's
 // sign-in, Folders at a new watch of images or PDFs, or at a new bank
 // account. Nothing is made until it is finished there; an entry's source

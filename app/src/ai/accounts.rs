@@ -143,7 +143,8 @@ pub struct AiSettings {
     /// Where the API lives, if not at the provider's default address.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
-    /// The models offered wherever a model is picked, in the order ticked.
+    /// The models offered wherever a model is picked, as the page sends
+    /// them: in the provider's listing order, then those it no longer lists.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub offered: Vec<String>,
     /// USD a month.

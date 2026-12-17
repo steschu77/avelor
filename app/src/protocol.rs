@@ -393,7 +393,7 @@ struct OfAccount {
     account: Id,
 }
 
-/// `{account, calendar: {id, name, color}, selected}`
+/// `{account, calendar: {id, name, color, access}, selected}`
 #[derive(Deserialize)]
 struct CalendarChoice {
     account: Id,

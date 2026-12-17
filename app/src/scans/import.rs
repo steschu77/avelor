@@ -61,11 +61,11 @@ pub(super) struct NotImported<'a> {
 
 // ----------------------------------------------------------------------------
 /// `scan_import {watch, docs}`: import each document into `Scans/` from its
-/// pages' text (`scan_document`), one of one image with the image beside
-/// it if the watch keeps originals. Answers `{imported, failed}` after an
-/// `entity` event per document written; then, with the watch's analysis
-/// on, the documents written are analysed as a job, a title the user gave
-/// kept (`analysis::analyse`).
+/// pages' text (`scan_document`), its file kept beside it as
+/// import.md#import-scans says (`write_document`). Answers `{imported,
+/// failed}` after an `entity` event per document written; then, with the
+/// watch's analysis on, the documents written are analysed as a job, a
+/// title the user gave kept (`analysis::analyse`).
 pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     let (watch, root, name, kind, keep, analysis) = match app.watches.get(request.watch) {
         Ok(watch) => {
