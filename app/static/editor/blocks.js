@@ -43,16 +43,20 @@ export function createBlocks(editor, {
     return block ? block.tagName : null;
   }
 
-  // Chromium leaves text directly under the editable root after a document
-  // is cleared; wrap root-level inline content in a paragraph.
+  const isRootBlock = node => node.nodeType === Node.ELEMENT_NODE && ROOT_BLOCK_TAGS.includes(node.tagName);
+
+  // The shape the rest counts on, after what the browser did on its own
+  // (editor.md#block-structure).
   function ensureBlockStructure() {
+    const saved = getSelectionRange() ? captureSelection() : [];
+    let changed = false;
     let paragraph = null;
     Array.from(editor.childNodes).forEach(node => {
       if (node.nodeType === Node.TEXT_NODE && /^\s*$/.test(node.data)) {
         node.remove();
         return;
       }
-      if (node.nodeType === Node.ELEMENT_NODE && ROOT_BLOCK_TAGS.includes(node.tagName)) {
+      if (isRootBlock(node)) {
         paragraph = null;
         return;
       }
@@ -61,7 +65,19 @@ export function createBlocks(editor, {
         editor.insertBefore(paragraph, node);
       }
       paragraph.appendChild(node);
+      changed = true;
     });
+    for (const list of editor.querySelectorAll(':is(ul, ol) > :is(ul, ol)')) {
+      const item = list.previousElementSibling;
+      const nested = item?.lastElementChild;
+      if (item?.tagName !== 'LI') list.replaceWith(...list.childNodes);
+      else if (nested?.tagName === list.tagName) {
+        nested.append(...list.childNodes);
+        list.remove();
+      } else item.append(list);
+      changed = true;
+    }
+    if (changed) restoreSelection(saved);
   }
 
   // See editor.md#trailing (the trailing-paragraph invariant).
@@ -172,7 +188,8 @@ export function createBlocks(editor, {
 
   // Backspace at the very start of a list item un-indents it to a plain
   // paragraph first, rather than immediately merging into the previous line
-  // (the list splits around it if it wasn't the first/last item).
+  // (the list splits around it if it wasn't the first/last item). The
+  // paragraphs and lists in the item come out beside it.
   function convertListItemToParagraph(li) {
     const list = li.parentNode;
     const followingItems = [];
@@ -180,8 +197,19 @@ export function createBlocks(editor, {
     while (sib) { followingItems.push(sib); sib = sib.nextElementSibling; }
 
     const saved = captureSelection();
-    const p = document.createElement('p');
-    while (li.firstChild) p.appendChild(li.firstChild);
+    const blocks = [];
+    let run = null;
+    for (const node of Array.from(li.childNodes)) {
+      if (isRootBlock(node)) {
+        blocks.push(node);
+        run = null;
+        continue;
+      }
+      if (!run) blocks.push(run = document.createElement('p'));
+      run.appendChild(node);
+    }
+    if (blocks[0]?.tagName !== 'P') blocks.unshift(document.createElement('p'));
+    const p = blocks[0];
     ensureCaretable(p);
     list.removeChild(li);
 
@@ -193,7 +221,7 @@ export function createBlocks(editor, {
 
     const parent = list.parentNode;
     const insertionPoint = list.nextSibling;
-    parent.insertBefore(p, insertionPoint);
+    for (const block of blocks) parent.insertBefore(block, insertionPoint);
     if (newList) parent.insertBefore(newList, insertionPoint);
     if (!list.firstChild) parent.removeChild(list);
 
@@ -274,6 +302,28 @@ export function createBlocks(editor, {
     restoreSelection(saved);
     if (!selectionInside(li)) placeCaretAtStart(li);
     return true;
+  }
+
+  // Whether a list item has nothing of its own, only maybe a nested list.
+  function isEmptyListItem(li) {
+    return Array.from(li.childNodes).every(node =>
+      node.tagName === 'UL' || node.tagName === 'OL' ||
+      (node.textContent === '' && node.tagName !== 'IMG' && !node.querySelector?.('img')));
+  }
+
+  // Enter in a paragraph of a list item, whose list has blank lines: a new
+  // item from the caret on. The browser would only add a paragraph to it.
+  function splitListItem(p, range) {
+    const li = p.parentNode;
+    const rest = range.cloneRange();
+    rest.setEndAfter(li.lastChild);
+    const next = document.createElement('li');
+    next.appendChild(rest.extractContents());
+    li.after(next);
+    if (isEmptyParagraph(p) && p.previousElementSibling) p.remove();
+    else ensureCaretable(p);
+    ensureCaretable(next.firstChild);
+    placeCaretAtStart(next.firstChild);
   }
 
   function indentQuotedBlock(block) {
@@ -394,8 +444,9 @@ export function createBlocks(editor, {
   }
 
   // ---------------------------------------------------------------------------
-  // Explicit exit from blockquotes and code blocks on a second Enter --
-  // see editor.md#blockquotes, editor.md#code-blocks.
+  // Explicit exit from blockquotes and code blocks on a second Enter, and
+  // Enter in a list item's paragraph -- see editor.md#blockquotes,
+  // editor.md#code-blocks, editor.md#lists.
   function isEmptyBlock(block) {
     return block.textContent === '';
   }
@@ -416,6 +467,12 @@ export function createBlocks(editor, {
     if (!range || !range.collapsed) return false;
     const block = getBlockNode(range.startContainer);
     if (!block) return false;
+    const li = getEnclosingListItem(block);
+    if (li && isEmptyListItem(li)) return outdentListItem(li);
+    if (block.tagName === 'P' && block.parentNode === li) {
+      splitListItem(block, range);
+      return true;
+    }
     if (CONVERTIBLE_TAGS.includes(block.tagName) && block.parentNode.tagName === 'BLOCKQUOTE' && isEmptyBlock(block)) {
       // Splits the quote at `block` (editor.md#blockquotes, exiting on Enter) rather
       // than always exiting after the quote's last child.
