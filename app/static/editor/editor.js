@@ -348,7 +348,8 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
       }
       return;
     }
-    if (e.key === 'Tab') {
+    // By its place: WebKitGTK names the key `Unidentified` with Shift.
+    if (e.code === 'Tab') {
       // Tab acts in a table, a list, a quote and code; anywhere else it is
       // the browser's, on to the next control (editor.md#keys).
       const range = getSelectionRange();
@@ -388,7 +389,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
       const li = range ? getEnclosingListItem(range.startContainer) : null;
       if (li && isCaretAtStartOf(li)) {
         e.preventDefault();
-        convertListItemToParagraph(li);
+        outdentListItem(li);
         afterEdit();
         return;
       }

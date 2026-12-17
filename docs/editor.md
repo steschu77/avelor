@@ -195,6 +195,9 @@ edit, with the caret where it was:
   into the nested list that is there; with no item before it, its own items
   move up. The markdown has no form for it, so it would be lost with the
   next save.
+- **An item that starts with its nested list** gets a `<br>` before it, an
+  empty line to put the caret on; without one its bullet stands beside the
+  nested item's.
 
 ### The trailing paragraph <a id="trailing"></a>
 
@@ -248,14 +251,14 @@ that function's point of view.
 
 ### Lists <a id="lists"></a>
 
-- **Backspace at the very start of a list item** un-indents it to a plain
-  paragraph first (`convertListItemToParagraph`), splitting the list around
-  it if it was in the middle — the same two-step behavior as Notion,
-  Google Docs, and Word. What the item holds besides, more paragraphs or a
-  nested list, comes out after the paragraph.
-- **Enter on an empty item** moves it out one level, as Shift+Tab does, so
-  it ends the list at the top level. An item is empty if it has nothing of
-  its own; a nested list in it goes along.
+- **An item goes out one level** (`outdentListItem`) with Shift+Tab, with
+  Backspace at its very start, and with Enter if it is empty, which ends the
+  list at the top level. An item is empty if it has nothing of its own; a
+  nested list in it goes along.
+- **At the top level** it becomes a plain paragraph
+  (`convertListItemToParagraph`), splitting the list around it if it was in
+  the middle. What the item holds besides, more paragraphs or a nested
+  list, comes out after the paragraph.
 - **Enter in a list with blank lines**, whose items hold paragraphs, makes
   a new item from the caret on (`splitListItem`), as in one without; the
   browser would add a paragraph to the item.
@@ -275,7 +278,8 @@ that function's point of view.
 | Caret in a nested list item | Shift+Tab | Un-nests one level; a top-level item becomes a plain paragraph instead. |
 | Caret in an empty list item | Enter | Un-nests one level, with the items after it as its own nested list; a top-level item becomes a plain paragraph, splitting the list if the item was in the middle. |
 | Caret in a list item's paragraph (a list with blank lines) | Enter | Splits the item there. |
-| Caret at the start of an `LI` | Backspace | Un-indents to a plain paragraph (splitting the list if the item was in the middle) — it does **not** merge into the previous item's text. |
+| Caret at the start of an `LI` | Backspace | As Shift+Tab: un-nests one level, or at the top level a plain paragraph — it does **not** merge into the previous item's text. |
+| Caret at the start of an `LI`, `- ` or `1. ` typed | space | Stays text: the item has its bullet already. |
 
 ### Blockquotes <a id="blockquotes"></a>
 
