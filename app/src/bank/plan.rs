@@ -196,9 +196,9 @@ pub(crate) struct Pair {
 }
 
 // ----------------------------------------------------------------------------
-/// The transfers between `transactions`, new transactions of the account numbered
-/// `number`, and the transactions of `others`, the vault's other accounts
-/// (`same_number`, `PAIR_DAYS`). The rules: import.md#statements.
+/// The transfers between `transactions`, new transactions of the account
+/// numbered `number`, and the transactions of `others`, the vault's other
+/// accounts (`same_number`, `PAIR_DAYS`). The rules: import.md#statements.
 pub(crate) fn pairs(
     number: Option<&str>,
     transactions: &[Transaction],

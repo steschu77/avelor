@@ -553,10 +553,10 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// Open `root` once the work bound to the open vault has stopped: the
-    /// assistant's replies being written keep what they have so far (as
-    /// Stop does), email fetch, calendar sync, the reading of scans and the
-    /// email analyses are stopped, and a sync first records what it already did. A newer
-    /// switch replaces this one. `rebuild` empties the vault's catalog
+    /// assistant's replies being written keep what they have so far (as Stop
+    /// does), email fetch, calendar sync, the reading of scans and the email
+    /// analyses are stopped, and a sync first records what it already did. A
+    /// newer switch replaces this one. `rebuild` empties the vault's catalog
     /// first (`vault.md#catalog`).
     pub fn switch_vault_when_stopped(&mut self, root: PathBuf, rebuild: bool) {
         chat::stop_all(self);

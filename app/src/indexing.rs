@@ -28,8 +28,9 @@ const BATCH_SIZE: usize = 100;
 /// disk shows its files as they come.
 const BATCH_TIME: Duration = Duration::from_millis(50);
 
-/// an indexing event, with the time of a read and its words: the catalog decides
-/// by the time whether the file had settled (`av_store::catalog::SETTLED`).
+/// An indexing event, with the time of a read and its words: the catalog
+/// decides by the time whether the file had settled
+/// (`av_store::catalog::SETTLED`).
 type Indexed = (IndexEvent, Option<(SystemTime, Words)>);
 
 // ----------------------------------------------------------------------------
@@ -41,8 +42,8 @@ pub struct Indexing {
 
 impl Indexing {
     // ------------------------------------------------------------------------
-    /// Whether `id` is the indexing running: an indexing another one replaced is
-    /// over, and what it queued is dropped.
+    /// Whether `id` is the indexing running: an indexing another one replaced
+    /// is over, and what it queued is dropped.
     fn is_running(&self, id: Id) -> bool {
         self.running.as_ref().is_some_and(|run| run.id == id)
     }

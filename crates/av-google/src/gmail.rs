@@ -1,7 +1,7 @@
-//! Thin typed client for the Gmail API v1 — only what the email import
-//! needs: the filter the import page edits, the ids of every match, per-message header metadata
-//! for the preview list, the account's labels, and the raw RFC 822 bytes
-//! for the actual import (which feed the same MIME pipeline as a picked
+//! Thin typed client for the Gmail API v1 — only what the email import needs:
+//! the filter the import page edits, the ids of every match, per-message header
+//! metadata for the preview list, the account's labels, and the raw RFC 822
+//! bytes for the actual import (which feed the same MIME pipeline as a picked
 //! `.eml` file).
 //!
 //! Needs `GoogleScope::gmail` access; an account connected without it gets

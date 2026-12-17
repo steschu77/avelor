@@ -10,10 +10,10 @@
 //!   them per provider and model.
 //!
 //! Everything blocks: requests go through av-http, each under the caller's
-//! `av_utils::cancel::Cancel`; the caller runs them on a worker thread. Failures are
-//! `av_utils::error::Error`: `Http` for an error status (with the provider's
-//! error type as `reason`), `InvalidResponse` for an answer that broke off or
-//! can't be read, `Unsupported` for what a provider doesn't offer.
+//! `av_utils::cancel::Cancel`; the caller runs them on a worker thread.
+//! Failures are `av_utils::error::Error`: `Http` for an error status (with the
+//! provider's error type as `reason`), `InvalidResponse` for an answer that
+//! broke off or can't be read, `Unsupported` for what a provider doesn't offer.
 
 mod anthropic;
 mod client;

@@ -43,10 +43,10 @@ pub struct Context {
 }
 
 // ----------------------------------------------------------------------------
-/// The context of the vault `index`: its labels by how many entities carry them (a
-/// label in other case counts as the same, spelled as first seen), and its
-/// projects that aren't archived; each list capped (the labels used most,
-/// the first projects); the types a document may get.
+/// The context of the vault `index`: its labels by how many entities carry them
+/// (a label in other case counts as the same, spelled as first seen), and its
+/// projects that aren't archived; each list capped (the labels used most, the
+/// first projects); the types a document may get.
 pub fn context(index: &Index) -> Context {
     let mut labels: Vec<(String, usize)> = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();

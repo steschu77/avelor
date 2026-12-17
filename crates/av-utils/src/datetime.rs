@@ -1,5 +1,5 @@
-// Date utilities based on Howard Hinnant's algorithms
-// https://howardhinnant.github.io/date_algorithms.html
+//! Date utilities based on Howard Hinnant's algorithms
+//! <https://howardhinnant.github.io/date_algorithms.html>
 
 use std::fmt;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -339,13 +339,13 @@ impl DateTime {
     }
 
     // ------------------------------------------------------------------------
-    /// `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM:SS` with optional fractional
-    /// seconds (dropped) and a `Z` or `±hh:mm`/`±hhmm` offset (converted to UTC).
+    /// `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM:SS` with optional fractional seconds
+    /// (dropped) and a `Z` or `±hh:mm`/`±hhmm` offset (converted to UTC).
     pub fn from_iso8601(s: &str) -> Result<Self> {
         let s = s.as_bytes();
 
         // The ASCII digits in `s[range]`; anything else (including bytes of
-        // a multi-byte character) is `err`.
+        // a multi-byte character) is `None`.
         fn digits<T: TryFrom<i32>>(s: &[u8], range: std::ops::Range<usize>) -> Option<T> {
             s.get(range)
                 .filter(|p| p.iter().all(u8::is_ascii_digit))

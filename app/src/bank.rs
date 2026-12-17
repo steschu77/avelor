@@ -1,11 +1,12 @@
 //! Account statements (import.md#statements): a statements watch imports the
-//! CSV exports of its bank account, each new file a statement of the account
-//! in `Accounts/` (`statements_import`, a job). One bank's format is read
-//! (`read`: comdirect's export of an account's transactions); `plan` decides what
-//! a statement adds to its account, `pairs` which of its transactions are
+//! CSV exports of its bank account, each new file a statement of the account in
+//! `Accounts/` (`statements_import`, a job). One bank's format is read (`read`:
+//! comdirect's export of an account's transactions); `plan` decides what a
+//! statement adds to its account, `pairs` which of its transactions are
 //! transfers to or from the vault's other accounts, and
-//! `recurring_payments::join_new` which recurring payments its new transactions pay. The account is a
-//! bank-account entity (`new_account`, `set_bank_account`).
+//! `recurring_payments::join_new` which recurring payments its new transactions
+//! pay. The account is a bank-account entity (`new_account`,
+//! `set_bank_account`).
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -186,8 +187,8 @@ fn others_of(app: &App, account: Id) -> Vec<OtherAccount> {
 }
 
 // ----------------------------------------------------------------------------
-/// Pair the transfers among `transactions`, new transactions of `account`, with the
-/// vault's other accounts (`pairs`): each new half names its other half.
+/// Pair the transfers among `transactions`, new transactions of `account`, with
+/// the vault's other accounts (`pairs`): each new half names its other half.
 /// The other halves to write: each its statement, its id and the new half's.
 fn pair_transfers(
     app: &App,
@@ -399,12 +400,12 @@ struct Counts {
 }
 
 // ----------------------------------------------------------------------------
-/// `statements_import {watch}`: import the new files of a statements watch
-/// into its account as a job, "Importing statements · <account>": listed and
-/// read on a worker, then written oldest first (`plan`). Answers `{job}`;
-/// the job's summary counts what came in and names each file left out and each
-/// statement whose balances don't add up, and the status bar tells it, "Imported
-/// into <account>" (`jobs::Answer`). Refused while the vault is indexed.
+/// `statements_import {watch}`: import the new files of a statements watch into
+/// its account as a job, "Importing statements · <account>": listed and read on
+/// a worker, then written oldest first (`plan`). Answers `{job}`; the job's
+/// summary counts what came in and names each file left out and each statement
+/// whose balances don't add up, and the status bar tells it, "Imported into
+/// <account>" (`jobs::Answer`). Refused while the vault is indexed.
 pub fn statements_import(app: &mut App, req: Req, watch: Id) {
     let Some(req) = app.once_indexed(req) else {
         return;

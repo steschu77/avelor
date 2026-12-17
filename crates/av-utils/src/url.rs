@@ -59,7 +59,6 @@ pub fn is_link(url: &str) -> bool {
 }
 
 // ----------------------------------------------------------------------------
-// ----------------------------------------------------------------------------
 /// `url` without its query and fragment, as a log names a link: they can
 /// carry what the link is about (a search, a token).
 pub fn without_query(url: &str) -> &str {

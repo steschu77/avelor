@@ -94,7 +94,7 @@ pub struct FetchWork {
 }
 
 // ----------------------------------------------------------------------------
-/// What a fetch came to: the job's summary.
+/// What a fetch did, for the job's summary.
 #[derive(Default)]
 pub(super) struct FetchCounts {
     /// The emails written, new.

@@ -10,8 +10,8 @@ pub enum LineEnding {
 }
 
 // ----------------------------------------------------------------------------
-/// Strip a UTF-8 BOM and normalize line endings to the canonical in-memory form LF.
-/// If the input contains mixed CRLF and lone CR line endings, CRLF wins.
+/// Strip a UTF-8 BOM and normalize line endings to the canonical in-memory form
+/// LF. If the input contains mixed CRLF and lone CR line endings, CRLF wins.
 pub fn normalize(text: String) -> (String, LineEnding, String) {
     let (bom, text) = match text.strip_prefix('\u{feff}') {
         Some(rest) => ("\u{feff}".to_string(), rest.to_string()),

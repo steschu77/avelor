@@ -76,10 +76,10 @@ fn add_labels_and_projects(doc: &mut Document, lite: &Lite) {
 }
 
 // ----------------------------------------------------------------------------
-/// The messages of Medium's conversation about an email: the points to check as a
-/// list with the tasks proposed under them (without points, a message of
-/// the tasks alone), then the quick reply as a message of its own, each following the
-/// one before; the questions are offered under the last. Written by `model`
+/// The messages of Medium's conversation about an email: the points to check as
+/// a list with the tasks proposed under them (without points, a message of the
+/// tasks alone), then the quick reply as a message of its own, each following
+/// the one before; the questions are offered under the last. Written by `model`
 /// through `account` at `now`.
 pub fn medium_messages(
     medium: &Medium,

@@ -36,8 +36,8 @@ import { eventScheduleField, scheduleField, scheduleText } from './schedule-fiel
 import { eventTypeField, meetsField, tripFields } from './trip-fields.js';
 
 // ----------------------------------------------------------------------------
-// A task's tag: "Due", or "Overdue" and filled -- the only emphasis the grid
-// uses.
+// A task's tag: the warning icon, filled when the task is overdue -- the
+// only emphasis the grid uses.
 export function taskTag(doc) {
     const overdue = isOverdue(doc);
     return iconEl(overdue ? '#i-warning-filled' : '#i-warning', 'cal__event-icon');

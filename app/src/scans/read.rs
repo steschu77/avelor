@@ -136,13 +136,13 @@ fn post_page(app: &App, watch: Id, file: &str, status: &PageStatus) {
 }
 
 // ----------------------------------------------------------------------------
-/// `scan_read {watch, files, again?}`: read the files with the model the
-/// watch picked for OCR (`AiAccounts::choose`), as a job: a `scan_page` event per
-/// file as it is queued, read and done. Files read before (and unchanged)
-/// are answered at once, unless `again`. One read at a time: a request for
-/// the watch being read adds to it. Answers `{job}`, the read of this watch
-/// (null if there is none: every file was read before). Before each file
-/// the account's spend limit is checked; reached, the read stops.
+/// `scan_read {watch, files, again?}`: read the files with the model the watch
+/// picked for OCR (`AiAccounts::choose`), as a job: a `scan_page` event per
+/// file as it is queued, read and done. Files read before (and unchanged) are
+/// answered at once, unless `again`. One read at a time: a request for the
+/// watch being read adds to it. Answers `{job}`, the read of this watch (null
+/// if there is none: every file was read before). Before each file the
+/// account's spend limit is checked; reached, the read stops.
 pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
     let (root, watch_name, picked, kind) = match app.watches.get(request.watch) {
         Ok(watch) => {

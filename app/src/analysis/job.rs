@@ -33,13 +33,13 @@ use serde::{Deserialize, Serialize};
 
 /// A longer title of Medium's conversation is cut.
 const CHAT_TITLE_CHARS: usize = 60;
-/// How often an email is asked about at most while the answer isn't the JSON
-/// object asked for.
+/// How often an email or a document is asked about at most while the
+/// answer isn't the JSON object asked for.
 const LITE_ATTEMPTS: u32 = 3;
 
 // ----------------------------------------------------------------------------
-/// One analysis: its model, the vault's context, the emails left and the
-/// one being analysed.
+/// One analysis: its model, the vault's context, what is left to ask about
+/// and the one being asked about.
 pub(super) struct Run {
     /// What its notices start with (`Batch::notices`).
     pub(super) notices: Text,
@@ -56,8 +56,8 @@ pub(super) struct Run {
 }
 
 // ----------------------------------------------------------------------------
-/// An email or an attachment to ask about: the how-manyth time, and the
-/// answer of the time before, which wasn't the JSON object.
+/// An email or a document to ask about: which attempt this is, and the
+/// answer of the attempt before, which wasn't the JSON object.
 struct Ask {
     item: Item,
     attempt: u32,
@@ -70,7 +70,8 @@ struct Ask {
 /// What an analysis asks about.
 enum Item {
     Email(EmailText),
-    /// An attachment, asked about as Lite at either level.
+    /// An attachment, asked about as Lite at either level, or a scan, at
+    /// Medium when the analysis is (`DocText::medium`).
     Document(DocText),
 }
 
@@ -296,13 +297,12 @@ impl Batch {
 
 // ----------------------------------------------------------------------------
 /// Analyse `batch` as `analysis` says (its level and model) as a job: its
-/// emails, each with its attachments' text, then the replaced ones that
-/// lack a type, for that alone, then its documents (an
-/// attachment as Lite). Nothing to analyse starts nothing; a refused pick
-/// is a notice; what is no longer in the vault, and a document without
-/// text, is left out, and so is what its classification keeps from the
-/// model (`ai::policy`), which a notice counts. Its journal keeps what is
-/// left (`journal.rs`).
+/// emails, each with its attachments' text, then the replaced ones that lack a
+/// type, for that alone, then its documents (an attachment as Lite, a scan at
+/// the analysis' level). Nothing to analyse starts nothing; a refused pick is a
+/// notice; what is no longer in the vault, and a document without text, is left
+/// out, and so is what its classification keeps from the model (`ai::policy`),
+/// which a notice counts. Its journal keeps what is left (`journal.rs`).
 pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
     start(app, batch, analysis, None);
 }
@@ -464,7 +464,8 @@ pub(crate) fn left_out<T>(index: &Index, out: &[String], queue: &mut AiQueue<T>)
 }
 
 // ----------------------------------------------------------------------------
-/// Send the next email of the analysis `job`, or finish it if none is left.
+/// Send the next email or document of the analysis `job`, or finish it if
+/// none is left.
 fn pump(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
@@ -509,13 +510,13 @@ fn pump(app: &mut App, job: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// The model answered for the email or attachment being analysed: write what
-/// it found, or count the failure; then the next. An answer that isn't the JSON
-/// object is asked again, up to `LITE_ATTEMPTS` times in all, unless it was
-/// cut off. A failure that would meet every email pauses the analysis, this
-/// one left for then (`ai::meets_all`). Every answer is logged whole with the model's reasoning, at
-/// debug level (`development.md#diagnosis`). Ignored if the run is gone
-/// (stopped).
+/// The model answered for the email or document being analysed: write
+/// what it found, or count the failure; then the next. An answer that isn't
+/// the JSON object is asked again, up to `LITE_ATTEMPTS` times in all,
+/// unless it was cut off. A failure that would meet every one pauses the
+/// analysis, this one left for then (`ai::meets_all`). Every answer is
+/// logged whole with the model's reasoning, at debug level
+/// (`development.md#diagnosis`). Ignored if the run is gone (stopped).
 fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
@@ -585,15 +586,15 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
         }
     }
     let (done, total) = (run.queue.done(), run.queue.total());
-    // Saved per email, so a long analysis keeps what it spent.
+    // Saved per answer, so a long analysis keeps what it spent.
     ai::account_used(app, account);
     app.update_job(job, done, total);
     pump(app, job);
 }
 
 // ----------------------------------------------------------------------------
-/// What writing an answer changed: the email, and Medium's conversation, if
-/// it was written, by how many tasks it proposes.
+/// What writing an answer changed: the email or document (`email`), and
+/// Medium's conversation, if it was written, by how many tasks it proposes.
 struct Written {
     pub(super) email: bool,
     pub(super) chat: Option<usize>,
@@ -609,15 +610,14 @@ fn lacks_type(doc: &Document) -> bool {
 }
 
 // ----------------------------------------------------------------------------
-/// Write `lite` into the email or document `item`, then `medium` as a conversation
-/// linked to it, by the model and account `by`, titled "Email analysis ·
-/// <the email's title>" or "Document analysis · <its title>", with the id
-/// `chat` given it when it was begun (`journal.rs`). A title or a
-/// document's date the user changed since the plan stays, and a title the
-/// user gave; a type it has stays (`apply_lite`, `apply_document`);
-/// an email filled in (`EmailText::fill`) gets only a type;
-/// what is gone meanwhile gets nothing. A failed write is
-/// logged.
+/// Write `lite` into the email or document `item`, then `medium` as a
+/// conversation linked to it, by the model and account `by`, titled "Email
+/// analysis · <the email's title>" or "Document analysis · <its title>",
+/// with the id `chat` given it when it was begun (`journal.rs`). A title or
+/// a document's date the user changed since the plan stays, and a title the
+/// user gave; a type it has stays (`apply_lite`, `apply_document`); an
+/// email filled in (`EmailText::fill`) gets only a type; what is gone
+/// meanwhile gets nothing. A failed write is logged.
 fn write(
     app: &mut App,
     item: &Item,
@@ -699,7 +699,8 @@ fn write(
 
 // ----------------------------------------------------------------------------
 /// Stop the analysis `job` (`jobs::stop` has cancelled its request): the
-/// email being analysed and those waiting are left, and the job ends.
+/// email or document being analysed and those waiting are left, and the
+/// job ends.
 pub fn stop(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;

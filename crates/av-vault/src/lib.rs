@@ -1,9 +1,10 @@
 //! The vault domain: envelopes (YAML frontmatter with lossless unknown-key
 //! round-trips), the `remote:` sync-bookkeeping block, the in-memory index
 //! an indexing builds, and the typed models built on top (calendar events,
-//! conversation trees).
+//! conversation trees); a raw mail as an entity (`email`, its HTML through
+//! `html` and `md_writer`), and markdown as the editor's HTML (`markdown`).
 //!
-//! Pure file-and-data logic — no UI, no network.
+//! The vault's files and their data, with no UI and no network.
 
 pub mod change;
 pub mod conversation;

@@ -13,10 +13,10 @@ use super::CANCELLED;
 use super::apply::set_bookkeeping;
 use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, EVENT_TYPE, SNAPSHOT};
 
-/// What the sync keeps of an event, both ways: exactly what `to_google`
-/// sends. Guests are only pulled (`guests_of`), and so are the
-/// occurrences of a recurring event that differ from it (`exception_of`). A trip's
-/// fields (`type`, `by`, `booking`, ...) are the vault's own.
+/// What the sync keeps of an event, both ways: exactly what `to_google` sends.
+/// Guests are only pulled (`guests_of`), and so are the occurrences of a
+/// recurring event that differ from it (`exception_of`). A trip's fields
+/// (`type`, `by`, `booking`, ...) are the vault's own.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(super) struct EventFields {
     pub(super) title: String,
@@ -189,10 +189,11 @@ pub(super) fn take_guests(doc: &mut Document, remote: &GoogleEvent) {
 }
 
 // ----------------------------------------------------------------------------
-/// What the vault keeps of Google's `instance` of the recurring event `recurring`: the
-/// occurrence it replaces, and what differs from the recurring event -- cancelled;
-/// moved or of another length (its start and end); another title or place.
-/// Its description and guests aren't kept. None without an original start.
+/// What the vault keeps of Google's `instance` of the recurring event
+/// `recurring`: the occurrence it replaces, and what differs from the recurring
+/// event -- cancelled; moved or of another length (its start and end); another
+/// title or place. Its description and guests aren't kept. None without an
+/// original start.
 pub(super) fn exception_of(instance: &GoogleEvent, recurring: &EventFields) -> Option<Exception> {
     let original = instance.original_start_time.as_ref().and_then(time_of)?;
     let mut exception = Exception {
@@ -229,8 +230,8 @@ pub(super) fn exception_of(instance: &GoogleEvent, recurring: &EventFields) -> O
 }
 
 // ----------------------------------------------------------------------------
-/// The length of the occurrences of the recurring event `fields`, in seconds: an
-/// hour, or a day, without an end.
+/// The length of the occurrences of the recurring event `fields`, in seconds:
+/// an hour, or a day, without an end.
 fn span_of(fields: &EventFields) -> Option<i64> {
     let start = fields.start?;
     let end = fields.end.unwrap_or_else(|| default_end(start));
@@ -286,8 +287,9 @@ pub(super) fn exception(instance: &GoogleEvent, recurring: &GoogleEvent) -> Goog
 
 // ----------------------------------------------------------------------------
 /// Take Google's `instances` of the recurring event `doc`, each relative to the
-/// recurring event as it is now: it replaces what the vault kept of its occurrence
-/// but the keys the app doesn't know, or removes it if nothing is kept.
+/// recurring event as it is now: it replaces what the vault kept of its
+/// occurrence but the keys the app doesn't know, or removes it if nothing is
+/// kept.
 pub(super) fn take_exceptions(doc: &mut Document, instances: &[GoogleEvent]) {
     let recurring = of_doc(doc);
     let mut event = doc.roles().event.clone().unwrap_or_default();

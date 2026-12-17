@@ -1,8 +1,8 @@
-//! The assistant's conversations (assistant.md, vault.md#conversation): each is an
-//! entity in the vault's `Conversations/`, linked to the document
-//! or thread the panel showed when it started. The reply being written and the
-//! failed replies live here only; a reply is written once it is complete or
-//! stopped. The tree's rules are av-vault's (`conversation`).
+//! The assistant's conversations (assistant.md, vault.md#conversation): each is
+//! an entity in the vault's `Conversations/`, linked to the document or thread
+//! the panel showed when it started. The reply being written and the failed
+//! replies live here only; a reply is written once it is complete or stopped.
+//! The tree's rules are av-vault's (`conversation`).
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -203,16 +203,15 @@ pub fn chat_open(app: &mut App, req: Req, id: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// `chat_send {conversation?, text?, parent?, linked_to?, retry?}`: write
-/// the user's message (creating the conversation if there is none), then
-/// start the reply with the model picked for conversations (the vault's settings,
-/// accounts.md#model-choice). Answers
-/// `ok {id, conversation}`, the reply being written, before the reply's
-/// worker starts, so the page knows the conversation before its first
-/// `ai_delta`. Refused in the host's words if nothing could be done --
-/// also when the picked model can't answer (none picked, its account gone
-/// or without its key, no longer offered, the spend limit), before anything
-/// is written.
+/// `chat_send {conversation?, text?, parent?, linked_to?, retry?}`: write the
+/// user's message (creating the conversation if there is none), then start the
+/// reply with the model picked for conversations (the vault's settings,
+/// accounts.md#model-choice). Answers `ok {id, conversation}`, the reply being
+/// written, before the reply's worker starts, so the page knows the
+/// conversation before its first `ai_delta`. Refused in the host's words if
+/// nothing could be done -- also when the picked model can't answer (none
+/// picked, its account gone or without its key, no longer offered, the spend
+/// limit), before anything is written.
 pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
     let existing = match request.conversation {
         None => None,
@@ -450,8 +449,8 @@ fn set_active(app: &mut App, id: Id, message: Id, user_only: bool) -> Result<()>
 /// Get the reply to `question` ready, with the account and model
 /// `resolved`: shown as being written from now on, and what its worker
 /// needs. The request tells the model about the item the conversation is
-/// linked to, as it is now and as far as its classification reaches the
-/// model (`ai::context`); the placeholders it gave are kept with the
+/// linked to, as it is now and as much of it as its classification lets
+/// the model read (`ai::context`); the placeholders it gave are kept with the
 /// conversation. `None` if the conversation is gone.
 fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Start> {
     let entry = app.vault.index().entry(&id)?;
@@ -958,8 +957,8 @@ mod tests {
     const A1B: &str = "01a0e1cc-a24c-7490-82fe-e75669985b45";
 
     // ------------------------------------------------------------------------
-    /// A vault with an Ollama account at `address`, its model `m` picked
-    /// for conversations, a note, and a conversation about it: a question with two
+    /// A vault with an Ollama account at `address`, its model `m` picked for
+    /// conversations, a note, and a conversation about it: a question with two
     /// answers, the second shown.
     fn with_chat(name: &str, address: &str) -> Harness {
         let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
@@ -1144,8 +1143,8 @@ mod tests {
 
     // ------------------------------------------------------------------------
     /// A chat sent about `linked` in a vault of `files` with a model of the
-    /// fake Ollama named `model`, picked for conversations, replying `reply`: the
-    /// conversation's id, what was sent, and the requests the model got.
+    /// fake Ollama named `model`, picked for conversations, replying `reply`:
+    /// the conversation's id, what was sent, and the requests the model got.
     fn chat_about(
         name: &str,
         model: &str,

@@ -1,12 +1,13 @@
 //! This is not a general-purpose email library. Scope decisions, all
 //! documented at the point they matter below:
 //! - Charsets: UTF-8/US-ASCII natively, Windows-1252/ISO-8859-1 via a small
-//!   table (treated as equivalent — see `av_utils::charsets::from_windows1252`),
-//!   and ISO-8859-15. Anything else falls back to lossy UTF-8 with a visible
-//!   marker rather than silently dropping text.
+//!   table (treated as equivalent — see
+//!   `av_utils::charsets::from_windows1252`), and ISO-8859-15. Anything else
+//!   falls back to lossy UTF-8 with a visible marker rather than silently
+//!   dropping text.
 //! - Body selection: every `text/html` and every `text/plain` part that
 //!   isn't an attachment is body; several of one kind are joined in order
-//!   (Apple Email splits HTML around inline images, list servers append a
+//!   (Apple Mail splits HTML around inline images, list servers append a
 //!   plain footer part). [`ParsedEmail::to_markdown`] prefers the HTML.
 //!   Other parts are attachments, with their bytes decoded; images
 //!   referenced from the HTML (`Content-ID`) are marked inline so they can
@@ -56,9 +57,9 @@ pub struct Attachment {
 // ----------------------------------------------------------------------------
 impl ParsedEmail {
     // ------------------------------------------------------------------------
-    /// The body as canonical markdown (markdown.md#serializing): the HTML reduced to
-    /// text, else the plain text, then a line naming the attached files,
-    /// `attachments` its word for them ("Attachments: a.pdf").
+    /// The body as canonical markdown (markdown.md#serializing): the HTML
+    /// reduced to text, else the plain text, then a line naming the attached
+    /// files, `attachments` its word for them ("Attachments: a.pdf").
     pub fn to_markdown(&self, attachments: &str) -> String {
         let html = self.html.as_deref().map(crate::html::to_markdown);
         let body = match (html, &self.plain) {
@@ -704,7 +705,8 @@ mod tests {
     #[test]
     fn missing_boundary_degrades_to_a_single_leaf_without_panicking() {
         // No `boundary` param: falls back to treating the whole thing as an
-        // opaque (non-text) leaf rather than panicking on a missing split point.
+        // opaque (non-text) leaf rather than panicking on a missing split
+        // point.
         let src = b"From: a@example.com\r\nContent-Type: multipart/mixed\r\n\r\nwhatever body\r\n";
         let email = parse(src);
         assert!(email.html.is_none());

@@ -66,8 +66,8 @@ impl Harness {
     }
 
     // ------------------------------------------------------------------------
-    /// An `App` with a vault of `files` (vault-relative path, text), opened
-    /// and indexed as the app does it (`api::switch_to`); what the indexing sent is
+    /// An `App` with a vault of `files` (vault-relative path, text), opened and
+    /// indexed as the app does it (`api::switch_to`); what the indexing sent is
     /// dropped.
     pub fn with_vault(name: &str, files: &[(impl AsRef<Path>, impl AsRef<str>)]) -> Self {
         let mut harness = Self::new(name);
@@ -475,10 +475,11 @@ pub fn with_google(name: &str, google: &str, files: &[(&str, String)]) -> Harnes
 }
 
 // ----------------------------------------------------------------------------
-/// A fake Ollama on this computer, for the AI commands: `GET /api/tags`
-/// lists its models, `/api/ps` that none is loaded; `POST /api/chat` streams its reply as Ollama does (one
-/// JSON object per line, chunked), or, holding, sends the first piece and
-/// keeps the answer open until the client goes away (a reply to stop).
+/// A fake Ollama on this computer, for the AI commands: `GET /api/tags` lists
+/// its models, `/api/ps` that none is loaded; `POST /api/chat` streams its
+/// reply as Ollama does (one JSON object per line, chunked), or, holding, sends
+/// the first piece and keeps the answer open until the client goes away (a
+/// reply to stop).
 #[derive(Default)]
 pub struct FakeOllama {
     models: Vec<String>,

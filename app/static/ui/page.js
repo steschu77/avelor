@@ -89,12 +89,9 @@ const vaultOpTitles = {
 };
 const vaultAreaTitle = $("vault-area-title");
 
-// Selecting an op titles the vault area and expands it. Each op renders
-// its own body (features/workspace/: accounts.js, folders.js, trash.js;
-// features/import/: email.js, scans.js; features/new.js,
-// features/workspace/vault.js, features/workspace/settings.js,
-// features/workspace/about.js). Ops without
-// a sidebar entry (Fetch email, Import scans) pass their title.
+// Selecting an op titles the vault area and expands it; each op renders its
+// own body. Ops without a sidebar entry (Fetch email, Import scans) pass
+// their title.
 export function openVaultOp(op, title) {
   vaultAreaTitle.textContent = title ?? vaultOpTitles[op];
   if (store.getState().vault_op !== op) {

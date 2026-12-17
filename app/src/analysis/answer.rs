@@ -41,8 +41,8 @@ pub struct Lite {
 }
 
 // ----------------------------------------------------------------------------
-/// What Medium found beyond Lite, for the email's conversation: a quick reply, a
-/// point to check or a task, at least.
+/// What Medium found beyond Lite, for the email's conversation: a quick reply,
+/// a point to check or a task, at least.
 #[derive(Debug, Default, PartialEq)]
 pub struct Medium {
     pub check: Vec<String>,

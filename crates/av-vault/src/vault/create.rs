@@ -138,10 +138,11 @@ impl Index {
     /// {}`), a list or record as YAML without a body, the others as
     /// markdown, in the conventional folder of its type
     /// ([`layout`]). Its `date` is an event's start, else the one given,
-    /// else now. Nothing is written if an event has no start or names a calendar that isn't one of the vault's, one of
-    /// `projects` isn't a project, `linked_to` isn't in the vault, a message
-    /// block names threads (a thread's own command adds them), or its
-    /// `fields` reach more than its own fields, or its `id` is in the vault.
+    /// else now. Nothing is written if an event has no start or names a
+    /// calendar that isn't one of the vault's, one of `projects` isn't a
+    /// project, `linked_to` isn't in the vault, a message block names threads
+    /// (a thread's own command adds them), or its `fields` reach more than its
+    /// own fields, or its `id` is in the vault.
     pub fn create_new(&mut self, new: NewEntity, changes: &mut Changes) -> Result<Id> {
         let invalid = |arg: &str| Error::InvalidArgument { arg: arg.into() };
         let (format, folder) = match new.roles.derived_type() {
@@ -231,11 +232,11 @@ impl Index {
         Ok(id)
     }
 
-    /// Take the making of a new entity back, `made` its file's part in that
+    /// Take back the making of a new entity, `made` its file's part in that
     /// step: its file is removed, not trashed, as if it had never been made
-    /// (saving.md#new-entries). Whether it was: only one that holds what it
-    /// was made with, in memory and on disk, that says nothing
-    /// ([`says_nothing`]) and that nothing links to.
+    /// (saving.md#new-entries). Whether it was taken back: only an entity
+    /// that still holds what it was made with, in memory and on disk, that
+    /// says nothing ([`says_nothing`]) and that nothing links to.
     pub fn take_back(&mut self, made: &FileStep, changes: &mut Changes) -> Result<bool> {
         let id = made.id;
         let Some(entry) = self.entry(&id) else {

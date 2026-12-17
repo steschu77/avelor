@@ -147,8 +147,8 @@ impl Vault {
     }
 
     // ------------------------------------------------------------------------
-    /// Make `root` the open vault with its catalog, emptied for `rebuild`,
-    /// and reset the index ready to receive indexing events (`App::run_indexing`).
+    /// Make `root` the open vault with its catalog, emptied for `rebuild`, and
+    /// reset the index ready to receive indexing events (`App::run_indexing`).
     pub fn begin_open(&mut self, root: &Path, rebuild: bool) {
         self.index.begin(root);
         self.indexed.clear();

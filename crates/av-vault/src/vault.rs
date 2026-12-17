@@ -331,8 +331,8 @@ impl FileStep {
         files
     }
 
-    /// Put `step` to `files`: into the part its file has in them, if it was
-    /// written before.
+    /// Add `step` to `files`: after the step of its file if `files` has one
+    /// (`then`), else as one of its own.
     fn join(files: &mut Vec<FileStep>, step: FileStep) {
         match files.iter_mut().find(|file| file.id == step.id) {
             Some(first) => first.then(step),
@@ -424,15 +424,15 @@ impl Index {
         self.documents.push(entry);
     }
 
-    /// Add an entry that didn't come from an indexing, e.g. an entity created in
-    /// the app ([`Entry::unsaved`]).
+    /// Add an entry that didn't come from an indexing, e.g. an entity created
+    /// in the app ([`Entry::unsaved`]).
     pub fn add(&mut self, entry: Entry) -> &Entry {
         self.insert(entry);
         &self.documents[self.documents.len() - 1]
     }
 
-    /// Drop `id`'s entry from the index and return it. Only the in-memory
-    /// index changes: a file on disk stays, and comes back on the next indexing.
+    /// Drop `id`'s entry from the index and return it. Only the in-memory index
+    /// changes: a file on disk stays, and comes back on the next indexing.
     pub fn remove(&mut self, id: &Id) -> Option<Entry> {
         let i = self.by_id.remove(id)?;
         let entry = self.documents.swap_remove(i);

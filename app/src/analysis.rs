@@ -29,8 +29,8 @@ pub fn email_analysis() -> Text {
 }
 
 // ----------------------------------------------------------------------------
-/// How closely what comes in is analysed (email.md#analysis): Lite sorts
-/// it, Medium also drafts what to check, an email's reply too, as a conversation.
+/// How closely what comes in is analysed (email.md#analysis): Lite sorts it,
+/// Medium also drafts what to check, an email's reply too, as a conversation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AnalysisLevel {

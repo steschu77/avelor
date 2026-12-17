@@ -314,8 +314,8 @@ struct Relink {
     to: Option<Id>,
 }
 
-/// `{id, transaction, to}`: the transaction `transaction` of the statement `id`; `to`
-/// null removes its link.
+/// `{id, transaction, to}`: the transaction `transaction` of the statement
+/// `id`; `to` null removes its link.
 #[derive(Deserialize)]
 struct TransactionLink {
     id: Id,
@@ -330,8 +330,8 @@ pub(crate) struct TransactionRef {
     pub transaction: Id,
 }
 
-/// `{id, transaction, other: {id, transaction}}`: a transaction and the one it pairs
-/// with as a transfer's other half.
+/// `{id, transaction, other: {id, transaction}}`: a transaction and the one it
+/// pairs with as a transfer's other half.
 #[derive(Deserialize)]
 pub(crate) struct PairRef {
     pub id: Id,

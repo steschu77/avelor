@@ -1,5 +1,6 @@
-//! UUIDv7: 48-bit Unix-ms timestamp, version/variant bits, 74 bits of randomness.
-//! Time-ordered, lexicographic order of the canonical string form is chronological order.
+//! UUIDv7: 48-bit Unix-ms timestamp, version/variant bits, 74 bits of
+//! randomness. Time-ordered, lexicographic order of the canonical string form
+//! is chronological order.
 use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};
 

@@ -327,7 +327,7 @@ pub(crate) fn io_error(err: io::Error) -> Error {
     let inner = err.into_inner().expect("checked to wrap an error");
     *inner
         .downcast::<Error>()
-        .expect("checked to be a av_utils error")
+        .expect("checked to be an av_utils error")
 }
 
 // ----------------------------------------------------------------------------
