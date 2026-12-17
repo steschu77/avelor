@@ -74,9 +74,10 @@ expects:
   `data-lang` on `<pre>`, `align` on `<th>`/`<td>`, `href`/`title` on
   `<a>`, `src`/`alt`/`title` on `<img>`. Task-list checkboxes are
   `<input type="checkbox" [checked] disabled>` as the first child of an
-  `<li>`.
-- **Nested lists are the last child of their `<li>`**, after the item's
-  own content — which is where the editor's Tab puts them.
+  `<li>`, or of its first `<p>` in a loose list.
+- **The editor's Tab puts a nested list last in its `<li>`**, after the
+  item's own content. An item from a file can hold any block, in any
+  order.
 - **A table is `thead > tr > th*` (exactly one header row) plus
   `tbody > tr > td*`**, cells holding inline content only.
 
@@ -135,15 +136,15 @@ extensions: tables, strikethrough, task lists.
   newline as `<br>`, and render as `<pre><br></pre>` when empty. Only the
   first word of the fence's info string becomes `data-lang`.
 - **An image's alt text** is the plain text of everything between the
-  image's start and end events (markup inside alt text is flattened).
+  image's start and end events (markup inside alt text is flattened, a
+  hard break is a space).
 
 ## Serializing <a id="serializing"></a>
 
 `serializeMarkdown` is a recursive walk over the live DOM in
 `app/static/editor/markdown.js`. It knows only the tags of
-`markdown.md#dom-contract` (`editor/tags.js`, which the editor reads too)
-plus `<input>`; everything else is handled by two
-rules that make the walk total:
+`markdown.md#dom-contract` (`editor/tags.js`, which the editor reads too);
+everything else is handled by two rules that make the walk total:
 
 - **Unknown elements are unwrapped in place.** A `<span style="…">`,
   `<div>`, `<font>` — anything a paste path or browser feature slipped in
@@ -161,23 +162,28 @@ Block rules:
 - **Editing-time placeholders are dropped, not written.** A `<p>` whose
   only content is a `<br>` (the editor's caret placeholder: the trailing
   paragraph, or an empty line the user left) has no markdown form and is
-  skipped. A trailing `<br>` at the end of any leaf block is likewise
+  skipped. A trailing `<br>` at the end of any leaf block, a tight item's
+  text too, is likewise
   dropped — it is either the same placeholder or a hard break with nothing
   after it, which renders identically. `<pre><br></pre>` is an empty code
   block, not one blank line. An empty heading keeps its level (`##`).
+- **A heading and a table cell are one line**: a break in them is a space.
 - **Lists.** `- ` for bullets; `N. ` counting up from `start` for ordered
   lists. A list is *loose* (items separated by a blank line) if any item
-  contains a `<p>`; otherwise tight. An item's content — the nodes before
-  its nested list, minus a leading checkbox which becomes `[x] `/`[ ] ` —
-  is written as one or more paragraphs; continuation lines and further
-  paragraphs are indented to the marker's width, and so is a nested list,
-  line by line.
+  contains a `<p>`; otherwise tight. An item's checkbox is `[x] `/`[ ] `
+  after the marker; then come its blocks in their order, whichever they
+  are, every line after the first indented to the marker's width. A tight
+  item's are separated by a newline where markdown keeps them apart
+  without a blank line. Where it doesn't, they get one: before a
+  paragraph, a table or a rule, and before a nested list that starts with
+  an empty item (its `-` would make the text above it a heading) or with
+  another number than 1.
 - **Blockquotes** render their child blocks, join them with a blank line,
   then prefix every line with `> ` (an empty line becomes a bare `>`). A
   nested quote's own prefix is prefixed again, giving `> > text`.
 - **Code blocks** write their text verbatim between fences, `<br>` as
   newline, `data-lang` after the opening fence, and guarantee a newline
-  before the closing fence.
+  before the closing fence. The fences are longer than one in the text.
 - **Tables** write the header row, a delimiter row derived from each
   header cell's `align` (`---`, `:---`, `:---:`, `---:`), then the body
   rows. `|` inside a cell is escaped as `\|`. A table without a header row
@@ -188,7 +194,15 @@ Inline rules:
 - `<strong>` → `**…**`, `<em>` → `*…*`, `<del>` → `~~…~~`, `<code>` →
   `` `…` `` around the element's plain text, `<a>` → `[text](href "title")`,
   `<img>` → `![alt](src "title")` (title only if present), `<br>` → two
-  spaces and a newline.
+  spaces and a newline, or a lone backslash on a line otherwise empty.
+- **A mark touches its text**, or the parser wouldn't take it: spaces and
+  breaks at its ends go outside, and around nothing else it is dropped.
+  The same marks side by side are one, as is one inside the other.
+- **Inline code** with backticks gets a longer delimiter, and a space
+  inside each where the text starts or ends with a backtick, or has a
+  space at both ends.
+- **A URL** with a space, with a parenthesis that lacks its other one, or
+  an empty one is written as `<url>`.
 - **A literal U+00A0 becomes a plain space.** It is the character
   `contenteditable` leaves behind for a typed trailing or leading space;
   markdown has no reason to know about it.
@@ -198,19 +212,26 @@ Inline rules:
 Literal text is escaped so the next `to_html` reads it back as the same
 text, in two tiers:
 
-1. **Unconditionally, wherever they appear:** `\` `` ` `` `*` `_` `~` `[`
-   `]` `<` each get a backslash. These can start inline syntax anywhere.
+1. **Wherever they appear:** `\` `` ` `` `*` `_` `~` `[`
+   `]` `<` each get a backslash, as they can start inline syntax anywhere.
+   So does an `&` that would read as an entity (`&copy;`, not `AT&T`), and
+   a `!` right before a link.
 2. **Only at the start of a line:** a leading `#`, `>`, `-`, `+`, or a run
-   of digits followed by `.` or `)`. These only mean something at line
+   of digits followed by `.` or `)`; from the second line on, also a line
+   of only `=` (it would make the text above a heading) and a table's row
+   of dashes. These only mean something at line
    start, and escaping them mid-sentence (`well-known`, `5 > 3`) would
    litter the file. Applied to every line of a paragraph or list item
-   (including lines after a hard break), and not to headings — after
-   `## ` the text is never at true line start.
+   (including lines after a hard break), the spaces before it dropped, and
+   not to headings — after `## ` the text is never at true line start.
+   There only the `#`s at the end are escaped, which would be read as
+   closing ones.
 
 Because tier 1 already covers every other marker character, a leading
 `*`, `_` or `` ` `` in the rendered output can only be syntax the
 serializer itself inserted, never a leftover literal — which is why tier
-2 can be so short. Code content (`<pre>`, `<code>`) is never escaped.
+2 can be so short. Code content (`<pre>`, `<code>`) is never escaped. In a
+URL and a title only a backslash, an entity, and what ends them are.
 
 ## Round trip and normalization <a id="round-trip"></a>
 
@@ -223,6 +244,14 @@ with these known, intended exceptions:
   `<strong><em>`. The serializer writes either as `***x***`.
 - **Placeholders vanish.** Empty paragraphs and trailing `<br>`s are not
   written (`markdown.md#serializing`), so they are gone after a save.
+- **Spaces at the start or the end of a line vanish.** Markdown has no
+  form for them outside code.
+- **Two lists of one kind in a row become one**, with blank lines between
+  its items.
+- **A tight list turns loose** if an item needs a blank line inside.
+- **A mark with punctuation at its end, right beside a letter or digit,
+  doesn't read back**: `**Note:**text` shows its asterisks. A space
+  between them, or the mark without the punctuation, does.
 - **Non-canonical source is canonicalized on the first real edit.** A file
   using `* item` or `__bold__` is rendered to the same DOM as its `- item`
   / `**bold**` form and is written back in the serializer's form once it
