@@ -16,15 +16,12 @@
   (`vault.md#forged-vault`), so every file there must load;
   `the_forged_vault_loads`, ignored, indexes the whole forged vault once
   it is forged.
-- The docs (`app/tests/docs.rs`, `architecture.md`, Doc conventions): in
-  the docs, the README and the code's comments a reference
-  (`saving.md#conflicts`) names an id at the end of a heading of its doc;
-  in a doc an id alone in backticks is a section of that doc, or else an
-  element of the page (an `id` in its HTML, an `.id` a module sets); a
-  file name in backticks (`.rs`, `.js`, `.css`, `.html`, with a `:line` or
-  not) is the end of a file's path in the repository, `src/` left out
-  (`av-vault/envelope.rs`); a link names a file there. An id is at most 16
-  characters, unique in its doc and referred to; the docs are LF.
+- The docs (`app/tests/docs.rs`): `architecture.md`'s Doc conventions, in
+  the docs, the README and the code's comments; an element of the page is
+  an `id` in its HTML or an `.id` a module sets; a file name in backticks
+  (`.rs`, `.js`, `.css`, `.html`, with a `:line` or not) is the end of a
+  file's path in the repository, `src/` left out (`av-vault/envelope.rs`);
+  a link names a file there; every id is referred to.
 - The page's modules (`app/tests/page.rs`): each test file of
   `app/tests/page`, bundled with the modules it imports as the page is, is
   run by node in three time zones. A test takes what a module exports; the
@@ -152,8 +149,8 @@ session; WSLg has none.
 
 ## Diagnosis <a id="diagnosis"></a>
 
-Read the log first: `%LOCALAPPDATA%\Avelor\log` (on Linux
-`$XDG_STATE_HOME/avelor/log`), one file per run
+Read the log first, in the app's `log` folder (`architecture.md#platforms`;
+About shows it, `ui.md#about`), one file per run
 (`av-utils/logger.rs`), times in UTC, kept 30 days;
 the panic hook logs a panic's
 thread, message and location before the abort. A start that fails names the

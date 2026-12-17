@@ -41,7 +41,7 @@ events from Google Calendar, scanned pictures read by OCR.
 | Minimal dependencies | Only `serde`, `serde_json`, `serde_yaml_ng`, `log`, `pulldown-cmark`, `windows`, `webview2-com` (+ `oxc`, `embed-resource`, `static_vcruntime` at build time); on Linux `gtk4` (with the `gdk_pixbuf` it brings), `webkit6`, `soup3`, `gio`, `glib`, `glib-unix` and `libc` instead of `windows` and `webview2-com`. SQLite is the system's (`winsqlite3.dll`, libsqlite3), a library of the platform as WinHTTP and libsoup are, through a hand-written binding (`av-store`). UUIDv7, dates, the inflater (`av-utils`, from the author's `miniz-rs`) and PDFs (`av-pdf`) are hand-written |
 | No npm, no third-party bundler | ES modules, checked and bundled into one classic script by `app/build.rs` with `av-bundle` (`development.md#the-bundled-page`) |
 | Small executable | release profile for size (`architecture.md#build`), no async runtime, PNG icon frames, CSS minified; new code and dependencies are measured with a `bloat` profile (`development.md#measuring-size`) |
-| The vault is the source of truth | No database of record, no drafts on disk (a new entity is a draft card in the page until it is made, `panel.md#draft`); every edit is written to the file; the index is built by an indexing; the catalog beside the vault holds nothing the files don't, and spares the indexing reading unchanged files (`vault.md#catalog`) |
+| The vault is the source of truth | No database of record, no drafts on disk (a new entity is a draft card in the page until it is made, `panel.md#draft`); every edit is written to the file; the index is built by an indexing; the catalog beside the vault is only a cache of the files (`vault.md#catalog`) |
 | Host resolves, page presents | Filenames, conflicts, structural rules live in Rust; the page renders and forwards intents |
 | One coordinator | `App` alone runs background work (`run*`, `UiQueue`) and posts to the page; workers never reach the webview (no `Send` wrapper around `ICoreWebView2`) |
 
@@ -50,18 +50,18 @@ events from Google Calendar, scanned pictures read by OCR.
 | Document | Covers |
 |---|---|
 | **`architecture.md`** | this file: what the app is, principles, structure, runtime, storage, build, conventions |
-| `development.md` | checks, the bundled page, testing session end, diagnosis, measuring size, line endings |
-| `vault.md` | the file format: identity, roles, types, sources, metadata, file names, layout; opening and indexing a vault, the catalog, the search, the trash, the Vault page |
+| `development.md` | checks, CI and releases, third-party notices, the bundled page, testing session end, diagnosis, measuring size, line endings |
+| `vault.md` | the file format: identity, projects, roles, types, sources, metadata, file names, the vault's settings and layout, the forged vault; opening and indexing a vault, the catalog, the search, the trash, the Vault page |
 | `api.md` | the protocol: transport, rules, the page's side, every command and event |
-| `ui.md` | the main window: layout, vault panel and filters, lenses, status bar, jobs panel, keys, New, preferences |
-| `panel.md` | the side panel: cards, threads, the day view, the context column, links, labels, projects, structural edits and how they are saved |
+| `ui.md` | the main window: layout, the welcome, the pen, vault panel and filters, lenses, status bar, jobs panel, keys, Go to, New, Settings, About, preferences, Set the dates |
+| `panel.md` | the side panel: cards, threads, finding the words, the draft card, the day view, the context column, links, the transaction and recurring payment cards, labels, titles, projects and their blueprints (a trip's route, gaps and When), a card's fields with ID documents and a trip's event, structural edits and how they are saved |
 | `editor.md` | the WYSIWYG editor |
 | `markdown.md` | markdown ⟷ editor DOM: the contract, both converters, their tests |
-| `saving.md` | dirty state, autosave, the staleness guard, conflicts, closing |
+| `saving.md` | dirty state, autosave, the staleness guard, edit mode, conflicts, held saves, atomic writes, undo, closing |
 | `accounts.md` | Google and AI accounts: files, secrets, states, the Accounts page, AI uses and the spend limit |
-| `email.md` | Fetch email, the email auto-sync, the email analysis |
+| `email.md` | Fetch email, the email auto-sync, attachments and notices, the email analysis |
 | `calendar.md` | calendar sync, its rules, auto-sync and sync points |
-| `import.md` | folder watches, Import scans |
+| `import.md` | folder watches, the Folders page, Import scans, reading PDFs, account statements |
 | `assistant.md` | the assistant: conversations, context, streaming |
 | `localization.md` | the app's texts: the catalogs, the page's and the host's, the run's language, the build's check, a new language |
 
@@ -85,7 +85,8 @@ events from Google Calendar, scanned pictures read by OCR.
   `av-vault/vault.rs:201`).
 - **Flows** have ids by area (A vault, B navigation, C projects, D
   documents and cards, E threads, F lenses, G sync sources, H Google
-  accounts, I AI accounts, J watches, K Import scans, L assistant): trigger
+  accounts, I AI accounts, J watches, K Import scans, L assistant, M
+  statements): trigger
   on the page → page functions → command → what the host does and sends
   back → result. Message names are the protocol's (`api.md`).
 - **Tables are unaligned** (`|---|`); the docs are LF.
@@ -192,8 +193,7 @@ the OAuth wait and AI streams block for minutes, and a bounded pool would
 queue previews behind a sign-in. `Task(Cancel)` aborts
 (`av-utils/cancel.rs`) and skips `apply` if it isn't queued yet;
 dropping a `Task` leaves its work running. A sign-in runs under a
-`Cancel` of its own, the pending connect's (`App::begin_connect`), from
-the OAuth wait to the last request. Continuations re-check identity themselves
+`Cancel` of its own (`accounts.md#design`). Continuations re-check identity themselves
 (`writing.id`, `job_id`, batch ids), because an already queued `apply`
 still runs, and so does progress queued before the abort.
 
@@ -210,9 +210,8 @@ Every way into `App` — page messages, worker results, the window
 state — goes through the `UiQueue` queue, and `App` is taken only
 while a task runs:
 
-- `run` owns the `WindowProc` until the message loop has ended, and
-  `GWLP_USERDATA` only points to it.
-- The wndproc and `with_window` hand out `&WindowProc`; its own fields are
+- The window procedure hands out only `&WindowProc`, which `run` owns
+  until the message loop has ended (`sys/win32/window.rs`); its fields are
   `Cell`s and `RefCell`s, and no COM call runs while a borrow is held.
 - `run_tasks` runs the tasks queued so far, one at a time, each with
   `RefCell<Option<App>>` taken by `try_borrow_mut`. A task queued
@@ -251,7 +250,7 @@ summary. `end_job` keeps its summary in the log too, under the job's kind;
 them or "· spend limit reached" after them (`job_summary`). A job the user
 started ends through `end_job_answering`, its `Answer` telling the status
 bar what it did and what it wrote (`Wrote`: nothing, a failure, one
-entity, or a source's entries), which an auto-sync's doesn't. A job that has
+entity, or a source's entries; `ui.md#status-bar`), which an auto-sync's doesn't. A job that has
 a model take its items one after the other keeps them in an `AiQueue`
 (`ai/queue.rs`). A vault switch stops the jobs bound to the vault and the
 assistant's replies, and opens the new vault once they have ended
@@ -349,9 +348,9 @@ flowchart BT
 | av-utils | shared `Error`, `DateTime`, the serde skip `is_false`, the days of an RRULE line (`schedule`), `Id` (UUIDv7), base64, SHA-256 (BCrypt), FNV, DPAPI `secret`, logger, random (BCrypt), url (the link schemes, `is_link`), text normalization, unique names and a text cut with a marker (`text`), charsets, a file's stamp and atomic writes (`fs`: `FileStamp`, `write_atomic`), MIME types by extension (`mime`), a patch's fields, absent or null (`patch`), cross-thread `Cancel`, DEFLATE and zlib data inflated (`inflate`, from the author's miniz-rs) | |
 | av-http | blocking `Client` / `Request` / `Response`; the process's one session (`Client::shared`); `Request::send_logged`, the one way the APIs are called: logged as `METHOD host/path` (a failure always, a success with its time in a debug build only), a non-2xx status as `Error::Http` with the reason the caller's parser reads from the body | WinHTTP; libsoup 3 on Linux, one session per worker thread; WinHTTP's IPv6 fast fallback on (a network whose IPv6 goes nowhere cost 21 s per new connection); a streamed read takes what has arrived (`WinHttpQueryDataAvailable`) |
 | av-vault | entity model (`envelope.rs`, `document.rs`, `shared.rs`), the schema's names (`schema.rs`), `Index` with structural ops, `Changes` and their steps undone and redone (`vault.rs`, its parts in `vault/`: `indexing.rs`, `create.rs`, `structure.rs`, `properties.rs`, `trash.rs`, the tests in `vault/tests.rs`), the entity edits' `Change` (`change.rs`, `Index::edit_entities`), the indexing (`index_vault`, events applied by `Index::apply`), filenames, `to_html`, `MdWriter`, `plain_title`, a document's `plain_text`, HTML → markdown, MIME parser, conversation trees | no network, no UI; also hosts email parsing |
-| av-store | what Avelor keeps beside a vault, nothing only it holds: the catalog, a row per file of the index with its words in FTS5 (`Catalog`: `open`, `cached` with each file's `FileStamp`, `put`, `forget`, `keep_only`, `search`; `SETTLED`; `vault.md#catalog`), the SQLite binding (`sqlite.rs`: `Db`, `Stmt`, closed on drop) | plain types only, no av-vault; the system's SQLite (`architecture.md#platforms`); a connection stays on the thread that opened it |
+| av-store | what Avelor keeps beside a vault: the catalog, a row per file of the index with its words in FTS5 (`Catalog`: `open`, `cached` with each file's `FileStamp`, `put`, `forget`, `keep_only`, `search`; `SETTLED`; `vault.md#catalog`), the SQLite binding (`sqlite.rs`: `Db`, `Stmt`, closed on drop) | plain types only, no av-vault; the system's SQLite (`architecture.md#platforms`); a connection stays on the thread that opened it |
 | av-google | OAuth loopback + PKCE (the wait under a `av_utils::cancel::Cancel`), token refresh, Gmail (filter → query, ids, headers, raw), Calendar v3 subset, the two-way sync engine (`plan` is pure); Google's error bodies (`reason`) | sends through `send_logged` |
-| av-bundle | the page's bundler (oxc): the ES modules from the entry through their imports, in the order they run, each a function scope in one classic script; its checks (no import cycle, named imports and exports only, no exported `let`, no write to an import, no name used without its import, the layers; `development.md#the-bundled-page`) | build-only: `app`'s build dependency, nothing of it in the exe |
+| av-bundle | the page's bundler (oxc): the ES modules from the entry through their imports, in the order they run, each a function scope in one classic script; its checks (`development.md#the-bundled-page`) | build-only: `app`'s build dependency, nothing of it in the exe |
 | av-texts | the app's texts (`localization.md#catalogs`): a catalog read (`Catalog::parse`) and checked against English and the keys used (`check`), a language over English (`over`), the keys the page's script uses (its `t` calls, through oxc) and the host's (`texts::text`) | build-only: `app`'s build dependency, nothing of it in the exe |
 | av-pdf | a PDF read (`Document::parse`: cross-reference tables and streams, object streams, rebuilt by scanning for `n g obj`; the page tree) and its pages (`Document::page` → `Page`: the text layer through the fonts' `ToUnicode` maps or encodings, laid out in lines and paragraphs, `usable`; `blank`; `cover`; `scan`, a scanned page's JPEG as a `Scan`); writing one (`Writer`, `zlib_stored`), a PDF of image pages (`image_pages`: a JPEG as it is, its headers read by `jpeg.rs`; a PNG's image data with its predictors, its chunks read by `png.rs`); Flate through av-utils' `inflate` | av-utils only; an encrypted file refused (`Error::Encrypted`); tolerant: what can't be read is left out, never a panic; the module doc lists what it leaves out |
 | av-llm | `Client` over Anthropic, OpenAI (Responses API, not Chat Completions), Mistral, Gemini, Ollama; the providers' facts in one table (`ProviderSpec`, `PROVIDERS`: names, alias, default URL, key, uploads, auth) and one request builder from it (`Client::request`); streaming (SSE/NDJSON); normalized `Usage`, price table, `Ledger`; the providers' error bodies | sends through `send_logged`; dispatch by macro, no trait |
@@ -418,7 +417,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `app.rs` | `App` (all state) and `Vault` (the open vault's folder, av-vault's `Index` and the catalog's thread, private: read through `index`, edited through `App::edit`; `content`, `save_content`, `reload`, `refresh`, `changed_at`, `require_written`; every change of the index sent to the catalog in its order, `catalog_key`; its steps, `history`), the config writes no request asked for (`save_window_state`, `remember_vault`), `on_web_message` (every message to `protocol`), `post_text` / `post_event` through the outbox, `edit` and `edit_written`, `run*` (with `run_on_catalog`), `on_ui`, `Progress` (`send`, coalescing `send_latest`), `UiQueue` / `UiTask` (`close_window`), entity pushes, the pending sign-in, `on_clock` |
 | `catalog.rs` | the catalog's thread (`CatalogThread`, `vault.md#catalog`): `open`, the writes `put`, `forget`, `keep_only`, logged when they fail and leaving the catalog behind, `ask` for a worker; what it holds (`CatalogState::current`, `Unavailable`) |
 | `search.rs` | `search` (`vault.md#search`): an entity's words (`words_of`), the catalog's rows on its thread, one rule for them (`holds`), the excerpt; its dispatch tests |
-| `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, which asks the catalog for its cached rows, its batches into the index (`Vault::apply_indexed`, the reads to the catalog with `keep_indexed`, the catalog left with the index's files by `indexing_done`) and to the page (`vault`, `entity`, `vault_error`, the indexing's `job`), a replaced indexing's batches dropped, `indexing`; its dispatch tests |
+| `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, its batches into the index, the catalog and the page (`Vault::apply_indexed`, `keep_indexed`, `indexing_done`), `indexing`; its dispatch tests |
 | `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
@@ -447,10 +446,10 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `analysis.rs`, `analysis/` | the email analysis (`email.md#analysis`): the vault's `context`, the request per level, its parser and its writes (pure: `request_for`, `parse`, `apply_lite`, `medium_messages`), a document's, an attachment or a scan (`document_request`, `parse_document`, `apply_document`), the analysis job one email or document at a time (`analyse`, named by its `Batch`, `AnalysisState`), the `Analysis` settings an email filter and a watch share; its tests against a fake Ollama; its parts in `analysis/`: `context.rs`, `request.rs`, `answer.rs`, `apply.rs`, `job.rs`, the tests in `analysis/tests.rs` |
 | `calendar.rs`, `calendar/` | Google ⟷ vault event mapping (pure: `from_google`, `to_google`, `event_entity`, `exception_of`); `calendar_sync` and `set_calendar_sync`; `CalendarState`; the sync job as plan → run → apply, with the trash's deletes; the auto-sync (`auto_sync`, `on_auto_listed`) and its sync points (`changed`, `activated`, `waiting_delete`); their dispatch tests; its parts in `calendar/`: `mapping.rs`, `auto_sync.rs`, `plan.rs`, `apply.rs`, the tests in `calendar/tests.rs` |
 | `watches.rs`, `watches/folders.rs` | watch files in `.avelor/watches/` (`images` and `pdf` watches, with a watch's analysis and Keep original; `statements` watches with their bank account), the `Watches` sub-state, globbing, listing; the watch commands, the events `watches` / `watch` / `watch_removed`, their dispatch tests |
-| `bank.rs`, `bank/` | account statements (`import.md#statements`): the reader of comdirect's CSV export (`read`, pure), what a statement adds to its account (`plan`, pure: what is there, the pending transactions replaced, the balances checked), the transfers it pairs with the vault's other accounts (`pairs`, pure), `statements_import` as a job, `new_account`, `set_bank_account`; their tests, the reader's on `data/statements`; its parts in `bank/`: `comdirect.rs`, `plan.rs`, the tests in `bank/tests.rs` |
+| `bank.rs`, `bank/` | account statements (`import.md#statements`): the reader of comdirect's CSV export (`read`), what a statement adds to its account (`plan`) and the transfers it pairs (`pairs`), each pure; `statements_import` as a job, `new_account`, `set_bank_account`; their tests, the reader's on `data/statements`; its parts in `bank/`: `comdirect.rs`, `plan.rs`, the tests in `bank/tests.rs` |
 | `recurring_payments.rs` | recurring payments (`vault.md#recurring`): `create_recurring_payment`, `set_recurring_payment`, `set_transaction_recurring_payment`; the recurring payment a new transaction of the import joins (`join`, pure; `join_new`), a recurring payment's days from av-utils' `schedule`; their tests, on the forged vault's recurring payments and the December statement |
-| `scans.rs`, `scans/` | Import scans and PDFs: `scan_list`, `scan_read`, `scan_previews`, `scan_open`, `scan_import`, the events `scan_page` / `scan_preview`, reading as a job (`readable` by the watch's type, the account and model resolved, else `Engine::None` for a PDF watch, the spend limit checked per file, the file read through `reader.rs`), `scan_document` (pages → document), a file kept beside a document of one page (an encrypted PDF always, marked), a PDF of a document's images, the documents imported handed to the analysis; their dispatch tests; its parts in `scans/`: `read.rs`, `import.rs`, `previews.rs`, the tests in `scans/tests.rs` |
-| `reader.rs` | what a file reads to, shared by Import scans and the attachments' reading: its `Kind` by extension; `read` with an `Engine` (a model), its failures in words (`ReadError`); a PDF by `plan_pdf` (`import.md#reading-pdfs`, pure, tested): its text layer through `av-pdf`, page by page with its scans by the model, the whole file where that can't be done, an encrypted one not at all; a text file's markdown (`text_of`), the model's request (`ask`, streamed) and its answer cleaned (`clean`, `word_count`); its tests |
+| `scans.rs`, `scans/` | Import scans and PDFs (`import.md#import-scans`): `scan_list`, `scan_read`, `scan_previews`, `scan_open`, `scan_import`, the events `scan_page` / `scan_preview`, reading as a job (`readable`, the file read through `reader.rs`), `scan_document` (pages → document), the file kept beside its document or a PDF of its images, the documents imported handed to the analysis; their dispatch tests; its parts in `scans/`: `read.rs`, `import.rs`, `previews.rs`, the tests in `scans/tests.rs` |
+| `reader.rs` | what a file reads to, shared by Import scans and the attachments' reading: its `Kind` by extension; `read` with an `Engine` (a model), its failures in words (`ReadError`); a PDF's plan (`plan_pdf`, pure, tested; `import.md#reading-pdfs`); a text file's markdown (`text_of`), the model's request (`ask`, streamed) and its answer cleaned (`clean`, `word_count`); its tests |
 
 ## Platforms <a id="platforms"></a>
 
@@ -585,14 +584,14 @@ nothing imports `app.js`.
 | `features/workspace/models.js` | the models features pick: the AI providers, `aiModelOf`, the picker (`aiModelPicker`), `aiMissingHint`; its way to the Accounts page is the `accounts.open` action |
 | `features/workspace/folders.js`, `features/workspace/accounts.js`, `features/workspace/client.js`, `features/workspace/trash.js` | Workspace pages: the folder watches with their types; the accounts, Google (a calendar's Work of, the user's own client) and AI; the trash |
 | `features/import/scans.js`, `features/import/email.js` | Import scans; Fetch email, and an account's email auto-sync |
-| `features/conflict.js`, `features/close.js` | the conflict dialog (`saving.md#the-dialog`); closing the app: the `close` event leaves edit mode in every editor and answers `close_ready` once the saves are answered |
+| `features/conflict.js`, `features/close.js` | the conflict dialog (`saving.md#the-dialog`); the page's side of closing the app (`saving.md#closing-the-app`) |
 | `features/jobs.js` | job cards from the `job` event, with Stop |
 | `features/palette.js` | Go to (`ui.md#go-to`): the dialog; the hints naming a key |
 | `features/palette-found.js` | what Go to finds: the places, the entries, the commands and the keys, as blocks of rows |
 | `features/keys.js` | the keys that are no command, by where they work (Go to's Keys) |
 | `features/window.js` | the page's zoom and full screen as commands |
 | `features/undo.js` | Ctrl+Z and Ctrl+Y as the actions `undo` and `redo` |
-| `features/words.js` | the vault panel's words box (`ui.md#words`): `search` at most every 120 ms, its answer as `word_filter`, Esc and Ctrl+F |
+| `features/words.js` | the vault panel's words box (`ui.md#words`) |
 | `features/blueprint.js`, `features/facts.js`, `features/route.js`, `features/gaps.js`, `features/when.js`, `features/set-dates.js` | a project's blueprint under its description (`panel.md#blueprint`): its facts, a trip's route (its parts' clicks, the sketch edited in place), When, Missing and Next, Find; the menu that fills a trip's gap (`fillGap`, also the Timeline's) and its events (`eventMenu`, also When's); When, the windows a sketched trip's days could take and its lanes edited (`panel.md#when`); Set the dates, a sketched trip's days proposed as planned events (`ui.md#set-the-dates`); a fact's value and its editor by its type; the menu of contacts (`contactMenu`, also the Accounts page's and Settings') |
 | `features/header.js`, `features/sidebar.js`, `features/sources.js`, `features/projects.js` | the lens header: the project's name, the words' and the source's chips, the active labels and their "+" menu, Clear filters, the project's details and description, a new project's (`openNewProject`), `leaveEditModes`; the vault panel: projects, the New project menu, No project and sources with their counts and their menus, the filter, the vault menu; the sources as both list them (`vaultSources`); a project's menu, its pill's and its header's (`projectMenu`) |
 | `features/new.js`, `features/recurring-payment-new.js`, `features/linked.js` | New: the menu of types, each a draft card (`panel.md#draft`); the Tasks tab: the tasks linked to what is shown, + Task a draft linked to it; New recurring payment, filled from a transaction (`panel.md#a-new-recurring`); the Linked tab: links to, linked from, a search to link to |
@@ -742,7 +741,7 @@ Conventions the page keeps:
 ### ASCII-only sources
 
 No literal non-ASCII in `app/static`: `\u2026` in JS, `&#x2026;` in HTML,
-`"\2026"` in CSS. The build checks it (`architecture.md#build`). The
+`"\2026"` in CSS. The build checks it (`development.md#the-bundled-page`). The
 catalogs are UTF-8, outside it (`localization.md#catalogs`).
 
 ## Storage and configuration <a id="storage"></a>
@@ -764,16 +763,13 @@ The app's configuration lives in `%LOCALAPPDATA%\Avelor\` (`config.rs`,
 - the vaults' catalogs in `…\Avelor\catalog` (`vault.md#catalog`),
   written through SQLite's transactions.
 
-Settings shows what is kept there and can remove it (`kept.rs`,
-`ui.md#settings`): once the window is gone, by the files' names, the web
-view's by their folder, trying again for some seconds while the web view's
-processes end. A file of another name stays, and so does a folder that isn't
-empty then; what can't be removed is named in a box.
+Settings shows what is kept there and can remove it (`ui.md#settings`):
+once the window is gone, the app's files by their names (`kept::remove`),
+so a file of another name stays; what can't be removed is named in a box.
 
-A broken `config.yaml` is set aside at start, without a question, as
-`config.yaml.broken`; an older one is kept, and the broken file is
-dropped. A key `config.yaml` doesn't know is kept as it is, so the
-settings of another version survive a save. Everything the vault's
+A broken `config.yaml` is set aside at start as `config.yaml.broken`,
+without a question (`config::set_aside`). A key `config.yaml` doesn't
+know is kept as it is, so the settings of another version survive a save. Everything the vault's
 entities name by id — accounts — is kept in the vault's `.avelor/`, and so are
 the vault's own settings (`vault.md#vault-config`). Every overwriting
 write, in the vault and here, is atomic (`saving.md#atomic-writes`).
@@ -819,9 +815,8 @@ no secret, and what it keeps is said in `development.md#diagnosis`.
 ## Build <a id="build"></a>
 
 `app/build.rs` bundles the page's modules with `av-bundle`, from `app.js`
-through its imports, into one classic script (a syntax error, an import
-cycle, a missing import or a broken layer fails the build,
-`development.md#the-bundled-page`), parses it with oxc on every build, joins
+through its imports, into one classic script and checks them
+(`development.md#the-bundled-page`), parses it with oxc on every build, joins
 the CSS files `index.html` links in their order (`architecture.md#css`;
 a rule with a color of its own, outside `tokens.css`, fails the build),
 minifies JS (oxc, mangling) and CSS (hand-written) in release builds,
@@ -834,10 +829,7 @@ and the host use and writes each language's texts for both
 manifest, the icon and the version (a VERSIONINFO from the workspace's
 version), on Windows; a manifest whose version isn't the workspace's
 fails the build (`development.md`, CI and releases). On Linux the desktop entry and the icon are
-files (`app/res`), installed as `README.md` says. A page
-source with a non-ASCII character fails the build, named by its line and
-column. A new module
-is in the page once a module there imports it. The markdown selftest gets
+files (`app/res`), installed as `README.md` says. The markdown selftest gets
 a bundle of its own beside it (`markdown.md#testing`). The host fills the
 preferences, the shipped blueprints and the run's texts into the page
 (`page::html`), with its content security policy, and
@@ -900,10 +892,9 @@ abort. Where the bundle lands and how to measure the size:
   (`accounts.md#access-levels`).
 - **Remote versions are compared in one place**: the calendar sync
   engine's two hooks (`calendar.md#design`).
-- **Sync and commit points come from the edit state**: the host knows the
-  documents in edit mode (`set_editing` → `DocumentState`), and an edit
-  ends when its document leaves edit mode, not with each autosave. The
-  calendar's sync points use it.
+- **Sync and commit points come from the edit state**: an edit ends when
+  its document leaves edit mode, not with each autosave
+  (`saving.md#edit-mode`).
 - **Reuse before writing**: `av_vault::markdown::plain_title`,
   `jobs::count_summary`, `Req::save_failed`, `AiQueue`, `App::edit_written`,
   `text::{cut_marked, unique_trimmed}`, `av_utils::is_false`,

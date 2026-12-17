@@ -234,11 +234,8 @@ The re-rendered HTML the host returns after every save (the answer to
 produced in the webview, that re-render can differ from the live DOM only
 when `pulldown-cmark` reads the serializer's output differently than the
 serializer intended — an escaping bug, not routine normalization. It is
-kept as a cheap consistency check: the webview shows a reply that arrives
-once editing has stopped, usually that of the save leaving edit mode, and
-drops one that arrives while the document is being edited
-(`saving.md#live-document`). Leaving edit mode with nothing changed since
-the last save sends nothing, so no re-render comes.
+kept as a cheap consistency check, shown only once editing has stopped
+(`saving.md#live-document`).
 
 ## Testing <a id="testing"></a>
 

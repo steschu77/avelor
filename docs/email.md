@@ -126,12 +126,10 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
 ## New-email notices
 
 After an auto-sync run wrote new email, the status bar says so
-(`email::fetch::new_email_notice` → `App::inform`, an `info` notice;
-`ui.md#status-bar`). A fetch the user started tells its end instead, until
-dismissed: "Fetched from jan@gmail.com · 3 new", its Show the one new
-email or the account's email (`jobs::Answer`). The reading of its
-attachments and its analysis end on their job cards, so the fetch's
-notice is its one.
+(`email::fetch::new_email_notice` → `App::inform`, an `info` notice); a
+fetch the user started tells its end instead (`jobs::Answer`), both as
+`ui.md#status-bar` shows. The reading of its attachments and its analysis
+end on their job cards, so the fetch's notice is its one.
 
 ## Email analysis <a id="analysis"></a>
 
@@ -161,7 +159,7 @@ feature picks its model (`accounts.md#model-choice`).
   switch. The spend limit is checked before each email and attachment; once
   it is reached, the rest is left and a notice says so.
   The summary counts the conversations Medium wrote: "18 analysed · 4 conversations · 1
-  failed".
+  unchanged · 1 failed".
 - **Lite**: one request per email (`analysis::request::request_for`). It lists the
   types, as an attachment's request does, the labels in use (the 100
   used most) and the active projects (the first 50), then the email: its

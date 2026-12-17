@@ -140,10 +140,8 @@ It is used from exactly four places:
   (`#route`), in their order on the route, appended into `#leg-cards`
   (inside `#panel-leg-view`, under the leg's head).
 
-The four containers share the CSS class `.msg-list` — `flex: 1;
-min-height: 0; overflow: auto; display: flex; flex-direction: column` —
-the single scrollable container; each card is a normal, non-scrolling flex
-child of it.
+The four containers share the CSS class `.msg-list`, the single
+scrollable container; each card is a normal, non-scrolling child of it.
 
 Its options: `thread` — a member of the thread shown, whose head drags it
 out and whose menu takes it out; `selectable` — a click selects
@@ -154,11 +152,9 @@ details show, and its own title, where Google gave it one, the head. A
 card's head and details follow its entity in place on `entities_rev`, with
 its links and threads lines and its Ask's dot (`refreshCardChips`).
 
-The `#editor-toolbar-template` element in `index.html` holds the
-bold/italic/heading/list/etc. editing toolbar each card clones, via
-`createEditorToolbar()` (`ui/toolbar.js`), and passes to `createEditor()`'s
-`toolbar` option — cloning and appending only, never mutating or
-replacing the template itself; its elements carry no ids.
+Each card's toolbar is a clone of `#editor-toolbar-template`
+(`createEditorToolbar()`, `ui/toolbar.js`), passed to `createEditor()`'s
+`toolbar` option; the template's elements carry no ids.
 
 ### A card's actions <a id="card-actions"></a>
 
@@ -316,9 +312,8 @@ from the thread to the lens, or its menu, removes it
 (`panel.md#structural-edits`).
 
 `threadMembers(thread_id)` filters `entities` for entries whose `threads`
-include the id and sorts them with `compareMembers`: by `date`, then by
-`doc_id` — UUIDv7, so string order is creation order. Members without a
-date come first. The order is always derived, never stored, so there is
+include the id and sorts them in thread order (`compareMembers`,
+`vault.md#thread`). The order is always derived, never stored, so there is
 nothing to reorder by hand.
 
 In the Documents lens a thread's members fold under the thread's row
@@ -366,13 +361,19 @@ as a card in the side panel while `selected_draft` names it
 page, which covers it, closes:
 
 - **The card** is a made entity's (`#cards`): its title typed in at its
-  head, under it the type and the folder the host writes it into; its
+  head, under it the type and the folder the host writes it into
+  (`vault.md#vault-layout`); its
   details with their editors (`renderCardDetails`, `#field-edits`), a
   note's Date and Type set, its Author, From and To behind + Field; its
   projects and labels; the body's editor, editable from the start (none
   for a list or a record). A draft event's calendar is a button naming it
   that opens the vault's calendars but those read-only in Google (none
   too), where a made event's has Move.
+- **It starts** in the project selected in the sidebar; an event today
+  from 9:00 to 10:00 in this PC's zone, in that project's calendar (its
+  `calendar` fact) if that is still in the vault and not read-only, else
+  in the one picked for new events (`ui.md#settings`), else none until
+  one is picked (`openDraft`).
 - **Its writes** go through the same helpers as a made entity's
   (`model/structure.js`: `editEntityLocal`, `setLabelsLocal`,
   `setTitleLocal`, ...), which change the draft for its id, by the host's
@@ -447,10 +448,8 @@ A tab picked by its button focuses its first field. A draft card
 the entry under it, the one Discard goes back to (`coveredMode`,
 `features/selection.js`).
 
-- **Conversation** — the assistant (`assistant.md`). The card's chat
-  button (`toggleCardChat`) selects the card and opens the panel half-open
-  on this tab: the card keeps its width and the column comes beside it
-  (`assistant.md#conversations`).
+- **Conversation** — the assistant; the card's chat button opens the
+  panel half-open on this tab (`assistant.md#conversations`).
 - **Tasks** — the tasks `linked-to` the selected card, else the shown
   thread (`features/new.js`), as the dashboard's board orders and dates
   them (`byDue`, `byDoneDesc`, `taskWhen`): the open ones by due date, an
@@ -679,8 +678,7 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   picked in a card's "+" menu (`panel.md#labels`), joins the project
   (`joinProjectLocal` → `join_project`); the × on a project chip of a
   card (`projectChips`) leaves it (`leaveProjectLocal` →
-  `leave_project`). The drop listeners sit on `#projects`, not the rows,
-  since `renderSidebar` rebuilds those; only a pill is a valid target,
+  `leave_project`). Only a pill is a valid target (`features/sidebar.js`),
   highlighted (`.is-drop-target`) while dragged over. A card's head dragged
   out of a thread joins a project the same way.
 - **The header's menu**: at the head's end, the pill's menu
@@ -1049,7 +1047,7 @@ Both drop targets of the card panels are wired through the same
 `attachDropZone(containerEl, onDrop)`; while dragging, the panel's last
 card is highlighted (`.is-drop-after`) as the drop target.
 
-## A task's fields and a document's type <a id="field-edits"></a>
+## A card's fields <a id="field-edits"></a>
 
 A card's details block edits them in place while the entity is `writable`
 (`taskFields`, `docTypeField`, `features/panel/details.js`); a read-only
@@ -1079,8 +1077,7 @@ one shows them as text:
   `message.recipient`): as the Author, under it, each through `edit_entities`' `{fields}`, into the
   message block it has; a document without one, a scanned letter outside a
   thread, has them behind + Field too, the first one typed in making its
-  block, which stays when both are emptied. The draft card's document has
-  them as well.
+  block (`vault.md#message`). The draft card's document has them as well.
 - **A bank account's Bank, Number and Holder** (`bankAccountFields`,
   `vault.md#bank-account`): typed in, the holder as the Author is, each
   through `set_bank_account` (`setBankAccountLocal`, `model/structure.js`),
@@ -1262,11 +1259,11 @@ applies the edit:
 | | Content (`saving.md`) | Structure |
 |---|---|---|
 | The page sends | the full body (state) | an intent: `create_thread`, `join_thread`, `leave_thread`, `join_project`, `leave_project`, `set_title`, `edit_entities`, `delete_entity`, … |
-| The host writes | `Index::save_content` → `Index::save`, only if dirty | the matching `Index` op → the same `Index::save`; deletes move the file (`Index::trash`) |
+| The host writes | `Index::save_content` → `Index::save`, only if dirty (`saving.md#messages`) | the matching `Index` op → the same `Index::save`; deletes move the file (`Index::trash`) |
 | The host answers | `ok {source, html}` with the saved source | `entity` / `entity_deleted` per changed entity, then the command's answer |
-| Stale-reply guard | `editSeq`, kept with the call on the page | none needed: nothing is applied optimistically but a draft's own changes (`#draft`); the answer only says how to select |
-| On failure | an error answer, shown in the status bar; the document stays dirty, the next poll retries | an error answer, shown in the status bar; the page shows whatever the host pushed, so it never shows unsaved structure |
-| File changed outside the app | `ok {conflict: {id, changed}}`, nothing written; the dialog offers Use theirs / Use ours | `ok {conflict: {id, changed}}`, nothing written; the dialog offers Use theirs, after which the user makes the edit again. `edit_entities` names the entity among those it `skipped` instead, and writes the others |
+| Stale-reply guard | `editSeq` (`saving.md#staleness`) | none needed: nothing is applied optimistically but a draft's own changes (`#draft`); the answer only says how to select |
+| On failure | an error answer; the document stays dirty (`saving.md#messages`) | an error answer, shown in the status bar; the page shows whatever the host pushed, so it never shows unsaved structure |
+| File changed outside the app | `ok {conflict: {id, changed}}`, nothing written (`saving.md#the-dialog`) | the same, and the dialog offers only Use theirs (`saving.md#the-dialog`); `edit_entities` names the entity among those it `skipped` instead, and writes the others |
 
 - **The host owns the rules.** Edits span files (a dissolve rewrites another
   member and removes the thread's file), so the rules live in av-vault where
@@ -1350,6 +1347,6 @@ and save their bodies at once.
 | C9 | A trip's route | a stop of a dated route → `selectDocument` (its first stay) and `showWeeks`; a leg → `selectLeg` (its parts), one of one part `selectDocument`; a gap → `fillGap` (C11) | — | the card and its Meets; the Timeline kept to the stop's weeks; the gap's menu |
 | C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setProjectLocal(id, {…, sketch})` | `set_project {id, project}` → `entity` | the route follows |
 | C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `openDraft('event', {…})`; an event picked → `joinProjectLocal`, `editEntityLocal(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `join_project {id, project}`, `edit_entities {ids, change}` → `entity` | a draft card filled in; or the event in the trip, its card shown, the route and Missing following |
-| C12 | A trip's When | When (the tab); a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D8) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
+| C12 | A trip's When | When (the tab); a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D22) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
 | C13 | When's lanes edited | Change…: the window's days or the length typed in, Enter or blur → `writeSketch`; + Lane: a calendar or an event picked, a lane named and its days added; a lane's or a span's menu: how it counts, Rename, Add days, Edit, Remove, Leave out → `setProjectLocal(id, {…, lanes})` | `set_project {id, project}` → `entity` | the lanes, the fits and their costs follow |
 | C14 | A blueprint for a project | Blueprint ▸ (the header's menu, a project without one) → a shipped blueprint → `setProjectLocal(id, withBlueprint(…))` | `set_project {id, project}` → `entity` | the blueprint's block under the description, its facts and checks |

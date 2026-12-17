@@ -103,13 +103,7 @@ cp -r app/res/icons ~/.local/share/
 install -Dm644 -t ~/.local/share/applications app/res/io.github.steschu77.Avelor.desktop
 ```
 
-The checks every change passes:
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
+The checks every change passes are in [`docs/development.md`](docs/development.md#checks).
 
 ## Documentation
 

@@ -21,10 +21,10 @@ logged); keys the app doesn't know are kept.
 
 An account's secret (a Google refresh token, an API key) stays with the app,
 never in a vault: it is a file in the configuration folder
-(`%LOCALAPPDATA%\Avelor\`, `architecture.md#storage`) named after
+(`architecture.md#storage`) named after
 the account's id, `<id>.token` or `<id>.key`, DPAPI-encrypted for the
-current Windows user (`av-utils/secret.rs`). On Linux the file is in
-`$XDG_CONFIG_HOME/avelor`, holds the secret as it is, and only the
+current Windows user (`av-utils/secret.rs`). On Linux the file holds the
+secret as it is, and only the
 user can read it (0600, `fs::write_private`). So no file in the vault names
 its secret, and a backup of the vault never holds one. Only the key's ends
 reach the page (`sk-…4f2a`). The user's own Google client (`#own-client`)
@@ -354,10 +354,9 @@ scans), or a drop-down box in a form's Model row (Fetch email's reading
 and analysis, an auto-sync's). It opens a menu of every account's offered models, by account,
 each with its price, in and out per million tokens (the account's
 `prices`, the list prices the host knows; `aiPrice`); an
-account without its key is dimmed, and a model on this PC (an Ollama at a
-loopback address, not a cloud tag; `aiModelIsLocal`, as the host's
-`ai::policy::is_local`) says so: the one that reads what is `masked` or
-`local` (`vault.md#metadata`). Where a pick is refused the page shows
+account without its key is dimmed, and a model on this PC
+(`aiModelIsLocal`, `assistant.md#context`) says so: the one that reads
+what is `masked` or `local` (`vault.md#metadata`). Where a pick is refused the page shows
 why (`aiMissingHint`), with a button to Accounts where the fix is there;
 beside a box in red, nothing picked too, which a tool says itself.
 
@@ -430,11 +429,6 @@ does what both kinds share (the pass on vault open, disconnect, remove,
 the events `accounts` and `account_removed`). The `finish_sync` of
 `google.rs` ends every sync of an account (`last-sync`).
 
-av-llm's `Client` speaks to Anthropic, OpenAI (Responses API, not Chat
-Completions), Mistral, Gemini and Ollama, with streaming (SSE/NDJSON), a
-normalized `Usage`, the price table and a `Ledger` (`architecture.md#crates`). What the app knows of
-each provider is one table, `PROVIDERS` (`av-llm/types.rs`): its name in
-files (`claude` as an alias of `anthropic`), the name the Accounts page
-shows, the default address, whether it takes a key (Ollama is addressed
-instead), whether it keeps uploads, and how the key is sent. The account files' kinds, the
-key's checks and the error wording read it there.
+What the app knows of each provider is av-llm's one table, `PROVIDERS`
+(`av-llm/types.rs`, `architecture.md#crates`): the account files' kinds,
+the key's checks and the error wording read it there.
