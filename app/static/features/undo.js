@@ -15,13 +15,13 @@ function replay(cmd) {
 }
 
 registerAction({
-  id: 'undo', group: 'window', title: t('undo.undo'), icon: '#i-arrow-undo',
+  id: 'undo', group: 'edit', title: t('undo.undo'), icon: '#i-arrow-undo',
   shortcut: 'Ctrl+Z', outsideFields: true,
   when: vaultOpen,
   run: () => replay('undo'),
 });
 registerAction({
-  id: 'redo', group: 'window', title: t('undo.redo'), icon: '#i-arrow-undo',
+  id: 'redo', group: 'edit', title: t('undo.redo'), icon: '#i-arrow-undo',
   shortcut: ['Ctrl+Y', 'Ctrl+Shift+Z'], outsideFields: true,
   when: vaultOpen,
   run: () => replay('redo'),
