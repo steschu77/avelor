@@ -75,9 +75,9 @@ export function whenEls(ctx, when, render) {
   };
   parts.push(gridEl(ctx, when, fit, choose, edit));
   if (!when.nights) {
-    parts.push(accEl('p', 'note bp__none', t('when.no_length')));
+    parts.push(accEl('p', 'note', t('when.no_length')));
   } else if (!fit) {
-    parts.push(accEl('p', 'note bp__none', t('when.no_fit', { nights: nightsRange(when.nights) })));
+    parts.push(accEl('p', 'note', t('when.no_fit', { nights: nightsRange(when.nights) })));
   } else {
     parts.push(choicesEl(when, fit, choose), footEl(ctx, fit));
   }

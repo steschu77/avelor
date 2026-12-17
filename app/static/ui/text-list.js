@@ -16,7 +16,7 @@ export function textListField(values, key, write, { type = 'text', placeholder =
   const field = accEl('span', 'text-list');
   const rows = values.length ? [...values] : [];
   const commit = () => write(rows.map(value => value.trim()).filter(Boolean));
-  const add = accEl('button', 'tool label text-list__add', t('list.add'));
+  const add = accEl('button', 'tool label', t('list.add'));
   add.type = 'button';
   add.dataset.focusKey = `${key}:add`;
   add.addEventListener('click', () => {
