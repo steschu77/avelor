@@ -24,9 +24,10 @@ grips to resize them; the widths are remembered across restarts
 button puts the assistant beside the card, over the main view, as the
 full width does (`assistant.md#conversations`). Opening a panel never
 moves the main view's layout. The expanded vault area hosts the
-pages of the vault panel: the Workspace pages (Accounts, Folders, Vault,
-Trash), Settings (`ui.md#settings`), Fetch email, Import scans and New
-recurring payment (`panel.md#a-new-recurring`). It is
+pages: the Workspace pages (Accounts, Folders, Vault, Trash), Settings
+(`ui.md#settings`), About (`#about`), Fetch email, Import scans, New
+recurring payment (`panel.md#a-new-recurring`), Set the dates
+(`#set-the-dates`) and New vault (`#the-welcome`). It is
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,
 every one of them), a click on a filter or a lens picked (its tab, Ctrl+1
@@ -349,9 +350,9 @@ so is the Timeline's.
   with the Timeline lens, `typeBar`, `features/lenses/types.js`), the
   lens's own filter — the vault panel's counts and the other lenses don't
   follow it: Documents (a `document` but a note, a `message`),
-  Email, Notes (the type `note`), Conversations, Bank (bank accounts and
-  statements), Lists, Records, Contacts, Tasks and Events (with
-  calendars), each a toggle with its count in the vault panel's filter,
+  Email, Notes (the type `note`), Conversations, Bank (bank accounts,
+  statements and recurring payments), Lists, Records, Contacts, Tasks
+  and Events (with calendars), each a toggle with its count in the vault panel's filter,
   faint at none. Every type but Events and Bank, which have lenses of
   their own, is shown at first. The lens head says how many entities are
   shown and hidden ("62 entries · 34 hidden"), and its Types button
@@ -573,7 +574,7 @@ of the others.
   brought, goes on its own after 6 seconds, but not while the mouse is
   over it: "Undone: Renamed The Money Pit"; after an auto-sync wrote new
   email, "3 new emails · jan@gmail.com", or for a single email "New email:
-  <subject>", whose Show shows it where it lives
+  <title>", whose Show shows it where it lives
   (`documents.show_made`, `features/lenses/documents.js`): the email
   selected in the Documents lens, its thread unfolded and scrolled to, a
   filter that would hide it cleared and its type shown.
@@ -587,12 +588,12 @@ of the others.
   other's in Documents (`sources.show`, `features/sources.js`). One that
   wrote nothing, "Imported into Checking account · No new statements",
   goes on its own; one that failed is an error, under the job's label.
-- What acts at once and Ctrl+Z takes back is said the same way, with Undo
-  (`informUndoable`): a delete, "Deleted The Money Pit", an entry's or a
-  project's, and a link replaced, "Linked to the invoice instead of the
-  offer", from the Linked tab or a transaction's "+"; a task made for an
-  entry, "Created “Pay the invoice”", with Show before it
-  (`panel.md#draft`). Undo takes that
+- What acts at once and Ctrl+Z takes back goes on its own as an undo's
+  message does, with Undo (`informUndoable`): a delete, "Deleted The
+  Money Pit", an entry's or a project's, and a link replaced, "Linked to
+  the invoice instead of the offer", from the Linked tab or a
+  transaction's "+"; a task made for an entry, "Created “Pay the
+  invoice”", with Show before it (`panel.md#draft`). Undo takes that
   step back alone (`undo` with its group, `saving.md#undo`): if another
   came after it, nothing is undone, and the bar says so; an entry deleted
   comes back shown where it lives (`documents.show_made`). A first link
@@ -609,7 +610,7 @@ jobs panel, not in the status bar.
 ## Jobs panel <a id="jobs-panel"></a>
 
 A card per job from the `job` event (`features/jobs.js`, `renderJob`): its label,
-its progress, a Stop button while it is `stoppable` (an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; an indexing can't be stopped), and its summary when it ends. A card is removed 1.5 s after its job is done, 8 s
+its progress, a Stop button while it is `stoppable` (an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; an indexing and a statements import can't be stopped), and its summary when it ends. A card is removed 1.5 s after its job is done, 8 s
 when it has a summary, but for a job the user started, whose summary the
 status bar tells (`answered`). How jobs run on the host: `architecture.md#jobs`.
 
@@ -873,7 +874,7 @@ the days as they were.
 |---|---|---|---|---|
 | A5 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | A7 | Job progress | the `job` event → `renderJob` (`features/jobs.js`) | — | a card per job, removed 1.5 s after done (8 s with a summary, but for one the status bar tells) |
-| A8 | Stop a job | the card's Stop | `cancel_job` → the job's requests cancelled; it ends `stopped · …` | email fetch, calendar sync |
+| A8 | Stop a job | the card's Stop | `cancel_job` → the job's requests cancelled; it ends `stopped · …` | an email fetch, a calendar sync, the reading of scans or attachments, an email analysis |
 | A9 | Language | Settings → the language or its form of address → `setLanguage` (`features/workspace/settings.js`) | `set_language {language, formal}` → `config.yaml` `language` | the row says what the next start shows (`localization.md#language`) |
 | A10 | Theme | Settings → System, Light, Dark → `setTheme` | `set_theme {theme}` → `config.yaml` `theme`, the title bar (`UiSignal::theme`) | the page in the theme (`data-theme`) |
 | A11 | New events' calendar | Settings → the calendar → `calendarMenu` → `pickNewEventCalendar` | `set_prefs {prefs}` (`event_calendar`) | a new event starts in it |
