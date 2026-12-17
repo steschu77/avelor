@@ -15,8 +15,8 @@ markdown or the host: it produces and consumes HTML, and the save pipeline
 root element, an optional toolbar. `editor.js` holds an instance's state,
 the commands, the toolbar, the handlers and the API; each mechanism below
 is a module of `editor/` that it makes for its instance (`createBlocks`
-and so on): `selection.js` (`editor.md#selection`, `editor.md#caret`),
-`blocks.js` (`editor.md#block-model`, `editor.md#trailing`,
+and so on): `selection.js` (`editor.md#selection`), `blocks.js`
+(`editor.md#block-model`, `editor.md#caret`, `editor.md#trailing`,
 `editor.md#merging`, `editor.md#lists`, `editor.md#blockquotes`,
 `editor.md#code-blocks`), `tables.js` (`editor.md#tables`), `shortcuts.js`
 (`editor.md#shortcuts`), `paste.js` (`editor.md#paste`), and `links.js`
@@ -27,15 +27,19 @@ createEditor(root, {
   toolbar,      // optional <element> whose data-cmd/data-block buttons drive commands
   onChange,     // called after every edit
   onEscape,     // called when Escape is pressed
+  onSubmit,     // called on Enter (Shift+Enter keeps its usual meaning), e.g. to send a chat message
   onLinkClick,  // called with an href when a link is clicked while read-only
 })
 ```
+
+With `onSubmit`, Enter submits wherever the caret is, in a table cell or a
+code block too.
 
 | Method | Effect |
 |---|---|
 | `setHTML(html)` | Replaces all content. `html` must already be in the shape `editor.md#block-model` describes. |
 | `getHTML()` | Returns the current content as HTML. |
-| `setEditable(flag)` | Enters/leaves edit mode; manages the trailing paragraph (`editor.md#trailing`) and the toolbar's visibility. |
+| `setEditable(flag, focus = true)` | Enters/leaves edit mode; manages the trailing paragraph (`editor.md#trailing`) and the toolbar's visibility. Entering focuses the root unless `focus` is false. |
 | `isEditable()` | Whether the editor is currently in edit mode. |
 | `focus()` | Focuses the root element. |
 | `destroy()` | Removes all event listeners this instance registered. |
@@ -124,7 +128,7 @@ block or inline element the caret is in must work around this, or the
 *next* action the user takes (another click, another toolbar press) finds
 no usable selection and silently does nothing.
 
-The shared shape, used throughout the file:
+The shared shape, used throughout the editor's modules:
 
 ```mermaid
 sequenceDiagram
@@ -162,8 +166,7 @@ instead (`editor.md#toolbar`).
 
 ### Keeping a caret placeable <a id="caret"></a>
 
-Three Chrome behaviors, worked around near the bottom of the
-selection-helper functions:
+Three Chrome behaviors, worked around in `blocks.js` and `editor.js`:
 
 - **A container with only a zero-length text node refuses a caret.**
   `ensureCaretable(el)` strips any empty text-node children and appends a
@@ -250,7 +253,7 @@ that function's point of view.
 | State | Input | Result |
 |---|---|---|
 | Caret in a paragraph, `- ` or `* ` typed | space | Converts to a bullet list item. |
-| Caret in a paragraph, `1. ` (or any number followed by `. `) typed | space | Converts to a numbered list item; that number becomes the list's `start`. |
+| Caret in a paragraph, `1. ` (or any number of up to three digits followed by `. `) typed | space | Converts to a numbered list item; that number becomes the list's `start`. |
 | Caret in a list item with a previous sibling item | Tab | Nests the item one level deeper, under the previous item. |
 | Caret in a nested list item | Shift+Tab | Un-nests one level; a top-level item becomes a plain paragraph instead. |
 | Caret at the start of an `LI` | Backspace | Un-indents to a plain paragraph (splitting the list if the item was in the middle) — it does **not** merge into the previous item's text. |
@@ -371,7 +374,7 @@ Google Docs, and GitHub's markdown editors.
 |---|---|---|
 | `# ` … `###### ` | H1–H6 | space |
 | `- ` / `* ` | bullet list item | space |
-| `1. ` (any number) | numbered list item, using that number as `start` | space |
+| `1. ` (any number of up to three digits) | numbered list item, using that number as `start` | space |
 | `> ` | blockquote | space |
 | ` ``` ` | fenced code block | 3rd backtick |
 | `` `text` `` | inline code | closing backtick |
@@ -407,7 +410,7 @@ Google Docs, and GitHub's markdown editors.
 |---|---|---|
 | Caret in an empty paragraph, `#` through `######` then a space typed | space | Converts to the matching heading level. |
 | `***word***` / `___word___` typed | closing marker | Wraps as `<strong><em>word</em></strong>`. |
-| Already inside a `<strong>`, `**word**` typed again | closing marker | Only `<em>` is added — no nested `<strong>`. |
+| Already inside a `<strong>`, `***word***` typed | closing marker | Only `<em>` is added — no nested `<strong>`; `**word**` only loses its markers. |
 | `[text](url)` / `![alt](url)` typed, with a safe URL | closing `)` | Becomes a link / an image. |
 
 ### Toolbar and commands <a id="toolbar"></a>
@@ -484,7 +487,7 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   anything else (`javascript:` above all) is rejected, in typed shortcuts,
   the toolbar, and paste/drop alike. A web image stays in the markdown but
   isn't loaded: the page takes images only as `data:` URLs
-  (`architecture.md#threats`).
+  (`architecture.md#platforms`).
 - **Clicking a link never navigates the page** — not in edit mode (where
   it would only get in the way of positioning the caret) and not in
   read-only mode (where the WebView2 host, like WebKitGTK on Linux, has no
@@ -496,9 +499,9 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   through the host (`open_url`, which checks the same schemes); an `id:` link selects its entity, thread or project
   (`selectById`), and an id not in the vault is reported in the status
   bar.
-- Clicking an existing link while editing (rather than typing over it)
-  removes the link wrapper, keeping its text — there is no separate
-  "edit the URL" affordance.
+- The Link button or Ctrl+K on an existing link removes the link wrapper,
+  keeping its text — there is no separate "edit the URL" affordance.
+  Clicking it while editing only places the caret.
 
 | State | Input | Result |
 |---|---|---|

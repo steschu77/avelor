@@ -59,8 +59,9 @@ A save is attempted:
   goes on. It is a flat poll every 250 ms over the documents edited since
   their last autosave (`editedAt`, `unsavedSince` in
   `model/documents.js`): simple, and cheap, since a document nobody edits
-  isn't looked at. The file is at most about a second behind the typing,
-  which is all Windows ending the session can count on
+  isn't looked at. The file is a second behind the typing once it pauses,
+  and at most about 4 seconds while it goes on (`SAVE_PAUSE_MS`,
+  `SAVE_LATEST_MS`), which is all Windows ending the session can count on
   (`saving.md#session-end`).
 
 "Attempted" because `trySave` first serializes the DOM and compares it to
@@ -85,7 +86,7 @@ A failed save is answered with an error, shown in the status bar
 On the host, `Vault::save_content` hands the markdown to
 `vault::Index::save_content`, which writes only if the document's content
 or frontmatter differ from what is on disk (`Document::is_dirty`), then
-re-reads and re-renders (`Vault::content`) for the reply.
+renders the content it now holds (`Vault::content`) for the reply.
 
 ## Dirty state <a id="dirty-state"></a>
 
@@ -157,11 +158,13 @@ the whole DOM and therefore resets the caret. So while the document it
 concerns is the one in the editor *and* edit mode is on, the reply updates
 the baseline and the dirty state only; neither the editor nor the content
 cache (`docContent`, whose subscription would also call `setHTML()`) is
-touched. Once editing stops, the next save brings its own, then-safe
-re-render if one is still needed.
+touched, and the re-render is dropped. A reply that arrives once editing
+has stopped is applied, usually that of the save that leaves edit mode.
+When nothing changed since the last save, leaving sends nothing, and no
+re-render comes.
 
-Even when not editing, the re-render is applied only if it differs from
-the editor's current HTML — usually it doesn't (`markdown.md#round-trip`).
+An applied re-render replaces the DOM without a comparison; usually it
+holds what the editor already shows (`markdown.md#round-trip`).
 
 ## Edit mode on the host <a id="edit-mode"></a>
 
@@ -380,10 +383,11 @@ Windows wants `WM_QUERYENDSESSION` answered at once, and WebView2 may have
 ended its processes by then; the UI thread never waits for the page
 (`architecture.md#principles`, principle 8). So the host answers yes
 and relies on what it knows: what the page saved is on
-disk, at most about a second behind the typing (`saving.md#triggers`), and
+disk, a second behind the typing once it paused, at most about 4 seconds
+while it went on (`saving.md#triggers`), and
 at `WM_ENDSESSION` the app's version of a document still in conflict becomes
 a conflict copy beside its file (`close::on_session_end`,
-`saving.md#held-saves`). What was typed in the last second is lost. On
+`saving.md#held-saves`). What was typed since the last save is lost. On
 Linux the session manager's `query-end`, SIGTERM and SIGHUP do the same.
 Both messages are logged as they arrive. How to test it:
 `development.md#session-end`.
