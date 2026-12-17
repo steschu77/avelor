@@ -59,6 +59,9 @@ top-level key. One pass over `.avelor/accounts/` when a vault opens
 Every account file has:
 
 * `id`: UUIDv7, unique identifier for the account
+
+A Google account file also has:
+
 * `last-sync`: when the account last synced (optional)
 
 ### Google account file <a id="google-file"></a>
@@ -186,7 +189,8 @@ What an AI account's calls cost is kept beside its file, in
 `<name>.spend.yaml` (`openai.yaml` → `openai.spend.yaml`): per month (UTC,
 as the providers bill) and per model, the calls, the calls whose price the
 app doesn't know (they count as free), the cost in USD from the price
-table, and the tokens. It is written after every assistant reply
+table, and the tokens. It is written after every use: an assistant
+reply, an email or a document analysed, a file read
 (`ai::account_used` → `AiAccounts::record_spend`), so the
 Accounts page's "This month" survives a restart; a stopped reply records
 nothing. The file names the account's `id`; one that names another
@@ -338,7 +342,7 @@ a request; `aiModelOf(choice)` mirrors the check for its hints. Refused:
 - the model no longer offered (unticked): "gpt-5 is no longer offered;
   tick it under Accounts or pick another model.";
 - the spend limit reached: the assistant shows "has reached its spend
-  limit" and takes no input; Import scans stops before its next page, the
+  limit" and takes no input; Import scans stops before its next file, the
   attachments' reading before its next file and the email analysis before
   its next email (each with a notice; `check_limit` before each); a call already running finishes (`Error::SpendLimit`).
 
@@ -373,11 +377,11 @@ beside a box in red, nothing picked too, which a tool says itself.
 | I2 | Models, refresh, test | pane renders, Refresh, Test | `list_ai_models {account}` → `account` (Ollama: running?), `ok {models}` | — |
 | I3 | Offer a model | tick | `set_ai_settings {account, offered}` → `account`, `ok` | pickers offer it |
 | I8 | Pick a model | a feature's picker → `aiShowModels` → a model | the feature's own command: `set_vault_settings {chat_model}` → `vault_settings`, `ok`; `set_watch {watch, models}` → `watch`, `ok`; `email_fetch {…, analysis}`, `set_email_sync {account, analysis}` → `account` | the feature uses it; "Used by" names the feature |
-| I4 | Spend limit | its pen, then Enter or leaving it | `set_ai_settings {account, spend_limit}` → `account`, `ok` | enforced: at the limit a chat is refused and a scan read stops before its next page |
+| I4 | Spend limit | its pen, then Enter or leaving it | `set_ai_settings {account, spend_limit}` → `account`, `ok` | enforced: at the limit a chat is refused and a scan read stops before its next file |
 | I9 | Context length | an Ollama account's box → a length, or Ollama's own setting | `set_ai_settings {account, context_length}` → `account`, `ok` | every request from then on; Ollama loads the model anew once |
 | I5 | Replace key | edit key | `connect_ai {account, key}` | — |
 | I6 | Disconnect / remove | two clicks within 3 s | `disconnect_account` / `remove_account`, shared with Google (H6) | — |
-| I7 | Spending | an assistant reply, a page read | `ai::account_used`: what the ledger recorded → this month in `<name>.spend.yaml` → `account` | "This month", also after a restart |
+| I7 | Spending | an assistant reply, an email or a document analysed, a file read | `ai::account_used`: what the ledger recorded → this month in `<name>.spend.yaml` → `account` | "This month", also after a restart |
 
 ## Design <a id="design"></a>
 
@@ -415,22 +419,11 @@ refused (`unsupported`), and so is every request of a signed-in account
 (`GoogleAccounts::connected`, "Add your Google client first."); the
 auto-syncs skip it.
 
-What the account files share is in `config/files.rs`:
-
-```rust
-pub struct SecretFile(PathBuf);         // <config folder>/<account id>.<token|key>
-impl SecretFile {
-    pub fn of(secrets: &Path, id: Id, ext: &str) -> Self;
-    pub fn read(&self) -> Result<String>;          // FileNotFound, or DPAPI fails
-    pub fn write(&self, secret: &str) -> Result<()>; // DPAPI, write_private
-    pub fn remove(&self) -> Result<()>;
-}
-pub enum ConnectionStatus { Connected, Disconnected, Reconnect }
-impl ConnectionStatus { pub fn of(secret_read: bool, disconnected: bool) -> Self; }
-pub fn write_yaml(path: &Path, value: &impl Serialize) -> Result<()>;
-```
-
-plus `load_config_files` and `free_stem` (the next free file name).
+What the account files share is in `config/files.rs`: `SecretFile`, an
+account's secret (`SecretFile::of`, by its id) or `google.client`
+(`SecretFile::named`); `secret_hint`, a secret's ends for the page;
+`ConnectionStatus`; `write_yaml`; `load_config_files`; and `free_stem`
+(the next free file name).
 `GoogleAccounts` (`google/accounts.rs`) and `AiAccounts`
 (`ai/accounts.rs`) are the sub-states that own the files; `accounts.rs`
 does what both kinds share (the pass on vault open, disconnect, remove,
