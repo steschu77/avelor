@@ -13,10 +13,15 @@ export function setTicked(box, on) {
   box.toggleAttribute('checked', on);
 }
 
-export function addBox(li, ticked = false) {
+export function createBox(ticked) {
   const box = document.createElement('input');
   box.type = 'checkbox';
   setTicked(box, ticked);
+  return box;
+}
+
+export function addBox(li, ticked = false) {
+  const box = createBox(ticked);
   (li.firstChild?.tagName === 'P' ? li.firstChild : li).prepend(box);
   keepLine(box);
   return box;

@@ -533,7 +533,11 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   `svg`, `video`, `audio`, …) are removed entirely, along with their
   content.
 - A pasted `<pre><code>` is flattened to a bare `<pre>`
-  (`editor.md#code-blocks`).
+  (`editor.md#code-blocks`). Its language stays as `data-lang`: the app's
+  own, or the one other pages name in the `<code>`'s `language-` class.
+- A list item's checkbox is kept with its tick, as a new one
+  (`createBox`, `editor.md#checklists`); a checkbox elsewhere and every
+  other input go.
 - A link or image whose URL `safeUrl` refuses is dropped — a link becomes
   plain text (its content is kept), an image is discarded outright.
 - Plain-text clipboard content (no HTML) is inserted as plain text, never
