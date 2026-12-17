@@ -14,7 +14,7 @@ import { showError, store } from '../../model/state.js';
 import { createThreadLocal, joinThreadLocal, leaveThreadLocal } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
-import { showMenu } from '../../ui/menu.js';
+import { menuOnRightClick, showMenu } from '../../ui/menu.js';
 import { toolButton } from '../../ui/toolbar.js';
 import { openLinkedTab, openTaskTab, toggleCardChat } from '../context.js';
 import { classificationOf } from './classification.js';
@@ -43,14 +43,7 @@ export function cardActions(doc_id, head, menu, remove) {
   moreBtn.type = 'button';
   moreBtn.setAttribute('aria-haspopup', 'menu');
   moreBtn.addEventListener('click', () => showMenu(moreBtn, menu(moreBtn)));
-  // a key's has no point of its own (0, 0): the menu opens at the button; a title
-  // being typed keeps the field's own menu
-  head.addEventListener('contextmenu', e => {
-    if (e.target.closest('[contenteditable]')) return;
-    e.preventDefault();
-    const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
-    showMenu(moreBtn, menu(moreBtn), at ? { at } : {});
-  });
+  menuOnRightClick(head, moreBtn, () => menu(moreBtn));
   row.append(chatBtn, taskBtn, linkBtn, deleteBtn, moreBtn);
   return { row, chatBtn, deleteBtn, moreBtn };
 }

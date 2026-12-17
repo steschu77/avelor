@@ -105,6 +105,20 @@ export function showMenu(anchor, items, options = {}) {
   anchor.setAttribute('aria-expanded', 'true');
 }
 
+// A right-click on `el` opens the menu of its button `anchor` at its point,
+// `items()` as they are then; none without items, nor on a text being
+// edited. A key's (Menu, Shift+F10) has no point of its own (0, 0): at the
+// button.
+export function menuOnRightClick(el, anchor, items) {
+  el.addEventListener('contextmenu', e => {
+    if (e.target.closest('[contenteditable]')) return;
+    const shown = items();
+    if (!shown.length) return;
+    e.preventDefault();
+    showMenu(anchor, shown, e.clientX || e.clientY ? { at: { x: e.clientX, y: e.clientY } } : {});
+  });
+}
+
 // A menu of `items` (see `showMenu`), not placed yet: the element, and what
 // takes its focus, and what highlights its first item. `sub`: a submenu's,
 // whose Left goes back.

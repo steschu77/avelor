@@ -646,7 +646,7 @@ goes from one to the next, a row or a day included, and **Enter** or
 while its row has the focus too. In a menu **Up** and **Down** move the
 highlight and **Enter** runs it, **Right** opens a submenu and **Left**
 goes back; a focused grip moves with **Left** and **Right**. A pill's
-menu opens by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
+menu, a card's and the project header's open by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
 table or code, and goes on elsewhere (`editor.md#keys`); Esc leaves edit
 mode, back on its pen. Left to the mouse: the Dashboard's cards reordered, a scan's pages in any
 order (a first or last page still moves to the next document by its

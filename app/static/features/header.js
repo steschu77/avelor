@@ -23,7 +23,7 @@ import {
 import { beginEditSession, endEditSession, reportEditing } from '../model/documents.js';
 import { setLabelsLocal, setLinkLocal, setProjectLocal, structureCall } from '../model/structure.js';
 import { iconEl } from '../ui/icons.js';
-import { showMenu } from '../ui/menu.js';
+import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
 import { editTextInPlace } from '../ui/field.js';
 import { openLink } from './selection.js';
@@ -320,11 +320,15 @@ projectDescAddBtn.addEventListener('click', () => {
 
 // The project's menu, its pill's (`projectMenu`) with the header's
 // Blueprint and Link to: panel.md#projects, panel.md#blueprint. The
-// description is saved before a delete.
+// description is saved before a delete. A right-click on the head opens it
+// too.
 const projectMoreBtn = $('project-more-btn');
-projectMoreBtn.addEventListener('click', () => {
+projectMoreBtn.addEventListener('click', () => showMenu(projectMoreBtn, headerMenu()));
+menuOnRightClick(projectMoreBtn.parentElement, projectMoreBtn, headerMenu);
+
+function headerMenu() {
   const project = projects.get(descProjectId);
-  if (!project) return;
+  if (!project) return [];
   const { id, writable, linked_to } = project;
   const more = [];
   if (writable && !project.project.blueprint && BLUEPRINTS.length) {
@@ -342,8 +346,8 @@ projectMoreBtn.addEventListener('click', () => {
       run: () => showLinkMenu(projectMoreBtn, linkPick(id)),
     });
   }
-  showMenu(projectMoreBtn, projectMenu(id, { more, beforeDelete: () => setProjectDescEditMode(false) }));
-});
+  return projectMenu(id, { more, beforeDelete: () => setProjectDescEditMode(false) });
+}
 
 // What a project may link to: the entities beyond the project itself.
 function linkPick(id) {
