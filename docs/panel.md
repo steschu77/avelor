@@ -38,8 +38,9 @@ sequenceDiagram
 ```
 
 What the panel shows is state, not a sequence of render calls: the store
-holds `selected_entity`, `selected_thread`, `selected_transaction` and
-`threads_rev`, and `renderPanel` derives everything else from them
+holds `selected_entity`, `selected_thread`, `selected_transaction`,
+`selected_leg`, `selected_draft`, `selected_day` and `threads_rev`, and
+`renderPanel` derives everything else from them and the lens
 (`panel.md#panel-state`).
 
 ## Cards <a id="cards"></a>
@@ -132,8 +133,8 @@ It is used from exactly four places:
 - **`renderMembers(thread_id, members)`** — every member of a thread, in
   thread order, appended into `#thread-messages` (inside
   `#panel-thread-view`).
-- **`renderDay(day)`** — the cards of the calendar's day
-  (`panel.md#the-day-view`), appended into `#day-cards` (inside
+- **`refreshDay()`** — the cards of the calendar's day
+  (`panel.md#the-day-view`), kept by id in `#day-cards` (inside
   `#panel-day-view`, under the day's head).
 - **`renderLeg(ids, focusDocId)`** — the parts of a trip's leg
   (`#route`), in their order on the route, appended into `#leg-cards`
@@ -192,7 +193,7 @@ host may do now:
 
 ## Panel state <a id="panel-state"></a>
 
-Five store keys decide what the panel shows:
+These store keys decide what the panel shows:
 
 - `selected_entity` — the selected entity,
 - `selected_thread` — the thread it's shown in, or `null`,
@@ -201,6 +202,8 @@ Five store keys decide what the panel shows:
 - `selected_leg` — the parts of a trip's leg it's shown with, or `null`
   (`selectLeg`, a click on the leg, `#route`; it stays while one of its
   parts is selected, unless in a thread),
+- `selected_draft` — the draft shown (`#draft`), or `null` (another
+  selection hides it, and the draft is kept),
 - `threads_rev` — bumped by every thread/membership change, so the cards
   are rebuilt even when neither selection changes (e.g. a member was
   added).
@@ -214,9 +217,9 @@ Five store keys decide what the panel shows:
 |---|---|---|
 | `draft` | `selected_draft`, whatever the lens | `#panel-draft-view`, the draft card (`#draft`) |
 | `day` | `selected_lens === 'calendar'` | `#panel-day-view`, its events, tasks |
-| `thread` | `selected_thread` exists and `selected_entity` (if any) is one of its members | `#panel-thread-view`, all members |
 | `transaction` | `selected_transaction` is a transaction of `selected_entity`, a statement | `#panel-transaction-view`, the transaction's card (`#transaction-card`) |
 | `leg` | `selected_entity` is one of the parts of `selected_leg` | `#panel-leg-view`, the leg's head ("Leg 1 of 3 · via Frankfurt", "Springfield → Hamburg") and its parts |
+| `thread` | `selected_thread` exists and `selected_entity` (if any) is one of its members | `#panel-thread-view`, all members |
 | `document` | `selected_entity` is a known entity | `#panel-doc-view`, one standalone card |
 | `none` | nothing selected, or the selected entity was deleted | `#panel-doc-view`, empty preview |
 
@@ -878,7 +881,7 @@ it (`vault.md#project`), each with what acts on it:
   chips say it too: a check where a traveler's documents all hold, a
   warning where one runs out first, each document in the chip's tooltip
   ("Passport, to 04/30/2031"). Whether a trip needs a passport at all, and
-  how long past the stay, the entry rules say later (X17).
+  how long past the stay, isn't checked.
 
 How far it is: its nights covered by a stay or a leg that runs over them,
 its legs booked, missing ones counted, and of the travelers with ID
@@ -1261,7 +1264,7 @@ applies the edit:
 | The page sends | the full body (state) | an intent: `create_thread`, `join_thread`, `leave_thread`, `join_project`, `leave_project`, `set_title`, `edit_entities`, `delete_entity`, … |
 | The host writes | `Index::save_content` → `Index::save`, only if dirty | the matching `Index` op → the same `Index::save`; deletes move the file (`Index::trash`) |
 | The host answers | `ok {source, html}` with the saved source | `entity` / `entity_deleted` per changed entity, then the command's answer |
-| Stale-reply guard | `edit_seq`, kept with the call on the page | none needed: nothing is applied optimistically but a draft's own changes (`#draft`); the answer only says how to select |
+| Stale-reply guard | `editSeq`, kept with the call on the page | none needed: nothing is applied optimistically but a draft's own changes (`#draft`); the answer only says how to select |
 | On failure | an error answer, shown in the status bar; the document stays dirty, the next poll retries | an error answer, shown in the status bar; the page shows whatever the host pushed, so it never shows unsaved structure |
 | File changed outside the app | `ok {conflict: {id, changed}}`, nothing written; the dialog offers Use theirs / Use ours | `ok {conflict: {id, changed}}`, nothing written; the dialog offers Use theirs, after which the user makes the edit again. `edit_entities` names the entity among those it `skipped` instead, and writes the others |
 
@@ -1328,7 +1331,7 @@ and save their bodies at once.
 | D16 | Not a transfer | a transfer's card → Not a transfer, twice (`armedButton`) → `unpairTransferLocal` | `unpair_transfer {id, transaction}` → `Index::unpair_transfer` → `entity` (both statements) | both halves in In and Out again |
 | D17 | A transaction's recurring payment | a transaction's card → its Recurring payment "+" → a recurring payment, or × → `setTransactionRecurringPaymentLocal` | `set_transaction_recurring_payment {transactions, to}` → `Index::set_transaction_recurring_payment` → `entity` (the statement) | the row's icon and chip, the recurring payment's occurrences follow |
 | D18 | New recurring payment | the Recurring payment menu's New recurring payment → `openNewRecurringPayment`; Create or Ctrl+Enter → `createRecurringPayment` | `create_recurring_payment` → `entity`, `ok {id}`; then `set_transaction_recurring_payment` → `entity` per statement | the recurring payment selected, its transactions in it |
-| D19 | A recurring payment's fields | a recurring payment's card: a field typed in, Enter or blur; a period; Take it → `setRecurringPaymentLocal` | `set_recurring_payment {id, recurring}` → `entity` | the card's sum, fields and occurrences follow |
+| D19 | A recurring payment's fields | a recurring payment's card: a field typed in, Enter or blur; a period; Take it → `setRecurringPaymentLocal` | `set_recurring_payment {id, recurring_payment}` → `entity` | the card's sum, fields and occurrences follow |
 | D20 | A trip event's field | a Type, State or By button; a place, day, time or booking typed in, Enter or blur; a zone picked → `editEntityLocal(id, {event: {…}})` | `edit_entities` → `Index::edit_entities` (a new start also the entity's `date`; a recurring event's times refused) → `entity` | the card, the lenses' rows and icons follow; a synced event is pushed by its next sync |
 | D21 | An event's Work | an Off or Remote button, the × → `editEntityLocal(id, {event: {work}})` | `edit_entities` → `Index::edit_entities` → `entity` | the card follows; `work` stays the vault's, not Google's (`calendar.md`) |
 | E1 | Show a thread | select a member → `threadOf` → `renderThread` | — | members by date, then id; focused and scrolled |
