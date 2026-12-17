@@ -77,7 +77,8 @@ are written to a folder named after the calendar beside it, e.g.
   kept, and single occurrences changed in the vault aren't written back.
   Its schedule and its times changed in the vault are (Google's
   `recurrence`), and new times move every occurrence; the kept
-  exceptions stay until Google says otherwise.
+  exceptions stay until Google says otherwise. Occurrences of a recurring
+  event that isn't in the vault count as skipped.
 - An event moves to another calendar from its card (Move): between the
   two-way calendars of one Google account, as Google moves one only within
   an account and a plain one only (not one Gmail made), or from no
@@ -85,7 +86,6 @@ are written to a folder named after the calendar beside it, e.g.
   into a read-only one, nor into none. Its new calendar's sync, the first
   one too, moves it in Google (`#design`); the move undone
   (`saving.md#undo`), its old calendar's moves it back.
-  Occurrences of a recurring event that isn't in the vault count as skipped.
 - The body is written to Google as HTML and read back as markdown. Bold,
   italic, struck-out text, links and lists (also numbered and nested)
   survive the way back; headings, code and tables come back as plain text.
@@ -180,7 +180,7 @@ sequenceDiagram
   leaves its changes alone (`CalendarJob::elsewhere`).
 - **Remote versions are compared in one place**: the engine's two hooks,
   `SyncJob::normalize` (an event the way the vault would push it back) and
-  `SyncJob::exception` (a recurring event's instance), both given by `calendar.rs`,
+  `SyncJob::exception` (a recurring event's instance), both given by `calendar/mapping.rs`,
   are the only code that compares Google's version with the vault's. The
   bookkeeping keys (`etag`, `snapshot`, `sync-token`, …) are `vault.md#remote`.
 - **Exceptions**: Google's instances are kept on the recurring event as
@@ -201,13 +201,14 @@ sequenceDiagram
   trash with Google's version (`restore_event`).
 - **Resuming**: a sync stopped mid-way (Stop, a close) resumes without
   duplicates. A change pushed but not recorded is matched as equal and
-  recorded (`push_one`); an insert is idempotent (`google_id_for`): `plan`
+  recorded (`plan`); an insert is idempotent (`google_id_for`): `plan`
   takes a listed event whose id is `google_id_for` of an unsynced local
   event as that event's own earlier insert — recorded if equal, patched if
   it changed since, never written to the vault a second time.
 - **Auto-sync**: `calendar::auto_sync` runs from the clock
-  (`architecture.md#the-clock`) and after the indexing, waiting for a
-  running fetch or sync: a quiet `list_changes` first (`on_auto_listed`),
+  (`architecture.md#the-clock`) and after the indexing, waiting for the
+  indexing and for a running calendar sync or list, not for an email
+  fetch: a quiet `list_changes` first (`on_auto_listed`),
   and a job only if `SyncJob::has_work`. Its schedule (`SYNC_EVERY`,
   `AutoSyncs`) is shared with the email auto-sync in `google.rs`.
 - **Sync points**: an event waiting to be pushed (`LocalEvent::wants_push`)
