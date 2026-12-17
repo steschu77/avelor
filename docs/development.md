@@ -62,11 +62,10 @@
 CI (`.github/workflows/ci.yml`) builds on Windows and Linux and runs
 fmt, clippy and the tests on Linux, checks every catalog as one from
 outside is checked (`tools/check_catalog.py`,
-`localization.md#new-language`) and the notices (`#notices`). The build, clippy and the tests have
-the feature `google-account` without the client's variables, so what CI
-builds, a release too, signs in through the user's own client
-(`accounts.md#own-client`), and CI needs no secrets; clippy runs once
-more without the feature. The test job forges the sample vault
+`localization.md#new-language`) and the notices (`#notices`). CI sets
+none of the client's variables, so what CI builds, a release too, signs
+in through the user's own client (`accounts.md#own-client`), and CI
+needs no secrets. The test job forges the sample vault
 (`tools/forge/forge.py`, Python with PyYAML) and loads it with av-vault's
 ignored `the_forged_vault_loads`. Each build keeps its result as an artifact: on
 Windows `avelor-<version>-windows-x64.exe`, packed with UPX (a pinned

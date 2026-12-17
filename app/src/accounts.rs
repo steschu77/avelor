@@ -23,7 +23,6 @@ use crate::calendar;
 use crate::config::files::load_config_files;
 use crate::google;
 use crate::google::accounts::{Account, AccountMeta, GoogleAccounts};
-use crate::google::oauth::GoogleClient;
 use crate::protocol::Req;
 
 // ----------------------------------------------------------------------------
@@ -79,11 +78,7 @@ pub(crate) fn load(folder: &Path, secrets: &Path, oauth: &OAuth) -> (Vec<Account
 pub(crate) fn open(app: &mut App, root: &Path) {
     let folder = root.join(layout::ACCOUNTS);
     let secrets = app.config.dir().to_path_buf();
-    let (mut google, ai) = load(&folder, &secrets, &app.oauth);
-    if app.google_client == GoogleClient::Absent {
-        // Their files stay as they are.
-        google.clear();
-    }
+    let (google, ai) = load(&folder, &secrets, &app.oauth);
     log::info!(
         "{} Google and {} AI account(s) in {}",
         google.len(),
@@ -287,23 +282,6 @@ mod tests {
         let accounts = sent.iter().find(|m| m["ev"] == "accounts").unwrap();
         assert_eq!(accounts["data"]["items"], serde_json::json!([]));
         assert!(h.app.google.iter().next().is_none());
-    }
-
-    // ------------------------------------------------------------------------
-    #[test]
-    fn a_build_without_google_leaves_the_google_accounts_out() {
-        let mut h = with_accounts("hidden-google", false);
-        h.take();
-        h.app.google_client = GoogleClient::Absent;
-        let root = h.vault();
-        crate::api::switch_to(&mut h.app, root.clone());
-        h.wait_indexed();
-        let sent = parse(&h.take());
-        let accounts = sent.iter().find(|m| m["ev"] == "accounts").unwrap();
-        let items = accounts["data"]["items"].as_array().unwrap();
-        assert_eq!(items.len(), 1, "{items:?}");
-        assert_eq!(items[0]["kind"], "openai");
-        assert!(root.join(".avelor/accounts/google_a.yaml").exists());
     }
 
     // ------------------------------------------------------------------------

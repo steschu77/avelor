@@ -112,7 +112,7 @@ rpcOn('vault', ({ state }) => {
 });
 
 // The page listens: the host opens the vault of the last session, and
-// says which (none: the welcome), whether this build has Google, its
-// client, the language, who the user is, and where a new vault goes.
-rpcCall('ready').then(({ vault, google, google_client, language, me, vaults_in }) =>
-  store.setState({ welcome: !vault, google, google_client, language, me, vaults_in }));
+// says which (none: the welcome), Google's client, the language, who the
+// user is, and where a new vault goes.
+rpcCall('ready').then(({ vault, google_client, language, me, vaults_in }) =>
+  store.setState({ welcome: !vault, google_client, language, me, vaults_in }));

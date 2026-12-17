@@ -2,15 +2,14 @@
 //! PKCE, the authorization-code exchange, and access-token refresh.
 //!
 //! The sign-in goes through an OAuth Desktop client (Google treats a
-//! desktop client's secret as non-confidential), the build's with the
-//! feature `google-account` and both `AVELOR_GOOGLE_CLIENT_ID` and
-//! `AVELOR_GOOGLE_CLIENT_SECRET` (`built_in`), never the sources. The app
-//! holds it in one `OAuth` that every account's `Client` refreshes through;
-//! without one, it can't sign in (`begin_consent`). The refresh token is
-//! the real credential: `PendingConsent::redeem` hands it out inside a
-//! `Client`, and the caller persists it (encrypted, `av_utils::secret`)
-//! outside the vault. Access tokens live only in memory, inside their
-//! `Client`.
+//! desktop client's secret as non-confidential), the build's with both
+//! `AVELOR_GOOGLE_CLIENT_ID` and `AVELOR_GOOGLE_CLIENT_SECRET` (`built_in`),
+//! never the sources. The app holds it in one `OAuth` that every account's
+//! `Client` refreshes through; without one, it can't sign in
+//! (`begin_consent`). The refresh token is the real credential:
+//! `PendingConsent::redeem` hands it out inside a `Client`, and the caller
+//! persists it (encrypted, `av_utils::secret`) outside the vault. Access
+//! tokens live only in memory, inside their `Client`.
 //!
 //! No extra crates: the loopback listener is `std::net::TcpListener`, PKCE
 //! uses av-utils' SHA-256 and OS randomness, HTTP goes through `client`.
@@ -38,7 +37,6 @@ const REVOKE_ENDPOINT: &str = "https://oauth2.googleapis.com/revoke";
 /// The build's OAuth client, its id and secret from the build's
 /// environment: both or neither, an empty one counting as unset (CI hands a
 /// missing secret over as an empty variable).
-#[cfg(feature = "google-account")]
 const BUILT_IN: Option<(&str, &str)> = {
     const fn set(value: Option<&'static str>) -> Option<&'static str> {
         match value {
@@ -58,8 +56,6 @@ const BUILT_IN: Option<(&str, &str)> = {
         ),
     }
 };
-#[cfg(not(feature = "google-account"))]
-const BUILT_IN: Option<(&str, &str)> = None;
 
 /// Prefix of the per-service scopes.
 const SCOPE_PREFIX: &str = "https://www.googleapis.com/auth/";
@@ -68,13 +64,6 @@ const IDENTITY_SCOPES: [&str; 3] = ["openid", "email", "profile"];
 
 /// How long the user has to finish signing in in the browser.
 const CONSENT_TIMEOUT: Duration = Duration::from_secs(300);
-
-// ----------------------------------------------------------------------------
-/// Whether this build has Google: the feature `google-account`, with the
-/// build's client (`built_in`) or else the user's own.
-pub fn has_google() -> bool {
-    cfg!(feature = "google-account")
-}
 
 // ----------------------------------------------------------------------------
 /// An OAuth client: a Desktop client of a Google Cloud project. No `Debug`,

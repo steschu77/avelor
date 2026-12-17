@@ -392,9 +392,7 @@ pub struct App {
     /// The open vault's Google accounts (`accounts::open`).
     pub google: GoogleAccounts,
 
-    /// Where Google's OAuth client comes from (`google::oauth`); without
-    /// Google no Google account is loaded, and the page offers none to
-    /// connect.
+    /// Where Google's OAuth client comes from (`google::oauth`).
     pub google_client: GoogleClient,
 
     /// The OAuth client Google's accounts sign in and refresh with: the

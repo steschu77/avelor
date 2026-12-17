@@ -249,7 +249,7 @@ function renderAccountDetail() {
   const kind = draftKind(selectedAccount);
   if (kind) return renderAiPane(null, kind);
   const account = accounts.get(selectedAccount);
-  if (!account) return store.getState().google ? renderConnectPane() : detailPane();
+  if (!account) return renderConnectPane();
   return isAiAccount(account) ? renderAiPane(account) : renderAccountPane(account);
 }
 
@@ -281,17 +281,15 @@ function renderAccountList() {
   for (const account of ai) list.append(renderAiCard(account));
 
   list.append(listSection(t('accounts.connect')));
-  if (store.getState().google) {
-    list.append(addTile({
-      label: t('accounts.google_account'),
-      hint: t('accounts.sign_in_hint'),
-      current: selectedAccount === 'new',
-      onClick: () => {
-        selectedAccount = 'new';
-        scheduleRenderAccounts();
-      },
-    }));
-  }
+  list.append(addTile({
+    label: t('accounts.google_account'),
+    hint: t('accounts.sign_in_hint'),
+    current: selectedAccount === 'new',
+    onClick: () => {
+      selectedAccount = 'new';
+      scheduleRenderAccounts();
+    },
+  }));
   list.append(renderAiConnect());
   return list;
 }

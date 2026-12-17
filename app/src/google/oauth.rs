@@ -30,8 +30,6 @@ const ID_END: &str = ".apps.googleusercontent.com";
 /// Where Google's OAuth client comes from (`accounts.md#design`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GoogleClient {
-    /// The build has no Google (no feature `google-account`).
-    Absent,
     /// The build's (`auth::built_in`).
     BuiltIn,
     /// The user's own (`google.client`), once given.
@@ -42,9 +40,6 @@ pub enum GoogleClient {
 /// The client a run starts with: the build's, or the user's own from
 /// `config_dir` if they gave one.
 pub fn start(config_dir: &Path) -> (GoogleClient, OAuth) {
-    if !auth::has_google() {
-        return (GoogleClient::Absent, OAuth::default());
-    }
     match auth::built_in() {
         Some(client) => (GoogleClient::BuiltIn, OAuth::new(Some(client))),
         None => (GoogleClient::Own, OAuth::new(read(config_dir))),
@@ -76,7 +71,7 @@ fn read(config_dir: &Path) -> Option<OAuthClient> {
 // ----------------------------------------------------------------------------
 /// What the page gets of the client (`ready`, the `google_client` event):
 /// `"built-in"`, the user's own as its id and its secret's ends, or null
-/// (none yet, or no Google).
+/// (none yet).
 pub fn meta(app: &App) -> Value {
     match app.google_client {
         GoogleClient::BuiltIn => json!("built-in"),
@@ -84,7 +79,6 @@ pub fn meta(app: &App) -> Value {
             Value::Null,
             |client| json!({ "id": client.id, "secret": secret_hint(&client.secret) }),
         ),
-        GoogleClient::Absent => Value::Null,
     }
 }
 
@@ -297,8 +291,6 @@ mod tests {
     fn the_page_gets_the_client_by_where_it_comes_from() {
         let mut h = Harness::new("own-client-meta");
         assert_eq!(meta(&h.app), json!("built-in"));
-        h.app.google_client = GoogleClient::Absent;
-        assert_eq!(meta(&h.app), Value::Null);
         h.app.google_client = GoogleClient::Own;
         h.app.oauth = OAuth::default();
         assert_eq!(meta(&h.app), Value::Null, "none given yet");
