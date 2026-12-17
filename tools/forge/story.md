@@ -271,7 +271,7 @@ selling her needs her title, and the title is in the shoebox.
 | `google_mustang67@example.net.yaml` | email read | — | needs reconnect: the config was copied from the old laptop |
 | `google_lisa.yahnek@example.org.yaml` | calendar read | Springfield Middle School — 8B | connected |
 
-The files in `data/forged-config` (§10) carry no tokens or keys, so in the
+The files in `data/forged-config` (§7) carry no tokens or keys, so in the
 app every Google and cloud AI account shows "needs reconnect" (Mistral:
 disconnected); the addresses are fictional and can't be connected. The
 states above are the story's.
@@ -348,7 +348,7 @@ statements only:
 ## 5. The vault
 
 Every entity follows `vault.md`: one source, any roles, the derived type in
-the filename. Ids are generated, except for the existing entities (§10).
+the filename. Ids are generated, except for the existing entities (§7).
 
 ### 5.1 Projects
 
@@ -667,7 +667,7 @@ StreamFlix has no recurring payment: made from a transaction, its September show
 missed.
 
 The December statement isn't in the vault at day 0: `statement_2026-12.csv`
-waits in the Bank folder, in comdirect's CSV format (§10), for the
+waits in the Bank folder, in comdirect's CSV format (§7), for the
 statement import. It opens with the November balance and holds the
 mortgage's first installment (−1,927.35, "1 of 360") · the final pay
 (+794.88, "Red stapler: not returned") · donuts on the first day at
