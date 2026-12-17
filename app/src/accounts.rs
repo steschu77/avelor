@@ -394,6 +394,7 @@ mod tests {
         h.app.oauth = OAuth::default();
         let root = h.vault();
         crate::api::switch_to(&mut h.app, root);
+        h.wait_indexed();
         h.take();
         let sent = h.call(
             "list_calendars",

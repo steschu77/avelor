@@ -125,11 +125,14 @@ mod tests {
         assert_eq!(set(&mut h, json!(ALEX))["ok"], json!([ALEX]));
         assert_eq!(set(&mut h, json!(MAYA))["ok"], json!([MAYA]), "one of them");
         assert_eq!(load_config(h.dir()).unwrap().me(), [MAYA]);
-        let ready = h.call("ready", json!({}));
-        assert_eq!(ready.last().unwrap()["ok"]["me"], json!([MAYA]));
-        // The vault opened again, and isn't read yet.
-        let refused = set(&mut h, json!(null));
-        assert_eq!(refused["err"]["text"]["key"], "settings.indexing");
+        // The vault opened again, and isn't read yet: the queue, which the
+        // reading's end comes through, runs after both.
+        let ready = json!({ "id": 1, "cmd": "ready", "args": {} });
+        h.app.on_web_message(ready.to_string());
+        let sent = h.call("set_me", json!({ "contact": null }));
+        let replies: Vec<&Value> = sent.iter().filter(|m| m["re"] == 1).collect();
+        assert_eq!(replies[0]["ok"]["me"], json!([MAYA]));
+        assert_eq!(replies[1]["err"]["text"]["key"], "settings.indexing");
         assert_eq!(load_config(h.dir()).unwrap().me(), [MAYA]);
         h.wait_indexed();
         assert_eq!(set(&mut h, json!(null))["ok"], json!([]));
