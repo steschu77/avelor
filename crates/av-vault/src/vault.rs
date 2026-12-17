@@ -176,7 +176,8 @@ pub struct Changes {
     pub saved: Vec<Id>,
     /// Entities whose file was moved to `.trash` and which left the index.
     pub trashed: Vec<Id>,
-    /// The vault-relative paths their files had.
+    /// The vault-relative paths their files had, and the one a file had
+    /// before it was renamed ([`Index::name_anew`]).
     pub trashed_files: Vec<PathBuf>,
     /// Entities of `saved` whose body the write changed, so a view showing
     /// the old body can load the new one.
@@ -286,6 +287,22 @@ impl FileStep {
             before: Place::Trash(Some(trashed)),
             after: Place::Vault(state),
         }
+    }
+
+    /// The entity whose file it is.
+    pub fn id(&self) -> &Id {
+        &self.id
+    }
+
+    /// Whether the step made the file.
+    pub fn is_making(&self) -> bool {
+        self.before == Place::Trash(None)
+    }
+
+    /// The file was renamed since, to `local` (vault-relative): a step
+    /// replayed puts it there.
+    pub fn renamed(&mut self, local: &Path) {
+        self.local = local.to_path_buf();
     }
 
     /// Where `op` expects the file, and where it leaves it.

@@ -23,6 +23,7 @@ mod indexing;
 mod jobs;
 mod kept;
 mod me;
+mod new_entries;
 mod page;
 mod proposals;
 mod protocol;

@@ -13,6 +13,7 @@ use crate::calendar;
 use crate::documents;
 use crate::email;
 use crate::google::oauth;
+use crate::new_entries;
 use crate::protocol::Req;
 use crate::settings;
 use crate::sys::{self, WindowStep};
@@ -192,13 +193,15 @@ pub fn rebuild_index(app: &mut App, req: Req) {
 /// kick off an indexing that streams progress and results back via
 /// `on_index_event`, its catalog emptied first for `rebuild`. A save of
 /// the old vault still held for the conflict dialog is kept as a conflict
-/// copy there first (`documents::keep_held`).
+/// copy there first (`documents::keep_held`), and the card of a new entity
+/// is left (`new_entries`).
 pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     if let Some(why) = vault_settings::refused(root) {
         log::warn!("{}: {why}", root.display());
         return app.notice(why);
     }
     documents::keep_held(app);
+    new_entries::leave_all(app);
     app.vault.begin_open(root, rebuild);
     documents::vault_opened(app);
     accounts::open(app, root);

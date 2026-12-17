@@ -3,7 +3,10 @@
 //! `undo` takes the last step back, `redo` does it again, each an edit
 //! through `App::edit`. The steps are the open vault's, in memory.
 
+use std::path::Path;
+
 use av_utils::error::Result;
+use av_utils::id::Id;
 use av_vault::vault::{Changes, FileStep, Index, Op, SaveOutcome};
 
 use crate::app::App;
@@ -57,6 +60,36 @@ impl History {
         match op {
             Op::Undo => self.done.pop(),
             Op::Redo => self.undone.pop(),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// What the step that made `id` did, while it isn't undone.
+    pub fn making(&self, id: &Id) -> Option<&FileStep> {
+        let mut files = self.done.iter().flat_map(|step| &step.files);
+        files.find(|file| file.id() == id && file.is_making())
+    }
+
+    // ------------------------------------------------------------------------
+    /// `id` is gone for good, as if it had never been made: no step has a
+    /// part of it any more.
+    pub fn forget(&mut self, id: &Id) {
+        for steps in [&mut self.done, &mut self.undone] {
+            for step in steps.iter_mut() {
+                step.files.retain(|file| file.id() != id);
+            }
+            steps.retain(|step| !step.files.is_empty());
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// `id`'s file was renamed to `local`: its steps put it there.
+    pub fn renamed(&mut self, id: &Id, local: &Path) {
+        let steps = self.done.iter_mut().chain(&mut self.undone);
+        for file in steps.flat_map(|step| &mut step.files) {
+            if file.id() == id {
+                file.renamed(local);
+            }
         }
     }
 

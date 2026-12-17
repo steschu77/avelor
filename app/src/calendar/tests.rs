@@ -857,7 +857,7 @@ fn a_move_stays_between_the_accounts_two_way_calendars() {
         "invalid_argument"
     );
     let none = move_to(Value::Null);
-    assert_eq!(none["err"]["code"], "invalid_argument");
+    assert_eq!(none["ok"]["skipped"][0]["reason"], "invalid_argument");
     let moved = move_to(json!(work));
     assert_eq!(moved["ok"]["changed"], json!([EV]));
 
@@ -866,6 +866,59 @@ fn a_move_stays_between_the_accounts_two_way_calendars() {
     assert_eq!(event.calendar, Some(work));
     let local = local_event(&entry.doc, &entry.local, connected());
     assert!(local.wants_push("cal2"), "its new calendar's sync moves it");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
+    let accounts = "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n  - id: cal3\n    name: Holidays\n    access: reader\n";
+    let (holidays, own) = (Id::generate(), Id::generate());
+    let files = [
+        calendar_file(),
+        (
+            "Calendar/holidays.cal.yaml",
+            format!(
+                "id: {holidays}\ntitle: Holidays\nremote:\n  account: {CONNECTED}\n  remote:\n  - calendar-id: cal3\ncalendar: {{}}\n"
+            ),
+        ),
+        (
+            "Calendar/own.cal.yaml",
+            format!("id: {own}\ntitle: Own\ncalendar: {{}}\n"),
+        ),
+    ];
+    let mut h = with_google("calendar-new", accounts, &files);
+    let key = switch_on(&mut h);
+    not_due(&mut h, &key);
+    let event = json!({ "calendar": CAL, "start": "2026-10-06T08:00:00Z" });
+    let new = json!({ "roles": { "event": event }, "title": "" });
+    let id = reply(&h.call("create_entity", new))["ok"]["id"].clone();
+    h.call("set_editing", json!({ "ids": [id] }));
+    let mut edit = |change: Value| {
+        let sent = h.call("edit_entities", json!({ "ids": [id], "change": change }));
+        reply(&sent)["ok"].clone()
+    };
+    let refused = edit(json!({ "event": { "calendar": holidays } }));
+    assert_eq!(refused["skipped"][0]["reason"], "move_refused");
+    for to in [json!(own), Value::Null, json!(CAL)] {
+        let moved = edit(json!({ "event": { "calendar": to } }));
+        assert_eq!(moved["changed"], json!([id]), "{to}");
+    }
+    h.call("set_title", json!({ "id": id, "title": "Dentist" }));
+    let next = &h.app.calendar.auto.next;
+    assert!(next.contains_key(&key), "not due while its card is open");
+    assert!(planned(&h, true).0.calendars[0].events.is_empty());
+
+    // Another list in flight keeps its run from going out in this test.
+    h.app.calendar.auto.listing = Some(key.clone());
+    h.call("set_editing", json!({ "ids": [] }));
+    let next = &h.app.calendar.auto.next;
+    assert!(!next.contains_key(&key), "due: its card was left");
+    let (job, _) = planned(&h, true);
+    let [event] = &job.calendars[0].events[..] else {
+        panic!("the new event");
+    };
+    assert!(event.wants_push("cal1"));
+    assert!(event.path.to_string_lossy().contains(".dentist."));
 }
 
 // ------------------------------------------------------------------------

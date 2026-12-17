@@ -251,7 +251,8 @@ fn syncs(change: &Change) -> bool {
 /// Whether the event `id` may move to the calendar `to` (`move_refused`):
 /// into a two-way calendar (`Access::TwoWay`), from none or from another
 /// two-way one of the same account; Google moves an event within one
-/// account only, and a plain one only (no `event-type`).
+/// account only, and a plain one only (no `event-type`). One that was never
+/// synced may go to any calendar it could be made in.
 pub fn move_refused(app: &App, id: &Id, to: &Id) -> bool {
     let entry = |id: &Id| app.vault.index().entry(id);
     let account = |doc: &Document| match doc.source() {
@@ -261,6 +262,9 @@ pub fn move_refused(app: &App, id: &Id, to: &Id) -> bool {
     let Some(target) = entry(to) else {
         return false;
     };
+    if entry(id).is_some_and(|e| !matches!(e.doc.source(), Some(Source::Remote(_)))) {
+        return read_only(app, to);
+    }
     if access(app, &target.doc) != Some(Access::TwoWay) {
         return true;
     }

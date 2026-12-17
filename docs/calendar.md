@@ -81,9 +81,9 @@ are written to a folder named after the calendar beside it, e.g.
   event that isn't in the vault count as skipped.
 - An event moves to another calendar from its card (Move): between the
   two-way calendars of one Google account, as Google moves one only within
-  an account and a plain one only (not one Gmail made), or from no
-  calendar into a two-way one; never out of or
-  into a read-only one, nor into none. Its new calendar's sync, the first
+  an account and a plain one only (not one Gmail made); never out of or
+  into a read-only one, nor into none. An event never synced may go to any
+  calendar but a read-only one, or to none. Its new calendar's sync, the first
   one too, moves it in Google (`#design`); the move undone
   (`saving.md#undo`), its old calendar's moves it back.
 - The body is written to Google as HTML and read back as markdown. Bold,
@@ -131,7 +131,8 @@ An auto-synced calendar also syncs sooner:
   so a change made in Google never replaces text you are typing; it runs
   at the next tick after you leave edit mode. An event left in edit mode
   isn't synced until you leave it — there is no cap, and Sync now doesn't
-  wait.
+  wait. A new event isn't synced either until its card is left, nor by
+  Sync now (`saving.md#new-entries`).
 - Switching back to the app syncs the calendars that haven't asked Google
   in the last 2 minutes, the first at once and one more with each tick, so
   a change just made in Google Calendar shows soon.
