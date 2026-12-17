@@ -31,21 +31,25 @@
 
 ## Non-Goals
 
-Obsidian interop is a COULD: we stay close where it's free (frontmatter,
-`tags`) and diverge where the vault's model is better (ID-based links).
+Obsidian interop isn't a goal: the vault stays close where it's free
+(frontmatter, `tags`) and differs where its model is better (ID-based links).
 
 ## Files <a id="files"></a>
 
 Each file in the vault is either a markdown file with YAML frontmatter or a
-pure YAML file (`*.md`, `*.yaml`). The YAML frontmatter holds the file's
-metadata. The BOM, the line endings and frontmatter keys the app doesn't
-know are kept as they are (`av_utils::text::renormalize`, `Envelope.extra`).
+pure YAML file (`*.md`, `*.yaml` or `*.yml`, in upper or lower case). The YAML
+frontmatter holds the file's metadata. The BOM, the line endings and
+frontmatter keys the app doesn't know are kept as they are
+(`av_utils::text::renormalize`, `Envelope.extra`).
 The indexing reads no other file; a document can name one as its original
-(`vault.md#document`).
+(`vault.md#document`). It skips every name that starts with a dot, files
+and folders, and doesn't follow symbolic links.
 
 Read-only files can't be edited (`Entry::is_editable` / `is_writable` /
 `is_deletable`). A file whose frontmatter doesn't parse loads as a body
-with the error kept, and is never rewritten.
+with the error kept, and is never rewritten. So does a file with a value
+that doesn't fit its field, at the top level or in a role block: a
+contact's `type` other than `person` or `org`, a date that isn't one.
 
 In these documents, **entity** means any vault file, markdown or YAML.
 **Document** refers to the `document` role (`vault.md#well-known-roles`) and its
@@ -100,8 +104,8 @@ every dot-folder. Ctrl+Z after a delete (`saving.md#undo`) brings the file
 back with its original, and what the delete did elsewhere: the members of
 a deleted project join it again, a thread it dissolved is whole again.
 
-- **Workspace > Trash** (`features/workspace/trash.js`) lists what is there,
-  newest first.
+- **Workspace > Trash** (`features/workspace/trash.js`) lists what is there
+  by the entity's `date`, newest first, not by the time of the delete.
 - **Restore** moves a file back to where it was, without that prefix,
   with its original, and shows it where it lives under the page
   (`ui.md#documents`): the entity is in the vault again. It
@@ -241,7 +245,8 @@ and everything else kept verbatim.
 `tags` are the labels the user sees.
 
 `classification` says which AI models may read the entity: `open` any,
-`masked` and `local` only one on this PC, `sealed` none; a value the app
+`masked` one on this PC, one off it only as placeholders
+(`assistant.md#context`), `local` only one on this PC, `sealed` none; a value the app
 doesn't know counts as `sealed`. An entity's own wins; without one, the
 stricter of its kind's and the vault's default (`open`) applies, in the
 order open, masked, local, sealed: a bank account and its statements are
@@ -255,10 +260,9 @@ missing key means not starred.
 `archived` puts an entity away without deleting it. Like `starred`, it is
 only written as `archived: true`; a missing key means not archived.
 
-`rename` says whether the app may rename the file to its generated name
-(`vault.md#filenames`).
+`rename` is kept but ignored: the app renames no file (`#filenames`).
 
-The `date` field always carries a UTC timestamp.
+The `date` field carries a date, or a date-time in UTC.
 
 `linked-to` links the entity to one other entity it belongs with: a task
 to the letter it originates from, an event to its booking confirmation, a
@@ -870,7 +874,8 @@ it is first pushed to Google, its `by` staying.
 
 Block: `file: {}`
 
-The entity arrived as a file in the Inbox.
+The entity was added from a local file. The app reads the block but writes
+none itself.
 
 ### Remote <a id="remote"></a>
 
@@ -963,8 +968,10 @@ always exactly five dot-separated segments: `prefix.slug.id4.type-id.ext`.
   (all-day events, most letters) use `T0000`. No seconds — the prefix is
   to-the-minute only; exact chronological order within a minute comes from
   sorting on the `id` (UUIDv7), not the filename.
-- **slug** — from `title`: lowercased, ASCII-folded
-  (`Meißen` → `meissen`), spaces and dots → `-`, truncated to ~20 chars.
+- **slug** — from `title`: lowercased, ASCII-folded by a table of
+  letters (`Meißen` → `meissen`), every run of other characters (spaces,
+  dots, punctuation, letters the table lacks) → one `-`, cut to 20
+  characters, no `-` at either end; `untitled` if nothing is left.
   Deterministic: the same title always yields the same slug.
 - **`id4`** — last 4 hex of the `id`. Mandatory. Guarantees filename
   uniqueness so no `foo 2.md` collision counters: two documents with the
@@ -1093,10 +1100,10 @@ has every type.
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| A1 | Startup | page load → `rpcCall('ready')` (`app.js`) | the page comes with its preferences (`ui.md#preferences`); `api::ready`: if `config.vault` is set, `open_vault`: its accounts (`accounts`), its watches (`watches`), its settings (`vault_settings`), then the indexing: `vault` (indexing), the indexing's `job`, per file an `entity` and a `job` update, `vault_error` per unreadable file, `vault` (open), the `job` ended (with a summary if files failed); answered `{google}` once the indexing has started | sidebar, lens and counts fill while indexing; the Vault page lists unreadable files |
+| A1 | Startup | page load → `rpcCall('ready')` (`app.js`) | the page comes with its preferences (`ui.md#preferences`); `api::ready`: if `config.vault` is set, `open_vault`: its accounts (`accounts`), its watches (`watches`), its settings (`vault_settings`), then the indexing: `vault` (indexing), the indexing's `job`, per file an `entity` and a `job` update, `vault_error` per unreadable file, `vault` (open), the `job` ended (with a summary if files failed); answered once the indexing has started (`api.md`, `ready`) | sidebar, lens and counts fill while indexing; the Vault page lists unreadable files |
 | A2 | Switch vault | vault menu → "Switch vault…", or the Vault page → `switchVault`: `sendEdits` (every editor leaves edit mode, `leaveEditModes`; `save_doc_content` per unsaved edit), then `switch_vault` (no path) | modal folder picker (cancel: `path: null`, nothing else happens); the old vault's jobs and the assistant's replies stopped, the new vault opened once they have ended (`architecture.md#jobs`); `config.vault` saved; new indexing as A1 | `vault` (indexing) → `forgetVault`: the page forgets the old vault, the indexing fills it with the new one; the next start opens the new vault |
 | A3 | Show in folder | vault menu or Vault page → `reveal_vault` | `sys::open_path` on the vault folder after the handler (`on_ui`); `invalid_path` if none is open, shown in the status bar | Explorer (on Linux the file manager) shows the vault |
-| A4 | Vault page | Workspace → Vault (op `vault`) → `renderVault` (`features/workspace/vault.js`) | — | name, path, file count ("Indexing" until `vault` says `open`), Show in folder, Rebuild index, Switch vault, the unreadable files |
+| A4 | Vault page | Workspace → Vault (op `vault`) → `renderVault` (`features/workspace/vault.js`) | — | name, path, file count ("Indexing" until `vault` says `open`), Show in folder, Rebuild index, Switch vault, the classification of entities without one (`set_vault_settings`, `#vault-config`), the unreadable files |
 | A5 | Rebuild index | Vault page → `rebuildIndex`: `sendEdits` as A2, then `rebuild_index` | the vault's jobs stopped as for a switch, then the vault opened again with its catalog emptied (`vault.md#catalog`); nothing remembered; new indexing as A1, every file read; `not_initialized` if none is open, shown in the status bar | `vault` (indexing) → `forgetVault`: the page starts over as on a switch, the selection gone; the log says 0 files came from the catalog |
 | E6 | Restore | Workspace > Trash, Restore → `restore_entity` | `Index::restore` moves the file back → `entity` | the restored entity shown where it lives, under the page; a thread the delete dissolved stays dissolved |
 
@@ -1107,7 +1114,7 @@ sequenceDiagram
     participant P as page
     participant S as App (UI thread)
     participant C as catalog thread
-    participant W as worker (av-indexing)
+    participant W as worker (avelor-worker)
     P->>S: ready
     S->>S: accounts::open (.avelor/accounts/)
     S-->>P: accounts
@@ -1251,8 +1258,10 @@ A search reads an entity's words: its title, its labels and its text
 (`search::words_of`). The text is the body as plain text, a line per
 block, list item, table row and code line (`markdown::plain_text`), then
 the envelope's texts: the names, places, items, categories and messages
-its roles hold, and every string a record keeps (`Envelope::text`); no ids, dates,
-states or sources. The catalog keeps every file's words
+its roles hold, and every string under a top-level key the app doesn't
+know, of any entity, dates too (`Envelope::text`); of the fields it knows,
+no ids, dates, states or sources, and nothing under a key it doesn't know
+inside a role block. The catalog keeps every file's words
 (`vault.md#catalog`). The command `search` finds the entities holding
 every word of a text (`search.rs`), for the vault panel's words box
 (`ui.md#words`):
