@@ -196,22 +196,15 @@
   cursor: grab;
 }
 
-/* a draft card's title, typed in where a card's stands; its foot,
-   Create and Discard (features/panel/draft.js) */
-.draft__title {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
+/* an empty title says so, and what it is for while it is typed
+   (features/panel/panel.js) */
+.doc-title[data-empty]:empty::before {
+  content: attr(data-empty);
+  color: var(--c-ink-mute);
 }
 
-.draft__foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.doc-title[data-hint][contenteditable]:empty::before {
+  content: attr(data-hint);
 }
 
 /* the open thread's head, over its messages */

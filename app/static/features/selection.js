@@ -33,25 +33,28 @@ export function selectFilter(patch) {
 // open task its due day, and anything else is shown in the Documents lens.
 export function selectDocument(doc_id, thread_id = null) {
   const selection = selectionOf(doc_id, thread_id);
-  if (store.getState().selected_lens === 'calendar' && !dayShows(doc_id)) {
+  const { selected_lens, selected_new } = store.getState();
+  if (selected_lens === 'calendar' && selected_new !== doc_id && !dayShows(doc_id)) {
     const day = calendarDayOf(entities.get(doc_id));
     if (day) return selectDay(day, doc_id);
     selection.selected_lens = 'documents';
   }
   openPanel();
-  store.setState({ ...selection, selected_draft: null });
+  store.setState(selection);
 }
 
 // The selection of the entity `selected_entity`, see `selectDocument`; a
 // transaction selected before isn't any more. The leg shown stays if the
-// entity is one of its parts, unless it is asked for in a thread.
+// entity is one of its parts, unless it is asked for in a thread. A new
+// entity's card (`selected_new`) is left for any other.
 function selectionOf(selected_entity, thread_id = null) {
-  const { selected_thread: shown, selected_leg: leg } = store.getState();
+  const { selected_thread: shown, selected_leg: leg, selected_new: made } = store.getState();
   const current = thread_id ?? shown;
   const threadsOfDoc = entities.get(selected_entity)?.threads ?? [];
   const selected_thread = threadsOfDoc.includes(current) ? current : (threadOf(selected_entity) ?? null);
   const selected_leg = !thread_id && leg?.includes(selected_entity) ? leg : null;
-  return { selected_entity, selected_thread, selected_transaction: null, selected_leg, selected_draft: null };
+  const selected_new = made === selected_entity ? made : null;
+  return { selected_entity, selected_thread, selected_transaction: null, selected_leg, selected_new };
 }
 
 // Selects the transaction `transaction` of the statement `statement`: the panel
@@ -59,7 +62,7 @@ function selectionOf(selected_entity, thread_id = null) {
 // statement's file, not an entity (vault.md#statement).
 export function selectTransaction(statement, transaction) {
   openPanel();
-  store.setState({ selected_entity: statement, selected_thread: null, selected_transaction: transaction, selected_draft: null });
+  store.setState({ selected_entity: statement, selected_thread: null, selected_transaction: transaction, selected_new: null });
 }
 
 // Selects a trip's leg, the events `ids` that are its parts
@@ -77,7 +80,7 @@ export function selectLeg(ids) {
 // scrolls to it, features/lenses/calendar.js).
 export function selectDay(selected_day, doc_id = null) {
   openPanel();
-  store.setState({ selected_day, selected_draft: null, ...(doc_id && selectionOf(doc_id)) });
+  store.setState({ selected_day, selected_new: null, ...(doc_id && selectionOf(doc_id)) });
 }
 
 // Mark what shows the selected entity in `containerEl` -- its elements
@@ -144,7 +147,7 @@ export function selectById(id) {
     selectDocument(id);
   } else if (threads.has(id)) {
     openPanel();
-    store.setState({ ...documentsIfCalendar(), selected_entity: null, selected_thread: id, selected_transaction: null, selected_draft: null });
+    store.setState({ ...documentsIfCalendar(), selected_entity: null, selected_thread: id, selected_transaction: null, selected_new: null });
   } else if (projects.has(id)) {
     selectFilter({ selected_project: id });
   } else {
@@ -198,9 +201,9 @@ export function expandPanel() {
 
 // ----------------------------------------------------------------------------
 // Which panel shows what, from the store alone: panel.md#panel-state.
-export function panelMode({ selected_draft, selected_lens, selected_entity, selected_thread, selected_transaction, selected_leg }) {
-  if (selected_draft) {
-    return 'draft';
+export function panelMode({ selected_new, selected_lens, selected_entity, selected_thread, selected_transaction, selected_leg }) {
+  if (selected_new && entities.has(selected_new)) {
+    return 'new';
   }
   if (selected_lens === 'calendar') {
     return 'day';
@@ -221,11 +224,13 @@ export function panelMode({ selected_draft, selected_lens, selected_entity, sele
   return 'none';
 }
 
-// The mode of what a draft covers: the draft card hides the selection
-// without replacing it, so the context column and the assistant stay
-// about it, the entry Discard goes back to.
+// The mode of what is selected: a new entity's card made beside an entry
+// covers it without replacing it, so the context column and the assistant
+// stay about it.
 export function coveredMode(state) {
-  return panelMode({ ...state, selected_draft: null });
+  const { selected_new, selected_entity } = state;
+  if (selected_new && selected_new === selected_entity) return entities.has(selected_new) ? 'document' : 'none';
+  return panelMode({ ...state, selected_new: null });
 }
 
 // ----------------------------------------------------------------------------

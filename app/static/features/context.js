@@ -38,7 +38,8 @@ export function registerContextTab(tab) {
 
 // What the Tasks and Linked tabs are about: the selected card (a thread's,
 // a leg's or a day's focused one, the document shown), else the thread
-// shown, a draft's covered one too (`coveredMode`); '' for nothing.
+// shown, also while a new entity's card covers it (`coveredMode`); '' for
+// nothing.
 export function contextTarget(state) {
   const mode = coveredMode(state);
   if (mode === 'day') return dayShows(state.selected_entity) ? state.selected_entity : '';

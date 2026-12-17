@@ -111,8 +111,10 @@ export function threadMatchesFilter(thread_id, state = store.getState()) {
 // even when neither selection changed (e.g. a member was added), and the
 // table shows the threads as they are now (app.js).
 function commitThreadChange({ selected_entity, selected_thread }) {
-  const { threads_rev } = store.getState();
-  store.setState({ selected_entity, selected_thread, threads_rev: threads_rev + 1 });
+  const state = store.getState();
+  // a thread shown now, in place of a new entity's card
+  const opened = selected_thread && selected_thread !== state.selected_thread;
+  store.setState({ selected_entity, selected_thread, threads_rev: state.threads_rev + 1, ...(opened && { selected_new: null }) });
 }
 
 // ----------------------------------------------------------------------------

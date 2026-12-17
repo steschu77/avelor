@@ -182,7 +182,7 @@ function meRow() {
 }
 
 
-// The calendar a new event starts with (`openDraft`, model/drafts.js).
+// The calendar a new event starts with (`newEntryArgs`, model/new-entry.js).
 function calendarRow() {
   const name = t('settings.calendar');
   const id = newEventCalendar();

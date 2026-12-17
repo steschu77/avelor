@@ -201,7 +201,7 @@ function zoneMenu(anchor, current, onPick) {
 // The vault's calendars at `anchor`, to pick one of (`onPick(id)`) or none
 // (null), `current` ticked; `writable`, for new events, those Google keeps
 // as they are left out (`access`, api.md#events). A trip's calendar fact's
-// (features/facts.js), a draft event's (features/panel/details.js), When's
+// (features/facts.js), a new event's (features/panel/details.js), When's
 // (features/when.js) and new events' (features/workspace/settings.js).
 export function calendarMenu(anchor, current, onPick, head = t('props.calendar'), { writable = false } = {}) {
   const shown = doc => doc.kind === 'calendar' && !(writable && doc.access === 'read-only');

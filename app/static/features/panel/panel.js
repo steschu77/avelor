@@ -8,7 +8,7 @@
 // features/header.js leaves edit mode; autosave lives in
 // model/documents.js and covers every editor in edit mode.
 
-import { runAction } from '../../core/actions.js';
+import { registerAction, runAction } from '../../core/actions.js';
 import { newGroup } from '../../core/rpc.js';
 import { $, accEl, oncePerFrame } from '../../core/dom.js';
 import { placeChildren } from '../../core/dom.js';
@@ -29,6 +29,7 @@ import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js'
 import { bindDocContent } from '../../model/documents.js';
 import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/documents.js';
 import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
+import { titleHint } from '../../model/new-entry.js';
 import { structureCall } from '../../model/structure.js';
 import {
   joinProjectLocal, leaveProjectLocal, setLinkLocal, setLabelsLocal,
@@ -62,6 +63,7 @@ let renderedDay = null; // the day shown in the day view, or null
 let renderedDayIds = []; // the entities it lists (cards and rows), in order
 const dayRows = new Map(); // doc_id -> the row of a task it lists, not opened
 let renderedLeg = []; // the parts of the leg shown, in their order on the route
+let renderedNew = null; // the new entity whose card covers the rest, or null
 let renderedRev = -1; // the `threads_rev` the current cards were built for
 let focusedDocId = null; // the card currently marked aria-selected
 
@@ -78,6 +80,7 @@ $('day-new-event').addEventListener('click', () => runAction('new.event', render
 const dayTitleEl = $('day-title');
 const dayCardsEl = $('day-cards');
 const panelDocViewEl = $('panel-doc-view');
+const panelNewViewEl = $('panel-new-view');
 const panelDayViewEl = $('panel-day-view');
 const panelThreadViewEl = $('panel-thread-view');
 const panelTransactionViewEl = $('panel-transaction-view');
@@ -118,7 +121,7 @@ export function renameSelected() {
   const state = store.getState();
   if (state.panel_size === 'closed') return false;
   const focused = [...msgControllers.values()].find(c => c.card.contains(document.activeElement));
-  const controller = focused ?? msgControllers.get(state.selected_entity);
+  const controller = focused ?? msgControllers.get(state.selected_new ?? state.selected_entity);
   if (controller && !controller.renameBtn.hidden) {
     renameEntity(controller.doc_id, controller.titleEl);
     return true;
@@ -147,35 +150,34 @@ function deleteEntityLocal(doc_id, thread_id) {
 }
 
 // ----------------------------------------------------------------------------
-// A card's projects and labels on one line, as `projectChips` and
-// `labelChips`, then the "+" that adds either (`addChip`); no row for an
-// entity in no project and without labels that can't get any.
-function renderCardChips(doc_id, msg) {
-  const projectIds = msg.projects ?? [];
-  const labels = msg.labels ?? [];
-  const leave = msg.writable ? project_id => leaveProjectLocal(doc_id, project_id) : null;
+// Fill `row` with the projects and labels of the card `doc_id`, as
+// `projectChips` and `labelChips`, then the "+" that adds either
+// (`addChip`); hidden for an entity in no project and without labels that
+// can't get any. While one of them is pressed, that waits
+// (`heldWhileTyping`).
+function renderCardChips(doc_id, row) {
+  const doc = entities.get(doc_id);
+  if (!doc || heldWhileTyping(row, () => renderCardChips(doc_id, row))) return;
+  const { projects: projectIds = [], labels = [], writable } = doc;
   const chips = [
-    ...projectChips(projectIds, leave),
-    ...labelChips(labels, msg.writable ? next => setLabelsLocal(doc_id, next) : null),
+    ...projectChips(projectIds, writable ? project_id => leaveProjectLocal(doc_id, project_id) : null),
+    ...labelChips(labels, writable ? next => setLabelsLocal(doc_id, next) : null),
   ];
-  if (msg.writable) {
+  if (writable) {
     chips.push(addChip({ projects: projectIds, labels }, {
       onJoin: project_id => joinProjectLocal(doc_id, project_id),
       onAddLabel: label => setLabelsLocal(doc_id, [...labels, label]),
     }));
   }
-  if (!chips.length) return null;
-  const row = accEl('div', 'pane-section msg__chips');
-  row.append(...chips);
-  return row;
+  row.replaceChildren(...chips);
+  row.hidden = !chips.length;
 }
 
 // The projects `project_ids` as chips, each with an x that calls
 // `onRemove(project_id)` -- no x without it (an entity the host can't
 // write). Projects not in the vault are left out. `renameProjectChips`
-// keeps the names in the panel current. The card's, the thread's, the
-// draft card's (features/panel/draft.js) and New recurring payment's
-// (features/recurring-payment-new.js).
+// keeps the names in the panel current. The card's, the thread's and New
+// recurring payment's (features/recurring-payment-new.js).
 export function projectChips(project_ids, onRemove) {
   return project_ids.filter(project_id => projects.has(project_id)).map(project_id => {
     const chip = accEl('span', 'chip');
@@ -205,8 +207,8 @@ function renameProjectChips() {
 // ----------------------------------------------------------------------------
 // Labels as chips, each with an x that calls `onChange(labels)` with
 // the label removed -- no x without it; `removeTitle(label)` titles the x.
-// The card's, the draft card's and the lens header's (the active label
-// filter, features/header.js).
+// The card's and the lens header's (the active label filter,
+// features/header.js).
 export function labelChips(labels, onChange, removeTitle = label => t('panel.remove_label', { label })) {
   return labels.map(label => {
     const chip = accEl('span', 'chip chip--label', label);
@@ -227,8 +229,8 @@ const STAR_ICON = '#i-star-filled';
 // a filter: the active projects, starred first (none without `onJoin`), and
 // the labels in use -- but those in `has` ({ projects, labels }) -- and "New
 // label" for a text that names none. A pick calls `onJoin(project_id)` or
-// `onAddLabel(label)`. The card's, the draft card's, New recurring
-// payment's and a project's own labels' (features/header.js).
+// `onAddLabel(label)`. The card's, New recurring payment's and a project's
+// own labels' (features/header.js).
 export function addChip(has, { onJoin = null, onAddLabel }) {
   const add = accEl('button', 'chip chip--action', '+');
   add.type = 'button';
@@ -294,8 +296,8 @@ export function linksOf(id) {
 // links here; `pair`: a transfer's other half, `id` its account), its icon
 // and title -- `label` instead of the title, for a transaction -- which select
 // it (`onSelect` instead, a transaction's), and an x that calls `onRemove` (none
-// without it). The card's, the draft card's, a transaction's, the Bank
-// lens's and New recurring payment's (features/recurring-payment-new.js).
+// without it). The card's, a transaction's, the Bank lens's and New
+// recurring payment's (features/recurring-payment-new.js).
 export function linkChip(id, { incoming = false, pair = false, label = null, onSelect = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const title = label ?? (target?.title || t('untitled'));
@@ -426,8 +428,8 @@ function cardBlocksAt(place, doc) {
   });
 }
 
-// The cards' heads, event details, links, attachments and threads lines
-// follow every entity change -- a task made for the card, a title changed,
+// The cards' heads, event details, chips, links, attachments and threads
+// lines follow every entity change -- a task made for the card, a title changed,
 // an event synced, a thread restored, an attachment saved -- without
 // rebuilding the cards (and their editors); subscribed below.
 const refreshCardChips = oncePerFrame(() => {
@@ -436,6 +438,7 @@ const refreshCardChips = oncePerFrame(() => {
     renderCardHead(controller);
     for (const { el, render } of controller.blocks) fillCardBlock(el, render, entities.get(controller.doc_id));
     renderCardDetails(controller.detailsEl, entities.get(controller.doc_id), controller.occurrence);
+    renderCardChips(controller.doc_id, controller.chipsEl);
     renderCardLinks(controller.doc_id, controller.linksEl);
     renderCardAttachments(controller.doc_id, controller.attachmentsEl);
     renderCardThreads(controller.doc_id, controller.threadsEl);
@@ -455,9 +458,10 @@ function renderCardChat(controller) {
 
 // A card's icon and title as its entity has them now (a document's icon
 // is its type's); a day card's title is its occurrence's if Google gave it
-// another. A title being renamed keeps what is typed. The pen is hidden
-// for an entity the host can't write, and for an occurrence's own title,
-// which isn't the recurring event's to rename.
+// another. A title being renamed keeps what is typed; an empty one says
+// "Untitled", and what it is for while it is typed (css/areas/panel.css).
+// The pen is hidden for an entity the host can't write, and for an
+// occurrence's own title, which isn't the recurring event's to rename.
 function renderCardHead(controller) {
   const doc = entities.get(controller.doc_id);
   if (!doc) return;
@@ -465,6 +469,8 @@ function renderCardHead(controller) {
   if (!controller.titleEl.hasAttribute('contenteditable')) {
     controller.titleEl.textContent = ownTitle ?? doc.title ?? '';
   }
+  controller.titleEl.dataset.empty = t('untitled');
+  controller.titleEl.dataset.hint = titleHint(doc.kind);
   controller.iconEl.firstChild.setAttribute('href', docIcon(doc));
   renderCardActions(controller, doc, ownTitle ?? doc.title);
   controller.renameBtn.hidden = !doc.writable || ownTitle !== undefined || googleLocked(doc);
@@ -472,10 +478,11 @@ function renderCardHead(controller) {
 
 // Rename `id` -- a card's entity, or the thread shown -- in place in
 // `titleEl` (`editTextInPlace`); the host writes the title (an empty one
-// removes it) and pushes the entity back. The selection stays.
-function renameEntity(id, titleEl) {
+// removes it) and pushes the entity back. The selection stays. `focus`: the
+// options the title is focused with.
+function renameEntity(id, titleEl, focus) {
   const current = () => (entities.get(id) ?? threads.get(id))?.title ?? '';
-  editTextInPlace(titleEl, current, title => setTitleLocal(id, title));
+  editTextInPlace(titleEl, current, title => setTitleLocal(id, title), focus);
 }
 
 // ----------------------------------------------------------------------------
@@ -543,15 +550,19 @@ function aboutConversation(state) {
 function renderPanel(selected) {
   const state = aboutConversation(selected);
   const mode = panelMode(state);
+  if (renderedNew && (mode !== 'new' || renderedNew !== state.selected_new)) dropNewCard();
+  panelNewViewEl.hidden = mode !== 'new';
   panelDayViewEl.hidden = mode !== 'day';
   panelThreadViewEl.hidden = mode !== 'thread';
   panelTransactionViewEl.hidden = mode !== 'transaction';
   panelLegViewEl.hidden = mode !== 'leg';
-  panelDocViewEl.hidden = mode === 'day' || mode === 'thread' || mode === 'transaction' || mode === 'leg' || mode === 'draft';
+  panelDocViewEl.hidden = mode === 'day' || mode === 'thread' || mode === 'transaction' || mode === 'leg' || mode === 'new';
 
   const stale = state.threads_rev !== renderedRev;
 
-  if (mode === 'day') {
+  if (mode === 'new') {
+    if (!renderedNew) renderNewCard(entities.get(state.selected_new));
+  } else if (mode === 'day') {
     const day = state.selected_day ?? dayStart(new Date());
     if (renderedDay?.getTime() !== day.getTime()) {
       renderedRev = state.threads_rev;
@@ -589,6 +600,64 @@ function renderPanel(selected) {
       renderEmpty();
     }
   }
+}
+
+// ----------------------------------------------------------------------------
+// The card of the new entity `doc` (panel.md#new-entries), over the view it
+// covers, whose cards stay as they are: an ordinary one, its title being
+// typed -- Enter goes on to the text -- and its text in edit mode. It isn't
+// built again until it is left, whatever else changes.
+function renderNewCard(doc) {
+  const { doc_id } = doc;
+  destroyMessageController(doc_id); // the day may list it already
+  renderedNew = doc_id;
+  let shown = false;
+  let begun = false;
+  const edit = () => {
+    shown = true;
+    if (begun || !msgControllers.has(doc_id)) return;
+    begun = true;
+    if (getMeta(doc_id)?.editable) setMessageEditMode(doc_id, true, false);
+  };
+  const controller = createMessageController(doc, { onShown: edit });
+  if (shown) edit();
+  panelNewViewEl.append(controller.card);
+  controller.titleEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && controller.editor.isEditable()) setTimeout(() => controller.editor.focus({ preventScroll: true }));
+  });
+  reportEditing();
+  // the panel may still be opening, and a plain focus would scroll to it
+  renameEntity(doc_id, controller.titleEl, { preventScroll: true });
+}
+
+// The new entity's card goes: what is typed in it is saved first, and then
+// the host hears that it was left.
+function dropNewCard() {
+  const doc_id = renderedNew;
+  endTyping(doc_id);
+  renderedNew = null;
+  destroyMessageController(doc_id);
+  reportEditing();
+  if (renderedDay) renderedRev = -1; // it may list others now (`refreshDay`)
+}
+
+// A title or a field being typed in the card `doc_id` is written.
+function endTyping(doc_id) {
+  const el = document.activeElement;
+  if (msgControllers.get(doc_id)?.card.contains(el)) el.blur();
+}
+
+// Leave the new entity's card where it shows (Esc, closing the panel or the
+// app): untouched, the host takes the entity back and the panel shows what
+// it showed before (`forgetNew`, model/new-entry.js); else it stays, its
+// card like any other's.
+export async function leaveNewCard() {
+  const { selected_new } = store.getState();
+  if (!selected_new) return;
+  endTyping(selected_new);
+  setMessageEditMode(selected_new, false);
+  await reportEditing(selected_new);
+  if (store.getState().selected_new === selected_new) store.setState({ selected_new: null });
 }
 
 // ----------------------------------------------------------------------------
@@ -698,7 +767,7 @@ function renderDay(day) {
 // The day view re-keyed: panel.md#the-day-view. Also called once per frame
 // while the calendar lens shows (`renderCalendarLens`).
 export function refreshDay() {
-  if (!renderedDay) return;
+  if (!renderedDay || renderedNew) return; // covered, it is drawn again after
   const occurrences = dayOccurrences(renderedDay);
   const { due, overdue } = dayTasks(renderedDay);
   const ids = [...occurrences, ...due, ...overdue].map(entry => entry.doc_id);
@@ -834,8 +903,9 @@ function renderDocument(doc) {
 // `thread`: a member of the thread shown -- its head drags it out of the
 // thread, and its menu takes it out; `selectable`: a click selects its
 // entity, which only makes sense with other cards on screen (a thread, a
-// day); `occurrence`: a day card's occurrence of its event (`date`, `end`).
-function createMessageController(msg, { selectable = false, thread = false, occurrence = null } = {}) {
+// day); `occurrence`: a day card's occurrence of its event (`date`, `end`);
+// `onShown`: runs once its content shows (`bindDocContent`).
+function createMessageController(msg, { selectable = false, thread = false, occurrence = null, onShown = null } = {}) {
   const doc_id = msg.doc_id;
 
   const card = accEl('div', 'msg');
@@ -890,8 +960,9 @@ function createMessageController(msg, { selectable = false, thread = false, occu
     head.addEventListener('dragend', endDragPreview);
   }
 
-  const chipsEl = renderCardChips(doc_id, msg);
-  if (chipsEl) card.appendChild(chipsEl);
+  const chipsEl = accEl('div', 'pane-section msg__chips');
+  renderCardChips(doc_id, chipsEl);
+  card.appendChild(chipsEl);
 
   const linksEl = accEl('div', 'pane-section msg__chips');
   renderCardLinks(doc_id, linksEl);
@@ -933,11 +1004,11 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   contentPen.hidden = !getMeta(doc_id)?.editable || googleLocked(getMeta(doc_id));
   editor.setTickable(!contentPen.hidden);
 
-  const unsubscribeContent = bindDocContent(doc_id, editor, editorRoot);
+  const unsubscribeContent = bindDocContent(doc_id, editor, editorRoot, onShown);
 
   const controller = {
     doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, titleEl,
-    detailsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
+    detailsEl, chipsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
     blocks: [...headBlocks, ...detailBlocks, ...partBlocks],
   };
   msgControllers.set(doc_id, controller);
@@ -961,7 +1032,9 @@ function createMessageController(msg, { selectable = false, thread = false, occu
 }
 
 // ----------------------------------------------------------------------------
-function setMessageEditMode(doc_id, on) {
+// The card `doc_id` in edit mode, or out of it, saving as it leaves; `focus`:
+// its text takes the focus.
+function setMessageEditMode(doc_id, on, focus = true) {
   if (on && activeEditId && activeEditId !== doc_id) {
     setMessageEditMode(activeEditId, false);
   }
@@ -974,7 +1047,7 @@ function setMessageEditMode(doc_id, on) {
     endEditSession(doc_id);
   }
   if (on && !controller.editor.isEditable()) beginEditSession(doc_id);
-  controller.editor.setEditable(on);
+  controller.editor.setEditable(on, focus);
   controller.contentPen.setAttribute('aria-pressed', String(on));
 
   if (on) activeEditId = doc_id;
@@ -1010,19 +1083,33 @@ export function leaveCardEditMode() {
 
 // ----------------------------------------------------------------------------
 // What the side panel shows is decided in exactly one place, `renderPanel`
-// (above), from a single subscription over everything it depends on; the
-// draft card and a transaction's card draw themselves in the views it
-// leaves them (features/panel/draft.js, features/panel/transaction.js).
+// (above), from a single subscription over everything it depends on; a
+// transaction's card draws itself in the view it leaves it
+// (features/panel/transaction.js).
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
   state => state.selected_thread, state => state.selected_transaction, state => state.selected_leg,
-  state => state.selected_draft, state => state.threads_rev,
+  state => state.selected_new, state => state.threads_rev,
 ], (_values, state) => renderPanel(state));
 
-// The cards' heads, event details, links, attachments and threads lines
-// show the entities and threads as they are now.
+// The cards' heads, event details, chips, links, attachments and threads
+// lines show the entities and threads as they are now.
 store.subscribe(state => state.entities_rev, refreshCardChips);
 
 // A project was added or renamed: only its chips show its name, so they
 // alone are refreshed rather than rebuilding the panel (and its editors).
 store.subscribe(state => state.projects_rev, renameProjectChips);
+
+// Esc outside a field or the editor, and closing the panel, leave a new
+// entity's card.
+registerAction({
+  id: 'new.leave', shortcut: 'Escape', outsideFields: true,
+  when: () => {
+    const { selected_new, panel_size, vault_expanded } = store.getState();
+    return Boolean(selected_new) && panel_size !== 'closed' && !vault_expanded;
+  },
+  run: leaveNewCard,
+});
+store.subscribe(state => state.panel_size, panel_size => {
+  if (panel_size === 'closed') leaveNewCard();
+});

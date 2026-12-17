@@ -31,7 +31,6 @@ import { openOriginal, selectById } from '../selection.js';
 import { classificationOf } from './classification.js';
 import { contactFields } from './contact-fields.js';
 import { calendarMenu, plainEventFields, statusField } from './event-fields.js';
-import { draftDoc, isDraft } from '../../model/drafts.js';
 import { store } from '../../model/state.js';
 import { eventScheduleField, scheduleField, scheduleText } from './schedule-field.js';
 import { eventTypeField, meetsField, tripFields } from './trip-fields.js';
@@ -78,7 +77,7 @@ export function dueTag(text) {
 // being renamed, `heldWhileTyping`, ui/field.js); a field or button that
 // had the focus gets it back (`keepingFocus`).
 export function renderCardDetails(row, doc, occurrence = null) {
-    const latest = () => entities.get(doc?.doc_id) ?? draftDoc(doc?.doc_id) ?? doc;
+    const latest = () => entities.get(doc?.doc_id) ?? doc;
     if (heldWhileTyping(row, () => renderCardDetails(row, latest(), occurrence))) return;
     const parts = [];
     const add = (label, ...content) => {
@@ -176,7 +175,7 @@ function addFieldButton(row, doc, keys, occurrence) {
             run: () => {
                 if (!picked.has(doc.doc_id)) picked.set(doc.doc_id, new Set());
                 picked.get(doc.doc_id).add(key);
-                renderCardDetails(row, entities.get(doc.doc_id) ?? draftDoc(doc.doc_id) ?? doc, occurrence);
+                renderCardDetails(row, entities.get(doc.doc_id) ?? doc, occurrence);
                 row.querySelector(`[data-focus-key="${key}"]`)?.focus();
             },
         })));
@@ -214,8 +213,9 @@ function eventFields(doc, add, occurrence) {
     }
     if (event.guests?.length) add(t('props.guests'), ...event.guests.map(contactChip));
     const calendar = entities.get(event.calendar);
-    const move = doc.writable && !googleLocked(doc) && !isDraft(doc.doc_id) ? moveButton(doc, edit) : null;
-    if (isDraft(doc.doc_id)) add(t('props.calendar'), draftCalendarButton(doc, edit));
+    const isNew = store.getState().selected_new === doc.doc_id;
+    const move = doc.writable && !googleLocked(doc) && !isNew ? moveButton(doc, edit) : null;
+    if (isNew) add(t('props.calendar'), calendarButton(doc, edit));
     else if (calendar) add(t('props.calendar'), entityChip(event.calendar, calendar.title || t('untitled')), ...accessText(doc, calendar), ...(move ? [move] : []));
     else if (move) add(t('props.calendar'), move);
     const work = calendar?.calendar?.['work-of'] || event.work ? workField(doc) : null;
@@ -234,9 +234,10 @@ function known(ref) {
 }
 
 // ----------------------------------------------------------------------------
-// A draft event's calendar (model/drafts.js): a button naming it, or none,
-// which opens the vault's calendars but those read-only in Google.
-function draftCalendarButton(doc, edit) {
+// A new event's calendar, while its card isn't left yet (`selected_new`): a
+// button naming it, or none, which opens the vault's calendars but those
+// read-only in Google.
+function calendarButton(doc, edit) {
     const btn = accEl('button', 'tool label', entities.get(doc.event.calendar)?.title || t('watch.none'));
     btn.type = 'button';
     btn.dataset.focusKey = 'calendar:pick';

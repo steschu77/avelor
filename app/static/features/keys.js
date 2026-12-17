@@ -33,8 +33,8 @@ export const KEY_GROUPS = [
   {
     head: t('keys.panel'), works: t('keys.works_in_panel'), commands: action => action.where === 'panel',
     keys: [
-      key(t('keys.create'), ['Ctrl+Enter'], '#i-checkmark'),
-      key(t('keys.discard'), ['Escape'], '#i-dismiss'),
+      key(t('keys.page_action'), ['Ctrl+Enter'], '#i-checkmark'),
+      key(t('keys.leave'), ['Escape'], '#i-dismiss'),
     ],
   },
   {

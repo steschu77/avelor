@@ -90,8 +90,8 @@ open (`vault.md#catalog`).
 ## Saving and Versioning <a id="versioning"></a>
 
 There are no drafts or temporary copies on disk: the app always saves
-edits directly to the original vault file, and an entity not made yet
-lives in the page until it is (`panel.md#draft`). As a safety net, the vault is meant to
+edits directly to the original vault file, and New makes an entity's file
+at once (`panel.md#new-entries`). As a safety net, the vault is meant to
 be versioned with git, so any earlier state of a file can be recovered.
 
 ## Trash <a id="trash"></a>
@@ -1185,8 +1185,7 @@ page's vault over (`forgetVault`, `model/events.js`). The page forgets:
   (`sendEdits`).
 - the conflicts;
 - the selection and the filter;
-- a page about the old vault: Fetch email, Import scans, and the draft
-  card's draft (`panel.md#draft`).
+- a page about the old vault: Fetch email, Import scans.
 
 The lens, the calendar's day, the panel's size and the Vault page stay.
 The accounts and folder watches arrive before the indexing as the new
