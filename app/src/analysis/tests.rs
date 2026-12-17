@@ -9,6 +9,7 @@ use super::answer::{
 };
 use super::apply::{apply_document, apply_lite, medium_messages};
 use super::context::{BODY_CHARS, Context, DocText, EmailText, context};
+use super::job::AnalysisWork;
 use super::request::{
     DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, LITE_SHAPE, LITE_TOKENS, MEDIUM_SHAPE, MEDIUM_TOKENS,
     again, document_request, request_for,
@@ -1061,7 +1062,7 @@ fn a_refused_scan_pick_is_told_in_the_watchs_words() {
         "Scan analysis \u{b7} Scanner: For the scan analysis, pick a model."
     );
     let batch = Batch::scans(WatchKind::Pdf, "Bills", documents(), Vec::new());
-    assert_eq!(batch.label.render(), "Analysing PDFs \u{b7} Bills");
+    assert_eq!(batch.label().render(), "Analysing PDFs \u{b7} Bills");
     analyse(&mut h.app, batch, &unpicked);
     let sent = parse_sent(&h.take());
     assert_eq!(
@@ -1346,6 +1347,123 @@ fn a_paused_one_can_be_stopped() {
     assert_eq!(shown(&last["summary"]), "stopped \u{b7} 2 left");
     let sent = h.call("resume_job", json!({ "id": job }));
     assert_eq!(sent[0]["err"]["code"], "not_found");
+}
+
+// ------------------------------------------------------------------------
+/// The page's close, answered: the window closes (`close.rs`).
+fn close(h: &mut Harness) {
+    crate::close::on_close(&mut h.app);
+    h.run_queue();
+    let asked = parse_sent(&h.take());
+    let id = asked[0]["data"]["id"].clone();
+    h.call("close_ready", json!({ "id": id, "ready": true }));
+    assert!(h.ui.window_closed());
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn an_analysis_left_at_a_close_goes_on_when_its_vault_opens() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
+    let mut h = with_emails("analysis-journal-close", &address, "");
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
+    let job = *h.app.analysis.runs.keys().next().unwrap();
+    let paused = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"paused""#));
+    h.call_until("pause_job", json!({ "id": job }), paused);
+    close(&mut h);
+
+    let journals = h.journals();
+    assert_eq!(journals.len(), 1);
+    let lines = &journals[0];
+    assert!(lines[0].starts_with(r#"{"work":{"analysis":{"batch":{"of":{"email":"#));
+    let begun_a = format!(r#"{{"begun":{{"item":"{EMAIL_ID}"}}}}"#);
+    let done_a = format!(r#"{{"done":{{"item":"{EMAIL_ID}"}}}}"#);
+    for line in [&begun_a, &done_a, r#""paused""#] {
+        assert!(lines.iter().any(|l| l == line), "{line} in {lines:?}");
+    }
+    assert!(!lines[1..].iter().any(|l| l.contains(EMAIL_2)), "{lines:?}");
+    assert_eq!(lines.last().unwrap(), r#""closed""#);
+
+    let sent = parse_sent(&h.reopen());
+    let going_on = *of(&sent, "job").last().unwrap();
+    assert_eq!(going_on["state"], "paused", "as the user left it");
+    assert_eq!(
+        (&going_on["done"], &going_on["total"]),
+        (&json!(0), &json!(1))
+    );
+    let job: Id = serde_json::from_value(going_on["id"].clone()).unwrap();
+    assert_eq!(resumed(&mut h, job), "1 analysed");
+    let text = fs::read_to_string(h.vault().join("Email/b.md")).unwrap();
+    assert!(text.contains("title: Abschlag Oktober"), "{text}");
+    assert!(h.journals().is_empty(), "its work is done");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
+    const EMAIL_3: &str = "01a0e1cc-a24c-7490-82fe-e75669985b65";
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m"])
+        .replying(&[answer])
+        .recording(&requests)
+        .start();
+    let mut h = with_emails("analysis-journal-crash", &address, "");
+    let chat = Id::generate();
+    let conversation = format!(
+        "id: {chat}\ntitle: Email analysis\nlinked-to: {EMAIL_2}\nai: {{}}\nconversation:\n  messages:\n  - id: {}\n    model: m\n    content: Check it.\n",
+        Id::generate()
+    );
+    let vault = h.vault();
+    fs::create_dir_all(vault.join("Conversations")).unwrap();
+    fs::write(vault.join("Conversations/b.cvn.yaml"), conversation).unwrap();
+    fs::write(vault.join("Email/d.md"), email_file(EMAIL_3, "Mahnung", "")).unwrap();
+
+    let ids = [EMAIL_ID, EMAIL_2, EMAIL_3].map(|id| Id::parse(id).unwrap());
+    let work = AnalysisWork {
+        batch: Batch::email("jan@example.com", ids.to_vec(), Vec::new()),
+        analysis: at(AnalysisLevel::Lite),
+    };
+    let head = crate::journal::Head {
+        work: crate::journal::Work::Analysis(work),
+        after: None,
+    };
+    let lines = [
+        serde_json::to_string(&head).unwrap(),
+        format!(r#"{{"begun":{{"item":"{EMAIL_ID}"}}}}"#),
+        format!(r#"{{"crashed":"{EMAIL_ID}"}}"#),
+        format!(r#"{{"begun":{{"item":"{EMAIL_ID}"}}}}"#),
+        format!(r#"{{"begun":{{"item":"{EMAIL_2}","chat":"{chat}"}}}}"#),
+    ];
+    h.write_journal(Id::generate(), &lines);
+    h.reopen();
+    let sent = until_done(&mut h);
+
+    assert_eq!(
+        requests.lock().unwrap().len(),
+        1,
+        "the third email alone: {sent:?}"
+    );
+    let summary = shown(&of(&sent, "job").last().unwrap()["summary"]);
+    assert_eq!(summary, "1 analysed \u{b7} 1 failed");
+    let notice = shown(&of(&sent, "notice").last().unwrap()["text"]);
+    assert!(
+        notice.contains("left out: Avelor ended twice while working on it"),
+        "{notice}"
+    );
+    let title = |file: &str| {
+        let text = fs::read_to_string(h.vault().join(file)).unwrap();
+        text.contains("title: Abschlag Oktober")
+    };
+    assert_eq!(
+        [
+            title("Email/a.md"),
+            title("Email/b.md"),
+            title("Email/d.md")
+        ],
+        [false, false, true]
+    );
+    assert!(h.journals().is_empty());
 }
 
 // ------------------------------------------------------------------------

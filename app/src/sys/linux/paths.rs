@@ -48,6 +48,12 @@ impl Paths {
     }
 
     // ------------------------------------------------------------------------
+    /// `$XDG_STATE_HOME/avelor/journal`: the journals of unfinished jobs.
+    pub fn journal_dir(&self) -> PathBuf {
+        glib::user_state_dir().join(APP_DIR).join("journal")
+    }
+
+    // ------------------------------------------------------------------------
     /// `$XDG_CACHE_HOME/avelor/catalog`: the vaults' catalogs.
     pub fn catalog_dir(&self) -> PathBuf {
         glib::user_cache_dir().join(APP_DIR).join("catalog")

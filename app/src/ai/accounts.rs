@@ -754,6 +754,19 @@ impl AiAccounts {
         what: Text,
         now: DateTime,
     ) -> std::result::Result<Resolved, Refusal> {
+        let resolved = self.resolve(choice, what)?;
+        self.check_limit(resolved.account, now)?;
+        Ok(resolved)
+    }
+
+    // ------------------------------------------------------------------------
+    /// As `choose`, whatever the account has spent: for a job that goes on
+    /// after a restart, which pauses at the limit as a running one does.
+    pub fn resolve(
+        &self,
+        choice: Option<&ModelChoice>,
+        what: Text,
+    ) -> std::result::Result<Resolved, Refusal> {
         let refuse = |error, text: Text| {
             let text = text.arg("feature", what.clone());
             Err(Refusal { error, text })
@@ -782,7 +795,6 @@ impl AiAccounts {
             let text = Text::new("ai.not_offered").arg("model", model.as_str());
             return refuse(no_model(), text);
         }
-        account.check_limit(&month_of(now))?;
         Ok(Resolved {
             account: account.id(),
             model: model.clone(),

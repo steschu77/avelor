@@ -211,7 +211,7 @@ function countKept() {
 }
 
 function pcPart() {
-  const size = kept ? fileSize(kept.settings + kept.secrets + kept.catalog + kept.web + kept.log) : '';
+  const size = kept ? fileSize(kept.settings + kept.secrets + kept.catalog + kept.journal + kept.web + kept.log) : '';
   return {
     id: 'pc', title: t('settings.pc'), scope: kept ? t('settings.outside', { size }) : '', now: size,
     rows: [...(kept ? [keptEl()] : []), removeRow()],
@@ -231,6 +231,7 @@ function keptEl() {
     [t('settings.name'), t('settings.kept.settings'), kept.settings],
     [t('settings.kept.secrets'), secretsText(), kept.secrets],
     [t('settings.kept.index'), t('settings.kept.index_note'), kept.catalog],
+    [t('settings.kept.journal'), t('settings.kept.journal_note'), kept.journal],
     [t('settings.kept.window'), t('settings.kept.window_note'), kept.web],
     [t('settings.kept.log'), t('settings.kept.log_note'), kept.log],
   ]) {

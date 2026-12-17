@@ -269,7 +269,7 @@ pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
                 .filter(|id| app.vault.index().entry(id).is_some());
             let written = match existing {
                 Some(id) => add_message(app, id, message, true).map(|()| id),
-                None => create(app, title_for(text), vec![message], linked_to),
+                None => create(app, title_for(text), vec![message], linked_to, None),
             };
             match written {
                 Ok(id) => (id, question),
@@ -390,12 +390,14 @@ pub(crate) fn save(app: &mut App, id: Id, conversation: Conversation) -> Result<
 /// message before it (`Conversation::add`), and the last is `active`.
 /// `Error::InvalidArgument` if there is none or the first has a parent,
 /// `Error::NotFound` if a later one's parent is missing. A chat's first
-/// message, and the email analysis's chat (`analysis`).
+/// message, and the email analysis's chat (`analysis`), which comes with its
+/// `id`.
 pub fn create(
     app: &mut App,
     title: String,
     messages: Vec<ConversationMessage>,
     linked_to: Option<Id>,
+    id: Option<Id>,
 ) -> Result<Id> {
     if messages.first().is_none_or(|m| m.parent.is_some()) {
         let arg = "parent".to_string();
@@ -417,6 +419,9 @@ pub fn create(
         FileFormat::YAML,
     );
     doc.set_link(linked_to);
+    if let Some(id) = id {
+        doc.set_id(id);
+    }
     app.edit(|index, changes| index.create(doc, Path::new(layout::CONVERSATIONS), changes))
 }
 

@@ -196,7 +196,7 @@ mod tests {
                     content: Some("Hi".into()),
                     ..Default::default()
                 };
-                chat::create(&mut h.app, "Chat".into(), vec![message], None).unwrap();
+                chat::create(&mut h.app, "Chat".into(), vec![message], None, None).unwrap();
             }),
             ("conflict copy", |h| {
                 let id = Id::parse(TASK).unwrap();

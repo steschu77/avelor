@@ -402,6 +402,9 @@ the page first (`close::on_close`; `close.rs`, `features/close.js`).
   window is gone. Not ready, it all stays, and closing again only closes.
 - **No answer.** A page that doesn't answer within 4 s is hung or broken
   and can't save anything: the window closes anyway.
+- **Jobs** under way are cut short as the window closes: their journals
+  are kept, and they go on when the vault is open again
+  (`architecture.md#journal`).
 - The host closes the window through the UI queue
   (`UiQueue::close_window`, the window message `WM_CLOSE_NOW`; on Linux
   an idle callback), never from a worker.
@@ -417,8 +420,9 @@ disk, a second behind the typing once it paused, at most about 4 seconds
 while it went on (`saving.md#triggers`), and
 at `WM_ENDSESSION` the app's version of a document still in conflict becomes
 a conflict copy beside its file (`close::on_session_end`,
-`saving.md#held-saves`), and a new entity's card counts as left
-(`saving.md#new-entries`). What was typed since the last save is lost. On
+`saving.md#held-saves`), a new entity's card counts as left
+(`saving.md#new-entries`), and the jobs' journals are kept
+(`architecture.md#journal`). What was typed since the last save is lost. On
 Linux the session manager's `query-end`, SIGTERM and SIGHUP do the same.
 Both messages are logged as they arrive. How to test it:
 `development.md#session-end`.

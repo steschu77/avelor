@@ -8,6 +8,7 @@
 //! vault by their `remote:` block (vault.md#remote).
 
 use av_utils::id::Id;
+use serde::{Deserialize, Serialize};
 
 use crate::google::AutoSyncs;
 use fetch::EmailFetch;
@@ -19,7 +20,7 @@ mod fetch;
 mod preview;
 
 pub(crate) use auto_sync::{SyncChange, auto_sync, set_email_sync, vault_opened};
-pub(crate) use fetch::{FetchRequest, email_fetch, stop};
+pub(crate) use fetch::{FetchRequest, FetchWork, email_fetch, go_on, stop};
 pub(crate) use preview::{
     HeadersRequest, SearchRequest, email_headers, email_labels, email_search,
 };
@@ -36,9 +37,17 @@ pub struct EmailState {
     auto: AutoSyncs<Id>,
 }
 
+impl EmailState {
+    // ------------------------------------------------------------------------
+    pub fn is_fetching(&self) -> bool {
+        self.fetch.is_some()
+    }
+}
+
 // ----------------------------------------------------------------------------
 /// Why a fetch runs: the page's Fetch, or an account's auto-sync.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum Origin {
     Manual,
     AutoSync,

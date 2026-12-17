@@ -46,6 +46,12 @@ impl Paths {
     }
 
     // ------------------------------------------------------------------------
+    /// `%LOCALAPPDATA%\Avelor\journal`: the journals of unfinished jobs.
+    pub fn journal_dir(&self) -> PathBuf {
+        self.app_dir.join("journal")
+    }
+
+    // ------------------------------------------------------------------------
     /// `%LOCALAPPDATA%\Avelor\catalog`: the vaults' catalogs.
     pub fn catalog_dir(&self) -> PathBuf {
         self.app_dir.join("catalog")

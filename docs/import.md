@@ -246,7 +246,9 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   once; a title typed before the import stays. At Medium a document also
   gets its points to check, questions and proposed tasks, as a conversation
   "Document analysis · <title>" linked to it, as no email carries them. A document without text
-  (an encrypted PDF) is left out. While the analysis is on without a
+  (an encrypted PDF) is left out. Cut short by a close or a crash, the
+  analysis goes on when the vault is open again (`architecture.md#journal`);
+  the reading of scans doesn't, as the page holds how they are arranged. While the analysis is on without a
   model that works, nothing is read or imported, as Fetch email doesn't
   fetch: Read and Import are off, with the note "The analysis is on: pick
   a model that works for it in the watch's pane, or turn it off.", and

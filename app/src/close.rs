@@ -92,6 +92,7 @@ pub fn close_ready(app: &mut App, req: Req, answer: Answer) {
     match ready {
         true => {
             log::info!("Close {id}: the page is ready");
+            app.close_journals();
             app.ui().close_window();
         }
         false => {
@@ -111,6 +112,7 @@ fn waited(app: &mut App, id: Id) {
     let secs = CLOSE_WAIT.as_secs();
     log::warn!("Close {id}: the page didn't answer in {secs} s, closing");
     app.close.asked = None;
+    app.close_journals();
     app.ui().close_window();
 }
 
@@ -125,6 +127,7 @@ fn waited(app: &mut App, id: Id) {
 /// Nothing of the app's is removed then (`and_remove`).
 pub fn on_session_end(app: &mut App) {
     app.close.removing = false;
+    app.close_journals();
     documents::keep_held(app);
     new_entries::leave_all(app);
 }

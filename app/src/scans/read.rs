@@ -449,7 +449,7 @@ pub fn stop_read(app: &mut App) {
 // ----------------------------------------------------------------------------
 /// Go on with the read, which was paused, with its account as it is now;
 /// paused again if that refuses.
-pub fn go_on(app: &mut App) {
+pub fn resume(app: &mut App) {
     let Some(read) = &mut app.scans.read else {
         return;
     };

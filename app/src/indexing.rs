@@ -17,6 +17,7 @@ use crate::calendar;
 use crate::catalog::CatalogThread;
 use crate::email;
 use crate::jobs::JobKind;
+use crate::journal;
 use crate::protocol::Req;
 use crate::search;
 use crate::texts::Text;
@@ -210,6 +211,7 @@ impl App {
         }
         self.indexing.running = None;
         self.vault.indexing_done();
+        journal::go_on(self);
         let now = DateTime::now();
         email::auto_sync(self, now);
         calendar::auto_sync(self, now);
