@@ -622,6 +622,10 @@
   "count.restored": "{n} wiederhergestellt",
   "count.skipped": "{n} übersprungen",
   "count.stopped": "{n} gestoppt",
+  "count.tasks_proposed": {
+    "one": "{n} Aufgabe vorgeschlagen",
+    "other": "{n} Aufgaben vorgeschlagen"
+  },
   "count.transfers": {
     "one": "{n} Umbuchung",
     "other": "{n} Umbuchungen"
@@ -715,7 +719,7 @@
   "email.all_of": "alle davon",
   "email.analysis_blocked": "Die Analyse ist an: Wähle ein Modell, das dafür funktioniert, oder schalte sie aus.",
   "email.analysis_lite": "Sendet jede neue E-Mail an {model} für ihre Art, einen sauberen Titel sowie Labels und Projekte aus diesem Tresor. Der gelesene Text ihrer Anhänge geht mit, und jeder bekommt einen sauberen Titel, sein eigenes Datum, seine Art, Labels und Projekte.",
-  "email.analysis_medium": "Sendet jede neue E-Mail an {model} für ihre Art, einen sauberen Titel sowie Labels und Projekte aus diesem Tresor; und für eine E-Mail, die danach fragt, eine kurze Antwort, Prüfpunkte und Fragen als mit der E-Mail verknüpfte Unterhaltung. Der gelesene Text ihrer Anhänge geht mit, und jeder bekommt einen sauberen Titel, sein eigenes Datum, seine Art, Labels und Projekte.",
+  "email.analysis_medium": "Sendet jede neue E-Mail an {model} für ihre Art, einen sauberen Titel sowie Labels und Projekte aus diesem Tresor; und für eine E-Mail, die danach fragt, eine kurze Antwort, Prüfpunkte, Fragen und vorgeschlagene Aufgaben als mit der E-Mail verknüpfte Unterhaltung. Der gelesene Text ihrer Anhänge geht mit, und jeder bekommt einen sauberen Titel, sein eigenes Datum, seine Art, Labels und Projekte.",
   "email.analysis_off": "Neue E-Mails behalten ihren Betreff als Titel; nichts wird an eine KI gesendet.",
   "email.analysis_refill": "Eine ersetzte E-Mail ohne Art wird auch gesendet, nur dafür.",
   "email.any_of": "eines davon",
@@ -2080,7 +2084,7 @@
   "watch.add_watch_hint": "Art ▾",
   "watch.always_runs": "Läuft immer",
   "watch.analysis_note_lite": "Nach dem Import gibt das Modell jedem Dokument einen sauberen Titel, sein eigenes Datum, seine Art, Labels und Projekte. Ein vor dem Import eingegebener Titel bleibt.",
-  "watch.analysis_note_medium": "Nach dem Import gibt das Modell jedem Dokument einen sauberen Titel, sein eigenes Datum, seine Art, Labels und Projekte sowie Prüfpunkte und Fragen als damit verknüpfte Unterhaltung. Ein vor dem Import eingegebener Titel bleibt.",
+  "watch.analysis_note_medium": "Nach dem Import gibt das Modell jedem Dokument einen sauberen Titel, sein eigenes Datum, seine Art, Labels und Projekte sowie Prüfpunkte, Fragen und vorgeschlagene Aufgaben als damit verknüpfte Unterhaltung. Ein vor dem Import eingegebener Titel bleibt.",
   "watch.analysis_off.images": "Ein Dokument behält den Titel seiner ersten Seite, datiert auf die Erstellung seiner Datei.",
   "watch.analysis_off.pdf": "Ein Dokument behält seine erste Zeile als Titel, datiert auf die Erstellung seiner Datei.",
   "watch.browse": "Durchsuchen …",

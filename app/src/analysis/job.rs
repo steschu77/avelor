@@ -110,7 +110,7 @@ impl Item {
         ctx: &Context,
     ) -> std::result::Result<(Lite, Option<Medium>), Text> {
         match self {
-            Item::Email(email) => parse(answer, email.level(level), ctx, &email.title),
+            Item::Email(email) => parse(answer, email.level(level), ctx, &email.title, email.date),
             Item::Document(doc) => parse_document(answer, level, ctx, doc),
         }
     }
@@ -123,18 +123,21 @@ struct Counts {
     analysed: usize,
     /// Medium's conversations written.
     pub(super) conversations: usize,
+    /// The tasks they propose.
+    tasks: usize,
     /// Emails the answer had nothing new for, or gone meanwhile.
     unchanged: usize,
 }
 
 impl Counts {
     // ------------------------------------------------------------------------
-    /// "18 analysed · 4 conversations · 1 unchanged · 1 failed", with the failures
-    /// and what a stop left of `queue`.
+    /// "18 analysed · 4 conversations · 3 tasks proposed · 1 unchanged · 1
+    /// failed", with the failures and what a stop left of `queue`.
     fn summary(&self, queue: &AiQueue<Ask>) -> Vec<Text> {
         let counts = vec![
             (self.analysed, Text::new("count.analysed")),
             (self.conversations, Text::new("count.conversations")),
+            (self.tasks, Text::new("count.tasks_proposed")),
             (self.unchanged, Text::new("count.unchanged")),
             (queue.failed(), Text::new("count.failed")),
             (queue.left(), Text::new("count.left")),
@@ -407,11 +410,12 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
     match written {
         Ok(Written {
             email: false,
-            chat: false,
+            chat: None,
         }) => counts.unchanged += 1,
         Ok(Written { chat, .. }) => {
             counts.analysed += 1;
-            counts.conversations += usize::from(chat);
+            counts.conversations += usize::from(chat.is_some());
+            counts.tasks += chat.unwrap_or_default();
         }
         Err(error) => {
             log::info!("Analysis {job}: {id} failed: {error}");
@@ -426,11 +430,11 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
 }
 
 // ----------------------------------------------------------------------------
-/// What writing an answer changed: the email, and whether Medium's conversation was
-/// written.
+/// What writing an answer changed: the email, and Medium's conversation, if
+/// it was written, by how many tasks it proposes.
 struct Written {
     pub(super) email: bool,
-    pub(super) chat: bool,
+    pub(super) chat: Option<usize>,
 }
 
 // ----------------------------------------------------------------------------
@@ -460,7 +464,7 @@ fn write(
 ) -> std::result::Result<Written, Text> {
     let gone = Written {
         email: false,
-        chat: false,
+        chat: None,
     };
     let id = item.id();
     let Some(entry) = app.vault.index().entry(&id) else {
@@ -506,7 +510,7 @@ fn write(
     let (Some(medium), Some(entry)) = (medium, app.vault.index().entry(&id)) else {
         return Ok(Written {
             email: changed,
-            chat: false,
+            chat: None,
         });
     };
     let args = [("title", entry.doc.title())];
@@ -520,7 +524,7 @@ fn write(
     match chat::create(app, title, messages, Some(id)) {
         Ok(_) => Ok(Written {
             email: changed,
-            chat: true,
+            chat: Some(medium.tasks.len()),
         }),
         Err(e) => {
             log::warn!("Analysis: the conversation of {id} could not be written: {e}");

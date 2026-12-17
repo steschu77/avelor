@@ -622,6 +622,10 @@
   "count.restored": "{n} restored",
   "count.skipped": "{n} skipped",
   "count.stopped": "{n} stopped",
+  "count.tasks_proposed": {
+    "one": "{n} task proposed",
+    "other": "{n} tasks proposed"
+  },
   "count.transfers": {
     "one": "{n} transfer",
     "other": "{n} transfers"
@@ -715,7 +719,7 @@
   "email.all_of": "all of",
   "email.analysis_blocked": "The analysis is on: pick a model that works for it, or turn it off.",
   "email.analysis_lite": "Sends each new email to {model} for its type, a clean title, and labels and projects from this vault. The text of its attachments read goes along, and each gets a clean title, its own date, a type, labels and projects.",
-  "email.analysis_medium": "Sends each new email to {model} for its type, a clean title, and labels and projects from this vault; and, for an email that asks for it, a quick reply, points to check and questions, as a conversation linked to the email. The text of its attachments read goes along, and each gets a clean title, its own date, a type, labels and projects.",
+  "email.analysis_medium": "Sends each new email to {model} for its type, a clean title, and labels and projects from this vault; and, for an email that asks for it, a quick reply, points to check, questions and proposed tasks, as a conversation linked to the email. The text of its attachments read goes along, and each gets a clean title, its own date, a type, labels and projects.",
   "email.analysis_off": "New emails keep their subject as title; nothing is sent to an AI.",
   "email.analysis_refill": "A replaced email that lacks a type is sent too, for that alone.",
   "email.any_of": "any of",
@@ -2085,7 +2089,7 @@
   "watch.add_watch_hint": "type ▾",
   "watch.always_runs": "Always runs",
   "watch.analysis_note_lite": "After the import, the model gives each document a clean title, its own date, a type, labels and projects. A title typed before the import stays.",
-  "watch.analysis_note_medium": "After the import, the model gives each document a clean title, its own date, a type, labels and projects, and points to check and questions as a conversation linked to it. A title typed before the import stays.",
+  "watch.analysis_note_medium": "After the import, the model gives each document a clean title, its own date, a type, labels and projects, and points to check, questions and proposed tasks as a conversation linked to it. A title typed before the import stays.",
   "watch.analysis_off.images": "A document keeps its first page’s title, dated when its file was made.",
   "watch.analysis_off.pdf": "A document keeps its first line as its title, dated when its file was made.",
   "watch.browse": "Browse…",

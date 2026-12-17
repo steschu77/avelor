@@ -1,5 +1,7 @@
 //! The model's answers read: Lite's and Medium's, an email's and a document's.
 
+use std::slice;
+
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 use serde_json::Value;
@@ -14,10 +16,11 @@ const LABELS_PER_EMAIL: usize = 3;
 const PROJECTS_PER_EMAIL: usize = 2;
 /// A longer title is cut.
 pub(super) const TITLE_CHARS: usize = 120;
-/// The most points to check and questions one email gets, and how long
-/// each may be; a longer quick reply is cut too.
+/// The most points to check, questions and tasks one email gets, and how
+/// long each may be; a longer quick reply is cut too.
 pub(super) const CHECKS_PER_EMAIL: usize = 3;
 const QUESTIONS_PER_EMAIL: usize = 3;
+pub(super) const TASKS_PER_EMAIL: usize = 3;
 pub(super) const POINT_CHARS: usize = 300;
 const REPLY_CHARS: usize = 4000;
 
@@ -38,24 +41,37 @@ pub struct Lite {
 }
 
 // ----------------------------------------------------------------------------
-/// What Medium found beyond Lite, for the email's conversation: a quick reply or a
-/// point to check, at least.
+/// What Medium found beyond Lite, for the email's conversation: a quick reply, a
+/// point to check or a task, at least.
 #[derive(Debug, Default, PartialEq)]
 pub struct Medium {
     pub check: Vec<String>,
     pub reply: Option<String>,
     pub questions: Vec<String>,
+    pub tasks: Vec<FoundTask>,
+}
+
+// ----------------------------------------------------------------------------
+/// Something the recipient has to do, proposed under the conversation's reply.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FoundTask {
+    pub title: String,
+    /// The day alone.
+    pub due: Option<DateTime>,
+    /// The sentence of the email asked for, or what the model made of it.
+    pub why: Option<String>,
 }
 
 // ----------------------------------------------------------------------------
 /// Read the `answer` of the analysis at `level` against `ctx` for an email
-/// titled `title`, by the rules of email.md#analysis ("The answer"). An
-/// answer without the JSON object is refused, in words.
+/// titled `title`, dated `date`, by the rules of email.md#analysis ("The
+/// answer"). An answer without the JSON object is refused, in words.
 pub fn parse(
     answer: &str,
     level: AnalysisLevel,
     ctx: &Context,
     title: &str,
+    date: Option<DateTime>,
 ) -> std::result::Result<(Lite, Option<Medium>), Text> {
     let object = object_in(answer)?;
     let lite = Lite {
@@ -63,7 +79,7 @@ pub fn parse(
         ..shared_part(&object, ctx, title)
     };
     let medium = match level {
-        AnalysisLevel::Medium => medium_of(&object, lite.doc_type.as_deref()),
+        AnalysisLevel::Medium => medium_of(&object, lite.doc_type.as_deref(), date),
         _ => None,
     };
     Ok((lite, medium))
@@ -93,7 +109,7 @@ pub fn parse_document(
         date,
         ..shared_part(&object, ctx, &doc.title)
     };
-    let medium = doc.medium(level).then(|| document_medium_of(&object));
+    let medium = doc.medium(level).then(|| document_medium_of(&object, date));
     Ok((lite, medium.flatten()))
 }
 
@@ -172,9 +188,9 @@ fn shared_part(object: &Value, ctx: &Context, title: &str) -> Lite {
 }
 
 // ----------------------------------------------------------------------------
-/// Medium's part of the answer `object` for an email of the type `doc_type`
-/// (see `parse`).
-fn medium_of(object: &Value, doc_type: Option<&str>) -> Option<Medium> {
+/// Medium's part of the answer `object` for an email of the type `doc_type`,
+/// dated `date` (see `parse`).
+fn medium_of(object: &Value, doc_type: Option<&str>, date: Option<DateTime>) -> Option<Medium> {
     if doc_type == Some("newsletter") {
         return None;
     }
@@ -187,20 +203,24 @@ fn medium_of(object: &Value, doc_type: Option<&str>) -> Option<Medium> {
         check: points("check", CHECKS_PER_EMAIL),
         reply,
         questions: points("questions", QUESTIONS_PER_EMAIL),
+        tasks: tasks(object, date),
     };
-    (medium.reply.is_some() || !medium.check.is_empty()).then_some(medium)
+    let any = medium.reply.is_some() || !medium.check.is_empty() || !medium.tasks.is_empty();
+    any.then_some(medium)
 }
 
 // ----------------------------------------------------------------------------
-/// Medium's part of the answer `object` for a document without an email: its
-/// points to check and questions, no reply; no conversation without a point.
-fn document_medium_of(object: &Value) -> Option<Medium> {
+/// Medium's part of the answer `object` for a document without an email,
+/// which carries the date `date`: its points to check, questions and tasks, no
+/// reply; no conversation without a point or a task.
+fn document_medium_of(object: &Value, date: Option<DateTime>) -> Option<Medium> {
     let medium = Medium {
         check: points(object, "check", CHECKS_PER_EMAIL),
         reply: None,
         questions: points(object, "questions", QUESTIONS_PER_EMAIL),
+        tasks: tasks(object, date),
     };
-    (!medium.check.is_empty()).then_some(medium)
+    (!medium.check.is_empty() || !medium.tasks.is_empty()).then_some(medium)
 }
 
 // ----------------------------------------------------------------------------
@@ -209,6 +229,41 @@ fn document_medium_of(object: &Value) -> Option<Medium> {
 fn points(object: &Value, key: &str, most: usize) -> Vec<String> {
     let points = names(&object[key]).into_iter().map(|p| cut(p, POINT_CHARS));
     points.filter(|p| !p.is_empty()).take(most).collect()
+}
+
+// ----------------------------------------------------------------------------
+/// The tasks of the answer `object`, the first few with a title, each title
+/// once in any case; one named by its title alone counts too. A day that is
+/// none, or lies before `date`, the email's, is dropped and the task stays:
+/// the day before it is taken, as `date` is in UTC and may be a day ahead
+/// of the recipient's.
+fn tasks(object: &Value, date: Option<DateTime>) -> Vec<FoundTask> {
+    let first = date.map(|date| date.date.days() - 1);
+    let listed = match &object["tasks"] {
+        Value::Array(items) => items.as_slice(),
+        one => slice::from_ref(one),
+    };
+    let mut found: Vec<FoundTask> = Vec::new();
+    for item in listed {
+        let text = |key: &str, most: usize| cut(item[key].as_str().unwrap_or_default(), most);
+        let title = match item.as_str() {
+            Some(title) => cut(title, TITLE_CHARS),
+            None => text("title", TITLE_CHARS),
+        };
+        if title.is_empty() || found.iter().any(|task| same(&task.title, &title)) {
+            continue;
+        }
+        let due = item["due"].as_str().and_then(day_of).map(|day| day.date);
+        let due = due.filter(|due| first.is_none_or(|first| due.days() >= first));
+        let why = Some(text("why", POINT_CHARS)).filter(|why| !why.is_empty() && *why != title);
+        found.push(FoundTask {
+            title,
+            due: due.map(|date| DateTime { date, time: None }),
+            why,
+        });
+    }
+    found.truncate(TASKS_PER_EMAIL);
+    found
 }
 
 // ----------------------------------------------------------------------------

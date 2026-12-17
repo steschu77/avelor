@@ -5,7 +5,7 @@ use av_vault::shared::DocType;
 use serde_json::Value;
 
 use super::answer::{
-    CHECKS_PER_EMAIL, Lite, Medium, POINT_CHARS, TITLE_CHARS, parse, parse_document,
+    CHECKS_PER_EMAIL, FoundTask, Lite, Medium, POINT_CHARS, TITLE_CHARS, parse, parse_document,
 };
 use super::apply::{apply_document, apply_lite, medium_messages};
 use super::context::{BODY_CHARS, Context, DocText, EmailText, context};
@@ -142,6 +142,7 @@ fn the_request_lists_the_choices_and_cuts_the_body() {
         system.contains("- check:")
             && system.contains("- reply:")
             && system.contains("- questions:")
+            && system.contains("- tasks:")
     );
     let asked = again(medium.clone(), "Sorry.", MEDIUM_SHAPE);
     let Some(av_llm::Part::Text(reminder)) = asked.messages[2].parts.first() else {
@@ -395,7 +396,7 @@ fn applying_to_an_email_gives_it_a_type_unless_it_has_one() {
 #[test]
 fn the_answer_is_read_against_the_lists() {
     let answer = "Sure! ```json\n{\"title\": \"  Abschlag Oktober \", \"labels\": [\"rechnungen\", \"Unbekannt\", \"Rechnungen\", \"Umzug\", \"Steuer\", \"Bank\"], \"projects\": [\"wohnung köln\", \"Garten\", \"Auto\", \"Wohnung Köln\"]}\n``` Done.";
-    let (lite, medium) = parse(answer, AnalysisLevel::Lite, &ctx(), "AW: Abschlag").unwrap();
+    let (lite, medium) = parse(answer, AnalysisLevel::Lite, &ctx(), "AW: Abschlag", None).unwrap();
     assert_eq!(lite.title.as_deref(), Some("Abschlag Oktober"));
     assert_eq!((lite.doc_type, medium), (None, None));
     assert_eq!(
@@ -406,7 +407,7 @@ fn the_answer_is_read_against_the_lists() {
     let projects = [Id::parse(FLAT).unwrap(), Id::parse(OLD).unwrap()];
     assert_eq!(lite.projects, projects);
 
-    let lite = |answer: &str, title: &str| parse(answer, AnalysisLevel::Lite, &ctx(), title);
+    let lite = |answer: &str, title: &str| parse(answer, AnalysisLevel::Lite, &ctx(), title, None);
     let same = lite(r#"{"title": " Abschlag ", "labels": "Bank"}"#, "Abschlag");
     assert_eq!(
         same.unwrap().0,
@@ -451,7 +452,11 @@ fn the_answer_is_read_against_the_lists() {
 // ------------------------------------------------------------------------
 #[test]
 fn medium_reads_the_points_the_reply_and_the_questions() {
-    let medium = |answer: &str| parse(answer, AnalysisLevel::Medium, &ctx(), "t").unwrap().1;
+    let medium = |answer: &str| {
+        parse(answer, AnalysisLevel::Medium, &ctx(), "t", None)
+            .unwrap()
+            .1
+    };
     let long = "x".repeat(POINT_CHARS + 10);
     let answer = format!(
         r#"{{"check": [" Der Betrag ", "", "{long}", "Die Frist", "Zu viel"], "reply": " Danke! ", "questions": "Warum?"}}"#
@@ -469,8 +474,7 @@ fn medium_reads_the_points_the_reply_and_the_questions() {
         notification,
         Some(Medium {
             check: vec!["Der Betrag".into()],
-            reply: None,
-            questions: vec![],
+            ..Medium::default()
         }),
         "no reply to a notification"
     );
@@ -495,6 +499,7 @@ fn medium_messages_follow_each_other() {
         check: vec!["Der Betrag".into(), "Die Frist".into()],
         reply: Some("Danke!".into()),
         questions: vec!["Warum?".into()],
+        tasks: vec![],
     };
     let messages = medium_messages(&medium, "m", account, now);
     let [points, reply] = &messages[..] else {
@@ -519,6 +524,102 @@ fn medium_messages_follow_each_other() {
     assert_eq!(messages.len(), 1);
     assert_eq!(messages[0].parent, None);
     assert_eq!(messages[0].suggestions, ["Warum?"]);
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn medium_reads_the_tasks_with_a_day_the_email_can_mean() {
+    let sent = DateTime::from_ymd_hms(2026, 11, 13, 1, 30, 0).unwrap();
+    let tasks = |tasks: &str, doc_type: &str| {
+        let answer = format!(r#"{{"type": "{doc_type}", "tasks": {tasks}}}"#);
+        parse(&answer, AnalysisLevel::Medium, &ctx(), "t", Some(sent))
+            .unwrap()
+            .1
+            .map(|medium| medium.tasks)
+    };
+    let bill =
+        r#"[{"title": " Pay the bill ", "due": "2026-11-20", "why": "Please pay by Friday."}]"#;
+    let found = tasks(bill, "bill").expect("a task alone makes a conversation");
+    assert_eq!(found[0].title, "Pay the bill");
+    assert_eq!(
+        found[0].due.unwrap().as_iso8601(),
+        "2026-11-20",
+        "the day alone"
+    );
+    assert_eq!(found[0].why.as_deref(), Some("Please pay by Friday."));
+    assert!(tasks(bill, "notification").is_some());
+    assert_eq!(tasks(bill, "newsletter"), None);
+
+    let due = |due: &str| {
+        let answer = format!(r#"[{{"title": "Pay", "due": {due}}}]"#);
+        let day = tasks(&answer, "bill").unwrap()[0].due;
+        day.map(|day| day.as_iso8601())
+    };
+    assert_eq!(
+        due(r#""2026-11-12""#).as_deref(),
+        Some("2026-11-12"),
+        "still the 12th in America"
+    );
+    for none in [
+        "null",
+        r#""YYYY-MM-DD""#,
+        r#""Friday""#,
+        r#""2026-11-11""#,
+        "20261120",
+    ] {
+        assert_eq!(due(none), None, "{none}: the task stays, without a day");
+    }
+
+    let many = r#"[{"title": "..."}, "Call", {"title": "call", "why": "Again"}, {"title": "Pay", "why": "Pay"}, {"due": "2026-11-20"}, {"title": "Sign"}, {"title": "Send"}]"#;
+    let found = tasks(many, "bill").unwrap();
+    let titles: Vec<&str> = found.iter().map(|task| task.title.as_str()).collect();
+    assert_eq!(titles, ["Call", "Pay", "Sign"], "named, once, three");
+    assert_eq!(found[1].why, None, "the title again says nothing");
+    assert_eq!(
+        tasks(r#"{"title": "Pay"}"#, "bill").unwrap().len(),
+        1,
+        "one without a list"
+    );
+    assert_eq!(tasks("[]", "bill"), None);
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn the_tasks_are_proposed_under_the_points() {
+    let account = Id::parse(OLLAMA_ID).unwrap();
+    let due = DateTime::from_iso8601("2026-11-20").unwrap();
+    let mut medium = Medium {
+        check: vec!["Der Betrag".into()],
+        reply: Some("Danke!".into()),
+        tasks: vec![FoundTask {
+            title: "Bezahlen".into(),
+            due: Some(due),
+            why: Some("Bitte bis Freitag.".into()),
+        }],
+        ..Medium::default()
+    };
+    let messages = medium_messages(&medium, "m", account, DateTime::now());
+    let [points, reply] = &messages[..] else {
+        panic!("{messages:?}");
+    };
+    let [proposal] = &points.proposals[..] else {
+        panic!("{points:?}");
+    };
+    assert_eq!(proposal.title, "Bezahlen");
+    assert_eq!(proposal.why.as_deref(), Some("Bitte bis Freitag."));
+    assert_eq!(
+        (proposal.task.status.as_deref(), proposal.task.due),
+        (Some("todo"), Some(due))
+    );
+    assert!(reply.proposals.is_empty());
+
+    medium.check.clear();
+    let messages = medium_messages(&medium, "m", account, DateTime::now());
+    let [tasks, reply] = &messages[..] else {
+        panic!("{messages:?}");
+    };
+    assert_eq!((&tasks.content, tasks.proposals.len()), (&None, 1));
+    assert_eq!(reply.parent, tasks.id);
 }
 
 // ------------------------------------------------------------------------
@@ -753,7 +854,7 @@ fn a_email_its_classification_keeps_from_the_model_is_left_out_and_told() {
 // ------------------------------------------------------------------------
 #[test]
 fn medium_writes_a_chat_linked_to_the_email() {
-    let answer = r#"{"title": "Abschlag Oktober", "check": ["Der Betrag ist neu."], "reply": "Danke, ist bezahlt.", "questions": ["Warum ist er hoeher?"]}"#;
+    let answer = r#"{"title": "Abschlag Oktober", "check": ["Der Betrag ist neu."], "reply": "Danke, ist bezahlt.", "questions": ["Warum ist er hoeher?"], "tasks": [{"title": "Dauerauftrag anpassen", "due": null, "why": "Ihre Abschlagszahlung ist fällig."}]}"#;
     let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
     let mut h = with_emails("analysis-medium", &address, "");
     let email = Id::parse(EMAIL_ID).unwrap();
@@ -766,7 +867,7 @@ fn medium_writes_a_chat_linked_to_the_email() {
 
     assert_eq!(
         shown(&of(&sent, "job").last().unwrap()["summary"]),
-        "1 analysed · 1 conversation"
+        "1 analysed · 1 conversation · 1 task proposed"
     );
     assert!(of(&sent, "notice").is_empty(), "{sent:?}");
     let conversations: Vec<_> = fs::read_dir(h.vault().join("Conversations"))
@@ -800,6 +901,9 @@ fn medium_writes_a_chat_linked_to_the_email() {
     let messages = &opened[0]["ok"]["conversation"]["messages"];
     assert_eq!(messages[0]["role"], "assistant");
     assert!(messages[0].get("suggestions").is_none());
+    let proposed = &messages[0]["proposals"][0];
+    assert_eq!(proposed["title"], "Dauerauftrag anpassen");
+    assert_eq!(proposed["task"], json!({ "status": "todo" }));
     assert_eq!(messages[1]["suggestions"], json!(["Warum ist er hoeher?"]));
 }
 

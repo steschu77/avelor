@@ -4,10 +4,10 @@
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 use av_vault::document::Document;
-use av_vault::envelope::ConversationMessage;
+use av_vault::envelope::{ConversationMessage, Proposal, Task};
 use av_vault::shared::DocType;
 
-use super::answer::{Lite, Medium};
+use super::answer::{FoundTask, Lite, Medium};
 use super::same;
 
 // ----------------------------------------------------------------------------
@@ -77,7 +77,8 @@ fn add_labels_and_projects(doc: &mut Document, lite: &Lite) {
 
 // ----------------------------------------------------------------------------
 /// The messages of Medium's conversation about an email: the points to check as a
-/// list, then the quick reply as a message of its own, each following the
+/// list with the tasks proposed under them (without points, a message of
+/// the tasks alone), then the quick reply as a message of its own, each following the
 /// one before; the questions are offered under the last. Written by `model`
 /// through `account` at `now`.
 pub fn medium_messages(
@@ -88,15 +89,19 @@ pub fn medium_messages(
 ) -> Vec<ConversationMessage> {
     let points = medium.check.iter().map(|p| format!("- {p}"));
     let points = Some(points.collect::<Vec<_>>().join("\n")).filter(|p| !p.is_empty());
+    let proposals: Vec<Proposal> = medium.tasks.iter().map(proposal).collect();
+    let first = (points.is_some() || !proposals.is_empty()).then_some((points, proposals));
+    let reply = medium.reply.clone().map(|reply| (Some(reply), Vec::new()));
     let mut messages: Vec<ConversationMessage> = Vec::new();
-    for content in [points, medium.reply.clone()].into_iter().flatten() {
+    for (content, proposals) in [first, reply].into_iter().flatten() {
         messages.push(ConversationMessage {
             id: Some(Id::generate()),
             parent: messages.last().and_then(|m| m.id),
             model: Some(model.to_string()),
             account: Some(account),
             date: Some(now),
-            content: Some(content),
+            content,
+            proposals,
             ..Default::default()
         });
     }
@@ -104,4 +109,19 @@ pub fn medium_messages(
         last.suggestions = medium.questions.clone();
     }
     messages
+}
+
+// ----------------------------------------------------------------------------
+/// `found` as the proposal of a task to do, with the id the task gets.
+fn proposal(found: &FoundTask) -> Proposal {
+    Proposal {
+        id: Id::generate(),
+        title: found.title.clone(),
+        why: found.why.clone(),
+        task: Task {
+            status: Some("todo".to_string()),
+            due: found.due,
+            ..Default::default()
+        },
+    }
 }
