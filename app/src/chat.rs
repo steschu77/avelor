@@ -12,7 +12,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::{Document, FileFormat};
-use av_vault::envelope::{Bare, Conversation, ConversationMessage, Roles, Source};
+use av_vault::envelope::{Bare, Conversation, ConversationMessage, Proposal, Roles, Source};
 use av_vault::markdown;
 use av_vault::schema::layout;
 use av_vault::shared::ContactRef;
@@ -114,11 +114,11 @@ struct ConversationView<'a> {
     title: &'a str,
     linked_to: Option<Id>,
     active: Option<Id>,
-    messages: Vec<MessageView>,
+    messages: Vec<MessageView<'a>>,
 }
 
 #[derive(Serialize)]
-struct MessageView {
+struct MessageView<'a> {
     id: Id,
     parent: Option<Id>,
     /// `user` or `assistant`.
@@ -140,6 +140,9 @@ struct MessageView {
     /// What its model wasn't given, by their classification.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     left_out: Vec<String>,
+    /// What it proposes to write (`proposals`).
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    proposals: &'a [Proposal],
     /// It shows personal values in place of placeholders: what is made of
     /// it is `masked`.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -361,7 +364,10 @@ pub fn chat_select(app: &mut App, req: Req, request: SelectRequest) {
 // ----------------------------------------------------------------------------
 /// `id`'s document and its `conversation` block: `NotFound` if there is no
 /// `id`, `WrongKind` if it is no conversation.
-fn conversation_of<'a>(app: &'a App, id: &Id) -> Result<(&'a Document, &'a Conversation)> {
+pub(crate) fn conversation_of<'a>(
+    app: &'a App,
+    id: &Id,
+) -> Result<(&'a Document, &'a Conversation)> {
     let doc = &app.vault.index().entry(id).ok_or(Error::NotFound)?.doc;
     let conversation = doc.roles().conversation.as_ref().ok_or(Error::WrongKind)?;
     Ok((doc, conversation))
@@ -369,7 +375,7 @@ fn conversation_of<'a>(app: &'a App, id: &Id) -> Result<(&'a Document, &'a Conve
 
 // ----------------------------------------------------------------------------
 /// Write `conversation` as `id`'s block, sending what changed.
-fn save(app: &mut App, id: Id, conversation: Conversation) -> Result<()> {
+pub(crate) fn save(app: &mut App, id: Id, conversation: Conversation) -> Result<()> {
     app.edit_written(|index, changes| index.set_conversation(&id, Some(conversation), changes))
         .map(|_| ())
 }
@@ -614,7 +620,7 @@ fn record_failed(app: &mut App, id: Id, failed: Failed) {
 // ----------------------------------------------------------------------------
 /// Send the conversation `id` as the `conversation` event: a change the
 /// page didn't ask for. Nothing if it is gone.
-fn post_conversation(app: &App, id: Id) {
+pub(crate) fn post_conversation(app: &App, id: Id) {
     if let Ok(view) = view(app, id) {
         app.post_event("conversation", view);
     }
@@ -634,7 +640,7 @@ fn view_of<'a>(
     chat: &ChatState,
     id: Id,
     doc: &'a Document,
-    conversation: &Conversation,
+    conversation: &'a Conversation,
     index: &Index,
 ) -> ConversationView<'a> {
     let shown = |text: &str| ai::policy::fill(text, &conversation.placeholders, index);
@@ -660,6 +666,7 @@ fn view_of<'a>(
                 error: None,
                 suggestions: m.suggestions.clone(),
                 left_out: m.left_out.clone(),
+                proposals: &m.proposals,
                 personal,
             })
         })
@@ -678,6 +685,7 @@ fn view_of<'a>(
             error: Some(failed.error.clone()),
             suggestions: Vec::new(),
             left_out: Vec::new(),
+            proposals: &[],
             personal: false,
         });
     }
@@ -697,6 +705,7 @@ fn view_of<'a>(
             error: None,
             suggestions: Vec::new(),
             left_out: writing.left_out.clone(),
+            proposals: &[],
             personal,
         });
     }

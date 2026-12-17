@@ -18,6 +18,7 @@ use crate::google;
 use crate::google::accounts::{CalendarSource, Level};
 use crate::kept;
 use crate::me;
+use crate::proposals;
 use crate::recurring_payments;
 use crate::scans;
 use crate::search;
@@ -175,6 +176,9 @@ enum Command {
     ChatSend(chat::SendRequest),
     ChatStop(OfConversation),
     ChatSelect(chat::SelectRequest),
+    // The proposals under a reply (`proposals`).
+    ApplyProposals(proposals::ApplyRequest),
+    DropProposal(proposals::DropRequest),
 }
 
 /// `{path?, sure?}`: no `path` shows the folder picker; `sure`: opened
@@ -513,6 +517,8 @@ impl Command {
             "chat_send" => Command::ChatSend(from_value(args)?),
             "chat_stop" => Command::ChatStop(from_value(args)?),
             "chat_select" => Command::ChatSelect(from_value(args)?),
+            "apply_proposals" => Command::ApplyProposals(from_value(args)?),
+            "drop_proposal" => Command::DropProposal(from_value(args)?),
             _ => {
                 let unknown = format!("unknown command `{cmd}`");
                 return Err(serde::de::Error::custom(unknown));
@@ -676,6 +682,8 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::ChatSend(a) => chat::chat_send(app, req, a),
         Command::ChatStop(a) => chat::chat_stop(app, req, a.conversation),
         Command::ChatSelect(a) => chat::chat_select(app, req, a),
+        Command::ApplyProposals(a) => proposals::apply_proposals(app, req, a),
+        Command::DropProposal(a) => proposals::drop_proposal(app, req, a),
     }
 }
 

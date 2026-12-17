@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 
-use crate::envelope::{Conversation, ConversationMessage};
+use crate::envelope::{Conversation, ConversationMessage, Proposal};
 
 impl ConversationMessage {
     // ------------------------------------------------------------------------
@@ -25,6 +25,21 @@ impl Conversation {
     /// The message `id`, if it is in the tree.
     pub fn message(&self, id: Id) -> Option<&ConversationMessage> {
         self.messages.iter().find(|m| m.id == Some(id))
+    }
+
+    // ------------------------------------------------------------------------
+    /// The proposal `id`, under whichever message.
+    pub fn proposal(&self, id: Id) -> Option<&Proposal> {
+        let mut proposals = self.messages.iter().flat_map(|m| &m.proposals);
+        proposals.find(|p| p.id == id)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Drop the proposal `id`; nothing without it.
+    pub fn drop_proposal(&mut self, id: Id) {
+        for message in &mut self.messages {
+            message.proposals.retain(|p| p.id != id);
+        }
     }
 
     // ------------------------------------------------------------------------

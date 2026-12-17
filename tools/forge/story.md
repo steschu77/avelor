@@ -698,6 +698,7 @@ stated otherwise.
 | C10 | Is an electric car just a golf cart? | Dec 3 | Diesel's pickup | "a golf cart with a mortgage" |
 | C11 | Would my deposit script have fired? | Nov 23 | The Money Pit | the scripting idea (§5.12), read by the AI |
 | C12 | Ist der Waschbär gefährlich? | Dec 10 | Oma's fridge note | Oma on `qwen3`, in German |
+| C13 | Email analysis · Your exit checklist | Oct 26 | the exit checklist mail | the email analysis's reply with two proposed tasks; the stapler isn't one |
 
 C2, in full:
 

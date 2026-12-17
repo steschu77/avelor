@@ -712,7 +712,13 @@ It carries the following additional fields:
     message ends the shown path (the email analysis's conversation,
     `email.md#analysis`),
   * `left-out`: [string], what the reply's model wasn't given, by their
-    classification (`#metadata`).
+    classification (`#metadata`),
+  * `proposals`: list, the tasks the reply proposes
+    (`assistant.md#proposals`), each with
+    * `id`: UUIDv7, the ID the task gets,
+    * `title`: string,
+    * `why`: string, the words it comes from,
+    * `task`: the task's block (`#task`).
 * `active`: UUIDv7, ID of the leaf message of the currently shown path.
 * `placeholders`: map, what each placeholder a model was given stands for
   (`assistant.md#context`), by its name: `entity` (ID) and `path` (keys
@@ -732,6 +738,9 @@ modified prompt. The UI shows the path from the first message to `active`
 and lets the user toggle between siblings along it; toggling writes the new
 leaf to `active`. The tree's rules are av-vault's `conversation` module
 (`path_to`, `leaf_from`, `add`, `activate`).
+
+Whether a proposal was applied isn't written: it is while the vault has an
+entity with its `id`.
 
 The tree itself is fixed: it is determined by the importer or the AI
 conversation, and the user can't reorder messages.

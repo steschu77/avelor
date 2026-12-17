@@ -338,6 +338,13 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
+    /// Give an entity just made ([`Document::create`]) the id `id`.
+    pub(crate) fn set_id(&mut self, id: Id) {
+        self.id = id;
+        self.envelope_mut().id = Some(id);
+    }
+
+    // ------------------------------------------------------------------------
     /// Why the frontmatter couldn't be read, if it couldn't.
     pub fn error(&self) -> Option<&av_utils::error::Error> {
         self.err.as_ref().err()

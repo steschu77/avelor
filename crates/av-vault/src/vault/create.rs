@@ -29,6 +29,10 @@ use serde::Deserialize;
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct NewEntity {
+    /// The id it gets (an applied proposal's); none, a fresh one. The page
+    /// can't give it.
+    #[serde(skip)]
+    pub id: Option<Id>,
     pub roles: Roles,
     pub title: String,
     /// Not given: now; an event's is its `start`.
@@ -137,7 +141,7 @@ impl Index {
     /// start or names a calendar that isn't one of the vault's, one of
     /// `projects` isn't a project, `linked_to` isn't in the vault, a message
     /// block names threads (a thread's own command adds them), or its
-    /// `fields` reach more than its own fields.
+    /// `fields` reach more than its own fields, or its `id` is in the vault.
     pub fn create_new(&mut self, new: NewEntity, changes: &mut Changes) -> Result<Id> {
         let invalid = |arg: &str| Error::InvalidArgument { arg: arg.into() };
         let (format, folder) = match new.roles.derived_type() {
@@ -149,6 +153,9 @@ impl Index {
             Some(DocumentType::Record) => (FileFormat::YAML, layout::RECORDS),
             _ => return Err(invalid("roles")),
         };
+        if new.id.is_some_and(|id| self.get(&id).is_some()) {
+            return Err(invalid("id"));
+        }
         let title = new.title.trim().to_string();
         if title.is_empty() {
             return Err(invalid("title"));
@@ -185,6 +192,9 @@ impl Index {
             new.projects,
             format,
         );
+        if let Some(id) = new.id {
+            doc.set_id(id);
+        }
         if let Some(date) = date {
             doc.set_date(date);
         }

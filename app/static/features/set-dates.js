@@ -121,7 +121,7 @@ function rowEl(row) {
 function footEl() {
   const foot = accEl('div', 'new__foot');
   const count = rowsOf(setDates.proposal).filter(row => setDates.ticked.has(row.key) && !setDates.made.has(row.key)).length;
-  const applyBtn = accEl('button', 'btn btn--primary', count ? t('set_dates.apply_n', { n: count }) : t('set_dates.apply'));
+  const applyBtn = accEl('button', 'btn btn--primary', count ? t('proposal.apply_n', { n: count }) : t('proposal.apply'));
   applyBtn.type = 'button';
   applyBtn.disabled = setDates.busy;
   applyBtn.addEventListener('click', () => apply());

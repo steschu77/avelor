@@ -556,6 +556,26 @@ fn a_new_record_comes_with_its_own_fields_but_not_the_core() {
 }
 
 #[test]
+fn a_new_entity_takes_the_id_given_once() {
+    let (root, _) = thread_vault();
+    let mut index = Index::build(&root);
+    let given = Id::generate();
+    let new = || NewEntity {
+        id: Some(given),
+        roles: roles("task: {status: todo}"),
+        title: "Pay the bill".into(),
+        ..NewEntity::default()
+    };
+    let (id, _, text) = create_new(&mut index, new());
+    assert_eq!(id, given);
+    assert!(text.contains(&format!("id: {given}")), "{text}");
+    let again = index.create_new(new(), &mut Changes::default());
+    assert!(matches!(again, Err(Error::InvalidArgument { .. })));
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
 fn a_new_document_comes_with_its_sender_but_joins_no_thread() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);

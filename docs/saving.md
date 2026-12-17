@@ -335,15 +335,16 @@ that other changes came after it.
 One step too are New recurring payment's Create, the payment and the
 transactions ticked for it (`newGroup`, `core/rpc.js`); an event picked to
 fill a trip's gap, joining the trip with the gap's kind and places
-(`features/gaps.js`); and Set the dates' Apply, the events it makes and the
-trip's days (`features/set-dates.js`).
+(`features/gaps.js`); Set the dates' Apply, the events it makes and the
+trip's days (`features/set-dates.js`); and a reply's proposals applied, the
+tasks they make (`assistant.md#proposals`).
 What the app writes on its own is no step: a conflict copy
 (`#held-saves`), what a job writes (Fetch email, with the attachments it
 saves and reads, `email.md#fetch-email`, `email.md#attachments`; a
 calendar's sync, `calendar.md`; the email analysis, `email.md#analysis`;
 an import of scans or of statements, `import.md#import-scans`,
 `import.md#statements`), the calendar entity a check makes
-(`calendar.md#syncing`); nor are a conversation with the assistant
+(`calendar.md#syncing`); nor are a conversation with the assistant and a proposal dropped
 (`assistant.md`), the folder watches (`import.md#folder-watches`),
 Delete for good and Empty trash (`vault.md#trash`).
 

@@ -223,6 +223,15 @@
   gap: 6px;
 }
 
+/* what a reply proposes to write (features/assistant/proposals.js) */
+.chat__proposals>.proposal-head {
+  margin-top: 8px;
+}
+
+.chat__proposals>.chat__actions {
+  margin-top: 8px;
+}
+
 /* what a reply's model wasn't given, by their classification */
 .chat__left-out {
   margin-top: 4px;
