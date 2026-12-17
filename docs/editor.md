@@ -534,7 +534,7 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   content.
 - A pasted `<pre><code>` is flattened to a bare `<pre>`
   (`editor.md#code-blocks`).
-- A link or image whose URL fails `isSafeUrl` is dropped — a link becomes
+- A link or image whose URL `safeUrl` refuses is dropped — a link becomes
   plain text (its content is kept), an image is discarded outright.
 - Plain-text clipboard content (no HTML) is inserted as plain text, never
   interpreted as markup.
@@ -542,12 +542,13 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
 ### Links, images and URL safety <a id="links"></a>
 
 - Typed `[text](url)` / `![alt](url)`, or the toolbar Link/Image buttons
-  (which prompt for a URL), both funnel through `isSafeUrl` — only a
-  relative URL, an explicit `http`/`https`/`mailto`/`tel` scheme (`isLink`,
-  the module's one list) or a link into the vault (`id:<uuid>`,
+  (which prompt for a URL), both funnel through `safeUrl` — only a
+  relative URL, a web, email or phone link (`isLink`: `http://`,
+  `https://`, `mailto:`, `tel:`) or a link into the vault (`id:<uuid>`,
   `vault.md#links-in-content`) is accepted;
   anything else (`javascript:` above all) is rejected, in typed shortcuts,
-  the toolbar, and paste/drop alike. A web image stays in the markdown but
+  the toolbar, and paste/drop alike. Spaces around a URL and line breaks in
+  it are left out, as a browser reads it. A web image stays in the markdown but
   isn't loaded: the page takes images only as `data:` URLs
   (`architecture.md#platforms`).
 - **Clicking a link never navigates the page** — not in edit mode (where
@@ -558,7 +559,7 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   handed to the optional `onLinkClick` callback. The app passes `openLink`
   (`features/selection.js`) for the cards, the project description and the assistant's
   replies: a web, email or phone link (`isLink`) opens in its default app
-  through the host (`open_url`, which checks the same schemes); an `id:` link selects its entity, thread or project
+  through the host (`open_url`, whose `is_link` takes the same); an `id:` link selects its entity, thread or project
   (`selectById`), and an id not in the vault is reported in the status
   bar.
 - The Link button or Ctrl+K on an existing link removes the link wrapper,

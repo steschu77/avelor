@@ -2,7 +2,7 @@
 // own tags and inserted.
 
 import { CONTENT_TAGS, ROOT_BLOCK_TAGS } from './tags.js';
-import { isSafeUrl } from './links.js';
+import { safeUrl } from './links.js';
 
 export function createPaste(editor, {
   afterEdit, getBlockNode, getSelectionRange, isEmptyBlock, placeCaretAfterElement,
@@ -33,9 +33,10 @@ export function createPaste(editor, {
       if (allowed && !(inPre && tagName === 'CODE')) {
         const clean = document.createElement(tagName.toLowerCase());
         for (const name of allowed) {
-          const value = node.getAttribute(name);
+          let value = node.getAttribute(name);
           if (value === null) continue;
-          if ((name === 'href' || name === 'src') && !isSafeUrl(value)) {
+          if (name === 'href' || name === 'src') value = safeUrl(value);
+          if (value === null) {
             if (tagName === 'A') break; // becomes plain text below
             return; // an image without a safe source is dropped
           }

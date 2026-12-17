@@ -118,6 +118,8 @@ mod tests {
             "file:///c:/x",
             "id:01a0",
             "a.md",
+            "http:a.example",
+            " https://a.example",
             "ä",
             "",
         ] {

@@ -2,7 +2,7 @@
 // block's fence, a rule, and the inline code, emphasis and link shortcuts.
 
 import { addBox, boxOf } from './checklist.js';
-import { isSafeUrl } from './links.js';
+import { safeUrl } from './links.js';
 
 export function createShortcuts(editor, {
   CONVERTIBLE_TAGS, getBlockNode, getSelectionBlock, getSelectionRange, hasAncestorTag, markJustClosed,
@@ -254,7 +254,8 @@ export function createShortcuts(editor, {
     if (!start) return false;
     const { range, node, text } = start;
     const match = /(!?)\[([^[\]]+)\]\(([^()\s]+)\)$/.exec(text);
-    if (!match || !isSafeUrl(match[3])) return false;
+    const url = match && safeUrl(match[3]);
+    if (!url) return false;
 
     const replaceRange = document.createRange();
     replaceRange.setStart(node, match.index);
@@ -264,11 +265,11 @@ export function createShortcuts(editor, {
     let el;
     if (match[1] === '!') {
       el = document.createElement('img');
-      el.setAttribute('src', match[3]);
+      el.setAttribute('src', url);
       el.setAttribute('alt', match[2]);
     } else {
       el = document.createElement('a');
-      el.setAttribute('href', match[3]);
+      el.setAttribute('href', url);
       el.textContent = match[2];
     }
     replaceRange.insertNode(el);
