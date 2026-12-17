@@ -11,9 +11,8 @@ Each calendar checked in the account pane is a source in the vault panel.
 Its menu's Sync now, and the one on its row in the account pane, sync that
 calendar right away, as a job: the jobs panel
 shows it, and the status bar its summary (new, updated, pushed, deleted,
-restored, conflicts, skipped occurrences, failed) once it ended, until
-dismissed, its Show the calendar's events in the Calendar (`jobs::Answer`,
-`ui.md#status-bar`); an auto-sync's stays on the job card. Its Stop ends it early — what
+restored, conflicts, skipped occurrences, failed) once it ended
+(`ui.md#status-bar`); an auto-sync's stays on the job card. Its Stop ends it early — what
 it already did is kept, the rest waits for the next sync. One calendar
 syncs at a time: a sync asked for while another runs is refused, with a
 message in the status bar.
@@ -165,12 +164,9 @@ sequenceDiagram
   `to_google`, `event_entity`, `exception_of`). The sync's state lives in
   `CalendarState`.
 - **A push is a patch** (`patch_event`), which keeps what it doesn't
-  name: it reads Google's version first and names, beside what the vault
-  has, what Google has and the vault dropped: a title, a description or a
-  place as `null`, a schedule as an empty one, a tentative status as
-  confirmed; and where a date takes a time's place or the other way round,
-  the other member as `null`, so an all-day event can become a timed one
-  and back. A patch Google refuses is logged by its keys alone.
+  name: it reads Google's version first and also names what the vault
+  dropped (`patch_body`), so an all-day event can become a timed one and
+  back. A patch Google refuses is logged by its keys alone.
 - **A move** (an event's `calendar` set to another calendar of the
   account) is pushed by the calendar it went to: it moves the event in
   Google (`move_event`), then what Google has decides (`after_move`), as a
@@ -201,10 +197,7 @@ sequenceDiagram
   trash with Google's version (`restore_event`).
 - **Resuming**: a sync stopped mid-way (Stop, a close) resumes without
   duplicates. A change pushed but not recorded is matched as equal and
-  recorded (`plan`); an insert is idempotent (`google_id_for`): `plan`
-  takes a listed event whose id is `google_id_for` of an unsynced local
-  event as that event's own earlier insert — recorded if equal, patched if
-  it changed since, never written to the vault a second time.
+  recorded, and an insert is idempotent (`plan`, `google_id_for`).
 - **Auto-sync**: `calendar::auto_sync` runs from the clock
   (`architecture.md#the-clock`) and after the indexing, waiting for the
   indexing and for a running calendar sync or list, not for an email

@@ -20,9 +20,8 @@ Three panels:
 
 Both side panels can be extended to full width for focused work and have
 grips to resize them; the widths are remembered across restarts
-(`ui.md#preferences`). The right panel can also be half-open: a card's chat
-button puts the assistant beside the card, over the main view, as the
-full width does (`assistant.md#conversations`). Opening a panel never
+(`ui.md#preferences`). The right panel can also be half-open, with the
+assistant beside the card (`assistant.md#conversations`). Opening a panel never
 moves the main view's layout. The expanded vault area hosts the
 pages: the Workspace pages (Accounts, Folders, Vault, Trash), Settings
 (`ui.md#settings`), About (`#about`), Fetch email, Import scans, New
@@ -245,8 +244,8 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
   Add source… with + Source's entries (`addSourceItems`); Choose who
   reads scans and answers questions, "when you want it", done once
   conversations have a model that works, its button the fix `aiFix` offers
-  (Set up an AI provider, Enter its key, Pick a model, Raise the limit),
-  a model picked there the one conversations use. While the vault holds
+  (`assistant.md#conversations`), a model picked there the one
+  conversations use. While the vault holds
   nothing but contacts and bank accounts, a line under the steps says it
   won't stay so: "This looks pretty empty now. But no worries, after
   enough time has passed, this will look messier than you can imagine."
@@ -291,9 +290,8 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
   (`assistant.md#conversations`).
 
 The cards (`features/dashboard/cards.js`) are drawn by the lens
-(`features/dashboard/dashboard.js`), again when the entities, the filter,
-a project's name, the accounts, the watches, the vault's settings, who
-the user is, the layout or the day change (`everyMidnight`). A
+(`features/dashboard/dashboard.js`), again when what they show changes,
+the day too (`everyMidnight`). A
 card's head drags it before or after another (its own drag type, which
 nothing else takes); its × closes it. The lens header shows the date and
 the Cards menu: each card, checked while shown, and Reset layout; the
@@ -445,13 +443,12 @@ in either place; cancelled events hidden.
   day has passed and a task is still open, its tag reads "Overdue",
   filled, and today's cell counts the overdue tasks (a click on the count
   shows them). Done tasks aren't shown.
-- A click on an event or a task selects its day with its card focused; a
-  click on a day selects the day. At midnight, today moves on.
+- A click on an event, a task or a day selects the day, which the side
+  panel shows (`panel.md#the-day-view`). At midnight, today moves on.
 - The selected entity's chips are marked, every occurrence of a recurring event
   (`markSelection`, `features/selection.js`, as on the Dashboard's Week
   card). A planned event (tentative) is hatched (`.cal__event--planned`); a
   trip's event has its own icon (`docIcon`).
-- The side panel shows the selected day (`panel.md#the-day-view`).
 
 ### Bank <a id="bank"></a>
 
@@ -461,10 +458,9 @@ them (`import.md#statements`). The scope is the vault panel's filter on
 the statements (`matchesFilter`); with nothing narrowing it, every bank
 account shows, one without statements too, else the accounts of the
 statements in it and the account of a statements watch picked as the
-source. Under a project, or No project, a transaction is in it through what it
-is linked to (`linkProjects`, `model/bank.js`): the project itself, or an
-entity or thread of it; without a link, through its recurring payment
-(`vault.md#recurring`); the statements are filtered without the project.
+source. Under a project, or No project, a transaction is in it through its
+link, else its recurring payment (`linkProjects`, `model/bank.js`;
+`vault.md#statement`); the statements are filtered without the project.
 
 - **The accounts** as tiles: type and bank, name and balance, number, what
   is pending and how far the statements go ("statement to 13 Nov"); while
@@ -729,19 +725,8 @@ a checked calendar its sync.
 The New item under the words box and Ctrl+N open a menu of types
 (`showNewMenu`, `features/new.js`): a document, task, event, contact, list
 or record, a draft kept from before first ("Back to the draft: ...").
-The choice makes a draft card in the side panel (`panel.md#draft`): the
-entity's card before it exists, its fields as a made one's, in the project
-selected in the sidebar; an event today from 9:00 to 10:00 in this PC's
-zone, in that project's calendar (its `calendar` fact) if that is still in
-the vault and not read-only, else in the one picked for new events
-(`ui.md#settings`), else none until one is picked. Create or
-Ctrl+Enter sends `create_entity`, which writes the entity into its type's
-folder (`vault.md#vault-layout`), and shows it where it lives
-(`#documents`); a refusal stays on the card; Esc or Discard drops it. The day view's New event starts one on its
-day (`panel.md#the-day-view`), a trip's gaps a stay or a journey
-(`panel.md#route-gaps`). The Tasks tab of the context column lists the
-tasks linked to what is shown, its + Task a draft linked to it
-(`panel.md#context-column`).
+The choice makes a draft card in the side panel, the entity's card before
+it exists, which Create writes into its type's folder (`panel.md#draft`).
 
 ## Settings <a id="settings"></a>
 
@@ -771,9 +756,9 @@ start says so in the row. Another vault opening leaves the page open.
     them (`vault.md#sources`), and the card shows it as Added by
     (`panel.md#cards`).
   - **New events go into**: none, or a calendar of the vault that isn't
-    read-only, which a new event starts with (`newEventCalendar`,
-    `model/calendar.js`); a trip's own goes first (`openDraft`,
-    `model/drafts.js`).
+    read-only, which a new event starts with unless its project has a
+    calendar of its own (`newEventCalendar`, `model/calendar.js`;
+    `panel.md#draft`).
 - **On this PC**: what Avelor keeps outside the vaults
   (`architecture.md#storage`), counted as the page opens: the settings, the
   sign-ins and keys of every vault, the index, the web view's files and the
@@ -872,7 +857,6 @@ the days as they were.
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| A5 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | A7 | Job progress | the `job` event → `renderJob` (`features/jobs.js`) | — | a card per job, removed 1.5 s after done (8 s with a summary, but for one the status bar tells) |
 | A8 | Stop a job | the card's Stop | `cancel_job` → the job's requests cancelled; it ends `stopped · …` | an email fetch, a calendar sync, the reading of scans or attachments, an email analysis |
 | A9 | Language | Settings → the language or its form of address → `setLanguage` (`features/workspace/settings.js`) | `set_language {language, formal}` → `config.yaml` `language` | the row says what the next start shows (`localization.md#language`) |
@@ -880,6 +864,7 @@ the days as they were.
 | A11 | New events' calendar | Settings → the calendar → `calendarMenu` → `pickNewEventCalendar` | `set_prefs {prefs}` (`event_calendar`) | a new event starts in it |
 | A12 | Remove Avelor's data | Settings → Remove…, Remove and quit | `remove_data` → a close (`saving.md#closing-the-app`) → `Shell::removes`, `kept::remove` | quit, and its data gone from this PC; a save that can't be made leaves both |
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
+| A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | B1 | Filter by project | pill or No project → `selectProject` → `selected_project` (`NO_PROJECT` for No project) | — | lens, header, counts re-render |
 | B2 | Filter by source | source row → `selectSource(key)` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
@@ -887,7 +872,7 @@ the days as they were.
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → a draft card (`openDraft`, `panel.md#draft`); Create or Ctrl+Enter → `createDraft` | `create_entity {roles, title, …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}` | the draft is dropped and the new entity shown where it lives (`documents.show_made`); a failure stays on the card; Esc discards |
-| D8 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, projects}` per row ticked → `entity`; then `set_project {id, project}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
+| D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, projects}` per row ticked → `entity`; then `set_project {id, project}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
 | F1 | Sort / drag in Documents | header click (`onSortClick`, `features/lenses/documents.js`); row drag | — | multi-key sort in `sort_state`; drag preview chip |
 | F3 | Dashboard item | a Week event or task, a task card, a row of Upcoming, Payments, Recent files or Recent conversations → `selectDocument`; a transaction of Payments → `selectTransaction` | — | the entity (or the transaction) in the panel, its rows marked on the dashboard; a conversation in the assistant, beside what it is about |
 | F4 | Dashboard layout | a card's ×, the Cards menu, Show all cards, a card's head dropped on another, Reset layout; the Week card's gear | `set_prefs {prefs}` (`dashboard_cards`, `dashboard_closed`, `week_start`) | the cards in their order, the closed ones hidden and counted on the Cards button; kept across restarts |

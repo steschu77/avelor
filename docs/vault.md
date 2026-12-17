@@ -17,9 +17,8 @@
    records, lists.
 4. **Source of Truth**: the vault files are the source of truth for both
    documents (markdown) and structured records. The index is built by an
-   indexing; the catalog outside the vault holds nothing the files don't, and
-   spares it reading the files that didn't change (`vault.md#catalog`), so
-   deleting it loses nothing.
+   indexing; the catalog outside the vault is only a cache of the files
+   (`vault.md#catalog`).
 5. **ID-based Links**: every file has a unique ID (UUIDv7). Files can be
    renamed and moved freely; identity lives in frontmatter, not in the path.
 6. **Transparency**: the vault's state is always accessible to the user,
@@ -119,12 +118,9 @@ a deleted project join it again, a thread it dissolved is whole again.
   as links (`vault.md#metadata`). Ctrl+Z after a delete does bring them
   back (above); a restore is a step too, and Ctrl+Z puts the file back in
   the trash.
-- **Calendar events.** A two-way calendar sync deletes in Google the
-  trashed events of its calendar that it synced, and rewrites each trashed
-  file with `status: cancelled`: it stays in the trash, and a restore
-  brings it back cancelled. An event changed in Google before that sync is
-  restored instead, with Google's version. An event deleted for good before
-  the sync isn't deleted in Google (`calendar.md#two-way-sync`).
+- **Calendar events.** A two-way calendar sync deletes a trashed event in
+  Google and marks its file in the trash cancelled
+  (`calendar.md#two-way-sync`).
 - **Delete** in the trash and **Empty trash** remove files for good; both
   take two clicks. Empty removes the markdown and YAML files the trash
   lists with their originals, and the folders this leaves empty; anything
@@ -464,7 +460,8 @@ Block: `record:`
 A record is a pure YAML file with additional custom fields. Its card shows
 them and edits them in place (`panel.md#cards`): an entity's own fields are
 written by path, a key, `role.key`, or `role.<item id>.key` of a list's
-item (by its `id`, else its index), null removing it; the host reads the
+item (by its `id`, else its index; a map under an item id not there adds
+the item), null removing it; the host reads the
 result as an envelope before it writes, and the id, title, date, labels,
 projects, link, flags and source stay (`edit_entities`' `fields`,
 `api.md`).
@@ -1191,10 +1188,9 @@ the words a search reads (`vault.md#search`), in SQLite outside the vault
 is read: an indexing takes a file unchanged since its row from the row. It
 holds nothing the files don't: deleting it costs one full read.
 
-- **Where**: an SQLite file per vault in `%LOCALAPPDATA%\Avelor\catalog`,
-  on Linux `$XDG_CACHE_HOME/avelor/catalog` (`architecture.md#platforms`),
-  named by a hash of the vault's path and the format,
-  `<fnv1a_64 in hex>-v<format>.db`. The path is kept inside: a file made
+- **Where**: an SQLite file per vault in the app's `catalog` folder
+  (`architecture.md#platforms`), named by a hash of the vault's path and
+  the format, `<fnv1a_64 in hex>-v<format>.db`. The path is kept inside: a file made
   for another vault under the same name starts empty. Not in the vault,
   where a sync service or git would carry it along (`vault.md#principles`).
 - **A row** is a file's vault-relative path, its parts joined by `/`, and
@@ -1255,8 +1251,8 @@ holds nothing the files don't: deleting it costs one full read.
 ## Search <a id="search"></a>
 
 A search reads an entity's words: its title, its labels and its text
-(`search::words_of`). The text is the body as plain text, a line per
-block, list item, table row and code line (`markdown::plain_text`), then
+(`search::words_of`). The text is the body as plain text
+(`markdown::plain_text`), then
 the envelope's texts: the names, places, items, categories and messages
 its roles hold, and every string under a top-level key the app doesn't
 know, of any entity, dates too (`Envelope::text`); of the fields it knows,

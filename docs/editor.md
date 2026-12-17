@@ -278,10 +278,7 @@ flowchart TD
 
 Two directly-adjacent `<blockquote>` elements would be ambiguous on a
 markdown round-trip (commonly reparsed back as a single quote).
-`absorbBlockquote(quote, sibling, atStart)` is the primitive: it moves
-`sibling`'s children into `quote` and removes `sibling`, capturing its
-insertion point once before the move loop so children land in their
-original order.
+`absorbBlockquote` is the primitive that merges a sibling into the quote.
 
 **Nesting.** Tab wraps the quoted leaf holding the caret in another
 blockquote; adjacent nested blockquotes are absorbed into that wrapper.

@@ -174,10 +174,8 @@ card's content's pen or Esc, a card torn down while in edit mode, the
 project description's pen — after the save that ends an edit, so the host
 has the last text first (`reportEditing`, sent only when the list
 changed). Edit mode is a session of edits: leaving it, not each autosave,
-is the point to act on what was edited. The calendar sync uses it
-(`calendar.md#sync-points`): an edited event is synced when it leaves
-edit mode, and a calendar's auto-sync waits while one of its events is in
-edit mode, so a change from Google never lands in an open editor. The host
+is the point to act on what was edited. The calendar's sync points use it
+(`calendar.md#sync-points`). The host
 forgets the list when a vault opens, and the page loading opens one.
 Before a vault switch or Rebuild index every editor leaves edit mode,
 saving (`leaveEditModes`, as closing the app does). When the new vault opens, the
@@ -260,9 +258,8 @@ its file and when the file changed, or that it was deleted.
 ### Atomic writes <a id="atomic-writes"></a>
 
 Every overwriting write — vault files and the config folder — goes through
-`av_utils::fs::write_atomic`: a temporary `.{name}.tmp` beside the file,
-flushed, then renamed over it; on Linux it takes the mode of the file it
-replaces. A file another program holds open without
+`av_utils::fs::write_atomic`, so a crash or a full disk leaves the old
+file whole. A file another program holds open without
 delete sharing can't be replaced; that save fails visibly (its error in
 the status bar).
 
