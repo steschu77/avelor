@@ -177,7 +177,7 @@ inputEl.addEventListener('keydown', e => {
     highlight(at + (e.key === 'PageDown' ? PAGE : -PAGE));
   } else if (e.key === 'Enter') {
     runRow(e.ctrlKey);
-  } else if (e.key === 'Tab') {
+  } else if (e.code === 'Tab') { // WebKitGTK names the key `Unidentified` with Shift
     narrowTo(NARROW[(NARROW.indexOf(narrow) + (e.shiftKey ? NARROW.length - 1 : 1)) % NARROW.length]);
   } else if (e.key === 'Backspace' && narrow && !inputEl.value) {
     narrowTo('');

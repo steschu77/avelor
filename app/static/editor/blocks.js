@@ -43,6 +43,7 @@ export function createBlocks(editor, {
     return block ? block.tagName : null;
   }
 
+  const isList = node => node?.tagName === 'UL' || node?.tagName === 'OL';
   const isRootBlock = node => node.nodeType === Node.ELEMENT_NODE && ROOT_BLOCK_TAGS.includes(node.tagName);
 
   // The shape the rest counts on, after what the browser did on its own
@@ -76,6 +77,9 @@ export function createBlocks(editor, {
         list.remove();
       } else item.append(list);
       changed = true;
+    }
+    for (const li of editor.querySelectorAll('li')) {
+      if (isList(li.firstChild)) li.prepend(document.createElement('br'));
     }
     if (changed) restoreSelection(saved);
   }
@@ -186,10 +190,8 @@ export function createBlocks(editor, {
     return li && editor.contains(li) ? li : null;
   }
 
-  // Backspace at the very start of a list item un-indents it to a plain
-  // paragraph first, rather than immediately merging into the previous line
-  // (the list splits around it if it wasn't the first/last item). The
-  // paragraphs and lists in the item come out beside it.
+  // The item becomes a paragraph, the list split around it if it wasn't the
+  // first or last one; the paragraphs and lists in it come out beside it.
   function convertListItemToParagraph(li) {
     const list = li.parentNode;
     const followingItems = [];
@@ -237,7 +239,6 @@ export function createBlocks(editor, {
     const prev = block.previousElementSibling;
     if (!prev || !MERGEABLE_TAGS.includes(prev.tagName)) return false;
 
-    const saved = captureSelection();
     // A lone <br> is only ever the empty-block caret placeholder (see
     // ensureCaretable) -- drop it from both sides, or it becomes a stray
     // line break once real content is joined around it.
@@ -247,18 +248,20 @@ export function createBlocks(editor, {
     if (block.childNodes.length === 1 && block.firstChild.tagName === 'BR') {
       block.removeChild(block.firstChild);
     }
-    const caretNode = prev.lastChild;
-    const caretOffset = caretNode ? maxOffset(caretNode) : 0;
+    // The caret goes where the two meet.
+    const joint = document.createRange();
+    let end = prev.lastChild;
+    while (end?.lastChild) end = end.lastChild;
+    if (end?.nodeType === Node.TEXT_NODE) joint.setStart(end, maxOffset(end));
+    else joint.setStart(prev, prev.childNodes.length);
+    joint.collapse(true);
+    const { startContainer, startOffset } = joint;
     while (block.firstChild) prev.appendChild(block.firstChild);
     block.remove();
     ensureCaretable(prev);
-    restoreSelection(saved, n => (n === block ? prev : n));
-    if (!selectionInside(prev) && caretNode) {
-      const r = document.createRange();
-      r.setStart(caretNode, Math.min(caretOffset, maxOffset(caretNode)));
-      r.collapse(true);
-      selectRange(r);
-    }
+    joint.setStart(startContainer, startOffset);
+    joint.collapse(true);
+    selectRange(joint);
     return true;
   }
 
@@ -278,9 +281,10 @@ export function createBlocks(editor, {
     return true;
   }
 
-  // Shift+Tab in a nested list item: move it up after its parent item, taking
-  // the items that followed it along as its own nested list. At top level
-  // the item becomes a paragraph.
+  // Shift+Tab in a nested list item, Backspace at its start, Enter on an
+  // empty one: move it up after its parent item, taking the items that
+  // followed it along as its own nested list. At top level the item becomes a
+  // paragraph.
   function outdentListItem(li) {
     const list = li.parentNode;
     const parentLi = list.parentNode;
@@ -307,7 +311,7 @@ export function createBlocks(editor, {
   // Whether a list item has nothing of its own, only maybe a nested list.
   function isEmptyListItem(li) {
     return Array.from(li.childNodes).every(node =>
-      node.tagName === 'UL' || node.tagName === 'OL' ||
+      isList(node) ||
       (node.textContent === '' && node.tagName !== 'IMG' && !node.querySelector?.('img')));
   }
 

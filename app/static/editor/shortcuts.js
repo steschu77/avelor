@@ -30,6 +30,8 @@ export function createShortcuts(editor, {
     const numberMatch = textBefore.match(/^(\d{1,3})\. $/);
     const quoteMatch = /^> $/.test(textBefore);
     if (!headingMatch && !bulletMatch && !numberMatch && !quoteMatch) return false;
+    // A list at the start of an item would give it two bullets.
+    if ((bulletMatch || numberMatch) && block.parentNode.tagName === 'LI' && !block.previousSibling) return false;
 
     preRange.deleteContents();
 
