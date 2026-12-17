@@ -13,7 +13,7 @@ import { titled } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { registerAction, registerActions, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
-import { store, vaultOpen } from '../model/state.js';
+import { store, vaultIndexing, vaultOpen } from '../model/state.js';
 import { showError } from '../model/state.js';
 import { NO_PROJECT, entities, projectsInOrder, projectsOf } from '../model/entities.js';
 import { projects } from '../model/entities.js';
@@ -31,7 +31,7 @@ import { selectFilter } from './selection.js';
 import { openNewProject } from './header.js';
 import { projectMenu, toggleStar } from './projects.js';
 import { accountSources, addSourceItems, syncCalendar, vaultSources } from './sources.js';
-import { importLabel, importWatch, openWatch, renameWatch } from './workspace/folders.js';
+import { canImport, importLabel, importWatch, openWatch, renameWatch } from './workspace/folders.js';
 import { openEmailFetch } from './import/email.js';
 import { revealVault, switchVault } from './workspace/vault.js';
 
@@ -364,9 +364,9 @@ function sourcePen({ watch }) {
 }
 
 // The menu of the source `key`, as it is when it opens: first what gets new
-// things from it -- a watch's import (`importWatch`, dim while its folder
-// isn't chosen), an account's email or calendar sync (`syncSource`), with
-// its auto-sync -- then its settings, the watch's pane under Folders or the
+// things from it -- a watch's import (`importWatch`, dim while it can't,
+// `canImport`), an account's email or calendar sync (`syncSource`, a
+// calendar's dim while the vault is being read), with its auto-sync -- then its settings, the watch's pane under Folders or the
 // account's under Accounts.
 function sourceMenu(key) {
   const source = vaultSources().find(s => s.key === key);
@@ -374,12 +374,13 @@ function sourceMenu(key) {
   const { kind, watch, account, autoSync } = source;
   if (watch) {
     return [
-      { label: importLabel(watch), dim: !watch.folder, run: watch.folder ? () => importWatch(watch.id) : undefined },
+      { label: importLabel(watch), dim: !canImport(watch), run: canImport(watch) ? () => importWatch(watch.id) : undefined },
       { label: t('sidebar.menu_settings'), run: () => openWatch(watch.id) },
     ];
   }
+  const waits = kind === 'calendar' && vaultIndexing();
   return [
-    { label: kind === 'email' ? t('sidebar.menu_fetch') : t('sidebar.menu_sync_now'), run: () => syncSource(source) },
+    { label: kind === 'email' ? t('sidebar.menu_fetch') : t('sidebar.menu_sync_now'), dim: waits, run: waits ? undefined : () => syncSource(source) },
     { label: t('accounts.auto_sync'), checked: autoSync, run: () => setAutoSync(source, !autoSync) },
     { label: t('sidebar.menu_settings'), run: () => runAction('accounts.open', account) },
   ];
@@ -432,7 +433,7 @@ registerActions(() => [...accounts.values()].flatMap(accountSources).map(source 
   id: `sync.${source.key}`, group: 'get', also: source.also,
   ...(source.kind === 'email'
     ? { title: t('sidebar.fetch_email_for', { name: source.name }), icon: IMPORT_ICON, page: true }
-    : { title: t('sidebar.sync_now', { name: source.name }), icon: '#i-arrow-sync' }),
+    : { title: t('sidebar.sync_now', { name: source.name }), icon: '#i-arrow-sync', when: () => !vaultIndexing() }),
   run: () => syncSource(source),
 })));
 

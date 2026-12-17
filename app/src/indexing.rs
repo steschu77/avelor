@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime};
 use av_store::catalog::{CachedFile, Catalog, Words};
 use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
+use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::vault::{self, FileText, IndexControl, IndexEvent};
 use serde::Serialize;
@@ -16,6 +17,7 @@ use crate::calendar;
 use crate::catalog::CatalogThread;
 use crate::email;
 use crate::jobs::JobKind;
+use crate::protocol::Req;
 use crate::search;
 use crate::texts::Text;
 
@@ -79,6 +81,18 @@ impl App {
     /// know every entity.
     pub fn indexing(&self) -> bool {
         self.indexing.running.is_some()
+    }
+
+    // ------------------------------------------------------------------------
+    /// `req` back, unless the indexing still runs, which refuses it: for what
+    /// looks up in the index whether the vault has an entity already, and
+    /// would make one not read yet a second time.
+    pub fn once_indexed(&self, req: Req) -> Option<Req> {
+        if !self.indexing() {
+            return Some(req);
+        }
+        req.fail(Error::NotInitialized, Text::new("vault.being_read"));
+        None
     }
 
     // ------------------------------------------------------------------------
@@ -277,8 +291,41 @@ fn known_text(file: CachedFile) -> (PathBuf, FileText) {
 mod tests {
     use super::*;
     use crate::testing::{Harness, parse};
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use std::fs;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn syncs_and_imports_are_refused_until_the_vault_is_read() {
+        let mut h = Harness::new("refused-reading");
+        let root = h.vault();
+        crate::api::switch_to(&mut h.app, root);
+        assert!(h.app.indexing());
+        let id = Id::generate();
+        let commands = [
+            ("calendar_sync", json!({ "account": id, "calendar": "c" })),
+            ("email_search", json!({ "account": id, "filter": {} })),
+            ("email_fetch", json!({ "account": id, "ids": ["g1"] })),
+            ("statements_import", json!({ "watch": id })),
+            ("scan_list", json!({ "watch": id })),
+        ];
+        let req = |cmd: &str, args: &Value| json!({ "id": 7, "cmd": cmd, "args": args });
+        for (cmd, args) in &commands {
+            h.app.on_web_message(req(cmd, args).to_string());
+        }
+        h.wait_indexed();
+        for (cmd, args) in &commands {
+            h.app.on_web_message(req(cmd, args).to_string());
+        }
+        h.run_queue();
+        let sent = parse(&h.take());
+        let codes: Vec<&str> = sent
+            .iter()
+            .filter(|m| m["re"] == 7)
+            .map(|m| m["err"]["code"].as_str().unwrap())
+            .collect();
+        assert_eq!(codes, [["not_initialized"; 5], ["not_found"; 5]].concat());
+    }
 
     // ------------------------------------------------------------------------
     /// `n` notes in `root`'s `Notes`, titled `<title> <i>`; their ids.

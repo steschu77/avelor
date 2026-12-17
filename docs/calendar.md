@@ -20,9 +20,10 @@ message in the status bar.
 Checking a calendar creates its calendar entity in `Calendar/`
 (`calendar::ensure_entities`), so an event can be moved into it before its
 first sync; so do the account pane's list, for a checked one that has none,
-and a sync. The check and the list create none while the vault is indexed:
-one not read yet would be created a second time. Unchecking a calendar
-keeps its entity.
+and a sync. None is created while the vault is indexed, as one not read yet
+would be created a second time: the check and the list leave it, and a sync
+is refused until then (`api.md#rules`). Unchecking a calendar keeps its
+entity.
 
 The first sync fetches the events from a year back on; later syncs only
 fetch what changed since (Google's sync token, `vault.md#remote`). Events

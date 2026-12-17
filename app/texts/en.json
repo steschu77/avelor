@@ -1664,7 +1664,6 @@
   "settings.gone.vaults": "The vaults are as they were, each in its folder.",
   "settings.help": "Help and settings",
   "settings.in_form": "{language} ({form})",
-  "settings.indexing": "The vault is still being read; try again in a moment.",
   "settings.intro": "How Avelor works for you on this PC. A change takes effect at once; one that waits for the next start says so. What everyone who opens the vault shares is set on its own pages.",
   "settings.kept.ai": {
     "one": "{n} AI key",
@@ -2035,6 +2034,7 @@
   "vault.ask_many": "{folder} isn’t a vault yet and holds {files} or more. Avelor would read every markdown and YAML file in it.",
   "vault.ask_root": "{folder} is a whole drive, and not a vault yet. Avelor would read every markdown and YAML file on it.",
   "vault.bad_name": "“{name}” can’t be a folder’s name.",
+  "vault.being_read": "The vault is still being read; try again in a moment.",
   "vault.choose_another": "Choose another…",
   "vault.classification": "Classification",
   "vault.classification_note": "What has none of its own: {means}. An entity's own goes first, and its type's where that is stricter.",

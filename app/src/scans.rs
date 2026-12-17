@@ -206,8 +206,12 @@ fn analysis_works(app: &App, settings: &WatchSettings) -> Result<(), (Error, Tex
 // ----------------------------------------------------------------------------
 /// `scan_list {watch}`: list the watch's files on a worker. Answers
 /// `{listed, files, job}`, each file with what is known of it, and the job
-/// reading this watch's files, if one is running.
+/// reading this watch's files, if one is running. Refused while the vault is
+/// indexed.
 pub fn scan_list(app: &mut App, req: Req, id: Id) {
+    let Some(req) = app.once_indexed(req) else {
+        return;
+    };
     let settings = match app.watches.get(id) {
         Ok(watch) => watch.settings().clone(),
         Err(e) => return req.err(e),

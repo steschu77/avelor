@@ -1734,7 +1734,6 @@
   "settings.gone.vaults": "Las bóvedas están como estaban, cada una en su carpeta.",
   "settings.help": "Ayuda y ajustes",
   "settings.in_form": "{language} ({form})",
-  "settings.indexing": "La bóveda aún se está leyendo; inténtalo de nuevo en un momento.",
   "settings.intro": "Cómo trabaja Avelor para ti en este PC. Un cambio vale al momento; el que espera al próximo inicio lo dice. Lo que comparten todos los que abren la bóveda se ajusta en sus propias páginas.",
   "settings.kept.ai": {
     "one": "{n} clave de IA",
@@ -2108,6 +2107,7 @@
   "vault.ask_many": "{folder} aún no es una bóveda y contiene {files} o más. Avelor leería todos los archivos Markdown y YAML que contiene.",
   "vault.ask_root": "{folder} es una unidad entera y aún no es una bóveda. Avelor leería todos los archivos Markdown y YAML que contiene.",
   "vault.bad_name": "«{name}» no puede ser el nombre de una carpeta.",
+  "vault.being_read": "La bóveda aún se está leyendo; inténtalo de nuevo en un momento.",
   "vault.choose_another": "Elegir otra…",
   "vault.classification": "Clasificación",
   "vault.classification_note": "Lo que no tiene una propia: {means}. La propia de un elemento va primero, y la de su tipo donde es más estricta.",

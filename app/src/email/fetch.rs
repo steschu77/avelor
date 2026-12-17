@@ -141,8 +141,11 @@ pub(crate) struct FetchRequest {
 /// remembered in the account first. With the analysis on, or the
 /// attachments read, their picks are checked first (`AiAccounts::choose`):
 /// refused, nothing is fetched; else the attachments are read and the new
-/// emails analysed after the fetch.
+/// emails analysed after the fetch. Refused while the vault is indexed.
 pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
+    let Some(req) = app.once_indexed(req) else {
+        return;
+    };
     if app.email.fetch.is_some() {
         let what = "a second email fetch".to_string();
         return req.fail(
