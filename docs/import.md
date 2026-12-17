@@ -322,8 +322,8 @@ whichever watch imported it.
   with nothing else writes no statement. The statement whose last transaction
   is the account's newest replaces the account's pending transactions: they
   leave the older statements, and a new transaction of a removed one's card
-  day and amount takes its `id`, `linked-to` and `recurring-payment`. An older
-  statement brings no pending transactions.
+  day and amount takes its `id`, `linked-to`, `recurring-payment` and the keys
+  the app doesn't know. An older statement brings no pending transactions.
 - **Transfers**: a posted transaction out whose `iban` names another bank
   account of the vault (by the number's digits, as an IBAN ends with it)
   and a posted transaction of the same amount into that account, at most 3

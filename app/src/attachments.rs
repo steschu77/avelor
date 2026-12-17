@@ -516,7 +516,7 @@ mod tests {
             file: Some("bill.pdf".into()),
             name: Some(name.into()),
             size: Some(4),
-            encrypted: false,
+            ..Default::default()
         };
         doc.set_original(original("Rechnung.pdf"));
         assert_eq!(step_for(Some(&doc), None), Step::Unread, "no file");

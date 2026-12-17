@@ -363,6 +363,8 @@ pub struct Original {
     /// An encrypted PDF, which no model is sent (import.md#reading-pdfs).
     #[serde(default, skip_serializing_if = "is_false")]
     pub encrypted: bool,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 // ----------------------------------------------------------------------------
@@ -434,6 +436,8 @@ pub struct Transaction {
         skip_serializing_if = "Option::is_none"
     )]
     pub recurring_payment: Option<Id>,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 impl Transaction {
@@ -519,6 +523,8 @@ pub struct RecurringPayment {
 pub struct Amount {
     pub from: DateTime,
     pub amount: f64,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 // ----------------------------------------------------------------------------
@@ -597,6 +603,8 @@ pub struct Exception {
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 // ----------------------------------------------------------------------------
@@ -755,6 +763,8 @@ pub struct ConversationMessage {
     /// What the reply proposes to write (assistant.md#proposals).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub proposals: Vec<Proposal>,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 // ----------------------------------------------------------------------------
@@ -770,6 +780,8 @@ pub struct Proposal {
     pub why: Option<String>,
     #[serde(default)]
     pub task: Task,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 // ----------------------------------------------------------------------------
@@ -795,6 +807,8 @@ pub struct Conversation {
 pub struct Placeholder {
     pub entity: Id,
     pub path: String,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 // ----------------------------------------------------------------------------
@@ -1242,6 +1256,7 @@ fn strings<'a>(out: &mut Vec<&'a str>, value: &'a serde_yaml_ng::Value) {
 mod tests {
     use super::*;
     use crate::shared::OneOrMany::Many;
+    use serde_yaml_ng::Value;
 
     const DOC: &str = "\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\nprojects: [01a077f7-7e89-7263-b36d-ad63c20809e2]\ntitle: Test\ntags: [a, b]\ncustom_key: kept\nremote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\nemail:\n  to: []";
     const ID: &str = "01a06d07-2b70-708c-9c71-7ddfaa46c0f5";
@@ -1711,6 +1726,106 @@ contact:
         let env = Envelope::parse(&other).unwrap();
         assert_eq!(env.linked_to, None);
         assert_eq!(env.compose().unwrap(), other);
+    }
+
+    /// Puts a key of the user's own into each map under `value`, its value
+    /// the map's `path`; a map of names (`placeholders`) takes none itself.
+    fn add_own_keys(value: &mut Value, path: &str, added: &mut Vec<String>) {
+        match value {
+            Value::Mapping(map) => {
+                for (key, inner) in map.iter_mut() {
+                    let key = key.as_str().unwrap();
+                    add_own_keys(inner, &format!("{path}.{key}"), added);
+                }
+                if !path.ends_with(".placeholders") {
+                    map.insert("my-note".into(), path.into());
+                    added.push(path.to_string());
+                }
+            }
+            Value::Sequence(items) => {
+                for (i, item) in items.iter_mut().enumerate() {
+                    add_own_keys(item, &format!("{path}[{i}]"), added);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn a_key_of_the_users_own_stays_in_every_block() {
+        let date = "2026-12-01";
+        let roles = format!(
+            "project:
+  facts: {{days: {{from: {date}}}}}
+  documents: [{{name: quotes}}]
+  payments: [{{name: payout}}]
+  afterwards: [{{title: The warranty ends}}]
+  lanes: [{{name: Work, spans: [{{from: {date}, to: {date}}}]}}]
+  sketch: {{window: {{from: {date}}}, stops: [{{place: Rome}}], back: {{by: train}}}}
+thread: {{}}
+calendar: {{}}
+bank-account: {{}}
+document: {{original: {{file: a.pdf}}}}
+message: {{}}
+statement: {{transactions: [{{memo: Pizza}}]}}
+recurring-payment: {{amounts: [{{from: {date}, amount: 5}}]}}
+event: {{exceptions: [{{original: {date}}}]}}
+task: {{}}
+contact: {{}}
+id-documents: [{{type: passport}}]
+record: {{}}
+list: {{}}
+email: {{}}
+conversation:
+  messages: [{{content: Hi, proposals: [{{id: {ID}, title: Pay, task: {{due: {date}}}}}]}}]
+  placeholders: {{iban: {{entity: {ID}, path: bank-account.iban}}}}
+"
+        );
+        let sources = ["created", "file", "remote", "scan", "web", "ai", "import"];
+        let sources = sources.map(|source| format!("{source}: {{}}\n"));
+        for yaml in sources.iter().chain([&roles]) {
+            let mut value: Value = serde_yaml_ng::from_str(yaml).unwrap();
+            let mut added = Vec::new();
+            add_own_keys(&mut value, "", &mut added);
+            let written = serde_yaml_ng::to_string(&value).unwrap();
+            let env = Envelope::parse(&written).unwrap();
+            let composed: Value = serde_yaml_ng::from_str(&env.compose().unwrap()).unwrap();
+            let mut kept = Vec::new();
+            own_keys(&composed, &mut kept);
+            added.retain(|path| !kept.contains(path));
+            assert!(added.is_empty(), "lost in {added:?}");
+        }
+    }
+
+    /// The values `add_own_keys` gave the keys still under `value`.
+    fn own_keys(value: &Value, found: &mut Vec<String>) {
+        match value {
+            Value::Mapping(map) => {
+                found.extend(
+                    map.get("my-note")
+                        .and_then(|v| v.as_str())
+                        .map(String::from),
+                );
+                map.values().for_each(|inner| own_keys(inner, found));
+            }
+            Value::Sequence(items) => items.iter().for_each(|item| own_keys(item, found)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn every_block_has_room_for_keys_of_the_users_own() {
+        // A new type without `extra` would lose them with the next save.
+        let source = include_str!("envelope.rs");
+        let types = source.split("\nmod tests").next().unwrap();
+        let types = types.split("\npub struct ").skip(1);
+        let without: Vec<&str> = types
+            .filter_map(|rest| rest.split_once("\n}"))
+            .filter(|(fields, _)| !fields.contains("pub extra: Extra"))
+            .map(|(fields, _)| fields.split([' ', '<']).next().unwrap())
+            .collect();
+        // What `Roles` doesn't know is the envelope's.
+        assert_eq!(without, ["Roles"]);
     }
 
     #[test]

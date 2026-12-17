@@ -37,9 +37,11 @@ Obsidian interop isn't a goal: the vault stays close where it's free
 
 Each file in the vault is either a markdown file with YAML frontmatter or a
 pure YAML file (`*.md`, `*.yaml` or `*.yml`, in upper or lower case). The YAML
-frontmatter holds the file's metadata. The BOM, the line endings and
-frontmatter keys the app doesn't know are kept as they are
-(`av_utils::text::renormalize`, `Envelope.extra`).
+frontmatter holds the file's metadata. The BOM and the line endings are
+kept as they are (`av_utils::text::renormalize`), and so are the keys the
+app doesn't know, in the frontmatter, its blocks and the entries of their
+lists (`extra` in each type of `av-vault/envelope.rs`). A save writes the
+YAML anew, so its comments (`# …`) are lost.
 The indexing reads no other file; a document can name one as its original
 (`vault.md#document`). It skips every name that starts with a dot, files
 and folders, and doesn't follow symbolic links.
@@ -573,7 +575,7 @@ An event is a markdown file with the following additional fields:
 
   Taken from Google only and never written back; an occurrence that
   differs in nothing kept here (e.g. only its description or guests) isn't
-  listed. Optional.
+  listed, unless it has keys the app doesn't know. Optional.
 
 A trip's events (vault.md#project) say what part of it they are; all
 optional, and the vault's own (never written to Google):

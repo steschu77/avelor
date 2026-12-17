@@ -458,11 +458,16 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
         Some(d) => (Some(d.text), d.placeholders, d.left_out),
         None => (None, Placeholders::new(), Vec::new()),
     };
-    let fresh = placeholders
-        .iter()
-        .any(|(name, p)| conversation.placeholders.get(name) != Some(p));
-    if fresh {
-        conversation.placeholders.extend(placeholders);
+    // One kept already stays as it is, with the keys the app doesn't know.
+    let fresh: Placeholders = placeholders
+        .into_iter()
+        .filter(|(name, p)| {
+            let kept = conversation.placeholders.get(name);
+            kept.is_none_or(|kept| (kept.entity, &kept.path) != (p.entity, &p.path))
+        })
+        .collect();
+    if !fresh.is_empty() {
+        conversation.placeholders.extend(fresh);
         if let Err(e) = save(app, id, conversation.clone()) {
             log::warn!("Chat {id}: its placeholders not kept: {e}");
         }
@@ -1176,6 +1181,32 @@ mod tests {
         assert_eq!(reply["content"], "Your IBAN is DE89 3704 0044.");
         assert_eq!(reply["personal"], true);
         assert!(reply["html"].as_str().unwrap().contains("DE89 3704 0044"));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_placeholders_own_keys_stay_with_the_next_message() {
+        const RECORD: &str = "01a0e1cc-a24c-7490-82fe-e75669985b46";
+        let record = format!(
+            "id: {RECORD}\ntitle: Checking\nclassification: masked\nrecord: {{}}\niban: DE89 3704 0044\n"
+        );
+        let files = [("Records/checking.rec.yaml", record)];
+        let model = "gpt-oss:120b-cloud";
+        let (mut h, id, ..) = chat_about("chat-own-keys", model, "Yes.", RECORD, &files);
+        let mut written = conversation(&h, id);
+        let iban = written.placeholders.get_mut("checking-iban").unwrap();
+        iban.extra = [("my-note".into(), "kept".into())].into();
+        let parent = written.messages[1].id;
+        save(&mut h.app, id, written).unwrap();
+
+        let args = json!({ "conversation": id, "parent": parent, "text": "And now?" });
+        h.call("chat_send", args);
+        let written = conversation(&h, id);
+        assert_eq!(written.messages.len(), 3, "the question is asked");
+        assert_eq!(
+            written.placeholders["checking-iban"].extra["my-note"],
+            "kept"
+        );
     }
 
     // ------------------------------------------------------------------------

@@ -171,6 +171,7 @@ pub fn with_placeholders(
             Placeholder {
                 entity,
                 path: path.join("."),
+                extra: Default::default(),
             },
         );
     }
@@ -267,7 +268,15 @@ pub fn with_id_numbers(frontmatter: &mut Value, entity: Id, title: &str, given: 
             n += 1;
         }
         item["number"] = Value::String(format!("{{{name}}}"));
-        given.insert(name, Placeholder { entity, path });
+        let extra = Default::default();
+        given.insert(
+            name,
+            Placeholder {
+                entity,
+                path,
+                extra,
+            },
+        );
     }
 }
 
@@ -374,7 +383,8 @@ mod tests {
             given["checking-iban"],
             Placeholder {
                 entity,
-                path: "bank-account.iban".into()
+                path: "bank-account.iban".into(),
+                extra: Default::default(),
             }
         );
     }

@@ -123,5 +123,6 @@ fn proposal(found: &FoundTask) -> Proposal {
             due: found.due,
             ..Default::default()
         },
+        extra: Default::default(),
     }
 }

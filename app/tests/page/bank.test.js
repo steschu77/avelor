@@ -229,6 +229,12 @@ test('an amount from a day on takes the place of the one from that day', () => {
   equal(amountsOf(undefined), []);
 });
 
+test("an amount's other keys stay when it changes", () => {
+  const role = { amounts: [{ from: '2027-03-01', amount: -1200, why: 'the index' }, { from: '2027-01-01', amount: -1150 }] };
+  equal(withAmount(role, '2027-03-01', -1300).amounts, [{ from: '2027-01-01', amount: -1150 }, { from: '2027-03-01', amount: -1300, why: 'the index' }]);
+  equal(withAmount(role, '2027-02-01', -1160).amounts[1], { from: '2027-02-01', amount: -1160 });
+});
+
 test('what is expected starts where the statements end, without what is paid', () => {
   const amounts = [{ from: '2027-01-01', amount: -1150 }, { from: '2027-04-01', amount: -1200 }];
   const payment = rent([['jan', '2027-01-02', -1150], ['feb', '2027-02-02', -1150]], '2027-02-03', { amounts });
