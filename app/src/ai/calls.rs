@@ -58,12 +58,21 @@ pub struct ModelCalls {
 
 impl ModelCalls {
     // ------------------------------------------------------------------------
-    /// Take out the call whose turn it is. Stopped ones are dropped.
-    fn next(&mut self) -> Option<Waiting> {
+    /// Take out the call whose turn it is, none `held` back. Stopped ones are
+    /// dropped.
+    fn next(&mut self, held: impl Fn(Caller) -> bool) -> Option<Waiting> {
         self.waiting.retain(|call| !call.cancel.is_cancelled());
-        let places = self.waiting.iter().map(|call| call.caller.place());
-        let (i, _) = places.enumerate().min_by_key(|(_, place)| *place)?;
+        let calls = self.waiting.iter().map(|call| call.caller).enumerate();
+        let (i, _) = calls
+            .filter(|(_, caller)| !held(*caller))
+            .min_by_key(|(_, caller)| caller.place())?;
         Some(self.waiting.remove(i))
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether a call of `caller` waits for its turn.
+    pub fn waits(&self, caller: Caller) -> bool {
+        self.waiting.iter().any(|call| call.caller == caller)
     }
 
     // ------------------------------------------------------------------------
@@ -110,10 +119,12 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// Start the next call, unless one is under way, and tell the others
-    /// what they wait for.
-    fn next_call(&mut self) {
+    /// what they wait for. A paused job's is held back.
+    pub fn next_call(&mut self) {
+        let jobs = &self.jobs;
+        let held = |caller| matches!(caller, Caller::Job(id) if jobs.is_paused(id));
         if self.calls.running.is_none()
-            && let Some(call) = self.calls.next()
+            && let Some(call) = self.calls.next(held)
         {
             let Waiting {
                 caller,
@@ -162,6 +173,7 @@ impl App {
         let callers: Vec<Caller> = waiting
             .filter(|call| !call.cancel.is_cancelled() && call.caller != running)
             .map(|call| call.caller)
+            .filter(|caller| !matches!(caller, Caller::Job(id) if self.jobs.is_paused(*id)))
             .collect();
         for caller in callers {
             self.tell_waiting(caller, Some(text.clone()));
@@ -296,6 +308,31 @@ mod tests {
         c1.send(()).unwrap();
         let (said, _) = logged(&mut h, &log, 4);
         assert_eq!(said, ["a asked", "a applied", "c asked", "c applied"]);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_paused_job_s_call_waits_until_it_is_resumed() {
+        let mut h = Harness::new("calls-paused");
+        let address = FakeOllama::new(&["m"]).start();
+        let ai = local(&address, "m");
+        let log = Log::default();
+        let [a, b, c] = ["a", "b", "c"].map(|label| job(&mut h, label));
+        let a1 = ask(&mut h, &log, a, &ai, "a");
+        let b1 = ask(&mut h, &log, b, &ai, "b");
+        let c1 = ask(&mut h, &log, c, &ai, "c");
+        logged(&mut h, &log, 1);
+        let sent = h.call("pause_job", serde_json::json!({ "id": b }));
+        assert_eq!(sent[0]["data"]["state"], "paused", "at once");
+        assert_eq!(waits(&sent, b), "");
+        a1.send(()).unwrap();
+        c1.send(()).unwrap();
+        let (said, _) = logged(&mut h, &log, 4);
+        assert_eq!(said[2..], ["c asked", "c applied"]);
+
+        h.call("resume_job", serde_json::json!({ "id": b }));
+        b1.send(()).unwrap();
+        assert_eq!(logged(&mut h, &log, 6).0[4..], ["b asked", "b applied"]);
     }
 
     // ------------------------------------------------------------------------

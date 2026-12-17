@@ -106,7 +106,7 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
   another type stays unread; an encrypted PDF is marked, not read; one
   that fails keeps its document without text. A body is written only while
   it is still empty. The spend limit is checked before each file the model
-  reads. The summary: "3 read · 1 failed · 1 unread · 1 encrypted"; one
+  reads, and the read pauses at it (`architecture.md#jobs`). The summary: "3 read · 1 failed · 1 unread · 1 encrypted"; one
   notice names the first failure. Stop ends it, and so does a vault
   switch; the analysis starts when it ends, unless it was stopped, and
   takes the attachments read too (`email.md#analysis`).
@@ -158,7 +158,8 @@ feature picks its model (`accounts.md#model-choice`).
   Replace while it still lacks one (a reply has none). The
   section says so under the sentence of what is sent; Stop ends it, and so does a vault
   switch. The spend limit is checked before each email and attachment; once
-  it is reached, the rest is left and a notice says so.
+  it is reached, the analysis pauses, a notice says so, and Resume goes on
+  (`architecture.md#jobs`).
   The summary counts the conversations Medium wrote and the tasks they
   propose: "18 analysed · 4 conversations · 3 tasks proposed · 1 unchanged ·
   1 failed".

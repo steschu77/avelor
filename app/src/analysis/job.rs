@@ -40,6 +40,8 @@ const LITE_ATTEMPTS: u32 = 3;
 pub(super) struct Run {
     /// What its notices start with (`Batch::notices`).
     pub(super) notices: Text,
+    /// `Batch::what`.
+    what: Text,
     pub(super) ai: Resolved,
     pub(super) level: AnalysisLevel,
     pub(super) context: Context,
@@ -316,6 +318,7 @@ pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
     );
     let run = Run {
         notices: batch.notices,
+        what: batch.what,
         queue: AiQueue::new(Some(resolved.account), queue),
         ai: resolved,
         level: analysis.level,
@@ -339,8 +342,14 @@ fn pump(app: &mut App, job: Id) {
     if run.queue.is_empty() {
         return finish(app, job);
     }
+    if app.job_rests(job) {
+        return;
+    }
+    let Some(run) = app.analysis.runs.get_mut(&job) else {
+        return;
+    };
     if let Err(text) = run.queue.check_limit(&app.ai) {
-        return stop_at_limit(app, job, text);
+        return app.hold_job(job, text);
     }
     let Some(ask) = run.queue.start() else {
         return;
@@ -365,7 +374,8 @@ fn pump(app: &mut App, job: Id) {
 /// The model answered for the email or attachment being analysed: write what
 /// it found, or count the failure; then the next. An answer that isn't the JSON
 /// object is asked again, up to `LITE_ATTEMPTS` times in all, unless it was
-/// cut off. Every answer is logged whole with the model's reasoning, at
+/// cut off. A failure that would meet every email pauses the analysis, this
+/// one left for then (`ai::meets_all`). Every answer is logged whole with the model's reasoning, at
 /// debug level (`development.md#diagnosis`). Ignored if the run is gone
 /// (stopped).
 fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
@@ -400,7 +410,14 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
                 n => Text::new("analysis.asked").arg("error", e).arg("n", n),
             })
         }
-        Err(e) => Err(ai::chat_error(run.ai.provider, &run.ai.address, &e)),
+        Err(e) => {
+            let why = ai::chat_error(run.ai.provider, &run.ai.address, &e);
+            if ai::meets_all(&e) {
+                run.queue.again(ask);
+                return app.hold_job(job, why);
+            }
+            Err(why)
+        }
     };
     let item = ask.item;
     let by = (run.ai.model.clone(), account);
@@ -549,15 +566,18 @@ pub fn stop(app: &mut App, job: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// The account has reached its spend limit (`text` says so): say it once,
-/// and stop the analysis as Stop does.
-fn stop_at_limit(app: &mut App, job: Id, text: Text) {
-    let Some(run) = app.analysis.runs.get(&job) else {
+/// Go on with the analysis `job`, which was paused, with its account as it is
+/// now; paused again if that refuses.
+pub fn go_on(app: &mut App, job: Id) {
+    let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
     };
-    let notice = Text::new("job.notice").arg("job", run.notices.clone());
-    app.notice(notice.arg("text", text));
-    stop(app, job);
+    match app.ai.again(&run.ai, run.what.clone()) {
+        Ok(ai) => run.ai = ai,
+        Err(refusal) if !run.queue.is_busy() => return app.hold_job(job, refusal.text),
+        Err(_) => {} // the next item meets it
+    }
+    pump(app, job);
 }
 
 // ----------------------------------------------------------------------------
@@ -567,7 +587,7 @@ fn finish(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.remove(&job) else {
         return;
     };
-    app.end_job_with(job, run.counts.summary(&run.queue), run.queue.limit(), None);
+    app.end_job_with(job, run.counts.summary(&run.queue), None);
     ai::account_used(app, run.ai.account);
     if let Some(notice) = run.queue.failures(run.notices.clone(), run.failed.clone()) {
         app.notice(notice);

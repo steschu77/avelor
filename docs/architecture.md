@@ -247,12 +247,23 @@ before the stop and ends itself. Feature slots that hold snapshots for
 failure of one entity (an email, an event) is a `notice` plus the job's
 summary. `end_job` keeps its summary in the log too, under the job's kind;
 `end_job_with` makes it of the job's counts, "stopped · " before
-them or "· spend limit reached" after them (`job_summary`). A job the user
+them. A job the user
 started ends through `end_job_answering`, its `Answer` telling the status
 bar what it did and what it wrote (`Wrote`: nothing, a failure, one
 entity, or a source's entries; `ui.md#status-bar`), which an auto-sync's doesn't. A job that has
 a model take its items one after the other keeps them in an `AiQueue`
-(`ai/queue.rs`), and asks it in turn (`architecture.md#model-calls`). A vault switch stops the jobs bound to the vault and the
+(`ai/queue.rs`), and asks it in turn (`architecture.md#model-calls`).
+Such a job can be paused (`pausable`: the reading of scans or attachments,
+an email analysis): `pause_job` lets the item under way finish and starts
+no other, as its `pump` asks `App::job_rests` first; `resume_job` goes on
+with the account as it is then (`AiAccounts::again`: a new key or address
+counts, but a job that read with a model on this PC never moves to one
+elsewhere). What would meet every item, not one, pauses it too, with the
+reason on its card and in a notice (`App::hold_job`): the spend limit
+reached, the server out of reach, the key refused, nothing left to pay
+with, the model gone, too many requests (`ai::meets_all`). The item that
+met it is asked again on Resume, not counted as failed. Stop ends a
+paused job as a running one. A vault switch stops the jobs bound to the vault and the
 assistant's replies, and opens the new vault once they have ended
 (`switch_vault_when_stopped`); Rebuild index opens the same vault this
 way. A new long operation becomes a job through
@@ -279,6 +290,8 @@ share its memory and its processor, so their calls take turns:
   reply's message.
 - The turn ends when the call's worker has returned, after a stop too, as
   Ollama works on until then. A call stopped while it waits is dropped.
+- **A paused job gives its turn away**: its call waits on, and the next one
+  goes (`#jobs`).
 
 A PDF takes its turn even if its text layer turns out to be enough, which
 only its worker finds out.
@@ -446,7 +459,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
-| `jobs.rs` | the jobs helper: start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); a job's summary (`count_summary`, `job_summary`); its tests |
+| `jobs.rs` | the jobs helper: start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
 | `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the conflict copy shared with calendar sync (`keep_conflict_copy`, `keep_held`); their dispatch tests |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |

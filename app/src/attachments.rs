@@ -210,6 +210,12 @@ fn pump(app: &mut App, job: Id) {
         let Some(&id) = read.queue.front() else {
             return finish(app, job);
         };
+        if app.job_rests(job) {
+            return;
+        }
+        let Some(read) = app.attachments.reads.get_mut(&job) else {
+            return;
+        };
         let index = app.vault.index();
         let step = step_for(
             index.entry(&id).map(|e| &e.doc),
@@ -236,7 +242,7 @@ fn pump(app: &mut App, job: Id) {
         };
         if kind.by_model() {
             if let Err(text) = read.queue.check_limit(&app.ai) {
-                return stop_at_limit(app, job, text);
+                return app.hold_job(job, text);
             }
         }
         read.queue.start();
@@ -257,12 +263,21 @@ fn pump(app: &mut App, job: Id) {
 
 // ----------------------------------------------------------------------------
 /// The document `id` was read: write its text, or count the failure; then
-/// the next. Ignored if the read is gone (stopped).
+/// the next. A failure that would meet every document pauses the read, this
+/// one left for then (`ReadError::meets_all`). Ignored if the read is gone
+/// (stopped).
 fn on_read(app: &mut App, job: Id, id: Id, kind: Kind, result: Result<String, ReadError>) {
     let Some(read) = app.attachments.reads.get_mut(&job) else {
         return;
     };
     read.queue.end();
+    if let Err(e) = &result
+        && e.meets_all()
+    {
+        let why = e.words(&read.engine);
+        read.queue.again(id);
+        return app.hold_job(job, why);
+    }
     if let Err(ReadError::File(e)) = &result {
         log::warn!("Attachment read {job}: could not read the file of {id}: {e}");
     }
@@ -364,15 +379,18 @@ pub fn stop(app: &mut App, job: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// The read's account has reached its spend limit (`text` says so): say
-/// it once, and stop the read as Stop does.
-fn stop_at_limit(app: &mut App, job: Id, text: Text) {
-    let Some(read) = app.attachments.reads.get(&job) else {
+/// Go on with the read `job`, which was paused, with its account as it is
+/// now; paused again if that refuses.
+pub fn go_on(app: &mut App, job: Id) {
+    let Some(read) = app.attachments.reads.get_mut(&job) else {
         return;
     };
-    let label = Text::new("attachments.reading").arg("email", read.email.as_str());
-    app.notice(Text::new("job.notice").arg("job", label).arg("text", text));
-    stop(app, job);
+    match read.engine.again(&app.ai, reading()) {
+        Ok(engine) => read.engine = engine,
+        Err(refusal) if !read.queue.is_busy() => return app.hold_job(job, refusal.text),
+        Err(_) => {} // the next file meets it
+    }
+    pump(app, job);
 }
 
 // ----------------------------------------------------------------------------
@@ -384,12 +402,7 @@ fn finish(app: &mut App, job: Id) {
         return;
     };
     let stopped = app.job_stopping(job);
-    app.end_job_with(
-        job,
-        read.counts.summary(&read.queue),
-        read.queue.limit(),
-        None,
-    );
+    app.end_job_with(job, read.counts.summary(&read.queue), None);
     if let Some(account) = read.queue.account() {
         ai::account_used(app, account);
     }
@@ -407,7 +420,7 @@ mod tests {
     use super::*;
     use crate::analysis::AnalysisLevel;
     use crate::testing::{FakeOllama, Harness, TestPage, encrypted, parse, pdf_of, shown, words};
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use std::fs;
     use std::sync::{Arc, Mutex};
 
@@ -605,6 +618,45 @@ mod tests {
         );
         assert_eq!(body(&h, "photos.zip.md"), "");
         assert_eq!(body(&h, "typed.jpg.md"), "Typed by hand.\n");
+        let email = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
+        assert!(email.contains("title: Abschlag Oktober"), "{email}");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_read_paused_by_its_server_goes_on_to_the_analysis() {
+        let mut h = with_attachments("attachments-paused", "http://127.0.0.1:9");
+        let then = Analysis {
+            level: AnalysisLevel::Lite,
+            model: Some(pick()),
+        };
+        let emails = Batch::email("jan@example.com", ids(&[EMAIL]), Vec::new());
+        let email = "jan@example.com";
+        read(
+            &mut h.app,
+            email,
+            ids(&[NOTES, SCAN]),
+            Some(&pick()),
+            Some((emails, then)),
+        );
+        let paused = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"paused""#));
+        let sent = parse(&h.wait_for(paused));
+        let job = (*of(&sent, "job").last().unwrap()).clone();
+        assert_eq!((&job["done"], &job["total"]), (&json!(1), &json!(2)));
+        assert_eq!(body(&h, "scan.jpg.md"), "");
+
+        let analysis = r#"{"type": "notification", "title": "Abschlag Oktober"}"#;
+        let address = FakeOllama::new(&["m"])
+            .answering_in_turn(&["# Rechnung", analysis])
+            .start();
+        let set = h
+            .app
+            .ai
+            .update(pick().account, |s| s.address = Some(address));
+        set.unwrap();
+        h.call("resume_job", json!({ "id": job["id"] }));
+        until_done(&mut h, 2);
+        assert_eq!(body(&h, "scan.jpg.md"), "# Rechnung\n");
         let email = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
         assert!(email.contains("title: Abschlag Oktober"), "{email}");
     }

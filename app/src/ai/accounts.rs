@@ -793,6 +793,24 @@ impl AiAccounts {
     }
 
     // ------------------------------------------------------------------------
+    /// `ai` as its account is now, with a new key or address, for a job that
+    /// goes on; refused as by `choose`. One that has left this PC stays as it
+    /// was: what the job's items may reach was decided for a model here.
+    pub fn again(&self, ai: &Resolved, what: Text) -> std::result::Result<Resolved, Refusal> {
+        let choice = ModelChoice {
+            account: ai.account,
+            model: ai.model.clone(),
+        };
+        let local = |ai: &Resolved| policy::is_local(ai.provider, &ai.address, &ai.model);
+        let now = self.choose(Some(&choice), what, DateTime::now())?;
+        Ok(if local(ai) && !local(&now) {
+            ai.clone()
+        } else {
+            now
+        })
+    }
+
+    // ------------------------------------------------------------------------
     /// Whether the account `id` may still be called in the month of `now`:
     /// refused once it has reached its spend limit (`SpendLimit`), or if it
     /// is gone (`NotFound`).

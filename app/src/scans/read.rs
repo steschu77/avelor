@@ -18,7 +18,6 @@ use crate::ai::queue::AiQueue;
 use crate::app::App;
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
-use crate::jobs::job_summary;
 use crate::protocol::Req;
 use crate::reader::{self, Engine, Kind, ReadError};
 use crate::texts::Text;
@@ -37,6 +36,8 @@ pub(super) struct ScanRead {
     /// The watch's folder, which the files' names are relative to.
     pub(super) root: PathBuf,
     pub(super) kind: WatchKind,
+    /// What its pick is called where it is refused.
+    what: Text,
     engine: Engine,
     /// The files by name, on the model's account if one reads.
     pub(super) queue: AiQueue<String>,
@@ -52,7 +53,6 @@ impl ScanRead {
             read: self.read,
             failed: self.queue.failed(),
             stopped: self.queue.left(),
-            limit: self.queue.limit(),
         }
     }
 }
@@ -63,22 +63,19 @@ pub(super) struct ReadCounts {
     pub(super) read: usize,
     pub(super) failed: usize,
     pub(super) stopped: usize,
-    /// Stopped at the account's spend limit.
-    pub(super) limit: bool,
 }
 
 impl ReadCounts {
     // ------------------------------------------------------------------------
-    /// "5 read · 1 failed": the job's summary; "· spend limit reached"
-    /// if that stopped it. The files a stop left say it, not "stopped ·".
+    /// "5 read · 1 failed": the job's summary. The files a stop left say it,
+    /// not "stopped ·".
     pub(super) fn summary(&self) -> Vec<Text> {
         let counts = vec![
             (self.read, Text::new("count.read")),
             (self.failed, Text::new("count.failed")),
             (self.stopped, Text::new("count.stopped")),
         ];
-        let counts = count_summary(counts, Text::new("job.nothing_to_read"));
-        job_summary(counts, false, self.limit)
+        count_summary(counts, Text::new("job.nothing_to_read"))
     }
 }
 
@@ -185,7 +182,10 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
         let local = ai::policy::is_local(r.provider, &r.address, &r.model);
         ai::policy::reach(&default, local) != Reach::Whole
     };
-    let (engine, account) = match app.ai.choose(picked.as_ref(), what, DateTime::now()) {
+    let (engine, account) = match app
+        .ai
+        .choose(picked.as_ref(), what.clone(), DateTime::now())
+    {
         Ok(resolved) if kept(&resolved) => {
             let class = ai::policy::class_text(&default);
             let why = Text::new("scans.kept_local").arg("class", class);
@@ -248,6 +248,7 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
             watch,
             root,
             kind,
+            what,
             engine,
             queue: AiQueue::new(account, queue.into()),
             read: 0,
@@ -269,13 +270,20 @@ fn pump(app: &mut App) {
     if read.queue.is_empty() {
         return finish(app);
     }
+    let job = read.job;
+    if app.job_rests(job) {
+        return;
+    }
+    let Some(read) = &mut app.scans.read else {
+        return;
+    };
     if let Err(text) = read.queue.check_limit(&app.ai) {
-        return stop_at_limit(app, text);
+        return app.hold_job(job, text);
     }
     let Some(name) = read.queue.start().cloned() else {
         return finish(app);
     };
-    let (job, watch, root) = (read.job, read.watch, read.root.clone());
+    let (watch, root) = (read.watch, read.root.clone());
     let engine = read.engine.clone();
     let kind = readable(read.kind, &name).unwrap_or(Kind::Image);
     post_page(app, watch, &name, &PageStatus::Reading { words: 0 });
@@ -342,7 +350,9 @@ fn on_progress(app: &mut App, job: Id, name: &str, words: usize) {
 
 // ----------------------------------------------------------------------------
 /// A file was read: keep its text and report it, or the failure; then read
-/// the next. Ignored if the read is gone (stopped).
+/// the next. A failure that would meet every file pauses the read, this one
+/// queued again (`ReadError::meets_all`). Ignored if the read is gone
+/// (stopped).
 fn on_read(
     app: &mut App,
     job: Id,
@@ -353,6 +363,14 @@ fn on_read(
         return;
     };
     read.queue.end();
+    if let Ok((_, Err(e))) = &result
+        && e.meets_all()
+    {
+        let (watch, why) = (read.watch, e.words(&read.engine));
+        read.queue.again(name.clone());
+        post_page(app, watch, &name, &PageStatus::Queued);
+        return app.hold_job(job, why);
+    }
     let page = match result {
         Ok((file, Ok(text))) => Ok(page_of(file, text, false)),
         Ok((file, Err(ReadError::Encrypted))) => Ok(page_of(file, String::new(), true)),
@@ -429,15 +447,19 @@ pub fn stop_read(app: &mut App) {
 }
 
 // ----------------------------------------------------------------------------
-/// The read's account has reached its spend limit (`text` says so): say it
-/// once, and stop the read as Stop does, the files left `stopped`.
-fn stop_at_limit(app: &mut App, text: Text) {
-    let Some(read) = &app.scans.read else {
+/// Go on with the read, which was paused, with its account as it is now;
+/// paused again if that refuses.
+pub fn go_on(app: &mut App) {
+    let Some(read) = &mut app.scans.read else {
         return;
     };
-    log::info!("Scan read {}: {text}", read.job);
-    app.notice(text);
-    stop_read(app);
+    let job = read.job;
+    match read.engine.again(&app.ai, read.what.clone()) {
+        Ok(engine) => read.engine = engine,
+        Err(refusal) if !read.queue.is_busy() => return app.hold_job(job, refusal.text),
+        Err(_) => {} // the next file meets it
+    }
+    pump(app);
 }
 
 // ----------------------------------------------------------------------------

@@ -605,7 +605,7 @@ jobs panel, not in the status bar.
 ## Jobs panel <a id="jobs-panel"></a>
 
 A card per job from the `job` event (`features/jobs.js`, `renderJob`): its label,
-its progress, what it waits for if another call to a model on this PC is under way (`architecture.md#model-calls`), a Stop button while it is `stoppable` (an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; an indexing and a statements import can't be stopped), and its summary when it ends. A card is removed 1.5 s after its job is done, 8 s
+its progress, what it waits for if another call to a model on this PC is under way (`architecture.md#model-calls`), a Stop button while it is `stoppable` (an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; an indexing and a statements import can't be stopped), Pause or Resume beside it while it is `pausable` (those that ask a model), and its summary when it ends. A paused card says so, and why if the user didn't pause it (`architecture.md#jobs`); its bar is dimmed. A card is removed 1.5 s after its job is done, 8 s
 when it has a summary, but for a job the user started, whose summary the
 status bar tells (`answered`). How jobs run on the host: `architecture.md#jobs`.
 
@@ -856,7 +856,7 @@ the days as they were.
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
 | A7 | Job progress | the `job` event → `renderJob` (`features/jobs.js`) | — | a card per job, removed 1.5 s after done (8 s with a summary, but for one the status bar tells) |
-| A8 | Stop a job | the card's Stop | `cancel_job` → the job's requests cancelled; it ends `stopped · …` | an email fetch, a calendar sync, the reading of scans or attachments, an email analysis |
+| A8 | Stop, pause or resume a job | the card's Stop, Pause or Resume | `cancel_job` → the job's requests cancelled; it ends `stopped · …`; `pause_job` → `pausing`, `paused` once the item under way is done; `resume_job` → `running` | Stop: an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; Pause: the last three |
 | A9 | Language | Settings → the language or its form of address → `setLanguage` (`features/workspace/settings.js`) | `set_language {language, formal}` → `config.yaml` `language` | the row says what the next start shows (`localization.md#language`) |
 | A10 | Theme | Settings → System, Light, Dark → `setTheme` | `set_theme {theme}` → `config.yaml` `theme`, the title bar (`UiSignal::theme`) | the page in the theme (`data-theme`) |
 | A11 | New events' calendar | Settings → the calendar → `calendarMenu` → `pickNewEventCalendar` | `set_prefs {prefs}` (`event_calendar`) | a new event starts in it |
