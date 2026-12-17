@@ -212,16 +212,16 @@ fn an_import_keeps_a_single_image_and_hands_its_documents_to_the_analysis() {
         { "title": "", "files": ["a.jpg"] },
         { "title": "Mein Titel", "files": ["b.jpg", "d.jpg"] },
     ]);
-    let sent = h.call("scan_import", json!({ "watch": WATCH_ID, "docs": docs }));
-    assert_eq!(shape(&sent), ["entity", "entity", "job", "reply"]);
+    let import = json!({ "watch": WATCH_ID, "docs": docs });
+    let done = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
+    let sent = parse(&h.call_until("scan_import", import, done));
+    assert_eq!(shape(&sent)[..4], ["entity", "entity", "job", "reply"]);
     assert_eq!(
         shown(&sent[2]["data"]["label"]),
         "Analysing scans \u{b7} scans"
     );
     let path = |i: usize| h.vault().join(sent[i]["data"]["path"].as_str().unwrap());
     let (single, double) = (path(0), path(1));
-    let done = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
-    h.wait_for(done);
 
     let text = fs::read_to_string(&single).unwrap();
     assert!(text.contains("title: Brief der Stadtwerke"), "{text}");
