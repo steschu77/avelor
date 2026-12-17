@@ -219,9 +219,14 @@ fn points(object: &Value, key: &str, most: usize) -> Vec<String> {
 }
 
 // ----------------------------------------------------------------------------
-/// `text` trimmed and cut at `most` characters.
+/// `text` trimmed and cut at `most` characters; empty for the "..." of the
+/// object the request shows, which a small model now and then copies.
 fn cut(text: &str, most: usize) -> String {
-    let cut: String = text.trim().chars().take(most).collect();
+    let text = match text.trim() {
+        "..." => "",
+        text => text,
+    };
+    let cut: String = text.chars().take(most).collect();
     cut.trim_end().to_string()
 }
 

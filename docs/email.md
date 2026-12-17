@@ -200,7 +200,8 @@ feature picks its model (`accounts.md#model-choice`).
   questions are trimmed, cut at 300 characters and three at most, the
   reply cut at 4,000; a newsletter keeps none of them, a notification no
   reply, and an email left with neither a reply nor a point gets no conversation
-  (questions alone don't make one). An answer without
+  (questions alone don't make one). A text left at the "..." of the object
+  asked for counts as empty. An answer without
   such an object is asked again, the answer sent back with a reminder of
   the object asked for (an empty one just again), three times in all;
   then the email counts as failed ("… (asked 3 times)"). An answer that was
