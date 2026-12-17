@@ -132,7 +132,8 @@ fn check_folder(folder: &str) -> Result<String, (Error, Text)> {
 /// no other watch has, or into the new account `new_account`
 /// (`bank::new_account`, its `entity` event first). Answers its id, after
 /// the `watch` event; nothing is stored if the folder isn't there, the
-/// account can't be taken, no vault is open, or saving fails.
+/// account can't be taken, or no vault is open. If saving the watch fails,
+/// a new account written before it stays.
 pub fn create_watch(app: &mut App, req: Req, new: NewWatch) {
     let statements = new.kind == WatchKind::Statements;
     let folder = if statements && new.folder.trim().is_empty() {

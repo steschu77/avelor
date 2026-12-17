@@ -429,7 +429,7 @@ pub fn plain_title(line: &str, max: usize) -> String {
 mod tests {
     use super::*;
 
-    // --- the editor's mapping table (mirrored in markdown.selftest.html) ---
+    // --- the editor's mapping table (mirrored in markdown.selftest.js) ---
 
     #[test]
     fn paragraphs() {
@@ -577,7 +577,8 @@ mod tests {
         );
     }
 
-    // --- elements the editor can't edit, but must display and keep ---
+    // --- the rest of the mapping table: ordered, task and loose lists,
+    // links and images, rules, strikethrough, tables ---
 
     #[test]
     fn ordered_lists() {

@@ -117,9 +117,9 @@ fn waited(app: &mut App, id: Id) {
 /// The session ends -- Windows ends it (`WM_ENDSESSION`), on Linux the
 /// session manager (`query-end`) or a signal -- and the app ends once this
 /// returns. The page isn't asked: it may be gone already (WebView2 ends its
-/// processes at their own `WM_ENDSESSION`). What it saved is on disk, at
-/// most about a second behind the typing (`saving.md#triggers`); a save
-/// refused for a conflict is kept as a conflict copy (`documents::keep_held`).
+/// processes at their own `WM_ENDSESSION`). What it saved is on disk, as
+/// far behind the typing as `saving.md#triggers` says; a save refused for a
+/// conflict is kept as a conflict copy (`documents::keep_held`).
 /// Nothing of the app's is removed then (`and_remove`).
 pub fn on_session_end(app: &mut App) {
     app.close.removing = false;

@@ -1,6 +1,7 @@
 //! One change to entities (`api.md#structure`'s `edit_entities`): a
 //! document's type, one of a task's fields, an event's fields, a
-//! calendar's, or an entity's own fields by path (`set_fields`).
+//! calendar's, an entity's own fields by path (`Change::Fields`), or its
+//! date.
 //! [`Index::edit_entities`] writes it to every entity named that can take
 //! it.
 //!
@@ -29,9 +30,10 @@ const STATUSES: [&str; 2] = ["confirmed", "tentative"];
 
 // ----------------------------------------------------------------------------
 /// The change, as the page sends it: `{"type": …}`, `{"task":
-/// {"status" | "due" | "assignee": …}}`, `{"event": {…}}` or `{"calendar":
-/// {"work-of": …}}`. A null or empty value removes the key; what can't be
-/// written at all is refused by [`Change::check`].
+/// {"status" | "due" | "assignee": …}}`, `{"event": {…}}`, `{"calendar":
+/// {"work-of": …}}`, `{"fields": {path: …}}` or `{"date": …}`. A null or
+/// empty value removes the key; what can't be written at all is refused by
+/// [`Change::check`].
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Change {

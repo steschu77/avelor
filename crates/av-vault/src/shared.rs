@@ -228,9 +228,9 @@ impl<'de> Deserialize<'de> for DocType {
 
 // ----------------------------------------------------------------------------
 /// Which models may read an entity (vault.md#metadata): `open` any,
-/// `local` and `masked` one on this PC only, `sealed` none. A
-/// value the app doesn't know is kept, and reaches as little as
-/// `sealed`.
+/// `masked` one on this PC, one off it only as placeholders, `local` only
+/// one on this PC, `sealed` none. A value the app doesn't know is kept, and
+/// reaches as little as `sealed`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Classification {
     Open,

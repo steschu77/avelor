@@ -48,19 +48,20 @@ pub mod layout {
     pub const SCANS: &str = "Scans";
     /// An email's attachments: a document per file, with the file beside it.
     pub const ATTACHMENTS: &str = "Attachments";
-    /// Bank accounts, and the statements imported into them.
+    /// Bank accounts, the statements imported into them, and the recurring
+    /// payments.
     pub const BANK_ACCOUNTS: &str = "Accounts";
-    /// Deleted entities, kept at their vault-relative path; the scan skips
+    /// Deleted entities, kept at their vault-relative path; the indexing skips
     /// it like every dot-folder.
     pub const TRASH: &str = ".trash";
     /// The vault's accounts (Google, AI providers), one YAML file each; no
-    /// entities, and skipped by the scan like every dot-folder. Their
+    /// entities, and skipped by the indexing like every dot-folder. Their
     /// secrets stay with the app.
     pub const ACCOUNTS: &str = ".avelor/accounts";
     /// The vault's folder watches, one YAML file each; no entities, and
-    /// skipped by the scan like every dot-folder.
+    /// skipped by the indexing like every dot-folder.
     pub const WATCHES: &str = ".avelor/watches";
     /// The vault's own settings (`vault.md#vault-config`); skipped by the
-    /// scan like every dot-folder.
+    /// indexing like every dot-folder.
     pub const VAULT_SETTINGS: &str = ".avelor/vault.yaml";
 }

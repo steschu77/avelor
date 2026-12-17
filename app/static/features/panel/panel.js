@@ -205,7 +205,7 @@ function renameProjectChips() {
 // ----------------------------------------------------------------------------
 // Labels as chips, each with an x that calls `onChange(labels)` with
 // the label removed -- no x without it; `removeTitle(label)` titles the x.
-// The card's, the New page's and the lens header's (the active label
+// The card's, the draft card's and the lens header's (the active label
 // filter, features/header.js).
 export function labelChips(labels, onChange, removeTitle = label => t('panel.remove_label', { label })) {
   return labels.map(label => {
@@ -393,7 +393,7 @@ function renderCardAttachments(doc_id, block) {
 
 // The blocks other modules add to every card (a recurring payment's,
 // features/panel/recurring-payment.js): `place` is `head` (after the head), `details`
-// (after the details) or `parts` (after the toolbars, before the notes: a
+// (after the details) or `parts` (before the editing toolbar and the notes: a
 // contact's ID documents, features/panel/id-documents.js), `className` the
 // block's; `render(doc, redraw)` gives its nodes, or null on a card it has
 // nothing for, which hides it, `redraw()` drawing it again. Drawn with the
@@ -1007,9 +1007,10 @@ export function leaveCardEditMode() {
 }
 
 // ----------------------------------------------------------------------------
-// The side panel (day view, thread, leg, or standalone entity) is rendered
-// in exactly one place, `renderPanel` (above), from a single
-// subscription over everything it depends on.
+// What the side panel shows is decided in exactly one place, `renderPanel`
+// (above), from a single subscription over everything it depends on; the
+// draft card and a transaction's card draw themselves in the views it
+// leaves them (features/panel/draft.js, features/panel/transaction.js).
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
   state => state.selected_thread, state => state.selected_transaction, state => state.selected_leg,

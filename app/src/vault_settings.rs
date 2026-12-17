@@ -169,7 +169,8 @@ pub(crate) struct SettingsChange {
 }
 
 // ----------------------------------------------------------------------------
-/// `set_vault_settings {chat_model?}`: change the open vault's settings.
+/// `set_vault_settings {chat_model?, classification?}`: change the open
+/// vault's settings.
 /// Answered after the `vault_settings` event; nothing changes if saving
 /// fails. The model is checked when it is used (`AiAccounts::choose`).
 pub fn set_vault_settings(app: &mut App, req: Req, change: SettingsChange) {
