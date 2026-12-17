@@ -12,10 +12,19 @@
 
 import { CONTENT_TAGS, ROOT_BLOCK_TAGS } from './tags.js';
 
-// A task's checkbox is an <input>, which only the serializer reads.
-const MD_KNOWN_TAGS = new Set([...CONTENT_TAGS, 'INPUT']);
-
+const MD_KNOWN_TAGS = new Set(CONTENT_TAGS);
 const MD_BLOCK_TAGS = new Set(ROOT_BLOCK_TAGS);
+
+// The markdown of a block that ends a paragraph without a blank line before
+// it: a heading, a quote, a fence, or a list whose first item has text and,
+// if numbered, starts at 1 (a `-` alone would make the paragraph a heading).
+const MD_INTERRUPTING = /^(#|>|```|(-|1\.) \S)/;
+
+// The inline marks: the delimiter on both sides of the text.
+const MD_MARKS = { STRONG: '**', EM: '*', DEL: '~~' };
+
+// What is one when side by side, as the delimiters would run together.
+const MD_JOINED_TAGS = new Set([...Object.keys(MD_MARKS), 'CODE']);
 
 // The editor root's content as a markdown body (markdown.md#serializing).
 export function serializeMarkdown(root) {
@@ -62,22 +71,16 @@ function mdText(node) {
   return node.data.replace(/\u00a0/g, ' ');
 }
 
-function mdPlainText(node) {
-  return node.textContent.replace(/\u00a0/g, ' ');
-}
-
 // ---------------------------------------------------------------------------
 // Blocks. Each returns the block's markdown without a trailing newline, or
 // null for a block that has no markdown form and should be skipped.
 
 function mdRenderBlock(el) {
   switch (el.tagName) {
-    case 'P': {
-      const text = mdRenderInlineBlock(el);
-      return text === '' ? null : mdEscapeLeadingMarkers(text);
-    }
+    case 'P': return mdRenderParagraph(mdChildren(el)) || null;
     case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6': {
-      const text = mdRenderInlineBlock(el);
+      // A `#` at the end would be read as the closing ones.
+      const text = mdRenderLine(el).replace(/(^|[ \t])(?=#+$)/, '$1\\');
       const hashes = '#'.repeat(Number(el.tagName[1]));
       return text === '' ? hashes : hashes + ' ' + text;
     }
@@ -116,60 +119,49 @@ function mdRenderList(el, ordered) {
   const lines = [];
   for (const item of items) {
     const marker = ordered ? `${num++}. ` : '- ';
-    lines.push(mdRenderListItem(item, marker));
+    lines.push(mdRenderListItem(item, marker, loose));
   }
   return lines.join(loose ? '\n\n' : '\n');
 }
 
-function mdRenderListItem(item, marker) {
-  const children = mdChildren(item);
-  const indent = ' '.repeat(marker.length);
+function mdRenderListItem(item, marker, loose) {
   let out = marker;
+  // A task's checkbox, in a loose item inside its first paragraph.
+  const box = item.querySelector(':scope > input, :scope > p:first-child > input');
+  if (box) out += box.hasAttribute('checked') ? '[x] ' : '[ ] ';
 
-  let idx = 0;
-  if (children.length > 0 && mdIsTag(children[0], 'INPUT')) {
-    out += children[0].hasAttribute('checked') ? '[x] ' : '[ ] ';
-    idx = 1;
-  }
-
-  // Tab (`indentListItem`) always appends a nested list as the item's last
-  // child, after whatever content came before it.
-  let nestedStart = children.findIndex((n, i) => i >= idx && (mdIsTag(n, 'UL') || mdIsTag(n, 'OL')));
-  if (nestedStart < 0) nestedStart = children.length;
-  const content = children.slice(idx, nestedStart);
-  const nested = children.slice(nestedStart);
-
-  // A loose item's content is one or more <p>; a tight item's is bare
-  // inline nodes. Either way each paragraph's continuation lines are
-  // indented to the marker width so they stay inside the item.
-  const paragraphs = [];
+  // The item's blocks in their order; a tight item's inline nodes are a
+  // paragraph without its <p>.
+  const blocks = [];
   let run = [];
+  const add = (tag, text) => {
+    if (text) blocks.push({ tag, text });
+  };
   const flushRun = () => {
-    if (run.length === 0) return;
-    const text = mdRenderInlineNodes(run);
-    if (text !== '') paragraphs.push(text);
+    add('P', mdRenderParagraph(run));
     run = [];
   };
-  for (const node of content) {
-    if (mdIsTag(node, 'P')) {
+  for (const node of mdChildren(item)) {
+    if (mdIsElement(node) && MD_BLOCK_TAGS.has(node.tagName)) {
       flushRun();
-      const text = mdRenderInlineBlock(node);
-      if (text !== '') paragraphs.push(text);
+      add(node.tagName, mdRenderBlock(node));
     } else {
       run.push(node);
     }
   }
   flushRun();
-  out += paragraphs
-    .map(p => mdEscapeLeadingMarkers(p).split('\n').join('\n' + indent))
-    .join('\n\n' + indent);
 
-  for (const list of nested) {
-    for (const line of mdRenderList(list, list.tagName === 'OL').split('\n')) {
-      out += '\n' + (line === '' ? '' : indent + line);
-    }
-  }
-  return out;
+  // Only a blank line keeps two blocks apart that would run together, and
+  // none may come into a tight list without need, as it makes it loose.
+  blocks.forEach(({ tag, text }, i) => {
+    const apart = loose || tag === 'P' || tag === blocks[i - 1]?.tag || !MD_INTERRUPTING.test(text);
+    if (i > 0) out += apart ? '\n\n' : '\n';
+    else if (tag === 'UL' || tag === 'OL' || tag === 'HR') out += '\n';
+    out += text;
+  });
+  // Indented to the marker's width, every line stays inside the item.
+  const indent = ' '.repeat(marker.length);
+  return out.replace(/\n(?=[^\n])/g, '\n' + indent);
 }
 
 function mdRenderCodeBlock(el) {
@@ -181,7 +173,10 @@ function mdRenderCodeBlock(el) {
     body = mdCodeText(children);
     if (body !== '' && !body.endsWith('\n')) body += '\n';
   }
-  return '```' + lang + '\n' + body + '```';
+  // Longer than a fence in the code, which would end the block.
+  const inner = (body.match(/^ {0,3}`{3,}/gm) ?? []).map(line => line.trimStart().length);
+  const fence = '`'.repeat(Math.max(3, ...inner.map(n => n + 1)));
+  return fence + lang + '\n' + body + fence;
 }
 
 // Code content is literal -- no markdown escaping, matching how `to_html`
@@ -222,47 +217,96 @@ function mdRenderTable(table) {
 }
 
 function mdRenderTableRow(cells) {
-  return '|' + cells.map(cell => ' ' + mdRenderInlineBlock(cell).replace(/\|/g, '\\|') + ' |').join('');
+  return '|' + cells.map(cell => ' ' + mdRenderLine(cell).replace(/\|/g, '\\|') + ' |').join('');
 }
 
 // ---------------------------------------------------------------------------
 // Inline content.
 
-// The inline content of a leaf block, without its trailing <br>s
-// (markdown.md#serializing).
-function mdRenderInlineBlock(el) {
-  const nodes = mdChildren(el);
-  while (nodes.length > 0 && mdIsTag(nodes[nodes.length - 1], 'BR')) nodes.pop();
-  return mdRenderInlineNodes(nodes);
+// The inline content `nodes` of a paragraph, without its trailing <br>s
+// (markdown.md#serializing), its lines escaped.
+function mdRenderParagraph(nodes) {
+  return mdEscapeLines(mdRenderInlineNodes(nodes));
+}
+
+// The inline content of a block that has only one line, a heading or a
+// cell: its breaks are spaces.
+function mdRenderLine(el) {
+  return mdRenderInlineNodes(mdChildren(el)).replace(/[ \t]*\n[ \t]*/g, ' ').trim();
 }
 
 function mdRenderInlineNodes(nodes) {
-  return nodes.map(mdRenderInline).join('');
+  let out = '';
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    const { tagName } = node;
+    const children = mdIsElement(node) ? mdChildren(node) : [];
+    while (MD_JOINED_TAGS.has(tagName) && i + 1 < nodes.length && mdIsTag(nodes[i + 1], tagName)) {
+      children.push(...mdChildren(nodes[++i]));
+    }
+    // With a `!` before it a link would be an image.
+    if (tagName === 'A' && out.endsWith('!')) out = out.slice(0, -1) + '\\!';
+    out += mdRenderInline(node, children);
+  }
+  return out;
 }
 
-function mdRenderInline(node) {
+function mdRenderInline(node, children) {
   if (!mdIsElement(node)) return mdEscapeText(mdText(node));
   switch (node.tagName) {
-    case 'STRONG': return '**' + mdRenderInlineNodes(mdChildren(node)) + '**';
-    case 'EM': return '*' + mdRenderInlineNodes(mdChildren(node)) + '*';
-    case 'DEL': return '~~' + mdRenderInlineNodes(mdChildren(node)) + '~~';
-    case 'CODE': return '`' + mdPlainText(node) + '`';
-    case 'A':
-      return '[' + mdRenderInlineNodes(mdChildren(node)) + '](' +
-        (node.getAttribute('href') ?? '') + mdOptionalTitle(node) + ')';
-    case 'IMG':
-      return '![' + (node.getAttribute('alt') ?? '') + '](' +
-        (node.getAttribute('src') ?? '') + mdOptionalTitle(node) + ')';
+    case 'STRONG': case 'EM': case 'DEL': {
+      const text = mdRenderInlineNodes(children);
+      // Inside the same mark it adds nothing.
+      return node.parentNode.closest(node.tagName.toLowerCase()) ? text : mdRenderMark(MD_MARKS[node.tagName], text);
+    }
+    case 'CODE': return mdRenderCode(mdCodeText(children).replace(/\n/g, ' '));
+    case 'A': return '[' + mdRenderInlineNodes(children) + '](' + mdTarget(node, 'href') + ')';
+    case 'IMG': return '![' + mdEscapeText(node.getAttribute('alt') ?? '') + '](' + mdTarget(node, 'src') + ')';
     case 'BR': return '  \n';
     // A block-level or structural tag where only inline content belongs;
     // keep its text rather than dropping it.
-    default: return mdRenderInlineNodes(mdChildren(node));
+    default: return mdRenderInlineNodes(children);
   }
 }
 
-function mdOptionalTitle(el) {
+// `text` between two `mark`s, which have to touch it: the spaces at its
+// ends go outside.
+function mdRenderMark(mark, text) {
+  const inner = text.trim();
+  if (inner === '') return text;
+  const start = text.indexOf(inner);
+  return text.slice(0, start) + mark + inner + mark + text.slice(start + inner.length);
+}
+
+// Inline code, its delimiter longer than a run of backticks inside. The
+// parser takes a space off both ends, so there is one more where `text`
+// has its own or a backtick.
+function mdRenderCode(text) {
+  if (text === '') return '';
+  const runs = (text.match(/`+/g) ?? []).map(run => run.length);
+  const ticks = '`'.repeat(Math.max(0, ...runs) + 1);
+  const pad = /^`|`$|^ .*[^ ].* $/.test(text) ? ' ' : '';
+  return ticks + pad + text + pad + ticks;
+}
+
+// What stands in a link's or image's parentheses: the URL in the attribute
+// `name`, in `<...>` where it wouldn't end at its end, and the title.
+function mdTarget(el, name) {
+  const url = mdEscapeQuoted(el.getAttribute(name) ?? '');
   const title = el.getAttribute('title');
-  return title ? ` "${title}"` : '';
+  const bare = url !== '' && !/[\s<>]/.test(url) && mdIsBalanced(url);
+  return (bare ? url : '<' + url.replace(/[<>]/g, '\\$&') + '>') +
+    (title ? ` "${mdEscapeQuoted(title).replace(/"/g, '\\"')}"` : '');
+}
+
+// Whether every parenthesis in `url` has its other one.
+function mdIsBalanced(url) {
+  let open = 0;
+  for (const c of url) {
+    if (c === '(') open++;
+    if (c === ')' && --open < 0) return false;
+  }
+  return open === 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -270,13 +314,32 @@ function mdOptionalTitle(el) {
 
 // Tier 1 of markdown.md#escaping.
 function mdEscapeText(text) {
-  return text.replace(/[\\`*_~[\]<]/g, '\\$&');
+  return mdEscapeEntities(text.replace(/[\\`*_~[\]<]/g, '\\$&'));
 }
 
-// Tier 2 of markdown.md#escaping, on every line of `text`.
-function mdEscapeLeadingMarkers(text) {
-  return text.split('\n').map(mdEscapeLeadingMarker).join('\n');
+// A URL or a title, in which only a backslash and an entity are syntax.
+function mdEscapeQuoted(text) {
+  return mdEscapeEntities(text.replace(/\\(?=[!-/:-@[-`{-~]|$)/g, '\\\\'));
 }
+
+// What would read as a character's name or number, as `&copy;` does.
+function mdEscapeEntities(text) {
+  return text.replace(/&(?=#\d+;|#x[\da-f]+;|[a-z][a-z\d]*;)/gi, '\\&');
+}
+
+// Tier 2 of markdown.md#escaping, on every line of a paragraph's `text`.
+function mdEscapeLines(text) {
+  const lines = text.replace(/[ \t\n]+$/, '').split('\n').map(line => line.replace(/^[ \t]+/, ''));
+  if (lines.length === 1) return mdEscapeLeadingMarker(lines[0]);
+  // A line left empty would end the paragraph; a lone backslash is a break.
+  return lines.map((line, i) => {
+    if (line === '') return '\\';
+    return i > 0 && MD_UNDERLINE.test(line) ? '\\' + line : mdEscapeLeadingMarker(line);
+  }).join('\n');
+}
+
+// What makes the line above it a heading, or a table's header row.
+const MD_UNDERLINE = /^(=+|[|:][ \t|:-]*)[ \t]*$/;
 
 function mdEscapeLeadingMarker(line) {
   if (/^[#>+-]/.test(line)) return '\\' + line;

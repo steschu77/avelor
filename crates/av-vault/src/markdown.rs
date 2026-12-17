@@ -146,6 +146,9 @@ impl Writer {
             Event::Start(tag) => self.start(tag),
             Event::End(tag) => self.end(tag),
             Event::Text(text) => self.text(&text),
+            // In an image only the text matters (it becomes `alt`).
+            Event::Code(code) if self.image.is_some() => self.text(&code),
+            Event::HardBreak if self.image.is_some() => self.text(" "),
             Event::Code(code) => {
                 self.out.push_str("<code>");
                 escape_into(&mut self.out, &code);
@@ -609,6 +612,10 @@ mod tests {
             "<p><img src=\"img.png\" alt=\"alt text\" title=\"T\"></p>"
         );
         assert_eq!(
+            to_html("![a `code`  \nand *more*](img.png)"),
+            "<p><img src=\"img.png\" alt=\"a code and more\"></p>"
+        );
+        assert_eq!(
             to_html("<http://x>"),
             "<p><a href=\"http://x\">http://x</a></p>"
         );
@@ -671,6 +678,84 @@ mod tests {
         assert_eq!(
             to_html("well-known, 5 > 3, a#b"),
             "<p>well-known, 5 &gt; 3, a#b</p>"
+        );
+    }
+
+    #[test]
+    fn escaped_entities_and_underlines_read_back_as_text() {
+        assert_eq!(
+            to_html("AT&T, \\&copy; and \\&#35;"),
+            "<p>AT&amp;T, &amp;copy; and &amp;#35;</p>"
+        );
+        // Under a line of text, `===` would make it a heading, a row of
+        // dashes the head of a table.
+        assert_eq!(to_html("a  \n\\==="), "<p>a<br>===</p>");
+        assert_eq!(to_html("a  \n\\| - |"), "<p>a<br>| - |</p>");
+        assert_eq!(to_html("## C \\#"), "<h2>C #</h2>");
+        assert_eq!(
+            to_html("Look\\![t](http://x)"),
+            "<p>Look!<a href=\"http://x\">t</a></p>"
+        );
+        // An empty line inside a paragraph.
+        assert_eq!(to_html("a  \n\\\nb"), "<p>a<br><br>b</p>");
+    }
+
+    #[test]
+    fn delimiters_longer_than_the_backticks_inside() {
+        assert_eq!(to_html("``a`b``"), "<p><code>a`b</code></p>");
+        assert_eq!(to_html("`` `a` ``"), "<p><code>`a`</code></p>");
+        assert_eq!(to_html("`  a  `"), "<p><code> a </code></p>");
+        assert_eq!(to_html("````\na\n```\nb\n````"), "<pre>a<br>```<br>b</pre>");
+    }
+
+    #[test]
+    fn targets_and_titles_as_the_serializer_writes_them() {
+        assert_eq!(
+            to_html("[t](<http://x/a b>)"),
+            "<p><a href=\"http://x/a b\">t</a></p>"
+        );
+        assert_eq!(
+            to_html("[t](<http://x/a(b>)"),
+            "<p><a href=\"http://x/a(b\">t</a></p>"
+        );
+        assert_eq!(
+            to_html("[t](http://x/a_(b))"),
+            "<p><a href=\"http://x/a_(b)\">t</a></p>"
+        );
+        assert_eq!(
+            to_html("![a\\]b](x.png \"say \\\"hi\\\"\")"),
+            "<p><img src=\"x.png\" alt=\"a]b\" title=\"say &quot;hi&quot;\"></p>"
+        );
+    }
+
+    #[test]
+    fn list_items_hold_other_blocks() {
+        assert_eq!(
+            to_html("- a\n\n  - b\n\n  c"),
+            "<ul><li><p>a</p><ul><li>b</li></ul><p>c</p></li></ul>"
+        );
+        assert_eq!(
+            to_html("- a\n  ```sh\n  x\n\n  y\n  ```\n- b"),
+            "<ul><li>a<pre data-lang=\"sh\">x<br><br>y</pre></li><li>b</li></ul>"
+        );
+        assert_eq!(
+            to_html("- a\n  > q"),
+            "<ul><li>a<blockquote><p>q</p></blockquote></li></ul>"
+        );
+        // Without the blank line the `-` would make `a` a heading, and the
+        // `3.` would go on with its paragraph.
+        assert_eq!(
+            to_html("- a\n\n  - "),
+            "<ul><li><p>a</p><ul><li></li></ul></li></ul>"
+        );
+        assert_eq!(
+            to_html("- a\n\n  3. b"),
+            "<ul><li><p>a</p><ol start=\"3\"><li>b</li></ol></li></ul>"
+        );
+        assert_eq!(
+            to_html("- [x] a\n\n- [ ] b"),
+            "<ul><li><p><input type=\"checkbox\" checked disabled>a</p></li>\
+             <li><p><input type=\"checkbox\" disabled>b</p></li></ul>"
         );
     }
 
