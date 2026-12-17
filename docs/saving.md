@@ -387,10 +387,12 @@ the page first (`close::on_close`; `close.rs`, `features/close.js`).
   also with nothing in edit mode — an edit held for the conflict dialog or
   a save on its way is the page's to know. A second Close while it is asked
   asks nothing more.
-- **What the page does.** Every editor leaves edit mode — the card being
-  edited, the project description — which saves it as its pen does
-  (`saving.md#triggers`). Once every save sent is answered (`savesInFlight`,
-  `model/documents.js`), the page answers `close_ready {id, ready}`.
+- **What the page does.** A title or a field being typed is written, and
+  every editor leaves edit mode — the card being edited, the project
+  description — which saves it as its pen does (`saving.md#triggers`). A new
+  entity's card is left (`panel.md#new-entries`). Once every save and
+  structural edit sent is answered (`savesInFlight`, `model/documents.js`),
+  the page answers `close_ready {id, ready}`.
 - **Not ready.** A save answered as a conflict, or a conflict already
   waiting, keeps the window: the conflict dialog is on screen, and closing
   again once it is answered goes on. A save that failed otherwise doesn't

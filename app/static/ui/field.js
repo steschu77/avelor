@@ -48,9 +48,10 @@ export function onEditEnd(el, finish) {
 // trimmed (whitespace runs, e.g. pasted line breaks, as one space) if it
 // changed, Esc cancels. Either way `el` shows `current()` again, until the
 // host's push renames it. A draggable ancestor (a thread card's head)
-// stops dragging meanwhile, so the mouse selects text. The project
-// header's, a card's and the thread header's title.
-export function editTextInPlace(el, current, commit) {
+// stops dragging meanwhile, so the mouse selects text. `focus`: the options
+// it is focused with. The project header's, a card's and the thread
+// header's title.
+export function editTextInPlace(el, current, commit, focus = undefined) {
   const text = current();
   const dragged = el.closest('[draggable="true"]');
   if (dragged) dragged.draggable = false;
@@ -63,7 +64,7 @@ export function editTextInPlace(el, current, commit) {
     el.textContent = current();
     if (save && title !== text) commit(title);
   });
-  el.focus();
+  el.focus(focus);
   window.getSelection().selectAllChildren(el);
 }
 

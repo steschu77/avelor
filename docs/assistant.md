@@ -25,8 +25,8 @@ when it started.
   goes back to the normal panel. At full width the panel stays as it is.
   Expand, collapse and × work as in the normal panel.
 - The tab shows the last or newest conversation linked to the shown entity
-  (`assistantShow`), and follows the selection; a draft card
-  (`panel.md#draft`) covers the selection without replacing it, so the
+  (`assistantShow`), and follows the selection; a task made for the entry
+  covers it without replacing the selection (`panel.md#new-entries`), so the
   conversation stays with the entry under it. The page finds the
   conversations itself, from the `entity` events (`linked_to`). An AI
   conversation selected, in a lens, on the dashboard or through Go to,
@@ -70,11 +70,11 @@ when it started.
     and the title, with Open, for this session, while the document is in
     the vault. The card shows the document among its links; its title can
     be changed there.
-  - **+ Task from this** (the `task.with` action: `openTaskWith`,
-    `features/new.js`) makes a task for what the panel shows as a draft
-    card (`panel.md#draft`), the reply in its body, the title focused; a
-    task draft kept for it gets the reply below its body. The
-    conversation stays beside it.
+  - **+ Task from this** (the `task.with` action: `newTaskWith`,
+    `features/new.js`) makes a task for what the panel shows, the reply its
+    text, and opens it, its title being typed (`panel.md#new-entries`). A
+    reply showing personal values makes it `masked`. The conversation stays
+    beside it.
 - The head names the model that answers, picked there from the models the
   AI accounts offer (`aiModelPicker`), and kept in the vault's settings
   (`chat-model`, `set_vault_settings`). With no model picked, or one the
@@ -180,7 +180,7 @@ documents or long conversations, raise the length under Accounts.
 | L7 | Pick the model, setup guide | the head's picker, or the guide's button → `aiShowModels` → a model → `assistantPickModel`; without a provider or key, or at the spend limit, the guide's button opens Accounts | `set_vault_settings {chat_model}` → `vault_settings`, `ok` | chats answered by the picked model |
 | L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel |
 | L9 | Save a reply as a document | Save as document under a written reply → `assistantSaveReply` | `create_entity {roles: {document}, title, content, projects, linked_to?}` → `entity`, `ok {id}` | the conversation stays; the reply notes the document, with Open; the card lists it among its links |
-| L10 | Task from a reply | "+ Task from this" → `openTaskWith` → `openDraft('task')` | — (Create: D8, `panel.md`) | a task draft for what the panel shows, the reply in its body, the title focused |
+| L10 | Task from a reply | "+ Task from this" → `newTaskWith` → `makeNew('task')` | as D8 (`panel.md`) | a task for what the panel shows, the reply its text, its title being typed |
 | L11 | Apply proposals | Apply under a reply → `applyTicked` | `apply_proposals {conversation, proposals}` → `entity` each, `ok` | the ticked ones' tasks, as one step; their rows offer Open, the status bar Undo |
 | L12 | Drop a proposal | a row's × | `drop_proposal {conversation, proposal}` → `conversation`, `ok` | the row is gone, for good |
 

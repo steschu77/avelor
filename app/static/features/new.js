@@ -1,17 +1,16 @@
 // New: a menu of the types the app makes -- at the vault panel's New, or
-// Ctrl+N -- each a draft card in the side panel (model/drafts.js,
-// panel.md#draft), a draft kept from before offered first; and the Tasks
-// tab of the panel's context column, the tasks linked to what the panel
-// shows (a card's Task button opens it), whose + Task makes a task linked
-// to it as a draft card. "+ Task from this" of an assistant reply runs the
-// `task.with` action (`openTaskWith`).
+// Ctrl+N -- each made at once, its card in the side panel (model/new-entry.js,
+// panel.md#new-entries); and the Tasks tab of the panel's context column, the
+// tasks linked to what the panel shows (a card's Task button opens it), whose
+// + Task makes a task linked to it. "+ Task from this" of an assistant reply
+// runs the `task.with` action (`newTaskWith`).
 
 import { $, accEl, oncePerFrame } from '../core/dom.js';
 import { dayStart, localDay } from '../core/format.js';
-import { registerAction, runAction } from '../core/actions.js';
+import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store, vaultOpen } from '../model/state.js';
-import { changeDraft, currentDraft, draftBack, openDraft, showDraft } from '../model/drafts.js';
+import { makeNew } from '../model/new-entry.js';
 import { entities, projectsFor } from '../model/entities.js';
 import { docIcon } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
@@ -22,34 +21,15 @@ import { linksOf } from './panel/panel.js';
 import { askForVault } from './welcome.js';
 
 // The types New makes: their derived kind, what Go to calls it (`command`,
-// `also`), the folder the host writes them into (shown only; av-vault's
-// `schema::layout` decides), and how their title is asked for: the draft
-// card's (features/panel/draft.js).
-export const NEW_TYPES = [
-  {
-    kind: 'document', name: t('kind.document'), command: t('new.document'), also: t('new.document_also'), folder: 'Documents', label: t('new.label.title'), hint: t('new.label.title'),
-    missing: t('new.enter_title'), create: t('new.create.document'), createTitle: t('new.create_title.document'),
-  },
-  {
-    kind: 'task', name: t('kind.task'), command: t('new.task'), folder: 'Tasks', label: t('new.label.title'), hint: t('new.hint.task'),
-    missing: t('new.enter_title'), create: t('new.create.task'), createTitle: t('new.create_title.task'),
-  },
-  {
-    kind: 'event', name: t('kind.event'), command: t('day.new_event'), folder: 'Calendar\\Created Here', label: t('new.label.title'), hint: t('new.label.title'),
-    missing: t('new.enter_title'), create: t('new.create.event'), createTitle: t('new.create_title.event'),
-  },
-  {
-    kind: 'contact', name: t('kind.contact'), command: t('new.contact'), also: t('new.contact_also'), folder: 'Contacts', label: t('docs.name'), hint: t('docs.name'),
-    missing: t('new.enter_name'), create: t('new.create.contact'), createTitle: t('new.create_title.contact'),
-  },
-  {
-    kind: 'list', name: t('kind.list'), command: t('new.list'), folder: 'Lists', label: t('new.label.title'), hint: t('new.hint.list'),
-    missing: t('new.enter_title'), create: t('new.create.list'), createTitle: t('new.create_title.list'),
-  },
-  {
-    kind: 'record', name: t('kind.record'), command: t('new.record'), folder: 'Records', label: t('new.label.title'), hint: t('new.label.title'),
-    missing: t('new.enter_title'), create: t('new.create.record'), createTitle: t('new.create_title.record'),
-  },
+// `also`) and the folder the host writes them into (shown only; av-vault's
+// `schema::layout` decides).
+const NEW_TYPES = [
+  { kind: 'document', name: t('kind.document'), command: t('new.document'), also: t('new.document_also'), folder: 'Documents' },
+  { kind: 'task', name: t('kind.task'), command: t('new.task'), folder: 'Tasks' },
+  { kind: 'event', name: t('kind.event'), command: t('day.new_event'), folder: 'Calendar\\Created Here' },
+  { kind: 'contact', name: t('kind.contact'), command: t('new.contact'), also: t('new.contact_also'), folder: 'Contacts' },
+  { kind: 'list', name: t('kind.list'), command: t('new.list'), folder: 'Lists' },
+  { kind: 'record', name: t('kind.record'), command: t('new.record'), folder: 'Records' },
 ];
 
 function newTypeIcon(type) {
@@ -67,7 +47,7 @@ for (const type of NEW_TYPES) {
   registerAction({
     id: `new.a_${type.kind}`, group: 'new', title: type.command, icon: newTypeIcon(type), also: type.also,
     when: vaultOpen,
-    run: () => openDraft(type.kind),
+    run: () => makeNew(type.kind),
   });
 }
 
@@ -75,27 +55,22 @@ for (const type of NEW_TYPES) {
 registerAction({
   id: 'new.event',
   when: vaultOpen,
-  run: day => openDraft('event', { day: localDay(day) }),
+  run: day => makeNew('event', { day: localDay(day) }),
 });
 
-// The types as a menu's items, each a draft card in the side panel
-// (model/drafts.js); `prefill`: the draft's (`openDraft`), a project's New
-// here its project (features/projects.js).
+// The types as a menu's items; `prefill`: what the new one starts with
+// (`newEntryArgs`), a project's New here its project (features/projects.js).
 export function newTypeItems(prefill = {}) {
   return NEW_TYPES.map(type => ({
     label: type.name,
     icon: newTypeIcon(type),
     hint: type.folder.split('\\')[0],
-    run: () => openDraft(type.kind, prefill),
+    run: () => makeNew(type.kind, prefill),
   }));
 }
 
-// The types at `anchor`; a kept draft first, shown again.
 function showNewMenu(anchor) {
-  const items = newTypeItems();
-  const kept = currentDraft();
-  if (kept) items.unshift({ label: t('draft.back', { title: kept.title || t('untitled') }), icon: docIcon(kept), run: showDraft });
-  showMenu(anchor, items, { head: t('new.head') });
+  showMenu(anchor, newTypeItems(), { head: t('new.head') });
 }
 
 // ----------------------------------------------------------------------------
@@ -137,7 +112,7 @@ function buildTaskTab(target) {
   els.list = accEl('div');
   els.add = accEl('button', 'tool label tasks__add', t('task.add'));
   els.add.type = 'button';
-  els.add.addEventListener('click', () => openTaskDraft(target));
+  els.add.addEventListener('click', () => newTaskFor(target));
   taskTabEl.replaceChildren(els.list, els.add);
 }
 
@@ -158,26 +133,18 @@ function renderTaskList() {
   tasksShown.els.list.replaceChildren(...(rows.length ? rows : [accEl('div', 'meta linked__none', t('task.none'))]));
 }
 
-// A task for `target` ('' for nothing shown) as a draft card
-// (panel.md#draft): linked to it, in its projects, else the sidebar's
-// (`projectsFor`), Create going back to it. A task draft kept for it shows
-// again instead. `html` (an assistant reply's) goes below its body;
-// `personal` makes it `masked`.
-function openTaskDraft(target, { html = '', personal = false } = {}) {
-  if (currentDraft()?.kind === 'task' && draftBack() === target) {
-    showDraft();
-    if (html) runAction('draft.add_body', html);
-  } else {
-    openDraft('task', { linked_to: target || null, projects: projectsFor(target), back: target, html });
-  }
-  if (personal) changeDraft({ fields: { classification: 'masked' } });
+// A new task for `target` ('' for nothing shown): linked to it, in its
+// projects, else the sidebar's (`projectsFor`), its card over the target's,
+// which shows again once the task's is left.
+function newTaskFor(target, prefill = {}) {
+  makeNew('task', { linked_to: target, projects: projectsFor(target), beside: Boolean(target), ...prefill });
 }
 
 // An assistant reply's "+ Task from this" (features/assistant/assistant.js,
 // the `task.with` action): a task for what the panel shows, the reply's
-// `html` in its body; `personal` (a reply showing personal values) makes
-// it `masked`. The conversation stays beside the draft.
-function openTaskWith(html, personal = false) {
-  openTaskDraft(contextTarget(store.getState()), { html, personal });
+// `html` its body; `personal` (a reply showing personal values) makes it
+// `masked`. The conversation stays beside its card.
+function newTaskWith(html, personal = false) {
+  newTaskFor(contextTarget(store.getState()), { html, ...(personal && { classification: 'masked' }) });
 }
-registerAction({ id: 'task.with', title: t('new.task_with'), run: openTaskWith });
+registerAction({ id: 'task.with', title: t('new.task_with'), run: newTaskWith });

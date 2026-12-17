@@ -131,7 +131,7 @@ the Vault page alone.
   shows ⋯ in its count's place (`.nav-item__more`), and a right-click on
   it, the Menu key or Shift+F10 opens the same menu at its point. Its
   first entry gets something new from it: a project's New here ▸ (New's
-  types, the draft in that project), then Star, Archive and Delete
+  types, made in that project), then Star, Archive and Delete
   (`features/projects.js`, `panel.md#projects`); a folder watch's Import
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Folders;
@@ -588,8 +588,7 @@ of the others.
   message does, with Undo (`informUndoable`): a delete, "Deleted The
   Money Pit", an entry's or a project's, and a link replaced, "Linked to
   the invoice instead of the offer", from the Linked tab or a
-  transaction's "+"; a task made for an entry, "Created “Pay the
-  invoice”", with Show before it (`panel.md#draft`). Undo takes that
+  transaction's "+". Undo takes that
   step back alone (`undo` with its group, `saving.md#undo`): if another
   came after it, nothing is undone, and the bar says so; an entry deleted
   comes back shown where it lives (`documents.show_made`). A first link
@@ -620,11 +619,11 @@ What a key, a menu, a button or Go to starts is a registered action
 - **Ctrl+,** opens Settings (`ui.md#settings`).
 - **Esc** closes an open menu, a submenu first, else the page in the
   expanded vault area
-  (any of them), else drops the
-  draft card shown (`panel.md#draft`) with the focus outside a field and
-  the editor; in an editor it leaves edit mode.
+  (any of them), else leaves a new entity's card (`panel.md#new-entries`)
+  with the focus outside a field and the editor; in an editor it leaves
+  edit mode.
 - **Ctrl+Enter** runs the open page's main action (Fetch, Import all,
-  Create), else creates the draft shown.
+  Create).
 - **Ctrl+N** opens New's menu; without a vault it says it needs one
   (`ui.md#the-welcome`).
 - **Ctrl+Z** undoes the last edit, **Ctrl+Y** or **Ctrl+Shift+Z** does it
@@ -724,9 +723,8 @@ a checked calendar its sync.
 
 The New item under the words box and Ctrl+N open a menu of types
 (`showNewMenu`, `features/new.js`): a document, task, event, contact, list
-or record, a draft kept from before first ("Back to the draft: ...").
-The choice makes a draft card in the side panel, the entity's card before
-it exists, which Create writes into its type's folder (`panel.md#draft`).
+or record. The choice makes it at once in its type's folder and opens its
+card in the side panel, the title being typed (`panel.md#new-entries`).
 
 ## Settings <a id="settings"></a>
 
@@ -758,7 +756,7 @@ start says so in the row. Another vault opening leaves the page open.
   - **New events go into**: none, or a calendar of the vault that isn't
     read-only, which a new event starts with unless its project has a
     calendar of its own (`newEventCalendar`, `model/calendar.js`;
-    `panel.md#draft`).
+    `panel.md#new-entries`).
 - **On this PC**: what Avelor keeps outside the vaults
   (`architecture.md#storage`), counted as the page opens: the settings, the
   sign-ins and keys of every vault, the index, the web view's files and the
@@ -871,7 +869,7 @@ the days as they were.
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+5 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
-| D7 | New | New item or Ctrl+N → `showNewMenu` → a draft card (`openDraft`, `panel.md#draft`); Create or Ctrl+Enter → `createDraft` | `create_entity {roles, title, …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}` | the draft is dropped and the new entity shown where it lives (`documents.show_made`); a failure stays on the card; Esc discards |
+| D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |
 | D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, projects}` per row ticked → `entity`; then `set_project {id, project}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
 | F1 | Sort / drag in Documents | header click (`onSortClick`, `features/lenses/documents.js`); row drag | — | multi-key sort in `sort_state`; drag preview chip |
 | F3 | Dashboard item | a Week event or task, a task card, a row of Upcoming, Payments, Recent files or Recent conversations → `selectDocument`; a transaction of Payments → `selectTransaction` | — | the entity (or the transaction) in the panel, its rows marked on the dashboard; a conversation in the assistant, beside what it is about |

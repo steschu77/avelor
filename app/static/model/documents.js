@@ -57,14 +57,17 @@ function isEditing(doc_id) {
 }
 
 // Tell the host which documents are in edit mode (`set_editing`,
-// saving.md#edit-mode). A failed send is repeated with the next change.
+// saving.md#edit-mode), a new entity until its card is left among them
+// (panel.md#new-entries); `left` is being left. A failed send is repeated
+// with the next change.
 let reportedEditing = '';
-export function reportEditing() {
-  const ids = [...editorRoots.keys()].filter(isEditing).sort();
+export function reportEditing(left = null) {
+  const { selected_new } = store.getState();
+  const ids = [...new Set([...editorRoots.keys()].filter(isEditing).concat(selected_new ?? []))].filter(id => id !== left).sort();
   const key = ids.join(',');
-  if (key === reportedEditing) return;
+  if (key === reportedEditing) return Promise.resolve();
   reportedEditing = key;
-  rpcCall('set_editing', { ids }).catch(() => { reportedEditing = null; });
+  return rpcCall('set_editing', { ids }).catch(() => { reportedEditing = null; });
 }
 
 // Show `doc_id`'s content in `editor` (on `root`) whenever it arrives, and
@@ -172,8 +175,8 @@ export function onTicked(doc_id) {
   endEditSession(doc_id);
 }
 
-// The saves sent and not answered yet; closing the app waits for them
-// (features/close.js).
+// The saves sent and not answered yet, the structural edits among them
+// (model/structure.js); closing the app waits for them (features/close.js).
 export const savesInFlight = new Set();
 
 // Send `markdown` as `doc_id`'s content; `overwrite` writes it over a file

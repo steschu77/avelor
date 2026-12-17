@@ -3,8 +3,7 @@
 // (`scheduleField`), a recurring payment's card's (features/panel/details.js)
 // and New recurring payment's (features/recurring-payment-new.js); an
 // event's, once or every day, week, month or year, and where it ends
-// (`eventScheduleField`, its card's and the draft card's, both through
-// features/panel/details.js); a
+// (`eventScheduleField`, its card's, features/panel/details.js); a
 // schedule in words (`scheduleText`), the card's, the Timeline's and the
 // Recurring lens's.
 

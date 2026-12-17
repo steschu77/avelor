@@ -1,6 +1,6 @@
 // A gap of a trip's route filled (panel.md#route): one menu at the gap --
 // on the route, a Missing row of the blueprint, a gap's row on the
-// Timeline -- with a draft first, what is missing filled in (`openDraft`), a
+// Timeline -- with a new one first, what is missing filled in (`makeNew`), a
 // single night marked a layover, then the events outside the trip at that
 // time, and a filter finding any other. A picked event joins the trip, takes the gap's kind if it has
 // none and the places it lacks, and its card shows, to finish there.
@@ -16,7 +16,7 @@ import { nightsText } from '../model/trip.js';
 import { editEntityLocal, joinProjectLocal } from '../model/structure.js';
 import { docIcon } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
-import { openDraft } from '../model/drafts.js';
+import { makeNew } from '../model/new-entry.js';
 import { selectDocument } from './selection.js';
 
 // How many other events the filter adds at most.
@@ -82,13 +82,13 @@ function newItem(need) {
   if (need.type === 'stay') {
     return {
       label: t('gaps.new_stay'), icon: '#i-add',
-      run: () => openDraft('event', { event: placed({ type: 'stay', status: 'confirmed', start: localDay(need.from), end: localDay(need.to) }, need.place) }),
+      run: () => makeNew('event', { event: placed({ type: 'stay', status: 'confirmed', start: localDay(need.from), end: localDay(need.to) }, need.place) }),
     };
   }
   const day = localDay(need.day);
   return {
     label: t('gaps.new_journey'), icon: '#i-add',
-    run: () => openDraft('event', {
+    run: () => makeNew('event', {
       event: { type: 'journey', by: 'flight', status: 'confirmed', start: day, end: localDay(addDays(need.day, 1)), ...(need.from && { from: need.from }), ...(need.to && { to: need.to }) },
     }),
   };

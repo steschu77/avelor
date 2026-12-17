@@ -15,8 +15,8 @@ editable cards, or — under the calendar lens — the selected day. It can be
 closed, half-open with the chat beside the card, expanded to full width and
 resized (`panel_size` in the store; the widths are preferences,
 `ui.md#preferences`); half-open or expanded, it has the context column
-(`panel.md#context-column`). Closed, a selection or a draft (`#draft`)
-opens it, and Open does, which stands where its × was, at the end of the
+(`panel.md#context-column`). Closed, a selection or a new entity
+(`#new-entries`) opens it, and Open does, which stands where its × was, at the end of the
 lens tabs (`features/layout.js`).
 
 ```mermaid
@@ -39,7 +39,7 @@ sequenceDiagram
 
 What the panel shows is state, not a sequence of render calls: the store
 holds `selected_entity`, `selected_thread`, `selected_transaction`,
-`selected_leg`, `selected_draft`, `selected_day` and `threads_rev`, and
+`selected_leg`, `selected_new`, `selected_day` and `threads_rev`, and
 `renderPanel` derives everything else from them and the lens
 (`panel.md#panel-state`).
 
@@ -198,8 +198,8 @@ These store keys decide what the panel shows:
 - `selected_leg` — the parts of a trip's leg it's shown with, or `null`
   (`selectLeg`, a click on the leg, `#route`; it stays while one of its
   parts is selected, unless in a thread),
-- `selected_draft` — the draft shown (`#draft`), or `null` (another
-  selection hides it, and the draft is kept),
+- `selected_new` — the new entity whose card is open (`#new-entries`), or
+  `null` (any other selection leaves the card),
 - `threads_rev` — bumped by every thread/membership change, so the cards
   are rebuilt even when neither selection changes (e.g. a member was
   added).
@@ -211,7 +211,7 @@ These store keys decide what the panel shows:
 
 | Mode | When | Shows |
 |---|---|---|
-| `draft` | `selected_draft`, whatever the lens | `#panel-draft-view`, the draft card (`#draft`) |
+| `new` | `selected_new` is a known entity, whatever the lens | `#panel-new-view`, its card (`#new-entries`) |
 | `day` | `selected_lens === 'calendar'` | `#panel-day-view`, its events, tasks |
 | `transaction` | `selected_transaction` is a transaction of `selected_entity`, a statement | `#panel-transaction-view`, the transaction's card (`#transaction-card`) |
 | `leg` | `selected_entity` is one of the parts of `selected_leg` | `#panel-leg-view`, the leg's head ("Leg 1 of 3 · via Frankfurt", "Springfield → Hamburg") and its parts |
@@ -227,7 +227,11 @@ remembers what it built (`renderedThreadId`, `renderedDocId`,
 `renderedLeg`, `renderedRev`) and only rebuilds cards when the shown
 thread, leg or standalone entity, or `threads_rev`, changed.
 
-All card-building paths start from `destroyRenderedCards()`, which tears
+The new entity's card is the exception: it is built once over the view it
+covers, whose cards stay, and torn down when it is left (`renderNewCard`,
+`dropNewCard`).
+
+All other card-building paths start from `destroyRenderedCards()`, which tears
 down every rendered card's controller (editor, content subscription,
 `editorRoots` entry) and empties the containers. So switching from the
 standalone card to the thread (or back; `renderedDocId` /
@@ -352,59 +356,56 @@ it is refreshed in place on `entities_rev` (`refreshCardChips`): a thread
 that comes back from the trash, or is renamed, shows without rebuilding
 the cards.
 
-## The draft card <a id="draft"></a>
+## New entities <a id="new-entries"></a>
 
-New (the vault panel's New, Ctrl+N; `ui.md#keys-and-actions`) makes a
-draft: an entity not made yet, in the page only (`model/drafts.js`), shown
-as a card in the side panel while `selected_draft` names it
-(`features/panel/draft.js`); the panel opens for it, and an open vault
-page, which covers it, closes:
+New (the vault panel's New, Ctrl+N; `ui.md#keys-and-actions`) makes the
+entity at once, its file with it (`makeNew`, `model/new-entry.js` →
+`create_entity`), and the panel shows its card while `selected_new` names
+it. There is nothing to create or to save: it is an entity like any other,
+only that the host takes it back if its card is left untouched
+(`saving.md#new-entries`). The panel opens for it, and an open vault page,
+which covers it, closes.
 
-- **The card** is a made entity's (`#cards`): its title typed in at its
-  head, under it the type and the folder the host writes it into
-  (`vault.md#vault-layout`); its
-  details with their editors (`renderCardDetails`, `#field-edits`), a
-  note's Date and Type set, its Author, From and To behind + Field; its
-  projects and labels; the body's editor, editable from the start (none
-  for a list or a record). A draft event's calendar is a button naming it
-  that opens the vault's calendars but those read-only in Google (none
-  too), where a made event's has Move.
-- **It starts** in the project selected in the sidebar; an event today
-  from 9:00 to 10:00 in this PC's zone, in that project's calendar (its
-  `calendar` fact) if that is still in the vault and not read-only, else
-  in the one picked for new events (`ui.md#settings`), else none until
-  one is picked (`openDraft`).
-- **Its writes** go through the same helpers as a made entity's
-  (`model/structure.js`: `editEntityLocal`, `setLabelsLocal`,
-  `setTitleLocal`, ...), which change the draft for its id, by the host's
-  rules for `edit_entities` but never refused (`changeDraft`); the card
-  follows `drafts_rev`.
-- **Create** (Ctrl+Enter), off while the title is empty, sends one
-  `create_entity` with all of it, its date (but an event's, whose start
-  it is), the body as markdown, a record's own
-  fields (`api.md#structure`), and shows the new entity where it lives
-  (`ui.md#documents`); refused, the card says why and stays. **Discard** (Esc, with the focus outside a
-  field and the editor) drops it.
+- **The card** is an ordinary one (`#cards`), its title being typed, its
+  text in edit mode; Enter in the title goes on to the text. An empty title
+  says "Untitled" on the card as in the lenses, and what it is for while it
+  is typed (`titleHint`). It isn't rebuilt while it is open, whatever else
+  changes (`renderNewCard`). An event's calendar is a button that opens the
+  vault's calendars but those read-only in Google, and none, where a card
+  otherwise has Move: until the card is left, Google hasn't heard of the
+  event (`calendar.md#sync-points`).
+- **It starts** untitled in the project selected in the sidebar; a document
+  as a note; an event today from 9:00 to 10:00 in this PC's zone, in that
+  project's calendar (its `calendar` fact) if that is still in the vault and
+  not read-only, else in the one picked for new events (`ui.md#settings`),
+  else in none (`newEntryArgs`).
+- **It is left** when the card shows something else -- another selection,
+  another day, New again --, when the panel, the app or the vault is closed,
+  and with Esc outside a field and the editor (`leaveNewCard`): a title or a
+  field being typed is written first, then the host hears of it
+  (`reportEditing`). Another lens, or a vault page over the panel, doesn't
+  leave it.
+- **Untouched, it goes** with `entity_deleted`, and the selection is what it
+  was before New (`forgetNew`). Else it stays, its card from then on like
+  any other's.
 - **A task made for an entry**, by the Tasks tab's + Task
   (`#context-column`) or an assistant reply's + Task from this
-  (`assistant.md#conversations`), starts linked to it, in its projects,
-  and shows its link as a chip under its labels, whose × removes it.
-  Its Create is one step (`saving.md#undo`) and goes back to that entry,
-  which the tab lists it under; the status bar says "Created “…”", with
-  Show and Undo (`ui.md#status-bar`). A task draft kept for the entry is
-  shown again in place of a new one (`draftBack`, `model/drafts.js`).
-- **One at a time**: another selection hides it and keeps it, New's menu
-  offering it again first ("Back to the draft: ..."); a type picked there
-  starts another in its place; a vault switch drops it. The day view's
-  New event and a trip's gaps start one too (`#the-day-view`,
-  `#route-gaps`).
+  (`assistant.md#conversations`), starts linked to it and in its projects.
+  Its card covers the entry's without replacing the selection, so the tabs
+  and the chat stay about the entry (`coveredMode`), which shows again once
+  the task's card is left.
+
+The day view's New event and a trip's gaps make one too (`#the-day-view`,
+`#route-gaps`), the latter with the stay or journey that is missing, which
+counts as something said: it stays. Undone (`saving.md#undo`), one is gone
+as well.
 
 ## The day view <a id="the-day-view"></a>
 
 Under the calendar lens (`ui.md#calendar`) the panel shows the selected
 day, `selected_day`: today when the app starts, and a selected today moves
-on at midnight. Its head's New event makes a draft (`#draft`) with the
-day set (`new.event`).
+on at midnight. Its head's New event makes an event on that day
+(`new.event`, `#new-entries`).
 
 - **Events** come first: a stack of the day's event cards by start time, a
   recurring event as its occurrence on the day. Each card has the event's details
@@ -443,9 +444,9 @@ day set (`new.event`).
 The context column of the expanded or half-open panel has tabs about what
 the panel shows (`features/context.js`: `registerContextTab`,
 `selectContextTab`).
-A tab picked by its button focuses its first field. A draft card
-(`#draft`) covers the selection without replacing it: the tabs stay about
-the entry under it, the one Discard goes back to (`coveredMode`,
+A tab picked by its button focuses its first field. A task made for an
+entry covers it without replacing the selection: the tabs stay about the
+entry under its card (`#new-entries`, `coveredMode`,
 `features/selection.js`).
 
 - **Conversation** — the assistant; the card's chat button opens the
@@ -455,8 +456,8 @@ the entry under it, the one Discard goes back to (`coveredMode`,
   them (`byDue`, `byDoneDesc`, `taskWhen`): the open ones by due date, an
   overdue one marked, then the done ones, struck through, the last done
   first; a row selects its task (the Linked tab's row, `linkedRow`).
-  Under them, + Task makes a task as a draft card (`#draft`), linked to
-  the card and in its projects, else the sidebar's (`projectsFor`). The
+  Under them, + Task makes a task linked to the card and in its projects,
+  else the sidebar's (`projectsFor`), and opens it (`#new-entries`). The
   card's Task button (`openTaskTab`) selects the card, expands the panel
   and opens the tab, + Task focused. Nothing shown, the tab says to
   select a document.
@@ -614,17 +615,16 @@ entity (`renderCardChips`, `features/panel/panel.js`).
   down move the highlight, Enter or a click picks, Esc closes.
 - A project picked joins it (`joinProjectLocal` → `join_project`), a label
   is added (`setLabelsLocal` → `set_labels`); a label chip's × removes it.
-- The filter is `showMenu`'s (`ui/menu.js`), its `filter` option. The
-  draft card (`#draft`) and New recurring payment have the same row and
-  "+" (`draftChips`, `features/recurring-payment-new.js`), which fill the
-  draft.
+- The filter is `showMenu`'s (`ui/menu.js`), its `filter` option. New
+  recurring payment has the same row and "+" (`draftChips`,
+  `features/recurring-payment-new.js`), which fill its form.
 
 ## Titles <a id="titles"></a>
 
 Every entity's title is set by the host through `set_title`
 (`Index::set_title`), whatever its kind (`architecture.md#conventions`):
-an empty title removes the `title` key, and the file keeps its name
-(`vault.md#filenames`). A synced event's new title waits to be pushed to
+an empty title removes the `title` key, the card then says "Untitled", and
+the file keeps its name (`vault.md#filenames`). A synced event's new title waits to be pushed to
 Google like any other edit of it.
 
 - The pen right after a card's title and the thread header's
@@ -671,8 +671,8 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   menu (`toggleStar`, `features/projects.js`), sends `set_starred`;
   starred projects are listed first.
 - **New here**: the first entry of a project's menu, New's types
-  (`newTypeItems`, `features/new.js`), each a draft card in that project
-  rather than the selected one (`openDraft`'s `project`, `#draft`).
+  (`newTypeItems`, `features/new.js`), each made in that project rather
+  than the selected one (`makeNew`'s `project`, `#new-entries`).
 - **Members**: an entity's row dropped on a project pill or on the
   project's row in the Documents lens (`ui.md#documents`), or a project
   picked in a card's "+" menu (`panel.md#labels`), joins the project
@@ -893,8 +893,8 @@ row and on a gap's row on the Timeline (`ui.md#timeline`), opens one menu
 (`fillGap`, `features/gaps.js`) under what is missing ("No stay in
 Berlin"):
 
-- **New stay…** or **New journey…** first: a draft card with what is missing
-  filled in (`openDraft`, `#draft`), in the trip and its calendar: a stay at
+- **New stay…** or **New journey…** first: a new event with what is missing
+  filled in (`makeNew`, `#new-entries`), in the trip and its calendar: a stay at
   its place for its nights; a journey between its places on its day, a
   day only.
 - **Mark as layover**, for a single night: a layover at its place for that
@@ -1077,7 +1077,7 @@ one shows them as text:
   `message.recipient`): as the Author, under it, each through `edit_entities`' `{fields}`, into the
   message block it has; a document without one, a scanned letter outside a
   thread, has them behind + Field too, the first one typed in making its
-  block (`vault.md#message`). The draft card's document has them as well.
+  block (`vault.md#message`).
 - **A bank account's Bank, Number and Holder** (`bankAccountFields`,
   `vault.md#bank-account`): typed in, the holder as the Author is, each
   through `set_bank_account` (`setBankAccountLocal`, `model/structure.js`),
@@ -1261,7 +1261,7 @@ applies the edit:
 | The page sends | the full body (state) | an intent: `create_thread`, `join_thread`, `leave_thread`, `join_project`, `leave_project`, `set_title`, `edit_entities`, `delete_entity`, … |
 | The host writes | `Index::save_content` → `Index::save`, only if dirty (`saving.md#messages`) | the matching `Index` op → the same `Index::save`; deletes move the file (`Index::trash`) |
 | The host answers | `ok {source, html}` with the saved source | `entity` / `entity_deleted` per changed entity, then the command's answer |
-| Stale-reply guard | `editSeq` (`saving.md#staleness`) | none needed: nothing is applied optimistically but a draft's own changes (`#draft`); the answer only says how to select |
+| Stale-reply guard | `editSeq` (`saving.md#staleness`) | none needed: nothing is applied optimistically; the answer only says how to select |
 | On failure | an error answer; the document stays dirty (`saving.md#messages`) | an error answer, shown in the status bar; the page shows whatever the host pushed, so it never shows unsaved structure |
 | File changed outside the app | `ok {conflict: {id, changed}}`, nothing written (`saving.md#the-dialog`) | the same, and the dialog offers only Use theirs (`saving.md#the-dialog`); `edit_entities` names the entity among those it `skipped` instead, and writes the others |
 
@@ -1317,7 +1317,7 @@ and save their bodies at once.
 | D3 | Edit | the content's pen (if `editable`) → `setMessageEditMode` | — | one card in edit mode at a time; the pen again or Esc leaves |
 | D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntityLocal` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
 | D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabelsLocal` | `set_labels` → `entity` | the card's chips follow |
-| D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `openDraft('task')`, the draft card; Create or Ctrl+Enter → `createDraft` with a step | `create_entity`, a task `linked-to` the card → `entity`, `ok {id}` | the card shown again, the Tasks tab listing the task; "Created …" with Show and Undo |
+| D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `newTaskFor` → `makeNew('task')` | `create_entity`, a task `linked-to` the card → `entity`, `ok {id}`; `set_editing` | the task's card over the card, its title being typed, the Tasks tab listing it; left, the card shows again |
 | D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `set_link {id, to}` → `Index::set_link` → `entity` | the card's chips and the tab follow; an older link is replaced |
 | D10 | Unlink | × on a link chip or a Linked tab row → `setLinkLocal(id, null)` on the entity holding the link | `set_link {id, to: null}` → `entity` | the key removed |
 | D11 | Follow a link | a link chip, a Linked tab row, or an `id:` link in a preview (`openLink`) → `selectById` | — | the entity, thread or project selected |
@@ -1346,7 +1346,7 @@ and save their bodies at once.
 | C8 | Delete a project | Delete in the pill's or the header's menu, two presses within 3 s (the header's saves the description first) → `deleteProject` → `structureCall('delete_entity')` | `Index::delete`: members leave the project, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | filter back to all documents |
 | C9 | A trip's route | a stop of a dated route → `selectDocument` (its first stay) and `showWeeks`; a leg → `selectLeg` (its parts), one of one part `selectDocument`; a gap → `fillGap` (C11) | — | the card and its Meets; the Timeline kept to the stop's weeks; the gap's menu |
 | C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setProjectLocal(id, {…, sketch})` | `set_project {id, project}` → `entity` | the route follows |
-| C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `openDraft('event', {…})`; an event picked → `joinProjectLocal`, `editEntityLocal(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `join_project {id, project}`, `edit_entities {ids, change}` → `entity` | a draft card filled in; or the event in the trip, its card shown, the route and Missing following |
+| C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinProjectLocal`, `editEntityLocal(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `join_project {id, project}`, `edit_entities {ids, change}` → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |
 | C12 | A trip's When | When (the tab); a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D22) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
 | C13 | When's lanes edited | Change…: the window's days or the length typed in, Enter or blur → `writeSketch`; + Lane: a calendar or an event picked, a lane named and its days added; a lane's or a span's menu: how it counts, Rename, Add days, Edit, Remove, Leave out → `setProjectLocal(id, {…, lanes})` | `set_project {id, project}` → `entity` | the lanes, the fits and their costs follow |
 | C14 | A blueprint for a project | Blueprint ▸ (the header's menu, a project without one) → a shipped blueprint → `setProjectLocal(id, withBlueprint(…))` | `set_project {id, project}` → `entity` | the blueprint's block under the description, its facts and checks |

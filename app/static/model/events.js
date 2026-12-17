@@ -14,6 +14,7 @@ import { watchSourceKey } from './entities.js';
 import { forgetDocument, forgetDocuments } from './documents.js';
 import { onDocContent } from './documents.js';
 import { onActivated } from './documents.js';
+import { forgetNew } from './new-entry.js';
 
 // ----------------------------------------------------------------------------
 // A project as it is now, with its own labels and link and its block
@@ -75,6 +76,7 @@ function onEntityDeleted(id) {
     ...(project && { projects_rev: projects_rev + 1 }),
     ...(selected_project === id && { selected_project: null }),
   });
+  forgetNew(id);
 }
 
 // ----------------------------------------------------------------------------
@@ -146,7 +148,7 @@ function forgetVault() {
 
   const { projects_rev, threads_rev, entities_rev } = store.getState();
   store.setState({
-    selected_entity: null, selected_thread: null, selected_transaction: null,
+    selected_entity: null, selected_thread: null, selected_transaction: null, selected_new: null,
     selected_project: null, selected_source: null, selected_labels: [], ...NO_WORDS,
     projects_rev: projects_rev + 1, threads_rev: threads_rev + 1, entities_rev: entities_rev + 1,
   });

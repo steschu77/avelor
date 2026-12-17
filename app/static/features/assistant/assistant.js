@@ -84,8 +84,8 @@ function assistantItemTitle(item) {
 // what is shown
 
 // The item the panel shows: the thread in the thread view, the entity in
-// the document view, the focused card's in the leg and the day view, a
-// draft's covered one too (`coveredMode`). An AI conversation shown in the
+// the document view, the focused card's in the leg and the day view, also
+// while a new entity's card covers it (`coveredMode`). An AI conversation shown in the
 // panel opens in the assistant, with the item it is linked to.
 function assistantShow(state) {
   let item = null;
@@ -755,7 +755,7 @@ assistantMessagesEl.addEventListener('click', ev => {
 
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
-  state => state.selected_thread, state => state.threads_rev,
+  state => state.selected_thread, state => state.selected_new, state => state.threads_rev,
 ], (_values, state) => assistantShow(state));
 
 store.subscribe([state => state.accounts_rev, state => state.settings_rev, state => state.me], () => renderAssistant());
