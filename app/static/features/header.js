@@ -376,6 +376,7 @@ store.subscribe(state => state.selected_project, () => {
   }
   descProjectId = projectScope();
   projectFoldBtn.hidden = !descProjectId;
+  $('project-fold').scrollTop = 0;
   projectDescEditor.setHTML('');
   if (descProjectId) {
     editorRoots.set(descProjectId, projectDescEl);

@@ -46,6 +46,15 @@
   text-overflow: ellipsis;
 }
 
+/* what Details unfolds; it scrolls, so a long one leaves the lens room */
+.project-fold {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 50%;
+  overflow-y: auto;
+}
+
 /* the description, its pen at the end of its first line; "+ Description"
    while it is empty */
 .project-about {
