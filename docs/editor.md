@@ -418,7 +418,7 @@ out of scope (principle 5).
 
 | State | Input | Result |
 |---|---|---|
-| Caret in a cell | Tab | Moves to the next cell, selecting its content so typing replaces it; from the last cell a new row is appended first. Shift+Tab moves to the previous cell. |
+| Caret in a cell | Tab | Moves to the next cell, selecting its content so typing replaces it; from the last cell to the first of a new row, appended below. Shift+Tab moves to the previous cell. |
 | Caret in any cell | Enter | Moves to the cell directly below; from the last row, leaves the table into the block after it. |
 | Caret in a cell, "+ Row"/"− Row"/"+ Col"/"− Col" clicked | click | Adds/removes as expected; the header row can't be deleted; deleting the last column deletes the whole table. |
 | Caret anywhere editable, "Insert Table" clicked | click | Inserts a 2-column, header + 2-row table at the caret, followed by a paragraph. |

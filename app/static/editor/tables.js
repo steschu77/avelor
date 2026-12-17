@@ -85,7 +85,8 @@ export function createTables(editor, {
     moveToCell(thead.firstChild.firstChild);
   }
 
-  function insertRowBelow(cell) {
+  // A row below the one of `cell`, the caret in its column `col`.
+  function insertRowBelow(cell, col = cellIndex(cell)) {
     const row = cell.parentNode;
     const table = row.closest('table');
     const tr = createRow(row.children.length, 'td');
@@ -99,7 +100,7 @@ export function createTables(editor, {
     } else {
       row.parentNode.insertBefore(tr, row.nextSibling);
     }
-    moveToCell(tr.children[Math.min(cellIndex(cell), tr.children.length - 1)]);
+    moveToCell(tr.children[Math.min(col, tr.children.length - 1)]);
   }
 
   // The header row can't be deleted (markdown needs one); delete the table.
@@ -155,7 +156,7 @@ export function createTables(editor, {
     } else if (i < cells.length - 1) {
       moveToCell(cells[i + 1]);
     } else {
-      insertRowBelow(cell);
+      insertRowBelow(cell, 0);
     }
   }
 
