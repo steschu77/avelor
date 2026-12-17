@@ -177,14 +177,8 @@ feature picks its model (`accounts.md#model-choice`).
   attached files getting their own; a clean
   title in the email's language (no "Re:", "Fwd:", reference numbers or
   tags, at most 80 characters); up to three labels
-  and two projects from the lists, none if unsure. The model's reasoning
-  is turned off (`think: false`; sorting an email needs none), and Ollama
-  runs it with the context length of every request
-  (`assistant.md#context`): its default of 4,096 left a long email no room
-  for the answer, the reasoning filling the rest. Ollama also gets a limit
-  for the answer (`num_predict`, `ChatRequest::max_output`): 1,024 tokens,
-  Medium 4,096 for its reply. It sets none itself, and a small model now
-  and then writes on without an end.
+  and two projects from the lists, none if unsure. On Ollama the model's
+  reasoning is off and its answer limited (`analysis::request`).
 - **Medium** asks in the same request for three more fields: `check`, up
   to three points a closer look should check (an amount, a deadline, a
   claim, a condition), one sentence each; `reply`, a short reply ready to
@@ -208,8 +202,7 @@ feature picks its model (`accounts.md#model-choice`).
   cut off (`StopReason::MaxTokens`) isn't asked again, as it would be cut
   off the same way: "The model ran out of room before it finished its
   answer". Every answer is in the log whole, with the model's reasoning
-  (`ChatResponse::thinking`): at debug level, or at info when it couldn't
-  be read.
+  (`ChatResponse::thinking`), at debug level only (`development.md#diagnosis`).
 - **Written at once**, one write per email (`analysis::apply::apply_lite`): the new
   title, the subject kept as `email.subject` (`vault.md#email`), and the type as
   `document: {type}` beside `email:` (`vault.md#document`), unless the
@@ -324,13 +317,13 @@ through the vault edit. `reader.rs` is shared with Import scans
 (`import.md#import-scans`). Each read is its own job in `AttachmentState`;
 its end starts the analysis it was handed.
 
-`KnownEmails` (`email.rs`) tells which emails are in the vault: by `gmail-id`
+`KnownEmails` (`email/preview.rs`) tells which emails are in the vault: by `gmail-id`
 from the same account, or by Message-ID from any source, on emails only. The preview's
 header pages are fetched 8 in parallel (av-google's `gmail::get_headers`, scoped
 threads). The fetch's state lives in `EmailState`; a newer search
 supersedes a running one on the page's `email-preview` channel. The
 auto-sync (`auto_sync`, `sync_query`) runs from the clock with the
 schedule it shares with the calendar (`SYNC_EVERY`, `AutoSyncs` in
-`google.rs`): a quiet search first, and a fetch job only for new email. A
-404 from Gmail is read by matching `Error::Http { status, .. }` in
-`email.rs`.
+`google.rs`): a quiet search first, and a fetch job only for new email. An
+email deleted since the search (a 404 from Gmail) is left out of its
+header page by `gmail::get_headers`.

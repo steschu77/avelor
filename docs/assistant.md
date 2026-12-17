@@ -35,7 +35,7 @@ when it started.
   own, linked to nothing). Only a new selection opens it, so a chat closed
   stays closed. A card's chat
   button carries a dot while conversations are linked to the card
-  (`renderCardChat`, `panel.md#cards`).
+  (`renderCardChat`, `panel.md#card-actions`).
 - The email analysis's Medium level writes a conversation about an email
   (`email.md#analysis`) that starts with the model's replies: the points to
   check, then the quick reply. Its questions show as chips under the last
@@ -62,10 +62,10 @@ when it started.
   as document; a reply being written or a failed one has neither.
   - **Save as document** (`assistantSaveReply`) makes a document of the
     reply (`create_entity`, type note): its markdown is the body, its
-    first line that gives a title is the title (`assistantTitleOf`, the
-    host's rule for a conversation's title, at most 80 characters; else the
-    conversation's title). It is `linked-to` the conversation's entity and
-    in its projects, else in the project selected in the sidebar
+    first line that gives a title is the title (`assistantTitleOf`, as the
+    host's `plain_title` makes a conversation's title, but cut at a word to
+    at most 80 characters, not 60; else the conversation's title). It is
+    `linked-to` the conversation's entity and in its projects, else in the project selected in the sidebar
     (`projectsFor`, `model/entities.js`). The conversation stays; the reply notes "Saved"
     and the title, with Open, for this session, while the document is in
     the vault. The card shows the document among its links; its title can
@@ -124,10 +124,11 @@ A conversation that starts with a reply (the email analysis's conversation) is s
 after a fixed question of the user's, "Have a look at it." (`OPENING`):
 providers want a request to start with the user, and so the model sees its
 points and quick reply when the conversation goes on. Past about 40,000 characters
-the oldest messages' text is left out, and a document's text is cut, its
-attachments' first, as they come last. A conversation started with nothing
+of what the conversation is linked to, a thread's oldest members' text is
+left out, and a document's text is cut, its attachments' first, as they
+come last. A conversation started with nothing
 selected sends only what is typed; the hint of a new conversation says which. The
-request also carries the conversation's shown path.
+request also carries the conversation's shown path, whole.
 
 The model is the one picked for conversations, checked by the host
 (`accounts.md#model-choice`). An Ollama model takes only as much of a
@@ -141,7 +142,7 @@ changes. The length is the client's (`AiAccounts::choose`,
 `Client::with_context`), so no request goes without it. An account left to
 Ollama's setting asks for none, nor does a model ollama.com runs, a cloud
 tag or an account at its address: that one runs at its maximum. For long
-documents, raise the length under Accounts.
+documents or long conversations, raise the length under Accounts.
 
 ## Flows
 
