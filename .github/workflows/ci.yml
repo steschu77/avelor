@@ -12,10 +12,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # Google with the user's own OAuth client: the feature without the
-  # client's variables (docs/accounts.md#own-client), so a release carries
-  # no client and CI needs no secrets.
-  GOOGLE_ACCOUNT: --features avelor/google-account
 
 jobs:
   build:
@@ -32,8 +28,11 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/linux-deps
 
+      # Without the client's variables: a release signs in through the
+      # user's own OAuth client (docs/accounts.md#own-client), and CI needs
+      # no secrets.
       - name: Release Build
-        run: cargo build --release ${{ env.GOOGLE_ACCOUNT }}
+        run: cargo build --release
 
       - name: Version
         shell: bash
@@ -98,9 +97,6 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets ${{ env.GOOGLE_ACCOUNT }} -- -D warnings
-
-      - name: Clippy, without Google
         run: cargo clippy --workspace --all-targets -- -D warnings
 
   test:
@@ -114,7 +110,7 @@ jobs:
         uses: ./.github/actions/linux-deps
 
       - name: Run tests
-        run: cargo test --verbose ${{ env.GOOGLE_ACCOUNT }}
+        run: cargo test --verbose
 
       # The forged vault (docs/vault.md#forged-vault): forged, then loaded
       # by av-vault's ignored test.

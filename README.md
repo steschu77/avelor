@@ -89,16 +89,11 @@ Avelor through Alex's story, the one behind the sample vault:
 
 [![Gone in 60 Documents](docs/images/gone.webp)](https://youtu.be/mGvF7rzJQkk)
 
-Google needs the feature `google-account`; a plain `cargo run` builds
-without it. With the feature, Avelor signs in through a Desktop client of
-your own Google Cloud project, given under Accounts
+Avelor signs in to Google through a Desktop client of your own Google
+Cloud project, given under Accounts
 ([how to make one](docs/accounts.md#own-client)), or through the build's,
 if `AVELOR_GOOGLE_CLIENT_ID` and `AVELOR_GOOGLE_CLIENT_SECRET` are in its
-environment:
-
-```sh
-cargo run --features avelor/google-account
-```
+environment.
 
 On Linux the desktop shows the app and its icon once they are installed:
 

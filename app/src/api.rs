@@ -12,7 +12,7 @@ use crate::app::Prefs;
 use crate::calendar;
 use crate::documents;
 use crate::email;
-use crate::google::oauth::{self, GoogleClient};
+use crate::google::oauth;
 use crate::protocol::Req;
 use crate::settings;
 use crate::sys::{self, WindowStep};
@@ -30,10 +30,9 @@ use serde_json::json;
 /// at start, and was set aside (`config::load_config`, which logs why), is
 /// told now, in the status bar. Opens the vault of the last session (or the
 /// command line's, `ConfigStore::vault`), with its accounts and watches;
-/// answers the vault it opens (none: the page shows its welcome), whether
-/// this build has Google, its client (`google::oauth::meta`), the language
-/// (`settings::language`), who the user is (`me`), and where a new vault
-/// goes (`vaults_in`).
+/// answers the vault it opens (none: the page shows its welcome), Google's
+/// client (`google::oauth::meta`), the language (`settings::language`), who
+/// the user is (`me`), and where a new vault goes (`vaults_in`).
 pub fn ready(app: &mut App, req: Req) {
     if app.config.take_error().is_some() {
         app.notice(Text::new("config.unread"));
@@ -41,10 +40,8 @@ pub fn ready(app: &mut App, req: Req) {
     if let Some(root) = app.config.vault().map(Path::to_path_buf) {
         open_vault(app, &root, false);
     }
-    let google = app.google_client != GoogleClient::Absent;
     req.ok(json!({
         "vault": app.vault.root(),
-        "google": google,
         "google_client": oauth::meta(app),
         "language": settings::language(app),
         "me": app.config.me(),
@@ -418,6 +415,7 @@ pub fn set_prefs(app: &mut App, req: Req, prefs: Prefs) {
 mod tests {
     use super::*;
     use crate::config::load_config;
+    use crate::google::oauth::GoogleClient;
     use crate::testing::parse;
     use crate::testing::{Harness, shown};
     use av_google::auth::OAuth;
@@ -459,20 +457,17 @@ mod tests {
     #[test]
     fn ready_answers_at_once() {
         let mut h = Harness::new("ready");
-        let google = |h: &mut Harness| {
+        let client = |h: &mut Harness| {
             let sent = h.call("ready", json!({}));
             assert_eq!(sent.len(), 1, "{sent:?}");
-            let ok = &sent[0]["ok"];
-            (ok["google"].clone(), ok["google_client"].clone())
+            sent[0]["ok"]["google_client"].clone()
         };
-        assert_eq!(google(&mut h), (json!(true), json!("built-in")));
+        assert_eq!(client(&mut h), json!("built-in"));
 
         // A build that takes the user's own client, before one is given.
         h.app.google_client = GoogleClient::Own;
         h.app.oauth = OAuth::default();
-        assert_eq!(google(&mut h), (json!(true), json!(null)));
-        h.app.google_client = GoogleClient::Absent;
-        assert_eq!(google(&mut h), (json!(false), json!(null)));
+        assert_eq!(client(&mut h), json!(null));
     }
 
     // ------------------------------------------------------------------------
@@ -486,7 +481,7 @@ mod tests {
         let notice = json!({ "level": "error", "text": { "key": "config.unread" } });
         assert_eq!(sent.len(), 2, "{sent:?}");
         assert_eq!(sent[0], json!({ "ev": "notice", "data": notice }));
-        assert_eq!(sent[1]["ok"]["google"], json!(true));
+        assert_eq!(sent[1]["ok"]["google_client"], json!("built-in"));
         assert_eq!(h.call("ready", json!({})), [sent[1].clone()], "told once");
     }
 

@@ -10,8 +10,5 @@ av-utils = { path = "../av-utils" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
-[features]
-google-account = []
-
 [lints]
 workspace = true

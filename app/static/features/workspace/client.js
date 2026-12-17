@@ -28,8 +28,7 @@ rpcOn('google_client', client => {
 
 // Whether the build takes the user's own client.
 export function ownGoogleClient() {
-  const { google, google_client } = store.getState();
-  return google && google_client !== 'built-in';
+  return store.getState().google_client !== 'built-in';
 }
 
 // Whether there is a client to sign in with.
