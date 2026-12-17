@@ -74,7 +74,8 @@ expects:
   `data-lang` on `<pre>`, `align` on `<th>`/`<td>`, `href`/`title` on
   `<a>`, `src`/`alt`/`title` on `<img>`. Task-list checkboxes are
   `<input type="checkbox" [checked] disabled>` as the first child of an
-  `<li>`, or of its first `<p>` in a loose list.
+  `<li>`, or of its first `<p>` in a loose list; the editor enables them
+  (`editor.md#checklists`).
 - **The editor's Tab puts a nested list last in its `<li>`**, after the
   item's own content. An item from a file can hold any block, in any
   order.
@@ -177,7 +178,8 @@ Block rules:
   without a blank line. Where it doesn't, they get one: before a
   paragraph, a table or a rule, and before a nested list that starts with
   an empty item (its `-` would make the text above it a heading) or with
-  another number than 1.
+  another number than 1. A block right after a checkbox starts on the next
+  line: beside it, it would be text.
 - **Blockquotes** render their child blocks, join them with a blank line,
   then prefix every line with `> ` (an empty line becomes a bare `>`). A
   nested quote's own prefix is prefixed again, giving `> > text`.

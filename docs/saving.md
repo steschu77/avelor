@@ -328,6 +328,8 @@ leaving edit mode: its saves name the editing session
 (`beginEditSession`, `model/documents.js`), and its body undone comes
 back into the editor (`content`). Ctrl+Z outside the editor leaves edit
 mode first, saving, so the session is the last step.
+A box ticked while the content is read (`editor.md#checklists`) is saved
+at once and a step of its own (`onTicked`).
 A delete and a link replaced are a group of their own too, which the
 status bar's Undo names (`ui.md#status-bar`): `undo` with a `group` takes
 back the last step only if it is that group's, else nothing, and says

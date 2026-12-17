@@ -686,6 +686,7 @@
   "draft.back": "Zurück zum Entwurf: {title}",
   "draft.discard": "Verwerfen",
   "editor.bold": "Fett",
+  "editor.checklist": "Checkliste",
   "editor.code": "Code im Text",
   "editor.codeblock": "Codeblock",
   "editor.col_add": "Spalte rechts einfügen",

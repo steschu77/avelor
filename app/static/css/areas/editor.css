@@ -61,6 +61,66 @@
   margin: 0 0 0.25em;
 }
 
+/* a checklist's box stands where the bullet would; a number stays */
+.editor ul>li:has(>input, >p:first-child>input) {
+  list-style: none;
+}
+
+/* The box is drawn by its ::before and ::after, so it can be hidden itself
+   where the text is edited: WebKit draws the caret of the text after an
+   input at the input's left edge, unless it is hidden. */
+.editor li>input,
+.editor li>p>input {
+  position: relative;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin: 0 6px 0 0;
+  vertical-align: -2px;
+}
+
+.editor[contenteditable="true"] input {
+  visibility: hidden;
+}
+
+.editor input:enabled {
+  cursor: pointer;
+}
+
+.editor input::before {
+  content: '';
+  visibility: visible;
+  display: block;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--c-ink-mute);
+  border-radius: 3px;
+}
+
+.editor input:checked::before {
+  border-color: var(--c-ink);
+  background: var(--c-ink);
+}
+
+.editor input:checked::after {
+  content: '';
+  visibility: visible;
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  width: 3px;
+  height: 6px;
+  border: solid var(--c-paper);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.editor ul>li>input,
+.editor ul>li>p>input {
+  margin-left: -19px;
+}
+
 .editor blockquote {
   padding-left: 12px;
   border-left: 2px solid var(--c-line);

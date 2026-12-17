@@ -746,6 +746,7 @@
   "draft.back": "Volver al borrador: {title}",
   "draft.discard": "Descartar",
   "editor.bold": "Negrita",
+  "editor.checklist": "Lista de verificación",
   "editor.code": "Código en línea",
   "editor.codeblock": "Bloque de código",
   "editor.col_add": "Añadir columna a la derecha",

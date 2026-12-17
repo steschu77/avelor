@@ -18,7 +18,7 @@ import { registerAction } from '../core/actions.js';
 import { NO_PROJECT, entities, matchesFilter, projects } from '../model/entities.js';
 import { projectScope } from '../model/entities.js';
 import {
-  bindDocContent, editorRoots, onEdited, trySave,
+  bindDocContent, editorRoots, onEdited, onTicked, trySave,
 } from '../model/documents.js';
 import { beginEditSession, endEditSession, reportEditing } from '../model/documents.js';
 import { setLabelsLocal, setLinkLocal, setProjectLocal, structureCall } from '../model/structure.js';
@@ -149,6 +149,7 @@ const projectDescEditor = createEditor(projectDescEl, {
     projectDescBtn.focus();
   },
   onChange: () => onEdited(descProjectId),
+  onTick: () => onTicked(descProjectId),
   onLinkClick: openLink,
 });
 
@@ -168,6 +169,7 @@ function updateProjectDesc() {
   const empty = !projectDescEditor.isEditable() && serializeMarkdown(projectDescEl).trim() === '';
   projectAboutEl.hidden = !shown || empty;
   projectDescBtn.hidden = !writable;
+  projectDescEditor.setTickable(writable);
   projectDescAddBtn.hidden = !shown || !empty || !writable;
   showBlueprint(shown ? descProjectId : null);
 }

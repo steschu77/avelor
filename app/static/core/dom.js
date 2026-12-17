@@ -75,9 +75,10 @@ export function titled(el, text) {
 }
 
 // Whether the focus is where keys go to typing: a field, a select or
-// an editor, whose own Ctrl+Z, Esc and the like come first.
+// an editor, whose own Ctrl+Z, Esc and the like come first. A checkbox has
+// none.
 export function typing(el = document.activeElement) {
-  return !!el && (el.matches?.('input, textarea, select') || el.isContentEditable);
+  return !!el && (el.matches?.('input:not([type="checkbox"]), textarea, select') || el.isContentEditable);
 }
 
 // A boolean ARIA state: present as "true" when `on`, absent otherwise.

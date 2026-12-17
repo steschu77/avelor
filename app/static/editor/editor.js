@@ -5,6 +5,7 @@ import { oncePerFrame } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { createSelection } from './selection.js';
 import { createBlocks } from './blocks.js';
+import { addBox, boxOf, settleBoxes } from './checklist.js';
 import { createTables } from './tables.js';
 import { createShortcuts } from './shortcuts.js';
 import { createPaste } from './paste.js';
@@ -20,6 +21,7 @@ export const EDITOR_KEYS = [
   { command: 'link', shortcut: 'Ctrl+K' },
   { command: 'ul', shortcut: 'Ctrl+Shift+8' },
   { command: 'ol', shortcut: 'Ctrl+Shift+7' },
+  { command: 'checklist', shortcut: 'Ctrl+Shift+6' },
   { command: 'quote', shortcut: 'Ctrl+Shift+9' },
 ];
 
@@ -33,7 +35,9 @@ function commandOf(e) {
 
 let defaultParagraphSeparatorSet = false;
 
-export function createEditor(editor, { toolbar = null, onChange = null, onEscape = null, onSubmit = null, onLinkClick = null } = {}) {
+export function createEditor(editor, {
+  toolbar = null, onChange = null, onEscape = null, onSubmit = null, onLinkClick = null, onTick = null,
+} = {}) {
   const cmdButtons = toolbar ? toolbar.querySelectorAll('button[data-cmd]') : [];
   const blockButtons = toolbar ? toolbar.querySelectorAll('button[data-block]') : [];
 
@@ -57,9 +61,21 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     if (onChange) onChange();
   }
 
+  // Whether a box can be ticked outside edit mode (`setTickable`).
+  let tickable = false;
+
+  function settle() {
+    ensureBlockStructure();
+    updateBoxes();
+  }
+
+  function updateBoxes() {
+    settleBoxes(editor, { ticks: isEditable() || tickable, keys: !isEditable() });
+  }
+
   // Common tail of every edit.
   function afterEdit() {
-    ensureBlockStructure();
+    settle();
     ensureTrailingParagraph();
     normalizeInlineTags();
     scheduleToolbarUpdate();
@@ -79,8 +95,8 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     replaceBlockTag, replaceBlockWithRule, strikeForCommand, tryExitBlockOnEnter, unwrapElement, unwrapFromQuote,
     wrapBlockAsCode, wrapBlockAsListItem, wrapBlockAsQuote,
   } = createBlocks(editor, {
-    captureSelection, getSelectionRange, isCaretAtEndOf, isEditable, maxOffset, placeCaretAfterElement,
-    placeCaretAtStart, restoreSelection, selectRange, selectionInside,
+    captureSelection, getSelectionRange, isCaretAtEndOf, isCaretAtStartOf, isEditable, maxOffset,
+    placeCaretAfterElement, placeCaretAtStart, restoreSelection, selectRange, selectionInside,
   });
   const {
     deleteColumn, deleteRow, deleteTable, enterInTable, getEnclosingCell, insertColumnRight, insertRowBelow,
@@ -221,6 +237,23 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     wrapBlockAsListItem(block, listTag);
   }
 
+  function toggleChecklist() {
+    const range = getSelectionRange();
+    const block = getSelectionBlock();
+    if (!block) return;
+    const li = getEnclosingListItem(range.startContainer) ??
+      (CONVERTIBLE_TAGS.includes(block.tagName) ? wrapBlockAsListItem(block) : null);
+    if (!li) return;
+    const box = boxOf(li);
+    if (box) {
+      box.remove();
+      return;
+    }
+    const atStart = isCaretAtStartOf(li);
+    const added = addBox(li);
+    if (atStart) placeCaretAfterElement(added);
+  }
+
   function toggleQuote() {
     const block = getSelectionBlock();
     if (!block) return;
@@ -268,6 +301,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
       case 'code': toggleInlineCode(); break;
       case 'ul': toggleList('ul'); break;
       case 'ol': toggleList('ol'); break;
+      case 'checklist': toggleChecklist(); break;
       case 'quote': toggleQuote(); break;
       case 'codeblock': toggleCodeBlock(); break;
       case 'hr': insertRule(); break;
@@ -312,6 +346,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
       case 'link': return hasAncestorTag(node, 'A');
       case 'ul': return Boolean(li && li.parentNode.tagName === 'UL');
       case 'ol': return Boolean(li && li.parentNode.tagName === 'OL');
+      case 'checklist': return Boolean(li && boxOf(li));
       case 'quote': return hasAncestorTag(node, 'BLOCKQUOTE');
       case 'codeblock': return Boolean(block && block.tagName === 'PRE');
       default: return false;
@@ -351,6 +386,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
   // ---------------------------------------------------------------------------
   // Event handlers.
   function onKeyDown(e) {
+    if (!isEditable()) return; // a link's or a box's key, while reading
     if (e.key === 'Escape') {
       if (onEscape) {
         e.preventDefault();
@@ -452,8 +488,14 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
   }
 
   function onInput(e) {
+    if (e.target !== editor) {
+      e.target.toggleAttribute('checked', e.target.checked);
+      if (isEditable()) notifyChange();
+      else onTick?.();
+      return;
+    }
     healLeakedTyping();
-    ensureBlockStructure();
+    settle();
     ensureTrailingParagraph();
     if (!e.isComposing) {
       switch (e.data) {
@@ -469,6 +511,11 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     }
     scheduleToolbarUpdate();
     notifyChange();
+  }
+
+  // A box is ticked without taking the focus, and the caret with it.
+  function onMouseDown(e) {
+    if (e.target.tagName === 'INPUT') e.preventDefault();
   }
 
   // Links never navigate the app away -- see editor.md#links.
@@ -491,6 +538,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
   editor.addEventListener('paste', onPaste);
   editor.addEventListener('drop', onDrop);
   editor.addEventListener('input', onInput);
+  editor.addEventListener('mousedown', onMouseDown);
   editor.addEventListener('click', onClick);
   editor.addEventListener('blur', onBlur);
   document.addEventListener('selectionchange', onSelectionChange);
@@ -508,6 +556,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
   function setEditable(flag, focus = true) {
     editor.setAttribute('contenteditable', flag ? 'true' : 'false');
     if (toolbar) toolbar.hidden = !flag;
+    updateBoxes();
     if (flag) {
       ensureTrailingParagraph();
       if (focus) editor.focus();
@@ -523,10 +572,20 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
   // markdown.md#dom-contract.
   function setHTML(html) {
     justClosedInline = null;
+    // A box the keyboard ticked comes back with its save, the focus on it.
+    const focused = [...editor.querySelectorAll('input')].indexOf(document.activeElement);
     editor.innerHTML = html;
     normalizeInlineTags();
-    ensureBlockStructure();
+    settle();
+    if (focused !== -1) editor.querySelectorAll('input')[focused]?.focus({ preventScroll: true });
     scheduleToolbarUpdate();
+  }
+
+  // Whether a click ticks a box while the content is only read; `onTick`
+  // saves it then.
+  function setTickable(flag) {
+    tickable = flag;
+    updateBoxes();
   }
 
   function getHTML() {
@@ -538,6 +597,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     editor.removeEventListener('paste', onPaste);
     editor.removeEventListener('drop', onDrop);
     editor.removeEventListener('input', onInput);
+    editor.removeEventListener('mousedown', onMouseDown);
     editor.removeEventListener('click', onClick);
     editor.removeEventListener('blur', onBlur);
     document.removeEventListener('selectionchange', onSelectionChange);
@@ -547,5 +607,5 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
 
   setEditable(false);
 
-  return { setHTML, getHTML, setEditable, isEditable, focus: options => editor.focus(options), destroy };
+  return { setHTML, getHTML, setEditable, setTickable, isEditable, focus: options => editor.focus(options), destroy };
 }

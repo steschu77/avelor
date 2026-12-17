@@ -1,6 +1,6 @@
 import { equal, posted, test } from './harness.js';
 import { later } from './clock.js';
-import { editorRoots, forgetDocuments, isDirty, onEdited, trySave } from '../../static/model/documents.js';
+import { editorRoots, forgetDocuments, isDirty, onEdited, onTicked, trySave } from '../../static/model/documents.js';
 import { store } from '../../static/model/state.js';
 
 globalThis.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
@@ -72,5 +72,15 @@ test('a save that fails on leaving edit mode is tried again too', async () => {
   trySave('a');
   await answer(FAILED);
   later(4250);
+  equal(saves().length, 2);
+});
+
+test('a box ticked while reading is saved at once, each a step of its own', () => {
+  editor('a', 'typed');
+  onTicked('a');
+  onTicked('a');
+  const steps = saves().map(m => m.step);
+  equal([steps.length, new Set(steps).size, steps.includes(undefined)], [2, 2, false]);
+  later(10000);
   equal(saves().length, 2);
 });

@@ -757,6 +757,10 @@ mod tests {
             "<ul><li><p><input type=\"checkbox\" checked disabled>a</p></li>\
              <li><p><input type=\"checkbox\" disabled>b</p></li></ul>"
         );
+        assert_eq!(
+            to_html("- [ ] \n  ```\n  x\n  ```"),
+            "<ul><li><input type=\"checkbox\" disabled><pre>x</pre></li></ul>"
+        );
     }
 
     // ------------------------------------------------------------------------

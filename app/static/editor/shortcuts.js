@@ -1,6 +1,7 @@
 // Typed markdown shortcuts (editor.md#shortcuts): a block's prefix, a code
 // block's fence, a rule, and the inline code, emphasis and link shortcuts.
 
+import { addBox, boxOf } from './checklist.js';
 import { isSafeUrl } from './links.js';
 
 export function createShortcuts(editor, {
@@ -17,7 +18,7 @@ export function createShortcuts(editor, {
     if (container.nodeType !== Node.TEXT_NODE) return false;
     if (range.startOffset > 8) return false;
     const block = getBlockNode(container);
-    if (!block || !CONVERTIBLE_TAGS.includes(block.tagName)) return false;
+    if (!block || !['LI', ...CONVERTIBLE_TAGS].includes(block.tagName)) return false;
 
     const preRange = document.createRange();
     preRange.selectNodeContents(block);
@@ -25,15 +26,31 @@ export function createShortcuts(editor, {
     // Chrome turns a trailing space into &nbsp; inside contenteditable.
     const textBefore = preRange.toString().replace(/\u00a0/g, ' ');
 
+    const boxMatch = textBefore.match(/^\[([ xX])\] $/);
+    const ticked = Boolean(boxMatch) && boxMatch[1] !== ' ';
+    // The item whose text begins here, if it is one's.
+    const li = [block, !block.previousSibling && block.parentNode].find(node => node?.tagName === 'LI');
+    if (li && boxMatch) {
+      if (boxOf(li)) return false;
+      preRange.deleteContents();
+      placeCaretAfterElement(addBox(li, ticked));
+      return true;
+    }
+    if (block === li) return false;
+
     const headingMatch = textBefore.match(/^(#{1,6}) $/);
     const bulletMatch = /^[-*] $/.test(textBefore);
     const numberMatch = textBefore.match(/^(\d{1,3})\. $/);
     const quoteMatch = /^> $/.test(textBefore);
-    if (!headingMatch && !bulletMatch && !numberMatch && !quoteMatch) return false;
+    if (!boxMatch && !headingMatch && !bulletMatch && !numberMatch && !quoteMatch) return false;
     // A list at the start of an item would give it two bullets.
-    if ((bulletMatch || numberMatch) && block.parentNode.tagName === 'LI' && !block.previousSibling) return false;
+    if ((bulletMatch || numberMatch) && li) return false;
 
     preRange.deleteContents();
+    if (boxMatch) {
+      placeCaretAfterElement(addBox(wrapBlockAsListItem(block), ticked));
+      return true;
+    }
 
     let target;
     if (bulletMatch) target = wrapBlockAsListItem(block, 'ul');
