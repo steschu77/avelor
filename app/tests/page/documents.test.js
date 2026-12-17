@@ -1,0 +1,76 @@
+import { equal, posted, test } from './harness.js';
+import { later } from './clock.js';
+import { editorRoots, forgetDocuments, isDirty, onEdited, trySave } from '../../static/model/documents.js';
+import { store } from '../../static/model/state.js';
+
+globalThis.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
+globalThis.requestAnimationFrame = run => setImmediate(run);
+
+// The editor of `doc_id`, with a paragraph of `text`.
+function editor(doc_id, text) {
+  forgetDocuments();
+  posted.length = 0;
+  const p = { nodeType: 1, tagName: 'P', childNodes: [{ nodeType: 3, data: text }] };
+  editorRoots.set(doc_id, { childNodes: [p], getAttribute: () => 'true' });
+}
+
+const saves = () => posted.filter(m => m.cmd === 'save_doc_content');
+
+// The host answers the latest save.
+async function answer(reply) {
+  globalThis.host.receive(JSON.stringify({ re: saves().at(-1).id, ...reply }));
+  await new Promise(setImmediate);
+}
+
+const FAILED = { err: { code: 'io', message: 'not saved' } };
+
+test('an edit is saved once the typing pauses', async () => {
+  editor('a', 'typed');
+  onEdited('a');
+  later(750);
+  equal(saves().length, 0);
+  later(500);
+  equal(saves().map(m => m.args.markdown), ['typed\n']);
+  await answer({ ok: { source: 'typed\n', html: '<p>typed</p>' } });
+  equal(isDirty('a'), false);
+  later(10000);
+  equal(saves().length, 1);
+});
+
+test('typing that goes on is saved at the latest 4 s after its first edit', () => {
+  editor('a', 'typed');
+  for (let i = 0; i < 4; i++) {
+    onEdited('a');
+    later(600);
+  }
+  equal(saves().length, 0);
+  onEdited('a');
+  later(1600);
+  equal(saves().length, 1);
+});
+
+test('a failed save is tried again, without an edit, until it goes through', async () => {
+  editor('a', 'typed');
+  onEdited('a');
+  later(1250);
+  await answer(FAILED);
+  equal([isDirty('a'), store.getState().notices.length], [true, 1]);
+  later(3000);
+  equal(saves().length, 1);
+  later(1250);
+  equal(saves().length, 2);
+  await answer(FAILED);
+  later(4250);
+  equal(saves().length, 3);
+  await answer({ ok: { source: 'typed\n', html: '<p>typed</p>' } });
+  later(10000);
+  equal([isDirty('a'), saves().length], [false, 3]);
+});
+
+test('a save that fails on leaving edit mode is tried again too', async () => {
+  editor('a', 'typed');
+  trySave('a');
+  await answer(FAILED);
+  later(4250);
+  equal(saves().length, 2);
+});

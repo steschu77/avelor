@@ -57,7 +57,7 @@ A save is attempted:
 - for a document in edit mode, once its typing has paused for a second,
   and at the latest 4 seconds after its first unsaved edit while the typing
   goes on. It is a flat poll every 250 ms over the documents edited since
-  their last autosave (`editedAt`, `unsavedSince` in
+  their last save, or whose save failed (`autosaves` in
   `model/documents.js`): simple, and cheap, since a document nobody edits
   isn't looked at. The file is a second behind the typing once it pauses,
   and at most about 4 seconds while it goes on (`SAVE_PAUSE_MS`,
@@ -81,7 +81,8 @@ host which documents are in edit mode (`saving.md#edit-mode`);
 
 A failed save is answered with an error, shown in the status bar
 (in the host's words, "Could not save the document.", `showError` in
-`model/state.js`); the document stays dirty and the next poll retries.
+`model/state.js`); the document stays dirty, and the poll tries again
+every 4 seconds while its editor is open, in edit mode or not.
 
 On the host, `Vault::save_content` hands the markdown to
 `vault::Index::save_content`, which writes only if the document's content

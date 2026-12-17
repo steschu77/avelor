@@ -119,10 +119,11 @@ const scheduleRefreshDirty = oncePerFrame(() => {
   pendingDirty.clear();
 });
 
-// For autosave (below): per document, when it was last edited, and when its
-// first edit not autosaved yet was made.
-const editedAt = new Map(); // doc_id -> time of its latest edit
-const unsavedSince = new Map(); // doc_id -> time of its first unsaved edit
+// Autosave (below): the documents it has to save, and when. `latest`: the
+// time an edit can't put it off past.
+const autosaves = new Map(); // doc_id -> { due, latest }
+const SAVE_PAUSE_MS = 1000;
+const SAVE_LATEST_MS = 4000;
 
 export function onEdited(doc_id) {
   if (!doc_id) return;
@@ -130,11 +131,12 @@ export function onEdited(doc_id) {
   pendingDirty.add(doc_id);
   scheduleRefreshDirty();
   const now = Date.now();
-  editedAt.set(doc_id, now);
-  if (!unsavedSince.has(doc_id)) unsavedSince.set(doc_id, now);
+  const latest = autosaves.get(doc_id)?.latest ?? now + SAVE_LATEST_MS;
+  autosaves.set(doc_id, { due: Math.min(now + SAVE_PAUSE_MS, latest), latest });
 }
 
 export function trySave(doc_id) {
+  autosaves.delete(doc_id);
   const root = editorRoots.get(doc_id);
   if (!doc_id || !root) return;
   const markdown = serializeMarkdown(root);
@@ -169,7 +171,7 @@ export const savesInFlight = new Set();
 // changed outside the app (Use ours). The edit generation it is sent at
 // stays with the call, so a reply overtaken by newer edits is known as
 // stale (saving.md#staleness). A failure shows in the status bar, in the
-// host's words.
+// host's words, and autosave tries again.
 function saveDocContent(doc_id, markdown, overwrite) {
   const seq = editSeq.get(doc_id) ?? 0;
   const step = sessions.get(doc_id);
@@ -177,7 +179,10 @@ function saveDocContent(doc_id, markdown, overwrite) {
     if (conflict) onDocConflict(doc_id, conflict.changed);
     else onDocSaved(doc_id, seq, source, html);
   }, e => {
-    if (e.code !== 'cancelled') showError(e.message);
+    if (e.code === 'cancelled') return;
+    showError(e.message);
+    const latest = Date.now() + SAVE_LATEST_MS;
+    if (!autosaves.has(doc_id)) autosaves.set(doc_id, { due: latest, latest });
   }).finally(() => savesInFlight.delete(saved));
   savesInFlight.add(saved);
 }
@@ -238,21 +243,11 @@ function endConflict(doc_id) {
   clearConflict(doc_id);
 }
 
-// Autosave, a flat poll: saving.md#triggers. A document no longer in edit
-// mode was saved by leaving it.
-const SAVE_PAUSE_MS = 1000;
-const SAVE_LATEST_MS = 4000;
+// Autosave, a flat poll: saving.md#triggers.
 setInterval(() => {
   const now = Date.now();
-  for (const [doc_id, since] of unsavedSince) {
-    if (!isEditing(doc_id)) {
-      unsavedSince.delete(doc_id);
-      continue;
-    }
-    const paused = now - editedAt.get(doc_id) >= SAVE_PAUSE_MS;
-    if (!paused && now - since < SAVE_LATEST_MS) continue;
-    unsavedSince.delete(doc_id);
-    trySave(doc_id);
+  for (const [doc_id, { due }] of autosaves) {
+    if (now >= due) trySave(doc_id);
   }
 }, 250);
 
@@ -325,6 +320,7 @@ function clearConflicts() {
 export function forgetDocument(id) {
   editSeq.delete(id);
   baseline.delete(id);
+  autosaves.delete(id);
   setDirty(id, false);
   endConflict(id);
   sentMarkdown.delete(id);
@@ -337,7 +333,7 @@ export function forgetDocument(id) {
 // save (`trySave`). An unanswered conflict was about the old vault's files.
 export function forgetDocuments() {
   editorRoots.clear();
-  for (const map of [editSeq, baseline, sentMarkdown, editedAt, unsavedSince, conflicted]) map.clear();
+  for (const map of [editSeq, baseline, sentMarkdown, autosaves, conflicted]) map.clear();
   for (const set of [pendingDirty, reloading]) set.clear();
   store.setState({ dirty_docs: new Set() });
   clearConflicts();
