@@ -25,7 +25,7 @@ import { iconEl } from '../ui/icons.js';
 import { KIND_ICONS } from '../ui/icons.js';
 import { IMPORT_ICON } from '../ui/icons.js';
 import { onEditEnd, penButton } from '../ui/field.js';
-import { showMenu } from '../ui/menu.js';
+import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { dropTarget } from '../ui/dropzone.js';
 import { selectFilter } from './selection.js';
 import { openNewProject } from './header.js';
@@ -81,12 +81,7 @@ function sidebarNavItem(className, name, classIcon, icon, onClick, { pen, menu }
       showMenu(btn, menu());
     });
     el.appendChild(btn);
-    // a key's has no point of its own (0, 0): the menu opens at the button
-    el.addEventListener('contextmenu', e => {
-      e.preventDefault();
-      const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
-      showMenu(btn, menu(), at ? { at } : {});
-    });
+    menuOnRightClick(el, btn, menu);
   }
   el.addEventListener('click', onClick);
   return el;

@@ -685,7 +685,8 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   (`projectMenu`, `features/projects.js`), with Blueprint ▸ while the
   project has none (`#blueprint`) and Link to… while it has no link,
   which picks one as its details' "+" does (`showLinkMenu`,
-  `features/linked.js`), before Archive.
+  `features/linked.js`), before Archive. A right-click on the head opens
+  it too (`menuOnRightClick`, `ui/menu.js`).
 - **Details**: under the head, a fold labelled Details
   (`#project-fold-btn`) holds the project's own labels and link, its
   description and its blueprint. It is the project's own, kept in the
