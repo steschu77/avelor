@@ -433,6 +433,10 @@ fn the_answer_is_read_against_the_lists() {
     let cut = lite(&long, "t").unwrap().0.title.unwrap();
     assert_eq!(cut.chars().count(), TITLE_CHARS);
     assert_eq!(lite(r#"{"title": "  "}"#, "t").unwrap().0.title, None);
+    let copied = lite(LITE_SHAPE, "t").unwrap().0;
+    assert_eq!(copied, Lite::default(), "the request's own object");
+    let dots = lite(r#"{"title": "And then..."}"#, "t").unwrap().0.title;
+    assert_eq!(dots.as_deref(), Some("And then..."));
 
     for bad in ["Sorry, I can't.", "{not json}", "[1, 2]", "} {"] {
         let refused = lite(bad, "t");
@@ -479,6 +483,7 @@ fn medium_reads_the_points_the_reply_and_the_questions() {
         None,
         "questions alone make no conversation"
     );
+    assert_eq!(medium(MEDIUM_SHAPE), None, "the request's own object");
 }
 
 // ------------------------------------------------------------------------
