@@ -1178,7 +1178,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   color: var(--c-ink);
 }
 
-/* a proposal (features/set-dates.js): a row each with what it writes and
+/* a proposal (ui/proposal.js): a row each with what it writes and
    why; ticked, it is written on Apply, unticked it is dropped. Nothing is
    written before Apply */
 .proposal {

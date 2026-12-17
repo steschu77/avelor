@@ -12,6 +12,7 @@ import { setProjectLocal } from '../model/structure.js';
 import { setDatesProposal } from '../model/trip.js';
 import { docIcon, iconEl } from '../ui/icons.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
+import { proposalRow } from '../ui/proposal.js';
 
 // The page's state while it is open: the trip, the days, the proposal, the
 // rows ticked and those already made (a retry after a failure skips them).
@@ -101,26 +102,19 @@ function partEls(label, note, rows) {
 }
 
 function rowEl(row) {
-  const item = accEl('li');
-  const label = accEl('label', 'proposal__row');
-  const box = accEl('input');
-  box.type = 'checkbox';
-  box.checked = setDates.ticked.has(row.key);
-  box.disabled = setDates.busy || setDates.made.has(row.key);
-  box.dataset.focusKey = `set-dates:${row.key}`;
-  box.addEventListener('change', () => {
-    if (box.checked) setDates.ticked.add(row.key);
-    else setDates.ticked.delete(row.key);
-    render();
-  });
-  const text = accEl('span', 'proposal__text');
-  text.append(accEl('span', '', row.title), accEl('span', 'proposal__why', setDates.made.has(row.key) ? t('set_dates.made') : row.why));
-  const end = accEl('span', 'proposal__end');
   const last = row.event.type === 'stay' ? row.to : addDays(row.to, -1);
-  end.append(accEl('span', 'meta', daysBetween(row.from, last) > 0 ? `${dayText(row.from)} \u2013 ${dayText(last)}` : dayText(row.from)));
-  label.append(box, iconEl(docIcon({ kind: 'event', event: row.event })), text, end);
-  item.append(label);
-  return item;
+  const days = daysBetween(row.from, last) > 0 ? `${dayText(row.from)} \u2013 ${dayText(last)}` : dayText(row.from);
+  const made = setDates.made.has(row.key);
+  return proposalRow({
+    key: `set-dates:${row.key}`, icon: docIcon({ kind: 'event', event: row.event }), title: row.title,
+    why: made ? t('set_dates.made') : row.why, end: [accEl('span', 'meta', days)],
+    ticked: setDates.ticked.has(row.key), disabled: setDates.busy || made,
+    onTick: ticked => {
+      if (ticked) setDates.ticked.add(row.key);
+      else setDates.ticked.delete(row.key);
+      render();
+    },
+  });
 }
 
 // Apply, Cancel, and what Apply writes.
