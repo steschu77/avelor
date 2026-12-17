@@ -72,8 +72,8 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     placeCaretAtStart, restoreSelection, selectRange, selectionInside,
   } = createSelection(editor);
   const {
-    CONVERTIBLE_TAGS, MERGEABLE_TAGS, convertListItemToParagraph, emptyParagraph, ensureBlockStructure,
-    ensureTrailingParagraph, getAncestorTag, getBlockNode, getCurrentBlockTag, getEnclosingListItem,
+    CONVERTIBLE_TAGS, MERGEABLE_TAGS, emptyParagraph, ensureBlockStructure, ensureTrailingParagraph,
+    getAncestorTag, getBlockNode, getCurrentBlockTag, getEnclosingListItem,
     getRootBlock, getSelectionBlock, hasAncestorTag, indentListItem, indentQuotedBlock, insertRule,
     isEmptyBlock, mergeBlockIntoPrevious, normalizeInlineTags, outdentListItem, removeTrailingParagraph,
     replaceBlockTag, replaceBlockWithRule, strikeForCommand, tryExitBlockOnEnter, unwrapElement, unwrapFromQuote,
@@ -204,7 +204,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     const li = getEnclosingListItem(range.startContainer);
     if (li) {
       if (li.parentNode.tagName === listTag.toUpperCase()) {
-        convertListItemToParagraph(li);
+        outdentListItem(li);
       } else {
         // Switch the whole list's kind.
         const saved = captureSelection();
@@ -241,13 +241,23 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
     }
   }
 
+  // An empty document has no block yet for a command to act on.
+  function ensureBlock() {
+    if (editor.firstElementChild) return;
+    const p = emptyParagraph();
+    editor.replaceChildren(p);
+    placeCaretAtStart(p);
+  }
+
   function setBlockTag(tagName) {
+    ensureBlock();
     const block = getSelectionBlock();
     if (!block || !CONVERTIBLE_TAGS.includes(block.tagName)) return;
     replaceBlockTag(block, block.tagName === tagName.toUpperCase() ? 'p' : tagName.toLowerCase());
   }
 
   function runCommand(cmd) {
+    ensureBlock();
     switch (cmd) {
       case 'bold': document.execCommand('bold', false, null); break;
       case 'italic': document.execCommand('italic', false, null); break;
@@ -424,7 +434,7 @@ export function createEditor(editor, { toolbar = null, onChange = null, onEscape
         e.preventDefault();
         enterInTable(cell);
         afterEdit();
-      } else if (tryExitBlockOnEnter()) {
+      } else if (tryExitBlockOnEnter(e.shiftKey)) {
         e.preventDefault();
         afterEdit();
       }
