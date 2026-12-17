@@ -111,6 +111,18 @@ const CASES = [
   ['a break at a mark\'s end goes outside', '<p><em>a<br></em>b</p>', '*a*  \nb\n'],
   ['a mark around spaces is dropped', '<p>a<strong> </strong>b</p>', 'a b\n'],
   ['marks side by side are one', '<p><strong>a</strong><strong>b</strong><code>c</code><code>d</code></p>', '**ab**`cd`\n'],
+  ['punctuation at a mark\'s end goes outside beside a letter',
+    '<p><strong>Note:</strong>text, <em>5 \u20ac</em>x, <del>a!</del>b</p>', '**Note**:text, *5* \u20acx, ~~a~~!b\n'],
+  ['punctuation at a mark\'s start goes outside beside a letter',
+    '<p>text<strong>(Note)</strong>, a<del>(b</del></p>', 'text(**Note)**, a~~(b~~\n'],
+  ['punctuation at a mark\'s end stays beside anything else',
+    '<p><strong>Note:</strong> text (<em>a!</em>)<br><strong>b.</strong></p>', '**Note:** text (*a!*)  \n**b.**\n'],
+  ['punctuation goes outside of two marks',
+    '<p><strong><em>Note:</em></strong>text, <del><em>a.</em></del>b</p>', '***Note***:text, *a*.b\n'],
+  ['a mark\'s last link or code goes outside beside a letter',
+    '<p><strong>see <a href="u">t</a></strong>s, <strong><code>c</code></strong>s</p>', '**see** [t](u)s, `c`s\n'],
+  ['an emoji goes outside of a mark whole', '<p><strong>hi \u{1f468}\u200d\u{1f469}\u200d\u{1f467}</strong>x</p>', '**hi** \u{1f468}\u200d\u{1f469}\u200d\u{1f467}x\n'],
+  ['marks left side by side are one', '<p><strong>(<del>a</del></strong><del>b</del></p>', '(~~ab~~\n'],
   ['a mark in the same mark is dropped', '<p><strong>a<strong>b</strong></strong></p>', '**ab**\n'],
 
   // --- unrecognized tags are unwrapped, not dropped ---
