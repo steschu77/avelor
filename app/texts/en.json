@@ -686,6 +686,7 @@
   "draft.back": "Back to the draft: {title}",
   "draft.discard": "Discard",
   "editor.bold": "Bold",
+  "editor.checklist": "Checklist",
   "editor.code": "Inline code",
   "editor.codeblock": "Code block",
   "editor.col_add": "Add column right",

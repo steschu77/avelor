@@ -163,6 +163,15 @@ export function endEditSession(doc_id) {
   sessions.delete(doc_id);
 }
 
+// A box was ticked in `doc_id`'s content while it is read: saved at once,
+// a step of its own to undo.
+export function onTicked(doc_id) {
+  beginEditSession(doc_id);
+  onEdited(doc_id);
+  trySave(doc_id);
+  endEditSession(doc_id);
+}
+
 // The saves sent and not answered yet; closing the app waits for them
 // (features/close.js).
 export const savesInFlight = new Set();

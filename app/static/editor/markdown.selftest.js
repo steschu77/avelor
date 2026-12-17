@@ -68,6 +68,7 @@ const CASES = [
   ['loose task list',
     '<ul><li><p><input type="checkbox" checked disabled>a</p></li><li><p><input type="checkbox" disabled>b</p></li></ul>',
     '- [x] a\n\n- [ ] b\n'],
+  ['code right after a checkbox', '<ul><li><input type="checkbox" disabled><pre>x</pre></li></ul>', '- [ ] \n  ```\n  x\n  ```\n'],
 
   // --- escaping literal text on the way out ---
   ['escapes inline marker characters everywhere',

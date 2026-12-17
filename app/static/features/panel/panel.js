@@ -27,7 +27,7 @@ import { getMeta } from '../../model/entities.js';
 import { assistantConversations, isAiConversation, parseContact } from '../../model/entities.js';
 import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js';
 import { bindDocContent } from '../../model/documents.js';
-import { editorRoots, isDirty, onEdited, trySave } from '../../model/documents.js';
+import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/documents.js';
 import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
 import { structureCall } from '../../model/structure.js';
 import {
@@ -924,12 +924,14 @@ function createMessageController(msg, { selectable = false, thread = false, occu
       contentPen.focus();
     },
     onChange: () => onEdited(doc_id),
+    onTick: () => onTicked(doc_id),
     onLinkClick: openLink,
   });
 
   editorRoots.set(doc_id, editorRoot);
 
   contentPen.hidden = !getMeta(doc_id)?.editable || googleLocked(getMeta(doc_id));
+  editor.setTickable(!contentPen.hidden);
 
   const unsubscribeContent = bindDocContent(doc_id, editor, editorRoot);
 
@@ -950,7 +952,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
     // not exempted.
     pressable(card);
     card.addEventListener('click', ev => {
-      if (ev.target.closest('button')) return;
+      if (ev.target.closest('button, input')) return;
       selectDocument(doc_id);
     });
   }

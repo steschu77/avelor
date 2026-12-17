@@ -156,7 +156,7 @@ function mdRenderListItem(item, marker, loose) {
   blocks.forEach(({ tag, text }, i) => {
     const apart = loose || tag === 'P' || tag === blocks[i - 1]?.tag || !MD_INTERRUPTING.test(text);
     if (i > 0) out += apart ? '\n\n' : '\n';
-    else if (tag === 'UL' || tag === 'OL' || tag === 'HR') out += '\n';
+    else if (tag === 'UL' || tag === 'OL' || tag === 'HR' || (box && tag !== 'P')) out += '\n';
     out += text;
   });
   // Indented to the marker's width, every line stays inside the item.

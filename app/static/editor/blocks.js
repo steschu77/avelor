@@ -3,11 +3,12 @@
 // merging, the rule, an element's ancestors, inline tags renamed, and the exit
 // on Enter.
 
+import { addBox, boxOf, keepLine, setTicked } from './checklist.js';
 import { HEADING_TAGS, ROOT_BLOCK_TAGS } from './tags.js';
 
 export function createBlocks(editor, {
-  captureSelection, getSelectionRange, isCaretAtEndOf, isEditable, maxOffset, placeCaretAfterElement,
-  placeCaretAtStart, restoreSelection, selectRange, selectionInside,
+  captureSelection, getSelectionRange, isCaretAtEndOf, isCaretAtStartOf, isEditable, maxOffset,
+  placeCaretAfterElement, placeCaretAtStart, restoreSelection, selectRange, selectionInside,
 }) {
   // ---------------------------------------------------------------------------
   // Block model -- see editor.md#block-model for what each set means and why.
@@ -193,6 +194,7 @@ export function createBlocks(editor, {
   // The item becomes a paragraph, the list split around it if it wasn't the
   // first or last one; the paragraphs and lists in it come out beside it.
   function convertListItemToParagraph(li) {
+    boxOf(li)?.remove();
     const list = li.parentNode;
     const followingItems = [];
     let sib = li.nextElementSibling;
@@ -315,19 +317,31 @@ export function createBlocks(editor, {
       (node.textContent === '' && node.tagName !== 'IMG' && !node.querySelector?.('img')));
   }
 
-  // Enter in a paragraph of a list item, whose list has blank lines: a new
-  // item from the caret on. The browser would only add a paragraph to it.
-  function splitListItem(p, range) {
-    const li = p.parentNode;
+  // Enter in `block`, a list item or a paragraph of one: a new item from the
+  // caret on, where the browser would only add a paragraph to it (a list with
+  // blank lines) or make one without a box (a checklist).
+  function splitListItem(li, block, range) {
+    const box = boxOf(li);
+    // Before the item's text Enter makes an empty line above it: the tick
+    // stays with the text.
+    const ticked = Boolean(box?.checked) && isCaretAtStartOf(li);
     const rest = range.cloneRange();
+    if (box && range.comparePoint(box, 0) >= 0) rest.setStartAfter(box);
     rest.setEndAfter(li.lastChild);
     const next = document.createElement('li');
     next.appendChild(rest.extractContents());
     li.after(next);
-    if (isEmptyParagraph(p) && p.previousElementSibling) p.remove();
-    else ensureCaretable(p);
-    ensureCaretable(next.firstChild);
-    placeCaretAtStart(next.firstChild);
+    if (isEmptyParagraph(block) && block.previousElementSibling) block.remove();
+    else ensureCaretable(block);
+    const line = next.firstChild?.tagName === 'P' ? next.firstChild : next;
+    ensureCaretable(line);
+    if (!box) {
+      placeCaretAtStart(line);
+      return;
+    }
+    keepLine(box);
+    if (ticked) setTicked(box, false);
+    placeCaretAfterElement(addBox(next, ticked));
   }
 
   function indentQuotedBlock(block) {
@@ -474,8 +488,8 @@ export function createBlocks(editor, {
     if (!block) return false;
     const li = getEnclosingListItem(block);
     if (li && isEmptyListItem(li)) return outdentListItem(li);
-    if (!newLine && block.tagName === 'P' && block.parentNode === li) {
-      splitListItem(block, range);
+    if (!newLine && li && (block === li ? boxOf(li) : block.tagName === 'P' && block.parentNode === li)) {
+      splitListItem(li, block, range);
       return true;
     }
     if (CONVERTIBLE_TAGS.includes(block.tagName) && block.parentNode.tagName === 'BLOCKQUOTE' && isEmptyBlock(block)) {

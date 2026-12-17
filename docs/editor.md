@@ -19,8 +19,9 @@ and so on): `selection.js` (`editor.md#selection`), `blocks.js`
 (`editor.md#block-model`, `editor.md#caret`, `editor.md#trailing`,
 `editor.md#merging`, `editor.md#lists`, `editor.md#blockquotes`,
 `editor.md#code-blocks`), `tables.js` (`editor.md#tables`), `shortcuts.js`
-(`editor.md#shortcuts`), `paste.js` (`editor.md#paste`), and `links.js`
-(`editor.md#links`), plain functions as it holds no state.
+(`editor.md#shortcuts`), `paste.js` (`editor.md#paste`); `checklist.js`
+(`editor.md#checklists`) and `links.js` (`editor.md#links`) are plain
+functions, as they hold no state.
 
 ```js
 createEditor(root, {
@@ -29,6 +30,7 @@ createEditor(root, {
   onEscape,     // called when Escape is pressed
   onSubmit,     // called on Enter (Shift+Enter keeps its usual meaning), e.g. to send a chat message
   onLinkClick,  // called with an href when a link is clicked while read-only
+  onTick,       // called when a checklist's box is ticked while read-only
 })
 ```
 
@@ -40,6 +42,7 @@ code block too.
 | `setHTML(html)` | Replaces all content. `html` must already be in the shape `editor.md#block-model` describes. |
 | `getHTML()` | Returns the current content as HTML. |
 | `setEditable(flag, focus = true)` | Enters/leaves edit mode; manages the trailing paragraph (`editor.md#trailing`) and the toolbar's visibility. Entering focuses the root unless `focus` is false. |
+| `setTickable(flag)` | Whether a click ticks a checklist's boxes while read-only (`editor.md#checklists`). |
 | `isEditable()` | Whether the editor is currently in edit mode. |
 | `focus()` | Focuses the root element. |
 | `destroy()` | Removes all event listeners this instance registered. |
@@ -282,6 +285,41 @@ that function's point of view.
 | Caret at the start of an `LI` | Backspace | As Shift+Tab: un-nests one level, or at the top level a plain paragraph — it does **not** merge into the previous item's text. |
 | Caret at the start of an `LI`, `- ` or `1. ` typed | space | Stays text: the item has its bullet already. |
 
+### Checklists <a id="checklists"></a>
+
+A list item with a box (`checklist.js`): an `<input>`, first in the item or
+in its first paragraph (`markdown.md#dom-contract`). Items with and without
+one mix in a list, bullet or numbered.
+
+- **Made** by typing `[ ] ` or `[x] ` at the start of an item or of a
+  paragraph, which becomes an item, and by the toolbar's button
+  (`toggleChecklist`), which takes the box away again, the bullet staying.
+- **Enter** makes a new item with an empty box (`splitListItem`). Before the
+  item's text it makes an empty line above, the tick staying with the text.
+  An item that becomes a paragraph loses its box.
+- **After every edit** (`settleBoxes`) an item has one box at most, before
+  its text: two items joined by Delete keep the first's, and what is typed
+  before a box goes after it.
+- **Ticked by a click**, in edit mode a change like any other. While the
+  content is read it calls `onTick`, which saves it at once
+  (`saving.md#undo`), where the caller allows it (`setTickable`): where the
+  content has a pen. Elsewhere, in a chat's reply say, the boxes are
+  disabled.
+- **Drawn by the app's CSS** (`css/areas/editor.css`), hidden itself in edit
+  mode: the caret can't stand beside a hidden input, only at the text.
+  WebKit would draw it at the box's left edge.
+- **The focus stays where it is** on a click, so the caret does too. While
+  the content is read, Tab reaches the boxes and Space ticks them; in edit
+  mode Tab passes them by.
+
+| State | Input | Result |
+|---|---|---|
+| Caret in an empty paragraph or list item, `[ ]` or `[x]` typed | space | An item with an empty or a ticked box. |
+| Caret in a checklist's item | Enter | A new item with an empty box, from the caret on. |
+| Caret in an item with nothing but its box | Enter | Moves out one level, at the top level a paragraph without a box. |
+| Caret in a list item | checklist button / Ctrl+Shift+6 | Adds or removes the box. |
+| Content read, with a pen | click on a box | Ticked or unticked, and saved. |
+
 ### Blockquotes <a id="blockquotes"></a>
 
 **Wrapping.** `wrapBlockAsQuote(block)` always wraps `block` in its own
@@ -396,6 +434,7 @@ Google Docs, and GitHub's markdown editors.
 | `# ` … `###### ` | H1–H6 | space |
 | `- ` / `* ` | bullet list item | space |
 | `1. ` (any number of up to three digits) | numbered list item, using that number as `start` | space |
+| `[ ] ` / `[x] ` | checklist item, empty or ticked | space |
 | `> ` | blockquote | space |
 | ` ``` ` | fenced code block | 3rd backtick |
 | `` `text` `` | inline code | closing backtick |
@@ -438,7 +477,7 @@ Google Docs, and GitHub's markdown editors.
 
 `runCommand(cmd)` is the single entry point both the toolbar and keyboard
 shortcuts call through — `bold`, `italic`, `strike`, `code`, `ul`, `ol`,
-`quote`, `codeblock`, `hr`, `link`, `image`, `table`, plus the table-only
+`checklist`, `quote`, `codeblock`, `hr`, `link`, `image`, `table`, plus the table-only
 commands `row-add`, `row-del`, `col-add`, `col-del`, `table-del`. Toolbar
 buttons are looked up by `data-cmd`/`data-block` attributes, so the caller
 supplies its own markup and the editor doesn't hardcode a layout.
@@ -464,8 +503,8 @@ supplies its own markup and the editor doesn't hardcode a layout.
   bold heading doesn't make the Bold button light up.
 - **Keyboard bindings** (`EDITOR_KEYS`, which the toolbar's tooltips and Go
   to's list of keys name too): Ctrl+B/I bold/italic, Ctrl+E inline code,
-  Ctrl+K link, Ctrl+Shift+X strikethrough, Ctrl+Shift+7/8/9 numbered
-  list/bullet list/quote, a digit by its place in the number row.
+  Ctrl+K link, Ctrl+Shift+X strikethrough, Ctrl+Shift+6/7/8/9
+  checklist/numbered list/bullet list/quote, a digit by its place in the number row.
   Deliberately no Ctrl+Alt combination anywhere: on many keyboard layouts
   AltGr reports as Ctrl+Alt and is how those layouts type ordinary
   characters (e.g. AltGr+7 types `{` on a German layout).
