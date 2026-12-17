@@ -692,10 +692,12 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   description and its blueprint. It is the project's own, kept in the
   preferences (`details_open`, `details_shut`, `ui.md#preferences`):
   unfolded at first for a project with a blueprint, facts, documents,
-  payments or checks (`hasBlueprint`), folded for another. Folded, what
+  payments or checks (`hasBlueprint`), folded for another. Unfolded, it
+  takes at most half of the main view and scrolls (`#project-fold`), so the
+  lens under it keeps its room. Folded, what
   matters stands outside it: Missing and Next beside the name
   (`#project-checks`), each while it has any, a click unfolding the
-  details with that list open (`#blueprint`); and after Details what the
+  details with that list open and in view (`#blueprint`); and after Details what the
   project is (`#project-summary`), a trip's days, nights and route's
   places, at most four (`tripLine`, `model/trip.js`), another's first two
   facts with a value as their rows say them (`factText`,

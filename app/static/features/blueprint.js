@@ -34,6 +34,7 @@ import { selectDocument } from './selection.js';
 import { whenEls } from './when.js';
 
 const bpEl = $('project-bp');
+const foldEl = $('project-fold');
 
 // The project shown, null while the details are folded or none is picked;
 // the list open (`when`, `missing`, `next`), null for none, and the project
@@ -41,6 +42,7 @@ const bpEl = $('project-bp');
 let shownId = null;
 let openList = 'missing';
 let openedFor = null;
+let toList = false; // the next drawing scrolls to the list open
 
 // Show the blueprint of the project `id`, null to hide it; `list`, one to
 // open (Missing and Next beside a folded project's name, features/header.js).
@@ -49,6 +51,7 @@ export function showBlueprint(id, list = null) {
   if (list) {
     openList = list;
     openedFor = id;
+    toList = true;
   }
   render();
 }
@@ -61,9 +64,12 @@ const render = oncePerFrame(() => {
   bpEl.hidden = !project || !hasBlueprint(project.project);
   if (bpEl.hidden) {
     bpEl.replaceChildren();
+    toList = false;
     return;
   }
   bpEl.replaceChildren(...renderBlueprint(project));
+  if (toList) foldEl.scrollTop += bpEl.querySelector('.bp__tabs').getBoundingClientRect().top - foldEl.getBoundingClientRect().top;
+  toList = false;
 });
 store.subscribe([state => state.projects_rev, state => state.entities_rev, state => state.selected_entity], () => render());
 
