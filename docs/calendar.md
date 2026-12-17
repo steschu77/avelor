@@ -89,9 +89,9 @@ are written to a folder named after the calendar beside it, e.g.
   italic, struck-out text, links and lists (also numbered and nested)
   survive the way back; headings, code and tables come back as plain text.
 - With Full access, an event deleted in the vault is deleted in Google by
-  the next sync (at once if the calendar syncs on its own). Its file in the
-  trash is then marked cancelled, so restoring it brings it back hidden. If
-  it changed in Google before that sync, it isn't deleted: it comes back
+  the next sync (within a minute if the calendar syncs on its own,
+  `#sync-points`). Its file in the trash is then marked cancelled, so
+  restoring it brings it back hidden. If it changed in Google before that sync, it isn't deleted: it comes back
   from the trash with Google's version, keeping its labels, projects and
   links (or as a new event if the restore is refused). With Read access a
   delete stays in the vault, and the event comes back as a new one once it
@@ -116,19 +116,24 @@ sync; a sync from its source's Sync now counts as a run.
 
 An auto-synced calendar also syncs sooner:
 
-- With Full access, an event changed in the app syncs it: its description
-  once you leave edit mode (the content's pen again, Esc, or closing its
-  card), anything else right away — an event made with New, an edit undone
-  or redone (`saving.md#undo`), a change made outside the app that the app
-  takes in, an edit saved outside edit mode.
-  Deleting a synced event makes its calendar due too.
+- With Full access, an event changed in the app makes it due: its
+  description once you leave edit mode (the content's pen again, Esc, or
+  closing its card), anything else once it is saved — an event made with
+  New, an edit undone or redone (`saving.md#undo`), a change made outside
+  the app that the app takes in, an edit saved outside edit mode. Deleting
+  a synced event makes it due too. It syncs at the clock's next tick,
+  within a minute (`architecture.md#the-clock`); with several calendars
+  due, each tick starts one.
+- A change still waiting when the app closes or another vault opens is
+  synced once its vault is open again and indexed.
 - While one of its events is in edit mode, the calendar's auto-sync waits,
   so a change made in Google never replaces text you are typing; it runs
-  once you leave edit mode. An event left in edit mode isn't synced until
-  you leave it — there is no cap, and Sync now doesn't wait.
+  at the next tick after you leave edit mode. An event left in edit mode
+  isn't synced until you leave it — there is no cap, and Sync now doesn't
+  wait.
 - Switching back to the app syncs the calendars that haven't asked Google
-  in the last 2 minutes, so a change just made in Google Calendar shows
-  within moments.
+  in the last 2 minutes, the first at once and one more with each tick, so
+  a change just made in Google Calendar shows soon.
 
 ## Flows
 
