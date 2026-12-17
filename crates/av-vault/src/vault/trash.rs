@@ -39,13 +39,13 @@ impl Trashed {
 // ----------------------------------------------------------------------------
 impl Index {
     /// Delete the entity `id`: its file moves to `.trash` ([`Index::trash`])
-    /// unchanged, so a restore ([`Index::restore`]) brings it back as it was
-    /// -- with any change made outside the app. Every thread it leaves behind with
-    /// fewer than two members is dissolved, as in [`Index::leave_thread`];
-    /// a project's members leave it first, so nothing refers to it any
-    /// more. The files rewritten must be writable and unchanged on disk, or
-    /// nothing is written. Threads aren't deleted this way -- they dissolve
-    /// when their members leave.
+    /// unchanged, so a restore ([`Index::restore`]) brings it back as it was --
+    /// with any change made outside the app. Every thread it leaves behind with
+    /// fewer than two members is dissolved, as in [`Index::leave_thread`]; a
+    /// project's members leave it first, so nothing refers to it any more. The
+    /// files rewritten must be writable and unchanged on disk, or nothing is
+    /// written. Threads aren't deleted this way -- they dissolve when their
+    /// members leave.
     pub fn delete(&mut self, id: &Id, changes: &mut Changes) -> Result<SaveOutcome> {
         let Some(entry) = self.entry(id) else {
             return Err(Error::NotFound);
@@ -345,8 +345,8 @@ impl Index {
         Ok(files.len())
     }
 
-    /// The markdown and YAML files under `<root>/.trash`, as the indexing's walk
-    /// finds them, `local` relative to the trash. None without a vault.
+    /// The markdown and YAML files under `<root>/.trash`, as the indexing's
+    /// walk finds them, `local` relative to the trash. None without a vault.
     fn trash_files(&self) -> Vec<Found> {
         let mut files = Vec::new();
         if self.open_root().is_err() {

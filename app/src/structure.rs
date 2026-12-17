@@ -254,9 +254,9 @@ pub fn set_link(app: &mut App, req: Req, id: Id, to: Option<Id>) {
 }
 
 // ----------------------------------------------------------------------------
-/// `set_transaction_link`: link the transaction `transaction` of the statement `id` to
-/// `to`, another entity in the vault (`Index::set_transaction_link`); none
-/// removes the transaction's link. Answered as the statement's change.
+/// `set_transaction_link`: link the transaction `transaction` of the statement
+/// `id` to `to`, another entity in the vault (`Index::set_transaction_link`);
+/// none removes the transaction's link. Answered as the statement's change.
 pub fn set_transaction_link(app: &mut App, req: Req, id: Id, transaction: Id, to: Option<Id>) {
     let step = Text::new("undo.set_transaction_link").arg("title", named(app, &id, ""));
     let result = app.step(&req, step, |index, changes| {
@@ -266,8 +266,8 @@ pub fn set_transaction_link(app: &mut App, req: Req, id: Id, transaction: Id, to
 }
 
 // ----------------------------------------------------------------------------
-/// `unpair_transfer`: the transaction `transaction` of the statement `id` and its
-/// other half are no transfer any more (`Index::unpair_transfer`); both
+/// `unpair_transfer`: the transaction `transaction` of the statement `id` and
+/// its other half are no transfer any more (`Index::unpair_transfer`); both
 /// statements are written. Answered as the statement's change.
 pub fn unpair_transfer(app: &mut App, req: Req, id: Id, transaction: Id) {
     let step = Text::new("undo.unpair_transfer").arg("title", named(app, &id, ""));

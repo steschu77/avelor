@@ -1,8 +1,9 @@
 //! One connected Google account: its refresh token, its in-memory access
 //! token, and the request helpers every service module goes through.
 //!
-//! This is the only place that sends requests (through av-http) and turns
-//! HTTP failures into `av_utils::error::Error`. What a status code *means*
+//! The service modules send their requests through here (the sign-in's own
+//! go from `auth.rs`), and here HTTP failures become
+//! `av_utils::error::Error`. What a status code *means*
 //! (a sync token expired, an etag conflict, …) is up to the service module
 //! owning the endpoint, which matches on `Error::Http { status, reason, .. }`.
 

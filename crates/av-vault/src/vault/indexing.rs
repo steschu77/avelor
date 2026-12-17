@@ -63,11 +63,12 @@ impl Index {
         self.failed.clear();
     }
 
-    /// Apply one `IndexEvent` produced by [`index_vault`]: the id of the entry it
-    /// added. An entry whose id the index already has is skipped: the app
-    /// made or restored that entity while the indexing walked the vault, so its
-    /// own entry is the newer one. `Start`/`Done` are no-ops here; callers
-    /// use them to drive progress reporting.
+    /// Apply one `IndexEvent` produced by [`index_vault`]: the id of the entry
+    /// it added. An entry whose id the index already has is skipped: either the
+    /// app made or restored that entity while the indexing walked the vault, so
+    /// its own entry is the newer one, or the file is a copy of another, which
+    /// stays out of the index. `Start`/`Done` are no-ops here; callers use them
+    /// to drive progress reporting.
     pub fn apply(&mut self, event: IndexEvent) -> Option<Id> {
         match event {
             IndexEvent::Entry { entry, .. } => {
@@ -93,7 +94,7 @@ impl Index {
 }
 
 // ----------------------------------------------------------------------------
-/// Index `root` for eligible files (`*.md` / `*.yaml`) and load them,
+/// Index `root` for eligible files (`*.md`, `*.yaml`, `*.yml`) and load them,
 /// reporting progress through `on_event`. Touches no `Index` -- every event
 /// carries owned, `Send` data, so this runs on a worker thread while the UI
 /// thread owns the `Index` and applies the events as they arrive via

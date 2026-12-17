@@ -109,8 +109,8 @@ impl LocalEvent {
     }
 
     // ------------------------------------------------------------------------
-    /// Whether the recurring event's instance `delta` changes what the local side
-    /// keeps of it: it differs from the kept one with the same original
+    /// Whether the recurring event's instance `delta` changes what the local
+    /// side keeps of it: it differs from the kept one with the same original
     /// start, or there is none and it keeps something.
     fn exception_changed(&self, delta: &Event, exception: fn(&Event, &Event) -> Event) -> bool {
         let kept = exception(delta, &self.payload);
@@ -180,10 +180,11 @@ pub struct SyncJob {
     /// payload. Change detection compares only this, so fields or formats
     /// the local side doesn't keep never count as changes.
     pub normalize: fn(&Event) -> Event,
-    /// An instance of a recurring event as the local side would keep it, given the
-    /// recurring event's payload (`LocalEvent::payload`): in Google's shape, with its
-    /// `original_start_time`, and nothing else if the local side keeps
-    /// nothing of it. Whether an instance is pulled compares only this.
+    /// An instance of a recurring event as the local side would keep it, given
+    /// the recurring event's payload (`LocalEvent::payload`): in Google's
+    /// shape, with its `original_start_time`, and nothing else if the local
+    /// side keeps nothing of it. Whether an instance is pulled compares only
+    /// this.
     pub exception: fn(&Event, &Event) -> Event,
     pub calendars: Vec<CalendarJob>,
 }
@@ -245,8 +246,8 @@ pub enum Effect {
         remote_calendar_id: String,
         remote: Box<Event>,
     },
-    /// Instances of the recurring event at `path` that change what the local side
-    /// keeps of them (`SyncJob::exception`): pulled only, applied even if
+    /// Instances of the recurring event at `path` that change what the local
+    /// side keeps of them (`SyncJob::exception`): pulled only, applied even if
     /// the event changed meanwhile.
     SetExceptions {
         path: PathBuf,
@@ -386,9 +387,10 @@ pub struct Push {
 /// a local matched by any delta is pushed only if that delta changed
 /// nothing it syncs.
 ///
-/// A recurring event's instances go with it: a new one's in `CreateLocal`, a known
-/// one's that change what it keeps in `SetExceptions` -- unless the recurring event
-/// is cancelled. Those of a recurring event the local side doesn't have are counted.
+/// A recurring event's instances go with it: a new one's in `CreateLocal`, a
+/// known one's that change what it keeps in `SetExceptions` -- unless the
+/// recurring event is cancelled. Those of a recurring event the local side
+/// doesn't have are counted.
 ///
 /// Locally deleted events only count with `job.push`, and a live event with
 /// the same remote id wins over them (one that came back while pulling

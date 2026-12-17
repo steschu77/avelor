@@ -1,9 +1,11 @@
-//! Recurring payments (vault.md#recurring): a recurring payment is a file of its own in
-//! `Accounts/` (`create_recurring_payment`, `set_recurring_payment`), and its transactions name
-//! it (`set_transaction_recurring_payment`). The statements import puts each new transaction
-//! into the recurring payment it pays (`join_new`, import.md#statements), the days of
-//! its schedule from av-utils' `schedule`. The page reads a recurring payment's
-//! occurrences with the calendar's expander.
+//! Recurring payments (vault.md#recurring): a recurring payment is a file of
+//! its own in `Accounts/` (`create_recurring_payment`,
+//! `set_recurring_payment`), and its transactions name it
+//! (`set_transaction_recurring_payment`). The statements import puts each new
+//! transaction into the recurring payment it pays (`join_new`,
+//! import.md#statements), the days of its schedule from av-utils' `schedule`.
+//! The page reads a recurring payment's occurrences with the calendar's
+//! expander.
 
 use std::path::Path;
 
@@ -48,10 +50,10 @@ pub(crate) struct NewRecurringPayment {
 }
 
 // ----------------------------------------------------------------------------
-/// `create_recurring_payment {title, recurring_payment, linked_to?, projects?, labels?}`: a new
-/// recurring payment in `Accounts/`, dated its first occurrence. Answers `{id}`;
-/// `invalid_argument` names what is missing or wrong (`check`), or
-/// `linked_to` for an entity the vault doesn't have.
+/// `create_recurring_payment {title, recurring_payment, linked_to?, projects?, labels?}`:
+/// a new recurring payment in `Accounts/`, dated its first occurrence.
+/// Answers `{id}`; `invalid_argument` names what is missing or wrong
+/// (`check`), or `linked_to` for an entity the vault doesn't have.
 pub fn create_recurring_payment(app: &mut App, req: Req, new: NewRecurringPayment) {
     let title = new.title.trim().to_string();
     if title.is_empty() {
@@ -99,9 +101,10 @@ pub(crate) struct RecurringPaymentChange {
 }
 
 // ----------------------------------------------------------------------------
-/// `set_recurring_payment {id, recurring_payment}`: the recurring payment `id`'s role as given, checked
-/// as `create_recurring_payment` checks it. Answered as `set_title` is; `not_found`
-/// for an entity that is no recurring payment.
+/// `set_recurring_payment {id, recurring_payment}`: the recurring payment
+/// `id`'s role as given, checked as `create_recurring_payment` checks it.
+/// Answered as `set_title` is; `not_found` for an entity that is no recurring
+/// payment.
 pub fn set_recurring_payment(app: &mut App, req: Req, change: RecurringPaymentChange) {
     let id = change.id;
     let doc = app.vault.index().get(&id);
@@ -121,9 +124,9 @@ pub fn set_recurring_payment(app: &mut App, req: Req, change: RecurringPaymentCh
 }
 
 // ----------------------------------------------------------------------------
-/// What a recurring payment needs, or the name of the field that is missing or wrong:
-/// a bank account of the vault, a schedule, its first occurrence, an amount,
-/// and a `vary` that isn't negative.
+/// What a recurring payment needs, or the name of the field that is missing or
+/// wrong: a bank account of the vault, a schedule, its first occurrence, an
+/// amount, and a `vary` that isn't negative.
 fn check(app: &App, recurring: &RecurringPayment) -> std::result::Result<(), &'static str> {
     if !recurring
         .account
@@ -155,10 +158,10 @@ pub(crate) struct TransactionsRecurringPayment {
 }
 
 // ----------------------------------------------------------------------------
-/// `set_transaction_recurring_payment {transactions: [{id, transaction}], to}`: the transactions
-/// named join the recurring payment `to`, or leave theirs with `null`
-/// (`Index::set_transaction_recurring_payment`); each statement is written once.
-/// Answered as the first statement's change.
+/// `set_transaction_recurring_payment {transactions: [{id, transaction}], to}`:
+/// the transactions named join the recurring payment `to`, or leave theirs with
+/// `null` (`Index::set_transaction_recurring_payment`); each statement is
+/// written once. Answered as the first statement's change.
 pub fn set_transaction_recurring_payment(
     app: &mut App,
     req: Req,
@@ -186,8 +189,9 @@ pub fn set_transaction_recurring_payment(
 }
 
 // ----------------------------------------------------------------------------
-/// Put the new transactions `transactions` of a statement of `account` that have no
-/// recurring payment into the recurring payments they pay (`join`); how many joined.
+/// Put the new transactions `transactions` of a statement of `account` that
+/// have no recurring payment into the recurring payments they pay (`join`); how
+/// many joined.
 pub(crate) fn join_new(app: &App, account: Id, transactions: &mut [Transaction]) -> usize {
     let Some(newest) = transactions.iter().filter_map(Transaction::day).max() else {
         return 0;
@@ -198,8 +202,9 @@ pub(crate) fn join_new(app: &App, account: Id, transactions: &mut [Transaction])
 }
 
 // ----------------------------------------------------------------------------
-/// The recurring payments of `account` as `join` reads them, their occurrences up to
-/// `last`; a recurring payment whose schedule `occurrences` doesn't read is left out.
+/// The recurring payments of `account` as `join` reads them, their occurrences
+/// up to `last`; a recurring payment whose schedule `occurrences` doesn't read
+/// is left out.
 fn payments_of(index: &Index, account: Id, last: Date) -> Vec<Joinable> {
     let entries = index.all();
     let transactions: Vec<&Transaction> = index
@@ -267,8 +272,8 @@ pub(crate) struct Joinable {
 
 impl Joinable {
     // ------------------------------------------------------------------------
-    /// The recurring payment `id`, each of its transactions `posted` on a day paying the
-    /// occurrence it is nearest to.
+    /// The recurring payment `id`, each of its transactions `posted` on a day
+    /// paying the occurrence it is nearest to.
     fn new(
         id: Id,
         names: Vec<String>,
@@ -327,8 +332,8 @@ impl Joinable {
 }
 
 // ----------------------------------------------------------------------------
-/// Put each transaction of `transactions` without a recurring payment, in their order (a
-/// statement's: oldest first), into the recurring payment it pays
+/// Put each transaction of `transactions` without a recurring payment, in their
+/// order (a statement's: oldest first), into the recurring payment it pays
 /// (`Joinable::open_near`); the rules: import.md#statements. How many joined.
 pub(crate) fn join(payments: &mut [Joinable], transactions: &mut [Transaction]) -> usize {
     let mut joined = 0;

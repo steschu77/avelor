@@ -4,8 +4,8 @@
 //! engine) and Gmail.
 //!
 //! Everything blocks: requests go through av-http, each under the caller's
-//! `av_utils::cancel::Cancel`; the caller runs them on a worker thread. Nothing here
-//! touches the vault or app state; callers map between Google's types and
+//! `av_utils::cancel::Cancel`; the caller runs them on a worker thread. Nothing
+//! here touches the vault or app state; callers map between Google's types and
 //! their entities.
 
 pub mod auth;

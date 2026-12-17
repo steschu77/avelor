@@ -506,10 +506,10 @@ fn restore_event(
 }
 
 // ----------------------------------------------------------------------------
-/// Before a conflict lets the remote win: keep the local version of `id`
-/// as a new entity beside it, made here and labelled `conflict`, without the
-/// recurring event's exceptions. It belongs to the same calendar, so a two-way sync
-/// pushes it as a new event.
+/// Before a conflict lets the remote win: keep the local version of `id` as a
+/// new entity beside it, made here and labelled `conflict`, without the
+/// recurring event's exceptions. It belongs to the same calendar, so a two-way
+/// sync pushes it as a new event.
 pub(super) fn keep_local_version(app: &mut App, id: Id) -> Result<()> {
     // Exceptions belong to Google's recurring event, not to the new event.
     let roles = |roles: &mut Roles| {

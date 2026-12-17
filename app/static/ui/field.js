@@ -1,6 +1,8 @@
 // Editing in place: the pen, a title where it shows (its `onEditEnd` also
-// ends the sidebar's renames, features/sidebar.js), and the Workspace pages'
-// editable field with the edits under way.
+// ends the sidebar's renames, features/sidebar.js), the Workspace pages'
+// editable fields with the edits under way (`fieldEdits`) and their list of
+// patterns, and redraws that keep what is typed and the focus
+// (`heldWhileTyping`, `keepingFocus`).
 
 import { accEl } from '../core/dom.js';
 import { titled } from '../core/dom.js';

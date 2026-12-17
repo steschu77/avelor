@@ -77,7 +77,7 @@ pub fn languages() -> Vec<String> {
 /// keeps what only it has (`close::on_session_end`), without asking
 /// anything (`architecture.md#principles`, principle 8); a signal also ends
 /// the app. SIGINT (Ctrl+C in a terminal) closes the window as its
-/// Close does. Each is logged, to see in the log how a session ended.
+/// Close does.
 fn end_session_on_request(
     app: &gtk::Application,
     window: &gtk::ApplicationWindow,

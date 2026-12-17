@@ -94,8 +94,9 @@ fn generate_codes(codes: &mut [u16], lengths: &[u8]) -> Result<bool, Error> {
     }
 
     if available_codes != 0 {
-        // For a proper Huffman tree, the sum of all code lengths should match the total number of
-        // leaves (symbols) in the binary tree (available_codes == 0).
+        // For a proper Huffman tree, the sum of all code lengths should match
+        // the total number of leaves (symbols) in the binary tree
+        // (available_codes == 0).
         return if available_codes == 0x8000 || available_codes == 0x4000 {
             // trivial under-subscriptions: only a single symbol, or no symbols at all
             Ok(false)
@@ -166,8 +167,8 @@ fn make_lookup_table(lengths: &[u8]) -> Result<LookupTable, Error> {
         table[i].len = l;
         table[i].code = pointer as u16;
 
-        let scondary_table_size = 1 << (l - TABLE_BITS);
-        pointer += scondary_table_size;
+        let secondary_table_size = 1 << (l - TABLE_BITS);
+        pointer += secondary_table_size;
     }
 
     // fill in the first table for short symbols, or secondary table for long symbols
@@ -181,8 +182,9 @@ fn make_lookup_table(lengths: &[u8]) -> Result<LookupTable, Error> {
             let num = 1usize << (TABLE_BITS - *len);
             fill_table(&mut table, num, *code as usize, *len, i as u16);
         } else {
-            // long symbol, shares prefix with other long symbols in first lookup table, needs second lookup
-            // the FIRSTBITS MSBs of the symbol are the first table index
+            // long symbol, shares prefix with other long symbols in first
+            // lookup table, needs second lookup; the FIRSTBITS MSBs of the
+            // symbol are the first table index
             let index = (*code & TABLE_MASK) as usize;
             let maxlen = table[index].len;
 

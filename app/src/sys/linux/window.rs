@@ -21,11 +21,11 @@ thread_local! {
 }
 
 // ----------------------------------------------------------------------------
-/// Wakes the app's queue from any thread: an idle callback of GTK's main
-/// loop runs it (`Shell::run_tasks`); and closes the window for the app. Not `MainContext::invoke`, which on
-/// the UI thread calls at once, inside the task that woke the queue; the
-/// queue runs once the main loop gets to it, as on Windows
-/// (`architecture.md#one-way-in`).
+/// Wakes the app's queue from any thread: an idle callback of GTK's main loop
+/// runs it (`Shell::run_tasks`); and closes the window for the app. Not
+/// `MainContext::invoke`, which on the UI thread calls at once, inside the task
+/// that woke the queue; the queue runs once the main loop gets to it, as on
+/// Windows (`architecture.md#one-way-in`).
 pub struct UiSignal {
     live: bool,
 }
@@ -122,11 +122,11 @@ pub fn create(
         .child(webview)
         .build();
 
-    // The window's Close asks the app first, which closes the window once
-    // the page is ready (`UiSignal::close`); before the app is up there is no
-    // page to ask. Refused while a dialog or a handler is still running: a
-    // nested loop dispatched it. GTK has no end of a resize drag: the size is saved when
-    // the window closes, a change of maximized when it happens.
+    // The window's Close asks the app first, which closes the window once the
+    // page is ready (`UiSignal::close`); before the app is up there is no page
+    // to ask. Refused while a dialog or a handler is still running: a nested
+    // loop dispatched it. GTK has no end of a resize drag: the size is saved
+    // when the window closes, a change of maximized when it happens.
     let closing = Rc::clone(shell);
     window.connect_close_request(move |window| {
         if closing.is_busy() {

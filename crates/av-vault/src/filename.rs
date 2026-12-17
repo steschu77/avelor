@@ -47,7 +47,8 @@ pub fn original_name(doc: &Document, ext: &str) -> String {
 // ----------------------------------------------------------------------------
 /// Lowercased, ASCII-folded, every other run of characters (spaces, dots,
 /// punctuation) collapsed to one `-`, truncated to [`SLUG_LEN`]. Never
-/// empty and never contains a dot, so a name always has five segments.
+/// empty and never contains a dot, so a generated name always has five
+/// segments.
 pub fn slug(title: &str) -> String {
     let mut out = String::new();
     let mut dash = false;

@@ -1,6 +1,6 @@
 // ----------------------------------------------------------------------------
-// Base64 decoding, flexible to support Gmail's base64url (RFC 4648 §5, `-`/`_`)
-// and standard base64 (RFC 4648 §4, `+`/`/`). Padding optional.
+/// Base64 decoding, flexible to support Gmail's base64url (RFC 4648 §5,
+/// `-`/`_`) and standard base64 (RFC 4648 §4, `+`/`/`). Padding optional.
 pub fn from_base64(text: &str) -> Vec<u8> {
     fn value(c: char) -> Option<u8> {
         match c {

@@ -548,8 +548,8 @@ pub struct Event {
     /// arrival).
     #[serde(rename = "end-tz", default, skip_serializing_if = "Option::is_none")]
     pub end_tz: Option<String>,
-    /// A recurring event's RFC 5545 lines (`RRULE:…`, `EXDATE:…`); empty for a single
-    /// event.
+    /// A recurring event's RFC 5545 lines (`RRULE:…`, `EXDATE:…`); empty for a
+    /// single event.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub schedule: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -928,8 +928,8 @@ pub struct Bare {
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Import {
-    /// The folder watch the file was imported from (`import.md#folder-watches`);
-    /// absent for a file that came another way.
+    /// The folder watch the file was imported from
+    /// (`import.md#folder-watches`); absent for a file that came another way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch: Option<Id>,
     /// The file's name: relative to the watch's folder when `watch` is
@@ -1008,8 +1008,8 @@ impl Remote {
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Scan {
-    /// The folder watch the scan was imported from (`import.md#folder-watches`);
-    /// absent for scans that came another way.
+    /// The folder watch the scan was imported from
+    /// (`import.md#folder-watches`); absent for scans that came another way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch: Option<Id>,
     /// The scanned files, in page order: relative to the watch's folder

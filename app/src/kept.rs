@@ -1,8 +1,8 @@
 //! What Avelor keeps on this PC outside the vaults (`architecture.md#storage`):
 //! its settings, the sign-ins and keys, the vaults' catalogs, the journals of
-//! unfinished jobs, the web view's files and the logs, as Settings shows them (ui.md#settings), and their
-//! removal. Each is known by its name, the web view's by their folder: a file
-//! of another name isn't counted, and stays.
+//! unfinished jobs, the web view's files and the logs, as Settings shows them
+//! (ui.md#settings), and their removal. Each is known by its name, the web
+//! view's by their folder: a file of another name isn't counted, and stays.
 
 use std::fs;
 use std::path::{Path, PathBuf};

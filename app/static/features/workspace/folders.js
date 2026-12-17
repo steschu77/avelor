@@ -278,15 +278,15 @@ function watchSaveFolder(watch, folder) {
   scheduleRenderFolders();
 }
 
-// Change some settings of `watch`; they show at once, and the host's
-// `watch` event confirms them. A refusal shows in the watch's pane, or goes
-// to `onError` (Import scans picking its model).
 // A watch's new name from its pill (features/sidebar.js), its folder's
 // while it is empty; a refusal is said in the status bar.
 export function renameWatch(id, name) {
   watchSet(id, { name }, e => showError(watchErrorText(e)));
 }
 
+// Change some settings of `watch`; they show at once, and the host's
+// `watch` event confirms them. A refusal shows in the watch's pane, or goes
+// to `onError` (Import scans picking its model).
 function watchSet(watch, change, onError = null) {
   watchError = null;
   watchSetCall(watch, change, change).catch(e => {

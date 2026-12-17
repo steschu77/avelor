@@ -57,10 +57,10 @@ impl Index {
         self.update(id, changes, |d| d.set_link(to))
     }
 
-    /// Link the transaction `transaction` of the statement `id` to `to`, an entity
-    /// in the vault other than the statement, replacing an older link;
-    /// `None` removes the transaction's `linked-to` key. A transaction is an item of
-    /// its statement's file, so the statement is written.
+    /// Link the transaction `transaction` of the statement `id` to `to`, an
+    /// entity in the vault other than the statement, replacing an older link;
+    /// `None` removes the transaction's `linked-to` key. A transaction is an
+    /// item of its statement's file, so the statement is written.
     pub fn set_transaction_link(
         &mut self,
         id: &Id,
@@ -73,9 +73,9 @@ impl Index {
         self.edit_transaction(id, transaction, changes, |item| item.linked_to = to)
     }
 
-    /// Put the transactions `transactions` of the statement `id` into the recurring
-    /// payment `to`, a recurring payment of the statement's account; `None` takes them
-    /// out. The statement is written once.
+    /// Put the transactions `transactions` of the statement `id` into the
+    /// recurring payment `to`, a recurring payment of the statement's account;
+    /// `None` takes them out. The statement is written once.
     pub fn set_transaction_recurring_payment(
         &mut self,
         id: &Id,
@@ -103,8 +103,8 @@ impl Index {
     /// Unpair the transfer whose half is the transaction `transaction` of the
     /// statement `id`: its `transfer` key is removed, and so is the other
     /// half's, in whichever statement of the vault holds it, while it names
-    /// this transaction back. Both statements are written; a transaction that is no
-    /// transfer's half is left as it is.
+    /// this transaction back. Both statements are written; a transaction that
+    /// is no transfer's half is left as it is.
     pub fn unpair_transfer(
         &mut self,
         id: &Id,
@@ -141,10 +141,10 @@ impl Index {
         }
     }
 
-    /// Pair the transaction `transaction` of the statement `id` with the transaction
-    /// `other` of the statement `with` as a transfer's two halves, each one's
-    /// `transfer` naming the other: both posted and no half yet, in two
-    /// different accounts of the vault, their amounts opposite; else
+    /// Pair the transaction `transaction` of the statement `id` with the
+    /// transaction `other` of the statement `with` as a transfer's two halves,
+    /// each one's `transfer` naming the other: both posted and no half yet, in
+    /// two different accounts of the vault, their amounts opposite; else
     /// `invalid_argument`, nothing written. Both statements are written.
     pub fn pair_transfer(
         &mut self,
@@ -191,8 +191,8 @@ impl Index {
         Ok(outcome.and(self.edit_transaction(with, other, changes, paired)?))
     }
 
-    /// The transaction `transaction` of the statement `id`; `invalid_argument` if
-    /// the statement has none of that id.
+    /// The transaction `transaction` of the statement `id`; `invalid_argument`
+    /// if the statement has none of that id.
     fn transaction(&self, id: &Id, transaction: &Id) -> Result<&Transaction> {
         let statement = self.get(id).and_then(|doc| doc.roles().statement.as_ref());
         let items = statement
@@ -206,8 +206,9 @@ impl Index {
         })
     }
 
-    /// Apply `change` to the transaction `transaction` of the statement `id`, and
-    /// write the statement: a transaction is an item of its statement's file.
+    /// Apply `change` to the transaction `transaction` of the statement `id`,
+    /// and write the statement: a transaction is an item of its statement's
+    /// file.
     fn edit_transaction(
         &mut self,
         id: &Id,
@@ -218,8 +219,9 @@ impl Index {
         self.edit_transactions(id, std::slice::from_ref(transaction), changes, change)
     }
 
-    /// Apply `change` to the transactions `transactions` of the statement `id`, and
-    /// write the statement once; `invalid_argument` if it lacks one of them.
+    /// Apply `change` to the transactions `transactions` of the statement `id`,
+    /// and write the statement once; `invalid_argument` if it lacks one of
+    /// them.
     pub fn edit_transactions(
         &mut self,
         id: &Id,

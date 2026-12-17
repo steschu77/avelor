@@ -98,8 +98,8 @@ pub struct Event {
     pub recurrence: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recurring_event_id: Option<String>,
-    /// For an instance of a recurring event: the start the recurring event gives it, which
-    /// identifies it even after it was moved.
+    /// For an instance of a recurring event: the start the recurring event
+    /// gives it, which identifies it even after it was moved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub original_start_time: Option<EventTime>,
     #[serde(skip_serializing_if = "Option::is_none")]

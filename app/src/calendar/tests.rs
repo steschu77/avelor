@@ -52,8 +52,8 @@ fn event_file() -> (&'static str, String) {
 }
 
 // ------------------------------------------------------------------------
-/// A weekly recurring event synced into `CAL`, its occurrence of Oct 12 moved to
-/// the 13th.
+/// A weekly recurring event synced into `CAL`, its occurrence of Oct 12 moved
+/// to the 13th.
 fn recurring_file() -> (&'static str, String) {
     let text = format!(
         "---\nid: {EV}\ntitle: Dentist at 10\ndate: 2026-10-05T08:00:00Z\nremote:\n  account: {CONNECTED}\n  remote:\n  - event-id: abc\n  - calendar-id: cal1\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=MO\n  exceptions:\n  - original: 2026-10-12T08:00:00Z\n    start: 2026-10-13T08:00:00Z\n    end: 2026-10-13T09:00:00Z\n---\nLocal body\n"

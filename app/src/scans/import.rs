@@ -124,8 +124,9 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
 // ----------------------------------------------------------------------------
 /// Write the document of `doc`'s pages, with its file beside it if `keep`
 /// (`Index::create_with_original`): one page's file, or a PDF of its pages'
-/// images; an encrypted PDF always keeps its file, marked so. Or replace the text of the document they
-/// were imported into (`replace_document`). Or say why not.
+/// images; an encrypted PDF always keeps its file, marked so. Or replace the
+/// text of the document they were imported into (`replace_document`). Or say
+/// why not.
 fn write_document(
     app: &mut App,
     watch: Id,

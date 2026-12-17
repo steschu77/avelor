@@ -201,12 +201,15 @@ impl Change {
     }
 
     // ------------------------------------------------------------------------
-    /// Whether `doc` can take the change: a type a document or a mail, a task's
-    /// field a task, an event's an event, leaving its times in order
-    /// (`in_order`; a recurring event's move all its occurrences), a timed
-    /// schedule given with a zone and a synced one in a calendar, a
-    /// calendar's a calendar; its own fields one they leave readable, its
-    /// core as it was.
+    /// Whether `doc` can take the change:
+    /// - a type: a document or a mail;
+    /// - a task's field: a task;
+    /// - an event's: an event whose times stay in order (`in_order`; moving a
+    ///   recurring event moves all its occurrences), a timed schedule given
+    ///   with a zone, and a synced event kept in a calendar;
+    /// - a calendar's: a calendar;
+    /// - its own fields: an entity they leave readable, its core as it was;
+    /// - a date: anything but an event.
     pub fn fits(&self, doc: &Document) -> bool {
         let kind = doc.kind();
         match self {

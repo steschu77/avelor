@@ -523,9 +523,8 @@ impl WindowProc {
     }
 
     /// Windows asks whether the session may end: yes, at once -- the app
-    /// never blocks it, and the page isn't asked (`architecture.md#principles`,
-    /// principle 8). Logged, as is what follows, to see in the log how a session
-    /// ended.
+    /// never blocks it, and the page isn't asked
+    /// (`architecture.md#principles`, principle 8).
     fn on_query_end_session(&self, lparam: LPARAM) -> LRESULT {
         log::info!(
             "Windows asks to end the session (flags {:#x}): yes",
