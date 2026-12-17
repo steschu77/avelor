@@ -6,6 +6,7 @@ use std::str::FromStr;
 
 use av_utils::error::{Error, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::usage::Usage;
 
@@ -230,7 +231,86 @@ pub enum Part {
     Text(String),
     /// A file sent along with the request.
     Inline(FileData),
+    /// The model's answer with its tool calls, sent back as it came
+    /// (`ChatResponse::echo`): an assistant message's only part.
+    Echo(Echo),
+    /// A tool's answer to a call of the assistant message before: in a user
+    /// message, the results before its text.
+    Result(ToolResult),
 }
+
+// ----------------------------------------------------------------------------
+/// A tool the model may call.
+#[derive(Clone, Debug)]
+pub struct Tool {
+    /// Letters, digits, `_` and `-`, at most 128: what every provider takes.
+    pub name: String,
+    /// What it does and what its result means, for the model.
+    pub description: String,
+    /// The JSON schema of its arguments, an object.
+    pub schema: Value,
+}
+
+// ----------------------------------------------------------------------------
+/// Whether the model may call the request's tools.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ToolChoice {
+    /// As it sees fit.
+    #[default]
+    Auto,
+    /// Not at all: it answers. Ollama, which has no such choice, is sent no
+    /// tools then.
+    None,
+}
+
+// ----------------------------------------------------------------------------
+/// A call the model made.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToolCall {
+    /// The provider's id for it, or one made up where it gives none (Ollama,
+    /// Gemini's older models), which is sent nowhere.
+    pub id: String,
+    pub name: String,
+    /// An object, `{}` for none.
+    pub arguments: Value,
+}
+
+// ----------------------------------------------------------------------------
+/// A tool's answer to a call.
+#[derive(Clone, Debug)]
+pub struct ToolResult {
+    /// The call's `id`.
+    pub call: String,
+    /// The tool's name: Ollama and Gemini match a result by it.
+    pub name: String,
+    pub text: String,
+    /// Whether `text` says what went wrong.
+    pub failed: bool,
+}
+
+// ----------------------------------------------------------------------------
+/// An answer as its provider sent it, for the next request of a tool loop:
+/// the providers want the model's thinking and signatures back unchanged
+/// with its calls.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Echo {
+    pub provider: Provider,
+    pub(crate) turn: Value,
+}
+
+// ----------------------------------------------------------------------------
+/// The id of a provider's `n`th call that came without one.
+pub(crate) fn made_up_id(n: usize) -> String {
+    format!("{MADE_UP}{n}")
+}
+
+// ----------------------------------------------------------------------------
+/// Whether `id` is one av-llm made up (`made_up_id`).
+pub(crate) fn is_made_up(id: &str) -> bool {
+    id.starts_with(MADE_UP)
+}
+
+const MADE_UP: &str = "avelor-call-";
 
 // ----------------------------------------------------------------------------
 /// A file's name, type, and content: to send inline.
@@ -277,6 +357,10 @@ pub struct ChatRequest {
     /// The most tokens the answer may take; `None`: no limit asked for.
     /// Ollama only (`num_predict`), which sets none itself.
     pub max_output: Option<u32>,
+    /// What the model may call; a tool loop sends the same ones with each
+    /// request of a run.
+    pub tools: Vec<Tool>,
+    pub tool_choice: ToolChoice,
 }
 
 impl ChatRequest {
@@ -288,6 +372,8 @@ impl ChatRequest {
             messages: Vec::new(),
             think: None,
             max_output: None,
+            tools: Vec::new(),
+            tool_choice: ToolChoice::Auto,
         }
     }
 
@@ -314,6 +400,13 @@ impl ChatRequest {
         self.max_output = Some(tokens);
         self
     }
+
+    // ------------------------------------------------------------------------
+    pub fn tools(mut self, tools: Vec<Tool>, choice: ToolChoice) -> Self {
+        self.tools = tools;
+        self.tool_choice = choice;
+        self
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -329,9 +422,45 @@ pub struct ChatResponse {
     /// version of the requested one).
     pub model: String,
     pub stop: StopReason,
+    /// The tools the model called, in its order.
+    pub calls: Vec<ToolCall>,
+    /// The answer to send back in the loop's next request, if it called
+    /// any (`Part::Echo`).
+    pub echo: Option<Echo>,
     pub usage: Usage,
     /// USD; `None` if the model's price is unknown.
     pub cost: Option<f64>,
+}
+
+impl ChatResponse {
+    // ------------------------------------------------------------------------
+    /// Nothing yet: what a stream fills in.
+    pub(crate) fn empty() -> Self {
+        Self {
+            text: String::new(),
+            thinking: String::new(),
+            model: String::new(),
+            stop: StopReason::Other(String::new()),
+            calls: Vec::new(),
+            echo: None,
+            usage: Usage::default(),
+            cost: None,
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// With `calls`, and `turn` as `provider` sent it to echo them: the stop
+    /// a tool use, unless the answer was cut off.
+    pub(crate) fn called(&mut self, provider: Provider, calls: Vec<ToolCall>, turn: Value) {
+        if calls.is_empty() {
+            return;
+        }
+        if matches!(self.stop, StopReason::End | StopReason::Other(_)) {
+            self.stop = StopReason::ToolUse;
+        }
+        self.calls = calls;
+        self.echo = Some(Echo { provider, turn });
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -339,6 +468,8 @@ pub struct ChatResponse {
 pub enum StopReason {
     /// The model finished its answer.
     End,
+    /// The model stopped to call tools (`ChatResponse::calls`).
+    ToolUse,
     /// The answer hit `max_tokens`.
     MaxTokens,
     /// The model or the provider's filter declined.

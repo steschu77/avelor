@@ -14,6 +14,7 @@ use crate::client::{Client, count, limit, send_json, string};
 use crate::stream::read_sse;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, Role, StopReason};
+use crate::types::{Provider, ToolCall, ToolChoice};
 use crate::usage::Usage;
 
 // ----------------------------------------------------------------------------
@@ -48,19 +49,11 @@ pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
         messages.push(json!({"role": "system", "content": system}));
     }
     for message in &req.messages {
-        match message.role {
-            Role::User => {
-                let content = message
-                    .parts
-                    .iter()
-                    .map(content_chunk)
-                    .collect::<Result<Vec<_>>>()?;
-                messages.push(json!({"role": "user", "content": content}));
-            }
+        match (message.role, message.parts.as_slice()) {
+            (Role::Assistant, [Part::Echo(echo)]) => messages.push(echo.turn.clone()),
             // Text only (checked by the client).
-            Role::Assistant => {
-                let text: String = message
-                    .parts
+            (Role::Assistant, parts) => {
+                let text: String = parts
                     .iter()
                     .filter_map(|part| match part {
                         Part::Text(text) => Some(text.as_str()),
@@ -69,17 +62,44 @@ pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
                     .collect();
                 messages.push(json!({"role": "assistant", "content": text}));
             }
+            (Role::User, parts) => {
+                for part in parts {
+                    if let Part::Result(result) = part {
+                        messages.push(json!({
+                            "role": "tool", "name": result.name, "content": result.text,
+                            "tool_call_id": result.call,
+                        }));
+                    }
+                }
+                let content = parts.iter().filter_map(content_chunk).collect::<Vec<_>>();
+                if !content.is_empty() {
+                    messages.push(json!({"role": "user", "content": content}));
+                }
+            }
         }
     }
     let mut body = json!({"model": req.model, "messages": messages});
+    if !req.tools.is_empty() {
+        let tools = req.tools.iter().map(|tool| {
+            json!({"type": "function", "function": {
+                "name": tool.name, "description": tool.description, "parameters": tool.schema,
+            }})
+        });
+        body["tools"] = json!(tools.collect::<Vec<_>>());
+        if req.tool_choice == ToolChoice::None {
+            body["tool_choice"] = json!("none");
+        }
+    }
     body["stream"] = json!(true);
     Ok(body)
 }
 
 // ----------------------------------------------------------------------------
 /// Images as `image_url`, documents as `document_url`: data URLs inline.
-fn content_chunk(part: &Part) -> Result<Value> {
+/// Results and echoes are messages of their own.
+fn content_chunk(part: &Part) -> Option<Value> {
     let chunk = match part {
+        Part::Echo(_) | Part::Result(_) => return None,
         Part::Text(text) => json!({"type": "text", "text": text}),
         Part::Inline(file) if file.is_image() => {
             json!({"type": "image_url", "image_url": data_url(file)})
@@ -88,7 +108,7 @@ fn content_chunk(part: &Part) -> Result<Value> {
             "type": "document_url", "document_url": data_url(file), "document_name": file.name,
         }),
     };
-    Ok(chunk)
+    Some(chunk)
 }
 
 // ----------------------------------------------------------------------------
@@ -125,6 +145,7 @@ fn content_text(content: &Value) -> String {
 fn stop_reason(reason: &str) -> StopReason {
     match reason {
         "stop" => StopReason::End,
+        "tool_calls" => StopReason::ToolUse,
         "length" | "model_length" => StopReason::MaxTokens,
         other => StopReason::Other(other.to_string()),
     }
@@ -145,16 +166,11 @@ fn usage(usage: &Value) -> Usage {
 
 // ----------------------------------------------------------------------------
 /// Chunks with content deltas; the last one has the finish reason and the
-/// usage; `[DONE]` ends the stream.
+/// usage; `[DONE]` ends the stream. A call comes as pieces under its
+/// `index`, its arguments a JSON string in parts.
 fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatResponse> {
-    let mut resp = ChatResponse {
-        text: String::new(),
-        thinking: String::new(),
-        model: String::new(),
-        stop: StopReason::Other(String::new()),
-        usage: Usage::default(),
-        cost: None,
-    };
+    let mut resp = ChatResponse::empty();
+    let mut calls: Vec<Value> = Vec::new();
     let mut finished = false;
     read_sse(body, |_, data| {
         if data == "[DONE]" {
@@ -173,6 +189,17 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
             resp.text.push_str(&text);
             on_delta(&text);
         }
+        let pieces = choice["delta"]["tool_calls"]
+            .as_array()
+            .into_iter()
+            .flatten();
+        for (n, piece) in pieces.enumerate() {
+            let index = piece["index"].as_u64().map_or(n, |i| i as usize);
+            if calls.len() <= index {
+                calls.resize(index + 1, json!({"type": "function", "function": {}}));
+            }
+            add_piece(&mut calls[index], piece);
+        }
         if let Some(reason) = choice["finish_reason"].as_str() {
             resp.stop = stop_reason(reason);
             finished = true;
@@ -185,7 +212,49 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
     if !finished {
         return Err(cut_short());
     }
+    let parsed = calls.iter().map(tool_call).collect::<Result<Vec<_>>>()?;
+    let turn = json!({"role": "assistant", "content": resp.text, "tool_calls": calls});
+    resp.called(Provider::Mistral, parsed, turn);
     Ok(resp)
+}
+
+// ----------------------------------------------------------------------------
+/// `piece` of a streamed call added to `call`: its id and name as they
+/// come, its arguments appended (or whole, as an object).
+fn add_piece(call: &mut Value, piece: &Value) {
+    for field in ["id", "type"] {
+        if piece[field].is_string() {
+            call[field] = piece[field].clone();
+        }
+    }
+    let function = &piece["function"];
+    if function["name"].is_string() {
+        call["function"]["name"] = function["name"].clone();
+    }
+    match &function["arguments"] {
+        Value::String(more) => {
+            let had = call["function"]["arguments"].as_str().unwrap_or_default();
+            call["function"]["arguments"] = json!(format!("{had}{more}"));
+        }
+        Value::Object(_) => {
+            call["function"]["arguments"] = json!(function["arguments"].to_string())
+        }
+        _ => {}
+    }
+}
+
+// ----------------------------------------------------------------------------
+fn tool_call(call: &Value) -> Result<ToolCall> {
+    let arguments = call["function"]["arguments"].as_str().unwrap_or_default();
+    Ok(ToolCall {
+        id: string(&call["id"]),
+        name: string(&call["function"]["name"]),
+        arguments: if arguments.trim().is_empty() {
+            json!({})
+        } else {
+            serde_json::from_str(arguments)?
+        },
+    })
 }
 
 #[cfg(test)]
@@ -193,6 +262,96 @@ mod tests {
     use super::*;
     use crate::types::FileData;
     use crate::types::Message;
+    use crate::types::{Echo, Tool, ToolResult};
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn chat_body_offers_tools_and_sends_the_echo_and_its_results() {
+        let turn = json!({"role": "assistant", "content": "", "tool_calls": [
+            {"id": "D681PevKs", "type": "function",
+             "function": {"name": "retrieve_payment_status", "arguments": "{\"transaction_id\": \"T1001\"}"}},
+        ]});
+        let echo = Echo {
+            provider: Provider::Mistral,
+            turn: turn.clone(),
+        };
+        let result = ToolResult {
+            call: "D681PevKs".into(),
+            name: "retrieve_payment_status".into(),
+            text: "Paid".into(),
+            failed: false,
+        };
+        let tool = Tool {
+            name: "retrieve_payment_status".into(),
+            description: "A payment's status.".into(),
+            schema: json!({"type": "object"}),
+        };
+        let req = ChatRequest::new("mistral-large-latest")
+            .message(Message::user("Paid?"))
+            .message(Message {
+                role: Role::Assistant,
+                parts: vec![Part::Echo(echo)],
+            })
+            .message(Message {
+                role: Role::User,
+                parts: vec![Part::Result(result)],
+            })
+            .tools(vec![tool], ToolChoice::None);
+        let body = chat_body(&req).unwrap();
+        assert_eq!(
+            body["messages"],
+            json!([
+                {"role": "user", "content": [{"type": "text", "text": "Paid?"}]},
+                turn,
+                {"role": "tool", "name": "retrieve_payment_status", "content": "Paid",
+                 "tool_call_id": "D681PevKs"},
+            ])
+        );
+        assert_eq!(
+            body["tools"],
+            json!([{"type": "function", "function": {"name": "retrieve_payment_status",
+                "description": "A payment's status.", "parameters": {"type": "object"}}}])
+        );
+        assert_eq!(body["tool_choice"], "none");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn stream_joins_a_calls_pieces_by_its_index() {
+        let body = r#"data: {"model":"mistral-large-latest","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"id":"D681PevKs","index":0,"type":"function","function":{"name":"retrieve_payment_status","arguments":""}}]},"finish_reason":null}]}
+
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"transaction_id\": "}}]},"finish_reason":null}]}
+
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"T1001\"}"}},{"id":"x2Fz9QwLp","index":1,"type":"function","function":{"name":"retrieve_payment_date","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":90,"completion_tokens":30}}
+
+data: [DONE]
+
+"#;
+        let resp = read_stream(body.as_bytes(), &mut |_| {}).unwrap();
+        assert_eq!(resp.stop, StopReason::ToolUse);
+        assert_eq!(
+            resp.calls,
+            [
+                ToolCall {
+                    id: "D681PevKs".into(),
+                    name: "retrieve_payment_status".into(),
+                    arguments: json!({"transaction_id": "T1001"}),
+                },
+                ToolCall {
+                    id: "x2Fz9QwLp".into(),
+                    name: "retrieve_payment_date".into(),
+                    arguments: json!({}),
+                },
+            ]
+        );
+        assert_eq!(
+            resp.echo.unwrap().turn["tool_calls"][0],
+            json!({"id": "D681PevKs", "type": "function", "function": {
+                "name": "retrieve_payment_status", "arguments": "{\"transaction_id\": \"T1001\"}"}})
+        );
+    }
 
     // ------------------------------------------------------------------------
     #[test]

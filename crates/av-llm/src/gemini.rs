@@ -13,6 +13,8 @@ use crate::client::{Client, limit, send_json, string};
 use crate::stream::read_sse;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, Role, StopReason};
+use crate::types::{Provider, ToolCall, ToolChoice, ToolResult};
+use crate::types::{is_made_up, made_up_id};
 use crate::usage::Usage;
 
 // ----------------------------------------------------------------------------
@@ -51,38 +53,67 @@ pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>>
 }
 
 // ----------------------------------------------------------------------------
-/// The model goes into the URL, streaming is the endpoint.
+/// The model goes into the URL, streaming is the endpoint. An echo is the
+/// answer's parts as they came, each call with its thought signature; the
+/// results go first in their message, all after all the calls.
 pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
     let mut contents = Vec::new();
     for message in &req.messages {
-        let role = match message.role {
-            Role::User => "user",
-            Role::Assistant => "model",
+        let (role, parts) = match (message.role, message.parts.as_slice()) {
+            (Role::Assistant, [Part::Echo(echo)]) => ("model", echo.turn.clone()),
+            (role, parts) => {
+                let results = parts.iter().filter(|p| matches!(p, Part::Result(_)));
+                let others = parts.iter().filter(|p| !matches!(p, Part::Result(_)));
+                let parts: Vec<Value> = results.chain(others).filter_map(content_part).collect();
+                let role = if role == Role::User { "user" } else { "model" };
+                (role, json!(parts))
+            }
         };
-        let parts = message
-            .parts
-            .iter()
-            .map(content_part)
-            .collect::<Result<Vec<_>>>()?;
         contents.push(json!({"role": role, "parts": parts}));
     }
     let mut body = json!({"contents": contents});
     if let Some(system) = &req.system {
         body["systemInstruction"] = json!({"parts": [{"text": system}]});
     }
+    if !req.tools.is_empty() {
+        let declarations = req.tools.iter().map(|tool| {
+            json!({
+                "name": tool.name, "description": tool.description,
+                "parametersJsonSchema": tool.schema,
+            })
+        });
+        body["tools"] = json!([{"functionDeclarations": declarations.collect::<Vec<_>>()}]);
+        if req.tool_choice == ToolChoice::None {
+            body["toolConfig"] = json!({"functionCallingConfig": {"mode": "NONE"}});
+        }
+    }
     Ok(body)
 }
 
 // ----------------------------------------------------------------------------
-fn content_part(part: &Part) -> Result<Value> {
+fn content_part(part: &Part) -> Option<Value> {
     let part = match part {
         Part::Text(text) => json!({"text": text}),
         Part::Inline(file) => json!({"inlineData": {
             "mimeType": file.mime_type,
             "data": av_utils::base64::to_base64(&file.data),
         }}),
+        Part::Result(result) => json!({"functionResponse": function_response(result)}),
+        Part::Echo(_) => return None,
     };
-    Ok(part)
+    Some(part)
+}
+
+// ----------------------------------------------------------------------------
+/// The response is an object: the text under `result`, or `error` if it
+/// failed. A call's id goes back unless av-llm made it up.
+fn function_response(result: &ToolResult) -> Value {
+    let key = if result.failed { "error" } else { "result" };
+    let mut response = json!({"name": result.name, "response": {key: result.text}});
+    if !is_made_up(&result.call) {
+        response["id"] = json!(result.call);
+    }
+    response
 }
 
 // ----------------------------------------------------------------------------
@@ -167,22 +198,20 @@ fn usage(usage: &Value) -> Usage {
 
 // ----------------------------------------------------------------------------
 /// Each event is a piece of the answer; the last one has the finish
-/// reason, the usage comes with the pieces (the last count holds).
+/// reason, the usage comes with the pieces (the last count holds). The
+/// parts are kept as they came, none merged with another: a call's thought
+/// signature is on its part. A call comes whole, the finish reason `STOP`.
 fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatResponse> {
-    let mut resp = ChatResponse {
-        text: String::new(),
-        thinking: String::new(),
-        model: String::new(),
-        stop: StopReason::Other(String::new()),
-        usage: Usage::default(),
-        cost: None,
-    };
+    let mut resp = ChatResponse::empty();
+    let mut parts: Vec<Value> = Vec::new();
     let mut finished = false;
     read_sse(body, |_, data| {
         let json: Value = serde_json::from_str(data)?;
         if let Some(err) = stream_error(&json) {
             return Err(err);
         }
+        let came = json["candidates"][0]["content"]["parts"].as_array();
+        parts.extend(came.into_iter().flatten().cloned());
         let chunk = parse_chunk(&json);
         if !chunk.text.is_empty() {
             resp.text.push_str(&chunk.text);
@@ -203,6 +232,18 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
     if !finished {
         return Err(cut_short());
     }
+    let calls = parts.iter().filter_map(|part| part.get("functionCall"));
+    let calls = calls.enumerate().map(|(n, call)| ToolCall {
+        id: call["id"]
+            .as_str()
+            .map_or_else(|| made_up_id(n), str::to_string),
+        name: string(&call["name"]),
+        arguments: match &call["args"] {
+            Value::Null => json!({}),
+            args => args.clone(),
+        },
+    });
+    resp.called(Provider::Gemini, calls.collect(), json!(parts));
     Ok(resp)
 }
 
@@ -211,6 +252,96 @@ mod tests {
     use super::*;
     use crate::types::FileData;
     use crate::types::Message;
+    use crate::types::{Echo, Tool};
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn chat_body_offers_tools_and_sends_the_echo_and_its_results() {
+        let turn = json!([
+            {"functionCall": {"name": "check_flight", "id": "fc1", "args": {"flight": "AA100"}},
+             "thoughtSignature": "<Signature A>"},
+            {"functionCall": {"name": "check_flight", "args": {"flight": "AA200"}}},
+        ]);
+        let echo = Echo {
+            provider: Provider::Gemini,
+            turn: turn.clone(),
+        };
+        let result = |call: String, text: &str, failed| {
+            Part::Result(ToolResult {
+                call,
+                name: "check_flight".into(),
+                text: text.into(),
+                failed,
+            })
+        };
+        let tool = Tool {
+            name: "check_flight".into(),
+            description: "A flight's status.".into(),
+            schema: json!({"type": "object"}),
+        };
+        let req = ChatRequest::new("gemini-4-neon")
+            .message(Message::user("On time?"))
+            .message(Message {
+                role: Role::Assistant,
+                parts: vec![Part::Echo(echo)],
+            })
+            .message(Message {
+                role: Role::User,
+                parts: vec![
+                    result("fc1".into(), "On time", false),
+                    result(made_up_id(1), "No such flight", true),
+                ],
+            })
+            .tools(vec![tool], ToolChoice::None);
+        let body = chat_body(&req).unwrap();
+        assert_eq!(body["contents"][1], json!({"role": "model", "parts": turn}));
+        assert_eq!(
+            body["contents"][2],
+            json!({"role": "user", "parts": [
+                {"functionResponse": {"name": "check_flight", "id": "fc1", "response": {"result": "On time"}}},
+                {"functionResponse": {"name": "check_flight", "response": {"error": "No such flight"}}},
+            ]})
+        );
+        assert_eq!(
+            body["tools"],
+            json!([{"functionDeclarations": [{"name": "check_flight",
+                "description": "A flight's status.", "parametersJsonSchema": {"type": "object"}}]}])
+        );
+        assert_eq!(
+            body["toolConfig"],
+            json!({"functionCallingConfig": {"mode": "NONE"}})
+        );
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn stream_gives_the_calls_and_keeps_each_part_as_it_came() {
+        let body = r#"data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"check_flight","id":"fc1","args":{"flight":"AA100"}},"thoughtSignature":"<Signature A>"}]}}],"modelVersion":"gemini-4-neon"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"check_flight","args":{"flight":"AA200"}}}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":50,"candidatesTokenCount":20}}
+
+"#;
+        let resp = read_stream(body.as_bytes(), &mut |_| {}).unwrap();
+        assert_eq!(resp.stop, StopReason::ToolUse);
+        assert_eq!(
+            resp.calls,
+            [
+                ToolCall {
+                    id: "fc1".into(),
+                    name: "check_flight".into(),
+                    arguments: json!({"flight": "AA100"}),
+                },
+                ToolCall {
+                    id: made_up_id(1),
+                    name: "check_flight".into(),
+                    arguments: json!({"flight": "AA200"}),
+                },
+            ]
+        );
+        let turn = resp.echo.unwrap().turn;
+        assert_eq!(turn[0]["thoughtSignature"], "<Signature A>");
+        assert_eq!(turn.as_array().unwrap().len(), 2, "not merged");
+    }
 
     // ------------------------------------------------------------------------
     #[test]
