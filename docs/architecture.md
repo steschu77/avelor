@@ -865,9 +865,13 @@ abort. Where the bundle lands and how to measure the size:
   it with `AiAccounts::choose`, and never puts another model in its place
   (`accounts.md#model-choice`).
 - **Naming**: a feature's commands, sub-state and module share its name. A module of several parts keeps its file and puts its parts in a folder of its name beside it (`sys.rs` and `sys/win32.rs`), a split module its tests in a file of their own there; modules that belong to another go into its folder.
-- **Errors**: one `av_utils::Error` for every layer (`av-utils/error.rs`:
-  logging, vault, OAuth, transport, Win32, GTK, SQLite), extended when needed; a
-  separate error type only for functions local to one module; expected
+- **Errors**: only `av_utils::Error` crosses a crate's border
+  (`av-utils/error.rs`: logging, vault, files, OAuth, transport, Win32, GTK,
+  SQLite). A type of its own stays inside its crate, which converts it on
+  the way out: to a case of its own where another crate acts on it
+  (`Encrypted`), else to a message (`InvalidData { msg }`). The exceptions
+  are av-bundle and av-texts, which the build uses and which don't depend on
+  av-utils: they return words. Expected
   outcomes are success variants, not errors (`SaveOutcome::Conflict`,
   `PushOutcome::Conflict` in av-google). An id that names nothing is
   `NotFound`, one that names something of another kind `WrongKind`; a

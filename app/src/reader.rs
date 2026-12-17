@@ -229,10 +229,10 @@ fn facts_of(page: &av_pdf::Page, takes_pdf: bool) -> PageFacts {
 // ----------------------------------------------------------------------------
 /// How to read a PDF (import.md#reading-pdfs) of the pages `pages`, or that
 /// couldn't be parsed, with a model that takes PDFs (`takes_pdf`) or not.
-pub fn plan_pdf(pages: Result<&[PageFacts], &av_pdf::Error>, takes_pdf: bool) -> PdfPlan {
+pub fn plan_pdf(pages: Result<&[PageFacts], &Error>, takes_pdf: bool) -> PdfPlan {
     let pages = match pages {
         Ok(pages) => pages,
-        Err(av_pdf::Error::Encrypted) => return PdfPlan::Encrypted,
+        Err(Error::Encrypted) => return PdfPlan::Encrypted,
         Err(_) if takes_pdf => return PdfPlan::WholeFile,
         Err(_) => return PdfPlan::Unreadable(Text::new("reader.pdf_unread")),
     };
@@ -258,14 +258,17 @@ fn read_pdf(
     data: Vec<u8>,
     on_words: &mut impl FnMut(usize),
 ) -> Result<String, ReadError> {
-    let pages: Result<Vec<av_pdf::Page>, av_pdf::Error> = Document::parse(&data)
-        .map(|doc| (0..doc.page_count()).filter_map(|i| doc.page(i)).collect());
+    let pages = Document::parse(&data).map(|doc| {
+        let pages = (0..doc.page_count()).filter_map(|i| doc.page(i));
+        pages.collect::<Vec<_>>()
+    });
     let takes_pdf = engine.takes_pdf();
-    let facts: Result<Vec<PageFacts>, av_pdf::Error> = pages
-        .as_ref()
-        .map(|pages| pages.iter().map(|p| facts_of(p, takes_pdf)).collect())
-        .map_err(|e| *e);
-    let plan = plan_pdf(facts.as_deref(), takes_pdf);
+    let facts: Vec<PageFacts> = pages
+        .iter()
+        .flatten()
+        .map(|page| facts_of(page, takes_pdf))
+        .collect();
+    let plan = plan_pdf(pages.as_ref().map(|_| facts.as_slice()), takes_pdf);
     match plan {
         PdfPlan::WholeFile => {
             let file = FileData {
@@ -278,7 +281,7 @@ fn read_pdf(
         PdfPlan::Encrypted => Err(ReadError::Encrypted),
         PdfPlan::Unreadable(why) => Err(ReadError::Unreadable(why)),
         PdfPlan::TextLayer | PdfPlan::Pages => {
-            let (Ok(pages), Ok(facts)) = (pages, facts) else {
+            let Ok(pages) = pages else {
                 return Err(ReadError::NoText);
             };
             let mut texts = Vec::new();
@@ -467,11 +470,12 @@ mod tests {
         };
         assert!(why.render().starts_with("Page 2 "), "{why}");
 
-        let encrypted = av_pdf::Error::Encrypted;
         for takes_pdf in [true, false] {
-            assert_eq!(plan_pdf(Err(&encrypted), takes_pdf), PdfPlan::Encrypted);
+            let plan = plan_pdf(Err(&Error::Encrypted), takes_pdf);
+            assert_eq!(plan, PdfPlan::Encrypted);
         }
-        let broken = av_pdf::Error::Broken("no pages");
+        let msg = "a PDF without pages".to_string();
+        let broken = Error::InvalidData { msg };
         assert_eq!(plan_pdf(Err(&broken), true), PdfPlan::WholeFile);
         assert!(matches!(
             plan_pdf(Err(&broken), false),

@@ -34,6 +34,12 @@ pub enum Error {
         path: PathBuf,
     },
     InvalidFileType,
+    /// A file's content that can't be read: `msg` says what is wrong with it.
+    InvalidData {
+        msg: String,
+    },
+    /// An encrypted file, which isn't decrypted.
+    Encrypted,
     /// No entity, account, watch, job or message has the id: it never did,
     /// or it is gone.
     NotFound,
@@ -149,6 +155,8 @@ impl Error {
             Error::InvalidTime => "invalid_time",
             Error::InvalidPath { .. } => "invalid_path",
             Error::InvalidFileType => "invalid_file_type",
+            Error::InvalidData { .. } => "invalid_data",
+            Error::Encrypted => "encrypted",
             Error::NotFound => "not_found",
             Error::WrongKind => "wrong_kind",
             Error::InvalidResponse { .. } => "invalid_response",

@@ -2,10 +2,10 @@
 //! cross-reference table and trailer; and a PDF of image pages (JPEG,
 //! PNG).
 
-use crate::Error;
 use crate::jpeg;
 use crate::object::{Dict, Object, Ref, Stream};
 use crate::png;
+use av_utils::error::{Error, Result};
 
 /// A4, in points.
 const A4: (f64, f64) = (595.0, 842.0);
@@ -88,13 +88,13 @@ impl Writer {
 /// (`DCTDecode`), or a PNG's image data (`FlateDecode` with its predictors,
 /// `png.rs`). A page is sized by the image's density, else fitted into A4,
 /// and turned by a JPEG's EXIF orientation (`/Rotate`; a mirrored one as
-/// the turn nearest it). `NotImage` if one is neither, or a PNG a PDF
+/// the turn nearest it). `InvalidFileType` if one is neither, or a PNG a PDF
 /// can't take.
-pub fn image_pages(pages: &[&[u8]]) -> Result<Vec<u8>, Error> {
+pub fn image_pages(pages: &[&[u8]]) -> Result<Vec<u8>> {
     let images: Vec<PageImage> = pages
         .iter()
-        .map(|data| PageImage::of(data).ok_or(Error::NotImage))
-        .collect::<Result<_, _>>()?;
+        .map(|data| PageImage::of(data).ok_or(Error::InvalidFileType))
+        .collect::<Result<_>>()?;
     let mut w = Writer::new();
     let tree = w.reserve();
     let mut kids = Vec::new();
@@ -315,7 +315,8 @@ mod tests {
         assert!(image.contains("/ColorSpace /DeviceCMYK"), "{image}");
         assert!(image.contains("/Decode [1 0 1 0 1 0 1 0]"), "{image}");
 
-        assert_eq!(image_pages(&[&a4, b"GIF89a"]), Err(Error::NotImage));
+        let gif = image_pages(&[&a4, b"GIF89a"]);
+        assert!(matches!(gif, Err(Error::InvalidFileType)));
 
         // A PNG goes in as it is: its data, its predictors, its density.
         let rgb = png(4, 2, None, Some(300));

@@ -7,12 +7,12 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::Error;
 use crate::content::{self, Page};
 use crate::filter::{self, Decoded};
 use crate::font::Font;
 use crate::lexer::{Lexer, Token, is_space};
 use crate::object::{Dict, Object, Ref, Stream};
+use av_utils::error::{Error, Result};
 
 /// How deep the page tree, and resolving one object for another, go.
 const MAX_DEPTH: u32 = 32;
@@ -59,9 +59,9 @@ impl<'a> Document<'a> {
     // ------------------------------------------------------------------------
     /// Read the file `data`: its objects' places and its pages. An encrypted
     /// file is refused: its strings and streams can't be read.
-    pub fn parse(data: &'a [u8]) -> Result<Document<'a>, Error> {
+    pub fn parse(data: &'a [u8]) -> Result<Document<'a>> {
         if find(data, b"%PDF-", 0).is_none() {
-            return Err(Error::NotPdf);
+            return Err(Error::InvalidFileType);
         }
         let mut doc = Document {
             data,
@@ -90,7 +90,8 @@ impl<'a> Document<'a> {
             doc.pages = doc.page_tree();
         }
         if doc.pages.is_empty() {
-            return Err(Error::Broken("no pages"));
+            let msg = "a PDF without pages".to_string();
+            return Err(Error::InvalidData { msg });
         }
         Ok(doc)
     }
@@ -682,7 +683,10 @@ mod tests {
         data.truncate(at);
         assert_eq!(Document::parse(&data).unwrap().page_count(), 1);
 
-        assert!(matches!(Document::parse(b"hello"), Err(Error::NotPdf)));
+        assert!(matches!(
+            Document::parse(b"hello"),
+            Err(Error::InvalidFileType)
+        ));
     }
 
     // ------------------------------------------------------------------------
