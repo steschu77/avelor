@@ -3,11 +3,9 @@
 //! gate every request to a model asks: the chat's context, the analysis of
 //! emails and documents, the reading of attachments and scans.
 //!
-//! A cloud model gets a `masked` entity's values as placeholders: its
-//! frontmatter with each value replaced by a name in braces
-//! (`{checking-account-iban}`); the conversation keeps what each names
-//! (`Placeholder`, the entity and the path), never the value, and the reply
-//! shows the vault's value in its place (`fill`).
+//! A cloud model gets a `masked` entity's values as placeholders
+//! (`with_placeholders`), and the reply shows the vault's values in their
+//! place (`fill`): assistant.md#context.
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;

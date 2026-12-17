@@ -1,11 +1,10 @@
 //! AI accounts (accounts.md#ai-account-file): one YAML file per account in the
 //! vault's `.avelor/accounts/`, its block named after the provider (`openai:`,
 //! `ollama:`, …), and beside it what the account's calls cost per month
-//! (`openai.spend.yaml`). An API key is kept DPAPI-encrypted with the app
-//! (on Linux, in a file only the user can read; `config::files::SecretFile`);
-//! the key never enters the YAML, the vault or the page. `AiAccounts` holds
-//! the open vault's accounts; the rest of the app reaches them only through
-//! it.
+//! (`openai.spend.yaml`, accounts.md#spend-file). An API key is kept with
+//! the app (accounts.md#secrets, `config::files::SecretFile`). `AiAccounts`
+//! holds the open vault's accounts; the rest of the app reaches them only
+//! through it.
 
 use std::collections::BTreeMap;
 use std::fs;

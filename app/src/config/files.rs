@@ -1,7 +1,7 @@
 //! What the YAML files of the configuration share (`accounts.md#design`):
 //! accounts of both kinds and folder watches are each one YAML file, an
-//! account's secret (and the user's own Google client) a DPAPI-encrypted
-//! file with the app (on Linux, a file only the user can read).
+//! account's secret (and the user's own Google client) a file with the app
+//! (`accounts.md#secrets`).
 
 use std::fs;
 use std::io::ErrorKind;
@@ -14,10 +14,8 @@ use av_utils::secret;
 use serde::Serialize;
 
 // ----------------------------------------------------------------------------
-/// An account's secret (a refresh token, an API key), DPAPI-encrypted in
-/// the app's config folder (on Linux, readable by the user alone) and named
-/// by the account's id (`<id>.token`, `<id>.key`): the account file doesn't
-/// name it, and it never enters a vault.
+/// An account's secret (a refresh token, an API key), named by the
+/// account's id (`accounts.md#secrets`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SecretFile(PathBuf);
 

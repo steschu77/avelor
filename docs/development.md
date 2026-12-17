@@ -55,7 +55,7 @@
 - The user tests new flows by hand against `data/forged`, forged first
   (`python tools/forge/forge.py`).
 
-## CI and releases
+## CI and releases <a id="ci"></a>
 
 CI (`.github/workflows/ci.yml`) builds on Windows and Linux and runs
 fmt, clippy and the tests on Linux, checks every catalog as one from

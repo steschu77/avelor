@@ -1,18 +1,7 @@
-//! Analysing entities with an AI (email.md#analysis): the email analysis -- Lite
-//! gives each new email its type, a clean title, labels in use and
-//! active projects; Medium also points to check, a quick reply and questions, as a
-//! conversation linked to the email. The attachments read go along with their email,
-//! and are analysed after the emails as Lite does an email: a clean title,
-//! their own date, a type, labels and projects. A watch's analysis takes
-//! the scans it imported the same way (import.md#import-scans), at Medium
-//! with points to check and questions as a conversation linked to the document.
-//!
-//! An analysis goes plan → run → apply (architecture.md#conventions), one email
-//! after another, as a job: the plan picks the model (`AiAccounts::choose`),
-//! gathers the vault's labels and projects and each email's text; the run asks
-//! the model; the apply reads its answer and writes it through the vault edit
-//! (`chat::create` for Medium's conversation). The spend limit is checked before each
-//! email.
+//! Analysing entities with an AI: the email analysis, its levels and what
+//! each writes (email.md#analysis), and a watch's analysis of the scans it
+//! imported (import.md#import-scans). The job as plan → run → apply:
+//! email.md#design.
 
 use std::collections::HashMap;
 

@@ -226,11 +226,8 @@ fn facts_of(page: &av_pdf::Page, takes_pdf: bool) -> PageFacts {
 }
 
 // ----------------------------------------------------------------------------
-/// How to read a PDF of the pages `pages` (or that couldn't be parsed) with
-/// a model that takes PDFs (`takes_pdf`) or not: its text layer when every
-/// page has one (or is blank), else page by page if every page is text or a
-/// JPEG, else the whole file if the model takes it. An encrypted one isn't
-/// read.
+/// How to read a PDF (import.md#reading-pdfs) of the pages `pages`, or that
+/// couldn't be parsed, with a model that takes PDFs (`takes_pdf`) or not.
 pub fn plan_pdf(pages: Result<&[PageFacts], &av_pdf::Error>, takes_pdf: bool) -> PdfPlan {
     let pages = match pages {
         Ok(pages) => pages,

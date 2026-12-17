@@ -36,7 +36,7 @@ A catalog is one JSON object of texts by key:
   addresses the user gets its formal version too.
 
 The catalogs are UTF-8, outside `app/static` and its ASCII rule
-(`architecture.md`, ASCII-only sources).
+(`architecture.md#ascii`).
 
 ## The page <a id="page"></a>
 

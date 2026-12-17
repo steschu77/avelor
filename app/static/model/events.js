@@ -1,13 +1,5 @@
-// The host's events into the model (api.md#events): the entities as they
-// are on disk, those that left the vault, their content sent unasked, the
-// open vault's accounts and folder watches, the vault being opened and its
-// settings, and the window active again. Each handler writes the Maps
-// (model/entities.js) and the documents' state (model/documents.js) and
-// bumps the store's counters; the renders follow the counters (app.js),
-// the model calls none of them. Only this module writes the Maps. A page
-// that keeps its own state about an account or a watch listens to the
-// same events (features/workspace/accounts.js, folders.js); its listener
-// runs after this module's, which app.js imports before every feature.
+// The host's events into the model (api.md#events), the only writer of the
+// Maps (model/entities.js): architecture.md#page-state.
 
 import { rpcOn } from '../core/rpc.js';
 import { store } from './state.js';

@@ -8,27 +8,14 @@ pub const VAULT_FORMAT: u32 = 1;
 
 /// The well-known properties of a `remote:` block (vault.md#remote).
 pub mod remote {
-    /// An email's RFC 5322 Message-ID, e.g. `"<abc@example.com>"`.
     pub const MESSAGE_ID: &str = "message-id";
-    /// An email's id in the Gmail account, so a fetch knows the emails it
-    /// already has without reading their headers.
     pub const GMAIL_ID: &str = "gmail-id";
-    /// On a calendar entity, the Google calendar it syncs with; on an event,
-    /// the one it was last synced with.
     pub const CALENDAR_ID: &str = "calendar-id";
-    /// On a calendar entity, where the next sync continues (Google's sync
-    /// token).
     pub const SYNC_TOKEN: &str = "sync-token";
-    /// On a calendar entity, the start of the window its first sync covered.
     pub const TIME_MIN: &str = "time-min";
-    /// An event's id in its Google calendar.
     pub const EVENT_ID: &str = "event-id";
-    /// The version of the Google event last seen.
     pub const ETAG: &str = "etag";
-    /// A hash of the event's synced fields at the last sync.
     pub const SNAPSHOT: &str = "snapshot";
-    /// An event's kind in Google where it isn't a plain one (`fromGmail`,
-    /// `birthday`, ...): Google keeps some as they are.
     pub const EVENT_TYPE: &str = "event-type";
 }
 

@@ -1,11 +1,7 @@
-// Undo and redo (saving.md#undo): Ctrl+Z takes the last edit back,
-// Ctrl+Y or Ctrl+Shift+Z does it again -- outside a field or an editor,
-// which keep the keys for their own undo, or from Go to. A card still in
-// edit mode leaves it first, saving, so its editing session is the last
-// step.
-// The host does it and says so in the status bar (the `notice` event).
-// Each is sent as a structural edit (`structureCall`) and ends as one
-// does, the selection kept.
+// Undo and redo (saving.md#undo), by their keys or from Go to; the host
+// says what it did in the status bar (the `notice` event). Each is sent as
+// a structural edit (`structureCall`) and ends as one does, the selection
+// kept.
 
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';

@@ -1,12 +1,7 @@
-// The draft (panel.md#draft): an entity not made yet, which the side
-// panel's draft card shows (features/panel/draft.js) and New starts
-// (`openDraft`, features/new.js). One at a time, in the page only, until
-// Create makes it (`createDraft`, one `create_entity`) or Discard drops it;
-// another selection hides it (features/selection.js), New's menu shows it
-// again (`showDraft`), and a vault switch drops it. The card's writes reach
-// it through model/structure.js for its id (`isDraft`, `changeDraft`), by
-// the host's rules for `edit_entities` (api.md#structure), never refused:
-// the host checks the whole at Create.
+// The draft, an entity not made yet, in the page only: panel.md#draft. Its
+// card (features/panel/draft.js) writes to it through model/structure.js
+// for its id (`isDraft`, `changeDraft`), never refused: the host checks the
+// whole at Create.
 
 import { isoInstant, localDay, zonedInstant } from '../core/format.js';
 import { rpcCall, rpcOn } from '../core/rpc.js';

@@ -738,7 +738,7 @@ Conventions the page keeps:
 - A small visual change is fine when it simplifies the CSS, as long as it
   is pointed out.
 
-### ASCII-only sources
+### ASCII-only sources <a id="ascii"></a>
 
 No literal non-ASCII in `app/static`: `\u2026` in JS, `&#x2026;` in HTML,
 `"\2026"` in CSS. The build checks it (`development.md#the-bundled-page`). The
@@ -828,7 +828,7 @@ and the host use and writes each language's texts for both
 (`localization.md#check`), and embeds the
 manifest, the icon and the version (a VERSIONINFO from the workspace's
 version), on Windows; a manifest whose version isn't the workspace's
-fails the build (`development.md`, CI and releases). On Linux the desktop entry and the icon are
+fails the build (`development.md#ci`). On Linux the desktop entry and the icon are
 files (`app/res`), installed as `README.md` says. The markdown selftest gets
 a bundle of its own beside it (`markdown.md#testing`). The host fills the
 preferences, the shipped blueprints and the run's texts into the page

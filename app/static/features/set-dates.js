@@ -1,11 +1,4 @@
-// Set the dates (ui.md#set-the-dates): the days typed into a trip's Days fact while
-// it has a sketch aren't written at once. A page in the vault area shows
-// what they make of the sketch (`setDatesProposal`, model/trip.js): its
-// journeys and its stays, planned, and a day off for each traveler with a work
-// calendar, each a row to tick with why and when, by part. Apply
-// (Ctrl+Enter) creates the ticked events in the trip (`create_entity`),
-// then writes the days and drops the sketch (`set_project`); nothing is
-// written before it. Esc or Cancel leaves the days as they were.
+// Set the dates, a page of the vault area: ui.md#set-the-dates.
 
 import { accEl } from '../core/dom.js';
 import { DAY_MONTH, WEEKDAY, addDays, daysBetween, parseDate } from '../core/format.js';

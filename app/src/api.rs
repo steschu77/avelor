@@ -1,4 +1,4 @@
-//! The app's own commands (`api.md#the-page-side`): `ready`, switching,
+//! The app's own commands (`api.md#vault-cmds`): `ready`, switching,
 //! making, revealing and rebuilding the vault, opening a link or a document's
 //! original, and the page's preferences; and opening a vault with its
 //! accounts, watches and settings (`open_vault`).
@@ -26,13 +26,8 @@ use av_vault::schema::layout;
 use serde_json::json;
 
 // ----------------------------------------------------------------------------
-/// `ready`: the page is loaded and listens. A config that couldn't be read
-/// at start, and was set aside (`config::load_config`, which logs why), is
-/// told now, in the status bar. Opens the vault of the last session (or the
-/// command line's, `ConfigStore::vault`), with its accounts and watches;
-/// answers the vault it opens (none: the page shows its welcome), Google's
-/// client (`google::oauth::meta`), the language (`settings::language`), who
-/// the user is (`me`), and where a new vault goes (`vaults_in`).
+/// `ready` (`api.md#vault-cmds`). The config set aside at start is
+/// `config::load_config`'s, which logs why.
 pub fn ready(app: &mut App, req: Req) {
     if app.config.take_error().is_some() {
         app.notice(Text::new("config.unread"));
@@ -55,11 +50,8 @@ pub fn ready(app: &mut App, req: Req) {
 const FOLDER_ASK_FILES: usize = 10_000;
 
 // ----------------------------------------------------------------------------
-/// `switch_vault {path?, sure?}`: open the vault at `path`, or the folder the
-/// user picks, and remember it for the next start. Answers `ok {path}`, the
-/// vault being opened, once the switch is under way; `path` is null when the
-/// picker was cancelled, which keeps the vault that is open. Unless `sure`,
-/// a folder `asking` names is not opened: `ok {path, ask}`.
+/// `switch_vault {path?, sure?}` (`api.md#vault-cmds`); the folders asked
+/// about first are `asking`'s.
 pub fn switch_vault(app: &mut App, req: Req, path: Option<PathBuf>, sure: bool) {
     match path {
         Some(path) => switch_answering(app, req, Some(path), sure),
@@ -147,11 +139,8 @@ fn vaults_in() -> PathBuf {
 }
 
 // ----------------------------------------------------------------------------
-/// `new_vault {name, parent?}`: make the folder `name` in `parent` (none:
-/// `vaults_in`), a vault from the start (`vault_settings::create`), and
-/// switch to it as `switch_vault` does. Answers `{path}`. A name that isn't
-/// one folder's is `invalid_argument`, a folder of that name that isn't
-/// empty `file_exists`, each in words, and nothing is made.
+/// `new_vault {name, parent?}` (`api.md#vault-cmds`): a vault from the start
+/// (`vault_settings::create`).
 pub fn new_vault(app: &mut App, req: Req, name: &str, parent: Option<PathBuf>) {
     let name = name.trim();
     let mut parts = Path::new(name).components();
@@ -189,10 +178,7 @@ pub(crate) fn switch_to(app: &mut App, root: PathBuf) {
 }
 
 // ----------------------------------------------------------------------------
-/// `rebuild_index`: open the vault again with its catalog emptied, so
-/// every file is read (`vault.md#catalog`), as a switch to the same
-/// folder does; nothing is remembered, unlike a switch. Answers `null` once
-/// it is under way; `not_initialized` if no vault is open.
+/// `rebuild_index` (`api.md#vault-cmds`).
 pub fn rebuild_index(app: &mut App, req: Req) {
     if app.rebuild_when_stopped() {
         req.ok(());
@@ -224,9 +210,7 @@ pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
 }
 
 // ----------------------------------------------------------------------------
-/// `reveal_vault`: show the open vault's folder in the file manager once the
-/// handler has returned, as `open_url`. Answers `null`; `invalid_path` if no
-/// vault is open.
+/// `reveal_vault` (`api.md#vault-cmds`).
 pub fn reveal_vault(app: &mut App, req: Req) {
     let Some(root) = app.vault.root().map(Path::to_path_buf) else {
         let error = Error::InvalidPath {
@@ -257,18 +241,15 @@ pub fn reveal(app: &mut App, req: Req, path: PathBuf, failed: Text) {
 }
 
 // ----------------------------------------------------------------------------
-/// `window {step}`: what the host's own keys do, asked by the page: the page
-/// zoomed in, out or back to 100%, or fullscreen and back. Answers `null`.
+/// `window {step}` (`api.md#vault-cmds`).
 pub fn window(app: &mut App, req: Req, step: WindowStep) {
     app.ui().window_step(step);
     req.ok(());
 }
 
 // ----------------------------------------------------------------------------
-/// Open `url` in its default app (the browser, the email app), once the
-/// handler has returned: `ShellExecuteW` may run a modal loop. Only web,
-/// email and phone links; anything else could start a program or open a
-/// file.
+/// `open_url {url}` (`api.md#vault-cmds`), opened once the handler has
+/// returned: `ShellExecuteW` may run a modal loop.
 pub fn open_url(app: &mut App, req: Req, url: String) {
     if !is_link(&url) {
         let arg = format!("not a web, email or phone link: {url}");
@@ -323,9 +304,8 @@ pub fn open_refused(app: &mut App, url: String) {
 }
 
 // ----------------------------------------------------------------------------
-/// `show_file {id}`: show the entity `id`'s file in the file manager, picked
-/// out in its folder, once the handler has returned, as `open_url`. Answers
-/// `null`; `not_found` without the entity, or with its file gone.
+/// `show_file {id}` (`api.md#vault-cmds`), shown once the handler has
+/// returned, as `open_url`.
 pub fn show_file(app: &mut App, req: Req, id: Id) {
     let index = app.vault.index();
     let Some(path) = index
@@ -351,10 +331,8 @@ pub fn show_file(app: &mut App, req: Req, id: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// `open_file {id}`: open the document `id`'s original (`vault.md#document`)
-/// in its default app once the handler has returned, as `open_url`. Only a
-/// PDF or an image ([`may_open`]): an attachment could be a program.
-/// Answers `null`; `not_found` without an original, or with its file gone.
+/// `open_file {id}` (`api.md#vault-cmds`), opened once the handler has
+/// returned, as `open_url`; only what [`may_open`] allows.
 pub fn open_file(app: &mut App, req: Req, id: Id) {
     let index = app.vault.index();
     let Some(path) = index.original_path(&id).filter(|p| p.is_file()) else {
@@ -400,9 +378,8 @@ pub fn may_open(path: &Path) -> bool {
 }
 
 // ----------------------------------------------------------------------------
-/// `set_prefs {prefs}`: store the page's preferences (strings) as given; the
-/// host never reads them, and fills them into the page it loads next
-/// (`page::html`). Answers `null`, or the failed save, whose error is logged.
+/// `set_prefs {prefs}` (`api.md#vault-cmds`). The host never reads them; it
+/// fills them into the page it loads next (`page::html`).
 pub fn set_prefs(app: &mut App, req: Req, prefs: Prefs) {
     match app.config.set_prefs(prefs) {
         Ok(()) => req.ok(()),

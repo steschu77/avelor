@@ -1,18 +1,11 @@
 //! A document's content in the page's editors (`saving.md`): loading
 //! it, saving the editor's markdown, and looking at the files again when the
 //! window is active. Typed commands (`api.md#documents`). A file changed
-//! outside the app is taken in if the app had only read it -- `entity` and
-//! `content` pushed before the answer -- and otherwise answered as a
-//! conflict for the dialog, nothing written (`saving.md#conflicts`). The
-//! page also says which documents it shows in edit mode (`set_editing`):
-//! leaving edit mode is the point to sync what was edited
-//! (`saving.md#edit-mode`).
-//!
-//! The app's version of a document in conflict -- a save refused, or its
-//! saved edits written over outside the app -- is held until the dialog is
-//! answered; if no one is left to answer it -- the session ends, another
-//! vault opens -- it is kept as a conflict copy beside its file
-//! (`keep_held`, `saving.md#held-saves`).
+//! outside the app: `saving.md#conflicts`; one taken in pushes `entity` and
+//! `content` before the answer. The documents in edit mode (`set_editing`):
+//! `saving.md#edit-mode`. The app's version held while the dialog asks, and
+//! kept as a conflict copy if no one is left to answer (`keep_held`):
+//! `saving.md#held-saves`.
 
 use std::collections::HashMap;
 use std::collections::HashSet;

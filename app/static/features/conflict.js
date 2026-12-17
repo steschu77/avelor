@@ -1,14 +1,7 @@
-// The conflict dialog (index.html #conflict-dialog, saving.md#the-dialog):
-// a file changed outside the app, so the host didn't write it. The
-// store's `conflicts` (oldest first) are shown one at a time in a modal
-// dialog over the shaded app. A conflict isn't dismissed, only answered:
-// - Use theirs reads the file again (`reloadEntity`), dropping the edits
-//   made here;
-// - Use ours -- offered when a document's content was refused -- saves the
-//   version edited here over it (`overwriteDocContent`).
-// It ends with `endConflict` once the host has done it, and the dialog
-// moves on to the next. model/documents.js keeps the conflicts
-// (`showConflict`, `endConflict`) and has `overwriteDocContent`.
+// The conflict dialog (index.html #conflict-dialog): saving.md#the-dialog.
+// The store's `conflicts` are oldest first; one ends with `endConflict`
+// once the host has acted on its answer. model/documents.js keeps the
+// conflicts (`showConflict`, `endConflict`) and has `overwriteDocContent`.
 
 import { $ } from '../core/dom.js';
 import { DATE_FORMAT, TIME_FORMAT } from '../core/format.js';

@@ -1,4 +1,4 @@
-// The popup menu every menu of the page uses (ui.md): `showMenu` opens one
+// The popup menu every menu of the page uses (ui.md#layout): `showMenu` opens one
 // at its anchor, `closeMenu` closes it, and so do a click outside it and
 // Esc (the `menu.close` action, which runs before the vault pages' Esc,
 // ui/page.js, as app.js imports this file first). An item can open a

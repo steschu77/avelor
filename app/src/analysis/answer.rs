@@ -49,15 +49,8 @@ pub struct Medium {
 
 // ----------------------------------------------------------------------------
 /// Read the `answer` of the analysis at `level` against `ctx` for an email
-/// titled `title`: the JSON object in it (code fences and text around it
-/// ignored); a title trimmed and cut, dropped if empty or the email's own;
-/// a type from the list, in any case; the labels
-/// and projects from the lists only, matched in any case, each once, the
-/// first few kept. Medium's
-/// points, reply and questions trimmed and cut, the first few kept; none
-/// for the type newsletter, no reply for a notification, and no conversation without a
-/// reply or a point. An answer without such an object is refused, in
-/// words.
+/// titled `title`, by the rules of email.md#analysis ("The answer"). An
+/// answer without the JSON object is refused, in words.
 pub fn parse(
     answer: &str,
     level: AnalysisLevel,

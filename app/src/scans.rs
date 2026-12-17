@@ -7,16 +7,8 @@
 //! after the other, which `cancel_job` stops), arranges the pages into
 //! documents and imports them; the commands of the typed protocol
 //! (api.md#scans). What a file read to is kept in memory while the app runs.
-//! Every document written carries `scan: {watch, origin: [files]}`, which is
-//! how a later listing tells the files already in the vault
-//! (`Index::scan_origins`). A watch's analysis takes the documents an import
-//! wrote (`analysis::analyse`), and with Keep original a document of one file
-//! keeps the file beside it (`document.original`), one of several images
-//! (JPEG, PNG) a PDF of them; an encrypted PDF always keeps its file, as it has no text.
-//!
-//! The page shows the files as previews: `scan_previews` renders them
-//! (`sys::preview`: WIC on Windows, gdk-pixbuf on Linux) on a worker and keeps
-//! them while the app runs; `scan_open` opens a file in its default app.
+//! What an import writes and keeps, and its analysis: import.md#import-scans;
+//! the listing and the previews: import.md#design.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

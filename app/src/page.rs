@@ -70,11 +70,8 @@ pub fn html(prefs: &Prefs, theme: Theme) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// `html` with its content security policy (`architecture.md#platforms`):
-/// only the scripts it carries run, each by its SHA-256, so no handler or
-/// `javascript:` link in the content does; styles inline; images only as
-/// `data:` URLs, so a web image in a note or a model's reply never loads;
-/// nothing fetched, framed or sent.
+/// `html` with its content security policy (`architecture.md#platforms`,
+/// The page held to itself).
 fn with_policy(html: &str) -> String {
     let hashes: Vec<String> = scripts(html)
         .iter()

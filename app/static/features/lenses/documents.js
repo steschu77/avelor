@@ -141,13 +141,7 @@ function itemsOf(docs) {
 }
 
 // ----------------------------------------------------------------------------
-// The folds. A project's group is folded while its id is in the
-// `doc_folded` preference (the ids joined by commas; before the first
-// fold, the archived projects' are), so the folds outlast a restart
-// without changing the vault (vault.md#principles); a group a reveal
-// opened stays open for the session, the preference unchanged. The
-// threads unfolded, by id -- one unfolded shows in every group -- are kept
-// while the app runs.
+// The folds: ui.md#documents.
 const revealedGroups = new Set(); // project ids
 const unfoldedThreads = new Set();
 

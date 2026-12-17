@@ -33,9 +33,8 @@ pub struct Shell {
     config: RefCell<Option<ConfigStore>>,
     /// The app's folders, handed to `App`.
     folders: Folders,
-    /// Taken only by `run_tasks`, for one task at a time. A message that
-    /// finds it taken came from a modal loop inside that task, and its work
-    /// waits in the queue until the task returns.
+    /// Taken by `run_tasks` for one task at a time
+    /// (`architecture.md#one-way-in`).
     app: RefCell<Option<App>>,
     /// The app's task queue.
     ui: OnceCell<Arc<UiQueue>>,
@@ -172,13 +171,10 @@ impl Shell {
     }
 
     // ------------------------------------------------------------------------
-    /// Run the tasks queued so far, one at a time and in order, each with
-    /// `App` taken while it runs. A task queued meanwhile (the next step of
-    /// a scan) waits for the next wake (`UiSignal::wake`), so the main loop runs
-    /// in between. A dialog (`UiTask::Modal`) runs without `App`, so what its
-    /// modal loop dispatches runs normally meanwhile. If the `App` is taken
-    /// already, this call comes from a modal loop inside a running task: the
-    /// queue waits, and that task wakes it on return.
+    /// Run the tasks queued so far, one at a time, each with `App` taken
+    /// while it runs (`architecture.md#one-way-in`). A dialog
+    /// (`UiTask::Modal`) runs without `App`, so what its modal loop
+    /// dispatches runs normally meanwhile.
     pub fn run_tasks(&self) {
         let Some(ui) = self.ui.get() else {
             return;

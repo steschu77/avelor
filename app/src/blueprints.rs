@@ -1,8 +1,6 @@
 //! The shipped blueprints (`vault.md#project`): YAML in the app
 //! (`app/blueprints`), their words keys of the catalogs, handed to the page
-//! as JSON in its data block (`page::html`) in the run's language. A project names the one it came from and keeps in its
-//! file what it took (its checks, its labels), so a release changes no
-//! project.
+//! as JSON in its data block (`page::html`) in the run's language.
 
 use serde::{Deserialize, Serialize};
 

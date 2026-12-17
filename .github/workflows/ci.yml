@@ -28,9 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/linux-deps
 
-      # Without the client's variables: a release signs in through the
-      # user's own OAuth client (docs/accounts.md#own-client), and CI needs
-      # no secrets.
+      # Without the client's variables (development.md#ci).
       - name: Release Build
         run: cargo build --release
 
@@ -77,7 +75,7 @@ jobs:
         uses: ./.github/actions/reject-merge-commits
 
       # A catalog from outside, as its pull request brings it
-      # (docs/localization.md).
+      # (localization.md).
       - name: Catalogs
         run: python3 tools/check_catalog.py app/texts/*.json
 
@@ -85,7 +83,7 @@ jobs:
         run: rustup update stable && rustup default stable && rustup component add rustfmt clippy
 
       # The third-party notices as Cargo.lock has them now
-      # (docs/development.md#notices).
+      # (development.md#notices).
       - name: Notices
         run: python3 tools/notices.py --check
 
@@ -112,7 +110,7 @@ jobs:
       - name: Run tests
         run: cargo test --verbose
 
-      # The forged vault (docs/vault.md#forged-vault): forged, then loaded
+      # The forged vault (vault.md#forged-vault): forged, then loaded
       # by av-vault's ignored test.
       - name: Forge the sample vault
         run: |
@@ -122,7 +120,7 @@ jobs:
       - name: Load the forged vault
         run: cargo test -p av-vault --verbose -- --ignored the_forged_vault_loads
 
-      # The editor's markdown (docs/markdown.md), in the runner's Chrome.
+      # The editor's markdown (markdown.md), in the runner's Chrome.
       - name: Markdown selftest
         run: |
           page=$(find target/debug -name markdown.selftest.html | head -n 1)

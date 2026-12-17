@@ -1,7 +1,5 @@
-//! The open vault's catalog (`vault.md#catalog`) on a thread of its own, for
-//! the app's life: `Vault` queues every change of the index there in the
-//! order it changed the index, so what is asked of the catalog after them
-//! -- the indexing's cached rows, a search -- sees them all.
+//! The open vault's catalog on a thread of its own, for the app's life
+//! (`vault.md#catalog`, One writer).
 
 use std::path::PathBuf;
 use std::sync::mpsc;

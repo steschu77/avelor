@@ -1,9 +1,4 @@
-//! Long operations as jobs (`architecture.md#jobs`): each has a card
-//! in the page's jobs panel (the `job` event, `api.md#events`), its
-//! requests run under one `Cancel`, and the stoppable ones end early on
-//! `cancel_job`. One the user started tells its result in the status bar
-//! once it ended (`Answer`). A vault switch stops the jobs that write into
-//! the vault and opens the new vault once they have ended.
+//! Long operations as jobs (`architecture.md#jobs`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

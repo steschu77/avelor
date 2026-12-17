@@ -1,17 +1,9 @@
-// The side panel: `renderPanel` is the one place that decides what it shows --
-// the day view (the events of `selected_day` as cards in #day-cards, then its
-// tasks due as rows that open into cards, kept by id while entities change), a
-// thread (all members of `selected_thread` as a flat, date-ordered card list
-// in #panel-thread-view, vault.md#thread), a trip's leg (its parts as cards
-// in #leg-cards, as a day's), or a standalone entity (one card in
-// #doc-content) -- driven only by store state (`selected_lens`,
-// `selected_day`, `selected_entity`, `selected_thread`, `selected_leg`,
-// `threads_rev`).
-// Structural edits (drops, a card's Delete and menu: features/panel/card-menu.js) are host
-// round trips (`structureCall`, model/structure.js) that end in a published
-// selection, never in a direct render call; the requests (`joinThreadLocal`,
-// ...) are model/structure.js's. What a card shows of an event, a task or an
-// email is features/panel/details.js's (`renderCardDetails`, `taskTag`).
+// The side panel's one renderer, `renderPanel` (panel.md#panel-state), and
+// its cards (panel.md#cards). Structural edits are host round trips that
+// end in a published selection (panel.md#structural-edits); the requests
+// are model/structure.js's, a card's actions and menu
+// features/panel/card-menu.js's, what a card shows of its entity
+// features/panel/details.js's.
 // app.js reaches into `msgControllers` for the cards' dirty dots, and
 // features/header.js leaves edit mode; autosave lives in
 // model/documents.js and covers every editor in edit mode.
@@ -98,19 +90,8 @@ let dayDueHeadEl = null; // the heads of its tasks due, and of today's overdue o
 let dayOverdueHeadEl = null;
 
 // ----------------------------------------------------------------------------
-// Drag-and-drop (ui/dropzone.js): a row dragged out of the table lens
-// (features/lenses/documents.js) can be
-// dropped on either card panel:
-// - on the thread panel (#thread-messages) it becomes a member of the open
-//   thread (`joinThreadLocal`, model/structure.js),
-// - on a standalone entity's card (#doc-content) it starts a new thread of
-//   the two (`createThreadLocal`).
-// Members are ordered by date, so there is no drop position to pick; the
-// panel's last card is highlighted as the drop target. Dropping anywhere
-// outside these two containers is a no-op via the usual HTML5 DnD rule (no
-// preventDefault means no valid drop target). A card dragged out of its
-// thread by its head (`MEMBER_DRAG`) is no drop for either: it goes to the
-// Documents lens, which takes it out of the thread.
+// The panel's two drop zones: panel.md#structural-edits. Members are
+// ordered by date, so there is no drop position to pick.
 attachDropZone(threadMessagesEl, doc_id => {
   if (renderedThreadId) joinThreadLocal(doc_id, renderedThreadId);
 });
@@ -557,14 +538,7 @@ function aboutConversation(state) {
 }
 
 // ----------------------------------------------------------------------------
-// The one panel renderer (subscribed below). Visibility is resolved
-// first, so a panel is never still `hidden` (display:none) when a scroll
-// below runs against it -- scrolling inside a hidden ancestor is a silent
-// no-op. Cards are only rebuilt when the shown day/thread/leg/entity or
-// `threads_rev` changed; otherwise a new `selected_entity` within the shown
-// thread, leg or day just moves the focus, keeping editors and scroll
-// position.
-// The day's cards are re-keyed rather than rebuilt (`refreshDay`). A
+// The one panel renderer, subscribed below: panel.md#panel-state. A
 // transaction's card renders itself (features/panel/transaction.js).
 function renderPanel(selected) {
   const state = aboutConversation(selected);
@@ -721,16 +695,8 @@ function renderDay(day) {
 }
 
 // ----------------------------------------------------------------------------
-// The day view follows the entities and the filter: a card per event on
-// the day, by start, then the tasks due on it under "Due" and, on today,
-// those still open from earlier days under "Overdue" -- all keyed by id. A
-// task is a row until it is selected; then it opens into its card, which
-// stays while the day is shown. A card that stays keeps its editor (and
-// its place in the DOM) and takes its occurrence's head and details; a new
-// one is built; one gone is torn down, an edit in it saved first. A day
-// without anything shows a note. Called once per frame while the calendar
-// lens shows (`renderCalendarLens`), by renderPanel after a structural
-// edit, and when a row is selected.
+// The day view re-keyed: panel.md#the-day-view. Also called once per frame
+// while the calendar lens shows (`renderCalendarLens`).
 export function refreshDay() {
   if (!renderedDay) return;
   const occurrences = dayOccurrences(renderedDay);

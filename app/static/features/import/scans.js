@@ -1,21 +1,9 @@
-// Import scans (import.md#import-scans;
-// api.md#scans): the import of a folder watch, images or PDFs (one
-// document each, read from their text or their scans), opened by the Import
-// button of its source (features/sidebar.js) or of its pane (features/workspace/folders.js,
-// through the `watch.import` action), and rendered
-// into the expanded vault area while its op is "scans". The host lists the
-// watch's files, reads the ones asked for with the model the watch picked
-// for OCR (its `models`' `read`, picked here or in its pane) as a job, which Stop ends
-// (`cancel_job`) and the account's spend limit stops, and writes the
-// documents into `Scans/`. The page groups an images watch's read pages
-// into documents, which the user arranges (drag and drop, merge, split),
-// and titles them before importing them. The files already in the vault
-// are hidden unless asked for; read again, they replace their document's
-// text, after a second click. While the watch's analysis has no model that
-// works, nothing is read or imported, as Fetch email doesn't fetch. The images are shown as previews: the host
-// renders them (`scan_previews`), and a double-click opens one in its
-// default app (`scan_open`). On the page, Esc closes it and Ctrl+Enter
-// imports the ticked documents (`registerVaultPage`).
+// Import scans (import.md#import-scans; api.md#scans): the import of a folder
+// watch, images or PDFs, opened by the Import button of its source
+// (features/sidebar.js) or of its pane (features/workspace/folders.js,
+// through the `watch.import` action), and rendered into the expanded vault
+// area while its op is "scans"; Esc and Ctrl+Enter through
+// `registerVaultPage`.
 
 import { accEl, oncePerFrame } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';

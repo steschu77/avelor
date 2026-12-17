@@ -2,14 +2,10 @@
 //! plain text ([`plain_text`]), and a markdown line as a plain title
 //! ([`plain_title`]).
 //!
-//! [`to_html`] renders a markdown body into the exact DOM shape that
-//! `app/static/editor/editor.js` edits — no whitespace between blocks, bare
-//! `<pre>` with `<br>` line breaks, `<strong>`/`<em>`, attributes only
-//! where the round trip needs them; raw HTML escaped to visible text. The
-//! contract, the mapping table, and the rules of the reverse direction
-//! (the webview's `app/static/editor/markdown.js`, `serializeMarkdown`)
-//! are in `markdown.md`; the two test tables — this module's and
-//! `app/static/editor/markdown.selftest.js` — mirror each other
+//! [`to_html`] renders a markdown body into the editor's DOM
+//! (`markdown.md#dom-contract`, `markdown.md#loading`); the reverse is the
+//! webview's `serializeMarkdown`. This module's tests and
+//! `app/static/editor/markdown.selftest.js` mirror each other
 //! (`markdown.md#testing`), so anything added to the writer below needs its
 //! counterpart in both.
 
