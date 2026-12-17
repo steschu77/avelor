@@ -9,6 +9,7 @@ import { addBox, boxOf, settleBoxes } from './checklist.js';
 import { createTables } from './tables.js';
 import { createShortcuts } from './shortcuts.js';
 import { createPaste } from './paste.js';
+import { createCopy } from './copy.js';
 import { safeUrl } from './links.js';
 
 // The commands with a key of their own. No Ctrl+Alt combinations -- see
@@ -116,6 +117,7 @@ export function createEditor(editor, {
   const {
     insertPastedContent,
   } = createPaste(editor, { afterEdit, getBlockNode, getSelectionRange, isEmptyBlock, placeCaretAfterElement });
+  const { onCopy } = createCopy(editor, { getSelectionRange, isEditable });
 
   // Heals typing that leaks into a just-closed inline element -- see
   // editor.md#caret.
@@ -535,6 +537,8 @@ export function createEditor(editor, {
   }
 
   editor.addEventListener('keydown', onKeyDown);
+  editor.addEventListener('copy', onCopy);
+  editor.addEventListener('cut', onCopy);
   editor.addEventListener('paste', onPaste);
   editor.addEventListener('drop', onDrop);
   editor.addEventListener('input', onInput);
@@ -594,6 +598,8 @@ export function createEditor(editor, {
 
   function destroy() {
     editor.removeEventListener('keydown', onKeyDown);
+    editor.removeEventListener('copy', onCopy);
+    editor.removeEventListener('cut', onCopy);
     editor.removeEventListener('paste', onPaste);
     editor.removeEventListener('drop', onDrop);
     editor.removeEventListener('input', onInput);
