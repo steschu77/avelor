@@ -18,6 +18,7 @@ use crate::stream::read_lines;
 use crate::types::FileData;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, StopReason};
+use crate::types::{Provider, Role, ToolCall, ToolChoice, made_up_id};
 use crate::usage::Usage;
 
 /// Limits each request of `unload`.
@@ -62,12 +63,29 @@ pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>>
 }
 
 // ----------------------------------------------------------------------------
+/// Whether `model` lists `tools` among its capabilities (`/api/show`; seen
+/// there, not documented).
+pub(crate) fn takes_tools(client: &Client, cancel: &Cancel, model: &str) -> Result<bool> {
+    let request = client.request(cancel, Method::Post, "/api/show");
+    let shown: Value = send_json(request.json(&json!({ "model": model }))?)?;
+    let mut capabilities = shown["capabilities"].as_array().into_iter().flatten();
+    Ok(capabilities.any(|c| c == "tools"))
+}
+
+// ----------------------------------------------------------------------------
+/// A result is a message of its own, before its message's text, matched to
+/// its call by the tool's name: Ollama's calls have no id. With no tool to
+/// be called, no tools are sent: Ollama has no such choice.
 pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
     let mut messages = Vec::new();
     if let Some(system) = &req.system {
         messages.push(json!({"role": "system", "content": system}));
     }
     for message in &req.messages {
+        if let [Part::Echo(echo)] = message.parts.as_slice() {
+            messages.push(echo.turn.clone());
+            continue;
+        }
         let mut texts = Vec::new();
         let mut images = Vec::new();
         for part in &message.parts {
@@ -79,7 +97,15 @@ pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
                         what: format!("{mime_type} files on Ollama"),
                     });
                 }
+                Part::Result(result) => messages.push(json!({
+                    "role": "tool", "tool_name": result.name, "content": result.text,
+                })),
+                Part::Echo(_) => {}
             }
+        }
+        let has_results = message.parts.iter().any(|p| matches!(p, Part::Result(_)));
+        if has_results && message.role == Role::User && texts.is_empty() && images.is_empty() {
+            continue;
         }
         let mut entry = json!({"role": message.role, "content": texts.join("\n\n")});
         if !images.is_empty() {
@@ -88,6 +114,14 @@ pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
         messages.push(entry);
     }
     let mut body = json!({"model": req.model, "messages": messages, "stream": true});
+    if !req.tools.is_empty() && req.tool_choice == ToolChoice::Auto {
+        let tools = req.tools.iter().map(|tool| {
+            json!({"type": "function", "function": {
+                "name": tool.name, "description": tool.description, "parameters": tool.schema,
+            }})
+        });
+        body["tools"] = json!(tools.collect::<Vec<_>>());
+    }
     if let Some(think) = req.think {
         body["think"] = json!(think);
     }
@@ -166,15 +200,10 @@ fn usage(answer: &Value) -> Usage {
 /// One JSON object per line, the last with `done` and the counts. A
 /// thinking model's reasoning comes apart, as `thinking` (with `think`
 /// on, or by default in newer Ollama versions), or in the text (older).
+/// Each tool call comes whole, in the line that has it.
 fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatResponse> {
-    let mut resp = ChatResponse {
-        text: String::new(),
-        thinking: String::new(),
-        model: String::new(),
-        stop: StopReason::Other(String::new()),
-        usage: Usage::default(),
-        cost: None,
-    };
+    let mut resp = ChatResponse::empty();
+    let mut calls: Vec<Value> = Vec::new();
     let mut done = false;
     read_lines(body, |line| {
         if line.trim().is_empty() {
@@ -191,6 +220,8 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
             resp.text.push_str(text);
             on_delta(text);
         }
+        let came = chunk["message"]["tool_calls"].as_array();
+        calls.extend(came.into_iter().flatten().cloned());
         if chunk["done"] == true {
             resp.model = string(&chunk["model"]);
             resp.stop = stop_reason(&chunk["done_reason"]);
@@ -205,6 +236,16 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
     let (thinking, text) = split_thinking(&resp.text);
     resp.thinking.push_str(&thinking);
     resp.text = text;
+    let parsed = calls.iter().enumerate().map(|(n, call)| ToolCall {
+        id: made_up_id(n),
+        name: string(&call["function"]["name"]),
+        arguments: match &call["function"]["arguments"] {
+            Value::Null => json!({}),
+            arguments => arguments.clone(),
+        },
+    });
+    let turn = json!({"role": "assistant", "content": resp.text, "tool_calls": calls});
+    resp.called(Provider::Ollama, parsed.collect(), turn);
     Ok(resp)
 }
 
@@ -232,6 +273,81 @@ fn split_thinking(text: &str) -> (String, String) {
 mod tests {
     use super::*;
     use crate::types::Message;
+    use crate::types::{Echo, Tool, ToolResult};
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn chat_body_sends_results_by_name_and_tools_only_to_be_called() {
+        let turn = json!({"role": "assistant", "content": "", "tool_calls": [
+            {"type": "function", "function": {"index": 0, "name": "get_temperature",
+             "arguments": {"city": "New York"}}},
+        ]});
+        let echo = Echo {
+            provider: Provider::Ollama,
+            turn: turn.clone(),
+        };
+        let result = ToolResult {
+            call: made_up_id(0),
+            name: "get_temperature".into(),
+            text: "22 °C".into(),
+            failed: false,
+        };
+        let tool = Tool {
+            name: "get_temperature".into(),
+            description: "The temperature in a city.".into(),
+            schema: json!({"type": "object"}),
+        };
+        let req = ChatRequest::new("qwen3:1.7b")
+            .message(Message::user("Warm?"))
+            .message(Message {
+                role: Role::Assistant,
+                parts: vec![Part::Echo(echo)],
+            })
+            .message(Message {
+                role: Role::User,
+                parts: vec![Part::Result(result)],
+            })
+            .tools(vec![tool.clone()], ToolChoice::Auto);
+        let body = chat_body(&req).unwrap();
+        assert_eq!(
+            body["messages"],
+            json!([
+                {"role": "user", "content": "Warm?"},
+                turn,
+                {"role": "tool", "tool_name": "get_temperature", "content": "22 °C"},
+            ])
+        );
+        assert_eq!(
+            body["tools"],
+            json!([{"type": "function", "function": {"name": "get_temperature",
+                "description": "The temperature in a city.", "parameters": {"type": "object"}}}])
+        );
+        let none = chat_body(&req.tools(vec![tool], ToolChoice::None)).unwrap();
+        assert!(none.get("tools").is_none(), "Ollama has no choice of none");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn stream_gives_calls_with_ids_of_its_own() {
+        let body = concat!(
+            r#"{"model":"qwen3:1.7b","message":{"role":"assistant","content":"","tool_calls":[{"type":"function","function":{"index":0,"name":"get_temperature","arguments":{"city":"New York"}}}]},"done":false}"#,
+            "\n",
+            r#"{"model":"qwen3:1.7b","message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","prompt_eval_count":60,"eval_count":15}"#,
+            "\n",
+        );
+        let resp = read_stream(body.as_bytes(), &mut |_| {}).unwrap();
+        assert_eq!(resp.stop, StopReason::ToolUse);
+        assert_eq!(
+            resp.calls,
+            [ToolCall {
+                id: made_up_id(0),
+                name: "get_temperature".into(),
+                arguments: json!({"city": "New York"}),
+            }]
+        );
+        let turn = resp.echo.unwrap().turn;
+        assert_eq!(turn["tool_calls"][0]["function"]["name"], "get_temperature");
+    }
 
     // ------------------------------------------------------------------------
     #[test]

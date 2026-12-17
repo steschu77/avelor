@@ -17,6 +17,7 @@ use crate::client::{Client, count, send_json, string};
 use crate::stream::read_sse;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, Role, StopReason};
+use crate::types::{Provider, ToolCall, ToolChoice};
 use crate::usage::Usage;
 
 // ----------------------------------------------------------------------------
@@ -44,40 +45,68 @@ pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>>
 }
 
 // ----------------------------------------------------------------------------
+/// An echo is the answer's output items as they came (reasoning, message,
+/// calls), a result an item of its own before its message's text.
 pub(crate) fn chat_body(req: &ChatRequest) -> Result<Value> {
-    let input: Vec<Value> = req
-        .messages
-        .iter()
-        .map(|message| match message.role {
-            Role::User => {
-                let content: Vec<Value> = message.parts.iter().map(input_part).collect();
-                json!({"role": "user", "content": content})
+    let mut input = Vec::new();
+    for message in &req.messages {
+        match (message.role, message.parts.as_slice()) {
+            (Role::Assistant, [Part::Echo(echo)]) => {
+                input.extend(echo.turn.as_array().into_iter().flatten().cloned());
             }
             // Text only (checked by the client).
-            Role::Assistant => {
-                let text: String = message
-                    .parts
-                    .iter()
-                    .filter_map(|part| match part {
-                        Part::Text(text) => Some(text.as_str()),
-                        _ => None,
-                    })
-                    .collect();
-                json!({"role": "assistant", "content": text})
+            (Role::Assistant, parts) => {
+                let text: String = parts.iter().filter_map(text_of).collect();
+                input.push(json!({"role": "assistant", "content": text}));
             }
-        })
-        .collect();
+            (Role::User, parts) => {
+                for part in parts {
+                    if let Part::Result(result) = part {
+                        input.push(json!({
+                            "type": "function_call_output", "call_id": result.call, "output": result.text,
+                        }));
+                    }
+                }
+                let content: Vec<Value> = parts.iter().filter_map(input_part).collect();
+                if !content.is_empty() {
+                    input.push(json!({"role": "user", "content": content}));
+                }
+            }
+        }
+    }
     let mut body = json!({"model": req.model, "input": input, "store": false});
     if let Some(system) = &req.system {
         body["instructions"] = json!(system);
+    }
+    if !req.tools.is_empty() {
+        // Left out, `strict` is made true where the schema allows.
+        let tools = req.tools.iter().map(|tool| {
+            json!({
+                "type": "function", "name": tool.name, "description": tool.description,
+                "parameters": tool.schema, "strict": false,
+            })
+        });
+        body["tools"] = json!(tools.collect::<Vec<_>>());
+        if req.tool_choice == ToolChoice::None {
+            body["tool_choice"] = json!("none");
+        }
     }
     body["stream"] = json!(true);
     Ok(body)
 }
 
 // ----------------------------------------------------------------------------
-fn input_part(part: &Part) -> Value {
+fn text_of(part: &Part) -> Option<&str> {
     match part {
+        Part::Text(text) => Some(text),
+        _ => None,
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// A user message's content; results and echoes are items of their own.
+fn input_part(part: &Part) -> Option<Value> {
+    let part = match part {
         Part::Text(text) => json!({"type": "input_text", "text": text}),
         Part::Inline(file) if file.is_image() => {
             json!({"type": "input_image", "image_url": data_url(file), "detail": "auto"})
@@ -85,7 +114,9 @@ fn input_part(part: &Part) -> Value {
         Part::Inline(file) => {
             json!({"type": "input_file", "filename": file.name, "file_data": data_url(file)})
         }
-    }
+        Part::Echo(_) | Part::Result(_) => return None,
+    };
+    Some(part)
 }
 
 // ----------------------------------------------------------------------------
@@ -139,12 +170,31 @@ fn parse_response(resp: &Value) -> Result<ChatResponse> {
     };
     Ok(ChatResponse {
         text,
-        thinking: String::new(),
         model: string(&resp["model"]),
         stop,
         usage: usage(&resp["usage"]),
-        cost: None,
+        ..ChatResponse::empty()
     })
+}
+
+// ----------------------------------------------------------------------------
+/// The function calls among an answer's output `items`.
+fn calls(items: &[Value]) -> Result<Vec<ToolCall>> {
+    let calls = items.iter().filter(|item| item["type"] == "function_call");
+    calls
+        .map(|item| {
+            let arguments = item["arguments"].as_str().unwrap_or_default();
+            Ok(ToolCall {
+                id: string(&item["call_id"]),
+                name: string(&item["name"]),
+                arguments: if arguments.trim().is_empty() {
+                    json!({})
+                } else {
+                    serde_json::from_str(arguments)?
+                },
+            })
+        })
+        .collect()
 }
 
 // ----------------------------------------------------------------------------
@@ -162,9 +212,12 @@ fn usage(usage: &Value) -> Usage {
 
 // ----------------------------------------------------------------------------
 /// Text deltas as they come; the final `response.completed` (or
-/// `.incomplete`) event carries the whole response.
+/// `.incomplete`) event carries the whole response. The output items are
+/// taken from their `response.output_item.done`, where a reasoning item's
+/// encrypted content is complete.
 fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatResponse> {
     let mut last = None;
+    let mut items = Vec::new();
     read_sse(body, |_, data| {
         if data == "[DONE]" {
             return Ok(());
@@ -177,8 +230,12 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
                     on_delta(delta);
                 }
             }
+            "response.output_item.done" => items.push(event["item"].clone()),
             "response.completed" | "response.incomplete" => {
                 last = Some(parse_response(&event["response"])?);
+                if items.is_empty() {
+                    items = (event["response"]["output"].as_array().cloned()).unwrap_or_default();
+                }
             }
             "response.failed" => {
                 return Err(stream_error(&event["response"]).unwrap_or_else(cut_short));
@@ -188,7 +245,9 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
         }
         Ok(())
     })?;
-    last.ok_or_else(cut_short)
+    let mut resp = last.ok_or_else(cut_short)?;
+    resp.called(Provider::OpenAi, calls(&items)?, json!(items));
+    Ok(resp)
 }
 
 #[cfg(test)]
@@ -196,7 +255,97 @@ mod tests {
     use super::*;
     use crate::types::FileData;
     use crate::types::Message;
+    use crate::types::{Echo, Tool, ToolResult};
     use av_utils::error::Error;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn chat_body_offers_tools_and_sends_the_echo_and_its_results() {
+        let turn = json!([
+            {"type": "reasoning", "id": "rs_1", "encrypted_content": "gAAA", "summary": []},
+            {"type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "get_weather",
+             "arguments": "{\"location\":\"Paris\"}"},
+        ]);
+        let echo = Echo {
+            provider: Provider::OpenAi,
+            turn: turn.clone(),
+        };
+        let result = ToolResult {
+            call: "call_1".into(),
+            name: "get_weather".into(),
+            text: "22 °C".into(),
+            failed: false,
+        };
+        let tool = Tool {
+            name: "get_weather".into(),
+            description: "The weather at a place.".into(),
+            schema: json!({"type": "object"}),
+        };
+        let req = ChatRequest::new("gpt-6.2-sol")
+            .message(Message::user("Weather?"))
+            .message(Message {
+                role: Role::Assistant,
+                parts: vec![Part::Echo(echo)],
+            })
+            .message(Message {
+                role: Role::User,
+                parts: vec![Part::Result(result), Part::Text("Thanks.".into())],
+            })
+            .tools(vec![tool], ToolChoice::None);
+        let body = chat_body(&req).unwrap();
+        assert_eq!(
+            body["input"],
+            json!([
+                {"role": "user", "content": [{"type": "input_text", "text": "Weather?"}]},
+                turn[0],
+                turn[1],
+                {"type": "function_call_output", "call_id": "call_1", "output": "22 °C"},
+                {"role": "user", "content": [{"type": "input_text", "text": "Thanks."}]},
+            ])
+        );
+        assert_eq!(
+            body["tools"],
+            json!([{"type": "function", "name": "get_weather", "description": "The weather at a place.",
+                "parameters": {"type": "object"}, "strict": false}])
+        );
+        assert_eq!(body["tool_choice"], "none");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn stream_gives_the_calls_and_echoes_the_items_done() {
+        let body = r#"data: {"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[]}}
+
+data: {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","encrypted_content":"gAAA","summary":[]}}
+
+data: {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"get_weather","arguments":""}}
+
+data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","output_index":1,"delta":"{\"location\":"}
+
+data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","output_index":1,"delta":"\"Paris\"}"}
+
+data: {"type":"response.output_item.done","output_index":1,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"get_weather","arguments":"{\"location\":\"Paris\"}"}}
+
+data: {"type":"response.completed","response":{"status":"completed","model":"gpt-6.2-sol","output":[{"type":"reasoning","id":"rs_1","summary":[]},{"type":"function_call","id":"fc_1","call_id":"call_1","name":"get_weather","arguments":"{\"location\":\"Paris\"}"}],"usage":{"input_tokens":30,"output_tokens":12}}}
+
+"#;
+        let resp = read_stream(body.as_bytes(), &mut |_| {}).unwrap();
+        assert_eq!(resp.stop, StopReason::ToolUse);
+        assert_eq!(
+            resp.calls,
+            [ToolCall {
+                id: "call_1".into(),
+                name: "get_weather".into(),
+                arguments: json!({"location": "Paris"}),
+            }]
+        );
+        let echo = resp.echo.unwrap();
+        assert_eq!(
+            echo.turn[0]["encrypted_content"], "gAAA",
+            "from the item done"
+        );
+        assert_eq!(echo.turn.as_array().unwrap().len(), 2);
+    }
 
     // ------------------------------------------------------------------------
     #[test]

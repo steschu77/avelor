@@ -51,7 +51,10 @@
 - What every AI provider is sent (method, URL, headers, with and without
   a key) is a golden table in `av-llm/client.rs`
   (`requests_of_every_provider`); a change to the request builder or to
-  `ProviderSpec` keeps it, or changes it on purpose.
+  `ProviderSpec` keeps it, or changes it on purpose. Each provider's body
+  with tools, an echo and results, and its stream with calls, are tests
+  in its module; a tool loop with real models is an ignored test
+  (`av-llm/tests/live.rs`), run by hand with the keys in the environment.
 - The user tests new flows by hand against `data/forged`, forged first
   (`python tools/forge/forge.py`).
 

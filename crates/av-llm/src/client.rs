@@ -131,6 +131,16 @@ impl Client {
     }
 
     // ------------------------------------------------------------------------
+    /// Whether `model` can call tools: Ollama's models tell (`capabilities`),
+    /// the other providers' chat models all can.
+    pub fn takes_tools(&self, cancel: &Cancel, model: &str) -> Result<bool> {
+        match self.provider {
+            Provider::Ollama => ollama::takes_tools(self, cancel, model),
+            _ => Ok(true),
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// Cancelling `cancel` stops the answer.
     pub fn chat_stream(
         &self,
@@ -175,14 +185,32 @@ impl Client {
     }
 
     // ------------------------------------------------------------------------
-    /// Files only in user turns.
+    /// Files and results only in user turns; an echo alone in an assistant
+    /// turn, and of this client's provider.
     fn check_request(&self, req: &ChatRequest) -> Result<()> {
+        let refuse = |what: &str| {
+            Err(Error::InvalidArgument {
+                arg: what.to_string(),
+            })
+        };
         for message in &req.messages {
             for part in &message.parts {
-                if message.role == Role::Assistant && !matches!(part, Part::Text(_)) {
-                    return Err(Error::InvalidArgument {
-                        arg: "a file in an assistant message".to_string(),
-                    });
+                match (message.role, part) {
+                    (_, Part::Text(_)) | (Role::User, Part::Inline(_) | Part::Result(_)) => {}
+                    (Role::Assistant, Part::Echo(echo)) if echo.provider != self.provider => {
+                        return refuse("another provider's answer");
+                    }
+                    (Role::Assistant, Part::Echo(_)) if message.parts.len() > 1 => {
+                        return refuse("an answer with more parts");
+                    }
+                    (Role::Assistant, Part::Echo(_)) => {}
+                    (Role::Assistant, Part::Inline(_)) => {
+                        return refuse("a file in an assistant message");
+                    }
+                    (Role::Assistant, Part::Result(_)) => {
+                        return refuse("a tool's result in an assistant message");
+                    }
+                    (Role::User, Part::Echo(_)) => return refuse("an answer in a user message"),
                 }
             }
         }
@@ -393,6 +421,43 @@ mod tests {
             req.url().to_string(),
             req.headers().to_string(),
         )
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_echo_goes_alone_to_its_provider_and_results_come_from_the_user() {
+        use crate::types::{Echo, Message, ToolResult};
+        let client = Client::new(Provider::Anthropic, Some("k".into()));
+        let echo = |provider| {
+            Part::Echo(Echo {
+                provider,
+                turn: serde_json::json!([]),
+            })
+        };
+        let result = Part::Result(ToolResult {
+            call: "c".into(),
+            name: "t".into(),
+            text: String::new(),
+            failed: false,
+        });
+        let checked = |role, parts: Vec<Part>| {
+            let req = ChatRequest::new("m").message(Message { role, parts });
+            client.check_request(&req).map_err(|e| e.to_string())
+        };
+        assert!(checked(Role::Assistant, vec![echo(Provider::Anthropic)]).is_ok());
+        assert!(checked(Role::User, vec![result.clone(), Part::Text("t".into())]).is_ok());
+        let refused = [
+            (Role::Assistant, vec![echo(Provider::Gemini)]),
+            (
+                Role::Assistant,
+                vec![echo(Provider::Anthropic), Part::Text("t".into())],
+            ),
+            (Role::User, vec![echo(Provider::Anthropic)]),
+            (Role::Assistant, vec![result]),
+        ];
+        for (role, parts) in refused {
+            assert!(checked(role, parts.clone()).is_err(), "{role:?} {parts:?}");
+        }
     }
 
     // ------------------------------------------------------------------------
