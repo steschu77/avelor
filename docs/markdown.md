@@ -200,6 +200,11 @@ Inline rules:
 - **A mark touches its text**, or the parser wouldn't take it: spaces and
   breaks at its ends go outside, and around nothing else it is dropped.
   The same marks side by side are one, as is one inside the other.
+- **A mark ends on a letter or digit if one follows it**, and starts on one
+  if one is before it (`~~` starts anywhere): the parser takes
+  `**Note:**text` and `text**(Note)**` as plain text. What is in between
+  goes outside: punctuation (`**Note**:text`), symbols (`€`, an emoji), and
+  a link, an image, code or a struck text as a whole.
 - **Inline code** with backticks gets a longer delimiter, and a space
   inside each where the text starts or ends with a backtick, or has a
   space at both ends.
@@ -251,9 +256,10 @@ with these known, intended exceptions:
 - **Two lists of one kind in a row become one**, with blank lines between
   its items.
 - **A tight list turns loose** if an item needs a blank line inside.
-- **A mark with punctuation at its end, right beside a letter or digit,
-  doesn't read back**: `**Note:**text` shows its asterisks. A space
-  between them, or the mark without the punctuation, does.
+- **A mark is shorter beside a letter or digit** if it has punctuation, a
+  link or code at that end (`markdown.md#serializing`); the text stays.
+- **Bold and italic text that overlap inside a word** can show their
+  asterisks: `**the*****new**!*`.
 - **Non-canonical source is canonicalized on the first real edit.** A file
   using `* item` or `__bold__` is rendered to the same DOM as its `- item`
   / `**bold**` form and is written back in the serializer's form once it

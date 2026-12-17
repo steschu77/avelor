@@ -653,6 +653,18 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_mark_beside_a_letter_needs_one_at_its_end() {
+        // Why the serializer takes punctuation out of a mark there.
+        assert_eq!(to_html("**Note:**text"), "<p>**Note:**text</p>");
+        assert_eq!(to_html("text**(Note)**"), "<p>text**(Note)**</p>");
+        assert_eq!(
+            to_html("**Note**:text"),
+            "<p><strong>Note</strong>:text</p>"
+        );
+        assert_eq!(to_html("**5** €x"), "<p><strong>5</strong> €x</p>");
+    }
+
     // --- what the serializer's escaping must read back as ---
 
     #[test]

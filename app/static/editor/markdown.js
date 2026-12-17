@@ -236,7 +236,18 @@ function mdRenderLine(el) {
 }
 
 function mdRenderInlineNodes(nodes) {
-  let out = '';
+  return mdInlinePieces(nodes, '', '').join('');
+}
+
+// What a mark's end may move past as a whole (`mdMarkPieces`): a
+// punctuation character with its escape, joined symbols (an emoji), a run
+// of spaces, a run of anything else.
+const MD_PIECES = /\\?[\p{P}\p{S}][\p{M}\p{S}\u200d]*|\s+|[^\s\p{P}\p{S}]+/gu;
+
+// The inline content `nodes` in pieces, a link, an image, code and a marked
+// text each one. `before` and `after` are the characters around it.
+function mdInlinePieces(nodes, before, after) {
+  const out = [];
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     const { tagName } = node;
@@ -245,37 +256,71 @@ function mdRenderInlineNodes(nodes) {
       children.push(...mdChildren(nodes[++i]));
     }
     // With a `!` before it a link would be an image.
-    if (tagName === 'A' && out.endsWith('!')) out = out.slice(0, -1) + '\\!';
-    out += mdRenderInline(node, children);
+    if (tagName === 'A' && out.at(-1) === '!') out[out.length - 1] = '\\!';
+    const last = out.at(-1)?.match(/([^*])\**$/u)[1] ?? before;
+    const next = mdFirstChar(nodes, i + 1) || after;
+    for (const piece of mdRenderInline(node, children, last, next)) mdAddPiece(out, piece);
   }
   return out;
 }
 
-function mdRenderInline(node, children) {
-  if (!mdIsElement(node)) return mdEscapeText(mdText(node));
+// Adds `piece` to `pieces`; a marked text right after one with the same
+// mark, left there by a mark that ended before it, becomes one with it.
+function mdAddPiece(pieces, piece) {
+  const mark = pieces.at(-1)?.match(/^[*~].*[^*~\\](\*\*?|~~)$/s)?.[1];
+  if (mark && mark === piece.match(/^[*~]+/)?.[0]) piece = pieces.pop().slice(0, -mark.length) + piece.slice(mark.length);
+  pieces.push(piece);
+}
+
+// The first character `nodes` have in markdown from `from` on, or for a link
+// or an image any punctuation. A mark's own doesn't count, as it may join
+// the one before it or be dropped.
+function mdFirstChar(nodes, from = 0) {
+  for (let i = from; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (mdIsTag(node, 'BR')) return '\n';
+    if (mdIsTag(node, 'A') || mdIsTag(node, 'IMG')) return '[';
+    const first = mdIsElement(node) ? mdFirstChar(mdChildren(node)) : mdText(node).match(/./su)?.[0];
+    if (first) return mdIsTag(node, 'CODE') ? '`' : first;
+  }
+  return '';
+}
+
+function mdRenderInline(node, children, before, after) {
+  if (!mdIsElement(node)) return mdEscapeText(mdText(node)).match(MD_PIECES) ?? [];
   switch (node.tagName) {
     case 'STRONG': case 'EM': case 'DEL': {
-      const text = mdRenderInlineNodes(children);
+      const pieces = mdInlinePieces(children, before, after);
       // Inside the same mark it adds nothing.
-      return node.parentNode.closest(node.tagName.toLowerCase()) ? text : mdRenderMark(MD_MARKS[node.tagName], text);
+      return node.parentNode.closest(node.tagName.toLowerCase()) ? pieces : mdMarkPieces(MD_MARKS[node.tagName], pieces, before, after);
     }
-    case 'CODE': return mdRenderCode(mdCodeText(children).replace(/\n/g, ' '));
-    case 'A': return '[' + mdRenderInlineNodes(children) + '](' + mdTarget(node, 'href') + ')';
-    case 'IMG': return '![' + mdEscapeText(node.getAttribute('alt') ?? '') + '](' + mdTarget(node, 'src') + ')';
-    case 'BR': return '  \n';
+    case 'CODE': return [mdRenderCode(mdCodeText(children).replace(/\n/g, ' '))].filter(Boolean);
+    case 'A': return ['[' + mdRenderInlineNodes(children) + '](' + mdTarget(node, 'href') + ')'];
+    case 'IMG': return ['![' + mdEscapeText(node.getAttribute('alt') ?? '') + '](' + mdTarget(node, 'src') + ')'];
+    case 'BR': return ['  \n'];
     // A block-level or structural tag where only inline content belongs;
     // keep its text rather than dropping it.
-    default: return mdRenderInlineNodes(children);
+    default: return mdInlinePieces(children, before, after);
   }
 }
 
-// `text` between two `mark`s, which have to touch it: the spaces at its
-// ends go outside.
-function mdRenderMark(mark, text) {
-  const inner = text.trim();
-  if (inner === '') return text;
-  const start = text.indexOf(inner);
-  return text.slice(0, start) + mark + inner + mark + text.slice(start + inner.length);
+// `pieces` between two `mark`s, less what can't be at its ends
+// (markdown.md#serializing): spaces, and beside a letter or digit
+// punctuation, as a link, an image, code and `~~` have it at theirs.
+function mdMarkPieces(mark, pieces, before, after) {
+  const isWord = c => /[^\s\p{P}\p{S}]/u.test(c);
+  const isBlank = piece => piece.trim() === '';
+  // Delimiters of `*` side by side are one, so the text inside them counts.
+  const inner = piece => (mark === '~~' || piece[0] === '\\' ? piece : piece.replace(/^\*+|\*+$/g, ''));
+  let start = 0;
+  let end = pieces.length;
+  if (isWord(after)) while (end > 0 && /[\p{P}\p{S}]$/u.test(inner(pieces[end - 1]))) end--;
+  while (end > 0 && isBlank(pieces[end - 1])) end--;
+  // `~~` opens beside a letter too.
+  if (isWord(before) && mark !== '~~') while (start < end && /^[\p{P}\p{S}]/u.test(inner(pieces[start]))) start++;
+  while (start < end && isBlank(pieces[start])) start++;
+  if (start === end) return pieces;
+  return [...pieces.slice(0, start), mark + pieces.slice(start, end).join('') + mark, ...pieces.slice(end)];
 }
 
 // Inline code, its delimiter longer than a run of backticks inside. The
