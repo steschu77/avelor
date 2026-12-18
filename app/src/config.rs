@@ -134,9 +134,9 @@ impl ConfigStore {
     /// Remember `root` as the vault to open at the next start, and write the
     /// file.
     pub fn set_vault(&mut self, root: PathBuf) -> Result<()> {
+        self.update(|config| config.vault = Some(root))?;
         self.session_vault = None;
-        self.config.vault = Some(root);
-        self.save()
+        Ok(())
     }
 
     // ------------------------------------------------------------------------
@@ -153,8 +153,7 @@ impl ConfigStore {
     /// Remember the language of the next start, as `language` writes it,
     /// none for the system's, and write the file.
     pub fn set_language(&mut self, language: Option<String>) -> Result<()> {
-        self.config.language = language;
-        self.save()
+        self.update(|config| config.language = language)
     }
 
     // ------------------------------------------------------------------------
@@ -168,8 +167,7 @@ impl ConfigStore {
     // ------------------------------------------------------------------------
     /// Remember `theme`, and write the file.
     pub fn set_theme(&mut self, theme: Theme) -> Result<()> {
-        self.config.theme = theme.name().map(str::to_string);
-        self.save()
+        self.update(|config| config.theme = theme.name().map(str::to_string))
     }
 
     // ------------------------------------------------------------------------
@@ -181,8 +179,7 @@ impl ConfigStore {
     // ------------------------------------------------------------------------
     /// Remember `me`, and write the file.
     pub fn set_me(&mut self, me: Vec<String>) -> Result<()> {
-        self.config.me = me;
-        self.save()
+        self.update(|config| config.me = me)
     }
 
     // ------------------------------------------------------------------------
@@ -193,8 +190,7 @@ impl ConfigStore {
     // ------------------------------------------------------------------------
     /// Store the page's preferences as given, and write the file.
     pub fn set_prefs(&mut self, prefs: BTreeMap<String, String>) -> Result<()> {
-        self.config.prefs = prefs;
-        self.save()
+        self.update(|config| config.prefs = prefs)
     }
 
     // ------------------------------------------------------------------------
@@ -202,8 +198,7 @@ impl ConfigStore {
         if self.config.window == Some(state) {
             return Ok(());
         }
-        self.config.window = Some(state);
-        self.save()
+        self.update(|config| config.window = Some(state))
     }
 
     // ------------------------------------------------------------------------
@@ -212,8 +207,14 @@ impl ConfigStore {
     }
 
     // ------------------------------------------------------------------------
-    fn save(&self) -> Result<()> {
-        write_yaml(&self.path, &self.config)
+    /// Change the config with `f` and write it; a failed write changes
+    /// nothing.
+    fn update(&mut self, f: impl FnOnce(&mut AppConfig)) -> Result<()> {
+        let mut config = self.config.clone();
+        f(&mut config);
+        write_yaml(&self.path, &config)?;
+        self.config = config;
+        Ok(())
     }
 }
 
@@ -303,6 +304,25 @@ mod tests {
 
         config.set_vault(PathBuf::from("switched")).unwrap();
         assert_eq!(config.vault(), Some(Path::new("switched")));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_failed_write_changes_nothing() {
+        let dir = temp_dir("unwritable");
+        let mut config = load_config(&dir).unwrap();
+        config.set_vault(PathBuf::from("last")).unwrap();
+        config.set_session_vault(PathBuf::from("named"));
+        fs::remove_file(dir.join("config.yaml")).unwrap();
+        fs::create_dir(dir.join("config.yaml")).unwrap();
+
+        assert!(config.set_theme(Theme::Dark).is_err());
+        assert_eq!(config.theme(), Theme::default());
+        assert!(config.set_vault(PathBuf::from("switched")).is_err());
+        assert_eq!(config.vault(), Some(Path::new("named")));
+        let prefs = BTreeMap::from([("panel".to_string(), "wide".to_string())]);
+        assert!(config.set_prefs(prefs).is_err());
+        assert!(config.prefs().is_empty());
         fs::remove_dir_all(&dir).unwrap();
     }
 
