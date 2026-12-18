@@ -25,6 +25,11 @@ impl Cancel {
     }
 
     // ------------------------------------------------------------------------
+    /// Mark this cancelled and run the aborts. They run under the lock, so
+    /// an abort mustn't call this `Cancel`: it would deadlock. The lock makes
+    /// `Hook::release` wait for an abort under way, so its `false` means the
+    /// abort has run; av-http's WinHTTP handle relies on that, so it is never
+    /// closed after its owner is gone.
     pub fn cancel(&self) {
         let mut state = self.lock();
         state.cancelled = true;
@@ -41,7 +46,8 @@ impl Cancel {
     // ------------------------------------------------------------------------
     /// Run `abort` when this is cancelled, while the returned `Hook` holds
     /// it: how work that blocks (a request waiting on the network) stops at
-    /// once. `Error::Cancelled` if this is cancelled already.
+    /// once. `abort` mustn't call this `Cancel` (`cancel`).
+    /// `Error::Cancelled` if this is cancelled already.
     pub fn on_cancel(&self, abort: impl FnOnce() + Send + 'static) -> Result<Hook> {
         let mut state = self.lock();
         if state.cancelled {
