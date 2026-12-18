@@ -51,9 +51,9 @@ Read-only files can't be edited (`Entry::is_editable` / `is_writable` /
 `is_deletable`). A file whose frontmatter doesn't parse loads as a body
 with the error kept, and is never rewritten. So does a file with a value
 that doesn't fit its field, at the top level or in a role block: a
-contact's `type` other than `person` or `org`, a date that isn't one.
-The Vault page lists such a file with the unreadable ones, with its error
-(`vault_error`).
+contact's `type` other than `person` or `org`, a `circle` that isn't one
+of its four, a date that isn't one. The Vault page lists such a file with
+the unreadable ones, with its error (`vault_error`).
 
 In these documents, **entity** means any vault file, markdown or YAML.
 **Document** refers to the `document` role (`vault.md#well-known-roles`) and its
@@ -496,6 +496,10 @@ Block: `contact:`
 A contact is a markdown file with the following additional fields:
 
 * `type`: `person` or `org`,
+* `circle`: how close the contact is to the household, closest first:
+  `household` (the vault's users), `close` (family and friends), `known`
+  (people and firms the household deals with) or `other` (seen in the
+  vault, nothing more); without one, `known`, which isn't written,
 * `email`: [string],
 * `phone`: [string],
 * `address`: [string],

@@ -1062,8 +1062,16 @@ Body
             (&contact["birthday"], &contact["iban"]),
             (&json!("1990-05-01"), &json!("DE00123"))
         );
-        let contact = edit(json!({ "contact.email": null }));
+        let contact = edit(json!({ "contact.email": null, "contact.circle": "close" }));
         assert!(contact.get("email").is_none(), "{contact}");
+        assert_eq!(contact["circle"], "close");
+
+        let friends = json!({ "fields": { "contact.circle": "friends" } });
+        let sent = h.call("edit_entities", json!({ "ids": [id], "change": friends }));
+        assert_eq!(
+            sent[0]["ok"]["skipped"],
+            json!([{ "id": id, "reason": "invalid_argument" }])
+        );
     }
 
     // ------------------------------------------------------------------------

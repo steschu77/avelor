@@ -120,11 +120,14 @@ def build(f):
          **summer)
 
     # -- contacts --------------------------------------------------------------------
-    def contact(key, title, kind, *, email=(), phone=(), address=(), birthday=None,
-                iban=None, body='', source=None, when='2026-09-06 11:00', tags=(), papers=()):
+    def contact(key, title, kind, *, circle=None, email=(), phone=(), address=(),
+                birthday=None, iban=None, body='', source=None, when='2026-09-06 11:00',
+                tags=(), papers=()):
         """papers: the ID documents the contact holds, each its fields in the
         order the app writes them, an id of its own made from `key`."""
         c = {'type': kind}
+        if circle:
+            c['circle'] = circle
         if email:
             c['email'] = list(email)
         if phone:
@@ -144,7 +147,7 @@ def build(f):
 
     imp = f.imported(VCF)
     home = '1313 Mockingbird Lane, Springfield 12345'
-    contact('cnt:alex', 'Alexander Yahnek', 'person', email=['alex@example.com',
+    contact('cnt:alex', 'Alexander Yahnek', 'person', circle='household', email=['alex@example.com',
             'mustang67@example.net'], phone=['+1-555-0167'], address=[home],
             birthday='1991-03-14', source=imp, body='Me. Mechanic. Not a filer.',
             papers=[
@@ -158,7 +161,8 @@ def build(f):
                  'issued': f.d('2021-03-15'), 'expiry': f.d('2029-03-14'),
                  'issued-by': 'Motor Vehicle Office', 'vehicle-categories': ['C']},
             ])
-    contact('cnt:maya', 'Maya Yahnek', 'person', email=['maya93@example.org'],
+    contact('cnt:maya', 'Maya Yahnek', 'person', circle='household',
+            email=['maya93@example.org'],
             phone=['+1-555-0193'], address=[home], birthday='1993-06-02', source=imp,
             body='Nurse at Little Sprouts Kindergarten. Runs the Family calendar. Always right.',
             papers=[
@@ -167,10 +171,12 @@ def build(f):
                  'issued-by': 'Springfield Passport Agency',
                  'linked-to': [Ref('tsk:mayapass')]},
             ])
-    contact('cnt:lisa', 'Lisa Yahnek', 'person', email=['lisa.yahnek@example.org'],
+    contact('cnt:lisa', 'Lisa Yahnek', 'person', circle='household',
+            email=['lisa.yahnek@example.org'],
             phone=['+1-555-0113'], address=[home], birthday='2012-11-07', source=imp,
             body='8th grade, Springfield Middle School. Wants the big room.')
-    contact('cnt:oma', 'Ingrid Brenner', 'person', email=['ingrid.brenner@example.net'],
+    contact('cnt:oma', 'Ingrid Brenner', 'person', circle='close',
+            email=['ingrid.brenner@example.net'],
             address=['Musterstraße 12, 20095 Hamburg, Germany'], birthday='1956-02-29',
             iban='DE89 3704 0044 0532 0130 00', source=imp, tags=['oma'],
             body='Oma. Maya\'s mother. 70, or "seventeen and a half".\n\n'
@@ -179,9 +185,10 @@ def build(f):
     contact('cnt:dom', 'Dom Castellano', 'person', email=['dom.castellano@example.com'],
             phone=['+1-555-0108'], when='2026-09-28 19:30', tags=['eleanor'],
             body='Bought Eleanor. Paid in full, cried a little (me, not Dom).')
-    contact('cnt:gus', 'Gus Pappas', 'person', phone=['+1-555-0111'], source=imp,
+    contact('cnt:gus', 'Gus Pappas', 'person', circle='close', phone=['+1-555-0111'], source=imp,
             body='Mechanic friend. Signal only. Answers everything with "F".')
-    contact('cnt:warranty', "DON'T ANSWER — car warranty", 'org', phone=['+1-555-0100'],
+    contact('cnt:warranty', "DON'T ANSWER — car warranty", 'org', circle='other',
+            phone=['+1-555-0100'],
             source=imp, tags=['sus'], body='Calls about the extended warranty of a car from 1967.')
     contact('cnt:rita', 'Rita Cogsworth', 'org',
             email=['rita@cogsworth-restoration.example'], phone=['+1-555-0150'],
