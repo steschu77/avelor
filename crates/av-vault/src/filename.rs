@@ -137,8 +137,9 @@ pub fn slug(title: &str) -> String {
 // ----------------------------------------------------------------------------
 /// A readable folder name for `title` (e.g. a calendar's events folder):
 /// the title as is, with characters Windows doesn't allow in names
-/// replaced by `-` and trailing dots and spaces trimmed; [`slug`] if
-/// nothing is left.
+/// replaced by `-`, dots and spaces trimmed at both ends (the vault's walk
+/// skips a name starting with a dot), and a `-` after a name Windows keeps
+/// for a device (`CON`, `NUL`, …); [`slug`] if nothing is left.
 pub fn folder_name(title: &str) -> String {
     let name: String = title
         .trim()
@@ -149,13 +150,22 @@ pub fn folder_name(title: &str) -> String {
             c => c,
         })
         .collect();
-    let name = name.trim_end_matches(['.', ' ']);
+    let name = name.trim_matches(['.', ' ']);
     if name.trim_matches(['-', '.', ' ']).is_empty() {
-        slug(title)
-    } else {
-        name.to_string()
+        return slug(title);
     }
+    let stem = name.split('.').next().unwrap_or(name);
+    if DEVICES.contains(&stem.to_ascii_lowercase().as_str()) {
+        return format!("{stem}-{}", &name[stem.len()..]);
+    }
+    name.to_string()
 }
+
+/// The names Windows keeps for devices, whatever follows a dot.
+const DEVICES: [&str; 22] = [
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
 
 // ----------------------------------------------------------------------------
 /// One lowercase character as ASCII slug characters; empty for a separator.
@@ -228,6 +238,16 @@ mod tests {
         assert_eq!(folder_name("Trailing..."), "Trailing");
         assert_eq!(folder_name("???"), "untitled");
         assert_eq!(folder_name(""), "untitled");
+    }
+
+    #[test]
+    fn folder_names_are_neither_hidden_nor_devices() {
+        assert_eq!(folder_name(".Family"), "Family");
+        assert_eq!(folder_name(". Family"), "Family");
+        assert_eq!(folder_name("CON"), "CON-");
+        assert_eq!(folder_name("nul"), "nul-");
+        assert_eq!(folder_name("com1.backup"), "com1-.backup");
+        assert_eq!(folder_name("Console"), "Console");
     }
 
     #[test]
