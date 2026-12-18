@@ -129,35 +129,49 @@ pub(crate) fn remove_if_exists(path: &Path) -> Result<()> {
 }
 
 // ----------------------------------------------------------------------------
-/// What `load` makes of every `*.yaml` in `dir`, in file name order; `None` skips a file of another kind. A broken file is logged
-/// (as a `what`) and skipped, so it can't keep the app from starting.
+/// What `load` makes of every `*.yaml` in `dir`, in file name order; `None`
+/// skips a file of another kind. A broken file is logged (as a `what`) and
+/// skipped, so it can't keep the app from starting, and goes to
+/// `unreadable` with why, as does `dir` if it is there but can't be listed.
 pub(crate) fn load_config_files<T>(
     dir: &Path,
     what: &str,
+    unreadable: &mut Vec<(PathBuf, String)>,
     load: impl Fn(&Path) -> Result<Option<T>>,
 ) -> Vec<T> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Vec::new(),
+        Err(e) => {
+            log::warn!("Skipping the {what} folder {}: {e}", dir.display());
+            unreadable.push((dir.to_path_buf(), e.to_string()));
+            return Vec::new();
+        }
     };
-    let mut paths: Vec<PathBuf> = entries
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| {
-            p.extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("yaml"))
-        })
-        .collect();
+    let mut paths = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => paths.push(entry.path()),
+            Err(e) => unreadable.push((dir.to_path_buf(), e.to_string())),
+        }
+    }
+    paths.retain(|p| {
+        p.extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("yaml"))
+    });
     paths.sort();
 
-    paths
-        .iter()
-        .filter_map(|path| match load(path) {
-            Ok(item) => item,
+    let mut items = Vec::new();
+    for path in paths {
+        match load(&path) {
+            Ok(item) => items.extend(item),
             Err(e) => {
                 log::warn!("Skipping {what} {}: {e}", path.display());
-                None
+                unreadable.push((path, e.to_string()));
             }
-        })
-        .collect()
+        }
+    }
+    items
 }
 
 // ----------------------------------------------------------------------------

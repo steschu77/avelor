@@ -392,7 +392,7 @@ fn import_waits_for_the_index() {
     let (mut h, folder) = with_scans("scan-import-indexing");
     read_page(&mut h, &folder, "a.jpg", "# A");
     let root = h.vault();
-    h.app.run_indexing(root);
+    h.app.run_indexing(root, Vec::new());
     let import = json!({ "watch": WATCH_ID, "docs": [{ "files": ["a.jpg"] }] });
     let sent = h.call("scan_import", import);
     let message = shown(&sent[0]["err"]["text"]);

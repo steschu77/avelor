@@ -185,6 +185,53 @@ fn a_file_whose_name_isnt_unicode_fails_to_load() {
     fs::remove_dir_all(&root).ok();
 }
 
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cant_be_read_fails_after_the_start() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, ..) = fixture_vault();
+    let locked = root.join("Locked");
+    fs::create_dir(&locked).unwrap();
+    fs::write(locked.join("a.md"), "Text").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    let mut events = Vec::new();
+    index_vault(&root, &mut HashMap::new(), |event| {
+        events.push(match event {
+            IndexEvent::Start { .. } => "start".to_string(),
+            IndexEvent::Failed { path, .. } => format!("failed {}", path.display()),
+            IndexEvent::Entry { .. } => "entry".to_string(),
+            IndexEvent::Done => "done".to_string(),
+        });
+        IndexControl::Continue
+    });
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_dir_all(&root).ok();
+
+    assert_eq!(
+        events[..2],
+        ["start".to_string(), format!("failed {}", locked.display())]
+    );
+    assert!(
+        events[2..].iter().all(|e| !e.starts_with("failed")),
+        "{events:?}"
+    );
+}
+
+/// `Index::build`, with the files and folders that couldn't be read.
+fn build_failing(root: &Path) -> (Index, Vec<(PathBuf, String)>) {
+    let mut index = Index::default();
+    index.begin(root);
+    let mut failed = Vec::new();
+    index_vault(root, &mut HashMap::new(), |event| {
+        if let IndexEvent::Failed { path, error } = &event {
+            failed.push((path.clone(), error.clone()));
+        }
+        index.apply(event);
+        IndexControl::Continue
+    });
+    (index, failed)
+}
+
 /// An indexing of `root` given `known`: its entries, each with what it read.
 fn index_known(
     root: &Path,
@@ -3074,9 +3121,9 @@ fn the_forged_recurring_payments_hold_their_transactions() {
 #[test]
 fn forged_vault_loads_with_multi_roles() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/fixtures/thread");
-    let index = Index::build(&root);
+    let (index, failed) = build_failing(&root);
 
-    assert!(index.failed.is_empty(), "failed: {:?}", index.failed);
+    assert!(failed.is_empty(), "failed: {failed:?}");
     let broken: Vec<_> = index.broken().iter().map(|e| &e.path).collect();
     assert!(broken.is_empty(), "broken: {broken:?}");
 
@@ -3134,9 +3181,9 @@ fn forged_vault_loads_with_multi_roles() {
 #[ignore = "needs the forged vault: python tools/forge/forge.py"]
 fn the_forged_vault_loads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/forged");
-    let index = Index::build(&root);
+    let (index, failed) = build_failing(&root);
     assert!(!index.all().is_empty(), "no forged vault");
-    assert!(index.failed.is_empty(), "failed: {:?}", index.failed);
+    assert!(failed.is_empty(), "failed: {failed:?}");
     let broken: Vec<_> = index.broken().iter().map(|e| &e.path).collect();
     assert!(broken.is_empty(), "broken: {broken:?}");
     for entry in index.all() {

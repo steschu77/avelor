@@ -14,8 +14,9 @@ assistant's replies the AI account they came through. Each account is a YAML
 file in the vault's `.avelor/accounts/` folder (`accounts.md#account-files`);
 opening another vault switches to its accounts (`accounts::open`, on every
 vault open), and without an open vault there is nowhere to keep an account —
-the Accounts page says so. A file without a valid `id` is skipped (and
-logged); keys the app doesn't know are kept.
+the Accounts page says so. A file without a valid `id` is skipped, logged
+and listed on the Vault page as unreadable (`api.md`, `vault_error`); keys
+the app doesn't know are kept.
 
 ## Secrets <a id="secrets"></a>
 

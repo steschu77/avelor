@@ -44,13 +44,16 @@ lists (`extra` in each type of `av-vault/envelope.rs`). A save writes the
 YAML anew, so its comments (`# …`) are lost.
 The indexing reads no other file; a document can name one as its original
 (`vault.md#document`). It skips every name that starts with a dot, files
-and folders, and doesn't follow symbolic links.
+and folders, and doesn't follow symbolic links. A folder it can't read is
+listed as unreadable (`vault_error`), as is any file it can't read.
 
 Read-only files can't be edited (`Entry::is_editable` / `is_writable` /
 `is_deletable`). A file whose frontmatter doesn't parse loads as a body
 with the error kept, and is never rewritten. So does a file with a value
 that doesn't fit its field, at the top level or in a role block: a
 contact's `type` other than `person` or `org`, a date that isn't one.
+The Vault page lists such a file with the unreadable ones, with its error
+(`vault_error`).
 
 In these documents, **entity** means any vault file, markdown or YAML.
 **Document** refers to the `document` role (`vault.md#well-known-roles`) and its
@@ -1138,7 +1141,7 @@ has every type.
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| A1 | Startup | page load → `rpcCall('ready')` (`app.js`) | the page comes with its preferences (`ui.md#preferences`); `api::ready`: if `config.vault` is set, `open_vault`: its accounts (`accounts`), its watches (`watches`), its settings (`vault_settings`), then the indexing: `vault` (indexing), the indexing's `job`, per file an `entity` and a `job` update, `vault_error` per unreadable file, `vault` (open), the `job` ended (with a summary if files failed); answered once the indexing has started (`api.md`, `ready`) | sidebar, lens and counts fill while indexing; the Vault page lists unreadable files |
+| A1 | Startup | page load → `rpcCall('ready')` (`app.js`) | the page comes with its preferences (`ui.md#preferences`); `api::ready`: if `config.vault` is set, `open_vault`: its accounts (`accounts`), its watches (`watches`), its settings (`vault_settings`), then the indexing: `vault` (indexing), the indexing's `job`, per file an `entity` and a `job` update, `vault_error` per account or watch file, folder or file that couldn't be read and per frontmatter that doesn't fit, `vault` (open), the `job` ended (with a summary if any failed); answered once the indexing has started (`api.md`, `ready`) | sidebar, lens and counts fill while indexing; the Vault page lists unreadable files |
 | A2 | Switch vault | vault menu → "Switch vault…", or the Vault page → `switchVault`: `sendEdits` (every editor leaves edit mode, `leaveEditModes`; `save_doc_content` per unsaved edit), then `switch_vault` (no path) | modal folder picker (cancel: `path: null`, nothing else happens); the old vault's jobs and the assistant's replies stopped, the new vault opened once they have ended (`architecture.md#jobs`); `config.vault` saved; new indexing as A1 | `vault` (indexing) → `forgetVault`: the page forgets the old vault, the indexing fills it with the new one; the next start opens the new vault |
 | A3 | Show in folder | vault menu or Vault page → `reveal_vault` | `sys::open_path` on the vault folder after the handler (`on_ui`); `invalid_path` if none is open, shown in the status bar | Explorer (on Linux the file manager) shows the vault |
 | A4 | Vault page | Workspace → Vault (op `vault`) → `renderVault` (`features/workspace/vault.js`) | — | name, path, file count ("Indexing" until `vault` says `open`), Show in folder, Rebuild index, Switch vault, the classification of entities without one (`set_vault_settings`, `#vault-config`), the unreadable files |
@@ -1165,8 +1168,8 @@ sequenceDiagram
     W->>C: the cached rows?
     C-->>W: their texts and stamps
     W->>W: walk the tree
-    W->>S: [Start]
-    S-->>P: vault (indexing), job (running)
+    W->>S: [Start, Failed for a folder, …]
+    S-->>P: vault (indexing), job (running), vault_error
     loop a batch: at most 100 files, or what 50 ms read
         W->>W: parse the files: the cached from their rows, the others read
         W->>S: [Entry, Failed, …]
