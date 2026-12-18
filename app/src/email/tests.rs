@@ -1052,13 +1052,7 @@ fn a_fetch_cut_off_hands_on_what_it_wrote_when_its_vault_opens() {
         .start();
     let mut h = with_fetched("email-journal-fetch", &address);
     fetch_journal(&h);
-    let mut sent = h.reopen();
-    let ended = |sent: &[String]| {
-        sent.iter()
-            .any(|m| m.contains("analysis.label.email") && m.contains(r#""state":"done""#))
-    };
-    sent.extend(h.wait_for(ended));
-    let sent = parse(&sent);
+    let sent = parse(&h.reopen_until(Harness::analysed));
 
     let jobs = jobs_of(&sent);
     let at = |key: &str, state: &str| jobs.iter().position(|(k, s)| k == key && s == state);
@@ -1098,10 +1092,7 @@ fn a_fetch_that_handed_on_goes_and_the_next_job_goes_on() {
         "after": fetch,
     });
     h.write_journal(Id::generate(), &[head.to_string()]);
-    let mut sent = h.reopen();
-    let ended = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
-    sent.extend(h.wait_for(ended));
-    let sent = parse(&sent);
+    let sent = parse(&h.reopen_until(Harness::analysed));
 
     let jobs = jobs_of(&sent);
     let analyses = jobs.iter().all(|(key, _)| key == "analysis.label.email");

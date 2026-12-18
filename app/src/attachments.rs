@@ -775,8 +775,7 @@ mod tests {
             .ai
             .update(pick().account, |s| s.address = Some(address));
         set.unwrap();
-        h.reopen();
-        until_done(&mut h, 2);
+        h.reopen_until(Harness::analysed);
         assert_eq!(body(&h, "scan.jpg.md"), "# Rechnung\n");
         let email = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
         assert!(email.contains("title: Abschlag Oktober"), "{email}");

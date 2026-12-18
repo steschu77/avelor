@@ -1436,8 +1436,7 @@ fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
         format!(r#"{{"begun":{{"item":"{EMAIL_2}","chat":"{chat}"}}}}"#),
     ];
     h.write_journal(Id::generate(), &lines);
-    h.reopen();
-    let sent = until_done(&mut h);
+    let sent = parse_sent(&h.reopen_until(Harness::analysed));
 
     assert_eq!(
         requests.lock().unwrap().len(),
