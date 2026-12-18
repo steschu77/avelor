@@ -13,15 +13,56 @@ const SLUG_LEN: usize = 20;
 /// `title`, `id`, derived type, and file format.
 pub fn generated_name(doc: &Document) -> String {
     let date = doc.date().unwrap_or_else(DateTime::now);
-    let prefix = fn_date(&date);
-    let id = doc.id().to_string();
-    let id4 = &id[id.len() - 4..];
-    let ext = doc.format().extension();
+    name_with(&fn_date(&date), doc)
+}
+
+// ----------------------------------------------------------------------------
+/// The name a file of `doc` called `name` takes after a save
+/// (vault.md#filenames): its generated name, with `name`'s date part kept
+/// if `doc` has no date, as its name would follow the clock. `None` if
+/// `name` isn't a name generated for `doc`, or is the one already.
+pub fn renamed(name: &str, doc: &Document) -> Option<String> {
+    let (date, ext) = generated_parts(name, doc)?;
+    if ext != doc.format().extension() {
+        return None;
+    }
+    let date = doc.date().map_or_else(|| date.to_string(), |d| fn_date(&d));
+    let new = name_with(&date, doc);
+    (new != name).then_some(new)
+}
+
+fn name_with(date: &str, doc: &Document) -> String {
     format!(
-        "{prefix}.{}.{id4}.{}.{ext}",
+        "{date}.{}.{}.{}.{}",
         slug(doc.title()),
-        doc.kind().type_id()
+        id4(doc),
+        doc.kind().type_id(),
+        doc.format().extension()
     )
+}
+
+/// The date part of `name` and what follows its type, if `name` has a
+/// generated name's parts and `doc`'s `id4`.
+fn generated_parts<'a>(name: &'a str, doc: &Document) -> Option<(&'a str, &'a str)> {
+    let mut parts = name.splitn(5, '.');
+    let (date, _slug, id, _type, rest) = (
+        parts.next()?,
+        parts.next()?,
+        parts.next()?,
+        parts.next()?,
+        parts.next()?,
+    );
+    let is_date = date.len() == 13
+        && date.bytes().enumerate().all(|(i, b)| match i {
+            8 => b == b'T',
+            _ => b.is_ascii_digit(),
+        });
+    (is_date && id == id4(doc)).then_some((date, rest))
+}
+
+fn id4(doc: &Document) -> String {
+    let id = doc.id().to_string();
+    id[id.len() - 4..].to_string()
 }
 
 // ----------------------------------------------------------------------------
@@ -188,6 +229,33 @@ mod tests {
         let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
         let doc = Document::load(text.into(), FileFormat::Markdown);
         assert_eq!(generated_name(&doc), "20260827T0000.renew.c0f5.tsk.md");
+    }
+
+    #[test]
+    fn a_generated_name_follows_its_entity() {
+        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
+        let doc = Document::load(text.into(), FileFormat::Markdown);
+        let renamed = |name| renamed(name, &doc);
+        assert_eq!(renamed("20260827T0000.renew.c0f5.tsk.md"), None);
+        assert_eq!(
+            renamed("20260101T0900.old-title.c0f5.doc.md").as_deref(),
+            Some("20260827T0000.renew.c0f5.tsk.md")
+        );
+        for name in [
+            "Renew.md",
+            "20260827T0000.renew.ffff.tsk.md",
+            "20260827T0000.renew.c0f5.tsk.yml",
+            "2026-08-27.renew.c0f5.tsk.md",
+        ] {
+            assert_eq!(renamed(name), None, "{name}: not generated for it");
+        }
+
+        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\n---\n";
+        let undated = Document::load(text.into(), FileFormat::Markdown);
+        assert_eq!(
+            super::renamed("20250101T1200.old.c0f5.tsk.md", &undated).as_deref(),
+            Some("20250101T1200.renew.c0f5.tsk.md")
+        );
     }
 
     #[test]

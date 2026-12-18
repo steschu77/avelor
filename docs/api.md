@@ -158,7 +158,7 @@ has no file, is read-only or has broken frontmatter, `not_found`,
 | `set_project` | `{ id, project }` | The project `id`'s block as given (`vault.md#project`); `not_found` for an entity that is no project. A step (`saving.md#undo`). | the project |
 | `join_project` | `{ id, project }` | Make `id` a member of the project; nothing if it already is. | the project |
 | `leave_project` | `{ id, project }` | Remove `id` from the project. | the project |
-| `set_title` | `{ id, title }` | Set the title of any entity; an empty title removes the `title` key. The file keeps its name. An event Google keeps as it is is refused, `not_writable`. | the entity |
+| `set_title` | `{ id, title }` | Set the title of any entity; an empty title removes the `title` key. The file's name follows it (`vault.md#filenames`). An event Google keeps as it is is refused, `not_writable`. | the entity |
 | `set_starred` | `{ id, starred }` | Star or unstar any entity; unstarring removes the key. | the entity |
 | `set_archived` | `{ id, archived }` | Archive any entity, or take it out of the archive; unarchiving removes the key. | the entity |
 | `set_labels` | `{ id, labels }` | Set the labels of any entity: each trimmed, empty ones dropped, a repeated one kept once; none removes the key. | the entity |

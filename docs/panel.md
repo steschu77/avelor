@@ -624,7 +624,7 @@ entity (`renderCardChips`, `features/panel/panel.js`).
 Every entity's title is set by the host through `set_title`
 (`Index::set_title`), whatever its kind (`architecture.md#conventions`):
 an empty title removes the `title` key, the card then says "Untitled", and
-the file keeps its name (`vault.md#filenames`). A synced event's new title waits to be pushed to
+the file's name follows (`vault.md#filenames`). A synced event's new title waits to be pushed to
 Google like any other edit of it.
 
 - The pen right after a card's title and the thread header's

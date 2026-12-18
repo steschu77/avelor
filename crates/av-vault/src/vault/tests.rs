@@ -697,7 +697,7 @@ fn a_new_entity_without_a_title_writes_none() {
         title: "  ".into(),
         ..Default::default()
     };
-    let (id, local, text) = create_new(&mut index, new);
+    let (_, local, text) = create_new(&mut index, new);
     assert!(!text.contains("title"), "{text}");
     let name = local.file_name().unwrap().to_string_lossy().to_string();
     assert!(
@@ -705,17 +705,92 @@ fn a_new_entity_without_a_title_writes_none() {
         "{name}"
     );
 
+    fs::remove_dir_all(&root).ok();
+}
+
+/// A new note titled `title` on 2026-10-06 in a vault of three hand-named
+/// notes; the vault, its index and the note's id.
+fn named_vault(title: &str) -> (PathBuf, Vec<Id>, Index, Id) {
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    let new = NewEntity {
+        roles: roles("document: {type: note}"),
+        title: title.into(),
+        date: Some(DateTime::from_iso8601("2026-10-06").unwrap()),
+        ..Default::default()
+    };
+    let id = create_new(&mut index, new).0;
+    (root, ids, index, id)
+}
+
+fn file_name(index: &Index, id: &Id) -> String {
+    let local = &index.entry(id).unwrap().local;
+    local.file_name().unwrap().to_string_lossy().into_owned()
+}
+
+#[test]
+fn a_files_name_follows_its_title_and_an_undo() {
+    let (root, _, mut index, id) = named_vault("Shopping");
+    let before = index.entry(&id).unwrap().local.clone();
+    assert!(file_name(&index, &id).starts_with("20261006T0000.shopping."));
+
     let mut changes = Changes::default();
-    let unchanged = index.name_anew(&id, &mut changes).unwrap();
-    assert_eq!(unchanged, None, "nothing it is named after changed");
-    let _ = index.set_title(&id, "Pickup".into(), &mut changes).unwrap();
-    let named = index.name_anew(&id, &mut changes).unwrap().unwrap();
-    assert!(named.to_string_lossy().contains(".pickup."));
-    assert_eq!(changes.trashed_files, [local]);
-    let reindexed = Index::build(&root);
-    assert_eq!(reindexed.entry(&id).unwrap().local, named);
+    let titled = index.set_title(&id, "Groceries".into(), &mut changes);
+    assert_eq!(titled.unwrap(), SaveOutcome::Saved);
+    let after = index.entry(&id).unwrap().local.clone();
+    assert!(file_name(&index, &id).starts_with("20261006T0000.groceries."));
+    assert!(!root.join(&before).exists() && root.join(&after).exists());
+    assert_eq!(
+        (changes.trashed_files, changes.renamed),
+        (vec![before.clone()], vec![id])
+    );
+    assert_eq!(Index::build(&root).entry(&id).unwrap().local, after);
+
+    let undone = index.replay(&mut changes.files, Op::Undo, &mut Changes::default());
+    assert_eq!(undone.unwrap(), SaveOutcome::Saved);
+    assert_eq!(index.entry(&id).unwrap().local, before);
+    let redone = index.replay(&mut changes.files, Op::Redo, &mut Changes::default());
+    assert_eq!(redone.unwrap(), SaveOutcome::Saved);
+    assert_eq!(index.entry(&id).unwrap().local, after);
 
     fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_name_not_generated_for_it_or_kept_stays() {
+    let (root, ids, mut index, id) = named_vault("Shopping");
+    let mut changes = Changes::default();
+    let _ = index.set_title(&ids[0], "Renamed".into(), &mut changes);
+    assert_eq!(file_name(&index, &ids[0]), "n0.md", "named by hand");
+
+    let keep = |d: &mut Document| {
+        let mut envelope = d.envelope().cloned().unwrap();
+        envelope.rename = Some(false);
+        d.set_envelope(envelope);
+    };
+    let _ = index.edit(&id, &mut changes, keep);
+    let _ = index.set_title(&id, "Kept".into(), &mut changes);
+    assert!(
+        file_name(&index, &id).contains(".shopping."),
+        "rename: false"
+    );
+    assert!(changes.renamed.is_empty());
+
+    // Its new name taken, it keeps its own; the title is saved all the same.
+    let (root2, _, mut index, id) = named_vault("Shopping");
+    let taken = index
+        .entry(&id)
+        .unwrap()
+        .path
+        .with_file_name(file_name(&index, &id).replace("shopping", "taken"));
+    fs::write(&taken, "another file\n").unwrap();
+    let titled = index.set_title(&id, "Taken".into(), &mut changes);
+    assert_eq!(titled.unwrap(), SaveOutcome::Saved);
+    assert!(file_name(&index, &id).contains(".shopping."));
+    assert_eq!(fs::read_to_string(&taken).unwrap(), "another file\n");
+
+    fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&root2).ok();
 }
 
 #[test]
@@ -2533,7 +2608,8 @@ fn a_new_file_is_taken_away_and_made_again() {
     assert_eq!(titled.unwrap(), SaveOutcome::Saved);
     let undone = index.replay(&mut files, Op::Undo, &mut Changes::default());
     assert_eq!(undone.unwrap(), SaveOutcome::Conflict(project));
-    assert!(path.exists());
+    let entry = index.entry(&project).unwrap();
+    assert!(entry.path.exists() && entry.local.to_string_lossy().contains(".moved."));
 
     fs::remove_dir_all(&root).ok();
 }

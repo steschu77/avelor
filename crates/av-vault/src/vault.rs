@@ -177,8 +177,10 @@ pub struct Changes {
     /// Entities whose file was moved to `.trash` and which left the index.
     pub trashed: Vec<Id>,
     /// The vault-relative paths their files had, and the one a file had
-    /// before it was renamed ([`Index::name_anew`]).
+    /// before a save renamed it.
     pub trashed_files: Vec<PathBuf>,
+    /// Entities whose file a save gave a new name (vault.md#filenames).
+    pub renamed: Vec<Id>,
     /// Entities of `saved` whose body the write changed, so a view showing
     /// the old body can load the new one.
     pub content: Vec<Id>,
@@ -342,6 +344,7 @@ impl FileStep {
 
     /// This step of a file followed by `later`, the same file's.
     fn then(&mut self, later: FileStep) {
+        self.local = later.local;
         // A body the first left alone was then what the later found.
         if let (Place::Vault(was), Place::Vault(found)) = (&mut self.before, later.before) {
             was.body = was.body.take().or(found.body);
@@ -561,6 +564,7 @@ impl Index {
             if body_changed {
                 changes.content.push(*id);
             }
+            self.follow_name(id, changes);
             self.keep_step(id, before, changes);
         }
         Ok(outcome)
@@ -653,7 +657,7 @@ impl Index {
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
         let id = file.id;
-        match file.transition(op) {
+        let moved = match file.transition(op) {
             (Place::Vault(_), Place::Vault(state)) => self.update(&id, changes, |d| state.put(d)),
             (Place::Trash(Some(trashed)), Place::Vault(state)) => {
                 let state = state.clone();
@@ -670,7 +674,13 @@ impl Index {
             }
             (Place::Trash(None), Place::Vault(_)) => Err(Error::NotFound),
             (Place::Trash(_), Place::Trash(_)) => Ok(SaveOutcome::Unchanged),
+        };
+        // The save may have renamed it, and a step being replayed is out of
+        // the history, which follows renames.
+        if let Some(entry) = self.entry(&id) {
+            file.renamed(&entry.local);
         }
+        moved
     }
 
     /// Apply `change` to `id`'s document and save it if that changed

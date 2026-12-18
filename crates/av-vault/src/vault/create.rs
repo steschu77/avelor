@@ -254,33 +254,35 @@ impl Index {
         Ok(true)
     }
 
-    /// Give the file of the new entity `id` the name it would get if it were
-    /// made now ([`filename::generated_name`]), in its folder; its new
-    /// vault-relative path, `None` if it keeps its name. A file changed
-    /// outside the app keeps it.
-    pub fn name_anew(&mut self, id: &Id, changes: &mut Changes) -> Result<Option<PathBuf>> {
+    /// After a save of `id`: its file gets the name its date, title and type
+    /// give now ([`filename::renamed`]), if its name is one generated for
+    /// it and it doesn't say `rename: false`. A rename that fails leaves the
+    /// name, in the log; the next save tries again.
+    pub(super) fn follow_name(&mut self, id: &Id, changes: &mut Changes) {
         let Some(&i) = self.by_id.get(id) else {
-            return Ok(None);
+            return;
         };
         let entry = &self.documents[i];
-        let name = filename::generated_name(&entry.doc);
-        if !entry.is_writable() || entry.local.ends_with(&name) || entry.changed_on_disk()? {
-            return Ok(None);
+        let name = entry.local.file_name().and_then(|n| n.to_str());
+        let Some(name) = name.and_then(|name| filename::renamed(name, &entry.doc)) else {
+            return;
+        };
+        if entry.doc.rename() == Some(false) {
+            return;
         }
         let (path, local) = (
             entry.path.with_file_name(&name),
             entry.local.with_file_name(&name),
         );
-        if path.try_exists()? {
-            return Err(Error::FileExists { path: local });
+        if let Err(err) = rename_new(&entry.path, &path) {
+            log::warn!("{:?} keeps its name: {err}", entry.local);
+            return;
         }
-        fs::rename(&entry.path, &path)?;
         let entry = &mut self.documents[i];
         entry.path = path;
-        let before = std::mem::replace(&mut entry.local, local.clone());
+        let before = std::mem::replace(&mut entry.local, local);
         changes.trashed_files.push(before);
-        changes.saved.push(*id);
-        Ok(Some(local))
+        changes.renamed.push(*id);
     }
 
     /// Whether an entity or a transaction of the vault is linked to `id`.
@@ -354,6 +356,17 @@ impl Index {
         let entry = self.entry(id)?;
         Some(entry.path.with_file_name(original_file(&entry.doc)?))
     }
+}
+
+// ----------------------------------------------------------------------------
+/// Rename `from` to `to`, never over an existing file.
+fn rename_new(from: &Path, to: &Path) -> Result<()> {
+    if to.try_exists()? {
+        return Err(Error::FileExists {
+            path: to.to_path_buf(),
+        });
+    }
+    Ok(fs::rename(from, to)?)
 }
 
 // ----------------------------------------------------------------------------

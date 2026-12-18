@@ -220,7 +220,11 @@ fn an_import_keeps_a_single_image_and_hands_its_documents_to_the_analysis() {
         shown(&sent[2]["data"]["label"]),
         "Analysing scans \u{b7} scans"
     );
-    let path = |i: usize| h.vault().join(sent[i]["data"]["path"].as_str().unwrap());
+    // Where the analysis's title and date put them.
+    let path = |i: usize| {
+        let id = Id::parse(sent[i]["data"]["id"].as_str().unwrap()).unwrap();
+        h.app.vault.index().entry(&id).unwrap().path.clone()
+    };
     let (single, double) = (path(0), path(1));
 
     let text = fs::read_to_string(&single).unwrap();

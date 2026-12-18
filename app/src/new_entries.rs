@@ -1,8 +1,7 @@
 //! The new entities whose card is open (`saving.md#new-entries`): New makes
 //! an entity at once, without a title, and the page keeps it among those in
 //! edit mode until its card is left (`documents::set_editing`). Left as it
-//! was made, it is taken back as if New had never been picked; else its
-//! file gets the name that fits what it holds now (`vault.md#filenames`).
+//! was made, it is taken back as if New had never been picked.
 
 use std::collections::HashSet;
 
@@ -55,26 +54,19 @@ pub(crate) fn leave_all(app: &mut App) {
 }
 
 // ----------------------------------------------------------------------------
-/// Take `id` back if it is as it was made, else name its file anew. A
-/// failure is logged only: the entity stays as it is.
+/// Take `id` back if it is as it was made. A failure is logged only: the
+/// entity stays as it is.
 fn finish(app: &mut App, id: &Id) {
-    let made = app.vault.history.making(id).cloned();
-    let taken_back = match &made {
-        Some(made) => app.edit(|index, changes| index.take_back(made, changes)),
-        None => Ok(false),
+    let Some(made) = app.vault.history.making(id).cloned() else {
+        return;
     };
-    match taken_back {
+    match app.edit(|index, changes| index.take_back(&made, changes)) {
         Ok(true) => {
             log::info!("New entity {id}: left as it was made, taken back");
-            return app.vault.history.forget(id);
+            app.vault.history.forget(id);
         }
         Ok(false) => {}
         Err(err) => log::warn!("New entity {id}: not taken back: {err}"),
-    }
-    match app.edit(|index, changes| index.name_anew(id, changes)) {
-        Ok(Some(local)) => app.vault.history.renamed(id, &local),
-        Ok(None) => {}
-        Err(err) => log::warn!("New entity {id}: its file keeps its name: {err}"),
     }
 }
 
@@ -157,35 +149,28 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn one_titled_gets_its_files_name_once_left() {
+    fn one_titled_is_named_after_its_title_at_once() {
         let (mut h, _) = notes("new-titled", 1);
         let id = opened(&mut h, NOTE(), json!({ "date": "2026-10-06" }));
         let untitled = made(&h).remove(0);
         assert!(untitled.to_string_lossy().contains(".untitled."));
-        h.call("set_title", json!({ "id": id, "title": "Shopping list" }));
-        let files = made(&h);
-        assert_eq!(files, [untitled.as_path()], "not while its card is open");
-
-        let sent = leave(&mut h);
-        assert_eq!(shape(&sent), ["entity", "reply"]);
+        let sent = h.call("set_title", json!({ "id": id, "title": "Shopping list" }));
         let named = made(&h);
         assert_eq!(named.len(), 1);
         let name = named[0].file_name().unwrap().to_string_lossy().to_string();
         assert!(name.starts_with("20261006T0000.shopping-list."), "{name}");
         assert_eq!(sent[0]["data"]["path"], *named[0].to_string_lossy());
+        assert_eq!(shape(&leave(&mut h)), ["reply"], "left, it stays");
+        assert_eq!(made(&h), named);
 
-        // Undone and done again it goes back to where it is now.
+        // Undone it goes back to its first name, done again to this one.
         h.call("undo", json!({}));
+        assert_eq!(made(&h), [untitled.as_path()]);
         h.call("undo", json!({}));
         assert!(made(&h).is_empty() && trash(&h));
         h.call("redo", json!({}));
-        assert_eq!(made(&h), named);
-
-        // Its card opened again, it keeps its name.
+        assert_eq!(made(&h), [untitled.as_path()]);
         h.call("redo", json!({}));
-        h.call("set_editing", json!({ "ids": [id] }));
-        h.call("set_title", json!({ "id": id, "title": "Other" }));
-        leave(&mut h);
         assert_eq!(made(&h), named);
     }
 

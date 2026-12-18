@@ -880,13 +880,19 @@ impl App {
     /// (`Vault::save_content`), and taking in a change made outside the app
     /// (`Vault::reload`, `Vault::refresh`) are not edits by the app. An
     /// event it wrote may wait to be pushed to Google (`calendar::changed`).
-    /// A new entity's source names the user (`me::by`).
+    /// A new entity's source names the user (`me::by`). The steps to undo
+    /// follow the files it renamed.
     pub fn edit<R>(&mut self, f: impl FnOnce(&mut Index, &mut Changes) -> Result<R>) -> Result<R> {
         let mut changes = Changes {
             by: me::by(self),
             ..Changes::default()
         };
         let result = f(&mut self.vault.index, &mut changes);
+        for id in &changes.renamed {
+            if let Some(entry) = self.vault.index.entry(id) {
+                self.vault.history.renamed(id, &entry.local);
+            }
+        }
         self.vault.keep_edited(&changes);
         self.post_changes(&changes);
         calendar::changed(self, changes.created.iter().chain(&changes.saved));
