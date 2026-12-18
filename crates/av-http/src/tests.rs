@@ -214,6 +214,19 @@ fn error_statuses_are_responses() {
 }
 
 // ----------------------------------------------------------------------------
+#[test]
+fn a_line_break_in_a_header_refuses_the_request() {
+    let client = client();
+    let request = client.request(Method::Get, "http://127.0.0.1:9/");
+    let sent = request.header("X-Name", "a\r\nX-Other: b").send();
+    assert!(
+        matches!(sent, Err(Error::InvalidArgument { ref arg }) if arg == "X-Name"),
+        "{:?}",
+        sent.err()
+    );
+}
+
+// ----------------------------------------------------------------------------
 /// A reason parser as an API's: `{"reason": …, "message": …}`.
 fn reason_of(body: &[u8]) -> Option<(String, String)> {
     let json: serde_json::Value = serde_json::from_slice(body).ok()?;
