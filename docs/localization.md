@@ -105,7 +105,7 @@ language does. A change takes effect at the next start.
 ## The build's check <a id="check"></a>
 
 The build reads the catalogs and the keys the page's script and the
-host's sources use (`av-texts`), and fails, each problem listed with its
+host's sources use (`av-bundle`'s `texts`), and fails, each problem listed with its
 catalog, on:
 
 - a catalog that isn't an object of texts, a count's forms without

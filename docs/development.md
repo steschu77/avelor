@@ -41,7 +41,7 @@
 - The build bundles the page's modules and checks them
   (`development.md#the-bundled-page`); `av-bundle`'s rules have their own
   tests. It checks the catalogs too (`localization.md#check`), with
-  `av-texts`' rules tested the same way.
+  the rules of `av-bundle`'s `texts` tested the same way.
 - `cargo fmt --all --check` and
   `cargo clippy --workspace --all-targets -- -D warnings`.
 - `python tools/notices.py --check`, the third-party notices as

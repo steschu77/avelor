@@ -34,6 +34,7 @@ name = "av-bundle"
 version = "0.2.0"
 dependencies = [
  "oxc",
+ "serde_json",
 ]
 
 [[package]]
@@ -88,14 +89,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "av-texts"
-version = "0.2.0"
-dependencies = [
- "oxc",
- "serde_json",
-]
-
-[[package]]
 name = "av-utils"
 version = "0.2.0"
 dependencies = [
@@ -128,7 +121,6 @@ dependencies = [
  "av-llm",
  "av-pdf",
  "av-store",
- "av-texts",
  "av-utils",
  "av-vault",
  "embed-resource",

@@ -5,7 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-oxc = { workspace = true, features = ["semantic"] }
+oxc = { workspace = true, features = ["semantic", "ast_visit"] }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true
