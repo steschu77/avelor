@@ -265,7 +265,8 @@ with, the model gone, too many requests (`ai::meets_all`). The item that
 met it is asked again on Resume, not counted as failed. Stop ends a
 paused job as a running one. A vault switch stops the jobs bound to the vault and the
 assistant's replies, and opens the new vault once they have ended
-(`switch_vault_when_stopped`); Rebuild index opens the same vault this
+(`switch_vault_when_stopped`), stopping a reply begun meanwhile; Rebuild
+index opens the same vault this
 way. Those that keep a journal go on when their vault is open again
 (`#journal`). A new long operation becomes a job through
 this helper, not a slot with callbacks of its own.
