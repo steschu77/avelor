@@ -388,6 +388,23 @@ fn pages_read_again_replace_their_documents_text_only_whole() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn import_waits_for_the_index() {
+    let (mut h, folder) = with_scans("scan-import-indexing");
+    read_page(&mut h, &folder, "a.jpg", "# A");
+    let root = h.vault();
+    h.app.run_indexing(root);
+    let import = json!({ "watch": WATCH_ID, "docs": [{ "files": ["a.jpg"] }] });
+    let sent = h.call("scan_import", import);
+    let message = shown(&sent[0]["err"]["text"]);
+    assert!(
+        message.starts_with("The vault is still being read"),
+        "{sent:?}"
+    );
+    h.wait_indexed();
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn a_watch_whose_analysis_has_no_working_pick_neither_reads_nor_imports() {
     let (mut h, folder) = with_scans("scan-analysis-blocked");
     read_page(&mut h, &folder, "a.jpg", "# A");

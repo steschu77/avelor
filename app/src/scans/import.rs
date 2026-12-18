@@ -65,8 +65,12 @@ pub(super) struct NotImported<'a> {
 /// import.md#import-scans says (`write_document`). Answers `{imported,
 /// failed}` after an `entity` event per document written; then, with the
 /// watch's analysis on, the documents written are analysed as a job, a
-/// title the user gave kept (`analysis::analyse`).
+/// title the user gave kept (`analysis::analyse`). Refused while the vault
+/// is indexed: what the index doesn't hold yet would be imported again.
 pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
+    let Some(req) = app.once_indexed(req) else {
+        return;
+    };
     let (watch, root, name, kind, keep, analysis) = match app.watches.get(request.watch) {
         Ok(watch) => {
             let settings = watch.settings();
