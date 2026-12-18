@@ -50,8 +50,8 @@ which answers through a `Req`.
   still being read; try again in a moment.", `App::once_indexed`): what
   looks up in the index whether the vault has an entity already, and would
   make one not read yet a second time: `calendar_sync`, `email_search`,
-  `email_fetch`, `statements_import`, `scan_list`, `apply_proposals`, and
-  `set_me`. The page dims what acts at once; Fetch email and Import scans
+  `email_fetch`, `statements_import`, `scan_list`, `scan_import`,
+  `apply_proposals`, and `set_me`. The page dims what acts at once; Fetch email and Import scans
   wait and ask once the vault is open.
 - **Long operations answer once they have started**: a job (email fetch,
   calendar sync, scan read) with `{job}`, then reports through `job`
