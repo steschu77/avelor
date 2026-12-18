@@ -235,7 +235,7 @@ fn start(app: &mut App, work: ReadWork, written: Vec<Id>, going_on: Option<Going
         resolved.model
     );
     let ids: Vec<Id> = queue.iter().copied().collect();
-    let mut queue = AiQueue::new(Some(resolved.account), queue);
+    let mut queue = AiQueue::new(Some(resolved.choice()), queue);
     match going_on {
         Some(going_on) => {
             analysis::left_out(app.vault.index(), &going_on.out, &mut queue);

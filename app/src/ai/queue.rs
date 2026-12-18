@@ -8,14 +8,14 @@ use std::collections::VecDeque;
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 
-use crate::ai::accounts::AiAccounts;
+use crate::ai::accounts::{AiAccounts, ModelChoice};
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
 pub struct AiQueue<T> {
-    /// The model's account; none where nothing needs a model (a PDF watch
-    /// that reads text layers only).
-    account: Option<Id>,
+    /// The model and its account; none where nothing needs a model (a PDF
+    /// watch that reads text layers only).
+    ai: Option<ModelChoice>,
     waiting: VecDeque<T>,
     /// The item the model has; stopping the job cancels it.
     current: Option<T>,
@@ -29,9 +29,9 @@ pub struct AiQueue<T> {
 
 impl<T> AiQueue<T> {
     // ------------------------------------------------------------------------
-    pub fn new(account: Option<Id>, items: VecDeque<T>) -> Self {
+    pub fn new(ai: Option<ModelChoice>, items: VecDeque<T>) -> Self {
         Self {
-            account,
+            ai,
             total: items.len(),
             waiting: items,
             current: None,
@@ -52,7 +52,7 @@ impl<T> AiQueue<T> {
 
     // ------------------------------------------------------------------------
     pub fn account(&self) -> Option<Id> {
-        self.account
+        self.ai.as_ref().map(|ai| ai.account)
     }
 
     // ------------------------------------------------------------------------
@@ -90,12 +90,13 @@ impl<T> AiQueue<T> {
 
     // ------------------------------------------------------------------------
     /// Whether the account may take another item now: the items so far are
-    /// counted (`ai::account_used`). At its spend limit the refusal's words.
-    pub fn check_limit(&self, ai: &AiAccounts) -> Result<(), Text> {
-        let Some(account) = self.account else {
+    /// counted (`ai::account_used`). Refused by the spend limit, its words.
+    pub fn check_limit(&self, accounts: &AiAccounts) -> Result<(), Text> {
+        let Some(ai) = &self.ai else {
             return Ok(());
         };
-        ai.check_limit(account, DateTime::now())
+        accounts
+            .check_limit(ai, DateTime::now())
             .map_err(|refusal| refusal.text)
     }
 

@@ -190,7 +190,9 @@ last-sync: 2026-09-27T10:30:00Z
   * `offered`: the models offered wherever a model is picked (ticked on
     the Accounts page; `accounts.md#model-choice`)
   * `spend-limit`: USD a month; once this month's calls cost that much,
-    the account takes no more until the next month or a higher limit
+    the account takes no more until the next month or a higher limit. A
+    model without a known price can't be counted, so under a limit it
+    isn't called at all (`#model-choice`)
   * `context-length`: Ollama's: the tokens of context it runs the
     account's models with (`assistant.md#context`), or `ollama`, as set in
     Ollama; without it 16,384
@@ -211,7 +213,11 @@ What an AI account's calls cost is kept beside its file, in
 `<name>.spend.yaml` (`openai.yaml` → `openai.spend.yaml`): per month (UTC,
 as the providers bill) and per model, the calls, the calls whose price the
 app doesn't know (they count as free), the cost in USD from the price
-table, and the tokens. It is written after every use: an assistant
+table, and the tokens. The table (av-llm's `usage.rs`) prices a model by
+its id, or by the id it is a dated version of (`claude-haiku-4-5-20251001`,
+`gpt-5-2025-08-07`) or with `-latest`; any other model has no price, a
+new minor version too (`claude-opus-5-6` isn't Opus 5). Ollama on this
+PC is free. It is written after every use: an assistant
 reply, an email or a document analysed, a file read
 (`ai::account_used` → `AiAccounts::record_spend`), so the
 Accounts page's "This month" survives a restart; a stopped reply records
@@ -378,7 +384,10 @@ a request; `aiModelOf(choice)` mirrors the check for its hints. Refused:
   limit" and takes no input; Import scans and the attachments' reading
   pause before their next file, the email analysis before its next email
   (each with a notice; `check_limit` before each), and go on with Resume
-  once the limit allows (`architecture.md#jobs`); a call already running finishes (`Error::SpendLimit`).
+  once the limit allows (`architecture.md#jobs`); a call already running finishes (`Error::SpendLimit`);
+- under a spend limit, a model without a known price (`#spend-file`):
+  "claude-opus-5-6 has no known price, so the spend limit can't count it;
+  pick another model." (`spend_limit`), as for a reached limit.
 
 No other model is ever tried in place of the pick: it could send a
 document to another provider. The picker (`aiModelPicker`, `aiShowModels`
