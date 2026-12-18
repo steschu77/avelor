@@ -513,14 +513,19 @@ impl App {
     /// Run `work` on a worker under the job `id`'s `Cancel`, then `apply` its
     /// output on the UI thread -- also after the job was stopped, so it can
     /// keep what the work did before (a sync's pushes) and end itself. Each
-    /// continuation checks that its job is still running.
+    /// continuation checks that its job is still running. A thread that
+    /// can't start ends the job, "failed: …".
     pub fn run_job<T: Send + 'static>(
         &self,
         id: Id,
         work: impl FnOnce(&Cancel) -> T + Send + 'static,
         apply: impl FnOnce(&mut App, T) + Send + 'static,
     ) {
-        self.spawn(self.job_cancel(id), true, work, apply);
+        if let Err(e) = self.try_spawn(self.job_cancel(id), true, work, apply) {
+            let failed = Text::new("job.failed").arg("error", e.to_string());
+            self.ui()
+                .send_to_ui(move |app| app.end_job(id, vec![failed]));
+        }
     }
 
     // ------------------------------------------------------------------------
