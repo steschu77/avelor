@@ -824,7 +824,8 @@ assistantMessagesEl.addEventListener('click', ev => {
 
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
-  state => state.selected_thread, state => state.selected_new, state => state.threads_rev,
+  state => state.selected_thread, state => state.selected_transaction, state => state.selected_leg,
+  state => state.selected_new, state => state.threads_rev,
 ], (_values, state) => assistantShow(state));
 
 store.subscribe([state => state.accounts_rev, state => state.settings_rev, state => state.me], () => renderAssistant());
