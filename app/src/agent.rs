@@ -34,10 +34,11 @@ pub struct Skill {
 
 impl Skill {
     // ------------------------------------------------------------------------
-    /// The version of its prompts, the instructions and the tools'
-    /// descriptions and arguments: the log names it with a run.
+    /// The version of its prompts, the instructions, what placeholders are
+    /// and the tools' descriptions and arguments: the log names it with a
+    /// run.
     pub fn version(&self) -> String {
-        let mut text = self.instructions.to_string();
+        let mut text = format!("{}{}", self.instructions, crate::ai::context::PLACEHOLDERS);
         for spec in self.tools.iter().filter_map(|name| tools::spec(name)) {
             text.push_str(spec.description);
             text.push_str(&(spec.schema)().to_string());

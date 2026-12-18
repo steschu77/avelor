@@ -200,8 +200,10 @@ then each new one as a result shows it; nothing is kept for them. Ids in the
 conversation's text go to the model as handles, and the reply is written
 with the ids: a link to a handle it was never shown keeps only its label.
 Each item goes through the gate as the context does (`#context`): a
-`masked` one's values as placeholders, kept with the conversation; one kept
-out counted in a line and named in the reply's left out. A sum leaves out
+`masked` one's values as placeholders, kept with the conversation, the
+first result of a run that has any telling the model what they are, as the
+context does unless it did; one kept out counted in a line and named in the
+reply's left out. A sum leaves out
 what the model may not see whole: statements are `masked` by their kind, so
 a model off this PC gets their transactions as placeholders, and no sums.
 

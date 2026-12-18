@@ -815,8 +815,12 @@ fn tool_done(
     id: Id,
     reply: Id,
     call: ToolCall,
-    outcome: run::Outcome,
+    mut outcome: run::Outcome,
 ) -> Vec<Action> {
+    if let Ok((_, conversation)) = conversation_of(app, &id) {
+        let named = |name: &String| outcome.text.contains(&format!("{{{name}}}"));
+        outcome.placeholders = conversation.placeholders.keys().any(named);
+    }
     let Some(run) = writing_mut(app, id, reply).and_then(|w| w.run.as_mut()) else {
         return Vec::new();
     };
@@ -1855,6 +1859,72 @@ mod tests {
             .filter(|m| m["role"] == role)
             .filter_map(|m| m["content"].as_str())
             .find(|content| content.contains(text))
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_cloud_model_is_told_once_what_the_placeholders_in_its_results_are() {
+        use crate::ai::context::PLACEHOLDERS;
+        const BANK: &str = "01955b3b-ca80-7fef-afbe-46d15556d9a1";
+        let model = "m:cloud";
+        let bank = format!(
+            "id: {BANK}\ntitle: Checking\nbank-account:\n  type: checking\n  currency: EUR\n"
+        );
+        let statement = format!(
+            "id: {}\ntitle: October\nstatement:\n  account: {BANK}\n  transactions:\n  - id: {}\n    date: 2026-10-01\n    amount: -1150.0\n    receiver: Shady Pines\n    title: Rent October\n",
+            Id::generate(),
+            Id::generate()
+        );
+        let turns = [
+            calling("money_transactions", json!({ "party": "Shady Pines" })),
+            calling("money_transactions", json!({ "words": "Rent" })),
+            json!({ "content": "You paid {october-amount}." }),
+        ];
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let address = FakeOllama::new(&[model])
+            .with_tools(&turns)
+            .recording(&requests)
+            .start();
+        let account =
+            format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: ['{model}']\n");
+        let settings = format!("chat-model:\n  account: {OLLAMA_ID}\n  model: '{model}'\n");
+        let files = [
+            ("Accounts/checking.bnk.yaml", bank),
+            ("Accounts/oct.txs.yaml", statement),
+            (".avelor/accounts/ollama.yaml", account),
+            (".avelor/vault.yaml", settings),
+        ];
+        let mut h = Harness::with_vault("chat-told", &files);
+        let args = json!({ "text": "What was the rent?" });
+        let request = json!({ "id": 1, "cmd": "chat_send", "args": args });
+        h.app.on_web_message(request.to_string());
+        let written = |sent: &[String]| {
+            events(&parse(sent), "conversation").iter().any(|c| {
+                let messages = c["messages"].as_array().unwrap();
+                messages.len() == 2 && messages.iter().all(|m| m["status"] != "writing")
+            })
+        };
+        let sent = parse(&h.wait_for(written));
+        let requests = requests.lock().unwrap().clone();
+
+        assert_eq!(requests.len(), 3);
+        let first = holding(&requests[1], "tool", "{october-amount}").unwrap();
+        assert!(first.ends_with(PLACEHOLDERS), "{first}");
+        assert!(!first.contains("1150"), "{first}");
+        let told = |request: &Value| {
+            let messages = request["messages"].as_array().unwrap();
+            let telling = |m: &&Value| {
+                m["content"]
+                    .as_str()
+                    .is_some_and(|c| c.contains(PLACEHOLDERS))
+            };
+            messages.iter().filter(telling).count()
+        };
+        assert_eq!(told(&requests[2]), 1, "told once");
+        let done = events(&sent, "conversation");
+        let reply = &done.last().unwrap()["messages"][1];
+        let content = reply["content"].as_str().unwrap();
+        assert!(content.contains("1150"), "{content}");
     }
 
     // ------------------------------------------------------------------------
