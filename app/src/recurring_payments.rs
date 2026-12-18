@@ -3,7 +3,7 @@
 //! `set_recurring_payment`), and its transactions name it
 //! (`set_transaction_recurring_payment`). The statements import puts each new
 //! transaction into the recurring payment it pays (`join_new`,
-//! import.md#statements), the days of its schedule from av-utils' `schedule`.
+//! import.md#statements), the days of its schedule from av-vault's `schedule`.
 //! The page reads a recurring payment's occurrences with the calendar's
 //! expander.
 
@@ -12,9 +12,9 @@ use std::path::Path;
 use av_utils::datetime::Date;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
-use av_utils::schedule::occurrences;
 use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{Bare, RecurringPayment, Roles, Source, Transaction, to_cents};
+use av_vault::schedule::occurrences;
 use av_vault::schema::layout;
 use av_vault::shared::ContactRef;
 use av_vault::vault::{Index, SaveOutcome};

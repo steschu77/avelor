@@ -6,10 +6,10 @@ use std::collections::HashMap;
 
 use av_utils::datetime::{Date, DateTime};
 use av_utils::id::Id;
-use av_utils::schedule;
 use av_utils::text::cut_marked;
 use av_vault::document::Document;
 use av_vault::envelope::{DocumentType, Event};
+use av_vault::schedule;
 use serde_json::Value;
 
 use super::run::Outcome;

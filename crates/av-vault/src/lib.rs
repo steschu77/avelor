@@ -15,6 +15,7 @@ pub mod filename;
 pub mod html;
 pub mod markdown;
 pub mod md_writer;
+pub mod schedule;
 pub mod schema;
 pub mod shared;
 pub mod vault;

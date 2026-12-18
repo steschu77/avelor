@@ -1,10 +1,11 @@
-//! Schedules (RFC 5545): the days a schedule's lines give, read as the page
+//! Schedules (RFC 5545, `vault.md#event`): whether lines are one as Google
+//! keeps it (`is_schedule`), and the days its lines give, read as the page
 //! reads them (`model/schedule.js`): an `RRULE` daily, weekly, monthly or
 //! yearly, with `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY` (weekdays; with an
 //! ordinal such as `2TU` or `-1FR` in a month), `BYMONTHDAY` and
 //! `BYMONTH`, and the days its `EXDATE` lines leave out.
 
-use crate::datetime::{Date, Month, days_in_month};
+use av_utils::datetime::{Date, Month, days_in_month};
 
 const WEEKDAYS: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 /// How many periods are read at most, as on the page.
@@ -119,6 +120,37 @@ fn ical_day(text: &str) -> Option<Date> {
 }
 
 // ----------------------------------------------------------------------------
+/// A line's property name, without its parameters, and its value:
+/// `EXDATE;TZID=Europe/Berlin:20261012T100000`. None without a `:`.
+fn property(line: &str) -> Option<(&str, &str)> {
+    let (name, value) = line.split_once(':')?;
+    Some((name.split(';').next().unwrap_or_default(), value))
+}
+
+// ----------------------------------------------------------------------------
+/// Whether `lines` are a schedule as Google keeps one: one `RRULE` with a
+/// `FREQ`, beside `EXDATE` and `RDATE` lines. What the rule says isn't
+/// checked: Google takes rules `occurrences` doesn't read.
+pub fn is_schedule(lines: &[String]) -> bool {
+    let mut rules = Vec::new();
+    for line in lines {
+        let Some((name, value)) = property(line) else {
+            return false;
+        };
+        match name.to_ascii_uppercase().as_str() {
+            "RRULE" => rules.push(value),
+            "EXDATE" | "RDATE" => {}
+            _ => return false,
+        }
+    }
+    let freq = |rule: &str| {
+        rule.split(';')
+            .any(|part| part.to_ascii_uppercase().starts_with("FREQ="))
+    };
+    matches!(rules[..], [rule] if freq(rule))
+}
+
+// ----------------------------------------------------------------------------
 /// The days of the schedule `lines` from `from` on, to `until` and `last`;
 /// `None` without an RRULE `rule` reads. Without `BYMONTHDAY`, `BYDAY` or
 /// `BYMONTH`, `from`'s day, weekday or month; a day a month doesn't have is
@@ -131,8 +163,7 @@ pub fn occurrences(
 ) -> Option<Vec<Date>> {
     let mut found = None;
     let mut excluded = Vec::new();
-    for (name, value) in lines.iter().filter_map(|line| line.split_once(':')) {
-        let name = name.split(';').next().unwrap_or_default();
+    for (name, value) in lines.iter().filter_map(|line| property(line)) {
         if name.eq_ignore_ascii_case("RRULE") {
             found = Some(value);
         } else if name.eq_ignore_ascii_case("EXDATE") {
@@ -279,7 +310,7 @@ fn weekdays_in_month(year: i32, month: Month, length: i32, by: ByDay) -> Vec<i32
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::datetime::DateTime;
+    use av_utils::datetime::DateTime;
 
     fn day(text: &str) -> Date {
         DateTime::from_iso8601(text).unwrap().date
