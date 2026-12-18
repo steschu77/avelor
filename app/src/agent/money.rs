@@ -16,6 +16,7 @@ use super::run::Outcome;
 use super::tools::{self, Ctx, iso};
 use crate::ai::context;
 use crate::ai::policy::{self, Reach};
+use crate::bank::{currency_of, money_text};
 
 /// The rows of a page.
 const PAGE: usize = 25;
@@ -185,24 +186,6 @@ fn party_of(ctx: &mut Ctx, tx: &Transaction) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// The currency of the bank account `account`.
-fn currency(ctx: &Ctx, account: Option<Id>) -> String {
-    let account = account.and_then(|id| ctx.index.get(&id));
-    let block = account.and_then(|d| d.roles().bank_account.as_ref());
-    block.and_then(|b| b.currency.clone()).unwrap_or_default()
-}
-
-// ----------------------------------------------------------------------------
-/// `cents` with two decimals, and `currency`.
-fn money(cents: i64, currency: &str) -> String {
-    let sign = if cents < 0 { "-" } else { "" };
-    let abs = cents.unsigned_abs();
-    format!("{sign}{}.{:02} {currency}", abs / 100, abs % 100)
-        .trim_end()
-        .to_string()
-}
-
-// ----------------------------------------------------------------------------
 /// `money_transactions`: the transactions a filter keeps, a row each.
 pub fn transactions(ctx: &mut Ctx, args: &Value) -> Outcome {
     let filter = match filter(ctx, args) {
@@ -255,7 +238,8 @@ fn whole_row(ctx: &mut Ctx, f: &Found, with_account: bool) -> String {
     let tx = f.tx;
     let handle = tx.id.map(|id| ctx.handles.of(id)).unwrap_or_default();
     let day = tx.day().map(iso).unwrap_or_default();
-    let amount = money(tx.cents().unwrap_or_default(), &currency(ctx, f.account));
+    let currency = currency_of(ctx.index, f.account);
+    let amount = money_text(tx.cents().unwrap_or_default(), &currency);
     let mut row = format!("{day} · {handle} · {amount} · {}", party_of(ctx, tx));
     if let Some(title) = &tx.title {
         row.push_str(&format!(" · {title}"));
@@ -377,7 +361,7 @@ pub fn sums(ctx: &mut Ctx, args: &Value) -> Outcome {
                 None => String::new(),
             },
         };
-        let currency = currency(ctx, f.account);
+        let currency = currency_of(ctx.index, f.account);
         let sum = groups.entry((group, currency.clone())).or_default();
         *sum = (sum.0 + cents, sum.1 + 1);
         let total = totals.entry(currency).or_default();
@@ -386,7 +370,7 @@ pub fn sums(ctx: &mut Ctx, args: &Value) -> Outcome {
     let mut lines: Vec<String> = groups
         .iter()
         .map(|((group, currency), (cents, n))| {
-            format!("{group} · {} · {}", money(*cents, currency), count(*n))
+            format!("{group} · {} · {}", money_text(*cents, currency), count(*n))
         })
         .collect();
     if lines.is_empty() {
@@ -397,7 +381,7 @@ pub fn sums(ctx: &mut Ctx, args: &Value) -> Outcome {
     for (currency, (cents, n)) in &totals {
         lines.push(format!(
             "Total · {} · {}",
-            money(*cents, currency),
+            money_text(*cents, currency),
             count(*n)
         ));
     }

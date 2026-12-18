@@ -130,13 +130,15 @@ Each entity goes as far as its classification reaches the model
 asks): whole; for a `masked` one and a model off this PC, its frontmatter
 with each value a placeholder (`{checking-iban}`, its ids and title, date,
 labels, projects, kind and classification kept) and its body left out, the
-model told to write a placeholder as it is where the value belongs; or
+model told to write a placeholder as it is where the value belongs, and
+that it can't read, add up or compare the values; or
 not at all (a thread's member as `left-out: true`, a linked entity as a
 line saying the model can't see it). A model is on this PC when it is an
 Ollama account's at a loopback address, but not one of its cloud tags
 (`gpt-oss:120b-cloud`). The conversation keeps what each placeholder
 names (`vault.md#conversation`), never the value; the reply shows the
-vault's value in its place, filled in by the host as it renders it, and
+vault's value in its place, filled in by the host as it renders it (a
+transaction's amount with its account's currency, its date as its day), and
 says it does (`personal`): saved as a document, or + Task from this, what
 it makes is `masked`. The reply names what its model wasn't given ("Kept
 from gpt-5: “Checking”: its personal values as placeholders · “Diary”

@@ -1878,7 +1878,7 @@ mod tests {
         let turns = [
             calling("money_transactions", json!({ "party": "Shady Pines" })),
             calling("money_transactions", json!({ "words": "Rent" })),
-            json!({ "content": "You paid {october-amount}." }),
+            json!({ "content": "You paid {october-amount} on {october-date}." }),
         ];
         let requests = Arc::new(Mutex::new(Vec::new()));
         let address = FakeOllama::new(&[model])
@@ -1923,8 +1923,7 @@ mod tests {
         assert_eq!(told(&requests[2]), 1, "told once");
         let done = events(&sent, "conversation");
         let reply = &done.last().unwrap()["messages"][1];
-        let content = reply["content"].as_str().unwrap();
-        assert!(content.contains("1150"), "{content}");
+        assert_eq!(reply["content"], "You paid -1150.00 EUR on 2026-10-01.");
     }
 
     // ------------------------------------------------------------------------

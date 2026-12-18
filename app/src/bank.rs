@@ -18,6 +18,7 @@ use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{BankAccount, Bare, Import, Roles, Source, Transaction, to_cents};
 use av_vault::schema::layout;
 use av_vault::shared::ContactRef;
+use av_vault::vault::Index;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -289,6 +290,25 @@ pub(crate) struct NewAccount {
     account_type: String,
     #[serde(default)]
     bank: String,
+}
+
+// ----------------------------------------------------------------------------
+/// `cents` with two decimals and `currency`, as a model reads money: the
+/// agent's rows, a placeholder filled in (`ai::policy::fill`).
+pub(crate) fn money_text(cents: i64, currency: &str) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let abs = cents.unsigned_abs();
+    format!("{sign}{}.{:02} {currency}", abs / 100, abs % 100)
+        .trim_end()
+        .to_string()
+}
+
+// ----------------------------------------------------------------------------
+/// The currency of the bank account `account`, empty if it names none.
+pub(crate) fn currency_of(index: &Index, account: Option<Id>) -> String {
+    let account = account.and_then(|id| index.get(&id));
+    let block = account.and_then(|d| d.roles().bank_account.as_ref());
+    block.and_then(|b| b.currency.clone()).unwrap_or_default()
 }
 
 // ----------------------------------------------------------------------------

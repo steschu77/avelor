@@ -35,8 +35,9 @@ about something else.";
 /// What the model is told of placeholders, when it got any: with the
 /// context, or with a tool's first result that has them (`agent::run`).
 pub const PLACEHOLDERS: &str = "Values in braces, like {checking-iban}, stand for personal data \
-the user's PC keeps from you: where such a value belongs, write its placeholder as it is, \
-and the user sees the value.";
+the user's PC keeps from you. Where such a value belongs, write its placeholder as it is: the \
+user sees the value there, so don't say you can't give it. You can't read the values yourself: \
+don't add them up, compare them or conclude anything from them.";
 
 /// What stands for the body of an entity given as placeholders.
 const WITHHELD: &str = "(left out: personal, kept on the user's PC)";

@@ -300,14 +300,38 @@ pub fn fill(text: &str, placeholders: &Placeholders, index: &Index) -> String {
     out
 }
 
-/// The value `placeholder` names, as text.
+/// The value `placeholder` names, as text: a transaction's as the agent's
+/// rows give it (`agent::money`), any other as it is.
 fn value_of(index: &Index, placeholder: &Placeholder) -> Option<String> {
-    let envelope = index.entry(&placeholder.entity)?.doc.envelope()?;
+    let doc = &index.entry(&placeholder.entity)?.doc;
+    if let Some(path) = placeholder.path.strip_prefix("statement.transactions.")
+        && let Some(text) = transaction_value(index, doc, path)
+    {
+        return Some(text);
+    }
+    let envelope = doc.envelope()?;
     let mut value = serde_yaml_ng::to_value(envelope).ok()?;
     let path: Vec<String> = placeholder.path.split('.').map(str::to_string).collect();
     match value_mut(&mut value, &path)? {
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+/// A transaction's amount with two decimals and its account's currency, its
+/// date as its day; `path` is its id and the key.
+fn transaction_value(index: &Index, doc: &Document, path: &str) -> Option<String> {
+    let (id, key) = path.split_once('.')?;
+    let statement = doc.roles().statement.as_ref()?;
+    let mut transactions = statement.transactions.iter();
+    let tx = transactions.find(|tx| tx.id.is_some_and(|tx| tx.to_string() == id))?;
+    match key {
+        "amount" => {
+            let currency = crate::bank::currency_of(index, statement.account);
+            Some(crate::bank::money_text(tx.cents()?, &currency))
+        }
+        "date" => Some(crate::agent::tools::iso(tx.day()?)),
         _ => None,
     }
 }
