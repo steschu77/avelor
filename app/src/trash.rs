@@ -9,7 +9,7 @@ use std::path::Path;
 use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
-use av_vault::envelope::{DocumentType, Source};
+use av_vault::envelope::DocumentType;
 use av_vault::shared::DocType;
 use av_vault::vault::{Changes, Index, Trashed};
 use serde::Serialize;
@@ -41,8 +41,6 @@ struct TrashItem {
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     doc_type: Option<DocType>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    source: Option<Source>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     date: Option<DateTime>,
     /// Why the file couldn't be read, or what is wrong with its frontmatter.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -64,7 +62,6 @@ impl TrashItem {
                     .document
                     .as_ref()
                     .and_then(|d| d.doc_type.clone()),
-                source: doc.source().cloned(),
                 date: doc.date(),
                 error: doc.error().map(|_| Text::new("trash.frontmatter_unread")),
             },
@@ -74,7 +71,6 @@ impl TrashItem {
                 kind: None,
                 title: String::new(),
                 doc_type: None,
-                source: None,
                 date: None,
                 error: Some(Text::new("trash.unread")),
             },

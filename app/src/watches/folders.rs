@@ -70,8 +70,6 @@ pub(crate) struct NewWatch {
     #[serde(default)]
     folder: String,
     #[serde(default)]
-    name: String,
-    #[serde(default)]
     patterns: Vec<String>,
     #[serde(default)]
     collect: Option<Collect>,
@@ -126,7 +124,7 @@ fn check_folder(folder: &str) -> Result<String, (Error, Text)> {
 }
 
 // ----------------------------------------------------------------------------
-/// `create_watch {type, folder, name?, patterns?, collect?, account?,
+/// `create_watch {type, folder, patterns?, collect?, account?,
 /// new_account?}`: save a watch once its folder checks out. A statements
 /// watch may wait for its folder; it imports into `account`, a bank account
 /// no other watch has, or into the new account `new_account`
@@ -153,7 +151,6 @@ pub fn create_watch(app: &mut App, req: Req, new: NewWatch) {
         );
     }
     let mut settings = WatchSettings::new(new.kind, folder);
-    settings.name = new.name.trim().to_string();
     settings.patterns = unique_trimmed(new.patterns);
     if new.kind == WatchKind::Images {
         settings.collect = new.collect;
