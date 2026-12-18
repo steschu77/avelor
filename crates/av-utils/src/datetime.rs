@@ -339,8 +339,10 @@ impl DateTime {
     }
 
     // ------------------------------------------------------------------------
-    /// `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM:SS` with optional fractional seconds
-    /// (dropped) and a `Z` or `±hh:mm`/`±hhmm` offset (converted to UTC).
+    /// `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM` with optional seconds and
+    /// fractional seconds (dropped), a `t` or a space allowed for the `T`, and
+    /// a `Z` or `±hh:mm`/`±hhmm` offset (converted to UTC). Anything else is
+    /// an error.
     pub fn from_iso8601(s: &str) -> Result<Self> {
         let s = s.as_bytes();
 
@@ -353,42 +355,43 @@ impl DateTime {
                 .and_then(|n| T::try_from(n).ok())
         }
 
+        let dashes = s.get(4) == Some(&b'-') && s.get(7) == Some(&b'-');
         let (year, month, day) = (digits(s, 0..4), digits(s, 5..7), digits(s, 8..10));
-        let (Some(year), Some(month), Some(day)) = (year, month, day) else {
+        let (true, Some(year), Some(month), Some(day)) = (dashes, year, month, day) else {
             return Err(Error::InvalidDate);
         };
         let date = Date::from_ymd(year, month, day)?;
-
-        // Without a full HH:MM:SS the value is read as a plain date.
-        if s.len() < 19 {
+        if s.len() == 10 {
             return Ok(Self { date, time: None });
         }
-        let (hour, minute, second) = (digits(s, 11..13), digits(s, 14..16), digits(s, 17..19));
-        let (Some(hour), Some(minute), Some(second)) = (hour, minute, second) else {
+
+        let colon = matches!(s.get(10), Some(b'T' | b't' | b' ')) && s.get(13) == Some(&b':');
+        let (hour, minute) = (digits(s, 11..13), digits(s, 14..16));
+        let (true, Some(hour), Some(minute)) = (colon, hour, minute) else {
             return Err(Error::InvalidTime);
+        };
+        let (second, mut rest) = match s.get(16) {
+            Some(b':') => (digits(s, 17..19).ok_or(Error::InvalidTime)?, &s[19..]),
+            _ => (0, &s[16..]),
         };
         let time = Some(Time::from_hms(hour, minute, second)?);
         let local = Self { date, time };
 
-        // What follows the seconds: a fraction, then the offset from UTC.
-        let mut rest = &s[19..];
+        // What follows: a fraction, then the offset from UTC, then nothing.
         if let Some(fraction) = rest.strip_prefix(b".") {
             let n = fraction.iter().take_while(|b| b.is_ascii_digit()).count();
             rest = &fraction[n..];
         }
         let offset = match rest {
-            [sign @ (b'+' | b'-'), ..] => {
-                let hours: i64 = digits(rest, 1..3).ok_or(Error::InvalidTime)?;
-                let minutes_at = if rest.get(3) == Some(&b':') {
-                    4..6
-                } else {
-                    3..5
-                };
-                let minutes: i64 = digits(rest, minutes_at).ok_or(Error::InvalidTime)?;
+            [] | [b'Z' | b'z'] => 0,
+            [sign @ (b'+' | b'-'), h1, h2, b':', m1, m2]
+            | [sign @ (b'+' | b'-'), h1, h2, m1, m2] => {
+                let hours: i64 = digits(&[*h1, *h2], 0..2).ok_or(Error::InvalidTime)?;
+                let minutes: i64 = digits(&[*m1, *m2], 0..2).ok_or(Error::InvalidTime)?;
                 let offset = hours * 3600 + minutes * 60;
                 if *sign == b'-' { -offset } else { offset }
             }
-            _ => 0, // `Z`, or nothing
+            _ => return Err(Error::InvalidTime),
         };
         if offset == 0 {
             return Ok(local);
@@ -531,6 +534,27 @@ mod tests {
         assert_eq!(utc("2026-09-24T10:10:00.5+01:00"), "2026-09-24T09:10:00Z");
         assert_eq!(utc("2026-09-24T10:10:00"), "2026-09-24T10:10:00Z");
         assert!(DateTime::from_iso8601("2026-09-24T10:10:00+0ä:00").is_err());
+    }
+
+    #[test]
+    fn from_iso8601_reads_minutes_without_seconds_and_checks_separators() {
+        let utc = |s: &str| DateTime::from_iso8601(s).unwrap().as_iso8601();
+        assert_eq!(utc("2024-05-01 10:30"), "2024-05-01T10:30:00Z");
+        assert_eq!(utc("2024-05-01t10:30:15z"), "2024-05-01T10:30:15Z");
+        assert_eq!(utc("2026-09-27T10:05+02:00"), "2026-09-27T08:05:00Z");
+        assert_eq!(utc("2026-09-27T10:05.5Z"), "2026-09-27T10:05:00Z");
+        for bad in [
+            "2026/09/27",
+            "2026-09-27X10:05:00",
+            "2026-09-27T10-05-00",
+            "2026-09-27T10",
+            "2026-09-27T10:05:00Zjunk",
+            "2026-09-27T10:05:00 +02:00",
+            "2026-09-27T10:05:00+02",
+            "2026-09-27 ",
+        ] {
+            assert!(DateTime::from_iso8601(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

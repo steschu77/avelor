@@ -302,7 +302,9 @@ Such a link is not a `linked-to`.
 
 ### DateTime
 
-* ISO 8601 date-time string.
+* ISO 8601 date-time string: `YYYY-MM-DDTHH:MM`, the seconds optional, a
+  space allowed for the `T`, `Z` or an offset (converted to UTC); a value
+  that isn't one makes the file broken.
 
 ### EmailAddress
 
