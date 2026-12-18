@@ -579,12 +579,16 @@ mod tests {
         let due = Some(date("2026-10-20T15:00:00Z"));
         Change::Task(TaskChange::Due(due)).apply(&mut doc, date(NOW));
         assert!(
-            doc.save().contains("due: 2026-10-20T15:00:00Z"),
+            doc.save().unwrap().contains("due: 2026-10-20T15:00:00Z"),
             "{}",
-            doc.save()
+            doc.save().unwrap()
         );
         Change::Task(TaskChange::Due(None)).apply(&mut doc, date(NOW));
-        assert!(!doc.save().contains("due"), "{}", doc.save());
+        assert!(
+            !doc.save().unwrap().contains("due"),
+            "{}",
+            doc.save().unwrap()
+        );
     }
 
     // ------------------------------------------------------------------------
@@ -632,9 +636,9 @@ mod tests {
         bill.apply(&mut mail, date(NOW));
         assert_eq!(mail.kind(), DocumentType::Email);
         assert!(
-            mail.save().contains("document:\n  type: bill"),
+            mail.save().unwrap().contains("document:\n  type: bill"),
             "{}",
-            mail.save()
+            mail.save().unwrap()
         );
         Change::DocType(None).apply(&mut mail, date(NOW));
         assert!(mail.roles().document.is_none(), "its block was its type's");

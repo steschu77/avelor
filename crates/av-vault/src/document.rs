@@ -376,7 +376,7 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    pub fn save(&self) -> String {
+    pub fn save(&self) -> Result<String> {
         write_content(&self.format, &self.envelope, &self.content)
     }
 
@@ -849,15 +849,16 @@ fn parse_document(doc_type: FileFormat, text: &str) -> (Option<Envelope>, &str, 
 }
 
 // ----------------------------------------------------------------------------
-fn write_content(doc_type: &FileFormat, envelope: &Option<Envelope>, content: &str) -> String {
-    let yaml = envelope.as_ref().and_then(|e| e.compose());
-    match doc_type {
-        FileFormat::Markdown => {
-            let body = content;
-            combine_markdown(yaml, body)
-        }
+fn write_content(
+    doc_type: &FileFormat,
+    envelope: &Option<Envelope>,
+    content: &str,
+) -> Result<String> {
+    let yaml = envelope.as_ref().map(Envelope::compose).transpose()?;
+    Ok(match doc_type {
+        FileFormat::Markdown => combine_markdown(yaml, content),
         FileFormat::YAML => yaml.unwrap_or(content.to_string()),
-    }
+    })
 }
 
 #[cfg(test)]
@@ -938,7 +939,7 @@ mod tests {
         assert_eq!(doc.kind(), DocumentType::Thread);
         assert!(doc.adopted() && doc.is_dirty() && !doc.is_broken());
         assert!(doc.date().is_some());
-        let saved = doc.save();
+        let saved = doc.save().unwrap();
         assert!(saved.contains(&format!("id: {}", doc.id())));
         assert!(saved.contains("created: {}"));
         assert!(saved.contains("thread: {}"));
@@ -993,9 +994,13 @@ mod tests {
         doc.set_title(" ".into());
         doc.set_link(None);
         doc.set_classification(None);
-        assert_eq!(doc.save(), "Body\n");
+        assert_eq!(doc.save().unwrap(), "Body\n");
         doc.set_starred(true);
-        assert!(doc.save().starts_with("---\n"), "{}", doc.save());
+        assert!(
+            doc.save().unwrap().starts_with("---\n"),
+            "{}",
+            doc.save().unwrap()
+        );
     }
 
     #[test]
@@ -1005,9 +1010,13 @@ mod tests {
 
         let mut doc = Document::load("---\ndocument: {}\n---\n".into(), FileFormat::Markdown);
         assert!(doc.set_doc_type(Some(DocType::Letter)));
-        assert!(doc.save().contains("type: letter"));
+        assert!(doc.save().unwrap().contains("type: letter"));
         assert!(doc.set_doc_type(None));
-        assert!(doc.save().contains("document: {}"), "{}", doc.save());
+        assert!(
+            doc.save().unwrap().contains("document: {}"),
+            "{}",
+            doc.save().unwrap()
+        );
     }
 
     #[test]
@@ -1018,7 +1027,11 @@ mod tests {
         assert!(!doc.is_dirty(), "no role for no type");
         assert!(doc.set_doc_type(Some(DocType::Bill)));
         assert_eq!(doc.kind(), DocumentType::Document);
-        assert!(doc.save().contains("type: bill"), "{}", doc.save());
+        assert!(
+            doc.save().unwrap().contains("type: bill"),
+            "{}",
+            doc.save().unwrap()
+        );
     }
 
     #[test]
@@ -1042,7 +1055,11 @@ mod tests {
         doc.set_task_status("waiting".into(), later);
         let task = doc.roles().task.clone().unwrap();
         assert_eq!((task.status.as_deref(), task.done), (Some("waiting"), None));
-        assert!(!doc.save().contains("done"), "{}", doc.save());
+        assert!(
+            !doc.save().unwrap().contains("done"),
+            "{}",
+            doc.save().unwrap()
+        );
     }
 
     #[test]
@@ -1074,7 +1091,7 @@ mod tests {
             doc.roles().message.is_none(),
             "empty message role is dropped"
         );
-        assert!(!doc.save().contains("message"));
+        assert!(!doc.save().unwrap().contains("message"));
     }
 
     #[test]
@@ -1096,10 +1113,13 @@ mod tests {
         doc.leave_project(&p1);
         assert_eq!(doc.projects(), [p2]);
         assert!(doc.is_dirty());
-        let saved = doc.save();
+        let saved = doc.save().unwrap();
         assert!(saved.contains(&p2.to_string()) && !saved.contains(&p1.to_string()));
         doc.leave_project(&p2);
-        assert!(!doc.save().contains("projects"), "empty list is omitted");
+        assert!(
+            !doc.save().unwrap().contains("projects"),
+            "empty list is omitted"
+        );
     }
 
     #[test]
@@ -1108,14 +1128,14 @@ mod tests {
         assert!(!doc.starred());
 
         doc.set_starred(true);
-        let saved = doc.save();
+        let saved = doc.save().unwrap();
         assert!(saved.contains("starred: true"));
         assert!(Document::load(saved, FileFormat::Markdown).starred());
 
         doc.set_starred(false);
         assert!(!doc.starred());
         assert!(
-            !doc.save().contains("starred"),
+            !doc.save().unwrap().contains("starred"),
             "unstarring removes the key"
         );
     }
@@ -1126,14 +1146,14 @@ mod tests {
         assert!(!doc.archived());
 
         doc.set_archived(true);
-        let saved = doc.save();
+        let saved = doc.save().unwrap();
         assert!(saved.contains("archived: true"));
         assert!(Document::load(saved, FileFormat::Markdown).archived());
 
         doc.set_archived(false);
         assert!(!doc.archived());
         assert!(
-            !doc.save().contains("archived"),
+            !doc.save().unwrap().contains("archived"),
             "unarchiving removes the key"
         );
     }
@@ -1146,7 +1166,7 @@ mod tests {
         let (a, b) = (Id::generate(), Id::generate());
         doc.set_link(Some(a));
         doc.set_link(Some(b));
-        let saved = doc.save();
+        let saved = doc.save().unwrap();
         assert!(saved.contains(&format!("linked-to: {b}")), "{saved}");
         assert!(!saved.contains(&a.to_string()), "one link: replaced");
         assert_eq!(
@@ -1157,7 +1177,7 @@ mod tests {
         doc.set_link(None);
         assert_eq!(doc.linked_to(), None);
         assert!(
-            !doc.save().contains("linked-to"),
+            !doc.save().unwrap().contains("linked-to"),
             "unlinking removes the key"
         );
 

@@ -310,7 +310,7 @@ impl Vault {
                 let entry = self.index.entry(id)?;
                 Some(FileRow {
                     local,
-                    text: entry.file_text(),
+                    text: entry.file_text().ok()?,
                     read: None,
                     words: search::words_of(&entry.doc),
                 })

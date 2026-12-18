@@ -311,7 +311,7 @@ impl Index {
         if !entry.doc.is_dirty() {
             return Ok(SaveOutcome::Unchanged);
         }
-        write_atomic(&entry.path, entry.file_text().as_bytes())?;
+        write_atomic(&entry.path, entry.file_text()?.as_bytes())?;
         Ok(SaveOutcome::Saved)
     }
 
