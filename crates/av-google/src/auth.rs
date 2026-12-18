@@ -543,7 +543,7 @@ fn serve_request(
     expected_state: &str,
     pages: &SignInPages,
 ) -> Option<Result<String>> {
-    let line = match read_request_line(&mut stream) {
+    let line = match read_request_line(&mut stream, READ_WITHIN) {
         Ok(line) => line,
         Err(e) => {
             log::info!("Consent: reading a request failed: {e}");
@@ -645,13 +645,16 @@ fn is_transient(kind: ErrorKind) -> bool {
 /// started sending; read blocking, the rest is on its way. Reads the whole
 /// head (up to the blank line; a GET has no body): closing a socket with
 /// unread input makes Windows reset the connection, and the browser may
-/// then drop our answer and show a blank page.
-fn read_request_line(stream: &mut TcpStream) -> std::io::Result<String> {
+/// then drop our answer and show a blank page. The whole head must come
+/// `within` that time: a connection that sends a byte now and then can't
+/// keep the wait, and Stop, waiting.
+fn read_request_line(stream: &mut TcpStream, within: Duration) -> std::io::Result<String> {
     stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+    let deadline = Instant::now() + within;
     let mut head = Vec::new();
     let mut buf = [0u8; 1024];
     while !head.windows(4).any(|w| w == b"\r\n\r\n") && head.len() < MAX_REQUEST_HEAD {
+        stream.set_read_timeout(Some(time_left(deadline)?))?;
         let n = stream.read(&mut buf)?;
         if n == 0 {
             break;
@@ -665,6 +668,20 @@ fn read_request_line(stream: &mut TcpStream) -> std::io::Result<String> {
 
 /// Larger request heads are cut off (and their rest drained by `respond`).
 const MAX_REQUEST_HEAD: usize = 64 * 1024;
+
+/// How long a request's head may take to come, and the rest after the
+/// answer to be drained.
+const READ_WITHIN: Duration = Duration::from_secs(10);
+const DRAIN_WITHIN: Duration = Duration::from_secs(2);
+
+/// What is left until `deadline`, as a read timeout; `TimedOut` once it
+/// passed.
+fn time_left(deadline: Instant) -> std::io::Result<Duration> {
+    deadline
+        .checked_duration_since(Instant::now())
+        .filter(|left| !left.is_zero())
+        .ok_or_else(|| ErrorKind::TimedOut.into())
+}
 
 // ----------------------------------------------------------------------------
 /// The auth code from the redirect's request line; `None` if the request
@@ -708,11 +725,15 @@ fn respond(stream: &mut TcpStream, status: &str, body: &str) {
         return;
     }
     let _ = stream.shutdown(Shutdown::Write);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let deadline = Instant::now() + DRAIN_WITHIN;
     let mut buf = [0u8; 1024];
     let mut drained = 0;
-    while let Ok(n @ 1..) = stream.read(&mut buf) {
-        drained += n;
+    while let Ok(left) = time_left(deadline) {
+        let _ = stream.set_read_timeout(Some(left));
+        match stream.read(&mut buf) {
+            Ok(n @ 1..) => drained += n,
+            _ => break,
+        }
     }
     if drained > 0 {
         log::debug!("Consent: drained {drained} more bytes after answering");
@@ -722,6 +743,36 @@ fn respond(stream: &mut TcpStream, status: &str, body: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_trickling_request_times_out_as_a_whole() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let mut client = TcpStream::connect(address).unwrap();
+            for _ in 0..40 {
+                if client.write_all(b"G").is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+        let (mut stream, _) = listener.accept().unwrap();
+        let started = Instant::now();
+        let read = read_request_line(&mut stream, Duration::from_millis(300));
+        // A read's own timeout is `WouldBlock` on Linux, `TimedOut` on Windows.
+        let kind = read.unwrap_err().kind();
+        assert!(
+            matches!(kind, ErrorKind::TimedOut | ErrorKind::WouldBlock),
+            "{kind:?}"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "{:?}",
+            started.elapsed()
+        );
+    }
 
     // ------------------------------------------------------------------------
     fn oauth() -> OAuth {
