@@ -570,7 +570,10 @@ function newRecordField(doc) {
 function listFields(doc, add) {
     const items = doc.list.items ?? [];
     if (!doc.writable) {
-        if (items.length) add(t('list.items'), accEl('span', 'text-list', ...items.map(item => accEl('span', '', item))));
+        if (!items.length) return;
+        const list = accEl('span', 'text-list');
+        list.append(...items.map(item => accEl('span', '', item)));
+        add(t('list.items'), list);
         return;
     }
     const write = values => setFieldsLocal(doc.doc_id, { 'list.items': values.length ? values : null });
