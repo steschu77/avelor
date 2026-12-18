@@ -643,10 +643,24 @@ impl fmt::Display for ContactType {
 }
 
 // ----------------------------------------------------------------------------
+/// How close a contact is to the household, closest first; a contact
+/// without one is known (vault.md#contact).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Circle {
+    Household,
+    Close,
+    Known,
+    Other,
+}
+
+// ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Contact {
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
     pub contact_type: Option<ContactType>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub circle: Option<Circle>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub email: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1552,6 +1566,14 @@ contact:
             envelope.text(),
             ["jane@example.com", "+49 30 1234", "DE02 1203", "The answer"]
         );
+    }
+
+    #[test]
+    fn a_contacts_circle_is_one_of_four() {
+        let contact = |circle: &str| Envelope::parse(&format!("contact:\n  circle: {circle}\n"));
+        let close = contact("close").unwrap().roles.contact.unwrap();
+        assert_eq!(close.circle, Some(Circle::Close));
+        assert!(contact("friends").is_err());
     }
 
     #[test]
