@@ -57,6 +57,7 @@ impl Client {
             body: Vec::new(),
             timeout: None,
             cancel: None,
+            broken_header: None,
         }
     }
 }
@@ -101,6 +102,8 @@ pub struct Request<'a> {
     pub(crate) body: Vec<u8>,
     pub(crate) timeout: Option<Duration>,
     cancel: Option<Cancel>,
+    /// The first header that had a line break, which `send` refuses.
+    broken_header: Option<String>,
 }
 
 impl Request<'_> {
@@ -116,12 +119,14 @@ impl Request<'_> {
     }
 
     // ------------------------------------------------------------------------
+    /// Add a header. A line break in its name or value would start another
+    /// header: such a header is left out, and `send` refuses the request.
     pub fn header(mut self, name: &str, value: &str) -> Self {
-        debug_assert!(
-            !format!("{name}{value}").contains(['\r', '\n']),
-            "line break in header {name}"
-        );
-        self.headers.push_str(&format!("{name}: {value}\r\n"));
+        if format!("{name}{value}").contains(['\r', '\n']) {
+            self.broken_header.get_or_insert_with(|| name.to_string());
+        } else {
+            self.headers.push_str(&format!("{name}: {value}\r\n"));
+        }
         self
     }
 
@@ -262,8 +267,12 @@ impl Request<'_> {
     // ------------------------------------------------------------------------
     /// Send the request and wait for the response headers (blocking). Any
     /// status is a `Response`; failing to get one is `Error::Timeout`,
-    /// `Error::Cancelled`, or `Error::Network`.
+    /// `Error::Cancelled`, or `Error::Network`. A header with a line break
+    /// is `Error::InvalidArgument`, naming it.
     pub fn send(self) -> Result<Response> {
+        if let Some(name) = self.broken_header {
+            return Err(Error::InvalidArgument { arg: name });
+        }
         let cancel = self.cancel.clone().unwrap_or_default();
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
