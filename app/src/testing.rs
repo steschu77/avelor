@@ -97,6 +97,25 @@ impl Harness {
     }
 
     // ------------------------------------------------------------------------
+    /// `reopen`, then the queue run until `done` holds for all the page got
+    /// since: a job the opening resumes may end while the vault indexes.
+    pub fn reopen_until(&mut self, done: impl Fn(&[String]) -> bool) -> Vec<String> {
+        let first = self.reopen();
+        if done(&first) {
+            return first;
+        }
+        let later = self.wait_for(|later| done(&[first.as_slice(), later].concat()));
+        [first, later].concat()
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether an analysis has ended among `sent`.
+    pub fn analysed(sent: &[String]) -> bool {
+        let done = |m: &String| m.contains("analysis.label") && m.contains(r#""state":"done""#);
+        sent.iter().any(done)
+    }
+
+    // ------------------------------------------------------------------------
     /// Write the journal of the job `id` on the open vault, its `lines`
     /// (`journal.rs`).
     pub fn write_journal(&self, id: Id, lines: &[String]) {
