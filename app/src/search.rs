@@ -32,9 +32,9 @@ const LENGTH: usize = 200;
 /// first line of its text holding one, cut around it, or else such a label
 /// (`place`).
 #[derive(Debug, PartialEq)]
-struct Excerpt {
-    text: String,
-    place: Option<Text>,
+pub(crate) struct Excerpt {
+    pub(crate) text: String,
+    pub(crate) place: Option<Text>,
 }
 
 // ----------------------------------------------------------------------------
@@ -77,7 +77,7 @@ pub fn words_of(doc: &Document) -> Words {
 // ----------------------------------------------------------------------------
 /// The rows holding every word, by path, each with where the words are; or
 /// why the catalog couldn't be read, as the error and the page's words.
-type Rows = std::result::Result<HashMap<String, Option<Excerpt>>, (Error, Text)>;
+pub(crate) type Rows = std::result::Result<HashMap<String, Option<Excerpt>>, (Error, Text)>;
 
 // ----------------------------------------------------------------------------
 /// `search {text}`: the entities holding every word of `text`, in any
@@ -121,7 +121,7 @@ pub fn search(app: &mut App, req: Req, text: String) {
 
 // ----------------------------------------------------------------------------
 /// The catalog's rows holding every one of `terms`, until `cancel` is set.
-fn rows_holding(state: &CatalogState, terms: &[String], cancel: &Cancel) -> Rows {
+pub(crate) fn rows_holding(state: &CatalogState, terms: &[String], cancel: &Cancel) -> Rows {
     let unsupported = || Error::Unsupported {
         what: "a search without the catalog".to_string(),
     };
@@ -152,7 +152,7 @@ fn rows_holding(state: &CatalogState, terms: &[String], cancel: &Cancel) -> Rows
 
 // ----------------------------------------------------------------------------
 /// The words of `text` a search looks for: in lower case, each once.
-fn terms_of(text: &str) -> Vec<String> {
+pub(crate) fn terms_of(text: &str) -> Vec<String> {
     let mut terms: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         let term = word.to_lowercase();

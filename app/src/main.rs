@@ -4,6 +4,7 @@
 
 mod about;
 mod accounts;
+mod agent;
 mod ai;
 mod analysis;
 mod api;

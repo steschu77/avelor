@@ -4,10 +4,10 @@
 //! replies live here only; a reply is written once it is complete or stopped.
 //! The tree's rules are av-vault's (`conversation`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 
-use av_llm::{ChatRequest, ChatResponse, Message, Provider, Role, StopReason};
+use av_llm::{ChatRequest, ChatResponse, Message, Role, ToolCall, ToolChoice};
 use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
@@ -20,6 +20,10 @@ use av_vault::shared::ContactRef;
 use av_vault::vault::Index;
 use serde::{Deserialize, Serialize};
 
+use crate::agent::handles::Handles;
+use crate::agent::run::{self, Action, Event, Run};
+use crate::agent::tools::{self, Ctx, Work};
+use crate::agent::{self, Skill};
 use crate::ai;
 use crate::ai::accounts::Resolved;
 use crate::ai::calls::Caller;
@@ -28,6 +32,7 @@ use crate::ai::policy::Placeholders;
 use crate::app::App;
 use crate::me;
 use crate::protocol::Req;
+use crate::search;
 use crate::texts::Text;
 use av_vault::markdown::plain_title;
 
@@ -44,21 +49,32 @@ for more.";
 const OPENING: &str = "Have a look at it.";
 
 // ----------------------------------------------------------------------------
-/// A reply being written.
+/// A reply being written: a run of the chat's skill (`agent`).
 struct Writing {
     id: Id,
     /// The user message it answers.
     parent: Id,
-    account: Id,
-    model: String,
+    /// The account and model that write it.
+    ai: Resolved,
     date: DateTime,
-    /// The text so far.
+    /// The text of the model's answer so far, with the ids in its links.
     text: String,
-    /// What its model wasn't given (`ai::context::Described`).
+    /// What its model wasn't told of the item (`ai::context::Described`).
     left_out: Vec<String>,
     cancel: Cancel,
     /// What its call to the model waits for (`ai::calls`).
     waiting: Option<Text>,
+    /// What the system text tells of the item, until the run begins.
+    context: Option<String>,
+    /// Whether its model takes tools, once known.
+    tools: Option<bool>,
+    /// The run once begun; out of here while a tool reads the app.
+    run: Option<Run>,
+    /// The calls to the model so far: an answer or a piece of text of an
+    /// earlier one is dropped.
+    calls: usize,
+    /// The step line: what the run looked up last.
+    doing: Option<Text>,
 }
 
 // ----------------------------------------------------------------------------
@@ -73,12 +89,16 @@ struct Failed {
 
 // ----------------------------------------------------------------------------
 /// What isn't in the vault: per conversation, the reply being written (one
-/// at a time) and the failed replies; and the replies that were stopped.
+/// at a time) and the failed replies; the replies that were stopped, and
+/// those whose run reached its steps; whether a model takes tools.
 #[derive(Default)]
 pub struct ChatState {
     writing: HashMap<Id, Writing>,
     failed: HashMap<Id, Vec<Failed>>,
     stopped: HashSet<Id>,
+    limited: HashSet<Id>,
+    /// By the model's address and name, asked once a session.
+    takes_tools: HashMap<(String, String), bool>,
 }
 
 // ----------------------------------------------------------------------------
@@ -149,6 +169,20 @@ struct MessageView<'a> {
     /// What it proposes to write (`proposals`).
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     proposals: &'a [Proposal],
+    /// The entities its run read, and what it searched.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    read: &'a [Id],
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    searched: &'a [String],
+    /// Its model takes no tools: it answered from the conversation alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    without_tools: bool,
+    /// The step line of one being written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    doing: Option<&'a Text>,
+    /// Its run reached its steps and answered with what it had.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    limited: Option<Text>,
     /// It shows personal values in place of placeholders: what is made of
     /// it is `masked`.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -174,14 +208,6 @@ struct Delta {
     conversation: Id,
     message: Id,
     html: String,
-}
-
-// ----------------------------------------------------------------------------
-/// A reply ready to be written: what its worker needs.
-struct Start {
-    reply: Id,
-    request: ChatRequest,
-    ai: Resolved,
 }
 
 // ----------------------------------------------------------------------------
@@ -224,7 +250,7 @@ pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
         let what = "a second reply at once".to_string();
         return refuse(req, Error::Unsupported { what }, Text::new("chat.writing"));
     }
-    let picked = app.settings.chat_model();
+    let picked = (agent::CHAT.model)(&app.settings);
     let what = Text::new("feature.conversations");
     let resolved = match app.ai.choose(picked, what, DateTime::now()) {
         Ok(resolved) => resolved,
@@ -280,13 +306,13 @@ pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
         }
     };
     log::info!("Chat {id}: answering {question} with {}", resolved.model);
-    let start = prepare_reply(app, id, question, resolved);
+    let prepared = prepare_reply(app, id, question, resolved);
     match view(app, id) {
         Ok(conversation) => req.ok(Sent { id, conversation }),
         Err(e) => req.err(e),
     }
-    if let Some(start) = start {
-        start_reply(app, id, start);
+    if let Some(reply) = prepared {
+        start_reply(app, id, reply);
     }
 }
 
@@ -322,14 +348,8 @@ fn stop_reply(app: &mut App, id: Id) {
         app.chat.stopped.insert(writing.id);
         let message = reply_message(&writing, writing.text.clone());
         if let Err(e) = add_message(app, id, message, false) {
-            let failed = Failed {
-                id: writing.id,
-                parent: writing.parent,
-                model: writing.model,
-                date: writing.date,
-                error: Text::new("chat.reply_save_failed").arg("error", e.to_string()),
-            };
-            record_failed(app, id, failed);
+            let error = Text::new("chat.reply_save_failed").arg("error", e.to_string());
+            record_failed(app, id, &writing, error);
         }
     }
     post_conversation(app, id);
@@ -447,26 +467,56 @@ fn set_active(app: &mut App, id: Id, message: Id, user_only: bool) -> Result<()>
 
 // ----------------------------------------------------------------------------
 /// Get the reply to `question` ready, with the account and model
-/// `resolved`: shown as being written from now on, and what its worker
-/// needs. The request tells the model about the item the conversation is
-/// linked to, as it is now and as much of it as its classification lets
-/// the model read (`ai::context`); the placeholders it gave are kept with the
-/// conversation. `None` if the conversation is gone.
-fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Start> {
+/// `resolved`: shown as being written from now on. Its model is told about
+/// the item the conversation is linked to, as it is now and as much of it
+/// as its classification lets the model read (`ai::context`); the
+/// placeholders it gave are kept with the conversation. The reply's id;
+/// `None` if the conversation is gone.
+fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Id> {
     let entry = app.vault.index().entry(&id)?;
-    let mut conversation = entry.doc.roles().conversation.clone()?;
+    let conversation = entry.doc.roles().conversation.as_ref()?;
     let item = entry.doc.linked_to();
     let default = app.settings.classification();
     let gate = Gate {
         local: ai::policy::is_local(resolved.provider, &resolved.address, &resolved.model),
         default: &default,
     };
-    let described = item.and_then(|item| ai::context::describe(app.vault.index(), item, &gate));
+    let known = &conversation.placeholders;
+    let described =
+        item.and_then(|item| ai::context::describe(app.vault.index(), item, &gate, known));
     let (context, placeholders, left_out) = match described {
         Some(d) => (Some(d.text), d.placeholders, d.left_out),
         None => (None, Placeholders::new(), Vec::new()),
     };
-    // One kept already stays as it is, with the keys the app doesn't know.
+    keep_placeholders(app, id, placeholders);
+    let reply = Id::generate();
+    let writing = Writing {
+        id: reply,
+        parent: question,
+        ai: resolved,
+        date: DateTime::now(),
+        text: String::new(),
+        left_out,
+        cancel: Cancel::new(),
+        waiting: None,
+        context,
+        tools: None,
+        run: None,
+        calls: 0,
+        doing: None,
+    };
+    app.chat.writing.insert(id, writing);
+    Some(reply)
+}
+
+// ----------------------------------------------------------------------------
+/// Keep the `placeholders` a model was given with the conversation `id`,
+/// those it doesn't have yet. One kept already stays as it is, with the
+/// keys the app doesn't know.
+fn keep_placeholders(app: &mut App, id: Id, placeholders: Placeholders) {
+    let Ok((_, conversation)) = conversation_of(app, &id) else {
+        return;
+    };
     let fresh: Placeholders = placeholders
         .into_iter()
         .filter(|(name, p)| {
@@ -474,38 +524,14 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
             kept.is_none_or(|kept| (kept.entity, &kept.path) != (p.entity, &p.path))
         })
         .collect();
-    if !fresh.is_empty() {
-        conversation.placeholders.extend(fresh);
-        if let Err(e) = save(app, id, conversation.clone()) {
-            log::warn!("Chat {id}: its placeholders not kept: {e}");
-        }
+    if fresh.is_empty() {
+        return;
     }
-    let today = DateTime::today();
-    let request = request_for(
-        &conversation,
-        question,
-        &resolved.model,
-        today,
-        context.as_deref(),
-    );
-    let reply = Id::generate();
-    let writing = Writing {
-        id: reply,
-        parent: question,
-        account: resolved.account,
-        model: resolved.model.clone(),
-        date: DateTime::now(),
-        text: String::new(),
-        left_out,
-        cancel: Cancel::new(),
-        waiting: None,
-    };
-    app.chat.writing.insert(id, writing);
-    Some(Start {
-        reply,
-        request,
-        ai: resolved,
-    })
+    let mut conversation = conversation.clone();
+    conversation.placeholders.extend(fresh);
+    if let Err(e) = save(app, id, conversation) {
+        log::warn!("Chat {id}: its placeholders not kept: {e}");
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -534,14 +560,123 @@ pub fn set_waiting(app: &mut App, id: Id, waiting: Option<Text>) {
 }
 
 // ----------------------------------------------------------------------------
-/// Have the model write the reply of `start` in the conversation `id`.
-/// It sends the text so far as it streams in, coalesced
-/// (`Progress::send_latest`): at most one `ai_delta` per run of the UI
-/// queue.
-fn start_reply(app: &mut App, id: Id, start: Start) {
-    let Start { reply, request, ai } = start;
-    let (client, provider, address) = (ai.client.clone(), ai.provider, ai.address.clone());
-    let progress = app.progress(move |app, text: String| on_delta(app, id, reply, text));
+/// The reply `reply` being written in the conversation `id`, if it still is.
+fn writing_mut(app: &mut App, id: Id, reply: Id) -> Option<&mut Writing> {
+    app.chat.writing.get_mut(&id).filter(|w| w.id == reply)
+}
+
+// ----------------------------------------------------------------------------
+/// Have the model write the reply `reply` in the conversation `id`: with
+/// the chat's tools if it takes them, which a model on Ollama is asked
+/// once a session.
+fn start_reply(app: &mut App, id: Id, reply: Id) {
+    let Some(writing) = writing_mut(app, id, reply) else {
+        return;
+    };
+    let ai = writing.ai.clone();
+    let cancel = writing.cancel.clone();
+    let key = (ai.address.clone(), ai.model.clone());
+    if let Some(&takes) = app.chat.takes_tools.get(&key) {
+        return begin_run(app, id, reply, takes);
+    }
+    let client = ai.client.clone();
+    app.spawn(
+        cancel,
+        false,
+        move |cancel| client.takes_tools(cancel, &key.1).map(|takes| (key, takes)),
+        move |app, asked| match asked {
+            Ok((key, takes)) => {
+                app.chat.takes_tools.insert(key, takes);
+                begin_run(app, id, reply, takes);
+            }
+            Err(e) => {
+                let error = ai::chat_error(ai.provider, &ai.address, &e);
+                finish(app, id, reply, Err(error));
+            }
+        },
+    );
+}
+
+// ----------------------------------------------------------------------------
+/// Begin the run of the reply `reply`, with the chat's tools if its model
+/// `takes` them.
+fn begin_run(app: &mut App, id: Id, reply: Id, takes: bool) {
+    let Some(writing) = writing_mut(app, id, reply) else {
+        return;
+    };
+    let context = writing.context.take();
+    let (question, model) = (writing.parent, writing.ai.model.clone());
+    let skill = takes.then_some(&agent::CHAT);
+    let mut handles = Handles::default();
+    let request = match conversation_of(app, &id) {
+        Ok((doc, conversation)) => {
+            let item = doc.linked_to().filter(|_| context.is_some());
+            let today = DateTime::today();
+            let about = context.as_deref().zip(item);
+            request_for(
+                conversation,
+                question,
+                &model,
+                today,
+                about,
+                skill,
+                &mut handles,
+            )
+        }
+        Err(_) => return finish(app, id, reply, Err(Text::new("chat.gone"))),
+    };
+    match skill {
+        Some(skill) => log::info!("Chat {id}: {} skill {}", skill.name, skill.version()),
+        None => log::info!("Chat {id}: {model} takes no tools"),
+    }
+    let run = Run::new(request, agent::CHAT.steps, handles);
+    let first = run.start();
+    let Some(writing) = writing_mut(app, id, reply) else {
+        return;
+    };
+    writing.tools = Some(takes);
+    writing.run = Some(run);
+    carry_out(app, id, reply, vec![first]);
+}
+
+// ----------------------------------------------------------------------------
+/// Carry out the run's `actions`, and those they lead to, while the reply
+/// `reply` is being written.
+fn carry_out(app: &mut App, id: Id, reply: Id, actions: Vec<Action>) {
+    let mut actions = VecDeque::from(actions);
+    while let Some(action) = actions.pop_front() {
+        if writing_mut(app, id, reply).is_none() {
+            return;
+        }
+        match action {
+            Action::Call(request) => ask(app, id, reply, request),
+            Action::Tool(call) => actions.extend(run_tool(app, id, reply, call)),
+            Action::Write(text) => finish(app, id, reply, Ok(text)),
+            Action::Fail(error) => finish(app, id, reply, Err(error)),
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Ask the reply's model `request`. It sends the text so far as it streams
+/// in, coalesced (`Progress::send_latest`): at most one `ai_delta` per run
+/// of the UI queue. A call after the first counts what the ones before
+/// spent, and the spend limit stops the run.
+fn ask(app: &mut App, id: Id, reply: Id, request: ChatRequest) {
+    let Some(writing) = writing_mut(app, id, reply) else {
+        return;
+    };
+    writing.calls += 1;
+    writing.text.clear();
+    let (call, ai) = (writing.calls, writing.ai.clone());
+    if call > 1 {
+        ai::account_used(app, ai.account);
+        if let Err(refusal) = app.ai.check_limit(ai.account, DateTime::now()) {
+            return finish(app, id, reply, Err(refusal.text));
+        }
+    }
+    let client = ai.client.clone();
+    let progress = app.progress(move |app, text: String| on_delta(app, id, reply, call, text));
     app.call_model(
         Caller::Chat(id),
         &ai,
@@ -552,13 +687,20 @@ fn start_reply(app: &mut App, id: Id, start: Start) {
                 progress.send_latest(text.clone());
             })
         },
-        move |app, result| on_done(app, id, reply, provider, &address, result),
+        move |app, result| on_answer(app, id, reply, call, result),
     );
 }
 
 // ----------------------------------------------------------------------------
-/// The reply `reply` so far: send it, rendered.
-fn on_delta(app: &mut App, id: Id, reply: Id, text: String) {
+/// The text of the reply's call `call` so far: send it, rendered.
+fn on_delta(app: &mut App, id: Id, reply: Id, call: usize, text: String) {
+    let Some(writing) = writing_mut(app, id, reply).filter(|w| w.calls == call) else {
+        return; // stopped meanwhile, or an earlier call's
+    };
+    if let Some(run) = &writing.run {
+        writing.text = run.handles.for_vault(&text);
+    }
+    let text = writing.text.clone();
     let html = match conversation_of(app, &id) {
         Ok((_, conversation)) => {
             let shown = ai::policy::fill(&text, &conversation.placeholders, app.vault.index());
@@ -566,10 +708,6 @@ fn on_delta(app: &mut App, id: Id, reply: Id, text: String) {
         }
         Err(_) => markdown::to_html(&text),
     };
-    let Some(writing) = app.chat.writing.get_mut(&id).filter(|w| w.id == reply) else {
-        return; // stopped meanwhile
-    };
-    writing.text = text;
     let delta = Delta {
         conversation: id,
         message: reply,
@@ -579,72 +717,186 @@ fn on_delta(app: &mut App, id: Id, reply: Id, text: String) {
 }
 
 // ----------------------------------------------------------------------------
-/// The reply `reply` is complete or failed: write it, or record the
-/// failure; then send the conversation and the account's spending.
-fn on_done(
+/// The model answered the reply's call `call`, or failed: on with the run.
+fn on_answer(app: &mut App, id: Id, reply: Id, call: usize, result: Result<ChatResponse>) {
+    let Some(writing) = writing_mut(app, id, reply).filter(|w| w.calls == call) else {
+        return;
+    };
+    let resp = match result {
+        Ok(resp) => resp,
+        Err(e) => {
+            let error = ai::chat_error(writing.ai.provider, &writing.ai.address, &e);
+            return finish(app, id, reply, Err(error));
+        }
+    };
+    // What it wrote before calling tools isn't shown (assistant.md#tools).
+    writing.text.clear();
+    let Some(run) = writing.run.as_mut() else {
+        return;
+    };
+    let actions = run::advance(run, Event::Answered(resp));
+    carry_out(app, id, reply, actions);
+}
+
+// ----------------------------------------------------------------------------
+/// Run the tool `call` for the reply `reply`: the actions its result leads
+/// to, none yet while a search reads the catalog on its thread.
+fn run_tool(app: &mut App, id: Id, reply: Id, call: ToolCall) -> Vec<Action> {
+    if let Some(writing) = writing_mut(app, id, reply)
+        && let Some(run) = &writing.run
+    {
+        let step = run.step;
+        writing.doing = tools::spec(&call.name).map(|spec| {
+            let doing = (spec.doing)();
+            Text::new("chat.step").arg("doing", doing).arg("step", step)
+        });
+        post_conversation(app, id);
+    }
+    let Some(work) = with_ctx(app, id, reply, |ctx| tools::start(ctx, &call)) else {
+        finish(app, id, reply, Err(Text::new("chat.gone")));
+        return Vec::new();
+    };
+    let search = match work {
+        Work::Now(outcome) => return tool_done(app, id, reply, call, outcome),
+        Work::Search(search) => search,
+    };
+    let terms = search.terms.clone();
+    app.run_on_catalog(
+        move |state, cancel| search::rows_holding(state, &terms, cancel),
+        move |app, rows| {
+            let found = |ctx: &mut Ctx| agent::vault::found(ctx, search, rows);
+            let actions = match with_ctx(app, id, reply, found) {
+                Some(outcome) => tool_done(app, id, reply, call, outcome),
+                None => vec![Action::Fail(Text::new("chat.gone"))],
+            };
+            carry_out(app, id, reply, actions);
+        },
+    );
+    Vec::new()
+}
+
+// ----------------------------------------------------------------------------
+/// `f` with a `Ctx` on the vault as it is now, through the gate of the
+/// reply's model, with its run's handles; the placeholders it gives are
+/// kept with the conversation. `None` if the reply or the conversation is
+/// gone.
+fn with_ctx<T>(app: &mut App, id: Id, reply: Id, f: impl FnOnce(&mut Ctx) -> T) -> Option<T> {
+    let writing = writing_mut(app, id, reply)?;
+    let mut run = writing.run.take()?;
+    let ai = &writing.ai;
+    let local = ai::policy::is_local(ai.provider, &ai.address, &ai.model);
+    let out = conversation_of(app, &id).ok().map(|(_, conversation)| {
+        let mut given = conversation.placeholders.clone();
+        let default = app.settings.classification();
+        let gate = Gate {
+            local,
+            default: &default,
+        };
+        let mut ctx = Ctx {
+            index: app.vault.index(),
+            gate: &gate,
+            handles: &mut run.handles,
+            given: &mut given,
+        };
+        (f(&mut ctx), given)
+    });
+    if let Some(writing) = writing_mut(app, id, reply) {
+        writing.run = Some(run);
+    }
+    let (out, given) = out?;
+    keep_placeholders(app, id, given);
+    Some(out)
+}
+
+// ----------------------------------------------------------------------------
+/// The tool call `call` gave `outcome`: the actions that follow.
+fn tool_done(
     app: &mut App,
     id: Id,
     reply: Id,
-    provider: Provider,
-    address: &str,
-    result: Result<ChatResponse>,
-) {
-    if app.chat.writing.get(&id).is_none_or(|w| w.id != reply) {
+    call: ToolCall,
+    outcome: run::Outcome,
+) -> Vec<Action> {
+    let Some(run) = writing_mut(app, id, reply).and_then(|w| w.run.as_mut()) else {
+        return Vec::new();
+    };
+    let call = call.id;
+    run::advance(run, Event::Done { call, outcome })
+}
+
+// ----------------------------------------------------------------------------
+/// The reply `reply` is complete with `text`, or failed: write it, or
+/// record the failure; then send the conversation and the account's
+/// spending.
+fn finish(app: &mut App, id: Id, reply: Id, text: std::result::Result<String, Text>) {
+    if writing_mut(app, id, reply).is_none() {
         return;
     }
     let Some(writing) = app.chat.writing.remove(&id) else {
         return;
     };
-    let text = result.map(|resp| {
-        let empty = resp.text.trim().is_empty();
-        match resp.stop {
-            _ if !empty => Ok(resp.text),
-            StopReason::Refused => Err(Text::new("chat.refused")),
-            _ => Err(Text::new("chat.empty_answer")),
-        }
+    let written = text.and_then(|text| {
+        add_message(app, id, reply_message(&writing, text), false)
+            .map_err(|e| Text::new("chat.reply_save_failed").arg("error", e.to_string()))
     });
-    let outcome = match text {
-        Ok(Ok(text)) => add_message(app, id, reply_message(&writing, text), false)
-            .map_err(|e| Text::new("chat.reply_save_failed").arg("error", e.to_string())),
-        Ok(Err(problem)) => Err(problem),
-        Err(e) => Err(ai::chat_error(provider, address, &e)),
-    };
-    match outcome {
-        Ok(()) => log::info!("Chat {id}: reply {reply} written"),
+    match written {
+        Ok(()) => {
+            log::info!("Chat {id}: reply {reply} written");
+            if writing.run.as_ref().is_some_and(|run| run.limited) {
+                app.chat.limited.insert(reply);
+            }
+        }
         Err(error) => {
             log::info!("Chat {id}: reply {reply} failed: {error}");
-            let failed = Failed {
-                id: reply,
-                parent: writing.parent,
-                model: writing.model.clone(),
-                date: writing.date,
-                error,
-            };
-            record_failed(app, id, failed);
+            record_failed(app, id, &writing, error);
         }
     }
     post_conversation(app, id);
-    ai::account_used(app, writing.account);
+    ai::account_used(app, writing.ai.account);
 }
 
 // ----------------------------------------------------------------------------
-/// The reply of `writing`, with `text`, as it is written to the file.
+/// The reply of `writing`, with `text`, as it is written to the file: what
+/// its run read and searched, what its model wasn't given.
 fn reply_message(writing: &Writing, text: String) -> ConversationMessage {
+    let mut left_out = writing.left_out.clone();
+    let (mut read, mut searched) = (Vec::new(), Vec::new());
+    if let Some(run) = &writing.run {
+        read.clone_from(&run.read);
+        searched.clone_from(&run.searched);
+        for kept in &run.left_out {
+            if !left_out.contains(kept) {
+                left_out.push(kept.clone());
+            }
+        }
+    }
     ConversationMessage {
         id: Some(writing.id),
         parent: Some(writing.parent),
-        model: Some(writing.model.clone()),
-        account: Some(writing.account),
+        model: Some(writing.ai.model.clone()),
+        account: Some(writing.ai.account),
         date: Some(writing.date),
         content: Some(text),
-        left_out: writing.left_out.clone(),
+        left_out,
+        read,
+        searched,
+        skill: Some(agent::CHAT.name.to_string()),
+        without_tools: writing.tools == Some(false),
         ..Default::default()
     }
 }
 
 // ----------------------------------------------------------------------------
-/// Keep `failed` with the conversation `id`, to be shown.
-fn record_failed(app: &mut App, id: Id, failed: Failed) {
+/// Keep the failed reply of `writing` with the conversation `id`, to be
+/// shown.
+fn record_failed(app: &mut App, id: Id, writing: &Writing, error: Text) {
+    let failed = Failed {
+        id: writing.id,
+        parent: writing.parent,
+        model: writing.ai.model.clone(),
+        date: writing.date,
+        error,
+    };
     app.chat.failed.entry(id).or_default().push(failed);
 }
 
@@ -684,6 +936,7 @@ fn view_of<'a>(
             let content = shown(raw);
             let personal = content != raw;
             let stopped = chat.stopped.contains(&message_id);
+            let limited = chat.limited.contains(&message_id).then(limit_note);
             Some(MessageView {
                 id: message_id,
                 parent: m.parent,
@@ -699,6 +952,11 @@ fn view_of<'a>(
                 suggestions: m.suggestions.clone(),
                 left_out: m.left_out.clone(),
                 proposals: &m.proposals,
+                read: &m.read,
+                searched: &m.searched,
+                without_tools: m.without_tools,
+                doing: None,
+                limited,
                 personal,
             })
         })
@@ -719,18 +977,24 @@ fn view_of<'a>(
             suggestions: Vec::new(),
             left_out: Vec::new(),
             proposals: &[],
+            read: &[],
+            searched: &[],
+            without_tools: false,
+            doing: None,
+            limited: None,
             personal: false,
         });
     }
     if let Some(writing) = chat.writing.get(&id) {
         let content = shown(&writing.text);
         let personal = content != writing.text;
+        let run = writing.run.as_ref();
         messages.push(MessageView {
             id: writing.id,
             parent: Some(writing.parent),
             role: "assistant",
             sender: None,
-            model: Some(writing.model.clone()),
+            model: Some(writing.ai.model.clone()),
             date: Some(writing.date),
             html: markdown::to_html(&content),
             content,
@@ -740,6 +1004,11 @@ fn view_of<'a>(
             suggestions: Vec::new(),
             left_out: writing.left_out.clone(),
             proposals: &[],
+            read: run.map_or(&[], |run| &run.read),
+            searched: run.map_or(&[], |run| &run.searched),
+            without_tools: writing.tools == Some(false),
+            doing: writing.doing.as_ref(),
+            limited: None,
             personal,
         });
     }
@@ -753,20 +1022,38 @@ fn view_of<'a>(
 }
 
 // ----------------------------------------------------------------------------
+/// What a reply whose run reached its steps says of it.
+fn limit_note() -> Text {
+    Text::new("chat.limited").arg("steps", agent::CHAT.steps)
+}
+
+// ----------------------------------------------------------------------------
 /// The request answering `question`: the path down to it, as alternating
 /// turns (consecutive turns of one side merged, empty ones left out; a
-/// leading reply follows `OPENING`); `context`, what the conversation is
-/// about, follows the system text.
+/// leading reply follows `OPENING`); `about`, what the conversation is
+/// about and that item's id, follows the system text. With `skill`, its
+/// instructions and tools. The ids in the turns go as `handles`: the item
+/// first, then those each reply on the path read.
 fn request_for(
     conversation: &Conversation,
     question: Id,
     model: &str,
     today: DateTime,
-    context: Option<&str>,
+    about: Option<(&str, Id)>,
+    skill: Option<&Skill>,
+    handles: &mut Handles,
 ) -> ChatRequest {
+    let path = conversation.path_to(question);
+    let item = about.map(|(_, item)| handles.of(item));
+    for message in &path {
+        for id in &message.read {
+            handles.of(*id);
+        }
+    }
     let mut turns: Vec<(Role, String)> = Vec::new();
-    for message in conversation.path_to(question) {
-        let text = message.content.as_deref().unwrap_or_default().trim();
+    for message in path {
+        let text = handles.for_model(message.content.as_deref().unwrap_or_default());
+        let text = text.trim();
         let role = if message.is_reply() {
             Role::Assistant
         } else {
@@ -787,9 +1074,16 @@ fn request_for(
         }
     }
     let mut system = format!("{SYSTEM} Today is {}.", today.as_iso8601());
-    if let Some(context) = context {
+    if let Some(skill) = skill {
         system.push_str("\n\n");
-        system.push_str(context);
+        system.push_str(skill.instructions);
+    }
+    if let Some((context, _)) = about {
+        system.push_str("\n\n");
+        system.push_str(&handles.for_model(context));
+    }
+    if let Some(item) = item.filter(|_| skill.is_some()) {
+        system.push_str(&format!("\n\nIts handle in your tools is {item}."));
     }
     let mut request = ChatRequest::new(model).system(system);
     for (role, text) in turns {
@@ -797,6 +1091,9 @@ fn request_for(
             Role::User => Message::user(text),
             Role::Assistant => Message::assistant(text),
         });
+    }
+    if let Some(skill) = skill {
+        request = request.tools(tools::offered(skill.tools), ToolChoice::Auto);
     }
     request
 }
@@ -873,7 +1170,17 @@ mod tests {
             active: Some(q3),
             ..Default::default()
         };
-        let request = request_for(&conversation, q3, "gpt-5-mini", DateTime::today(), None);
+        let mut handles = Handles::default();
+        let today = DateTime::today();
+        let request = request_for(
+            &conversation,
+            q3,
+            "gpt-5-mini",
+            today,
+            None,
+            None,
+            &mut handles,
+        );
         assert_eq!(request.model, "gpt-5-mini");
         assert!(request.system.as_deref().unwrap().contains("Today is"));
         assert_eq!(
@@ -904,7 +1211,10 @@ mod tests {
             active: Some(q2),
             ..Default::default()
         };
-        let request = request_for(&conversation, q2, "m", DateTime::today(), Some("About X."));
+        let about = Some(("About X.", Id::generate()));
+        let mut handles = Handles::default();
+        let today = DateTime::today();
+        let request = request_for(&conversation, q2, "m", today, about, None, &mut handles);
         assert!(
             request
                 .system
@@ -1073,6 +1383,11 @@ mod tests {
             Some(OLLAMA_ID)
         );
         assert_eq!(written.messages[1].model.as_deref(), Some("m"));
+        assert!(
+            written.messages[1].without_tools,
+            "the fake's model takes none"
+        );
+        assert_eq!(messages[1]["without_tools"], true);
 
         // The model was told about the note the chat is linked to.
         let requests = requests.lock().unwrap();
@@ -1085,6 +1400,7 @@ mod tests {
             "{system}"
         );
         assert_eq!(requests[0]["messages"][1]["content"], "What do I owe?");
+        assert!(requests[0].get("tools").is_none(), "{}", requests[0]);
         // As the analysis and the reading of scans run it, so Ollama keeps
         // the model loaded between them.
         assert_eq!(requests[0]["options"]["num_ctx"], ai::CONTEXT_TOKENS);
@@ -1436,7 +1752,10 @@ mod tests {
             },
         );
         let args = json!({ "conversation": CHAT_ID, "retry": Q1 });
-        let sent = h.call("chat_send", args);
+        let request = json!({ "id": 1, "cmd": "chat_send", "args": args });
+        h.app.on_web_message(request.to_string());
+        // Once Ollama has said whether the model takes tools.
+        let sent = parse(&h.wait_for(|sent| sent.iter().any(|t| t.contains(r#""waiting""#))));
         let shown = events(&sent, "conversation");
         let waiting = shown[0]["messages"].as_array().unwrap().last().unwrap();
         assert_eq!(waiting["status"], "writing");
@@ -1493,5 +1812,147 @@ mod tests {
 
         let sent = h.call("chat_stop", json!({ "conversation": CHAT_ID }));
         assert_eq!(shape(&sent), ["reply"], "nothing is being written");
+    }
+
+    // ------------------------------------------------------------------------
+    /// A tool call of the fake model: `name` with `arguments`.
+    fn calling(name: &str, arguments: Value) -> Value {
+        json!({ "tool_calls": [{ "function": { "name": name, "arguments": arguments } }] })
+    }
+
+    // ------------------------------------------------------------------------
+    /// `with_chat`'s vault with a model that takes tools and answers in turn
+    /// with `turns`: `Q1` answered again, what was sent until the reply is
+    /// written or failed, and the requests the model got.
+    fn run_chat(name: &str, turns: &[Value]) -> (Harness, Vec<Value>, Vec<Value>) {
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let address = FakeOllama::new(&["m"])
+            .with_tools(turns)
+            .recording(&requests)
+            .start();
+        let mut h = with_chat(name, &address);
+        let args = json!({ "conversation": CHAT_ID, "retry": Q1 });
+        let request = json!({ "id": 1, "cmd": "chat_send", "args": args });
+        h.app.on_web_message(request.to_string());
+        let written = |sent: &[String]| {
+            events(&parse(sent), "conversation").iter().any(|c| {
+                let messages = c["messages"].as_array().unwrap();
+                messages.iter().all(|m| m["status"] != "writing")
+            })
+        };
+        let sent = parse(&h.wait_for(written));
+        let requests = requests.lock().unwrap().clone();
+        (h, sent, requests)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The text of the message of the role `role` in `request` that holds
+    /// `text`.
+    fn holding<'a>(request: &'a Value, role: &str, text: &str) -> Option<&'a str> {
+        let messages = request["messages"].as_array().unwrap();
+        messages
+            .iter()
+            .filter(|m| m["role"] == role)
+            .filter_map(|m| m["content"].as_str())
+            .find(|content| content.contains(text))
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_reply_looks_things_up_and_links_what_it_read() {
+        let turns = [
+            calling("vault_get", json!({ "item": "e1" })),
+            calling("vault_search", json!({ "words": "Telekom" })),
+            json!({ "content": "Pay [the invoice](id:e1) by Friday, as [the bill](id:e9) says." }),
+        ];
+        let (h, sent, requests) = run_chat("chat-tools", &turns);
+
+        assert_eq!(requests.len(), 3);
+        let offered: Vec<&str> = requests[0]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["function"]["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(offered, agent::CHAT.tools);
+        let system = requests[0]["messages"][0]["content"].as_str().unwrap();
+        assert!(
+            system.contains(agent::CHAT.instructions)
+                && system.contains("title: Telekom invoice")
+                && system.ends_with("Its handle in your tools is e1."),
+            "{system}"
+        );
+        let file = holding(
+            &requests[1],
+            "tool",
+            "e1, a document of the user's, as its file",
+        );
+        assert!(file.unwrap().contains("Pay 40 EUR."), "{}", requests[1]);
+        let rows = holding(&requests[2], "tool", "e1 · document");
+        assert!(rows.unwrap().contains("Telekom invoice"), "{}", requests[2]);
+
+        // The step line says what the run looks up.
+        let lines: Vec<String> = events(&sent, "conversation")
+            .iter()
+            .filter_map(|c| {
+                let messages = c["messages"].as_array().unwrap();
+                messages.iter().find_map(|m| m.get("doing"))
+            })
+            .map(testing::shown)
+            .collect();
+        assert_eq!(
+            lines,
+            ["Reading an item · step 1", "Searching the vault · step 2"]
+        );
+
+        // Written with the ids; a handle it was never shown keeps its label.
+        let written = conversation(&h, Id::parse(CHAT_ID).unwrap());
+        let reply = written.messages.last().unwrap();
+        assert_eq!(
+            reply.content.as_deref(),
+            Some(format!("Pay [the invoice](id:{NOTE_ID}) by Friday, as the bill says.").as_str())
+        );
+        assert_eq!(reply.read, [Id::parse(NOTE_ID).unwrap()]);
+        assert_eq!(reply.searched, ["telekom"]);
+        assert_eq!(reply.skill.as_deref(), Some("chat"));
+        assert!(!reply.without_tools);
+        let shown = events(&sent, "conversation").last().unwrap()["messages"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .clone();
+        assert_eq!(
+            (&shown["read"], &shown["searched"]),
+            (&json!([NOTE_ID]), &json!(["telekom"]))
+        );
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn at_its_steps_a_run_answers_with_what_it_found() {
+        let steps = agent::CHAT.steps;
+        let mut turns = vec![calling("vault_get", json!({ "item": "e1" })); steps];
+        turns.push(json!({ "content": "It is 40 EUR." }));
+        let (_, sent, requests) = run_chat("chat-steps", &turns);
+
+        assert_eq!(requests.len(), steps + 1);
+        assert!(
+            holding(&requests[2], "tool", "You have this result (step 1).").is_some(),
+            "{}",
+            requests[2]
+        );
+        let last = &requests[steps];
+        assert!(last.get("tools").is_none(), "no tool may be called: {last}");
+        let told = "That was the last of your 8 steps: no more tool calls.";
+        assert!(holding(last, "user", told).is_some(), "{last}");
+
+        let done = events(&sent, "conversation");
+        let messages = done.last().unwrap()["messages"].as_array().unwrap();
+        let reply = messages.iter().find(|m| m["content"] == "It is 40 EUR.");
+        assert_eq!(
+            testing::shown(&reply.unwrap()["limited"]),
+            "Stopped looking things up after 8 steps."
+        );
     }
 }

@@ -291,8 +291,8 @@ pub struct ToolResult {
 // ----------------------------------------------------------------------------
 /// An answer as its provider sent it, for the next request of a tool loop:
 /// the providers want the model's thinking and signatures back unchanged
-/// with its calls.
-#[derive(Clone, Debug, PartialEq)]
+/// with its calls. It can be kept as JSON and read back, as it was.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Echo {
     pub provider: Provider,
     pub(crate) turn: Value,

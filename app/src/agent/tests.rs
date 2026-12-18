@@ -1,0 +1,259 @@
+//! The tools on a vault: what a model on this PC and one in the cloud get.
+
+use av_llm::ToolCall;
+use av_utils::id::Id;
+use serde_json::{Value, json};
+
+use super::handles::Handles;
+use super::run::Outcome;
+use super::tools::{self, Ctx, Work};
+use crate::ai::context::Gate;
+use crate::ai::policy::Placeholders;
+use crate::testing::Harness;
+
+const ACCOUNT: &str = "01955b3b-ca80-7fef-afbe-46d15556d9a1";
+const RENT: &str = "01a05bdf-f8c0-72e2-9833-76b178de839f";
+const FEE: &str = "01a0d314-5440-7f08-9d18-a0c75bd9e696";
+const LEASE: &str = "01a0e1cc-a24c-7490-82fe-e75669985b60";
+const DIARY: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
+
+// ----------------------------------------------------------------------------
+/// A vault with a checking account and two statements of it, a weekly
+/// event with a day cancelled, a task, a lease with sections, and a sealed
+/// note linked to it.
+fn vault(name: &str) -> Harness {
+    let statement = |month: &str, transactions: &str| {
+        format!(
+            "id: {}\ntitle: {month}\nstatement:\n  account: {ACCOUNT}\n  transactions:\n{transactions}",
+            Id::generate()
+        )
+    };
+    let september = statement(
+        "September",
+        &format!(
+            "  - id: {RENT}\n    date: 2026-09-01\n    amount: -1150.0\n    receiver: Shady Pines\n    title: Rent September\n  - id: {FEE}\n    date: 2026-09-02\n    amount: -4.9\n    title: Account fee\n"
+        ),
+    );
+    let october = statement(
+        "October",
+        &format!(
+            "  - id: {}\n    date: 2026-10-01\n    amount: -1150.0\n    receiver: Shady Pines\n    title: Rent October\n  - id: {}\n    date: 2026-10-02\n    amount: -30.0\n    status: pending\n    receiver: Bakery\n",
+            Id::generate(),
+            Id::generate()
+        ),
+    );
+    let files = [
+        (
+            "Accounts/checking.bnk.yaml",
+            format!(
+                "id: {ACCOUNT}\ntitle: Checking\nbank-account:\n  type: checking\n  currency: EUR\n"
+            ),
+        ),
+        ("Accounts/sep.txs.yaml", september),
+        ("Accounts/oct.txs.yaml", october),
+        (
+            "Calendar/standup.md",
+            format!(
+                "---\nid: {}\ntitle: Standup\nevent:\n  start: 2026-10-05T08:00:00Z\n  tz: Europe/Berlin\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=MO\n  exceptions:\n  - original: 2026-10-12T08:00:00Z\n    status: cancelled\n---\n",
+                Id::generate()
+            ),
+        ),
+        (
+            "Tasks/rent.md",
+            format!(
+                "---\nid: {}\ntitle: Pay the rent\ntask:\n  status: todo\n  due: 2026-10-07\n---\n",
+                Id::generate()
+            ),
+        ),
+        (
+            "Documents/lease.md",
+            format!(
+                "---\nid: {LEASE}\ntitle: Lease\ndocument: {{}}\n---\n# Rent\n\n1150 EUR a month.\n\n# Notice\n\nThree months.\n"
+            ),
+        ),
+        (
+            "Notes/diary.md",
+            format!(
+                "---\nid: {DIARY}\ntitle: Diary\nclassification: sealed\nlinked-to: {LEASE}\n---\nDear diary.\n"
+            ),
+        ),
+    ];
+    Harness::with_vault(name, &files)
+}
+
+// ----------------------------------------------------------------------------
+/// The tool `name` called with `args` for a model on this PC (`local`) or
+/// in the cloud, the model shown `handles`; the placeholders it gave.
+fn call(
+    h: &Harness,
+    local: bool,
+    handles: &mut Handles,
+    name: &str,
+    args: Value,
+) -> (Outcome, Placeholders) {
+    let default = h.app.settings.classification();
+    let gate = Gate {
+        local,
+        default: &default,
+    };
+    let mut given = Placeholders::new();
+    let mut ctx = Ctx {
+        index: h.app.vault.index(),
+        gate: &gate,
+        handles,
+        given: &mut given,
+    };
+    let call = ToolCall {
+        id: "c1".to_string(),
+        name: name.to_string(),
+        arguments: args,
+    };
+    let Work::Now(outcome) = tools::start(&mut ctx, &call) else {
+        panic!("{name} runs at once");
+    };
+    (outcome, given)
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn money_comes_whole_on_this_pc_and_as_placeholders_to_the_cloud() {
+    let h = vault("agent-money");
+    let mut handles = Handles::default();
+    let args = json!({ "party": "shady" });
+    let (rows, _) = call(&h, true, &mut handles, "money_transactions", args.clone());
+    let lines: Vec<&str> = rows.text.lines().collect();
+    assert_eq!(lines.len(), 2, "{}", rows.text);
+    assert_eq!(
+        lines,
+        [
+            "2026-10-01 · e1 · -1150.00 EUR · Shady Pines · Rent October · on e2",
+            "2026-09-01 · e3 · -1150.00 EUR · Shady Pines · Rent September · on e2",
+        ],
+        "newest first, each on its account"
+    );
+    assert_eq!(rows.read[1], Id::parse(RENT).unwrap());
+    assert_eq!(rows.searched.as_deref(), Some("transactions · shady"));
+
+    let (sums, _) = call(&h, true, &mut handles, "money_sums", json!({}));
+    assert_eq!(
+        sums.text,
+        "2026-09 · -1154.90 EUR · 2 transactions\n\
+         2026-10 · -1150.00 EUR · 1 transaction\n\
+         Total · -2304.90 EUR · 3 transactions\n\
+         1 transaction pending, not counted\n"
+    );
+
+    // A statement is masked by its kind: its values stay on this PC.
+    let mut handles = Handles::default();
+    let (rows, given) = call(&h, false, &mut handles, "money_transactions", args);
+    assert!(
+        !rows.text.contains("1150") && !rows.text.contains("Shady"),
+        "{}",
+        rows.text
+    );
+    assert!(rows.text.contains(" · e1 · {"), "{}", rows.text);
+    assert!(!given.is_empty());
+    assert_eq!(
+        rows.left_out,
+        [
+            "\u{201C}October\u{201D}: its personal values as placeholders",
+            "\u{201C}September\u{201D}: its personal values as placeholders"
+        ]
+    );
+    let (sums, _) = call(&h, false, &mut handles, "money_sums", json!({}));
+    assert!(
+        sums.text.starts_with("No transactions to sum")
+            && sums
+                .text
+                .contains("4 transactions left out: personal, their values stay on the user's PC"),
+        "{}",
+        sums.text
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn the_agenda_gives_a_series_on_its_days_and_a_task_on_its_due_day() {
+    let h = vault("agent-agenda");
+    let mut handles = Handles::default();
+    let args = json!({ "from": "2026-10-05", "to": "2026-10-18" });
+    let (agenda, _) = call(&h, true, &mut handles, "vault_agenda", args);
+    let text = &agenda.text;
+    assert!(
+        text.contains("2026-10-05 08:00Z Europe/Berlin · e1 · event · Standup"),
+        "{text}"
+    );
+    assert!(
+        text.contains("2026-10-07 · e2 · task · Pay the rent (todo)"),
+        "{text}"
+    );
+    assert!(!text.contains("2026-10-12"), "cancelled: {text}");
+    assert_eq!(agenda.read.len(), 2);
+
+    let args = json!({ "from": "2026-10-05", "to": "2027-03-01" });
+    let (refused, _) = call(&h, true, &mut handles, "vault_agenda", args);
+    assert!(refused.failed, "{}", refused.text);
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_item_comes_as_its_file_with_its_links_through_the_gate() {
+    let h = vault("agent-get");
+    let mut handles = Handles::default();
+    let lease = handles.of(Id::parse(LEASE).unwrap());
+    let (file, _) = call(
+        &h,
+        false,
+        &mut handles,
+        "vault_get",
+        json!({ "item": lease }),
+    );
+    assert!(
+        file.text
+            .starts_with("e1, a document of the user's, as its file")
+            && file.text.contains("Three months."),
+        "{}",
+        file.text
+    );
+    assert!(
+        file.text
+            .contains("Links:\n1 item left out: its classification keeps it from you."),
+        "the sealed diary: {}",
+        file.text
+    );
+    assert_eq!(file.left_out, ["\u{201C}Diary\u{201D} (sealed)"]);
+    assert_eq!(file.read, [Id::parse(LEASE).unwrap()]);
+
+    let args = json!({ "item": "e1", "section": "notice" });
+    let (section, _) = call(&h, false, &mut handles, "vault_get", args);
+    assert!(
+        section.text.contains("# Notice") && !section.text.contains("1150 EUR"),
+        "{}",
+        section.text
+    );
+    let args = json!({ "item": "e1", "section": "Deposit" });
+    let (refused, _) = call(&h, false, &mut handles, "vault_get", args);
+    assert_eq!(
+        refused.text,
+        "No section Deposit: its headings are Rent; Notice."
+    );
+
+    let diary = handles.of(Id::parse(DIARY).unwrap());
+    let (kept, _) = call(
+        &h,
+        true,
+        &mut handles,
+        "vault_get",
+        json!({ "item": diary }),
+    );
+    assert_eq!(
+        kept.text,
+        "e2 is left out: its classification keeps it from you."
+    );
+    let (unknown, _) = call(&h, true, &mut handles, "vault_get", json!({ "item": "e9" }));
+    assert!(unknown.failed);
+    assert_eq!(
+        unknown.text,
+        "No e9 in this conversation: handles come from results."
+    );
+}

@@ -64,12 +64,13 @@ pub struct Described {
 /// What the AI is told about the entity `id` a conversation is linked to:
 /// a thread's members, or the entity itself (a project its own
 /// description), each body with its attachments' (`Seen::body_of`), as far
-/// as `gate` lets each reach; `None` if it is gone.
-pub fn describe(index: &Index, id: Id, gate: &Gate) -> Option<Described> {
+/// as `gate` lets each reach; `None` if it is gone. Its placeholders are
+/// named apart from the `known` ones, which it holds too.
+pub fn describe(index: &Index, id: Id, gate: &Gate, known: &Placeholders) -> Option<Described> {
     let doc = &index.entry(&id)?.doc;
     let mut seen = Seen {
         gate,
-        placeholders: Placeholders::new(),
+        placeholders: known.clone(),
         left_out: Vec::new(),
     };
     let mut text = if doc.roles().thread.is_none() {
@@ -106,6 +107,47 @@ pub fn describe(index: &Index, id: Id, gate: &Gate) -> Option<Described> {
 }
 
 // ----------------------------------------------------------------------------
+/// The entity `doc` as its file, its frontmatter and its body with its
+/// attachments', as far as `gate` lets it reach; `None` if it is left out.
+/// The placeholders it gives are added to `given`, named apart from those
+/// in it; what it leaves out, to `left_out`.
+pub fn file_of(
+    index: &Index,
+    doc: &Document,
+    gate: &Gate,
+    given: &mut Placeholders,
+    left_out: &mut Vec<String>,
+) -> Option<(String, String)> {
+    let mut seen = Seen {
+        gate,
+        placeholders: std::mem::take(given),
+        left_out: Vec::new(),
+    };
+    let file = seen.file(index, doc);
+    let file = file.map(|(frontmatter, body)| (frontmatter, body.into_owned()));
+    *given = seen.placeholders;
+    left_out.extend(seen.left_out);
+    file
+}
+
+// ----------------------------------------------------------------------------
+/// `doc` named as left out, and why: for the reply to name.
+pub fn left_out(doc: &Document, gate: &Gate) -> String {
+    let class = policy::class_text(&policy::class_of(doc, gate.default));
+    let text = Text::new("ai.left_out")
+        .arg("title", doc.title())
+        .arg("class", class);
+    text.render()
+}
+
+// ----------------------------------------------------------------------------
+/// `doc` named as given with its values as placeholders.
+pub fn left_out_values(doc: &Document) -> String {
+    let text = Text::new("ai.left_out_values").arg("title", doc.title());
+    text.render()
+}
+
+// ----------------------------------------------------------------------------
 /// The entities of one context as far as the gate lets them reach.
 struct Seen<'g> {
     gate: &'g Gate<'g>,
@@ -125,11 +167,7 @@ impl Seen<'_> {
 
     /// `doc` named as left out, and why.
     fn leave_out(&mut self, doc: &Document) {
-        let class = policy::class_text(&self.class(doc));
-        let text = Text::new("ai.left_out")
-            .arg("title", doc.title())
-            .arg("class", class);
-        self.left_out.push(text.render());
+        self.left_out.push(left_out(doc, self.gate));
     }
 
     /// `doc` as the model gets it, its frontmatter and its body; `None`
@@ -163,8 +201,7 @@ impl Seen<'_> {
                     self.leave_out(doc);
                     return None;
                 }
-                let text = Text::new("ai.left_out_values").arg("title", doc.title());
-                self.left_out.push(text.render());
+                self.left_out.push(left_out_values(doc));
                 let frontmatter = serde_yaml_ng::to_string(&value).unwrap_or_default();
                 Some((frontmatter, Cow::Borrowed(WITHHELD)))
             }
@@ -462,9 +499,14 @@ Please pay 40 EUR by Friday.
             local: false,
             default: &Classification::Open,
         };
-        let text = describe(h.app.vault.index(), Id::parse(email_id).unwrap(), &gate)
-            .unwrap()
-            .text;
+        let text = describe(
+            h.app.vault.index(),
+            Id::parse(email_id).unwrap(),
+            &gate,
+            &Placeholders::new(),
+        )
+        .unwrap()
+        .text;
         assert!(
             text.contains(
                 "See the bill.\n\n[Attached file \u{201C}Rechnung.pdf\u{201D} (\u{201C}Rechnung\u{201D}), as read:]\n\nBetrag: 40 EUR\n"
