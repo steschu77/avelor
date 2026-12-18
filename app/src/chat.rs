@@ -1819,6 +1819,36 @@ mod tests {
     }
 
     // ------------------------------------------------------------------------
+    #[test]
+    fn a_reply_begun_while_a_switch_waits_is_stopped_before_the_vault_opens() {
+        let address = FakeOllama::new(&["m"])
+            .replying(&["Twenty", " more"])
+            .holding()
+            .start();
+        let mut h = with_chat("chat-switch", &address);
+        let other = h.vault().parent().unwrap().join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        let sync = h
+            .app
+            .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
+        crate::api::switch_to(&mut h.app, other.clone());
+        h.run_queue();
+
+        let args = json!({ "conversation": CHAT_ID, "retry": Q1 });
+        let request = json!({ "id": 1, "cmd": "chat_send", "args": args });
+        h.app.on_web_message(request.to_string());
+        h.wait_for(|sent| sent.iter().any(|t| t.contains("ai_delta")));
+
+        h.app.end_job(sync, vec![Text::new("job.stopped")]);
+        h.wait_indexed();
+        assert_eq!(h.app.vault.root(), Some(other.as_path()));
+        assert!(h.app.chat.writing.is_empty());
+        let file = h.vault().join("Conversations/due.cvn.yaml");
+        let text = std::fs::read_to_string(file).unwrap();
+        assert!(text.contains("Twenty"), "{text}");
+    }
+
+    // ------------------------------------------------------------------------
     /// A tool call of the fake model: `name` with `arguments`.
     fn calling(name: &str, arguments: Value) -> Value {
         json!({ "tool_calls": [{ "function": { "name": name, "arguments": arguments } }] })

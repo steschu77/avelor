@@ -600,12 +600,14 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// Open the vault of a pending switch, unless a job bound to the open
-    /// vault is still running.
+    /// vault is still running; a reply begun while it waited is stopped
+    /// first.
     fn open_pending_vault(&mut self) {
         if self.jobs.running.values().any(|job| job.kind.vault_bound()) {
             return;
         }
         if let Some((root, rebuild)) = self.jobs.pending_vault.take() {
+            chat::stop_all(self);
             api::open_vault(self, &root, rebuild);
         }
     }
