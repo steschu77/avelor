@@ -109,6 +109,16 @@ pub struct Resolved {
     pub address: String,
 }
 
+impl Resolved {
+    // ------------------------------------------------------------------------
+    pub fn choice(&self) -> ModelChoice {
+        ModelChoice {
+            account: self.account,
+            model: self.model.clone(),
+        }
+    }
+}
+
 // ----------------------------------------------------------------------------
 /// Why a use can't go to the AI: the error, and the host's words for the
 /// page (`Req::fail`).
@@ -491,25 +501,23 @@ impl AiAccount {
     }
 
     // ------------------------------------------------------------------------
-    /// Whether the account has spent its monthly limit in `month`.
-    pub fn limit_reached(&self, month: &str) -> bool {
-        let limit = self.settings.spend_limit;
-        limit.is_some_and(|limit| self.spent(month).cost >= limit)
-    }
-
-    // ------------------------------------------------------------------------
-    /// Refuse a call once the account has spent its limit in `month`.
-    fn check_limit(&self, month: &str) -> std::result::Result<(), Refusal> {
-        if !self.limit_reached(month) {
+    /// Refuse a call to `model` once the account has spent its limit in
+    /// `month`, or under a limit if the model has no price to count.
+    fn check_limit(&self, model: &str, month: &str) -> std::result::Result<(), Refusal> {
+        let Some(limit) = self.settings.spend_limit else {
             return Ok(());
-        }
-        let name = self.provider.spec().display;
-        let limit = self.settings.spend_limit.unwrap_or_default();
-        let text = Text::new("ai.spend_limit_reached").arg("name", name);
-        Err(Refusal {
-            error: Error::SpendLimit,
-            text: text.arg("limit", texts::money(limit, "USD")),
-        })
+        };
+        let text = if self.client().price(model).is_none() {
+            Text::new("ai.unpriced_under_limit").arg("model", model)
+        } else if self.spent(month).cost >= limit {
+            let name = self.provider.spec().display;
+            let text = Text::new("ai.spend_limit_reached").arg("name", name);
+            text.arg("limit", texts::money(limit, "USD"))
+        } else {
+            return Ok(());
+        };
+        let error = Error::SpendLimit;
+        Err(Refusal { error, text })
     }
 
     // ------------------------------------------------------------------------
@@ -861,8 +869,8 @@ impl AiAccounts {
     /// for `what` ("conversations", "OCR"; accounts.md#model-choice), as the
     /// page's `aiModelOf` shows it. Refused in words if nothing is picked, the
     /// account is gone or has no key, the model isn't offered any more, or the
-    /// account has reached its spend limit in the month of `now` (UTC). No
-    /// other model is ever tried: it could send the text elsewhere.
+    /// spend limit refuses it (`check_limit`). No other model is ever tried:
+    /// it could send the text elsewhere.
     pub fn choose(
         &self,
         choice: Option<&ModelChoice>,
@@ -870,7 +878,7 @@ impl AiAccounts {
         now: DateTime,
     ) -> std::result::Result<Resolved, Refusal> {
         let resolved = self.resolve(choice, what)?;
-        self.check_limit(resolved.account, now)?;
+        self.check_limit(&resolved.choice(), now)?;
         Ok(resolved)
     }
 
@@ -924,10 +932,7 @@ impl AiAccounts {
     /// goes on; refused as by `choose`. One that has left this PC stays as it
     /// was: what the job's items may reach was decided for a model here.
     pub fn again(&self, ai: &Resolved, what: Text) -> std::result::Result<Resolved, Refusal> {
-        let choice = ModelChoice {
-            account: ai.account,
-            model: ai.model.clone(),
-        };
+        let choice = ai.choice();
         let local = |ai: &Resolved| policy::is_local(ai.provider, &ai.address, &ai.model);
         let now = self.choose(Some(&choice), what, DateTime::now())?;
         Ok(if local(ai) && !local(&now) {
@@ -938,15 +943,16 @@ impl AiAccounts {
     }
 
     // ------------------------------------------------------------------------
-    /// Whether the account `id` may still be called in the month of `now`:
-    /// refused once it has reached its spend limit (`SpendLimit`), or if it
-    /// is gone (`NotFound`).
-    pub fn check_limit(&self, id: Id, now: DateTime) -> std::result::Result<(), Refusal> {
-        let account = self.get(id).map_err(|error| Refusal {
+    /// Whether the account and model of `ai` may still be called in the
+    /// month of `now`: refused once the account has reached its spend limit,
+    /// or under a limit if the model has no price (`SpendLimit`), or if the
+    /// account is gone (`NotFound`).
+    pub fn check_limit(&self, ai: &ModelChoice, now: DateTime) -> std::result::Result<(), Refusal> {
+        let account = self.get(ai.account).map_err(|error| Refusal {
             error,
             text: Text::new("ai.account_gone"),
         })?;
-        account.check_limit(&month_of(now))
+        account.check_limit(&ai.model, &month_of(now))
     }
 
     // ------------------------------------------------------------------------
@@ -1436,9 +1442,41 @@ note: top-level kept
             .choose(Some(&gpt), Text::new("feature.conversations"), october)
             .unwrap();
         assert_eq!(chat.account, id);
-        assert!(accounts.check_limit(id, september).is_err());
-        assert!(accounts.check_limit(id, october).is_ok());
-        let gone = accounts.check_limit(Id::generate(), october).err().unwrap();
+        assert!(accounts.check_limit(&gpt, september).is_err());
+        assert!(accounts.check_limit(&gpt, october).is_ok());
+        let gone = pick(&account(Provider::OpenAi, true, &[]), "gpt-5");
+        let gone = accounts.check_limit(&gone, october).err().unwrap();
         assert_eq!(gone.error.code(), "not_found");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_model_without_a_price_is_refused_under_a_limit() {
+        let mut anthropic = account(Provider::Anthropic, true, &["claude-opus-5-6"]);
+        let opus = pick(&anthropic, "claude-opus-5-6");
+        let mut ollama = account(Provider::Ollama, false, &["qwen"]);
+        ollama.settings.spend_limit = Some(1.0);
+        let qwen = pick(&ollama, "qwen");
+        let mut accounts = list(vec![anthropic.clone(), ollama]);
+        let now = DateTime::from_iso8601("2026-12-18T12:00:00Z").unwrap();
+        let what = || Text::new("feature.conversations");
+
+        assert!(
+            accounts.choose(Some(&opus), what(), now).is_ok(),
+            "no limit"
+        );
+        assert!(
+            accounts.choose(Some(&qwen), what(), now).is_ok(),
+            "free here"
+        );
+        anthropic.settings.spend_limit = Some(10.0);
+        accounts = list(vec![anthropic]);
+        let refusal = accounts.choose(Some(&opus), what(), now).err().unwrap();
+        assert_eq!(refusal.error.code(), "spend_limit");
+        assert_eq!(
+            refusal.text.render(),
+            "claude-opus-5-6 has no known price, so the spend limit can't count it; pick another model."
+        );
+        assert!(accounts.check_limit(&opus, now).is_err());
     }
 }

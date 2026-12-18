@@ -81,7 +81,8 @@ when it started.
   AI accounts offer (`aiModelPicker`), and kept in the vault's settings
   (`chat-model`, `set_vault_settings`). With no model picked, or one the
   host would refuse (its account gone or without its key, no longer
-  offered, its spend limit reached), the head is marked and a setup guide
+  offered, its spend limit reached, or without a known price under a
+  limit), the head is marked and a setup guide
   replaces the input (`renderAssistantGuide`), its button what is missing
   (`aiFix`, shared with a scan's read): Set up an AI provider, Enter
   Gemini's key and Raise the limit open Accounts, as does Choose a model

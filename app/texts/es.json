@@ -247,6 +247,7 @@
   "ai.picked_account_gone": "Para {feature}, la cuenta del modelo elegido ya no existe; elige otro modelo.",
   "ai.spend_limit_above_zero": "El límite de gasto debe ser un importe mayor que 0.",
   "ai.spend_limit_reached": "{name} ha alcanzado su límite de gasto de {limit} este mes; súbelo en Cuentas.",
+  "ai.unpriced_under_limit": "{model} no tiene un precio conocido, así que el límite de gasto no puede contarlo; elige otro modelo.",
   "ai.tick_then_pick": "Para {feature}, marca un modelo en Cuentas y luego elígelo.",
   "ai.timeout": "{name} no respondió a tiempo.",
   "ai.unreachable": "{name} no está disponible: {why}",

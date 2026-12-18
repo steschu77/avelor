@@ -247,6 +247,7 @@
   "ai.picked_account_gone": "For {feature}, the picked model’s account is gone; pick another model.",
   "ai.spend_limit_above_zero": "The spend limit must be an amount above 0.",
   "ai.spend_limit_reached": "{name} has reached its spend limit of {limit} this month; raise it under Accounts.",
+  "ai.unpriced_under_limit": "{model} has no known price, so the spend limit can't count it; pick another model.",
   "ai.tick_then_pick": "For {feature}, tick a model under Accounts, then pick it.",
   "ai.timeout": "{name} didn't answer in time.",
   "ai.unreachable": "{name} isn't reachable: {why}",

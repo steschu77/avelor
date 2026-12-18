@@ -40,8 +40,9 @@ export function isAiAccount(account) {
 // shows, or with `problem` what the host would refuse: 'provider' (no AI
 // account at all), 'pick' (nothing picked), 'gone' (the account was
 // removed), 'key' (the account has no readable key), 'offered' (the model
-// isn't ticked any more) or 'limit' (the account has spent its monthly
-// limit). No other model is ever put in its place.
+// isn't ticked any more), 'limit' (the account has spent its monthly
+// limit) or 'unpriced' (under a limit, a model without a known price). No
+// other model is ever put in its place.
 export function aiModelOf(choice) {
   if (!choice) {
     const any = [...accounts.values()].some(isAiAccount);
@@ -52,6 +53,8 @@ export function aiModelOf(choice) {
   if (!isAiAccount(account)) return { model: choice.model, problem: 'gone' };
   if (!aiUsable(account)) return { ...setup, problem: 'key' };
   if (!(account.offered ?? []).includes(choice.model)) return { ...setup, problem: 'offered' };
+  if (account.spend_limit == null) return setup;
+  if (!account.prices?.[choice.model]) return { ...setup, problem: 'unpriced' };
   return aiLimitReached(account) ? { ...setup, problem: 'limit' } : setup;
 }
 
@@ -85,8 +88,9 @@ export function aiMissingHint(ai, feature, { open = true } = {}) {
     key: t('ai.key_again', { feature, name }),
     offered: t('ai.not_offered', { feature, model: ai.model }),
     limit: t('ai.limit_for', { feature, name }),
+    unpriced: t('ai.unpriced_under_limit', { model: ai.model }),
   }[ai.problem];
-  const atAccounts = ai.problem !== 'gone' && (ai.problem !== 'pick' || !aiAnyOffered());
+  const atAccounts = !['gone', 'unpriced'].includes(ai.problem) && (ai.problem !== 'pick' || !aiAnyOffered());
   if (!atAccounts || !open) return [accEl('span', '', text)];
   const button = accEl('button', 'btn btn--ghost', t('workspace.accounts'));
   button.type = 'button';

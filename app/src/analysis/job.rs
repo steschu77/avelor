@@ -424,7 +424,7 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
         resolved.model,
         analysis.level
     );
-    let mut queue = AiQueue::new(Some(resolved.account), queue);
+    let mut queue = AiQueue::new(Some(resolved.choice()), queue);
     match going_on {
         Some(going_on) => {
             left_out(app.vault.index(), &going_on.out, &mut queue);

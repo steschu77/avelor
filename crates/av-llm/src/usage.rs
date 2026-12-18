@@ -90,8 +90,9 @@ const fn flat(input: f64, output: f64) -> Price {
 }
 
 /// List prices, standard tier, from the providers' pricing pages. A model
-/// id matches its entry exactly or with a `-` suffix (a dated version); the
-/// longest entry wins. Below a provider's long-context threshold: Gemini's
+/// id matches its entry exactly, as a dated version or as `-latest`
+/// (`matches_id`); the longest entry wins. Any other model, a new minor
+/// version too (`claude-opus-5-6`), has no price: they may cost differently. Below a provider's long-context threshold: Gemini's
 /// 200k tokens, OpenAI's 272k, Claude Haiku 5.5's 100k. A price that changes
 /// on a date is the later one.
 const PRICES: &[(Provider, &str, Price)] = &[
@@ -314,11 +315,25 @@ pub fn list_price(provider: Provider, model: &str) -> Option<Price> {
 }
 
 // ----------------------------------------------------------------------------
-/// `model` is `id` or a version of it (`id-…`).
+/// `model` is `id`, a dated version of it (`id-20251001`, `id-2025-08-07`)
+/// or `id-latest`.
 fn matches_id(model: &str, id: &str) -> bool {
-    model
-        .strip_prefix(id)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+    let Some(rest) = model.strip_prefix(id) else {
+        return false;
+    };
+    let digits = |part: &str, n| part.len() == n && part.bytes().all(|b| b.is_ascii_digit());
+    match rest
+        .strip_prefix('-')
+        .map(|v| v.split('-').collect::<Vec<_>>())
+    {
+        None => rest.is_empty(),
+        Some(version) => match version[..] {
+            ["latest"] => true,
+            [date] => digits(date, 8),
+            [year, month, day] => digits(year, 4) && digits(month, 2) && digits(day, 2),
+            _ => false,
+        },
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -416,6 +431,16 @@ mod tests {
             Some((1.0, 5.0)),
             "a dated version"
         );
+        assert_eq!(
+            price(Provider::Anthropic, "claude-opus-5-6"),
+            None,
+            "a minor version may cost differently"
+        );
+        assert_eq!(
+            price(Provider::Anthropic, "claude-sonnet-5-latest"),
+            Some((2.0, 10.0))
+        );
+        assert_eq!(price(Provider::Gemini, "gemini-2.5-flash-preview"), None);
         assert_eq!(price(Provider::OpenAi, "gpt-5-mini"), Some((0.25, 2.0)));
         assert_eq!(
             price(Provider::OpenAi, "gpt-5-2025-08-07"),

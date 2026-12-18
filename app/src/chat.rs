@@ -671,7 +671,7 @@ fn ask(app: &mut App, id: Id, reply: Id, request: ChatRequest) {
     let (call, ai) = (writing.calls, writing.ai.clone());
     if call > 1 {
         ai::account_used(app, ai.account);
-        if let Err(refusal) = app.ai.check_limit(ai.account, DateTime::now()) {
+        if let Err(refusal) = app.ai.check_limit(&ai.choice(), DateTime::now()) {
             return finish(app, id, reply, Err(refusal.text));
         }
     }

@@ -32,6 +32,7 @@
   "ai.pick_model": "Para {feature}, elija un modelo.",
   "ai.picked_account_gone": "Para {feature}, la cuenta del modelo elegido ya no existe; elija otro modelo.",
   "ai.spend_limit_reached": "{name} ha alcanzado su límite de gasto de {limit} este mes; súbalo en Cuentas.",
+  "ai.unpriced_under_limit": "{model} no tiene un precio conocido, así que el límite de gasto no puede contarlo; elija otro modelo.",
   "ai.tick_then_pick": "Para {feature}, marque un modelo en Cuentas y luego elíjalo.",
   "assistant.placeholder": "Pregunte lo que quiera…",
   "bank.choose_folder": "Elija primero la carpeta de los extractos de la cuenta.",

@@ -182,7 +182,7 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
         let local = ai::policy::is_local(r.provider, &r.address, &r.model);
         ai::policy::reach(&default, local) != Reach::Whole
     };
-    let (engine, account) = match app
+    let (engine, ai) = match app
         .ai
         .choose(picked.as_ref(), what.clone(), DateTime::now())
     {
@@ -196,8 +196,8 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
             (Engine::None { why }, None)
         }
         Ok(resolved) => {
-            let account = resolved.account;
-            (Engine::Ai(resolved), Some(account))
+            let choice = resolved.choice();
+            (Engine::Ai(resolved), Some(choice))
         }
         Err(refusal) if kind == WatchKind::Pdf => {
             let why = refusal.text;
@@ -250,7 +250,7 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
             kind,
             what,
             engine,
-            queue: AiQueue::new(account, queue.into()),
+            queue: AiQueue::new(ai, queue.into()),
             read: 0,
         });
         pump(app);

@@ -512,6 +512,7 @@ function renderAssistantGuide(setup) {
   else if (setup.problem === 'limit') text = t('chat.guide.limit', { name, limit: aiUsd(setup.account.spend_limit) });
   else if (setup.problem === 'gone') text = t('chat.guide.gone', { model: setup.model });
   else if (setup.problem === 'offered') text = t('chat.guide.offered', { name, model: setup.model });
+  else if (setup.problem === 'unpriced') text = t('ai.unpriced_under_limit', { model: setup.model });
   else text = aiAnyOffered() ? t('chat.guide.pick') : t('chat.guide.tick');
   const fix = aiFix(setup, vaultSettings().chat_model, assistantPickModel);
   const button = accEl('button', 'btn', fix.label);

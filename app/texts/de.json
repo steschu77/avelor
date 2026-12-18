@@ -247,6 +247,7 @@
   "ai.picked_account_gone": "Für {feature} gibt es das Konto des gewählten Modells nicht mehr; wähle ein anderes Modell.",
   "ai.spend_limit_above_zero": "Das Ausgabenlimit muss ein Betrag über 0 sein.",
   "ai.spend_limit_reached": "{name} hat sein Ausgabenlimit von {limit} in diesem Monat erreicht; erhöhe es unter Konten.",
+  "ai.unpriced_under_limit": "{model} hat keinen bekannten Preis, daher kann das Ausgabenlimit es nicht zählen; wähle ein anderes Modell.",
   "ai.tick_then_pick": "Für {feature} hake unter Konten ein Modell an und wähle es dann.",
   "ai.timeout": "{name} hat nicht rechtzeitig geantwortet.",
   "ai.unreachable": "{name} ist nicht erreichbar: {why}",
