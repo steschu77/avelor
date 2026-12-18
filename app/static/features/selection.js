@@ -10,7 +10,7 @@ import { isLink } from '../editor/links.js';
 import { savePrefs, store } from '../model/state.js';
 import { showError } from '../model/state.js';
 import { entities, threadOf, threads } from '../model/entities.js';
-import { transactionOf } from '../model/bank.js';
+import { transactionById, transactionOf } from '../model/bank.js';
 import { projects } from '../model/entities.js';
 import { calendarDayOf } from '../model/calendar.js';
 import { closeVaultArea } from '../ui/page.js';
@@ -142,8 +142,10 @@ export function openOriginal(id) {
 
 // Select whatever `id` names: an entity in the panel, a thread in the
 // panel's thread view (the Documents lens's, from the calendar), a project
-// as the filter. A link's click (`openLink`, the link chips), a thread's row.
+// as the filter, a transaction in the panel. A link's click (`openLink`, the
+// link chips, a reply's citations), a thread's row.
 export function selectById(id) {
+  const transaction = !entities.has(id) && !threads.has(id) && !projects.has(id) && transactionById(id);
   if (entities.has(id)) {
     selectDocument(id);
   } else if (threads.has(id)) {
@@ -151,6 +153,8 @@ export function selectById(id) {
     store.setState({ ...documentsIfCalendar(), selected_entity: null, selected_thread: id, selected_transaction: null, selected_new: null });
   } else if (projects.has(id)) {
     selectFilter({ selected_project: id });
+  } else if (transaction) {
+    selectTransaction(transaction.statement.id, id);
   } else {
     showError(t('selection.gone', { id }));
   }

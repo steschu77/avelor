@@ -232,9 +232,36 @@
   margin-top: 8px;
 }
 
-/* what a reply's model wasn't given, by their classification */
-.chat__left-out {
+/* under a reply (assistant.md#tools): what its run looked up, which opens
+   to the items it read; what its model wasn't given; a model without tools;
+   a run at its steps */
+.chat__looked>summary {
+  cursor: pointer;
+}
+
+.chat__read {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 4px;
+}
+
+.chat__notes>.meta {
+  margin-top: 4px;
+}
+
+/* an item a reply cites, a link chip within its line */
+.chat__reply a.chat__cite {
+  padding: 0 7px;
+  vertical-align: 1px;
+  color: var(--c-ink);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.chat__reply a.chat__cite .icon {
+  color: var(--c-ink-mute);
 }
 
 .chat__suggestions>.chip {

@@ -15,7 +15,10 @@
 // start a task (`assistantSaveReply`; the `task.with` action,
 // features/new.js). A reply that ends the path may offer questions to ask
 // next, as chips (the email analysis's conversation, `renderAssistantSuggestions`);
-// any may propose tasks (features/assistant/proposals.js).
+// any may propose tasks (features/assistant/proposals.js). A reply whose
+// model looks things up in the vault shows its step line while it is
+// written, then what it read and searched; the items it cites are chips
+// (assistant.md#tools).
 
 import { $, accEl, oncePerFrame } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
@@ -31,13 +34,14 @@ import {
   assistantConversations, entities, isAiConversation, me, parseContact, threads, vaultSettings,
 } from '../../model/entities.js';
 import { projectsFor } from '../../model/entities.js';
-import { iconEl } from '../../ui/icons.js';
+import { pairOf, recurringPaymentOf, transactionById, transactionName } from '../../model/bank.js';
+import { iconEl, transactionIcon } from '../../ui/icons.js';
 import { penButton } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
-import { coveredMode, dayShows, openLink } from '../selection.js';
+import { coveredMode, dayShows, openLink, selectTransaction } from '../selection.js';
 import { registerContextTab, selectContextTab } from '../context.js';
 import { createdNote } from '../context.js';
-import { linkTarget } from '../panel/panel.js';
+import { linkChip, linkTarget } from '../panel/panel.js';
 import {
   aiAnyOffered, aiFix, aiModelOf, aiModelPicker, aiProvider,
 } from '../workspace/models.js';
@@ -167,6 +171,12 @@ function onAiDelta(conversation_id, message_id, html) {
   const stick = assistantAtBottom();
   node.body.innerHTML = html;
   node.html = html;
+  renderCitations(node.body);
+  // the step line gives way once the answer streams in
+  if (node.doing && html.trim()) {
+    node.doing = false;
+    node.label.firstElementChild.textContent = t('chat.writing_label');
+  }
   if (stick) assistantScrollDown();
 }
 
@@ -525,12 +535,14 @@ function otherSender({ sender }) {
 function renderAssistantLabel(node, message, children) {
   node.label.replaceChildren();
   let who;
+  node.doing = message.status === 'writing' && !message.waiting && !!message.doing && !message.html?.trim();
   if (message.role === 'user') {
     const time = assistantTime(message.date, true);
     const name = otherSender(message);
     who = name ? t('chat.name_at', { name, time }) : t('chat.you_at', { time });
   } else if (message.status === 'writing') {
-    who = message.waiting ? t('chat.waiting_label', { what: textOf(message.waiting) }) : t('chat.writing_label');
+    who = message.waiting ? t('chat.waiting_label', { what: textOf(message.waiting) })
+      : node.doing ? textOf(message.doing) : t('chat.writing_label');
   } else if (message.status === 'failed') {
     who = t('chat.failed_label');
   } else {
@@ -594,19 +606,25 @@ function createAssistantUserNode(message) {
   return { el, label, body, role: 'user', editor, actions, send, html: null };
 }
 
-// A reply, and below it once written: "+ Task from this" and Save as
-// document (`renderAssistantReplyActions`).
+// A reply, its notes (`renderAssistantNotes`), and below them once written:
+// "+ Task from this" and Save as document (`renderAssistantReplyActions`).
 function createAssistantReplyNode(message) {
   const el = accEl('div', 'chat__msg');
   const label = accEl('div', 'chat__label label');
   const body = accEl('div', 'editor prose chat__reply');
+  const looked = accEl('details', 'meta chat__looked');
+  looked.hidden = true;
+  const notes = accEl('div', 'chat__notes');
   const actions = accEl('div', 'chat__actions');
   actions.hidden = true;
   const task = accEl('button', 'btn', t('chat.task_from_this'));
   task.type = 'button';
   task.title = t('chat.task_from_this_title');
-  el.append(label, body, actions);
-  const node = { id: message.id, el, label, body, role: 'assistant', actions, task, saved: null, content: '', html: null, personal: false, proposals: [], proposalsEl: null };
+  el.append(label, body, looked, notes, actions);
+  const node = {
+    id: message.id, el, label, body, looked, notes, role: 'assistant', actions, task, saved: null, content: '', html: null,
+    personal: false, proposals: [], proposalsEl: null, message: null, doing: false,
+  };
   task.addEventListener('click', () => runAction('task.with', node.html, node.personal));
   return node;
 }
@@ -646,32 +664,83 @@ function updateAssistantNode(node, message, children) {
     node.body.textContent = message.error ? textOf(message.error) : t('chat.reply_failed');
   } else if (node.html !== html) {
     node.body.innerHTML = html;
+    renderCitations(node.body);
   }
   node.html = html;
   node.content = message.content ?? '';
   node.personal = !!message.personal;
   node.body.hidden = message.status === 'done' && !node.content.trim();
-  renderAssistantLeftOut(node, message);
+  node.message = message;
+  renderAssistantNotes(node, message);
   renderAssistantProposals(node, message.proposals ?? []);
   node.actions.hidden = !['done', 'stopped'].includes(message.status) || !node.content.trim();
   if (!node.actions.hidden) renderAssistantReplyActions(node);
 }
 
-// What the reply's model wasn't given, by their classification
-// (assistant.md#context), under the reply.
-function renderAssistantLeftOut(node, message) {
+// The items a reply cites (`id:` links, assistant.md#tools) as chips within
+// its lines, each with the icon of what it opens and its title on hover; a
+// click opens it (`openLink`).
+function renderCitations(body) {
+  for (const link of body.querySelectorAll('a[href^="id:"]:not(.chat__cite)')) {
+    link.classList.add('chip', 'chip--link', 'chat__cite');
+    const target = citedTarget(link.getAttribute('href').slice(3));
+    if (!target) continue;
+    link.title = target.title;
+    link.prepend(iconEl(target.icon));
+  }
+}
+
+// What the id `id` names, as a link chip shows it: an entity, a thread or a
+// project (`linkTarget`), or a transaction; null if the vault has none.
+function citedTarget(id) {
+  const target = linkTarget(id);
+  if (target) return target;
+  const found = transactionById(id);
+  if (!found) return null;
+  const { transaction } = found;
+  const pair = pairOf(transaction);
+  return { title: transactionName(transaction, pair), icon: transactionIcon(pair, recurringPaymentOf(transaction)) };
+}
+
+// An item a reply's run read, as a link chip; a transaction's selects it.
+function readChip(id) {
+  if (linkTarget(id)) return linkChip(id);
+  const found = transactionById(id);
+  if (!found) return null;
+  const { title } = citedTarget(id);
+  return linkChip(found.statement.id, { label: title, onSelect: () => selectTransaction(found.statement.id, id) });
+}
+
+// Under a reply: what its run looked up (assistant.md#tools), a line that
+// opens to the items it read; what its model wasn't given, by their
+// classification (assistant.md#context); a model that takes no tools; a
+// run that reached its steps.
+function renderAssistantNotes(node, message) {
+  const read = message.read ?? [];
+  const searched = message.searched ?? [];
+  node.looked.hidden = !read.length && !searched.length;
+  if (!node.looked.hidden) {
+    const looked = [];
+    if (read.length) looked.push(t('chat.read', { n: read.length }));
+    if (searched.length) {
+      looked.push(t('chat.searched', { what: searched.map(query => t('chat.query', { query })).join(', ') }));
+    }
+    const chips = accEl('div', 'chat__read');
+    chips.append(...read.map(readChip).filter(Boolean));
+    node.looked.replaceChildren(accEl('summary', '', looked.join(' \u00b7 ')), chips);
+  }
+  const notes = [];
   const left = message.left_out ?? [];
-  let note = node.el.querySelector(':scope > .chat__left-out');
-  if (!left.length) {
-    note?.remove();
-    return;
+  if (left.length) {
+    const kept = left.join(' \u00b7 ');
+    const text = message.model ? t('chat.kept_from', { model: message.model, kept }) : t('chat.kept_from_model', { kept });
+    notes.push(accEl('div', 'meta chat__left-out', text));
   }
-  if (!note) {
-    note = accEl('div', 'meta chat__left-out');
-    node.body.after(note);
+  if (message.without_tools) {
+    notes.push(accEl('div', 'meta chat__without-tools', t('chat.without_tools', { model: message.model ?? '' })));
   }
-  const kept = left.join(' \u00b7 ');
-  note.textContent = message.model ? t('chat.kept_from', { model: message.model, kept }) : t('chat.kept_from_model', { kept });
+  if (message.limited) notes.push(accEl('div', 'meta chat__limited', textOf(message.limited)));
+  node.notes.replaceChildren(...notes);
 }
 
 // What the reply proposes to write, under it and what was left out.
@@ -780,7 +849,7 @@ store.subscribe(state => state.panel_size, panel_size => {
 // A conversation written (or deleted) changes the switcher's count; the conversation shown
 // leaving the vault is gone; a reply's saved document leaving it brings
 // back Save as document, a proposal's task its proposal; a sender's name may
-// change.
+// change, and so may the items a reply read.
 store.subscribe([state => state.entities_rev, state => state.vault_state], () => {
   if (assistantConversation && !entities.has(assistantOpen)) onConversation(assistantOpen, null);
   scheduleRenderAssistantHead();
@@ -789,6 +858,7 @@ store.subscribe([state => state.entities_rev, state => state.vault_state], () =>
     if (node.role !== 'assistant') continue;
     if (!node.actions.hidden) renderAssistantReplyActions(node);
     renderAssistantProposals(node, node.proposals);
+    if (node.message) renderAssistantNotes(node, node.message);
   }
 });
 

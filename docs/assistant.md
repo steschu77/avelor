@@ -210,12 +210,18 @@ call may call none and asks for the answer with what was found. A call made
 before is answered "You have this result (step 3)." Each call to the model
 after the first counts what the ones before spent, and the spend limit ends
 the run with its error. What a model writes before its tool calls isn't
-shown. While the reply is being written, its step line says what it looks
-up ("Looking at the transactions · step 3", `doing`); a written reply keeps
-what its run read and searched (`read`, `searched`,
-`vault.md#conversation`); one that reached its steps says so until the app
-closes (`limited`). A reply from a model without tools is marked
-`without-tools`. Stop and a vault switch end a run as they end a reply.
+shown. While the reply is being written, its label is the step line, what it
+looks up ("Looking at the transactions · step 3", `doing`), until its answer
+streams in. A written reply keeps what its run read and searched (`read`,
+`searched`, `vault.md#conversation`): a line under it ("Read 3 items ·
+Searched “telekom”", `renderAssistantNotes`) opens to the items read as
+link chips. The items a reply cites (`[its title](id:…)`) are chips within
+its lines, with the icon of what each opens (`renderCitations`); a click
+opens it (`openLink`), a transaction's its card (`selectById`). Under the
+reply, after what its model wasn't given, a reply that reached its steps
+says so until the app closes (`limited`), and one from a model without
+tools says it looked nothing up (`without-tools`). Stop and a vault switch
+end a run as they end a reply.
 
 ## Flows
 
