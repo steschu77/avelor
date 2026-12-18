@@ -416,8 +416,6 @@ pub struct Index {
     pub root: PathBuf,
     documents: Vec<Entry>,
     by_id: HashMap<Id, usize>,
-    /// Documents which could not be loaded due to errors, show their errors here.
-    failed: Vec<(PathBuf, String)>,
 }
 
 // ----------------------------------------------------------------------------
@@ -1021,14 +1019,27 @@ fn visit(root: &Path, local: &Path, file: &DirEntry, cb: &mut impl FnMut(Found))
 
 // ----------------------------------------------------------------------------
 /// Recursive walk, skipping every name that starts with a dot, files and
-/// folders (`.obsidian`, `.trash`, …).
-fn walk(root: &Path, folders: &Path, cb: &mut impl FnMut(Found)) {
+/// folders (`.obsidian`, `.trash`, …). A folder, or an entry of one, that
+/// can't be read goes to `failed`, with why.
+fn walk(
+    root: &Path,
+    folders: &Path,
+    cb: &mut impl FnMut(Found),
+    failed: &mut Vec<(PathBuf, String)>,
+) {
     let path = root.join(folders);
-    let Ok(entries) = fs::read_dir(&path) else {
-        return;
+    let listed = match fs::read_dir(&path) {
+        Ok(listed) => listed,
+        Err(e) => return failed.push((path, e.to_string())),
     };
+    let mut entries = Vec::new();
+    for entry in listed {
+        match entry {
+            Ok(entry) => entries.push(entry),
+            Err(e) => failed.push((path.clone(), e.to_string())),
+        }
+    }
     // Sorted: the index's order is the same on every file system.
-    let mut entries: Vec<_> = entries.flatten().collect();
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let name = entry.file_name();
@@ -1039,9 +1050,11 @@ fn walk(root: &Path, folders: &Path, cb: &mut impl FnMut(Found)) {
         let local = folders.join(entry.file_name());
 
         match entry.file_type() {
-            Ok(t) if t.is_dir() => walk(root, &local, cb),
+            Ok(t) if t.is_dir() => walk(root, &local, cb, failed),
             Ok(t) if t.is_file() => visit(root, &local, &entry, cb),
-            _ => {}
+            // A symbolic link, which isn't followed.
+            Ok(_) => {}
+            Err(e) => failed.push((root.join(&local), e.to_string())),
         }
     }
 }

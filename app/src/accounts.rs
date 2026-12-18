@@ -7,7 +7,7 @@
 //! `ai`.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use av_google::auth::OAuth;
 use av_utils::id::Id;
@@ -37,15 +37,16 @@ enum Loaded {
 /// The accounts in `folder`, their secrets in `secrets`: every `*.yaml`,
 /// handed to the loader of its top-level key (`google`, or a provider's);
 /// AI accounts read their spend files themselves and fall back on the keys
-/// in `env`, Google's refresh through `oauth`. Other and broken files are
-/// logged and skipped.
+/// in `env`, Google's refresh through `oauth`. Other files are logged and
+/// skipped, broken ones also go to `unreadable` (`load_config_files`).
 pub(crate) fn load(
     folder: &Path,
     secrets: &Path,
     oauth: &OAuth,
     env: &EnvKeys,
+    unreadable: &mut Vec<(PathBuf, String)>,
 ) -> (Vec<Account>, Vec<AiAccount>) {
-    let loaded = load_config_files(folder, "account", |path| {
+    let loaded = load_config_files(folder, "account", unreadable, |path| {
         if ai::accounts::is_spend_file(path) {
             return Ok(None);
         }
@@ -80,11 +81,12 @@ pub(crate) fn load(
 
 // ----------------------------------------------------------------------------
 /// The vault `root` opens: its accounts replace the ones before, a pending
-/// sign-in is cancelled, and the page gets them all (`accounts`).
-pub(crate) fn open(app: &mut App, root: &Path) {
+/// sign-in is cancelled, and the page gets them all (`accounts`); the files
+/// that couldn't be read go to `unreadable`.
+pub(crate) fn open(app: &mut App, root: &Path, unreadable: &mut Vec<(PathBuf, String)>) {
     let folder = root.join(layout::ACCOUNTS);
     let secrets = app.config.dir().to_path_buf();
-    let (google, ai) = load(&folder, &secrets, &app.oauth, &app.env_keys);
+    let (google, ai) = load(&folder, &secrets, &app.oauth, &app.env_keys, unreadable);
     log::info!(
         "{} Google and {} AI account(s) in {}",
         google.len(),
@@ -208,8 +210,20 @@ mod tests {
         );
         write(&folder.join("broken.yaml"), "google: [unclosed\n");
 
-        let (google, ai) = load(&folder, &secrets, &OAuth::default(), &EnvKeys::default());
+        let mut unreadable = Vec::new();
+        let env = EnvKeys::default();
+        let (google, ai) = load(&folder, &secrets, &OAuth::default(), &env, &mut unreadable);
         fs::remove_dir_all(&dir).unwrap();
+
+        let unreadable: Vec<_> = unreadable
+            .iter()
+            .map(|(path, _)| path.file_name().unwrap())
+            .collect();
+        assert_eq!(
+            unreadable,
+            ["broken.yaml", "openai_bad_id.yaml"],
+            "a watch isn't an account"
+        );
 
         assert_eq!(google.len(), 1);
         assert_eq!(google[0].status().name(), "connected");

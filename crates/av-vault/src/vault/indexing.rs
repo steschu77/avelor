@@ -27,6 +27,8 @@ pub enum IndexEvent {
         /// indexing was given.
         read: Option<FileText>,
     },
+    /// A file, or a folder, that couldn't be read: it stays out of the
+    /// index.
     Failed {
         path: PathBuf,
         error: String,
@@ -60,7 +62,6 @@ impl Index {
         self.root = root.to_path_buf();
         self.documents.clear();
         self.by_id.clear();
-        self.failed.clear();
     }
 
     /// Apply one `IndexEvent` produced by [`index_vault`]: the id of the entry
@@ -80,16 +81,8 @@ impl Index {
                 self.insert(entry);
                 Some(id)
             }
-            IndexEvent::Failed { path, error } => {
-                self.insert_failed(path, error);
-                None
-            }
-            IndexEvent::Start { .. } | IndexEvent::Done => None,
+            IndexEvent::Start { .. } | IndexEvent::Failed { .. } | IndexEvent::Done => None,
         }
-    }
-
-    fn insert_failed(&mut self, path: PathBuf, error: String) {
-        self.failed.push((path, error));
     }
 }
 
@@ -100,9 +93,10 @@ impl Index {
 /// thread owns the `Index` and applies the events as they arrive via
 /// [`Index::apply`] (the app's `indexing`).
 ///
-/// Phases: collect eligible files, emit `Start`; load them one by one,
-/// emitting `Entry`/`Failed` per file; emit `Done`. `on_event` answering
-/// `Stop` ends the indexing there.
+/// Phases: collect eligible files, emit `Start`, then `Failed` for each
+/// folder that couldn't be read; load the files one by one, emitting
+/// `Entry`/`Failed` per file; emit `Done`. `on_event` answering `Stop` ends
+/// the indexing there.
 ///
 /// `known` holds texts read before, by vault-relative path. A file whose
 /// stamp in the directory listing is its known text's is loaded from that
@@ -114,8 +108,13 @@ pub fn index_vault(
     known: &mut HashMap<PathBuf, FileText>,
     mut on_event: impl FnMut(IndexEvent) -> IndexControl,
 ) {
-    let mut files = Vec::new();
-    walk(root, &PathBuf::new(), &mut |found| files.push(found));
+    let (mut files, mut failed) = (Vec::new(), Vec::new());
+    walk(
+        root,
+        &PathBuf::new(),
+        &mut |found| files.push(found),
+        &mut failed,
+    );
 
     let total = files.len();
     let start = IndexEvent::Start {
@@ -129,6 +128,14 @@ pub fn index_vault(
     };
     if matches!(on_event(start), IndexControl::Stop) {
         return;
+    }
+    for (path, error) in failed {
+        if matches!(
+            on_event(IndexEvent::Failed { path, error }),
+            IndexControl::Stop
+        ) {
+            return;
+        }
     }
     for (i, found) in files.into_iter().enumerate() {
         let Found {

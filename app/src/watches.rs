@@ -300,9 +300,10 @@ pub struct Watches {
 
 impl Watches {
     // ------------------------------------------------------------------------
-    /// The watches in `folder` (`load_all`).
-    pub fn load(folder: PathBuf) -> Self {
-        let list = load_all(&folder);
+    /// The watches in `folder` (`load_all`); the files that couldn't be read
+    /// go to `unreadable`.
+    pub fn load(folder: PathBuf, unreadable: &mut Vec<(PathBuf, String)>) -> Self {
+        let list = load_all(&folder, unreadable);
         Self { folder, list }
     }
 
@@ -511,9 +512,9 @@ fn collect_files(
 
 // ----------------------------------------------------------------------------
 /// The folder watches in `dir`: every `*.yaml` with a `folder-watch` block;
-/// other and broken files are logged and skipped.
-fn load_all(dir: &Path) -> Vec<Watch> {
-    load_config_files(dir, "folder watch", load)
+/// other files are skipped, broken ones logged and put in `unreadable`.
+fn load_all(dir: &Path, unreadable: &mut Vec<(PathBuf, String)>) -> Vec<Watch> {
+    load_config_files(dir, "folder watch", unreadable, load)
 }
 
 // ----------------------------------------------------------------------------
@@ -598,8 +599,23 @@ note: top-level kept
         );
         write("broken.yaml", b"folder-watch: [unclosed\n");
 
-        let watches = load_all(&dir);
+        let mut unreadable = Vec::new();
+        let watches = load_all(&dir, &mut unreadable);
         fs::remove_dir_all(&dir).unwrap();
+
+        let unreadable: Vec<_> = unreadable
+            .iter()
+            .map(|(path, _)| path.file_name().unwrap())
+            .collect();
+        assert_eq!(
+            unreadable,
+            [
+                "broken.yaml",
+                "watch_bad_id.yaml",
+                "watch_chat.yaml",
+                "watch_no_type.yaml"
+            ]
+        );
 
         assert_eq!(
             watches.len(),
@@ -625,7 +641,7 @@ note: top-level kept
     fn save_keeps_unknown_keys_and_writes_only_whats_set() {
         let dir = temp_dir();
         fs::write(dir.join("watch_images.yaml"), SCANNER).unwrap();
-        let mut watch = load_all(&dir).pop().unwrap();
+        let mut watch = load_all(&dir, &mut Vec::new()).pop().unwrap();
         watch.save().unwrap();
         let unchanged = fs::read_to_string(&watch.path).unwrap();
 
@@ -635,7 +651,7 @@ note: top-level kept
         settings.name.clear();
         watch.save().unwrap();
         let changed = fs::read_to_string(&watch.path).unwrap();
-        let again = load_all(&dir).pop().unwrap();
+        let again = load_all(&dir, &mut Vec::new()).pop().unwrap();
         fs::remove_dir_all(&dir).unwrap();
 
         assert!(unchanged.starts_with("id: "), "{unchanged}");

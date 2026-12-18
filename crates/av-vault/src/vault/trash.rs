@@ -352,11 +352,16 @@ impl Index {
         if self.open_root().is_err() {
             return files;
         }
+        let mut failed = Vec::new();
         walk(
             &self.root.join(layout::TRASH),
             Path::new(""),
             &mut |found| files.push(found),
+            &mut failed,
         );
+        for (path, error) in failed {
+            log::warn!("The trash's {}: {error}", path.display());
+        }
         files
     }
 

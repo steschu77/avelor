@@ -4,7 +4,7 @@
 //! `watches`.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use av_utils::error::Error;
 use av_utils::id::Id;
@@ -24,10 +24,11 @@ use av_utils::text::unique_trimmed;
 
 // ----------------------------------------------------------------------------
 /// The vault `root` opens: its watches replace the ones before, and the page
-/// gets them all (`watches`).
-pub(crate) fn open(app: &mut App, root: &Path) {
+/// gets them all (`watches`); the files that couldn't be read go to
+/// `unreadable`.
+pub(crate) fn open(app: &mut App, root: &Path, unreadable: &mut Vec<(PathBuf, String)>) {
     let folder = root.join(layout::WATCHES);
-    app.watches = Watches::load(folder);
+    app.watches = Watches::load(folder, unreadable);
     let count = app.watches.iter().count();
     log::info!(
         "{count} folder watch(es) in {}",

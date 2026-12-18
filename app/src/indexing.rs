@@ -58,7 +58,10 @@ struct Run {
     /// Shown as a job once it knows how many files there are
     /// (`IndexEvent::Start`).
     job: Option<Id>,
-    /// The files that couldn't be read so far (`IndexEvent::Failed`).
+    /// The account and watch files that couldn't be read, told once the
+    /// indexing has started.
+    unreadable: Vec<(PathBuf, String)>,
+    /// What couldn't be read so far, told as `vault_error`.
     failed: usize,
     /// The vault as the indexing's start found it (`IndexEvent::Start`).
     vault: Option<VaultInfo>,
@@ -99,8 +102,9 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// Start indexing `root` on a worker, replacing the indexing running: its
-    /// worker is aborted, and what it queued is dropped.
-    pub fn run_indexing(&mut self, root: PathBuf) {
+    /// worker is aborted, and what it queued is dropped. The configuration
+    /// files that couldn't be read (`unreadable`) are told with its own.
+    pub fn run_indexing(&mut self, root: PathBuf, unreadable: Vec<(PathBuf, String)>) {
         let id = Id::generate();
         let catalog = self.vault.catalog().clone();
         let task = self.run_with_progress(
@@ -112,6 +116,7 @@ impl App {
             id,
             task,
             job: None,
+            unreadable,
             failed: 0,
             vault: None,
             started: Instant::now(),
@@ -141,7 +146,8 @@ impl App {
     // ------------------------------------------------------------------------
     /// Apply one indexing event to the vault's index, with the time of a read
     /// and its words, and tell the page: the events `vault` (the start and
-    /// the end), `entity`, `vault_error` and the indexing's `job`.
+    /// the end), `entity`, `vault_error` (also for a file whose frontmatter
+    /// doesn't fit, which is indexed as its body) and the indexing's `job`.
     fn on_index_event(&mut self, event: IndexEvent, read: Option<(SystemTime, Words)>) {
         let Some(run) = &mut self.indexing.running else {
             return;
@@ -159,18 +165,28 @@ impl App {
                 self.post_event("vault", &vault);
                 let label = Text::new("indexing.label").arg("path", path.as_str());
                 let job = self.start_job(JobKind::Indexing, label, *total);
+                let mut unreadable = Vec::new();
                 if let Some(run) = &mut self.indexing.running {
                     run.job = Some(job);
                     run.vault = Some(vault);
+                    unreadable = std::mem::take(&mut run.unreadable);
+                }
+                for (path, error) in unreadable {
+                    self.unreadable(&path, &error);
                 }
             }
-            IndexEvent::Entry { index, total, .. } => step = Some((*index, *total)),
-            IndexEvent::Failed { path, error } => {
-                run.failed += 1;
-                let path = path.display().to_string();
-                let data = serde_json::json!({ "path": path, "error": error });
-                self.post_event("vault_error", data);
+            IndexEvent::Entry {
+                index,
+                total,
+                entry,
+                ..
+            } => {
+                step = Some((*index, *total));
+                if let Some(e) = entry.doc.error() {
+                    self.unreadable(&entry.path, &e.to_string());
+                }
             }
+            IndexEvent::Failed { path, error } => self.unreadable(path, error),
             IndexEvent::Done => {
                 let (failed, started) = (run.failed, run.started);
                 if let Some(vault) = run.vault.clone() {
@@ -200,6 +216,18 @@ impl App {
         if let (Some(job), Some((done, total))) = (job, step) {
             self.update_job(job, done, total);
         }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Tell the page of what couldn't be read (`vault_error`), counted in the
+    /// indexing's summary.
+    fn unreadable(&mut self, path: &Path, error: &str) {
+        if let Some(run) = &mut self.indexing.running {
+            run.failed += 1;
+        }
+        let path = path.display().to_string();
+        let data = serde_json::json!({ "path": path, "error": error });
+        self.post_event("vault_error", data);
     }
 
     // ------------------------------------------------------------------------

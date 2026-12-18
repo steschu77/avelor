@@ -192,7 +192,8 @@ pub fn rebuild_index(app: &mut App, req: Req) {
 // ----------------------------------------------------------------------------
 /// Make `root` the open vault with its accounts and folder watches, then
 /// kick off an indexing that streams progress and results back via
-/// `on_index_event`, its catalog emptied first for `rebuild`. A save of
+/// `on_index_event`, its catalog emptied first for `rebuild`, and tells of
+/// the account and watch files that couldn't be read with its own. A save of
 /// the old vault still held for the conflict dialog is kept as a conflict
 /// copy there first (`documents::keep_held`), and the card of a new entity
 /// is left (`new_entries`).
@@ -205,12 +206,13 @@ pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     new_entries::leave_all(app);
     app.vault.begin_open(root, rebuild);
     documents::vault_opened(app);
-    accounts::open(app, root);
-    watches::folders::open(app, root);
+    let mut unreadable = Vec::new();
+    accounts::open(app, root, &mut unreadable);
+    watches::folders::open(app, root, &mut unreadable);
     vault_settings::open(app, root);
     email::vault_opened(app);
     calendar::vault_opened(app);
-    app.run_indexing(root.to_path_buf());
+    app.run_indexing(root.to_path_buf(), unreadable);
 }
 
 // ----------------------------------------------------------------------------
@@ -525,6 +527,63 @@ mod tests {
         let at = |m: &Value| sent.iter().position(|s| s == m).unwrap();
         assert!(at(vault[0]) < at(failed) && at(failed) < at(vault[1]));
         assert_eq!(events(&sent, "entity").len(), 1);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn what_couldnt_be_read_is_told_once_the_indexing_started() {
+        let mut h = Harness::new("switch-unreadable");
+        let root = h.vault();
+        let note = |date| {
+            format!(
+                "---\nid: {}\ntitle: A\ndate: {date}\n---\nA\n",
+                Id::generate()
+            )
+        };
+        fs::create_dir_all(root.join("Notes")).unwrap();
+        fs::write(root.join("Notes/a.md"), note("2026-12-18")).unwrap();
+        fs::write(root.join("Notes/b.md"), note("someday")).unwrap();
+        for folder in ["accounts", "watches"] {
+            fs::create_dir_all(root.join(".avelor").join(folder)).unwrap();
+        }
+        fs::write(
+            root.join(".avelor/accounts/broken.yaml"),
+            "google: [unclosed\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join(".avelor/watches/broken.yaml"),
+            "folder-watch: [unclosed\n",
+        )
+        .unwrap();
+
+        let mut sent = h.call("switch_vault", json!({ "path": root }));
+        h.wait_indexed();
+        sent.extend(parse(&h.take()));
+
+        let failed = events(&sent, "vault_error");
+        let paths: Vec<_> = failed
+            .iter()
+            .map(|m| m["data"]["path"].as_str().unwrap())
+            .collect();
+        let at = |part: &str| root.join(part).display().to_string();
+        let want = [
+            at(".avelor/accounts/broken.yaml"),
+            at(".avelor/watches/broken.yaml"),
+            at("Notes/b.md"),
+        ];
+        assert_eq!(paths, want, "{sent:?}");
+        let vault = events(&sent, "vault");
+        let pos = |m: &Value| sent.iter().position(|s| s == m).unwrap();
+        assert!(pos(vault[0]) < pos(failed[0]) && pos(failed[2]) < pos(vault[1]));
+        assert_eq!(
+            events(&sent, "entity").len(),
+            2,
+            "b.md is indexed as its body"
+        );
+        let jobs = events(&sent, "job");
+        let summary = &jobs.last().unwrap()["data"]["summary"][0];
+        assert_eq!(shown(summary), "3 files couldn't be read");
     }
 
     // ------------------------------------------------------------------------
