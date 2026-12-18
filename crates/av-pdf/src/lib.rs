@@ -11,10 +11,13 @@
 //!   simple font's encoding with its `/Differences`; laid out into lines and
 //!   paragraphs by position. Type3 glyphs, predefined CJK CMaps, the reading
 //!   order of columns and form fields' values are left out.
+//! - Work: one budget for all of a document (bytes decoded, glyphs, codes
+//!   defined); past it, reading stops and the document fails.
 //! - Writing: objects and a cross-reference table, no compression; a PDF of
 //!   JPEG and PNG pages, the images as they are (a PNG with alpha,
 //!   interlaced or of 16 bits, and other images, are left out).
 
+mod budget;
 mod cmap;
 mod content;
 mod document;
@@ -37,11 +40,23 @@ pub use write::{Writer, image_pages, zlib_stored};
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::budget::{self, Budget};
+    use av_utils::error::{Error, Result};
 
     // ------------------------------------------------------------------------
     /// A document whose pages have the content streams `pages`, with the
     /// resources `resources` (built with the writer's numbers).
     fn document(pages: &[&[u8]], resources: impl Fn(&mut Writer) -> Dict) -> Vec<u8> {
+        document_with(pages, 1, resources)
+    }
+
+    // ------------------------------------------------------------------------
+    /// `document`, each page's stream `repeat` times in its `/Contents`.
+    fn document_with(
+        pages: &[&[u8]],
+        repeat: usize,
+        resources: impl Fn(&mut Writer) -> Dict,
+    ) -> Vec<u8> {
         let mut w = Writer::new();
         let tree = w.reserve();
         let resources = resources(&mut w);
@@ -52,10 +67,14 @@ mod tests {
                     dict: Dict::default().with("Filter", Object::name("FlateDecode")),
                     data: zlib_stored(content),
                 }));
+                let contents = match repeat {
+                    1 => content.into(),
+                    _ => Object::Array(vec![content.into(); repeat]),
+                };
                 let page = Dict::default()
                     .with("Type", Object::name("Page"))
                     .with("Parent", tree.into())
-                    .with("Contents", content.into());
+                    .with("Contents", contents);
                 w.add(page.into()).into()
             })
             .collect();
@@ -190,5 +209,46 @@ mod tests {
             "a scan fitted with a margin: {}",
             margin.cover
         );
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_document_is_read_within_its_budget() {
+        // A map of many ranges over all codes reads: each is kept as one.
+        let mut map = b"1 begincodespacerange <0000> <FFFF> endcodespacerange\n".to_vec();
+        for _ in 0..2000 {
+            map.extend_from_slice(b"1 beginbfrange <0000> <FFFF> <0041> endbfrange\n");
+        }
+        let data = document(&[b"BT /F2 10 Tf 50 800 Td <00010002> Tj ET"], |w| {
+            let map = w.add(Object::Stream(Stream {
+                dict: Dict::default(),
+                data: map.clone(),
+            }));
+            let font = Dict::default()
+                .with("Subtype", Object::name("Type0"))
+                .with("Encoding", Object::name("Identity-H"))
+                .with("ToUnicode", map.into());
+            let font = w.add(font.into());
+            Dict::default().with("Font", Dict::default().with("F2", font.into()).into())
+        });
+        let doc = Document::parse(&data).unwrap();
+        assert_eq!(doc.page(0).unwrap().text, "BC");
+
+        fn within(data: &[u8]) -> Result<Document<'_>> {
+            Document::parse_within(data, Budget::new([64 << 10, 3, 1 << 10]))
+        }
+        let over = |page: Result<Page>| matches!(page, Err(Error::InvalidData { msg }) if msg == budget::OVER);
+        // A part repeated is decoded once; past the budget, its page fails.
+        let part = b"q Q\n".repeat(100);
+        let data = document_with(&[&part], 100, |_| Dict::default());
+        assert!(within(&data).unwrap().page(0).is_ok());
+        let data = document_with(&[&part], 1000, |_| Dict::default());
+        assert!(over(within(&data).unwrap().page(0)));
+        // More glyphs than the budget allows.
+        let data = document(&[b"BT /F1 12 Tf 72 720 Td (Hello) Tj ET"], |w| {
+            let font = helvetica(w);
+            Dict::default().with("Font", Dict::default().with("F1", font).into())
+        });
+        assert!(over(within(&data).unwrap().page(0)));
     }
 }

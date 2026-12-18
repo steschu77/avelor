@@ -299,10 +299,18 @@ fn read_pdf(
     data: Vec<u8>,
     on_words: &mut impl FnMut(usize),
 ) -> Result<String, ReadError> {
-    let pages = Document::parse(&data).map(|doc| {
-        let pages = (0..doc.page_count()).filter_map(|i| doc.page(i));
-        pages.collect::<Vec<_>>()
+    let pages = Document::parse(&data).and_then(|doc| {
+        let page = |i| match cancel.is_cancelled() {
+            true => Err(Error::Cancelled),
+            false => doc.page(i),
+        };
+        (0..doc.page_count())
+            .map(page)
+            .collect::<Result<Vec<_>, _>>()
     });
+    if let Err(Error::Cancelled) = pages {
+        return Err(ReadError::Model(Error::Cancelled));
+    }
     let takes_pdf = engine.takes_pdf();
     let facts: Vec<PageFacts> = pages
         .iter()

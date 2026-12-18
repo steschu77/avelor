@@ -340,7 +340,7 @@ mod tests {
             .find(|o| o.as_dict().and_then(|d| d.name("Subtype")) == Some("Image"))
             .unwrap();
         let stream = image.as_stream().unwrap();
-        assert_eq!(doc.decoded(stream).data, [0, 1, 2, 1, 2, 3]);
+        assert_eq!(doc.decode(stream).data, [0, 1, 2, 1, 2, 3]);
         let space = doc.entry(&stream.dict, "ColorSpace");
         let space = space.as_array().unwrap();
         assert_eq!(space[2], Object::Int(1));

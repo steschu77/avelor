@@ -3,10 +3,11 @@
 //! for `n g obj` when they don't match it, and the page tree with what pages
 //! inherit.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use crate::budget::{self, Budget, Cost};
 use crate::content::{self, Page};
 use crate::filter::{self, Decoded};
 use crate::font::Font;
@@ -52,6 +53,11 @@ pub struct Document<'a> {
     objects: RefCell<HashMap<u32, Rc<Object>>>,
     object_streams: RefCell<HashMap<u32, ObjectStream>>,
     pub(crate) fonts: RefCell<HashMap<Ref, Rc<Font>>>,
+    /// Referenced streams, decoded by number.
+    decoded: RefCell<HashMap<u32, Rc<Decoded>>>,
+    /// Where each `endstream` of the file is, found once.
+    endstreams: OnceCell<Vec<usize>>,
+    pub(crate) budget: Budget,
     depth: Cell<u32>,
 }
 
@@ -60,6 +66,12 @@ impl<'a> Document<'a> {
     /// Read the file `data`: its objects' places and its pages. An encrypted
     /// file is refused: its strings and streams can't be read.
     pub fn parse(data: &'a [u8]) -> Result<Document<'a>> {
+        Self::parse_within(data, Budget::default())
+    }
+
+    // ------------------------------------------------------------------------
+    /// `parse` with the budget `budget` for all of the document.
+    pub(crate) fn parse_within(data: &'a [u8], budget: Budget) -> Result<Document<'a>> {
         if find(data, b"%PDF-", 0).is_none() {
             return Err(Error::InvalidFileType);
         }
@@ -71,6 +83,9 @@ impl<'a> Document<'a> {
             objects: RefCell::default(),
             object_streams: RefCell::default(),
             fonts: RefCell::default(),
+            decoded: RefCell::default(),
+            endstreams: OnceCell::new(),
+            budget,
             depth: Cell::new(0),
         };
         let mut rebuilt = false;
@@ -89,6 +104,9 @@ impl<'a> Document<'a> {
             }
             doc.pages = doc.page_tree();
         }
+        if doc.budget.over() {
+            return Err(over_budget());
+        }
         if doc.pages.is_empty() {
             let msg = "a PDF without pages".to_string();
             return Err(Error::InvalidData { msg });
@@ -103,10 +121,15 @@ impl<'a> Document<'a> {
 
     // ------------------------------------------------------------------------
     /// The page `index` (from 0) read: its text, whether it is blank, its
-    /// scan. What can't be read on it is left out.
-    pub fn page(&self, index: usize) -> Option<Page> {
-        let node = self.pages.get(index)?;
-        Some(content::read_page(self, node))
+    /// scan. What can't be read on it is left out; a document over its
+    /// budget fails.
+    pub fn page(&self, index: usize) -> Result<Page> {
+        let node = self.pages.get(index).ok_or(Error::NotFound)?;
+        let page = content::read_page(self, node);
+        match self.budget.over() {
+            true => Err(over_budget()),
+            false => Ok(page),
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -154,8 +177,30 @@ impl<'a> Document<'a> {
     }
 
     // ------------------------------------------------------------------------
-    /// A stream's bytes with its filters undone as far as they can be.
-    pub(crate) fn decoded(&self, stream: &Stream) -> Decoded {
+    /// The stream `object` (one, or a reference to one) decoded; a
+    /// referenced stream once.
+    pub(crate) fn decoded(&self, object: &Object) -> Option<Rc<Decoded>> {
+        let Object::Ref(r) = object else {
+            return object.as_stream().map(|s| Rc::new(self.decode(s)));
+        };
+        if let Some(decoded) = self.decoded.borrow().get(&r.num) {
+            return Some(Rc::clone(decoded));
+        }
+        let decoded = Rc::new(self.decode(self.get(r.num)?.as_stream()?));
+        self.decoded.borrow_mut().insert(r.num, Rc::clone(&decoded));
+        Some(decoded)
+    }
+
+    // ------------------------------------------------------------------------
+    /// A stream's bytes with its filters undone as far as they can be, spent
+    /// from the budget; nothing once it is spent.
+    pub(crate) fn decode(&self, stream: &Stream) -> Decoded {
+        if self.budget.over() {
+            return Decoded {
+                data: Vec::new(),
+                rest: None,
+            };
+        }
         let filters = self.entry(&stream.dict, "Filter");
         let params = self.entry(&stream.dict, "DecodeParms");
         let names: Vec<String> = match &*filters {
@@ -179,7 +224,9 @@ impl<'a> Document<'a> {
             .enumerate()
             .map(|(i, name)| (name, params.get(i).cloned().flatten()))
             .collect();
-        filter::decode(&filters, &stream.data)
+        let decoded = filter::decode(&filters, &stream.data);
+        self.budget.spend(Cost::Bytes, decoded.data.len());
+        decoded
     }
 
     // ------------------------------------------------------------------------
@@ -248,7 +295,7 @@ impl<'a> Document<'a> {
             Some(items) => items.iter().filter_map(int).collect(),
             None => vec![0, size],
         };
-        let data = self.decoded(stream).data;
+        let data = self.decode(stream).data;
         let row = w1 + w2 + w3;
         if row == 0 {
             return None;
@@ -327,6 +374,7 @@ impl<'a> Document<'a> {
         self.entries.clear();
         self.objects.borrow_mut().clear();
         self.object_streams.borrow_mut().clear();
+        self.decoded.borrow_mut().clear();
         let mut from = 0;
         while let Some(at) = find(self.data, b"obj", from) {
             from = at + 3;
@@ -391,7 +439,8 @@ impl<'a> Document<'a> {
 
     // ------------------------------------------------------------------------
     /// The object at `offset`, `n g obj` first; a stream's bytes found by its
-    /// length, or by its `endstream` when the length is wrong.
+    /// length, or by its `endstream` when the length is wrong, and spent
+    /// from the budget.
     fn indirect_at(&self, offset: usize) -> Option<(Ref, Object)> {
         let (num, generation) = header_at(self.data, offset)?;
         let mut lexer = Lexer::new(self.data, offset);
@@ -427,8 +476,10 @@ impl<'a> Document<'a> {
                 end <= self.data.len() && after.peek_keyword(b"endstream")
             });
         let end = by_length.or_else(|| {
-            let found = find(self.data, b"endstream", start)?;
-            let mut end = found;
+            let ends = self
+                .endstreams
+                .get_or_init(|| find_all(self.data, b"endstream"));
+            let mut end = *ends.get(ends.partition_point(|&at| at < start))?;
             if end > start && self.data[end - 1] == b'\n' {
                 end -= 1;
             }
@@ -437,6 +488,9 @@ impl<'a> Document<'a> {
             }
             Some(end)
         })?;
+        if !self.budget.spend(Cost::Bytes, end - start) {
+            return None;
+        }
         let data = self.data[start..end].to_vec();
         Some((r, Object::Stream(Stream { dict, data })))
     }
@@ -460,7 +514,7 @@ impl<'a> Document<'a> {
         let stream = object.as_stream()?;
         let int = |key: &str| stream.dict.get(key).and_then(Object::as_int);
         let (count, first) = (int("N")?.clamp(0, 1_000_000), int("First")?);
-        let data = self.decoded(stream).data;
+        let data = self.decode(stream).data;
         let mut header = Lexer::new(&data, 0);
         let mut list = Vec::new();
         for _ in 0..count {
@@ -584,6 +638,24 @@ pub(crate) fn find(data: &[u8], needle: &[u8], from: usize) -> Option<usize> {
 }
 
 // ----------------------------------------------------------------------------
+/// Every place of `needle` in `data`, in order.
+fn find_all(data: &[u8], needle: &[u8]) -> Vec<usize> {
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some(at) = find(data, needle, from) {
+        found.push(at);
+        from = at + needle.len();
+    }
+    found
+}
+
+// ----------------------------------------------------------------------------
+fn over_budget() -> Error {
+    let msg = budget::OVER.to_string();
+    Error::InvalidData { msg }
+}
+
+// ----------------------------------------------------------------------------
 fn rfind(data: &[u8], needle: &[u8]) -> Option<usize> {
     data.windows(needle.len()).rposition(|w| w == needle)
 }
@@ -687,6 +759,20 @@ mod tests {
             Document::parse(b"hello"),
             Err(Error::InvalidFileType)
         ));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn streams_without_their_end_are_spent_from_the_budget() {
+        let mut data = b"%PDF-1.7\n".to_vec();
+        for num in 1..=100 {
+            data.extend(format!("{num} 0 obj << /Length 1 >> stream\n").as_bytes());
+            data.extend([b'x'; 1000]);
+            data.push(b'\n');
+        }
+        data.extend(b"endstream endobj\n");
+        let doc = Document::parse_within(&data, Budget::new([1 << 20, 1, 1]));
+        assert!(matches!(doc, Err(Error::InvalidData { msg }) if msg == budget::OVER));
     }
 
     // ------------------------------------------------------------------------

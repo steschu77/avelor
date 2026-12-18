@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use crate::budget::Cost;
 use crate::cmap::CMap;
 use crate::document::Document;
 use crate::encoding::{Base, base_char, glyph_text};
@@ -48,16 +49,14 @@ impl Font {
     // ------------------------------------------------------------------------
     /// The font of the dictionary `dict`.
     pub fn load(doc: &Document, dict: &Dict) -> Font {
-        let to_unicode = doc
-            .entry(dict, "ToUnicode")
-            .as_stream()
-            .map(|s| CMap::parse(&doc.decoded(s).data));
+        let map = |key: &str| {
+            let decoded = doc.decoded(dict.get(key)?)?;
+            Some(CMap::parse(&decoded.data, &doc.budget))
+        };
+        let to_unicode = map("ToUnicode");
         let mut widths = HashMap::new();
         if dict.name("Subtype") == Some("Type0") {
-            let encoding = doc.entry(dict, "Encoding");
-            let space = encoding
-                .as_stream()
-                .map(|s| CMap::parse(&doc.decoded(s).data));
+            let space = map("Encoding");
             let descendants = doc.entry(dict, "DescendantFonts");
             let descendant = descendants
                 .as_array()
@@ -126,7 +125,7 @@ impl Font {
 
             let mapped = self.to_unicode.as_ref().and_then(|m| m.get(len, code));
             let text = match (&self.codes, mapped) {
-                (_, Some(text)) => Some(text.to_string()),
+                (_, Some(text)) => Some(text),
                 (Codes::Simple { encoding }, None) => encoding[code as usize].clone(),
                 (Codes::Composite { .. }, None) => None,
             };
@@ -187,7 +186,8 @@ fn simple_encoding(doc: &Document, dict: &Dict) -> Vec<Option<String>> {
 }
 
 // ----------------------------------------------------------------------------
-/// A CID font's `/W`: `c [w1 w2 …]` or `c_first c_last w`.
+/// A CID font's `/W`: `c [w1 w2 …]` or `c_first c_last w`, each width
+/// spent from the document's budget.
 fn cid_widths(doc: &Document, w: &[Object], widths: &mut HashMap<u32, f64>) {
     let items: Vec<Object> = w.iter().map(|o| doc.resolve(o).as_ref().clone()).collect();
     let mut i = 0;
@@ -198,16 +198,24 @@ fn cid_widths(doc: &Document, w: &[Object], widths: &mut HashMap<u32, f64>) {
         };
         match (items.get(i + 1), items.get(i + 2)) {
             (Some(Object::Array(list)), _) => {
+                if !doc.budget.spend(Cost::Codes, list.len()) {
+                    return;
+                }
                 for (k, width) in list.iter().enumerate() {
                     if let Some(width) = width.as_f64() {
-                        widths.insert((first + k as i64) as u32, width);
+                        widths.insert(first.saturating_add(k as i64) as u32, width);
                     }
                 }
                 i += 2;
             }
             (Some(last), Some(width)) => {
                 if let (Some(last), Some(width)) = (last.as_int(), width.as_f64()) {
-                    for cid in first..=last.min(first + 0xffff) {
+                    let last = last.min(first.saturating_add(0xffff));
+                    let count = last.saturating_sub(first).saturating_add(1).max(0);
+                    if !doc.budget.spend(Cost::Codes, count as usize) {
+                        return;
+                    }
+                    for cid in first..=last {
                         widths.insert(cid as u32, width);
                     }
                 }
