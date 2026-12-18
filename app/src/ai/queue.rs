@@ -51,6 +51,12 @@ impl<T> AiQueue<T> {
     }
 
     // ------------------------------------------------------------------------
+    /// The model for the items not started yet.
+    pub fn pick(&mut self, ai: Option<ModelChoice>) {
+        self.ai = ai;
+    }
+
+    // ------------------------------------------------------------------------
     pub fn account(&self) -> Option<Id> {
         self.ai.as_ref().map(|ai| ai.account)
     }
