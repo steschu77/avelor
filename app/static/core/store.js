@@ -2,7 +2,9 @@
 // merges an update and calls each subscriber whose selected value changed
 // (`Object.is`); `subscribe` also calls it once at once. A subscriber to
 // several values selects them with an array of selectors: it is called when
-// any of them changed, with all of them as an array.
+// any of them changed, with all of them as an array. A subscriber that
+// throws doesn't keep the others from being called: its error is reported as
+// uncaught (`reportLater`), so the status bar shows it.
 
 export function createStore(initialState) {
   let state = initialState;
@@ -35,10 +37,14 @@ export function createStore(initialState) {
         subscriber.currentValue =
           newSelectedValue;
 
-        subscriber.listener(
-          newSelectedValue,
-          state
-        );
+        try {
+          subscriber.listener(
+            newSelectedValue,
+            state
+          );
+        } catch (error) {
+          reportLater(error);
+        }
       }
     });
   }
@@ -69,4 +75,12 @@ export function createStore(initialState) {
     setState,
     subscribe
   };
+}
+
+// Throw `error` again once the current task is done, so the window's `error`
+// event gets it, as if it was never caught.
+export function reportLater(error) {
+  queueMicrotask(() => {
+    throw error;
+  });
 }
