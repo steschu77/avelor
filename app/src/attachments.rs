@@ -78,14 +78,15 @@ struct Counts {
 
 impl Counts {
     // ------------------------------------------------------------------------
-    /// "3 read · 1 failed · 1 unread · 1 encrypted", with the failures and
-    /// what a stop left of `queue`.
+    /// "3 read · 1 failed · 1 unread · 1 encrypted · 2 unchanged", with the
+    /// failures and what a stop left of `queue`.
     fn summary(&self, queue: &AiQueue<Id>) -> Vec<Text> {
         let counts = vec![
             (self.read, Text::new("count.read")),
             (queue.failed(), Text::new("count.failed")),
             (self.unread, Text::new("count.unread")),
             (self.encrypted, Text::new("count.encrypted")),
+            (self.kept, Text::new("count.unchanged")),
             (queue.left(), Text::new("count.left")),
         ];
         count_summary(counts, Text::new("job.nothing_to_read"))
@@ -906,7 +907,7 @@ mod tests {
         queue.fail("scan.jpg", Text::new("reader.no_text"));
         assert_eq!(
             words(&counts.summary(&queue)),
-            "3 read · 1 failed · 1 unread · 1 encrypted"
+            "3 read · 1 failed · 1 unread · 1 encrypted · 2 unchanged"
         );
     }
 }
