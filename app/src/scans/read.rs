@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use serde_json::json;
 
-use super::{Ocr, Stamp, analysis_works, refuse, refuse_statements};
+use super::{Ocr, analysis_works, refuse, refuse_statements};
 use crate::ai;
 use crate::ai::accounts::Resolved;
 use crate::ai::policy::Reach;
@@ -411,7 +411,7 @@ fn on_read(
 /// file's path.
 fn page_of(file: FolderFile, text: String, encrypted: bool) -> (PathBuf, Ocr) {
     let ocr = Ocr {
-        stamp: Stamp::of(&file),
+        stamp: file.stamp(),
         words: reader::word_count(&text),
         title: title_of(&text),
         text,

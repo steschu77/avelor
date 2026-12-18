@@ -13,7 +13,7 @@ use crate::watches::WatchKind;
 use serde_json::Value;
 use std::fs;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 const WATCH_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b40";
 const IMPORTED_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b41";
@@ -132,7 +132,7 @@ fn last_page<'a>(sent: &'a [Value], file: &str) -> &'a Value {
 fn read_page(h: &mut Harness, folder: &Path, name: &str, text: &str) {
     let file = FolderFile::read(folder, name).unwrap();
     let ocr = Ocr {
-        stamp: Stamp::of(&file),
+        stamp: file.stamp(),
         words: reader::word_count(text),
         title: title_of(text),
         text: text.to_string(),
@@ -730,7 +730,7 @@ fn only_files_in_the_folder_open_and_stamps_tell_changes() {
     std::fs::write(dir.join("sub").join("a.jpg"), "a").unwrap();
     std::fs::write(dir.with_extension("outside"), "x").unwrap();
     let file = FolderFile::read(&dir, "sub/a.jpg").unwrap();
-    let stamp = Stamp::of(&file);
+    let stamp = file.stamp();
     let in_sub = inside(&dir, &dir.join("sub").join("a.jpg"));
     let up = inside(
         &dir.join("sub"),
@@ -748,5 +748,5 @@ fn only_files_in_the_folder_open_and_stamps_tell_changes() {
 
     assert!(in_sub && up, "inside, also by way of ..");
     assert!(!escaped && !folder, "nothing outside, no folders");
-    assert!(stamp.matches(&file) && !stamp.matches(&changed));
+    assert!(stamp == file.stamp() && stamp != changed.stamp());
 }

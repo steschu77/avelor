@@ -5,7 +5,6 @@ use av_utils::id::Id;
 use serde::Deserialize;
 use serde_json::json;
 
-use super::Stamp;
 use crate::app::App;
 use crate::protocol::Req;
 use crate::sys;
@@ -108,6 +107,6 @@ fn on_preview(
         }
     };
     post_preview(app, watch, &file.name, &url);
-    let stamp = Stamp::of(&file);
+    let stamp = file.stamp();
     app.scans.previews.insert(file.path, (stamp, url));
 }
