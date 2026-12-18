@@ -166,7 +166,8 @@ sequenceDiagram
   sync's window from `first_sync_start`); the engine
   (`av-google/calendar_sync.rs`) runs on a worker and talks to Google
   only; its effects are applied on the UI thread through the vault edit,
-  the sync token last. The engine's `plan` is pure and tested, and so is
+  the sync token last, and none at all after a failed push of that
+  calendar, so the next run lists the same changes again. The engine's `plan` is pure and tested, and so is
   the mapping between Google's events and entities (`from_google`,
   `to_google`, `event_entity`, `exception_of`). The sync's state lives in
   `CalendarState`.
