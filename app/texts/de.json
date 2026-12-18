@@ -279,6 +279,7 @@
   "bank.add_tile": "+ Bankkonto",
   "bank.all": "Alle",
   "bank.amount_pending": "{amount} vorgemerkt",
+  "bank.balance_failed": "Der Saldo des Kontos konnte nicht geschrieben werden.",
   "bank.cash_flow": {
     "one": "Geldfluss · {n} Woche",
     "other": "Geldfluss · {n} Wochen"
@@ -350,6 +351,7 @@
   "bank.opening_at": "{name} mit {amount}",
   "bank.other_account": "der Kontoauszug eines anderen Kontos, {number}",
   "bank.out": "Aus",
+  "bank.pair_failed": "Die Umbuchungen konnten nicht dem Kontoauszug eines anderen Kontos zugeordnet werden.",
   "bank.payments_expected": {
     "one": "{n} Zahlung in diesen Wochen erwartet.",
     "other": "{n} Zahlungen in diesen Wochen erwartet."
@@ -361,6 +363,7 @@
   "bank.project_note": "Eine Buchung gehört über das, womit sie verknüpft ist, zu einem Projekt: eine Rechnung, ein Termin, ein Dokument des Projekts oder das Projekt selbst.",
   "bank.recurring_label": "Dauerzahlung: {name}",
   "bank.recurring_n": "Dauerzahlungen {n}",
+  "bank.replace_failed": "Die vorgemerkten Buchungen konnten nicht aus einem älteren Kontoauszug genommen werden.",
   "bank.several_currencies": "in mehreren Währungen",
   "bank.show_every_source": "Alle Quellen zeigen",
   "bank.show_fixed_costs": "Fixkosten zeigen",

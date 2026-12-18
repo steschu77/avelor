@@ -279,6 +279,7 @@
   "bank.add_tile": "+ Bank account",
   "bank.all": "All",
   "bank.amount_pending": "{amount} pending",
+  "bank.balance_failed": "Could not write the account's balance.",
   "bank.cash_flow": {
     "one": "Cash flow · {n} week",
     "other": "Cash flow · {n} weeks"
@@ -350,6 +351,7 @@
   "bank.opening_at": "{name} at {amount}",
   "bank.other_account": "the statement of another account, {number}",
   "bank.out": "Out",
+  "bank.pair_failed": "Could not pair the transfers with another account's statement.",
   "bank.payments_expected": {
     "one": "{n} payment expected in these weeks.",
     "other": "{n} payments expected in these weeks."
@@ -361,6 +363,7 @@
   "bank.project_note": "A transaction is in a project through what it is linked to: a bill, an event, a document of the project, or the project itself.",
   "bank.recurring_label": "Recurring: {name}",
   "bank.recurring_n": "Recurring {n}",
+  "bank.replace_failed": "Could not take the pending transactions out of an older statement.",
   "bank.several_currencies": "in several currencies",
   "bank.show_every_source": "Show every source",
   "bank.show_fixed_costs": "Show the fixed costs",
