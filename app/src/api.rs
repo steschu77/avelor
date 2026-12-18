@@ -42,6 +42,7 @@ pub fn ready(app: &mut App, req: Req) {
         "language": settings::language(app),
         "me": app.config.me(),
         "vaults_in": vaults_in(),
+        "env_keys": app.env_keys.meta(),
     }));
 }
 
@@ -394,11 +395,13 @@ pub fn set_prefs(app: &mut App, req: Req, prefs: Prefs) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::accounts::EnvKeys;
     use crate::config::load_config;
     use crate::google::oauth::GoogleClient;
     use crate::testing::parse;
     use crate::testing::{Harness, shown};
     use av_google::auth::OAuth;
+    use av_llm::Provider;
     use serde_json::Value;
     use std::fs;
 
@@ -448,6 +451,18 @@ mod tests {
         h.app.google_client = GoogleClient::Own;
         h.app.oauth = OAuth::default();
         assert_eq!(client(&mut h), json!(null));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn ready_names_the_keys_in_the_environment() {
+        let mut h = Harness::new("ready-env");
+        h.app.env_keys = EnvKeys::holding(Provider::OpenAi, "sk-from-the-env-0123");
+        let sent = h.call("ready", json!({}));
+        let keys = &sent[0]["ok"]["env_keys"];
+        let openai = json!({ "variable": "OPENAI_API_KEY", "key": "sk-…0123" });
+        assert_eq!(keys["openai"], openai);
+        assert_eq!(keys["anthropic"]["key"], json!(null));
     }
 
     // ------------------------------------------------------------------------

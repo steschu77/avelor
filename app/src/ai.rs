@@ -12,7 +12,7 @@ use av_utils::id::Id;
 use av_utils::patch::present;
 use serde::{Deserialize, Serialize};
 
-use self::accounts::{ContextLength, PriceEntry};
+use self::accounts::{ContextLength, Key, PriceEntry};
 use crate::app::App;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -151,8 +151,9 @@ fn error_text(provider: Provider, address: &str, err: &Error) -> Option<Text> {
 /// `connect_ai {account?, provider?, key?, address?}`: check a key or an
 /// address by listing the models with it, and only then store it -- in the
 /// account `target`, or in a new account of `provider`; what is left out
-/// stays as it is. Answers the account's id and its models, after the
-/// `account` event; nothing is stored if the check fails. A newer
+/// stays as it is. Without a key on either, the environment's is taken
+/// (accounts.md#env-keys). Answers the account's id and its models, after
+/// the `account` event; nothing is stored if the check fails. A newer
 /// `connect_ai` supersedes a running one, which answers `cancelled`, and so
 /// does a vault switch.
 pub fn connect_ai(
@@ -185,9 +186,12 @@ pub fn connect_ai(
             );
         }
     };
-    let key = key
-        .map(|key| key.trim().to_string())
-        .filter(|key| !key.is_empty());
+    let has_key = account.is_some_and(|account| account.has_key());
+    let key = match key.map(|key| key.trim().to_string()) {
+        Some(key) if !key.is_empty() => Some(Key::Stored(key)),
+        _ if has_key => None,
+        _ => app.env_keys.key(provider),
+    };
     let address = address
         .filter(|address| !address.trim().is_empty())
         .map(|address| av_llm::base_url(&address));
@@ -200,10 +204,12 @@ pub fn connect_ai(
     };
     let client = match (account, &key) {
         (Some(account), None) => account.client().with_base_url(&check_address),
-        (_, key) => accounts::candidate(provider, key.clone(), &check_address),
+        (_, key) => {
+            let key = key.as_ref().map(|key| key.text().to_string());
+            accounts::candidate(provider, key, &check_address)
+        }
     };
-    let has_key = key.is_some() || account.is_some_and(|account| account.has_key());
-    if provider.spec().needs_key && !has_key {
+    if provider.spec().needs_key && !has_key && key.is_none() {
         let arg = "key".to_string();
         return req.fail(Error::InvalidArgument { arg }, Text::new("ai.enter_key"));
     }
@@ -211,7 +217,11 @@ pub fn connect_ai(
     let op = Id::generate();
     log::info!(
         "Connect AI {op}: checking {provider} at {check_address}{}",
-        if key.is_some() { " with a new key" } else { "" }
+        match &key {
+            Some(Key::Stored(_)) => " with a new key",
+            Some(Key::Variable(_)) => " with the environment's key",
+            None => "",
+        }
     );
     let work = move |cancel: &Cancel| list_models_of(&client, cancel);
     let latest = op.to_string();
@@ -367,6 +377,7 @@ pub fn disconnect(app: &mut App, id: Id) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::accounts::EnvKeys;
     use crate::testing::{FakeOllama, Harness, shape, shown};
     use serde_json::{Value, json};
 
@@ -470,6 +481,30 @@ mod tests {
         assert_eq!(shown(&sent[0]["err"]["text"]), "Enter the API key.");
         let sent = h.call("connect_ai", json!({ "provider": "lmstudio" }));
         assert_eq!(sent[0]["err"]["code"], "bad_request");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn without_a_key_the_environment_s_is_checked_and_taken() {
+        let mut h = with_vault("ai-env-key");
+        // To Gemini's listing the fake's models are none that generate.
+        let address = FakeOllama::new(&["qwen3:8b"]).start();
+        let args = json!({ "provider": "gemini", "address": address });
+        let sent = h.call("connect_ai", args.clone());
+        assert_eq!(shown(&sent[0]["err"]["text"]), "Enter the API key.");
+
+        h.app.env_keys = EnvKeys::holding(Provider::Gemini, "AIza-from-the-env-0123");
+        let sent = h.call_waiting("connect_ai", args);
+        assert_eq!(shape(&sent), ["account", "reply"]);
+        let account = &sent[0]["data"];
+        assert_eq!(account["status"], "connected");
+        assert_eq!(account["key"], "AIz…0123");
+        assert_eq!(account["variable"], "GEMINI_API_KEY");
+        let keys = std::fs::read_dir(h.app.config.dir()).unwrap().flatten();
+        let stored: Vec<_> = keys
+            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "key"))
+            .collect();
+        assert!(stored.is_empty(), "never written: {stored:?}");
     }
 
     // ------------------------------------------------------------------------

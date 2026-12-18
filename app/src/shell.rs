@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::cell::{Cell, OnceCell};
 use std::sync::Arc;
 
+use crate::ai::accounts::EnvKeys;
 use crate::app::Prefs;
 use crate::app::{App, Outbox, UiQueue, UiTask};
 use crate::close;
@@ -81,7 +82,8 @@ impl Shell {
         };
         let prefs = config.prefs().clone();
         let ui = Arc::new(UiQueue::new(signal));
-        let app = App::new(Arc::clone(&ui), outbox, config, self.folders.clone());
+        let folders = self.folders.clone();
+        let app = App::new(Arc::clone(&ui), outbox, config, folders, EnvKeys::read());
         if let Ok(mut slot) = self.app.try_borrow_mut() {
             *slot = Some(app);
         }

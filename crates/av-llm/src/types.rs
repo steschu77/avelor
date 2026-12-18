@@ -86,6 +86,9 @@ pub struct ProviderSpec {
     /// Whether it takes an API key; one that doesn't is addressed instead
     /// (Ollama, on this computer or another).
     pub needs_key: bool,
+    /// The environment variable a PC keeps its key in, as the provider's
+    /// own tools read it.
+    pub variable: Option<&'static str>,
     /// Whether it keeps uploaded files (`Client::upload`); else files go
     /// inline.
     pub uploads: bool,
@@ -107,6 +110,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         display: "Anthropic",
         default_url: "https://api.anthropic.com/v1",
         needs_key: true,
+        variable: Some("ANTHROPIC_API_KEY"),
         uploads: true,
         pdf: true,
         auth: Auth::Header("x-api-key"),
@@ -119,6 +123,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         display: "OpenAI",
         default_url: "https://api.openai.com/v1",
         needs_key: true,
+        variable: Some("OPENAI_API_KEY"),
         uploads: true,
         pdf: true,
         auth: Auth::Bearer,
@@ -131,6 +136,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         display: "Mistral",
         default_url: "https://api.mistral.ai/v1",
         needs_key: true,
+        variable: Some("MISTRAL_API_KEY"),
         uploads: true,
         pdf: true,
         auth: Auth::Bearer,
@@ -143,6 +149,9 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         display: "Gemini",
         default_url: "https://generativelanguage.googleapis.com/v1beta",
         needs_key: true,
+        // Not GOOGLE_API_KEY, which Google's tools read too: it is as often
+        // another of Google's APIs' key.
+        variable: Some("GEMINI_API_KEY"),
         uploads: true,
         pdf: true,
         auth: Auth::Header("x-goog-api-key"),
@@ -155,6 +164,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         display: "Ollama",
         default_url: "http://localhost:11434",
         needs_key: false,
+        variable: None,
         uploads: false,
         pdf: false,
         auth: Auth::Bearer,
@@ -361,6 +371,7 @@ mod tests {
             assert_eq!(spec.provider as usize, i, "{} out of order", spec.key);
             assert_eq!(spec.provider.spec().key, spec.key);
             assert_eq!(spec.key.parse::<Provider>().unwrap(), spec.provider);
+            assert_eq!(spec.variable.is_some(), spec.needs_key, "{}", spec.key);
         }
         assert_eq!("Claude".parse::<Provider>().unwrap(), Provider::Anthropic);
         assert_eq!("OpenAI".parse::<Provider>().unwrap(), Provider::OpenAi);
