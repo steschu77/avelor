@@ -668,6 +668,7 @@ fn sync_calendar(
     let pushes = plan(cal, &changes.deltas, job, out);
 
     // ---- push ----
+    let failed_before = out.report.failures.len();
     for push in pushes {
         let l = &cal.events[push.index];
         match push_one(client, cancel, cal, l, &push, job.normalize) {
@@ -703,7 +704,8 @@ fn sync_calendar(
         }
     }
 
-    if let Some(token) = changes.next_sync_token {
+    let failed = out.report.failures.len() - failed_before;
+    if let Some(token) = kept_token(changes.next_sync_token, failed) {
         out.effects.push(Effect::SetSyncToken {
             calendar_path: cal.calendar_path.clone(),
             token,
@@ -711,6 +713,16 @@ fn sync_calendar(
         });
     }
     Ok(())
+}
+
+// ----------------------------------------------------------------------------
+/// The sync token a calendar keeps after its pushes: the listed one only if
+/// none of them failed (offline, a 429, Stop). Otherwise the next run lists
+/// the same changes again; with the token moved on, it would push with the
+/// old etag, and an event changed in Google meanwhile (a guest's answer)
+/// would turn into a conflict.
+fn kept_token(listed: Option<String>, failed_pushes: usize) -> Option<String> {
+    listed.filter(|_| failed_pushes == 0)
 }
 
 // ----------------------------------------------------------------------------
@@ -957,6 +969,14 @@ fn delete_one(
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn a_failed_push_keeps_the_sync_token_back() {
+        let listed = || Some("next".to_string());
+        assert_eq!(kept_token(listed(), 0), listed());
+        assert_eq!(kept_token(listed(), 1), None, "listed again next run");
+        assert_eq!(kept_token(None, 0), None);
+    }
 
     fn local(
         id: &str,
