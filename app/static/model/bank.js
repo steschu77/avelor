@@ -42,6 +42,19 @@ export function transactionOf(statement, id) {
   return statement?.statement?.transactions?.find(transaction => transaction.id === id) ?? null;
 }
 
+// The transaction `id` with the statement holding it (its entity), if the
+// vault has it: a booked one before a pending one a later statement booked.
+export function transactionById(id) {
+  let found = null;
+  for (const statement of entities.values()) {
+    const transaction = transactionOf(statement, id);
+    if (transaction && (!found || (found.transaction.status === 'pending' && transaction.status !== 'pending'))) {
+      found = { statement, transaction };
+    }
+  }
+  return found;
+}
+
 // The other side of `transaction` as the vault keeps it (a contact reference):
 // who was paid for money out, who paid for money in, as the import writes
 // them.
