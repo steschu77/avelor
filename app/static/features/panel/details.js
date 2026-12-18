@@ -652,9 +652,10 @@ function recurringPaymentFields(doc, add) {
         if (recurring.vary != null) add(t('props.varies'), amountText(recurring.vary));
         if (recurring.category) add(t('props.category'), recurring.category);
     } else {
-        // the role with `change`, a key whose value is null left out
+        // the role as it is now with `change`, a key whose value is null left
+        // out; the field outlives the render that made it
         const write = change => {
-            const next = { ...recurring, ...change };
+            const next = { ...(entities.get(id)?.['recurring-payment'] ?? recurring), ...change };
             for (const key of Object.keys(next)) if (next[key] == null) delete next[key];
             setRecurringPaymentLocal(id, next);
         };

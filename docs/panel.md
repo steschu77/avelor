@@ -1145,7 +1145,7 @@ Esc puts back what it held (`editField`, `ui/field.js`). A date input's
 change fires for every digit typed, so it isn't what writes. Each edit of
 a task, a type, an event's Work or a trip event is one `edit_entities`
 for the one entity (`editEntityLocal`, `model/structure.js`). It
-publishes no selection, so the cards aren't rebuilt: they follow the entity's push (`refreshCardChips`). While one of
+publishes no selection, nor do the labels, the link, a document's projects and a recurring payment's fields, so the cards aren't rebuilt: they follow the entity's push (`refreshCardChips`). While one of
 the block's fields has the focus, that refresh waits until the block is
 left, so what is typed stays, and while a press on the block is under
 way, until its click has run, so the button isn't replaced before it
