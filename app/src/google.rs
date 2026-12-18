@@ -471,7 +471,8 @@ pub fn set_calendar_source(
 /// The Google half of `disconnect_account`: revoke the token at Google
 /// (best effort), then forget it but keep the account, marked
 /// `disconnected`, so connecting the same Google account again keeps its
-/// id. Answered after the `account` event.
+/// id. Answered after the `account` event, which also follows when the
+/// token file couldn't be removed after the mark was written.
 pub fn disconnect(app: &mut App, req: Req, id: Id) {
     let account = match app.google.get(id) {
         Ok(account) => account,
@@ -489,9 +490,7 @@ pub fn disconnect(app: &mut App, req: Req, id: Id) {
         move |cancel| revoke(cancel, id, token),
         move |app, ()| {
             let disconnected = app.google.disconnect(id);
-            if disconnected.is_ok() {
-                post_with_calendars(app, id);
-            }
+            post_with_calendars(app, id);
             req.answer(disconnected);
         },
     );
