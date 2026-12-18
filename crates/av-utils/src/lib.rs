@@ -11,7 +11,6 @@ pub mod logger;
 pub mod mime;
 pub mod patch;
 pub mod random;
-pub mod schedule;
 pub mod secret;
 pub mod sha256;
 pub mod text;

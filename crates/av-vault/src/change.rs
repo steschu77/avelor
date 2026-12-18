@@ -18,6 +18,7 @@ use serde_yaml_ng::Value;
 
 use crate::document::Document;
 use crate::envelope::{DocumentType, Event, Source};
+use crate::schedule::is_schedule;
 #[cfg(test)]
 use crate::shared::Classification;
 use crate::shared::{ContactRef, DocType};
@@ -287,27 +288,6 @@ fn in_order(event: &Event) -> bool {
 }
 
 // ----------------------------------------------------------------------------
-/// Whether `lines` are a schedule as Google keeps one (vault.md#event): one
-/// `RRULE` with a `FREQ`, beside `EXDATE` and `RDATE` lines.
-fn is_schedule(lines: &[String]) -> bool {
-    let name = |line: &str| {
-        line.split([':', ';'])
-            .next()
-            .unwrap_or("")
-            .to_ascii_uppercase()
-    };
-    let rules: Vec<&String> = lines.iter().filter(|l| name(l) == "RRULE").collect();
-    let others = lines
-        .iter()
-        .all(|l| ["RRULE", "EXDATE", "RDATE"].contains(&name(l).as_str()));
-    let freq = |rule: &str| {
-        rule.split([':', ';'])
-            .any(|part| part.to_ascii_uppercase().starts_with("FREQ="))
-    };
-    others && rules.len() == 1 && freq(rules[0])
-}
-
-// ----------------------------------------------------------------------------
 /// `value` trimmed; none if it is empty.
 fn text(value: &Option<String>) -> Option<&str> {
     value.as_deref().map(str::trim).filter(|s| !s.is_empty())
@@ -458,6 +438,7 @@ mod tests {
             "['RRULE:FREQ=DAILY', 'RRULE:FREQ=WEEKLY']",
             "['EXDATE:20261007T080000Z']",
             "['RRULE:FREQ=DAILY', 'X-OTHER:1']",
+            "['RRULE;FREQ=DAILY']",
         ] {
             let change = event_change(&format!("{{schedule: {lines}}}"));
             assert!(
@@ -467,6 +448,11 @@ mod tests {
         }
         let fine = "{schedule: ['RRULE:FREQ=WEEKLY;BYDAY=MO,TH', 'EXDATE;TZID=Europe/Berlin:20261012T100000']}";
         assert!(event_change(fine).check().is_ok());
+        let unread = "{schedule: ['RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=-1']}";
+        assert!(
+            event_change(unread).check().is_ok(),
+            "a rule occurrences doesn't read"
+        );
         assert!(
             event_change("{schedule: []}").check().is_ok(),
             "empty: once"

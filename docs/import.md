@@ -351,7 +351,7 @@ whichever watch imported it.
   nearest, then whose occurrence is; the amount doesn't decide, so one off
   shows as off on the recurring payment's card (`panel.md#a-recurring-card`). Only new
   transactions are matched: one taken out by hand stays out. The occurrences
-  are read from `schedule` as the page reads them (`av_utils::schedule`,
+  are read from `schedule` as the page reads them (`av_vault::schedule`,
   `model/schedule.js`: daily, weekly, monthly or yearly, with `INTERVAL`,
   `BYDAY` (with an ordinal in a month), `BYMONTHDAY`, `BYMONTH`, `COUNT`,
   `UNTIL` and `EXDATE`); a recurring payment of another schedule joins
