@@ -128,12 +128,15 @@ prompt, fresh for every request:
 Each entity goes as far as its classification reaches the model
 (`vault.md#metadata`, `ai/policy.rs`, the one gate every request to a model
 asks): whole; for a `masked` one and a model off this PC, its frontmatter
-with each value a placeholder (`{checking-iban}`, its ids and title, date,
-labels, projects, kind and classification kept) and its body left out, the
-model told to write a placeholder as it is where the value belongs, and
-that it can't read, add up or compare the values; or
+with each value a placeholder (`{checking-iban}`, its list items' ids and
+its title, date, labels, projects, kind and classification kept) and its
+body left out, the model told to write a placeholder as it is where the
+value belongs, and that it can't read, add up or compare the values; or
 not at all (a thread's member as `left-out: true`, a linked entity as a
-line saying the model can't see it). A model is on this PC when it is an
+line saying the model can't see it). A `masked` entity with more than 60
+values (a statement's transactions), or with one a placeholder can't name
+(under a key that isn't text or has a dot, tagged, in a list item whose id
+another item has too), goes not at all. A model is on this PC when it is an
 Ollama account's at a loopback address, but not one of its cloud tags
 (`gpt-oss:120b-cloud`). The conversation keeps what each placeholder
 names (`vault.md#conversation`), never the value; the reply shows the
