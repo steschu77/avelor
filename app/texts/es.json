@@ -279,6 +279,7 @@
   "bank.add_tile": "+ Cuenta bancaria",
   "bank.all": "Todos",
   "bank.amount_pending": "{amount} pendiente",
+  "bank.balance_failed": "No se pudo escribir el saldo de la cuenta.",
   "bank.cash_flow": {
     "one": "Flujo de caja · {n} semana",
     "other": "Flujo de caja · {n} semanas"
@@ -353,6 +354,7 @@
   "bank.opening_at": "{name} con {amount}",
   "bank.other_account": "el extracto de otra cuenta, {number}",
   "bank.out": "Salidas",
+  "bank.pair_failed": "No se pudieron emparejar las transferencias con el extracto de otra cuenta.",
   "bank.payments_expected": {
     "one": "{n} pago previsto en estas semanas.",
     "other": "{n} pagos previstos en estas semanas."
@@ -364,6 +366,7 @@
   "bank.project_note": "Un movimiento está en un proyecto a través de aquello con lo que está enlazado: una factura, un evento, un documento del proyecto o el propio proyecto.",
   "bank.recurring_label": "Recurrente: {name}",
   "bank.recurring_n": "Recurrentes {n}",
+  "bank.replace_failed": "No se pudieron quitar los movimientos pendientes de un extracto anterior.",
   "bank.several_currencies": "en varias monedas",
   "bank.show_every_source": "Mostrar todas las fuentes",
   "bank.show_fixed_costs": "Mostrar los gastos fijos",

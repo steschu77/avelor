@@ -211,8 +211,9 @@ fn pair_transfers(
 
 // ----------------------------------------------------------------------------
 /// Write the other halves of new transfers (`pair_transfers`), each
-/// statement once, each half naming its new one; how many were written.
-fn write_halves(app: &mut App, halves: &[(Id, Id, Id)]) -> usize {
+/// statement once, each half naming its new one; how many were written. A
+/// statement that can't be written goes into `problems`.
+fn write_halves(app: &mut App, halves: &[(Id, Id, Id)], problems: &mut Vec<Text>) -> usize {
     let statements = by_statement(halves.iter().map(|(s, other, new)| (*s, (*other, *new))));
     let mut written = 0;
     for (statement, own) in statements {
@@ -227,7 +228,8 @@ fn write_halves(app: &mut App, halves: &[(Id, Id, Id)]) -> usize {
         match outcome {
             Ok(_) => written += own.len(),
             Err(e) => {
-                log::warn!("Statement import: could not pair the transfers of {statement}: {e}")
+                log::warn!("Statement import: could not pair the transfers of {statement}: {e}");
+                problems.push(Text::new("bank.pair_failed"));
             }
         }
     }
@@ -423,8 +425,10 @@ struct Counts {
 /// `statements_import {watch}`: import the new files of a statements watch into
 /// its account as a job, "Importing statements · <account>": listed and read on
 /// a worker, then written oldest first (`plan`). Answers `{job}`; the job's
-/// summary counts what came in and names each file left out and each statement
-/// whose balances don't add up, and the status bar tells it, "Imported into
+/// summary counts what came in and names each file left out, each statement
+/// whose balances don't add up and each later write that failed (the older
+/// statement, the transfers' halves, the balance), and the status bar tells
+/// it, "Imported into
 /// <account>" (`jobs::Answer`). Refused while the vault is indexed.
 pub fn statements_import(app: &mut App, req: Req, watch: Id) {
     let Some(req) = app.once_indexed(req) else {
@@ -560,10 +564,11 @@ fn import_files(app: &mut App, watch: Id, mut files: Vec<NewFile>) -> (Vec<Text>
         let joined =
             recurring_payments::join_new(app, account.id, &mut plan.statement.transactions);
         match write_statement(app, watch, &account, file, statement, plan, &mut counts) {
-            Ok(()) => {
+            Ok(mut later) => {
                 counts.statements += 1;
-                counts.transfers += write_halves(app, &halves);
+                counts.transfers += write_halves(app, &halves, &mut later);
                 counts.recurring_payment += joined;
+                problems.extend(later.into_iter().map(named));
             }
             Err(why) => problems.push(named(why)),
         }
@@ -592,7 +597,8 @@ fn import_files(app: &mut App, watch: Id, mut files: Vec<NewFile>) -> (Vec<Text>
 /// Write the statement of `file` as `plan` says: the new statement, then
 /// the older ones without the pending transactions it replaces, then the
 /// account's balance (from its newest statement) and its currency (if it
-/// has none). Only the new statement's write failing fails it.
+/// has none). Only the new statement's write failing fails it; a later
+/// write that fails is one of the problems it answers.
 fn write_statement(
     app: &mut App,
     watch: Id,
@@ -601,7 +607,8 @@ fn write_statement(
     statement: &Export,
     plan: Plan,
     counts: &mut Counts,
-) -> Result<(), Text> {
+) -> Result<Vec<Text>, Text> {
+    let mut problems = Vec::new();
     let first = plan.first.unwrap_or(file.taken.date);
     let period = period(first, plan.last.unwrap_or(first));
     let mut role = plan.statement;
@@ -646,6 +653,7 @@ fn write_statement(
             log::warn!(
                 "Statement import: could not take the pending transactions out of {id}: {e}"
             );
+            problems.push(Text::new("bank.replace_failed"));
         }
     }
     let balance = statement.closing.filter(|_| plan.newest);
@@ -667,8 +675,9 @@ fn write_statement(
             "Statement import: could not write the balance of {}: {e}",
             account.id
         );
+        problems.push(Text::new("bank.balance_failed"));
     }
-    Ok(())
+    Ok(problems)
 }
 
 #[cfg(test)]

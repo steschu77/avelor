@@ -294,8 +294,10 @@ that aren't in the vault and reads them on a worker, then writes each into
 the account, the oldest first, as a job "Importing statements ·
 <account>"; its summary counts the statements and transactions that came in, the
 transfers paired and the transactions put into a recurring payment ("5 in
-recurring payments"), and names each file left out and each balance that
-doesn't add up. A file counts as in the vault by its account and origin:
+recurring payments"), and names each file left out, each balance that
+doesn't add up, and each write after the statement's that failed: the
+pending transactions taken out of an older statement, the transfers'
+other halves, the account's balance. A file counts as in the vault by its account and origin:
 the `import.origin` of a statement of the account (`vault.md#import`),
 whichever watch imported it.
 

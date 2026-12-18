@@ -578,6 +578,21 @@ fn a_file_with_nothing_new_writes_no_statement() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn a_balance_that_cant_be_written_is_named() {
+    let files = [("statement_2026-12.csv", DECEMBER)];
+    let (mut h, _) = with_statements("statements-balance", "0042-7318-5520", &files);
+    let path = h.vault().join("Accounts/checking.bnk.yaml");
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("Checking account", "Checking")).unwrap();
+    let note = import(&mut h);
+    assert_eq!(
+        note,
+        "1 statement \u{b7} 28 transactions \u{b7} 2 pending \u{b7} statement_2026-12.csv: Could not write the account's balance."
+    );
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn another_accounts_statement_is_left_out() {
     let files = [("statement_2026-12.csv", DECEMBER)];
     let (mut h, _) = with_statements("statements-other", "0042-7318-5539", &files);
