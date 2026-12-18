@@ -13,6 +13,7 @@ use std::time::SystemTime;
 
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
+use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
@@ -406,6 +407,13 @@ impl FolderFile {
         let path = root.join(name);
         let meta = fs::metadata(&path)?;
         Self::new(name.to_string(), path, &meta)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The file's stamp: what was made of it (its text, its preview) is
+    /// valid while the file's is the same.
+    pub fn stamp(&self) -> FileStamp {
+        FileStamp::new(self.modified, self.size)
     }
 
     // ------------------------------------------------------------------------

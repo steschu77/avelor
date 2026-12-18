@@ -12,10 +12,10 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 use av_utils::datetime::DateTime;
 use av_utils::error::Error;
+use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 use serde::Deserialize;
 use serde::Serialize;
@@ -49,7 +49,7 @@ pub struct ScanState {
     read: Option<ScanRead>,
     /// Each file's preview, by its path: a JPEG `data:` URL, or empty if
     /// the file couldn't be decoded.
-    previews: HashMap<PathBuf, (Stamp, String)>,
+    previews: HashMap<PathBuf, (FileStamp, String)>,
     /// The previews being made; a newer request aborts them.
     preview_batch: Option<(Id, Task)>,
 }
@@ -60,14 +60,14 @@ impl ScanState {
     fn cached(&self, file: &FolderFile) -> Option<&Ocr> {
         self.cache
             .get(&file.path)
-            .filter(|ocr| ocr.stamp.matches(file))
+            .filter(|ocr| ocr.stamp == file.stamp())
     }
 
     // ------------------------------------------------------------------------
     /// The preview of `file`, if it was made of the file as it is now.
     fn preview(&self, file: &FolderFile) -> Option<&str> {
         let (stamp, url) = self.previews.get(&file.path)?;
-        stamp.matches(file).then_some(url.as_str())
+        (*stamp == file.stamp()).then_some(url.as_str())
     }
 
     // ------------------------------------------------------------------------
@@ -94,34 +94,10 @@ impl ScanState {
 }
 
 // ----------------------------------------------------------------------------
-/// A file as it was when something was made of it (its text, its preview):
-/// what was made is valid while the file still is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Stamp {
-    size: u64,
-    modified: SystemTime,
-}
-
-impl Stamp {
-    // ------------------------------------------------------------------------
-    fn of(file: &FolderFile) -> Self {
-        Self {
-            size: file.size,
-            modified: file.modified,
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    fn matches(&self, file: &FolderFile) -> bool {
-        *self == Self::of(file)
-    }
-}
-
-// ----------------------------------------------------------------------------
 /// A file's text, as it was read.
 struct Ocr {
     /// The file as it was read.
-    stamp: Stamp,
+    stamp: FileStamp,
     text: String,
     words: usize,
     title: String,
