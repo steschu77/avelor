@@ -59,8 +59,9 @@ switched on, then since its last complete run.
 - Its own attachments, set under its filter, are saved and read with the
   new emails (`email.md#attachments`); its own analysis, under them, takes
   the new emails after a run (`email.md#analysis`).
-- A failed run is shown once in the status bar, not again until a run
-  succeeds.
+- A failed run (the search, or an email that couldn't be fetched) is
+  shown once in the status bar, not again until a run finds nothing new
+  or fetches every new email.
 - The Email source says "auto" after its name while auto-sync is on; its
   menu's Fetch email… still opens Fetch email, and its Auto-sync switches
   it as the pane's check does.

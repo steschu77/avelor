@@ -46,7 +46,7 @@ pub(super) struct EmailFetch {
     /// Ids whose body may replace the one already in the vault (the user
     /// confirmed it); any other email found in the vault is skipped.
     pub(super) replace: HashSet<String>,
-    in_flight: usize,
+    pub(super) in_flight: usize,
     total: usize,
     done: usize,
     pub(super) counts: FetchCounts,
@@ -470,19 +470,24 @@ fn download(
 
 // ----------------------------------------------------------------------------
 /// One download finished: apply it, count it, report progress, and start
-/// the next -- or finish the job. Ignored if the job is gone (stopped).
-fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Result<Downloaded>) {
+/// the next -- or finish the job. A failure is shown unless it is an
+/// auto-sync's whose account is failing already (`AutoSyncs::is_failing`).
+/// Ignored if the job is gone (stopped).
+pub(super) fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Result<Downloaded>) {
     let Some(fetch) = app.email.fetch.as_mut().filter(|f| f.job_id == job) else {
         return;
     };
     fetch.in_flight -= 1;
     fetch.done += 1;
     let (account, replace) = (fetch.account, fetch.replace.contains(&gmail_id));
+    let quiet = fetch.origin == Origin::AutoSync && app.email.auto.is_failing(&account);
 
     let stored = result.and_then(|email| apply_email(app, account, &gmail_id, email, replace));
     if let Err(e) = &stored {
         log::warn!("Could not fetch email {gmail_id}: {e}");
-        app.notice(Text::new("email.fetch_failed").arg("id", gmail_id.as_str()));
+        if !quiet {
+            app.notice(Text::new("email.fetch_failed").arg("id", gmail_id.as_str()));
+        }
     }
 
     let mut done = Done::of(&gmail_id);
@@ -540,7 +545,8 @@ pub fn stop(app: &mut App) {
 /// auto-sync starts) only if it fetched all and nothing failed, so the next
 /// one still covers what it didn't write -- and end the job with its
 /// summary, which a fetch the user started tells in the status bar
-/// (`wrote`), and an auto-sync's new email its notice. Unless it was
+/// (`wrote`), and an auto-sync's new email its notice. An auto-sync with
+/// a failed email is failing, one that fetched all has worked. Unless it was
 /// stopped, what it wrote is handed on first (`hand_on`).
 pub(super) fn finish(app: &mut App) {
     let Some(fetch) = app.email.fetch.take() else {
@@ -549,6 +555,13 @@ pub(super) fn finish(app: &mut App) {
     let stopped = app.job_stopping(fetch.job_id);
     let complete = fetch.counts.failed == 0 && !stopped;
     let (started, origin) = (fetch.started, fetch.origin);
+    if origin == Origin::AutoSync {
+        if fetch.counts.failed > 0 {
+            app.email.auto.failed(fetch.account);
+        } else if complete {
+            app.email.auto.worked(&fetch.account);
+        }
+    }
     google::finish_sync(app, fetch.account, |account| {
         let Some(email) = account
             .file
