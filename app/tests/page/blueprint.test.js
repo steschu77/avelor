@@ -88,6 +88,13 @@ test('a span back counts its first day', () => {
   equal(met('soon', '2001-01-01'), true);
 });
 
+test('a month back from a month\'s end is the shorter month\'s last day', () => {
+  vault(project({ checks: ['documents'], documents: [{ name: 'x', by: ['a', 'b'], within: '1m' }] }), doc('a', { date: '2027-02-27' }));
+  equal(checksOf('p', projects.get('p').project, new Date(2027, 2, 31)).progress.documents, [0, 1]);
+  vault(project({ checks: ['documents'], documents: [{ name: 'x', by: ['a'], within: '1m' }] }), doc('a', { date: '2027-02-28' }));
+  equal(checksOf('p', projects.get('p').project, new Date(2027, 2, 31)).progress.documents, [1, 1]);
+});
+
 test('a payment past its day is missing until a transaction is linked to what it is for', () => {
   const payments = [{ name: 'Later' }, { name: 'Fee', due: '2027-03-15' }, { name: 'Deposit', for: 'bill', due: '2027-03-01' }, { name: 'Rent', for: 'lease', due: '2027-03-14' }];
   vault(project({ checks: ['payments'], payments }), doc('bill'), doc('lease'), statement({ id: 'b', date: '2027-03-02', amount: -100, 'linked-to': 'bill' }));

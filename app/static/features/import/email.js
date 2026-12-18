@@ -18,7 +18,7 @@ import { $, accEl, oncePerFrame } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
-import { isoInstant, localDay, shortMonthDate } from '../../core/format.js';
+import { addMonths, isoInstant, localDay, shortMonthDate } from '../../core/format.js';
 import { pageDate } from '../../core/format.js';
 import { shortcutText } from '../../core/actions.js';
 import { t } from '../../core/text.js';
@@ -244,11 +244,7 @@ function emailDateBounds(since, account, custom) {
     }
     case 'day': return [midnight(1), null];
     case 'week': return [midnight(7), null];
-    case 'month': {
-      const date = midnight(0);
-      date.setMonth(date.getMonth() - 1);
-      return [date, null];
-    }
+    case 'month': return [addMonths(midnight(0), -1), null];
     case 'custom': {
       const from = emailParseDateInput(custom.from);
       const to = emailParseDateInput(custom.to);

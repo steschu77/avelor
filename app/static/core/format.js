@@ -28,6 +28,13 @@ const weekFirstDay = 1; // Monday as the first day of the week
 export const weekStartOf = d => addDays(d, -((d.getDay() - weekFirstDay + 7) % 7));
 export const monthStartOf = d => new Date(d.getFullYear(), d.getMonth(), 1);
 export const monthEndOf = d => new Date(d.getFullYear(), d.getMonth() + 1, 0);
+// `n` months after `d` (before it, if negative) on the same day, or on that
+// month's last day if it is shorter: a month after 31 January is 28 February,
+// not 3 March as `setMonth` has it.
+export const addMonths = (d, n) => {
+  const end = monthEndOf(new Date(d.getFullYear(), d.getMonth() + n, 1));
+  return new Date(end.getFullYear(), end.getMonth(), Math.min(d.getDate(), end.getDate()));
+};
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 // ----------------------------------------------------------------------------

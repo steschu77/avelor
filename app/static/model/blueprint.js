@@ -5,7 +5,7 @@
 // steps and how far it is (features/blueprint.js).
 
 import { $ } from '../core/dom.js';
-import { addDays, dayStart, parseDate } from '../core/format.js';
+import { addDays, addMonths, dayStart, parseDate } from '../core/format.js';
 import { entities, projects, projectsOf } from './entities.js';
 import { transactionInProject, cents, pairOf } from './bank.js';
 import { tripGaps } from './trip.js';
@@ -133,8 +133,7 @@ function before(day, span) {
   const n = Number(m[1]);
   if (m[2] === 'd') return addDays(day, -n);
   if (m[2] === 'w') return addDays(day, -7 * n);
-  const months = m[2] === 'm' ? n : 12 * n;
-  return new Date(day.getFullYear(), day.getMonth() - months, day.getDate());
+  return addMonths(day, -(m[2] === 'm' ? n : 12 * n));
 }
 
 const isOpenTask = doc => doc.task && doc.task.status !== 'done';
