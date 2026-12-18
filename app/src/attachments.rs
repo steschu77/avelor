@@ -673,7 +673,7 @@ mod tests {
         );
         let notes: Vec<String> = jobs.iter().map(|j| shown(&j["summary"])).collect();
         assert!(
-            notes.contains(&"3 read · 1 unread".to_string()),
+            notes.contains(&"3 read · 1 unread · 1 unchanged".to_string()),
             "{notes:?}"
         );
         assert!(
