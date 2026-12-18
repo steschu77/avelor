@@ -1,7 +1,6 @@
 //! The app's texts (`localization.md`): a catalog read and checked against
 //! English, a language's texts over English's, and the keys the page and the
-//! host use. The app's build is its user (`app/build.rs`); nothing of it is
-//! in the exe.
+//! host use.
 
 use oxc::{
     allocator::Allocator,

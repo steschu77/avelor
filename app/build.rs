@@ -1,4 +1,4 @@
-use av_texts::{Catalog, Used};
+use av_bundle::texts::{self, Catalog, Used};
 use oxc::{
     allocator::Allocator,
     codegen::{Codegen, CodegenOptions, CommentOptions},
@@ -472,23 +472,23 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
         !js.contains(" data-t=") && !js.contains(" data-t-"),
         "the page's script has a data-t mark, which the host would fill in (localization.md#page)"
     );
-    let mut page = av_texts::page_keys(js).unwrap_or_else(|problems| failed(&problems));
-    page.extend(av_texts::html_keys(html).unwrap_or_else(|problems| failed(&problems)));
+    let mut page = texts::page_keys(js).unwrap_or_else(|problems| failed(&problems));
+    page.extend(texts::html_keys(html).unwrap_or_else(|problems| failed(&problems)));
     let mut used = Used {
         page,
         host: BTreeSet::new(),
     };
     for path in rust_files(&root.join("src")) {
         let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
-        let host = av_texts::host_keys(&text);
+        let host = texts::host_keys(&text);
         used.page.extend(host.page);
         used.host.extend(host.host);
     }
     for yaml in blueprints {
-        used.host.extend(av_texts::blueprint_keys(yaml));
+        used.host.extend(texts::blueprint_keys(yaml));
     }
     used.host.extend([FORM, FORM_SAYS].map(str::to_string));
-    let problems = av_texts::check(&english, &catalogs, OWN_LANGUAGES, &used);
+    let problems = texts::check(&english, &catalogs, OWN_LANGUAGES, &used);
     if !problems.is_empty() {
         failed(&problems);
     }

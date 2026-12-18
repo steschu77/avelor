@@ -410,8 +410,7 @@ flowchart BT
     google["av-google<br/>OAuth, Gmail, Calendar, sync engine"]
     llm["av-llm<br/>5 providers, streaming, usage, prices"]
     pdf["av-pdf<br/>text layer, scanned pages, writing"]
-    bundle["av-bundle<br/>the page's scripts: dependency check<br/>(build only)"]
-    texts["av-texts<br/>the app's texts: catalogs, check<br/>(build only)"]
+    bundle["av-bundle<br/>the page's scripts: dependency check;<br/>the app's texts: catalogs, check<br/>(build only)"]
     app["app"]
     http --> utils
     vault --> utils
@@ -425,7 +424,6 @@ flowchart BT
     app --> llm
     app --> pdf
     app -. build .-> bundle
-    app -. build .-> texts
 ```
 
 | Crate | Owns | Notes |
@@ -435,8 +433,7 @@ flowchart BT
 | av-vault | entity model (`envelope.rs`, `document.rs`, `shared.rs`), the schema's names (`schema.rs`), `Index` with structural ops, `Changes` and their steps undone and redone (`vault.rs`, its parts in `vault/`: `indexing.rs`, `create.rs`, `structure.rs`, `properties.rs`, `trash.rs`, the tests in `vault/tests.rs`), the entity edits' `Change` (`change.rs`, `Index::edit_entities`), the indexing (`index_vault`, events applied by `Index::apply`), filenames, `to_html`, `MdWriter`, `plain_title`, a document's `plain_text`, HTML → markdown, MIME parser, conversation trees | no network, no UI; also hosts email parsing |
 | av-store | what Avelor keeps beside a vault: the catalog, a row per file of the index with its words in FTS5 (`Catalog`: `open`, `cached` with each file's `FileStamp`, `put`, `forget`, `keep_only`, `search`; `SETTLED`; `vault.md#catalog`), the SQLite binding (`sqlite.rs`: `Db`, `Stmt`, closed on drop) | plain types only, no av-vault; the system's SQLite (`architecture.md#platforms`); a connection stays on the thread that opened it |
 | av-google | OAuth loopback + PKCE (the wait under a `av_utils::cancel::Cancel`), token refresh, Gmail (filter → query, ids, headers, raw), Calendar v3 subset, the two-way sync engine (`plan` is pure); Google's error bodies (`reason`) | sends through `send_logged` |
-| av-bundle | the page's bundler (oxc): the ES modules from the entry through their imports, in the order they run, each a function scope in one classic script; its checks (`development.md#the-bundled-page`) | build-only: `app`'s build dependency, nothing of it in the exe |
-| av-texts | the app's texts (`localization.md#catalogs`): a catalog read (`Catalog::parse`) and checked against English and the keys used (`check`), a language over English (`over`), the keys the page's script uses (its `t` calls, through oxc) and the host's (`texts::text`) | build-only: `app`'s build dependency, nothing of it in the exe |
+| av-bundle | the page's bundler (oxc): the ES modules from the entry through their imports, in the order they run, each a function scope in one classic script; its checks (`development.md#the-bundled-page`); the app's texts (`texts`, `localization.md#catalogs`): a catalog read (`Catalog::parse`) and checked against English and the keys used (`check`), a language over English (`over`), the keys the page's script uses (its `t` calls, through oxc) and the host's (`texts::text`) | build-only: `app`'s build dependency, nothing of it in the exe |
 | av-pdf | a PDF read (`Document::parse`: cross-reference tables and streams, object streams, rebuilt by scanning for `n g obj`; the page tree) and its pages (`Document::page` → `Page`: the text layer through the fonts' `ToUnicode` maps or encodings, laid out in lines and paragraphs, `usable`; `blank`; `cover`; `scan`, a scanned page's JPEG as a `Scan`); writing one (`Writer`, `zlib_stored`), a PDF of image pages (`image_pages`: a JPEG as it is, its headers read by `jpeg.rs`; a PNG's image data with its predictors, its chunks read by `png.rs`); Flate through av-utils' `inflate` | av-utils only; an encrypted file refused (`Error::Encrypted`); tolerant: what can't be read is left out, never a panic; the module doc lists what it leaves out |
 | av-llm | `Client` over Anthropic, OpenAI (Responses API, not Chat Completions), Mistral, Gemini, Ollama; the providers' facts in one table (`ProviderSpec`, `PROVIDERS`: names, alias, default URL, key and its environment variable, uploads, auth) and one request builder from it (`Client::request`); streaming (SSE/NDJSON); tool calls: a request's tools, the model's calls parsed, its answer sent back in the loop's next request as the provider gave it (`Echo`: thinking, reasoning and signatures the providers want back), the results (`ToolResult`), whether a model takes tools (`Client::takes_tools`); normalized `Usage`, price table, `Ledger`; the providers' error bodies | sends through `send_logged`; dispatch by macro, no trait |
 
@@ -964,9 +961,9 @@ abort. Where the bundle lands and how to measure the size:
   (`av-utils/error.rs`: logging, vault, files, OAuth, transport, Win32, GTK,
   SQLite). A type of its own stays inside its crate, which converts it on
   the way out: to a case of its own where another crate acts on it
-  (`Encrypted`), else to a message (`InvalidData { msg }`). The exceptions
-  are av-bundle and av-texts, which the build uses and which don't depend on
-  av-utils: they return words. Expected
+  (`Encrypted`), else to a message (`InvalidData { msg }`). The exception
+  is av-bundle, which the build uses and which doesn't depend on av-utils:
+  it returns words. Expected
   outcomes are success variants, not errors (`SaveOutcome::Conflict`,
   `PushOutcome::Conflict` in av-google). An id that names nothing is
   `NotFound`, one that names something of another kind `WrongKind`; a
