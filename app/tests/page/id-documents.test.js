@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import {
-  idDocumentExtras, idDocumentType, idDocumentOf, idDocumentState, idDocumentsOf, newItemId,
+  idDocumentExtras, idDocumentType, idDocumentOf, idDocumentState, idDocumentsOf, newItemId, nextExpiry,
 } from '../../static/model/id-documents.js';
 
 const TODAY = new Date(2027, 2, 15, 18);
@@ -55,4 +55,11 @@ test("a new item's id is a UUIDv7 of now", () => {
   equal(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id), true);
   const at = parseInt(id.slice(0, 8) + id.slice(9, 13), 16);
   equal(at >= before && at <= Date.now(), true);
+});
+
+test("a contact's next ID document to run out", () => {
+  const doc = { 'id-documents': [{ type: 'passport', expiry: '2029-01-01' }, { type: 'id-card', expiry: '2027-03-01' }, { type: 'visa' }] };
+  const next = nextExpiry(doc, TODAY);
+  equal([next.item.type, next.state.expired], ['id-card', true]);
+  equal(nextExpiry({}, TODAY), null);
 });

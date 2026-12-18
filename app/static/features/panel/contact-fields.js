@@ -1,19 +1,21 @@
 // A contact's fields on its card (vault.md#contact, panel.md#field-edits):
-// its type, its emails, phones and addresses (each a list,
-// ui/text-list.js), its birthday and IBAN. While the host can write it,
-// each writes by itself through `edit_entities`' `fields`
-// (`setFieldsLocal`), a list written whole, an empty value removing its
-// key; else as text.
+// its type and circle (known removing the key), its emails, phones and
+// addresses (each a list, ui/text-list.js), its birthday and IBAN. While
+// the host can write it, each writes by itself through `edit_entities`'
+// `fields` (`setFieldsLocal`), a list written whole, an empty value
+// removing its key; else as text.
 
 import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, localDay, parseDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
+import { CIRCLES, circleOf } from '../../model/people.js';
 import { setFieldsLocal } from '../../model/structure.js';
 import { editField, fieldInput } from '../../ui/field.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { textListField } from '../../ui/text-list.js';
 
 const CONTACT_TYPES = [['person', t('contact_type.person')], ['org', t('contact_type.org')]];
+const CIRCLE_OPTIONS = CIRCLES.map(([value, label, title]) => [value, label, { title }]);
 const LISTS = [
   ['email', t('contact.email'), 'email'],
   ['phone', t('contact.phone'), 'tel'],
@@ -28,6 +30,7 @@ export function contactFields(doc, add) {
   const typeWord = Object.fromEntries(CONTACT_TYPES)[contact.type];
   if (!doc.writable) {
     if (typeWord) add(t('props.type'), typeWord);
+    add(t('contact.circle'), CIRCLES.find(([value]) => value === circleOf(doc))[1]);
     for (const [key, label] of LISTS) if (contact[key]?.length) add(label, contact[key].join(', '));
     if (contact.birthday) add(t('contact.birthday'), DATE_FORMAT.format(parseDate(contact.birthday)));
     if (contact.iban) add(t('contact.iban'), accEl('span', 'mono', contact.iban));
@@ -35,6 +38,8 @@ export function contactFields(doc, add) {
   }
   const set = (key, value) => setFieldsLocal(doc.doc_id, { [`contact.${key}`]: value });
   add(t('props.type'), keyedSeg(accSeg(CONTACT_TYPES, contact.type ?? 'person', type => set('type', type)), CONTACT_TYPES, 'contact-type'));
+  const circle = accSeg(CIRCLE_OPTIONS, circleOf(doc), value => set('circle', value === 'known' ? null : value));
+  add(t('contact.circle'), keyedSeg(circle, CIRCLE_OPTIONS, 'contact-circle'));
   for (const [key, label, type] of LISTS) {
     add(label, textListField(contact[key] ?? [], `contact-${key}`, values => set(key, values.length ? values : null), { type }));
   }

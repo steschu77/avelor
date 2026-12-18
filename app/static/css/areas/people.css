@@ -1,0 +1,115 @@
+/* The People lens (features/lenses/people.js). */
+
+/* where the lens is narrow, a row's address goes first */
+.people-lens {
+  container-type: inline-size;
+}
+
+.people-bar__box {
+  width: 240px;
+}
+
+/* the circles, closest first, scrolling under the bar */
+.people {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+  --cols: var(--w-face-sm) minmax(0, 1fr) minmax(0, 220px) 72px 56px;
+}
+
+.people__circle {
+  padding-top: 14px;
+}
+
+.people__head {
+  margin: 0 var(--p-gutter);
+}
+
+.people__orgs {
+  padding: 12px var(--p-gutter) 4px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.people__none {
+  padding: 16px var(--p-gutter);
+}
+
+.people__me {
+  flex: none;
+}
+
+/* the household: a tile each, the face beside the name and the ID
+   document that runs out first */
+.people__tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px var(--p-gutter) 0;
+}
+
+.people-tile {
+  flex: 0 1 260px;
+  min-width: 200px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.people-tile>.face {
+  grid-row: span 2;
+}
+
+.people-tile__name,
+.people-row__name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.people-tile__due {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.people-tile__due.is-soon {
+  color: var(--c-ink);
+}
+
+.people-tile__due.is-expired {
+  color: var(--c-danger-ink);
+}
+
+/* the others: a row each */
+.people .list-row {
+  padding: 0 var(--p-gutter);
+}
+
+.people-row__reach {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.people-row__n,
+.people-row__last {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@container (width < 520px) {
+  .people {
+    --cols: var(--w-face-sm) minmax(0, 1fr) 72px 56px;
+  }
+
+  .people-row__reach {
+    display: none;
+  }
+}

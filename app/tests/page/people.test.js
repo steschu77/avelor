@@ -1,0 +1,68 @@
+import { equal, test } from './harness.js';
+import { vault } from './vault.js';
+import { NO_PROJECT, entities } from '../../static/model/entities.js';
+import { circleOf, contactInScope, contactOf, entriesOfContacts } from '../../static/model/people.js';
+
+const FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
+const contact = (id, title, fields = {}, more = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields }, ...more });
+const mail = (id, date, fields, more = {}) => ({ id, kind: 'document', title: id, date, email: fields, ...more });
+const day = date => date && [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+const counts = (state = FILTER) => Object.fromEntries([...entriesOfContacts(state)].map(([id, { n, latest }]) => [id, [n, day(latest)]]));
+const shown = (state, ...ids) => ids.filter(id => contactInScope(entities.get(id), { ...FILTER, ...state }));
+
+const ANNA = contact('anna', 'Anna Berg', { email: ['anna@berg.de'], iban: 'DE12 3456' });
+const BOB = contact('bob', 'Bob');
+const KIMS = [contact('kim1', 'Kim'), contact('kim2', 'kim ')];
+
+test('a ContactRef finds its contact by id, address or title', () => {
+  vault(ANNA, BOB, ...KIMS);
+  const found = ref => contactOf(ref)?.doc_id ?? null;
+  equal(['@anna', 'anna berg ', 'Someone <Anna@Berg.de>', 'anna@berg.de', '@nobody', null].map(found), ['anna', 'anna', 'anna', 'anna', null, null]);
+});
+
+test('in a mail the address decides, and a title two contacts share finds neither', () => {
+  vault(ANNA, BOB, ...KIMS);
+  equal([contactOf('Anna Berg <anna@elsewhere.de>'), contactOf('Kim')], [null, null]);
+});
+
+test("a contact's entries: by id, address, IBAN, link and title, each once", () => {
+  vault(ANNA, BOB, ...KIMS,
+    mail('m1', '2027-01-03', { from: 'Anna Berg <anna@berg.de>', to: ['Bob'], cc: ['anna@berg.de'] }),
+    mail('m2', '2027-01-04', { from: 'Anna Berg <anna@elsewhere.de>' }),
+    { id: 'task', kind: 'task', title: 'Call', date: '2027-01-05', task: { assignee: '@bob' } },
+    { id: 'note', kind: 'note', title: 'About Anna', date: '2027-01-02', linked_to: 'anna' },
+    { id: 'kim', kind: 'document', title: 'From Kim', date: '2027-01-06', document: { author: 'Kim' } },
+    {
+      id: 's', kind: 'statement', title: 's', date: '2027-03-01', statement: {
+        transactions: [
+          { id: 't1', date: '2027-02-01', amount: -5, sender: 'Someone', iban: 'de123456' },
+          { id: 't2', date: '2027-03-01', amount: 7, receiver: 'BOB' },
+        ],
+      },
+    });
+  equal(counts(), { anna: [3, [2027, 2, 1]], bob: [3, [2027, 3, 1]] });
+});
+
+test("a contact is in a project's scope without one or in it, and counts the scope's entries", () => {
+  vault(
+    { id: 'p1', kind: 'project', title: 'P1' }, { id: 'p2', kind: 'project', title: 'P2' },
+    contact('free', 'Free'), contact('in1', 'In One', {}, { projects: ['p1'] }), contact('in2', 'In Two', {}, { projects: ['p2'] }),
+    { id: 'n1', kind: 'note', title: 'n1', date: '2027-01-01', linked_to: 'free', projects: ['p1'] },
+    { id: 'n2', kind: 'note', title: 'n2', date: '2027-01-02', linked_to: 'free', projects: ['p2'] },
+    { id: 'n3', kind: 'note', title: 'n3', date: '2027-01-03', linked_to: 'free' });
+  equal(shown({ selected_project: 'p1' }, 'free', 'in1', 'in2'), ['free', 'in1']);
+  equal(shown({ selected_project: NO_PROJECT }, 'free', 'in1', 'in2'), ['free']);
+  equal(shown({}, 'free', 'in1', 'in2'), ['free', 'in1', 'in2']);
+  equal(counts({ ...FILTER, selected_project: 'p1' }), { free: [1, [2027, 1, 1]] });
+  equal(counts(), { free: [3, [2027, 1, 3]] });
+});
+
+test('a contact without labels always shows, one with labels where it carries every label picked', () => {
+  vault(contact('plain', 'Plain'), contact('family', 'Family', {}, { labels: ['family'] }));
+  equal(shown({ selected_labels: ['family'] }, 'plain', 'family'), ['plain', 'family']);
+  equal(shown({ selected_labels: ['work'] }, 'plain', 'family'), ['plain']);
+});
+
+test('a contact without a circle is known', () => {
+  equal([circleOf(BOB), circleOf(contact('x', 'X', { circle: 'close' }))], ['known', 'close']);
+});

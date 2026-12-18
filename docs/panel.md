@@ -48,7 +48,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
 `createMessageController(doc, { selectable, thread, occurrence })`
 (`app/static/features/panel/panel.js`) builds a `.msg` card:
 
-- a header: icon, title, dirty dot, a pen that renames it
+- a header: icon (a contact's face, `ui.md#faces`), title, dirty dot, a pen that renames it
   (`panel.md#titles`), for an entity in
   several threads a line of them (`panel.md#thread-switch`), and last its
   actions (`#card-actions`); in a thread, the header is the card's drag
@@ -1092,7 +1092,8 @@ one shows them as text:
   + Field while empty. A document's icon follows.
 - **A contact's fields** (`contactFields`,
   `features/panel/contact-fields.js`, `vault.md#contact`): Type, Person
-  or Organization; Email, Phone and Address, each a list (`textListField`,
+  or Organization; Circle, Household, Close, Known or Other, Known
+  removing the key; Email, Phone and Address, each a list (`textListField`,
   `ui/text-list.js`: each typed in, Enter adding an empty one after it,
   Backspace in an empty one removing it, x removing one, + Add one at the
   end), written whole, empty ones left out; Birthday, a day; IBAN, its

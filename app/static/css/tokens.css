@@ -50,6 +50,16 @@
   --c-hover: light-dark(rgba(10, 10, 11, 0.04), oklch(0.935 0.008 80 / 0.05));
   /* days possible, but worse: a tint in a trip's When */
   --c-tint: light-dark(rgba(10, 10, 11, 0.07), oklch(0.935 0.008 80 / 0.09));
+  /* a contact's face (ui/face.js): one of eight tints, picked by its id;
+     its initials in ink */
+  --c-face-0: light-dark(oklch(0.9 0.04 20), oklch(0.38 0.04 20));
+  --c-face-1: light-dark(oklch(0.9 0.04 65), oklch(0.38 0.04 65));
+  --c-face-2: light-dark(oklch(0.9 0.04 110), oklch(0.38 0.04 110));
+  --c-face-3: light-dark(oklch(0.9 0.04 155), oklch(0.38 0.04 155));
+  --c-face-4: light-dark(oklch(0.9 0.04 200), oklch(0.38 0.04 200));
+  --c-face-5: light-dark(oklch(0.9 0.04 245), oklch(0.38 0.04 245));
+  --c-face-6: light-dark(oklch(0.9 0.04 290), oklch(0.38 0.04 290));
+  --c-face-7: light-dark(oklch(0.9 0.04 335), oklch(0.38 0.04 335));
   /* the shade over the app behind a dialog */
   --c-scrim: light-dark(rgba(22, 22, 26, 0.22), rgba(0, 0, 0, 0.5));
   --shadow-pop: inset 0 1px 0 light-dark(transparent, oklch(1 0 0 / 0.05)),
@@ -94,6 +104,9 @@
   --h-board-col: 96px;
   /* an icon (index.html's sprite, build.rs) */
   --h-icon: 16px;
+  /* a contact's face: in a row and a card's head, on a tile */
+  --w-face-sm: 24px;
+  --w-face-lg: 48px;
   /* the Documents lens: its sticky head, and a project's group row stuck
      under it */
   --h-table-head: 28px;
