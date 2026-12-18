@@ -110,7 +110,7 @@
   "accounts.key_hint": "key",
   "accounts.key_to_connect": "Enter the key to connect again.",
   "accounts.key_to_list": "Enter the key to list the models.",
-  "accounts.key_unreadable": "No key can be read here, and Avelor started without {variable}; enter the key.",
+  "accounts.key_unreadable": "Enter your {name} key or set {variable}.",
   "accounts.last_sync": "Last sync",
   "accounts.limit_invalid": "Enter an amount above 0, or nothing for no limit.",
   "accounts.limit_placeholder": "USD a month, empty for none",

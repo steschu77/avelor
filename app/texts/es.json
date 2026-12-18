@@ -110,7 +110,7 @@
   "accounts.key_hint": "clave",
   "accounts.key_to_connect": "Escribe la clave para volver a conectar.",
   "accounts.key_to_list": "Escribe la clave para listar los modelos.",
-  "accounts.key_unreadable": "Aquí no se puede leer ninguna clave y Avelor se inició sin {variable}; escribe la clave.",
+  "accounts.key_unreadable": "Escribe tu clave de {name} o define {variable}.",
   "accounts.last_sync": "Última sincronización",
   "accounts.limit_invalid": "Escribe un importe mayor que 0, o nada para no tener límite.",
   "accounts.limit_placeholder": "USD al mes, vacío para ninguno",

@@ -11,7 +11,7 @@
   "accounts.disconnected_note": "Desconectada: no se lee nada de esta cuenta. Si vuelve a conectar la misma cuenta de Google, se continúa con esta cuenta y sus documentos.",
   "accounts.key_to_connect": "Escriba la clave para volver a conectar.",
   "accounts.key_to_list": "Escriba la clave para listar los modelos.",
-  "accounts.key_unreadable": "Aquí no se puede leer ninguna clave y Avelor se inició sin {variable}; escriba la clave.",
+  "accounts.key_unreadable": "Escriba su clave de {name} o defina {variable}.",
   "accounts.limit_invalid": "Escriba un importe mayor que 0, o nada para no tener límite.",
   "accounts.models_head": "Modelos que puede elegir",
   "accounts.no_local_models": "Aún no hay modelos en este equipo. Descargue uno con `ollama pull` y luego Actualizar la lista.",

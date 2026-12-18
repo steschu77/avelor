@@ -110,7 +110,7 @@
   "accounts.key_hint": "Schlüssel",
   "accounts.key_to_connect": "Gib den Schlüssel ein, um wieder zu verbinden.",
   "accounts.key_to_list": "Gib den Schlüssel ein, um die Modelle aufzulisten.",
-  "accounts.key_unreadable": "Hier lässt sich kein Schlüssel lesen, und Avelor wurde ohne {variable} gestartet; gib den Schlüssel ein.",
+  "accounts.key_unreadable": "Gib deinen {name}-Schlüssel ein oder setze {variable}.",
   "accounts.last_sync": "Letzte Synchronisierung",
   "accounts.limit_invalid": "Gib einen Betrag über 0 ein oder nichts für kein Limit.",
   "accounts.limit_placeholder": "USD im Monat, leer für keins",

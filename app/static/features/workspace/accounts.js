@@ -839,7 +839,7 @@ function renderAiKeyStat(id, kind, account) {
     rerender: scheduleRenderAccounts,
   });
   const hint = account?.status === 'reconnect'
-    ? t('accounts.key_unreadable', { variable: aiEnvKey(kind)?.variable })
+    ? t('accounts.key_unreadable', { name: provider.name, variable: aiEnvKey(kind)?.variable })
     : account?.status === 'disconnected'
       ? t('accounts.key_to_connect')
       : account?.variable ? t('accounts.kept_env', { variable: account.variable }) : KEY_KEPT;

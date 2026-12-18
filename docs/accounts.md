@@ -311,8 +311,8 @@ accounts with a detail pane.
   a new or disconnected account has no key and the variable is set, a
   hint under the pane's figures names it with its key's ends, and its
   button, Use ANTHROPIC_API_KEY, checks that key as a typed one is
-  checked. An account without a key says that Avelor started without
-  the variable. While conversations have
+  checked. An account without a key asks for it or for the variable.
+  While conversations have
   no model that works, the pane offers one first, "For conversations: Pick
   a model", the account's listed models with their prices: a pick ticks it
   and picks it for conversations at once (`set_ai_settings`, then
