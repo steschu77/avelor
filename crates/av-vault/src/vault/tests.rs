@@ -1411,6 +1411,69 @@ fn an_undo_moves_the_original_with_its_document() {
 }
 
 #[test]
+fn an_original_follows_its_documents_name_and_an_undo() {
+    let (root, mut index, doc) = original_vault("Scan");
+    let folder = Path::new("Attachments");
+    let id = index
+        .create_with_original(doc, folder, "scan.pdf", b"%PDF", &mut Changes::default())
+        .unwrap();
+    let first = index.original_path(&id).unwrap();
+
+    let mut titled = Changes::default();
+    let _ = index.set_title(&id, "Rechnung".into(), &mut titled);
+    let pdf = index.original_path(&id).unwrap();
+    let name = file_name(&index, &id);
+    assert!(name.contains(".rechnung."), "{name}");
+    assert_eq!(
+        *pdf.file_name().unwrap(),
+        *name.replace(".doc.md", ".doc.pdf")
+    );
+    assert_eq!(fs::read(&pdf).unwrap(), b"%PDF");
+    assert!(!first.exists());
+    assert_eq!(
+        Index::build(&root).original_path(&id),
+        Some(pdf.clone()),
+        "on disk too"
+    );
+
+    let undone = index.replay(&mut titled.files, Op::Undo, &mut Changes::default());
+    assert_eq!(undone.unwrap(), SaveOutcome::Saved);
+    assert_eq!(index.original_path(&id), Some(first.clone()));
+    assert!(first.exists() && !pdf.exists());
+    let redone = index.replay(&mut titled.files, Op::Redo, &mut Changes::default());
+    assert_eq!(redone.unwrap(), SaveOutcome::Saved);
+    assert_eq!(fs::read(&pdf).unwrap(), b"%PDF");
+
+    // Its new name taken, it stays and is found where it is; it follows at
+    // the next save.
+    let pdf_name = pdf.file_name().unwrap().to_string_lossy().into_owned();
+    let taken = pdf.with_file_name(pdf_name.replace(".rechnung.", ".brief."));
+    fs::write(&taken, "another file\n").unwrap();
+    let _ = index.set_title(&id, "Brief".into(), &mut Changes::default());
+    assert!(file_name(&index, &id).contains(".brief."));
+    assert_eq!(index.original_path(&id), Some(pdf.clone()));
+    fs::remove_file(&taken).unwrap();
+    let _ = index.set_labels(&id, vec!["bill".into()], &mut Changes::default());
+    assert_eq!(index.original_path(&id), Some(taken.clone()));
+    assert_eq!(fs::read(&taken).unwrap(), b"%PDF");
+
+    // Named by hand, it keeps its name.
+    let by_hand = taken.with_file_name("Brief.pdf");
+    fs::rename(&taken, &by_hand).unwrap();
+    let point = |d: &mut Document| {
+        let mut original = d.original().cloned().unwrap();
+        original.file = Some("Brief.pdf".into());
+        d.set_original(original);
+    };
+    let _ = index.edit(&id, &mut Changes::default(), point);
+    let _ = index.set_title(&id, "Letter".into(), &mut Changes::default());
+    assert_eq!(index.original_path(&id), Some(by_hand.clone()));
+    assert!(by_hand.exists());
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
 fn an_original_is_only_a_plain_name_and_never_an_entity() {
     let (root, mut index, doc) = original_vault("Notes");
     let mut changes = Changes::default();

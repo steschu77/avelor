@@ -31,6 +31,19 @@ pub fn renamed(name: &str, doc: &Document) -> Option<String> {
     (new != name).then_some(new)
 }
 
+// ----------------------------------------------------------------------------
+/// The name of `doc`'s original called `file` once `doc`'s own file is
+/// called `name` (vault.md#document): `name`'s stem with `file`'s own
+/// ending, if both are named after `doc`. `None` if they aren't, or `file`
+/// has that name already.
+pub fn original_renamed(file: &str, doc: &Document, name: &str) -> Option<String> {
+    let (_, ending) = generated_parts(file, doc)?;
+    let (_, ext) = generated_parts(name, doc)?;
+    let stem = name.strip_suffix(ext)?.strip_suffix('.')?;
+    let new = format!("{stem}.{ending}");
+    (new != file).then_some(new)
+}
+
 fn name_with(date: &str, doc: &Document) -> String {
     format!(
         "{date}.{}.{}.{}.{}",
@@ -256,6 +269,27 @@ mod tests {
             super::renamed("20250101T1200.old.c0f5.tsk.md", &undated).as_deref(),
             Some("20250101T1200.renew.c0f5.tsk.md")
         );
+    }
+
+    #[test]
+    fn an_original_follows_its_documents_name() {
+        let text =
+            "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntitle: Rechnung\n---\n";
+        let doc = Document::load(text.into(), FileFormat::Markdown);
+        let name = "20261012T0930.rechnung.c0f5.doc.md";
+        let follows = |file| original_renamed(file, &doc, name);
+        assert_eq!(
+            follows("20261012T0900.scan.c0f5.doc.pdf").as_deref(),
+            Some("20261012T0930.rechnung.c0f5.doc.pdf")
+        );
+        assert_eq!(
+            follows("20261012T0900.scan.c0f5.doc.md.txt").as_deref(),
+            Some("20261012T0930.rechnung.c0f5.doc.md.txt")
+        );
+        assert_eq!(follows("20261012T0930.rechnung.c0f5.doc.pdf"), None);
+        assert_eq!(follows("Rechnung.pdf"), None, "named by hand");
+        let by_hand = original_renamed("20261012T0900.scan.c0f5.doc.pdf", &doc, "Rechnung.md");
+        assert_eq!(by_hand, None, "its document named by hand");
     }
 
     #[test]

@@ -558,6 +558,7 @@ impl Index {
         change: impl FnOnce(&mut Document),
     ) -> Result<SaveOutcome> {
         let before = self.get(id).map(Document::snapshot);
+        let original = self.get(id).and_then(original_file).map(str::to_string);
         let (outcome, body_changed) = self.write_change(id, false, change)?;
         if outcome == SaveOutcome::Saved {
             changes.saved.push(*id);
@@ -565,6 +566,9 @@ impl Index {
                 changes.content.push(*id);
             }
             self.follow_name(id, changes);
+            if let Some(at) = original {
+                self.follow_original(id, &at);
+            }
             self.keep_step(id, before, changes);
         }
         Ok(outcome)

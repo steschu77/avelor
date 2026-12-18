@@ -285,6 +285,50 @@ impl Index {
         changes.renamed.push(*id);
     }
 
+    /// After a save of `id`, whose original was at `was` in its folder before
+    /// it: the original gets the name that goes with its document's
+    /// ([`filename::original_renamed`]), and `original.file` says where it
+    /// is. The original is the file the document names, if there is one,
+    /// else the one at `was`: an Undo puts back a name its file doesn't have
+    /// yet. A rename that fails leaves the original where it is, in the log.
+    pub(super) fn follow_original(&mut self, id: &Id, was: &str) {
+        let Some(entry) = self.entry(id) else {
+            return;
+        };
+        let (Some(dir), Some(_)) = (entry.path.parent(), entry.doc.original()) else {
+            return;
+        };
+        let at = match original_file(&entry.doc) {
+            Some(file) if dir.join(file).exists() => file.to_string(),
+            _ => was.to_string(),
+        };
+        let name = entry.local.file_name().and_then(|n| n.to_str());
+        let to = name.and_then(|name| filename::original_renamed(&at, &entry.doc, name));
+        let mut place = at.clone();
+        if let Some(to) = to.filter(|_| entry.doc.rename() != Some(false)) {
+            match rename_new(&dir.join(&at), &dir.join(&to)) {
+                Ok(()) => place = to,
+                Err(err) => log::warn!("{:?}: its original keeps its name: {err}", entry.local),
+            }
+        }
+        if original_file(&entry.doc) == Some(place.as_str()) {
+            return;
+        }
+        let (dir, local) = (dir.to_path_buf(), entry.local.clone());
+        let said = self.write_change(id, false, |d| {
+            if let Some(mut original) = d.original().cloned() {
+                original.file = Some(place.clone());
+                d.set_original(original);
+            }
+        });
+        if !matches!(said, Ok((SaveOutcome::Saved, _))) {
+            log::warn!("{local:?}: where its original is wasn't written");
+            if place != at {
+                fs::rename(dir.join(&place), dir.join(&at)).ok();
+            }
+        }
+    }
+
     /// Whether an entity or a transaction of the vault is linked to `id`.
     fn is_linked(&self, id: &Id) -> bool {
         self.documents.iter().any(|entry| {

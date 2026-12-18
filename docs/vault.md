@@ -452,7 +452,8 @@ document:
 ```
 
 The original moves with its document: into the trash, back on a restore,
-and out for good with it (`vault.md#trash`).
+out for good with it (`vault.md#trash`), and to its new name when the
+document's follows its title (`vault.md#filenames`).
 
 Emails can be imported directly from a Google account.
 
@@ -990,7 +991,12 @@ always exactly five dot-separated segments: `prefix.slug.id4.type-id.ext`.
 - **`ext`** — `md` for markdown files, `yaml` for pure YAML files.
 
 A document's original takes the document's name with its own extension
-in place of `md` (`….ab12.doc.pdf`), so the two sort together. An
+in place of `md` (`….ab12.doc.pdf`), so the two sort together, and follows
+it: when the document's name changes, its original's does in the same
+save, and `original.file` with it (`filename::original_renamed`). The
+original is the file the document names, else the one it named before the
+save, as an Undo puts back a name the file doesn't have yet; one named by
+hand keeps its name. An
 extension the indexing reads gets `.txt` after it (`….doc.md.txt`), and one
 that isn't a short ASCII word becomes `bin`.
 
