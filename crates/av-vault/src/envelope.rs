@@ -1063,8 +1063,8 @@ pub struct Web {
 // ----------------------------------------------------------------------------
 /// The entity's provenance (vault.md#source): exactly one
 /// top-level, channel-named block. Every payload is lenient (all fields
-/// optional), since a flattened `Option<Source>` quietly becomes `None`
-/// if its block fails to parse.
+/// optional), so a block written by hand reads; one whose fields don't fit
+/// makes the frontmatter broken.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
@@ -1078,6 +1078,42 @@ pub enum Source {
 }
 
 impl Source {
+    // ------------------------------------------------------------------------
+    /// The source among a frontmatter's other keys, taken out of them: the
+    /// first source-named key that holds a block, or nothing (vault.md#source).
+    fn take(extra: &mut Extra) -> std::result::Result<Option<Source>, String> {
+        use serde_yaml_ng::{Mapping, Value};
+        let found = extra.iter().find_map(|(name, value)| {
+            let block = match value {
+                Value::Mapping(block) => block.clone(),
+                Value::Null => Mapping::new(),
+                _ => return None,
+            };
+            Some((name.clone(), Self::read(name, Value::Mapping(block))?))
+        });
+        let Some((name, read)) = found else {
+            return Ok(None);
+        };
+        extra.remove(&name);
+        read.map(Some).map_err(|e| format!("{name}: {e}"))
+    }
+
+    /// The source a block named `name` holds; `None` for a name that isn't a
+    /// source's.
+    fn read(name: &str, block: serde_yaml_ng::Value) -> Option<serde_yaml_ng::Result<Source>> {
+        use serde_yaml_ng::from_value;
+        Some(match name {
+            "created" => from_value(block).map(Source::Created),
+            "file" => from_value(block).map(Source::File),
+            "remote" => from_value(block).map(Source::Remote),
+            "scan" => from_value(block).map(Source::Scan),
+            "web" => from_value(block).map(Source::Web),
+            "ai" => from_value(block).map(Source::Ai),
+            "import" => from_value(block).map(Source::Import),
+            _ => return None,
+        })
+    }
+
     // ------------------------------------------------------------------------
     /// Who made the entity or brought it in.
     pub fn by(&self) -> Option<&ContactRef> {
@@ -1105,7 +1141,10 @@ impl Source {
 }
 
 // ----------------------------------------------------------------------------
+/// A frontmatter (vault.md#metadata). Its derived `deserialize` leaves the
+/// source among `extra`, for the [`Deserialize`] impl to take by its shape.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct Envelope {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<Id>,
@@ -1131,12 +1170,29 @@ pub struct Envelope {
     /// vault's default (`Envelope::classification`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub classification: Option<Classification>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    #[serde(flatten, skip_serializing_if = "Option::is_none", skip_deserializing)]
     pub source: Option<Source>,
     #[serde(flatten)]
     pub roles: Roles,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+impl Serialize for Envelope {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        Envelope::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Envelope {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let mut envelope = Envelope::deserialize(deserializer)?;
+        envelope.source = Source::take(&mut envelope.extra).map_err(serde::de::Error::custom)?;
+        Ok(envelope)
+    }
 }
 
 impl Envelope {
@@ -1584,6 +1640,48 @@ contact:
             assert_eq!(env.compose().unwrap(), yaml);
         }
         assert_eq!(Envelope::parse("title: x\n").unwrap().source, None);
+    }
+
+    #[test]
+    fn a_source_is_known_by_its_shape() {
+        let kept = [
+            "created: 2024-05-01\n",
+            "web: https://example.com\n",
+            "file:\n- a.pdf\n",
+        ];
+        for yaml in kept {
+            let env = Envelope::parse(yaml).unwrap();
+            assert_eq!(env.source, None, "{yaml}");
+            assert_eq!(env.compose().unwrap(), yaml);
+        }
+
+        let env = Envelope::parse("created:\n").unwrap();
+        assert_eq!(env.source, Some(Source::Created(Bare::default())));
+
+        let two = "file: {}\nweb:\n  url: https://example.com\n";
+        let env = Envelope::parse(two).unwrap();
+        assert_eq!(env.source, Some(Source::File(Bare::default())));
+        assert_eq!(env.compose().unwrap(), two);
+
+        let created = "created: 2024-05-01\nscan:\n  origin: scan.jpg\n";
+        let env = Envelope::parse(created).unwrap();
+        assert!(matches!(env.source, Some(Source::Scan(_))));
+        let composed = env.compose().unwrap();
+        assert_eq!(composed, "scan:\n  origin: scan.jpg\ncreated: 2024-05-01\n");
+    }
+
+    #[test]
+    fn a_source_block_that_doesnt_fit_breaks_the_frontmatter() {
+        let cases = [
+            "scan:\n  watch: 3\n",
+            "remote:\n  account: nope\n",
+            "web:\n  url: [a, b]\n",
+        ];
+        for yaml in cases {
+            let err = Envelope::parse(yaml).unwrap_err().to_string();
+            let name = yaml.split(':').next().unwrap();
+            assert!(err.contains(name), "{yaml}: {err}");
+        }
     }
 
     #[test]

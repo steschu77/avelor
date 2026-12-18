@@ -210,6 +210,12 @@ scan:
 Source block names and role block names are disjoint, so the app can tell
 them apart by name alone. There is no separate `source:` field.
 
+A source is a block, or empty (`created:`). A source-named key with
+another value (`created: 2024-05-01`, `web: https://…`) is kept as it is,
+and so is a second block. A block whose fields don't fit
+(`scan: {watch: 3}`) makes the frontmatter one that doesn't parse
+(`#files`).
+
 Typical sources include:
 
 * `created` — authored inside the app,
