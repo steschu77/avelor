@@ -1,6 +1,6 @@
 import { equal, test } from './harness.js';
 import {
-  DATE_FORMAT, addDays, amountText, compareText, dayStart, daysBetween, durationText, fileSize, isoInstant, localDay,
+  DATE_FORMAT, addDays, addMonths, amountText, compareText, dayStart, daysBetween, durationText, fileSize, isoInstant, localDay,
   monthEndOf, monthStartOf, pageDate, parseAmount, parseDate, relativeDay, sameDay, signedAmount, weekStartOf,
   zonedInstant, zonedTime,
 } from '../../static/core/format.js';
@@ -11,6 +11,14 @@ const instant = (day, time, zone) => isoInstant(zonedInstant(day, time, zone));
 test("a day is the local day's start, not UTC's", () => {
   const day = parseDate('2027-03-28');
   equal([day.getFullYear(), day.getMonth(), day.getDate(), day.getHours()], [2027, 2, 28, 0]);
+});
+
+test("a month later or earlier keeps the day, or takes the shorter month's last", () => {
+  const ymd = d => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours()];
+  equal([
+    addMonths(new Date(2027, 0, 31), 1), addMonths(new Date(2027, 2, 31), -1), addMonths(new Date(2027, 2, 15), -1),
+    addMonths(new Date(2027, 11, 31), 1), addMonths(new Date(2028, 1, 29), 12), addMonths(new Date(2027, 2, 30), -1),
+  ].map(ymd), [[2027, 2, 28, 0], [2027, 2, 28, 0], [2027, 2, 15, 0], [2028, 1, 31, 0], [2029, 2, 28, 0], [2027, 2, 28, 0]]);
 });
 
 test('a date-time is the instant it names, nothing is none', () => {

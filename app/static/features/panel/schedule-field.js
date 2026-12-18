@@ -8,7 +8,7 @@
 // Recurring lens's.
 
 import { accEl } from '../../core/dom.js';
-import { DATE_FORMAT, MONTH, WEEKDAY, localDay } from '../../core/format.js';
+import { DATE_FORMAT, MONTH, WEEKDAY, addMonths, localDay } from '../../core/format.js';
 import { ordinal, t } from '../../core/text.js';
 import { EVENT_PERIODS, byDay, icalDate, parseSchedule, ruleSupported, weekdayOf } from '../../model/schedule.js';
 import { fieldInput } from '../../ui/field.js';
@@ -58,7 +58,7 @@ export function eventScheduleField(rule, { from, onChange, bind, key }) {
     field.append(keyedSeg(accSegMany(WEEK, days, next => onChange({ ...rule, days: next })), WEEK, `${key}:day`));
   }
   const end = rule.count ? 'count' : rule.until ? 'until' : 'none';
-  const month = localDay(new Date(from.getFullYear(), from.getMonth() + 1, from.getDate()));
+  const month = localDay(addMonths(from, 1));
   field.append(keyedSeg(accSeg(ENDS, end, next => onChange({
     ...rule,
     until: next === 'until' ? month : null,
