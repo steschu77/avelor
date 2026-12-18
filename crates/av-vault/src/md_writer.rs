@@ -30,6 +30,10 @@ pub fn plain_to_markdown(text: &str) -> String {
     w.finish()
 }
 
+/// How deep quotes nest in the markdown: every line repeats its quote
+/// markers, so a deeper quote would grow the text with its depth.
+const MAX_QUOTE_DEPTH: usize = 16;
+
 // ----------------------------------------------------------------------------
 /// The number of leading `>` quote markers (each optionally preceded by
 /// spaces) and the rest of the line.
@@ -309,8 +313,10 @@ impl MdWriter {
     }
 
     // ------------------------------------------------------------------------
-    /// Set the blockquote depth of what follows; a change ends the paragraph.
+    /// Set the blockquote depth of what follows, at most `MAX_QUOTE_DEPTH`;
+    /// a change ends the paragraph.
     pub fn set_depth(&mut self, depth: usize) {
+        let depth = depth.min(MAX_QUOTE_DEPTH);
         if depth != self.depth {
             self.paragraph();
             self.depth = depth;
@@ -513,6 +519,14 @@ mod tests {
         );
         assert_eq!(plain_to_markdown(""), "");
         assert_eq!(plain_to_markdown("\n \n"), "");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn quotes_deeper_than_the_cap_stay_at_it() {
+        let deep = format!("{} text\n", ">".repeat(1000));
+        let md = plain_to_markdown(&deep);
+        assert_eq!(md, format!("{}text\n", "> ".repeat(MAX_QUOTE_DEPTH)));
     }
 
     // ------------------------------------------------------------------------

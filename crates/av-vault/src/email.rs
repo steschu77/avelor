@@ -162,7 +162,7 @@ struct Selection {
 // ----------------------------------------------------------------------------
 pub fn parse(bytes: &[u8]) -> ParsedEmail {
     let normalized = normalize_newlines(bytes);
-    let root = parse_part(&normalized);
+    let root = parse_part(&normalized, 0);
 
     let header = |key: &str| get_header(&root.headers, key).unwrap_or("").to_string();
     let from = decode_encoded_words(&header("from"));
@@ -247,16 +247,20 @@ fn transfer_decode(headers: &[(String, String)], raw: &[u8]) -> Vec<u8> {
 }
 
 // ----------------------------------------------------------------------------
-fn parse_part(bytes: &[u8]) -> Part {
+/// How deep multiparts nest before the rest is kept as one leaf: real mail
+/// nests a few levels, and each level is a frame of the parse and the walk.
+const MAX_PART_DEPTH: usize = 32;
+
+fn parse_part(bytes: &[u8], depth: usize) -> Part {
     let (head, body) = split_head_body(bytes);
     let headers = parse_headers(head);
     let content_type = get_header(&headers, "content-type").unwrap_or("");
     let (main_type, params) = parse_params(content_type);
-    if main_type.starts_with("multipart/") {
+    if main_type.starts_with("multipart/") && depth < MAX_PART_DEPTH {
         if let Some(boundary) = params.get("boundary") {
             let children = split_multipart(body, boundary)
                 .into_iter()
-                .map(parse_part)
+                .map(|part| parse_part(part, depth + 1))
                 .collect();
             return Part {
                 headers,
@@ -617,6 +621,19 @@ mod tests {
             inline: false,
             bytes: bytes.to_vec(),
         }
+    }
+
+    #[test]
+    fn parts_nested_too_deep_end_in_an_attachment() {
+        let mut part = "Content-Type: text/plain\r\n\r\nDeep\r\n".to_string();
+        for i in 0..5000 {
+            part = format!(
+                "Content-Type: multipart/mixed; boundary=\"b{i}\"\r\n\r\n--b{i}\r\n{part}\r\n--b{i}--\r\n"
+            );
+        }
+        let email = parse(part.as_bytes());
+        assert!(email.plain.is_none());
+        assert_eq!(email.attachments.len(), 1, "the rest kept as it is");
     }
 
     #[test]

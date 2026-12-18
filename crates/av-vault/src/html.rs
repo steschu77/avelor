@@ -423,9 +423,12 @@ fn decode_entities(text: &str) -> Cow<'_, str> {
     while let Some(amp) = rest.find('&') {
         out.push_str(&rest[..amp]);
         rest = &rest[amp..];
-        let decoded = rest[1..]
-            .find(';')
-            .filter(|&semi| semi > 0 && semi <= 10)
+        // An entity's name is short: `;` is looked for in the next bytes only.
+        let decoded = rest.as_bytes()[1..]
+            .iter()
+            .take(11)
+            .position(|&b| b == b';')
+            .filter(|&semi| semi > 0)
             .and_then(|semi| entity(&rest[1..=semi]).map(|c| (c, semi + 2)));
         match decoded {
             Some((c, len)) => {
