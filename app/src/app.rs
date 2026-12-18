@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
@@ -1044,7 +1045,8 @@ impl<P: Send + 'static> Progress<P> {
 pub struct UiQueue {
     signal: UiSignal,
     tasks: Mutex<VecDeque<UiTask>>,
-    /// Whether `close_window` was called; what a test can look at.
+    /// Whether `close_window` was called (`window_closed`).
+    #[cfg(test)]
     closed: AtomicBool,
     /// What the window was asked (`window_step`).
     #[cfg(test)]
@@ -1061,6 +1063,7 @@ impl UiQueue {
         Self {
             signal,
             tasks: Mutex::new(VecDeque::new()),
+            #[cfg(test)]
             closed: AtomicBool::new(false),
             #[cfg(test)]
             steps: Mutex::default(),
@@ -1074,6 +1077,7 @@ impl UiQueue {
     /// once the page is ready (`close`). A queue without a window (in
     /// tests) only remembers it.
     pub fn close_window(&self) {
+        #[cfg(test)]
         self.closed.store(true, Ordering::Relaxed);
         self.signal.close();
     }

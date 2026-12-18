@@ -314,7 +314,7 @@ pub(super) fn readable(kind: WatchKind, name: &str) -> Result<Kind, Text> {
         (WatchKind::Images, _) => Err(Text::new("scans.images_only")),
         (WatchKind::Pdf, Some(Kind::Pdf)) => Ok(Kind::Pdf),
         (WatchKind::Pdf, _) => Err(Text::new("scans.pdfs_only")),
-        (WatchKind::Statements, _) => Err(Text::new("scans.statements_as_they_are")),
+        (WatchKind::Statements, _) => Err(Text::new("scans.statements_watch")),
     }
 }
 
