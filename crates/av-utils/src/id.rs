@@ -36,9 +36,8 @@ impl Id {
             return Err(not_an_id(s));
         }
         let mut bytes = [0u8; 16];
-        for (i, chunk) in hex.as_bytes().chunks(2).enumerate() {
-            let pair = std::str::from_utf8(chunk).map_err(|_| not_an_id(s))?;
-            bytes[i] = u8::from_str_radix(pair, 16).map_err(|_| not_an_id(s))?;
+        for (i, pair) in hex.as_bytes().chunks(2).enumerate() {
+            bytes[i] = crate::url::hex_byte(pair).ok_or_else(|| not_an_id(s))?;
         }
         Ok(Id(bytes))
     }
@@ -108,6 +107,15 @@ impl<'de> Deserialize<'de> for Id {
 #[cfg(test)]
 mod tests {
     use crate::id::Id;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_id_has_hex_digits_only() {
+        let id = Id::generate().as_str();
+        assert_eq!(Id::parse(&id).unwrap().as_str(), id);
+        let signed = format!("+{}", &id[1..]);
+        assert!(Id::parse(&signed).is_err(), "{signed}");
+    }
 
     // ------------------------------------------------------------------------
     #[test]

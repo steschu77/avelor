@@ -15,6 +15,17 @@ pub fn encode_url_component(s: &str) -> String {
 }
 
 // ----------------------------------------------------------------------------
+/// The byte two hex digits give; `None` for anything else, a sign too
+/// (which `u8::from_str_radix` takes).
+pub(crate) fn hex_byte(pair: &[u8]) -> Option<u8> {
+    let digit = |b: u8| char::from(b).to_digit(16);
+    match pair {
+        [high, low] => Some((digit(*high)? * 16 + digit(*low)?) as u8),
+        _ => None,
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// Decode a query value (`application/x-www-form-urlencoded`: `%XX` escapes,
 /// `+` for space). Malformed escapes are kept verbatim.
 pub fn decode_url_component(s: &str) -> String {
@@ -24,8 +35,7 @@ pub fn decode_url_component(s: &str) -> String {
     while i < bytes.len() {
         match bytes[i] {
             b'%' if i + 2 < bytes.len() => {
-                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
-                if let Ok(b) = u8::from_str_radix(hex, 16) {
+                if let Some(b) = hex_byte(&bytes[i + 1..i + 3]) {
                     out.push(b);
                     i += 3;
                     continue;
@@ -79,6 +89,7 @@ mod tests {
         assert_eq!(encode_url_component("a b~c"), "a%20b~c");
         assert_eq!(decode_url_component("a%20b+c%2Fd"), "a b c/d");
         assert_eq!(decode_url_component("100%"), "100%", "a dangling % stays");
+        assert_eq!(decode_url_component("%+5"), "% 5", "a sign isn't a digit");
         let s = "ä/ü?x=1&y";
         assert_eq!(decode_url_component(&encode_url_component(s)), s);
     }
