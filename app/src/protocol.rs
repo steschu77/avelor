@@ -415,12 +415,11 @@ struct OfWatch {
     watch: Id,
 }
 
-/// `{title?, full?}`: the folder picker's heading; `full`: the folder's
+/// `{title, full?}`: the folder picker's heading; `full`: the folder's
 /// whole path, not as a watch stores it.
 #[derive(Deserialize)]
 struct PickFolder {
-    #[serde(default)]
-    title: Option<String>,
+    title: String,
     #[serde(default)]
     full: bool,
 }

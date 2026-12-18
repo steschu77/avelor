@@ -129,8 +129,7 @@ pub(crate) fn remove_if_exists(path: &Path) -> Result<()> {
 }
 
 // ----------------------------------------------------------------------------
-/// What `load` makes of every `*.yaml` in `dir` but config.yaml, in file
-/// name order; `None` skips a file of another kind. A broken file is logged
+/// What `load` makes of every `*.yaml` in `dir`, in file name order; `None` skips a file of another kind. A broken file is logged
 /// (as a `what`) and skipped, so it can't keep the app from starting.
 pub(crate) fn load_config_files<T>(
     dir: &Path,
@@ -146,7 +145,6 @@ pub(crate) fn load_config_files<T>(
             p.extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("yaml"))
         })
-        .filter(|p| p.file_name().is_some_and(|name| name != "config.yaml"))
         .collect();
     paths.sort();
 

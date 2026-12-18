@@ -18,7 +18,7 @@ use crate::app::App;
 use crate::bank;
 use crate::protocol::Req;
 use crate::sys;
-use crate::texts::{self, Text};
+use crate::texts::Text;
 use crate::watches::{Collect, Watch, WatchKind, WatchMeta, WatchSettings, Watches};
 use av_utils::text::unique_trimmed;
 
@@ -276,14 +276,11 @@ pub fn remove_watch(app: &mut App, req: Req, id: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// `pick_folder {title?, full?}`: let the user pick a folder in a dialog
+/// `pick_folder {title, full?}`: let the user pick a folder in a dialog
 /// headed `title`. Answers `{path}`, a path under the user's profile as
 /// `%USERPROFILE%\…` (on Linux `~/…`) unless `full`, null if the dialog was
 /// cancelled.
-pub fn pick_folder(app: &mut App, req: Req, title: Option<String>, full: bool) {
-    let title = title
-        .filter(|t| !t.is_empty())
-        .unwrap_or_else(|| texts::text("watch.pick").to_string());
+pub fn pick_folder(app: &mut App, req: Req, title: String, full: bool) {
     app.on_ui(
         move |owner| sys::pick_folder(owner, &title),
         move |_, picked| {
