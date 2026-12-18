@@ -277,7 +277,8 @@ fn parse_part(bytes: &[u8], depth: usize) -> Part {
 // ----------------------------------------------------------------------------
 /// Split a multipart body on `--boundary` delimiter lines into the raw
 /// bytes of each part (still containing that part's own header block).
-/// The closing `--boundary--` delimiter ends the scan.
+/// The closing `--boundary--` delimiter ends the scan; a body that ends
+/// without it keeps its last part, as other mail programs do.
 fn split_multipart<'a>(body: &'a [u8], boundary: &str) -> Vec<&'a [u8]> {
     let delim = format!("--{boundary}");
     let delim = delim.as_bytes();
@@ -296,6 +297,9 @@ fn split_multipart<'a>(body: &'a [u8], boundary: &str) -> Vec<&'a [u8]> {
             return parts; // closing delimiter
         }
         segment_start = Some((line_end + 1).min(body.len()));
+    }
+    if let Some(start) = segment_start {
+        parts.push(&body[start..]);
     }
     parts
 }
@@ -380,7 +384,7 @@ fn get_header<'a>(headers: &'a [(String, String)], key: &str) -> Option<&'a str>
 /// type, params). Also used for Content-Disposition, which has the same
 /// shape with "attachment"/"inline" in the main-type slot.
 fn parse_params(value: &str) -> (String, HashMap<String, String>) {
-    let mut segments = value.split(';');
+    let mut segments = unquoted_split(value, ';').into_iter();
     let main = segments.next().unwrap_or("").trim().to_ascii_lowercase();
     let mut params = HashMap::new();
     for seg in segments {
@@ -392,6 +396,22 @@ fn parse_params(value: &str) -> (String, HashMap<String, String>) {
         }
     }
     (main, params)
+}
+
+/// `value` split at each `sep` outside double quotes.
+fn unquoted_split(value: &str, sep: char) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut start, mut quoted) = (0, false);
+    for (i, c) in value.char_indices() {
+        if c == '"' {
+            quoted = !quoted;
+        } else if c == sep && !quoted {
+            out.push(&value[start..i]);
+            start = i + c.len_utf8();
+        }
+    }
+    out.push(&value[start..]);
+    out
 }
 
 // ----------------------------------------------------------------------------
@@ -621,6 +641,19 @@ mod tests {
             inline: false,
             bytes: bytes.to_vec(),
         }
+    }
+
+    #[test]
+    fn a_multipart_without_its_closing_delimiter_keeps_its_last_part() {
+        let src = b"Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHello\r\n";
+        assert_eq!(parse(src).plain.as_deref(), Some("Hello\n"));
+    }
+
+    #[test]
+    fn a_quoted_parameter_keeps_its_semicolon() {
+        let src = b"Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"Invoice; copy.pdf\"\r\n\r\n%PDF\r\n--b--\r\n";
+        let email = parse(src);
+        assert_eq!(email.attachments[0].filename, "Invoice; copy.pdf");
     }
 
     #[test]
