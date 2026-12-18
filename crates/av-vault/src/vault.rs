@@ -496,7 +496,9 @@ impl Index {
     /// Read `id`'s file again and take in whatever it holds now: the
     /// user's answer to a conflict. Returns the id the file has now (a
     /// different one if its `id` was changed by hand), or `None` if the
-    /// file is gone, in which case the entry leaves the index.
+    /// file is gone, in which case the entry leaves the index. So it does if
+    /// the file now holds another entity's `id`: a copy, which an indexing
+    /// leaves out too.
     pub fn reload(&mut self, id: &Id) -> Result<Option<Id>> {
         let Some(&i) = self.by_id.get(id) else {
             return Err(Error::NotFound);
@@ -523,6 +525,11 @@ impl Index {
             fresh.doc.keep_id(*id); // a file without `id` keeps its entity
         }
         let fresh_id = fresh.doc.id();
+        if fresh_id != *id && self.by_id.contains_key(&fresh_id) {
+            log::warn!("{:?}: {fresh_id} is in the vault already", fresh.local);
+            self.remove(id);
+            return Ok(None);
+        }
         self.by_id.remove(id);
         self.by_id.insert(fresh_id, i);
         self.documents[i] = fresh;

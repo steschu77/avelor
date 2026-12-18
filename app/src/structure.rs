@@ -436,7 +436,8 @@ pub fn delete_entity(app: &mut App, req: Req, id: Id) {
 /// `reload_entity`: read `id`'s file again and take in what it holds now,
 /// the conflict dialog's Use theirs (`saving.md#the-dialog`). The entity as it
 /// is now and its content are pushed, or `entity_deleted` if the file is
-/// gone (a file whose `id` was changed by hand comes back as a new entity);
+/// gone or holds another entity's `id` now (a file whose `id` was changed by
+/// hand comes back as a new entity);
 /// the answer names the id the file has now. A save held for the conflict
 /// is dropped with it.
 pub fn reload_entity(app: &mut App, req: Req, id: Id) {
