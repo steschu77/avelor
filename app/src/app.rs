@@ -579,7 +579,7 @@ impl App {
     /// Run `work` on a new worker thread under `cancel`, then `apply` its
     /// output on the UI thread -- unless `cancel` was cancelled meanwhile
     /// and not `apply_if_cancelled` (`run`; a job's continuation always runs,
-    /// `App::run_job`).
+    /// `App::run_job`). A thread that can't start is logged.
     pub(crate) fn spawn<T: Send + 'static>(
         &self,
         cancel: Cancel,
@@ -587,6 +587,19 @@ impl App {
         work: impl FnOnce(&Cancel) -> T + Send + 'static,
         apply: impl FnOnce(&mut App, T) + Send + 'static,
     ) {
+        let _ = self.try_spawn(cancel, apply_if_cancelled, work, apply);
+    }
+
+    // ------------------------------------------------------------------------
+    /// `spawn`, answering whether the thread started: if not, neither `work`
+    /// nor `apply` runs, and the caller ends what waits for them.
+    pub(crate) fn try_spawn<T: Send + 'static>(
+        &self,
+        cancel: Cancel,
+        apply_if_cancelled: bool,
+        work: impl FnOnce(&Cancel) -> T + Send + 'static,
+        apply: impl FnOnce(&mut App, T) + Send + 'static,
+    ) -> std::io::Result<()> {
         let ui = Arc::clone(&self.ui);
         let spawned = std::thread::Builder::new()
             .name("avelor-worker".to_string())
@@ -596,9 +609,10 @@ impl App {
                     ui.send_to_ui(move |app| apply(app, out));
                 }
             });
-        if let Err(e) = spawned {
+        if let Err(e) = &spawned {
             log::error!("Could not start a worker thread: {e}");
         }
+        spawned.map(drop)
     }
 
     // ------------------------------------------------------------------------
