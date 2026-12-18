@@ -140,7 +140,14 @@ fn make_lookup_table(lengths: &[u8]) -> Result<LookupTable, Error> {
 
     let mut codes = vec![0; lengths.len()];
     if !generate_codes(&mut codes, lengths)? {
-        // no codes generated for trivial cases
+        // A trivial tree: one code of one bit, its symbol whatever is read,
+        // or no code at all.
+        if let Some(symbol) = lengths.iter().position(|&len| len != 0) {
+            table.fill(VarLenCode {
+                code: symbol as u16,
+                len: 1,
+            });
+        }
         return Ok(table);
     }
 
@@ -490,6 +497,14 @@ mod tests {
     use super::*;
 
     const LIMIT: usize = 1 << 20;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_tree_of_one_code_gives_its_own_symbol() {
+        // A distance tree with one code, for symbol 1 (RFC 1951 allows it).
+        let table = make_lookup_table(&[0, 1]).unwrap();
+        assert!(table.iter().all(|entry| (entry.code, entry.len) == (1, 1)));
+    }
 
     // ------------------------------------------------------------------------
     fn inflated(src: &[u8]) -> Result<Vec<u8>, Error> {
