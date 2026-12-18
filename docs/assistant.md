@@ -2,7 +2,8 @@
 
 > The AI assistant: conversations about the shown document or thread, also
 > beside a card in the half-open panel, a reply kept as a document or a
-> task, the tasks a reply proposes, the context it sends, and how a reply streams. The model that answers is
+> task, the tasks a reply proposes, the context it sends, what a reply looks
+> up, and how a reply streams. The model that answers is
 > picked in the
 > assistant's head (`accounts.md#model-choice`); the conversation format,
 > `vault.md#conversation`; the commands, `api.md#chat`.
@@ -168,12 +169,60 @@ Ollama's setting asks for none, nor does a model ollama.com runs, a cloud
 tag or an account at its address: that one runs at its maximum. For long
 documents or long conversations, raise the length under Accounts.
 
+## Looking things up <a id="tools"></a>
+
+A reply looks things up in the vault before it answers, when its model
+takes tools (`agent/`, `chat.rs`): the key providers' chat models do; an
+Ollama model says so in its `capabilities` (`/api/show`), asked once a
+session. The chat is the agent's one skill (`agent::CHAT`): its
+instructions follow the system text, then the item the conversation is
+about, with its handle, and its tools go with every request of the reply:
+
+- `vault_search`: the items holding every word (the search's rule,
+  `vault.md#search`), filtered by kinds, a project, labels and their date;
+  those whose title holds the words first, then the newest; 12 rows a page;
+- `vault_get`: an item as its file, as the context gives it, a long text by
+  its sections, then its links (what it is linked to, its projects and
+  thread, its attachments, what links to it); a thread as its messages;
+- `vault_agenda`: the events and tasks of up to 92 days, a series on each of
+  its days (its exceptions kept), a task on its due day; times in UTC with
+  the zone's name;
+- `money_transactions`: the statements' transactions, each once (a pending
+  one a later statement booked, as booked), by account, party, words and
+  days, newest first, 25 a page;
+- `money_sums`: their sums by month, party or account, with the total;
+  pending ones aren't counted. A model adds up nothing itself.
+
+A result is rows of text, at most about 6,000 characters, each item with a
+handle (`e7`, `agent/handles.rs`) in place of its id: the item the
+conversation is about is `e1`, then come those each reply on the path read,
+then each new one as a result shows it; nothing is kept for them. Ids in the
+conversation's text go to the model as handles, and the reply is written
+with the ids: a link to a handle it was never shown keeps only its label.
+Each item goes through the gate as the context does (`#context`): a
+`masked` one's values as placeholders, kept with the conversation; one kept
+out counted in a line and named in the reply's left out. A sum leaves out
+what the model may not see whole: statements are `masked` by their kind, so
+a model off this PC gets their transactions as placeholders, and no sums.
+
+A run (`agent/run.rs`) takes at most 8 answers that call tools; then a last
+call may call none and asks for the answer with what was found. A call made
+before is answered "You have this result (step 3)." Each call to the model
+after the first counts what the ones before spent, and the spend limit ends
+the run with its error. What a model writes before its tool calls isn't
+shown. While the reply is being written, its step line says what it looks
+up ("Looking at the transactions · step 3", `doing`); a written reply keeps
+what its run read and searched (`read`, `searched`,
+`vault.md#conversation`); one that reached its steps says so until the app
+closes (`limited`). A reply from a model without tools is marked
+`without-tools`. Stop and a vault switch end a run as they end a reply.
+
 ## Flows
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
 | L1 | Show for the current entity | the shown entity changes → `assistantShow` | `chat_open {id}` → `ok {conversation}` | last or newest linked conversation; an AI conversation selected opens itself, the panel half-open (`panel_size: 'chat'`) on the tab, beside the card of what it is linked to |
-| L2 | Send | Enter → `assistantSendInput` | `chat_send {conversation?, text, parent \| linked_to}` → the host checks the picked model and adds the linked entity → user message written (`entity`) → `ok {id, conversation}` (writing) → `ai_delta` × n (coalesced) → `conversation` → `account` | reply written when complete; a refusal → `err` in the host's words, nothing written, draft back in the input |
+| L2 | Send | Enter → `assistantSendInput` | `chat_send {conversation?, text, parent \| linked_to}` → the host checks the picked model and adds the linked entity → user message written (`entity`) → `ok {id, conversation}` (writing) → with tools, a `conversation` per tool call (the step line) and an `account` per call after the first → `ai_delta` × n (coalesced) → `conversation` → `account` | reply written when complete; a refusal → `err` in the host's words, nothing written, draft back in the input |
 | L3 | Stop | Stop | `chat_stop` → partial reply written, `conversation`, `ok` | — |
 | L4 | Retry, edit and resend | click own message, edit, Enter → `assistantResend` | `chat_send {retry}` or `{text, parent}` | sibling branch |
 | L5 | Switch sibling | ‹ › | `chat_select` → `active` written → `conversation`, `ok` | — |

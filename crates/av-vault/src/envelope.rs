@@ -763,6 +763,23 @@ pub struct ConversationMessage {
     /// What the reply proposes to write (assistant.md#proposals).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub proposals: Vec<Proposal>,
+    /// What the reply's run read: entities and transactions, by id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub read: Vec<Id>,
+    /// What the reply's run searched for, each as it asked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub searched: Vec<String>,
+    /// The skill the reply was written with (assistant.md#tools), beside
+    /// its model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill: Option<String>,
+    /// Its model can't use tools: it answered from what it was given.
+    #[serde(
+        rename = "without-tools",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub without_tools: bool,
     #[serde(flatten)]
     pub extra: Extra,
 }

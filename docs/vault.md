@@ -717,6 +717,12 @@ It carries the following additional fields:
     `email.md#analysis`),
   * `left-out`: [string], what the reply's model wasn't given, by their
     classification (`#metadata`),
+  * `read`: [UUIDv7], the entities the reply's tools read
+    (`assistant.md#tools`), transactions among them,
+  * `searched`: [string], what they searched for, as the reply shows it,
+  * `skill`: string, what wrote the reply: `chat`,
+  * `without-tools`: bool, the reply's model takes no tools, so it looked
+    nothing up; absent if false,
   * `proposals`: list, the tasks the reply proposes
     (`assistant.md#proposals`), each with
     * `id`: UUIDv7, the ID the task gets,

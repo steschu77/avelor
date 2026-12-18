@@ -505,9 +505,12 @@ pub fn with_google(name: &str, google: &str, files: &[(&str, String)]) -> Harnes
 pub struct FakeOllama {
     models: Vec<String>,
     reply: Vec<String>,
-    /// Whole replies, one per chat request in turn, the last one again
-    /// after that; instead of `reply`.
-    turns: Vec<String>,
+    /// Whole answers, one per chat request in turn, the last one again
+    /// after that; instead of `reply`. Each a message as Ollama sends it,
+    /// its `content` or its `tool_calls`.
+    turns: Vec<Value>,
+    /// Its models take tools (`/api/show`).
+    tools: bool,
     /// The chat requests answered so far.
     served: AtomicUsize,
     hold: bool,
@@ -537,7 +540,17 @@ impl FakeOllama {
     /// Answer the first chat with the first of `answers`, the second with
     /// the second, …, and every later one with the last.
     pub fn answering_in_turn(mut self, answers: &[&str]) -> Self {
-        self.turns = answers.iter().map(|a| a.to_string()).collect();
+        self.turns = answers.iter().map(|a| json!({ "content": a })).collect();
+        self
+    }
+
+    // ------------------------------------------------------------------------
+    /// Say its models take tools, and answer the chats in turn with
+    /// `messages`, as `answering_in_turn` does: each `{content}` or
+    /// `{tool_calls}`.
+    pub fn with_tools(mut self, messages: &[Value]) -> Self {
+        self.tools = true;
+        self.turns = messages.to_vec();
         self
     }
 
@@ -611,6 +624,14 @@ impl FakeOllama {
         if path == "/api/ps" {
             return write_json(&mut stream, &json!({ "models": [] }));
         }
+        if path == "/api/show" {
+            let capabilities = if self.tools {
+                json!(["completion", "tools"])
+            } else {
+                json!(["completion"])
+            };
+            return write_json(&mut stream, &json!({ "capabilities": capabilities }));
+        }
         if path != "/api/chat" {
             let models: Vec<Value> = self
                 .models
@@ -631,9 +652,13 @@ impl FakeOllama {
             0 => None,
             n => Some(self.turns[self.served.fetch_add(1, Ordering::Relaxed).min(n - 1)].clone()),
         };
-        let reply = turn.map_or_else(|| self.reply.clone(), |answer| vec![answer]);
+        let pieces = || self.reply.iter().map(|p| json!({ "content": p })).collect();
+        let reply: Vec<Value> = turn.map_or_else(pieces, |answer| vec![answer]);
         for (i, piece) in reply.iter().enumerate() {
-            let message = json!({ "role": "assistant", "content": piece });
+            let mut message = json!({ "role": "assistant", "content": "" });
+            for (key, value) in piece.as_object().into_iter().flatten() {
+                message[key] = value.clone();
+            }
             send(
                 &mut stream,
                 json!({ "model": "m", "message": message, "done": false }),
