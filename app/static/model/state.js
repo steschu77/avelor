@@ -13,6 +13,10 @@ export const store = createStore({
   welcome: false, // the host opens no vault at start (`ready`): the welcome shows while none is open
   vaults_in: '', // the folder a new vault goes into unless another is picked (`ready`)
   google_client: 'built-in', // its client: 'built-in', the user's own, or null (`ready`, features/workspace/client.js)
+  // per key provider (`anthropic`, ...), `{ variable, key }`: the
+  // environment variable its key may come from, and that key's ends, null
+  // if it isn't set (`ready`, accounts.md#env-keys)
+  env_keys: {},
   // the language picked for the next start and the run's (`ready`,
   // features/workspace/settings.js): { picked, formal, run, run_formal,
   // system, all: [{ id, forms: [{ name, says }] }] }; always replaced

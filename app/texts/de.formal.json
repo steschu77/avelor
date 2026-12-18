@@ -11,7 +11,7 @@
   "accounts.disconnected_note": "Getrennt: Aus diesem Konto wird nichts gelesen. Wenn Sie dasselbe Google-Konto wieder verbinden, geht es mit diesem Konto und seinen Dokumenten weiter.",
   "accounts.key_to_connect": "Geben Sie den Schlüssel ein, um wieder zu verbinden.",
   "accounts.key_to_list": "Geben Sie den Schlüssel ein, um die Modelle aufzulisten.",
-  "accounts.key_unreadable": "Der gespeicherte Schlüssel kann hier nicht gelesen werden; geben Sie ihn erneut ein.",
+  "accounts.key_unreadable": "Hier lässt sich kein Schlüssel lesen, und Avelor wurde ohne {variable} gestartet; geben Sie den Schlüssel ein.",
   "accounts.limit_invalid": "Geben Sie einen Betrag über 0 ein oder nichts für kein Limit.",
   "accounts.no_local_models": "Noch keine Modelle auf diesem Computer. Holen Sie sich eines mit `ollama pull`, dann Liste aktualisieren.",
   "accounts.no_vault": "Konten werden im Tresor aufbewahrt: Öffnen Sie einen Tresor, um sie zu sehen.",

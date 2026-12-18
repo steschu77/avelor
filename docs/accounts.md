@@ -305,7 +305,14 @@ accounts with a detail pane.
 - **AI providers**: the AI provider menu offers Anthropic, OpenAI, Mistral
   and Gemini with an API key, and Ollama by its address. A key or an
   address is checked by listing the provider's models before it is stored;
-  until then it stays an input, with Save and ×. While conversations have
+  until then it stays an input, with Save and ×. A key from the
+  environment (`#env-keys`) shows its ends with the variable's name, on
+  the card ("sk-…4f2a from ANTHROPIC_API_KEY") and under the field; while
+  a new or disconnected account has no key and the variable is set, a
+  hint under the pane's figures names it with its key's ends, and its
+  button, Use ANTHROPIC_API_KEY, checks that key as a typed one is
+  checked. An account without a key says that Avelor started without
+  the variable. While conversations have
   no model that works, the pane offers one first, "For conversations: Pick
   a model", the account's listed models with their prices: a pick ticks it
   and picks it for conversations at once (`set_ai_settings`, then
@@ -405,6 +412,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 | I4 | Spend limit | its pen, then Enter or leaving it | `set_ai_settings {account, spend_limit}` → `account`, `ok` | enforced: at the limit a chat is refused and a job that asks the model pauses before its next item |
 | I9 | Context length | an Ollama account's box → a length, or Ollama's own setting | `set_ai_settings {account, context_length}` → `account`, `ok` | every request from then on; Ollama loads the model anew once |
 | I5 | Replace key | edit key | `connect_ai {account, key}` | — |
+| I10 | Use the environment's key | a new or disconnected account's Use ANTHROPIC_API_KEY → `aiConnect(id, 'key')` | `connect_ai {provider \| account}` without a key → the variable's key checked as in I1 → the account stored without `<id>.key` → `account` (`variable`), `ok {id, models}` | card with the key's ends and the variable |
 | I6 | Disconnect / remove | two clicks within 3 s | `disconnect_account` / `remove_account`, shared with Google (H6) | — |
 | I7 | Spending | an assistant reply, an email or a document analysed, a file read | `ai::account_used`: what the ledger recorded → this month in `<name>.spend.yaml` → `account` | "This month", also after a restart |
 

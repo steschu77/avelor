@@ -772,10 +772,11 @@ function renderAiCard(account) {
     ? t('accounts.status.checking') : AI_STATUS_LABELS[account.status] ?? account.status;
 
   const offered = aiOfferedText(account.offered?.length ?? 0);
+  const key = account.variable ? t('accounts.key_from', { key: account.key, variable: account.variable }) : account.key;
   const meta = provider.local
     ? `${aiHost(account.address)} \u00b7 ${offered}`
     : account.key
-      ? `${account.key} \u00b7 ${offered} \u00b7 ${t('accounts.spent_this_month', { amount: aiCost(account.spent?.cost) })}`
+      ? `${key} \u00b7 ${offered} \u00b7 ${t('accounts.spent_this_month', { amount: aiCost(account.spent?.cost) })}`
       : `${t('accounts.no_key')} \u00b7 ${offered}`;
   return itemCard({
     kind: provider.name,
@@ -816,7 +817,14 @@ function renderAiConnect() {
 const ON_WINDOWS = navigator.platform.startsWith('Win');
 const KEY_KEPT = ON_WINDOWS ? t('accounts.kept_windows') : t('accounts.kept_file');
 
-// The key of a key provider, checked before it is stored.
+// The key a key provider's environment variable holds, and the variable
+// (accounts.md#env-keys): `{ variable, key }`, `key` its ends or null.
+function aiEnvKey(kind) {
+  return store.getState().env_keys[kind] ?? null;
+}
+
+// The key of a key provider, checked before it is stored, or the one its
+// environment variable holds, which is never stored.
 function renderAiKeyStat(id, kind, account) {
   const provider = aiProvider(kind);
   const [field, note] = renderEditField(id, 'key', {
@@ -831,11 +839,24 @@ function renderAiKeyStat(id, kind, account) {
     rerender: scheduleRenderAccounts,
   });
   const hint = account?.status === 'reconnect'
-    ? t('accounts.key_unreadable')
+    ? t('accounts.key_unreadable', { variable: aiEnvKey(kind)?.variable })
     : account?.status === 'disconnected'
       ? t('accounts.key_to_connect')
-      : KEY_KEPT;
+      : account?.variable ? t('accounts.kept_env', { variable: account.variable }) : KEY_KEPT;
   return stat(t('accounts.key'), field, note ?? hint);
+}
+
+// A new or disconnected account's way to its environment variable's key:
+// sent without a key, the host takes the variable's and checks it as it
+// checks a typed one, the key field showing the check.
+function renderAiEnvKey(id, kind) {
+  const { variable, key } = aiEnvKey(kind);
+  const button = accEl('button', 'btn', t('accounts.use_env_key', { variable }));
+  button.type = 'button';
+  button.disabled = !!fieldEdits.get(fieldEditKey(id, 'key'))?.checking;
+  button.addEventListener('click', () => aiConnect(id, 'key', undefined));
+  const name = aiProvider(kind).name;
+  return notice('hint', accEl('span', '', t('accounts.env_key_note', { variable, key, name })), button);
 }
 
 // Ollama's address, checked before it is stored.
@@ -1103,6 +1124,7 @@ function renderAiPane(account, newKind) {
       : ON_WINDOWS ? t('accounts.key_checked_windows', { name: provider.name }) : t('accounts.key_checked_file', { name: provider.name })));
   }
   pane.append(renderAiStats(id, kind, account));
+  if (!provider.local && !account?.key && aiEnvKey(kind)?.key) pane.append(renderAiEnvKey(id, kind));
 
   const test = aiTests.get(id);
   if (test && test !== 'testing') {
@@ -1128,8 +1150,11 @@ function renderAiPane(account, newKind) {
   pane.append(sends);
 
   // A key is disconnected (forgotten) first; the account is then removed.
+  const disconnectNote = account.variable
+    ? t('accounts.disconnect_env_note', { variable: account.variable })
+    : t('accounts.disconnect_ai_note');
   const [text, op, opLabel, armed] = !provider.local && account.key
-    ? [t('accounts.disconnect_ai_note'), 'disconnect_account', t('accounts.disconnect_dots'), t('accounts.disconnect_again')]
+    ? [disconnectNote, 'disconnect_account', t('accounts.disconnect_dots'), t('accounts.disconnect_again')]
     : [t('accounts.remove_ai_note'), 'remove_account', t('accounts.remove_dots'), t('accounts.remove_again')];
   const button = accEl('button', 'btn btn--ghost', opLabel);
   button.type = 'button';
