@@ -17,7 +17,7 @@ use serde_json::json;
 use serde_yaml_ng::Value;
 
 use crate::ai;
-use crate::ai::accounts::{AiAccount, AiAccountMeta, AiAccounts};
+use crate::ai::accounts::{AiAccount, AiAccountMeta, AiAccounts, EnvKeys};
 use crate::app::App;
 use crate::calendar;
 use crate::config::files::load_config_files;
@@ -36,9 +36,15 @@ enum Loaded {
 // ----------------------------------------------------------------------------
 /// The accounts in `folder`, their secrets in `secrets`: every `*.yaml`,
 /// handed to the loader of its top-level key (`google`, or a provider's);
-/// AI accounts read their spend files themselves, Google's refresh through
-/// `oauth`. Other and broken files are logged and skipped.
-pub(crate) fn load(folder: &Path, secrets: &Path, oauth: &OAuth) -> (Vec<Account>, Vec<AiAccount>) {
+/// AI accounts read their spend files themselves and fall back on the keys
+/// in `env`, Google's refresh through `oauth`. Other and broken files are
+/// logged and skipped.
+pub(crate) fn load(
+    folder: &Path,
+    secrets: &Path,
+    oauth: &OAuth,
+    env: &EnvKeys,
+) -> (Vec<Account>, Vec<AiAccount>) {
     let loaded = load_config_files(folder, "account", |path| {
         if ai::accounts::is_spend_file(path) {
             return Ok(None);
@@ -53,7 +59,7 @@ pub(crate) fn load(folder: &Path, secrets: &Path, oauth: &OAuth) -> (Vec<Account
         }
         match ai::accounts::kind_of(&map) {
             Some(kind) => {
-                let account = ai::accounts::load(path, map, kind, secrets)?;
+                let account = ai::accounts::load(path, map, kind, secrets, env)?;
                 Ok(Some(Loaded::Ai(account)))
             }
             None => {
@@ -78,7 +84,7 @@ pub(crate) fn load(folder: &Path, secrets: &Path, oauth: &OAuth) -> (Vec<Account
 pub(crate) fn open(app: &mut App, root: &Path) {
     let folder = root.join(layout::ACCOUNTS);
     let secrets = app.config.dir().to_path_buf();
-    let (google, ai) = load(&folder, &secrets, &app.oauth);
+    let (google, ai) = load(&folder, &secrets, &app.oauth, &app.env_keys);
     log::info!(
         "{} Google and {} AI account(s) in {}",
         google.len(),
@@ -202,7 +208,7 @@ mod tests {
         );
         write(&folder.join("broken.yaml"), "google: [unclosed\n");
 
-        let (google, ai) = load(&folder, &secrets, &OAuth::default());
+        let (google, ai) = load(&folder, &secrets, &OAuth::default(), &EnvKeys::default());
         fs::remove_dir_all(&dir).unwrap();
 
         assert_eq!(google.len(), 1);

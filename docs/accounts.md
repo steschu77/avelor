@@ -30,15 +30,36 @@ its secret, and a backup of the vault never holds one. Only the key's ends
 reach the page (`sk-…4f2a`). The user's own Google client (`#own-client`)
 is kept the same way, its id and secret in `google.client`.
 
+## Keys from the environment <a id="env-keys"></a>
+
+An AI account of a key provider without a stored key that reads takes
+the key of its provider's environment variable, if it is set and the
+account isn't marked `disconnected`: `ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, `MISTRAL_API_KEY`, `GEMINI_API_KEY`
+(`ProviderSpec::variable`). A stored key wins. Given no key, `connect_ai`
+connects a new account or a disconnected one with it (`api.md#ai`). The
+variables are read once, when the app starts (`EnvKeys`): a running
+program's environment doesn't change from outside, so a variable set or
+changed later counts from the next start. Such a key is never written or
+logged: the log names the variable, the page gets the key's ends and the
+variable's name (`variable`, `api.md#events`).
+
+A program started from the desktop sees the session's variables, not a
+shell's: on Linux what `~/.profile` or `environment.d` sets, not
+`~/.bashrc`; on Windows the user's variables, set before Avelor starts.
+There such a key is plain text in the user's registry, where a stored
+key is DPAPI-encrypted.
+
 ## Connection status <a id="connection"></a>
 
 `ConnectionStatus` (`config/files.rs`):
 
-- **connected** — the secret can be read;
+- **connected** — the secret can be read, or an AI account's key comes
+  from the environment (`#env-keys`);
 - **reconnect** — the secret is missing or can't be decrypted (the vault
-  opened on another computer, or as another user), and the file isn't
-  marked `disconnected`: the account shows as "needs reconnect" (for an AI
-  provider: "needs a key");
+  opened on another computer, or as another user), the environment holds
+  no key for it, and the file isn't marked `disconnected`: the account
+  shows as "needs reconnect" (for an AI provider: "needs a key");
 - **disconnected** — the user disconnected it: the file is marked
   `disconnected`, which tells a deliberate disconnect from a secret
   missing on this computer, and the secret is deleted. Connecting again

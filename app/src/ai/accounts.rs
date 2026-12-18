@@ -2,7 +2,8 @@
 //! vault's `.avelor/accounts/`, its block named after the provider (`openai:`,
 //! `ollama:`, …), and beside it what the account's calls cost per month
 //! (`openai.spend.yaml`, accounts.md#spend-file). An API key is kept with
-//! the app (accounts.md#secrets, `config::files::SecretFile`). `AiAccounts`
+//! the app (accounts.md#secrets, `config::files::SecretFile`), or comes
+//! from the environment (accounts.md#env-keys, `EnvKeys`). `AiAccounts`
 //! holds the open vault's accounts; the rest of the app reaches them only
 //! through it.
 
@@ -135,6 +136,96 @@ impl ContextLength {
 }
 
 // ----------------------------------------------------------------------------
+/// An account's API key, and where it comes from.
+#[derive(Clone)]
+pub enum Key {
+    /// Kept with the app (`<id>.key`, accounts.md#secrets).
+    Stored(String),
+    /// Its provider's environment variable's (accounts.md#env-keys): never
+    /// written.
+    Variable(String),
+}
+
+impl Key {
+    // ------------------------------------------------------------------------
+    pub fn text(&self) -> &str {
+        match self {
+            Key::Stored(key) | Key::Variable(key) => key,
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The API keys the providers' environment variables held when the app
+/// started (`ProviderSpec::variable`, accounts.md#env-keys): a running
+/// program's environment doesn't change from outside. Tests get none
+/// unless they give one.
+#[derive(Debug, Clone, Default)]
+pub struct EnvKeys(BTreeMap<Provider, String>);
+
+// ----------------------------------------------------------------------------
+/// What the page gets per key provider (`ready`): its variable, and the
+/// ends of the key it holds, if it is set.
+#[derive(Serialize)]
+pub struct EnvKeyMeta {
+    pub variable: &'static str,
+    pub key: Option<String>,
+}
+
+impl EnvKeys {
+    // ------------------------------------------------------------------------
+    /// The variables that are set, not empty; their names are logged.
+    pub fn read() -> Self {
+        let keys: BTreeMap<Provider, String> = (PROVIDERS.iter())
+            .filter_map(|spec| {
+                let key = std::env::var(spec.variable?).ok()?;
+                let key = key.trim();
+                (!key.is_empty()).then(|| (spec.provider, key.to_string()))
+            })
+            .collect();
+        let names: Vec<_> = keys.keys().filter_map(|p| p.spec().variable).collect();
+        if !names.is_empty() {
+            log::info!("AI keys in the environment: {}", names.join(", "));
+        }
+        Self(keys)
+    }
+
+    // ------------------------------------------------------------------------
+    fn get(&self, provider: Provider) -> Option<&str> {
+        self.0.get(&provider).map(String::as_str)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The key of `provider`'s variable, for an account that has none.
+    pub fn key(&self, provider: Provider) -> Option<Key> {
+        self.get(provider).map(|key| Key::Variable(key.to_string()))
+    }
+
+    // ------------------------------------------------------------------------
+    /// Per key provider (`anthropic`, …), its variable and its key's ends.
+    pub fn meta(&self) -> BTreeMap<&'static str, EnvKeyMeta> {
+        (PROVIDERS.iter())
+            .filter_map(|spec| {
+                let meta = EnvKeyMeta {
+                    variable: spec.variable?,
+                    key: self.get(spec.provider).map(secret_hint),
+                };
+                Some((spec.key, meta))
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+impl EnvKeys {
+    // ------------------------------------------------------------------------
+    /// As if `provider`'s variable held `key`.
+    pub fn holding(provider: Provider, key: &str) -> Self {
+        Self(BTreeMap::from([(provider, key.to_string())]))
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// An AI account's block. Unknown keys are kept, so hand-added settings
 /// survive the app rewriting the file.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -177,9 +268,9 @@ pub struct AiAccount {
     settings: AiSettings,
     /// The file's other top-level keys, kept as they are.
     rest: Mapping,
-    /// `None`: no key (see `status`), or the key is missing or can't be
-    /// decrypted (e.g. the vault was opened on another computer).
-    key: Option<String>,
+    /// `None`: no key (see `status`), or no stored key can be read (e.g. the
+    /// vault was opened on another computer) and the environment has none.
+    key: Option<Key>,
     /// Ollama: whether the last model listing reached the server; `None`
     /// until one ran.
     reachable: Option<bool>,
@@ -198,6 +289,9 @@ pub struct AiAccountMeta<'a> {
     pub kind: &'static str,
     /// The key's first and last characters (`sk-…4f2a`), if there is one.
     pub key: Option<String>,
+    /// The environment variable the key comes from; `None` for a stored
+    /// key.
+    pub variable: Option<&'static str>,
     pub address: &'a str,
     /// See `AiAccount::status`.
     pub status: &'static str,
@@ -299,8 +393,8 @@ impl AiAccount {
     /// A client for the account's key and address, recording into the
     /// account's ledger.
     pub fn client(&self) -> Client {
-        candidate(self.provider, self.key.clone(), self.address())
-            .with_ledger(Arc::clone(&self.ledger))
+        let key = self.key.as_ref().map(|key| key.text().to_string());
+        candidate(self.provider, key, self.address()).with_ledger(Arc::clone(&self.ledger))
     }
 
     // ------------------------------------------------------------------------
@@ -326,7 +420,7 @@ impl AiAccount {
     // ------------------------------------------------------------------------
     /// Take a checked key (`None` keeps the current one) and address
     /// (`None` keeps it; the provider's default address is not written).
-    fn set_credentials(&mut self, key: Option<String>, address: Option<String>) {
+    fn set_credentials(&mut self, key: Option<Key>, address: Option<String>) {
         if let Some(key) = key {
             self.key = Some(key);
             self.settings.disconnected = None;
@@ -334,6 +428,15 @@ impl AiAccount {
         if let Some(address) = address {
             let default = address == self.provider.spec().default_url;
             self.settings.address = (!default).then_some(address);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The environment variable the key comes from, if it isn't stored.
+    fn variable(&self) -> Option<&'static str> {
+        match self.key {
+            Some(Key::Variable(_)) => self.provider.spec().variable,
+            _ => None,
         }
     }
 
@@ -362,7 +465,8 @@ impl AiAccount {
         AiAccountMeta {
             id: self.id,
             kind: self.provider.as_str(),
-            key: self.key.as_deref().map(secret_hint),
+            key: self.key.as_ref().map(|key| secret_hint(key.text())),
+            variable: self.variable(),
             address: self.address(),
             status: self.status(),
             connected: self.settings.connected,
@@ -465,11 +569,11 @@ impl AiAccount {
     }
 
     // ------------------------------------------------------------------------
-    /// Write the key (encrypted, to `secrets`) first, then the account
+    /// Write a stored key (encrypted, to `secrets`) first, then the account
     /// file, so a crash in between never leaves a connected file without
     /// its key.
     fn save(&self, secrets: &Path) -> Result<()> {
-        if let Some(key) = &self.key {
+        if let Some(Key::Stored(key)) = &self.key {
             self.secret(secrets).write(key)?;
         }
         write_yaml(&self.path, &self.to_mapping(&self.settings)?)?;
@@ -558,12 +662,14 @@ fn load_spend(path: &Path, id: Id) -> Months {
 
 // ----------------------------------------------------------------------------
 /// The AI account in `path` (`map`, its parsed top level, with the block
-/// `kind_key`), its key in `secrets`.
+/// `kind_key`), its key in `secrets`; without one that reads, the key of
+/// its variable in `env`, unless it was disconnected.
 pub(crate) fn load(
     path: &Path,
     mut map: Mapping,
     kind_key: &str,
     secrets: &Path,
+    env: &EnvKeys,
 ) -> Result<AiAccount> {
     let provider: Provider = kind_key.parse()?;
     let block = map.shift_remove(kind_key).unwrap_or_default();
@@ -592,11 +698,19 @@ pub(crate) fn load(
     let secret = account.secret(secrets);
     if account.uses_key() {
         match secret.read() {
-            Ok(key) => account.key = Some(key),
-            Err(e) if account.settings.disconnected.is_none() => {
-                log::warn!("AI account {} needs a new key: {e}", path.display());
-            }
-            Err(_) => {}
+            Ok(key) => account.key = Some(Key::Stored(key)),
+            Err(_) if account.settings.disconnected.is_some() => {}
+            Err(e) => match env.key(provider) {
+                Some(key) => {
+                    account.key = Some(key);
+                    let variable = account.variable().unwrap_or_default();
+                    log::info!(
+                        "AI account {} takes its key from {variable}",
+                        path.display()
+                    );
+                }
+                None => log::warn!("AI account {} needs a new key: {e}", path.display()),
+            },
         }
     }
     log::info!(
@@ -665,12 +779,13 @@ impl AiAccounts {
     // ------------------------------------------------------------------------
     /// Store a checked key and/or address (`None` keeps the account's) for
     /// the account `target`, or for a new account of `provider`; its id. A
-    /// failed save leaves the accounts as they were.
+    /// key from the environment is taken, not stored. A failed save leaves
+    /// the accounts as they were.
     pub fn connect(
         &mut self,
         target: Option<Id>,
         provider: Provider,
-        key: Option<String>,
+        key: Option<Key>,
         address: Option<String>,
     ) -> Result<Id> {
         let index = target.map(|id| self.index(id)).transpose()?;
@@ -884,13 +999,17 @@ note: top-level kept
         }
 
         fn load(&self, name: &str) -> AiAccount {
+            self.load_with(name, &EnvKeys::default())
+        }
+
+        fn load_with(&self, name: &str, env: &EnvKeys) -> AiAccount {
             let path = self.folder.join(name);
             let text = fs::read_to_string(&path).unwrap();
             let Value::Mapping(map) = serde_yaml_ng::from_str(&text).unwrap() else {
                 panic!("not a mapping");
             };
             let kind = kind_of(&map).unwrap();
-            load(&path, map, kind, &self.secrets).unwrap()
+            load(&path, map, kind, &self.secrets, env).unwrap()
         }
 
         fn key(&self, id: Id) -> PathBuf {
@@ -911,7 +1030,7 @@ note: top-level kept
         fs::write(dirs.folder.join("openai.yaml"), OPENAI).unwrap();
         let mut account = dirs.load("openai.yaml");
         assert_eq!(account.status(), "reconnect", "no key, no mark");
-        account.set_credentials(Some("sk-new-key-0123456789".into()), None);
+        account.set_credentials(Some(Key::Stored("sk-new-key-0123456789".into())), None);
         account.settings.offered.push("gpt-5".into());
         account.save(&dirs.secrets).unwrap();
 
@@ -926,7 +1045,10 @@ note: top-level kept
             "the key is named by the id"
         );
         assert_eq!(again.id(), account.id());
-        assert_eq!(again.key.as_deref(), Some("sk-new-key-0123456789"));
+        assert_eq!(
+            again.key.as_ref().map(Key::text),
+            Some("sk-new-key-0123456789")
+        );
         assert_eq!(again.status(), "connected");
         assert_eq!(
             again.settings.offered.last().map(String::as_str),
@@ -934,6 +1056,61 @@ note: top-level kept
         );
         assert_eq!(again.settings.spend_limit, Some(10.0));
         assert_eq!(again.meta().key.as_deref(), Some("sk-…6789"));
+        assert_eq!(again.meta().variable, None, "stored");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn the_environment_s_key_fills_in_where_none_is_stored() {
+        let dirs = Dirs::new();
+        fs::write(dirs.folder.join("openai.yaml"), OPENAI).unwrap();
+        let env = EnvKeys::holding(Provider::OpenAi, "sk-from-the-env-0123");
+        let mut account = dirs.load_with("openai.yaml", &env);
+        assert_eq!(account.status(), "connected");
+        let meta = account.meta();
+        assert_eq!(meta.key.as_deref(), Some("sk-…0123"));
+        assert_eq!(meta.variable, Some("OPENAI_API_KEY"));
+
+        account.settings.offered.push("gpt-5".into());
+        account.save(&dirs.secrets).unwrap();
+        let text = fs::read_to_string(dirs.folder.join("openai.yaml")).unwrap();
+        assert!(!text.contains("sk-from"), "{text}");
+        assert!(!dirs.key(account.id()).exists(), "never written");
+
+        let other = EnvKeys::holding(Provider::Anthropic, "sk-ant-0123456789");
+        assert_eq!(dirs.load_with("openai.yaml", &other).status(), "reconnect");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_stored_key_wins_and_a_disconnected_account_takes_none() {
+        let dirs = Dirs::new();
+        fs::write(dirs.folder.join("openai.yaml"), OPENAI).unwrap();
+        let env = EnvKeys::holding(Provider::OpenAi, "sk-from-the-env-0123");
+        let mut account = dirs.load("openai.yaml");
+        account.set_credentials(Some(Key::Stored("sk-stored-key-4567".into())), None);
+        account.save(&dirs.secrets).unwrap();
+        let stored = dirs.load_with("openai.yaml", &env);
+        assert_eq!(stored.meta().key.as_deref(), Some("sk-…4567"));
+        assert_eq!(stored.meta().variable, None);
+
+        let mut taken = dirs.load_with("openai.yaml", &env);
+        taken.disconnect(&dirs.secrets).unwrap();
+        let disconnected = dirs.load_with("openai.yaml", &env);
+        assert_eq!(disconnected.status(), "disconnected");
+        assert_eq!(disconnected.meta().key, None);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn the_page_learns_each_key_provider_s_variable() {
+        let env = EnvKeys::holding(Provider::Anthropic, "sk-ant-api03-0123456789");
+        let meta = serde_json::to_value(env.meta()).unwrap();
+        let anthropic = serde_json::json!({ "variable": "ANTHROPIC_API_KEY", "key": "sk-…6789" });
+        assert_eq!(meta["anthropic"], anthropic);
+        let gemini = serde_json::json!({ "variable": "GEMINI_API_KEY", "key": null });
+        assert_eq!(meta["gemini"], gemini);
+        assert!(meta.get("ollama").is_none(), "{meta}");
     }
 
     // ------------------------------------------------------------------------
@@ -943,7 +1120,7 @@ note: top-level kept
         fs::write(dirs.folder.join("openai.yaml"), OPENAI).unwrap();
         let mut account = dirs.load("openai.yaml");
         let id = account.id();
-        account.set_credentials(Some("sk-0123456789ab".into()), None);
+        account.set_credentials(Some(Key::Stored("sk-0123456789ab".into())), None);
         account.save(&dirs.secrets).unwrap();
         record(&account, "gpt-5-mini", 0.5);
         account.take_spend("2026-10");
@@ -1048,7 +1225,7 @@ note: top-level kept
         let dirs = Dirs::new();
         let mut first = AiAccount::new(&dirs.folder, Provider::OpenAi);
         assert_eq!(first.path, dirs.folder.join("openai.yaml"));
-        first.set_credentials(Some("sk-0123456789abcdef".into()), None);
+        first.set_credentials(Some(Key::Stored("sk-0123456789abcdef".into())), None);
         first.save(&dirs.secrets).unwrap();
         let second = AiAccount::new(&dirs.folder, Provider::OpenAi);
         let ollama = AiAccount::new(&dirs.folder, Provider::Ollama);
@@ -1093,7 +1270,7 @@ note: top-level kept
     fn account(provider: Provider, key: bool, offered: &[&str]) -> AiAccount {
         let mut account = AiAccount::new(Path::new("accounts"), provider);
         if key {
-            account.key = Some("sk-0123456789abcdef".into());
+            account.key = Some(Key::Stored("sk-0123456789abcdef".into()));
         }
         account.settings.offered = offered.iter().map(|m| m.to_string()).collect();
         account

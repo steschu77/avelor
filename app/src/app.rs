@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
-use crate::ai::accounts::AiAccounts;
+use crate::ai::accounts::{AiAccounts, EnvKeys};
 use crate::ai::calls::ModelCalls;
 use crate::analysis::AnalysisState;
 use crate::attachments::AttachmentState;
@@ -404,6 +404,10 @@ pub struct App {
     /// The open vault's AI accounts (`accounts::open`).
     pub ai: AiAccounts,
 
+    /// The AI keys the environment held at the start, for the accounts
+    /// without a stored one (accounts.md#env-keys).
+    pub env_keys: EnvKeys,
+
     /// The open vault's folder watches (`watches::folders::open`).
     pub watches: Watches,
 
@@ -464,7 +468,13 @@ impl App {
     // ------------------------------------------------------------------------
     /// `ui` is the window's task queue: the shell runs what is queued on it
     /// (`Shell::run_tasks`). Every message to the page goes to `outbox`.
-    pub fn new(ui: Arc<UiQueue>, outbox: Outbox, config: ConfigStore, folders: Folders) -> Self {
+    pub fn new(
+        ui: Arc<UiQueue>,
+        outbox: Outbox,
+        config: ConfigStore,
+        folders: Folders,
+        env_keys: EnvKeys,
+    ) -> Self {
         let (google_client, oauth) = oauth::start(config.dir());
         Self {
             outbox,
@@ -476,6 +486,7 @@ impl App {
             google_client,
             oauth,
             ai: AiAccounts::default(),
+            env_keys,
             watches: Watches::default(),
             settings: VaultSettings::default(),
             connect: None,

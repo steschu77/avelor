@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::ai::accounts::EnvKeys;
 use crate::api;
 use crate::app::{App, UiQueue, UiTask};
 use crate::config::load_config;
@@ -49,7 +50,8 @@ impl Harness {
             let sent = Rc::clone(&sent);
             Box::new(move |text: &str| sent.borrow_mut().push(text.to_string()))
         };
-        let mut app = App::new(Arc::clone(&ui), outbox, config, Folders::in_dir(&dir));
+        let folders = Folders::in_dir(&dir);
+        let mut app = App::new(Arc::clone(&ui), outbox, config, folders, EnvKeys::default());
         // The tests run as a build with its own client, whatever its
         // variables.
         app.google_client = GoogleClient::BuiltIn;
