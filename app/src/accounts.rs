@@ -375,6 +375,30 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
+    fn a_disconnect_whose_secret_stays_still_tells_the_account() {
+        let mut h = with_accounts("disconnect-stays", true);
+        h.take();
+        let secrets = h.app.config.dir().to_path_buf();
+        for name in [format!("{OPENAI_ID}.key"), format!("{GOOGLE_ID}.token")] {
+            let stays = secrets.join(name);
+            let _ = fs::remove_file(&stays);
+            fs::create_dir_all(stays.join("stays")).unwrap();
+        }
+
+        for id in [OPENAI_ID, GOOGLE_ID] {
+            let args = serde_json::json!({ "account": id });
+            let request = serde_json::json!({ "id": 1, "cmd": "disconnect_account", "args": args });
+            h.app.on_web_message(request.to_string());
+            let sent = parse(&h.wait_for(|sent| sent.iter().any(|m| m.contains(r#""re":1"#))));
+            let accounts: Vec<_> = sent.iter().filter(|m| m["ev"] == "account").collect();
+            assert_eq!(accounts.len(), 1, "{sent:?}");
+            assert_eq!(accounts[0]["data"]["status"], "disconnected");
+            assert!(sent.iter().any(|m| m["err"].is_object()), "{sent:?}");
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
     fn signing_in_waits_for_a_client() {
         let mut h = with_accounts("no-client", true);
         h.take();

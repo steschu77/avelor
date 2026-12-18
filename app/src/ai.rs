@@ -366,12 +366,13 @@ pub fn account_used(app: &mut App, id: Id) {
 // ----------------------------------------------------------------------------
 /// The AI half of `disconnect_account`: forget the key of the account `id`,
 /// keep the account (and its id), marked `disconnected`. The account
-/// follows as the `account` event.
+/// follows as the `account` event, also when its key file couldn't be
+/// removed after the mark was written.
 pub fn disconnect(app: &mut App, id: Id) -> Result<()> {
     log::info!("Disconnecting AI account {id}");
-    app.ai.disconnect(id)?;
+    let disconnected = app.ai.disconnect(id);
     post(app, id);
-    Ok(())
+    disconnected
 }
 
 #[cfg(test)]
