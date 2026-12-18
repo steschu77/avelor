@@ -278,7 +278,9 @@ A PDF, an email's attachment (`email.md#attachments`) or a PDF watch's file
   leaves the PC.
 - **The whole file**: a PDF with a page that is neither (an image of
   another kind, drawings, text whose characters its fonts don't name), or
-  that can't be parsed, is sent whole to a model that takes PDFs (every
+  that can't be parsed or would take more to read than a PDF may (a
+  gigabyte copied or decoded, 8 million glyphs, 4 million codes its fonts
+  define: `av-pdf`'s budget), is sent whole to a model that takes PDFs (every
   provider but Ollama, `ProviderSpec::pdf`); so is one with a scan larger
   than 3.75 MB (Anthropic takes images up to 5 MB as base64). On Ollama
   such a PDF fails, naming the page.

@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use crate::budget::Cost;
 use crate::document::{Document, PageNode};
 use crate::font::Font;
 use crate::layout::{self, Placed};
@@ -156,20 +157,18 @@ pub(crate) fn read_page(doc: &Document, node: &PageNode) -> Page {
         leading: 0.0,
         rise: 0.0,
     };
-    let contents = doc.entry(&node.dict, "Contents");
-    let parts: Vec<Rc<Object>> = match &*contents {
-        Object::Array(items) => items.iter().map(|o| doc.resolve(o)).collect(),
-        Object::Stream(_) => vec![Rc::clone(&contents)],
-        _ => Vec::new(),
+    let contents = node.dict.get("Contents").unwrap_or(&Object::Null);
+    let parts: Vec<_> = match &*doc.resolve(contents) {
+        Object::Array(items) => items.iter().filter_map(|o| doc.decoded(o)).collect(),
+        _ => doc.decoded(contents).into_iter().collect(),
     };
+    let parts: Vec<_> = parts.iter().filter(|d| d.rest.is_none()).collect();
     let mut data = Vec::new();
-    for part in parts {
-        if let Some(stream) = part.as_stream() {
-            let decoded = doc.decoded(stream);
-            if decoded.rest.is_none() {
-                data.extend_from_slice(&decoded.data);
-                data.push(b'\n');
-            }
+    let size = parts.iter().map(|d| d.data.len() + 1).sum();
+    if doc.budget.spend(Cost::Bytes, size) {
+        for part in parts {
+            data.extend_from_slice(&part.data);
+            data.push(b'\n');
         }
     }
     let resources = doc.resolve(&node.resources);
@@ -230,7 +229,7 @@ impl Run<'_, '_> {
                 continue;
             };
             self.operators += 1;
-            if self.operators > MAX_OPERATORS {
+            if self.operators > MAX_OPERATORS || self.doc.budget.over() {
                 break;
             }
             let num = |i: usize| operands.get(i).and_then(Object::as_f64).unwrap_or(0.0);
@@ -349,7 +348,11 @@ impl Run<'_, '_> {
         let Some(font) = state.font.clone() else {
             return;
         };
-        for glyph in font.glyphs(bytes) {
+        let glyphs = font.glyphs(bytes);
+        if !self.doc.budget.spend(Cost::Glyphs, glyphs.len()) {
+            return;
+        }
+        for glyph in glyphs {
             let at = concat(text_matrix, &state.ctm);
             let render = concat(
                 &[
@@ -448,7 +451,7 @@ impl Run<'_, '_> {
                 if depth >= MAX_FORMS || form_ref.is_some_and(|r| !forms.insert(r)) {
                     return;
                 }
-                let decoded = self.doc.decoded(stream);
+                let decoded = self.doc.decoded(&entry);
                 let form_resources = self.doc.entry(&stream.dict, "Resources");
                 let form_resources = form_resources.as_dict().unwrap_or(resources).clone();
                 let mut inner = state.clone();
@@ -458,7 +461,7 @@ impl Run<'_, '_> {
                         inner.ctm = concat(&[a, b, c, d, e, f], &state.ctm);
                     }
                 }
-                if decoded.rest.is_none() {
+                if let Some(decoded) = decoded.filter(|d| d.rest.is_none()) {
                     self.content(&decoded.data, &form_resources, inner, forms, depth + 1);
                 }
                 if let Some(r) = form_ref {
@@ -531,7 +534,7 @@ impl Run<'_, '_> {
     /// The image `painted` as a scan, if it is a JPEG.
     fn jpeg(&self, painted: &Painted) -> Option<Scan> {
         let stream = painted.image.as_stream()?;
-        let decoded = self.doc.decoded(stream);
+        let decoded = self.doc.decode(stream);
         if decoded.rest.as_deref() != Some("DCTDecode") {
             return None;
         }
