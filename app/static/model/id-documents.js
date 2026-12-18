@@ -2,11 +2,11 @@
 // of their contact, each item's type in words and its icon, its type's own
 // fields, and how its expiry stands -- what a contact's card shows
 // (features/panel/id-documents.js), what a trip checks of its travelers
-// (`tripGaps`, model/trip.js), and later People's household tiles.
+// (`tripGaps`, model/trip.js), and the People lens's household tiles.
 
 import { dayStart, daysBetween, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
-import { entities, parseContact } from './entities.js';
+import { contactOf } from './people.js';
 
 // The types the app names, as the vault keeps them and in words; any other
 // is kept as written.
@@ -56,17 +56,8 @@ export function idDocumentExtras(item) {
   }).filter(Boolean);
 }
 
-// The contact a ContactRef names (`@<id>`, or a contact's title), if the
-// vault has one.
-function contactOf(ref) {
-  const { id, name } = parseContact(String(ref ?? ''));
-  if (id) return entities.get(id) ?? null;
-  const wanted = name.trim().toLowerCase();
-  return [...entities.values()].find(doc => doc.kind === 'contact' && (doc.title ?? '').trim().toLowerCase() === wanted) ?? null;
-}
-
-// The ID documents of the contact `ref` names: `{ holder, items }`, none
-// if no contact.
+// The ID documents of the contact `ref` names (`contactOf`,
+// model/people.js): `{ holder, items }`, none if no contact.
 export function idDocumentsOf(ref) {
   const holder = contactOf(ref);
   return holder ? { holder, items: holder['id-documents'] ?? [] } : null;
@@ -85,6 +76,14 @@ export function idDocumentState(item, until = null, today = new Date()) {
     soon: left >= 0 && left <= SOON_DAYS,
     short: !!until && expiry < dayStart(until),
   };
+}
+
+// The ID document of the contact `doc` that runs out first, and how it
+// stands (`idDocumentState`): `{ item, state }`, null without an expiry.
+export function nextExpiry(doc, today = new Date()) {
+  const dated = (doc['id-documents'] ?? []).map(item => ({ item, state: idDocumentState(item, null, today) }))
+    .filter(({ state }) => state.expiry);
+  return dated.sort((a, b) => a.state.expiry - b.state.expiry)[0] ?? null;
 }
 
 // A new item's id: a UUIDv7, its time now.

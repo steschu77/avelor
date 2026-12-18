@@ -577,6 +577,36 @@ mark {
   border-color: var(--c-ink);
 }
 
+/* A contact's face (ui/face.js): its initials on its tint, round for a
+   person, square for an organization; in a row and a card's head, --lg
+   on a tile. */
+.face {
+  --w-face: var(--w-face-sm);
+  flex: none;
+  width: var(--w-face);
+  height: var(--w-face);
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--face-tint, var(--c-shade));
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-ink);
+  font: 400 calc(var(--w-face) * 0.38)/1 var(--f-serif);
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.face--lg {
+  --w-face: var(--w-face-lg);
+}
+
+.face--org {
+  border-radius: 0;
+  font-family: var(--f-chrome);
+  font-size: calc(var(--w-face) * 0.32);
+  letter-spacing: 0.04em;
+}
+
 /* A clickable bordered item: account cards, connect rows, a day's tasks. */
 .tile {
   padding: 10px 12px;

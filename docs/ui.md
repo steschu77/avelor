@@ -30,7 +30,7 @@ recurring payment (`panel.md#a-new-recurring`), Set the dates
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,
 every one of them), a click on a filter or a lens picked (its tab, Ctrl+1
-to Ctrl+5, Go to) closes it (`closeVaultArea`). Menus are popups
+to Ctrl+6, Go to) closes it (`closeVaultArea`). Menus are popups
 (`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; an
 item may say on its right what it makes (`.menu__desc`, New project's
 blueprints), open a submenu beside it, marked with a triangle (a
@@ -218,7 +218,7 @@ switched off at its rows' end (`ui.md#documents`).
 
 ## Lenses <a id="lenses"></a>
 
-The main view's tabs are Dashboard, Documents, Timeline, Calendar and Bank; each
+The main view's tabs are Dashboard, Documents, Timeline, Calendar, Bank and People; each
 lens registers itself (`registerLens`, `features/lenses/registry.js`), a
 tab selects it (`selectLens`), and the visible lens is rendered again if
 it is stale. The lens shown last comes back on the next start
@@ -554,6 +554,58 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   and offers Add a bank account, the Folders page with a new bank
   account's pane (`addBankAccount`, `features/workspace/folders.js`).
 
+### People <a id="people"></a>
+
+`features/lenses/people.js`: the contacts (`vault.md#contact`) by circle,
+closest first (`model/people.js`). The scope is the vault panel's filter
+as a contact takes it (`contactInScope`): under a project, the contacts
+without a project and those in it; under No project, those without one;
+a contact without labels always, one with labels where it carries every
+label picked; the source and the words as for any entity. With nothing
+narrowing it, every contact shows.
+
+- **A contact's entries** (`entriesOfContacts`) are the scope's entries
+  that name it: by `@id`, by an address it holds, by an IBAN it holds, by
+  a link (`linked-to`), or by a name equal to its title, trimmed and case
+  ignored. A person is named by a mail's From, To, Cc and Bcc, a
+  message's sender and recipient, a document's author, a task's assignee,
+  an event's guests, whose work a calendar is, a bank account's holder, a
+  recurring payment's party, a chat's senders, who added an entity
+  (`vault.md#sources`), and a transaction's sender, receiver and IBAN. In
+  a mail the address decides: a name from another address isn't the
+  contact's. An address, an IBAN or a title two contacts share names
+  neither. An entry counts once; a transaction is one, in a project
+  through its link (`transactionInProject`), its statement isn't. A
+  ContactRef finds its contact by the same rule (`contactOf`), a trip's
+  traveler too.
+- **The head** counts the contacts shown, and names the project ("14
+  contacts · in The Money Pit"); New contact makes one
+  (`panel.md#new-entries`).
+- **The bar**: a box that filters by name or address, and the order
+  within a circle, for the session: Name, Recent (the newest entry
+  first) or Most (the most entries first).
+- **The household** as tiles: the face, the name ("me" after the user's,
+  `#settings`) and the ID document that runs out first (`nextExpiry`,
+  `panel.md#id-documents`), "Passport expires" and its day, marked once
+  it runs out soon, red once it ran out.
+- **Close, Known and Other** as rows under their circle's head, with its
+  count and what it holds, the organizations after the persons under a
+  head of their own: the face, the name, the first address, else the
+  first phone (gone where the lens is narrow), the entries and the
+  newest's date.
+- A tile's or a row's click or Enter selects the contact, its card in
+  the panel (`panel.md#field-edits`); the selected one is marked.
+- **Empty**: without a contact, a line and New contact; with contacts but
+  none in the scope or the box, a note.
+
+#### Faces <a id="faces"></a>
+
+`ui/face.js`: a contact's initials, the
+first letters of its title's first and last words, on one of eight tints
+picked by its id, so the tint stays when the name changes; a person's
+round, an organization's square. The People lens and a contact's card
+head (`panel.md#cards`) show them.
+
 ## Status bar <a id="status-bar"></a>
 
 The status bar is a snackbar (`ui/statusbar.js`): it floats over the
@@ -638,7 +690,7 @@ What a key, a menu, a button or Go to starts is a registered action
 - **F6** and **Shift+F6** move between the areas: the lens tabs, the vault
   panel, the main view and the panel, onto what is current or selected
   there, else its first control.
-- **Ctrl+1** to **Ctrl+5** show the lenses, in the tabs' order, closing
+- **Ctrl+1** to **Ctrl+6** show the lenses, in the tabs' order, closing
   the page in the expanded vault area.
 - A key the editor already handled (Ctrl+I as italic) is left alone.
 
@@ -748,7 +800,7 @@ start says so in the row. Another vault opening leaves the page open.
     Windows the title bar (`architecture.md#platforms`).
 - **You in the vault**, in this vault, or none open and one to open:
   - **Who you are**: no one, or a contact of the vault; a name typed that no
-    contact has makes one. `me` (`model/entities.js`, the host's `me.rs`)
+    contact has makes one, of the household (`vault.md#contact`). `me` (`model/entities.js`, the host's `me.rs`)
     is kept in `config.yaml`, which is the system account's: contacts' ids,
     at most one per vault, as a vault has no id of its own. While the vault
     is read, this and the calendar below can't be picked: which of the ids
@@ -869,7 +921,7 @@ the days as they were.
 | B1 | Filter by project | pill or No project → `selectProject` → `selected_project` (`NO_PROJECT` for No project) | — | lens, header, counts re-render |
 | B2 | Filter by source | source row → `selectSource(key)` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
-| B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+5 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
+| B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+6 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |

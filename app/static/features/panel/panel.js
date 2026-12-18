@@ -37,6 +37,7 @@ import {
 import { createThreadLocal, joinThreadLocal } from '../../model/structure.js';
 import { selectionWithout, setTitleLocal } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
+import { faceEl } from '../../ui/face.js';
 import { docIcon, fileIcon, iconEl } from '../../ui/icons.js';
 import { KIND_ICONS } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
@@ -457,7 +458,7 @@ function renderCardChat(controller) {
 }
 
 // A card's icon and title as its entity has them now (a document's icon
-// is its type's); a day card's title is its occurrence's if Google gave it
+// is its type's, a contact's its face); a day card's title is its occurrence's if Google gave it
 // another. A title being renamed keeps what is typed; an empty one says
 // "Untitled", and what it is for while it is typed (css/areas/panel.css).
 // The pen is hidden for an entity the host can't write, and for an
@@ -472,6 +473,11 @@ function renderCardHead(controller) {
   controller.titleEl.dataset.empty = t('untitled');
   controller.titleEl.dataset.hint = titleHint(doc.kind);
   controller.iconEl.firstChild.setAttribute('href', docIcon(doc));
+  const face = doc.kind === 'contact' ? faceEl(doc) : null;
+  controller.faceEl?.remove();
+  controller.faceEl = face;
+  controller.iconEl.toggleAttribute('hidden', !!face);
+  if (face) controller.iconEl.before(face);
   renderCardActions(controller, doc, ownTitle ?? doc.title);
   controller.renameBtn.hidden = !doc.writable || ownTitle !== undefined || googleLocked(doc);
 }

@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/areas/timeline.css">
   <link rel="stylesheet" href="css/areas/calendar.css">
   <link rel="stylesheet" href="css/areas/bank.css">
+  <link rel="stylesheet" href="css/areas/people.css">
   <link rel="stylesheet" href="css/areas/panel.css">
   <link rel="stylesheet" href="css/areas/editor.css">
   <link rel="stylesheet" href="css/areas/assistant.css">
@@ -73,6 +74,7 @@
         <button type="button" data-lens="timeline" aria-selected="false" data-needs-vault data-t="lens.timeline"></button>
         <button type="button" data-lens="calendar" aria-selected="false" data-needs-vault data-t="lens.calendar"></button>
         <button type="button" data-lens="bank" aria-selected="false" data-needs-vault data-t="lens.bank"></button>
+        <button type="button" data-lens="people" aria-selected="false" data-needs-vault data-t="lens.people"></button>
       </nav>
       <button type="button" class="tool label push topbar__open" id="panel-open-btn" data-t-title="panel.open" hidden><svg class="icon"><use href="#i-panel-right" /></svg><span data-t="panel.open_label"></span></button>
     </header>
@@ -164,6 +166,9 @@
         <button type="button" class="tool label" id="clear-filters-btn" hidden data-t="header.clear_filters"></button>
         <span class="meta docs-count" id="doc-count" hidden></span>
         <span class="meta docs-count" id="bank-count" hidden></span>
+        <span class="meta docs-count" id="people-count" hidden></span>
+        <button type="button" class="tool people-new" id="people-new" hidden><svg class="icon"><use href="#i-add" /></svg><span
+            data-t="new.contact"></span></button>
         <button type="button" class="tool lens-types" id="types-btn" data-t-title="header.types_title"
           hidden><span data-t="header.types"></span><svg class="icon disclosure"><use href="#i-chevron-down" /></svg></button>
         <span class="meta" id="dash-today" hidden></span>
@@ -242,6 +247,9 @@
 
       <!-- Bank (features/lenses/bank.js) -->
       <div class="stack bank-lens" id="lens-bank" hidden></div>
+
+      <!-- People (features/lenses/people.js) -->
+      <div class="stack people-lens" id="lens-people" hidden></div>
 
     </main>
 

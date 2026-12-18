@@ -303,10 +303,10 @@ export function setMe(contact) {
   rpcCall('set_me', { contact }).then(me => store.setState({ me })).catch(e => showError(e.message));
 }
 
-// Who the user is: a new contact named `title` (the Settings page's New
-// contact, the Getting started card).
+// Who the user is: a new contact named `title`, of the household (the
+// Settings page's New contact, the Getting started card).
 export function makeMe(title) {
-  rpcCall('create_entity', { title, roles: { contact: { type: 'person' } } })
+  rpcCall('create_entity', { title, roles: { contact: { type: 'person', circle: 'household' } } })
     .then(({ id }) => setMe(id))
     .catch(e => showError(e.message));
 }
