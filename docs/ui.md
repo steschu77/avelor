@@ -565,7 +565,9 @@ of the others.
   dismissed with ×; a failed call says what failed, the command's name is
   the host's log's. So does an error of the page's own, an exception no
   code expected ("Something went wrong: …"), which the host logs too
-  (`page_error`); each message once, 20 at most per load.
+  (`page_error`); each message once, 20 at most per load. One thrown by a
+  store subscriber or an event's listener is shown this way, and the
+  others are still called.
 - A message about what an undo or a redo did, or what an auto-sync
   brought, goes on its own after 6 seconds, but not while the mouse is
   over it: "Undone: Renamed The Money Pit"; after an auto-sync wrote new

@@ -2,6 +2,7 @@
 // `rpcCall` sends a command and returns a promise of its one reply;
 // `rpcOn` listens for the events the host pushes.
 
+import { reportLater } from './store.js';
 import { textOf } from './text.js';
 
 // A failed call: `code` is the host's (`cancelled`, `bad_request`,
@@ -45,7 +46,8 @@ export function rpcCall(cmd, args = {}, { channel, step } = {}) {
 }
 
 // Call `fn(data)` for every `event` the host pushes, after the listeners
-// that came before it.
+// that came before it; one that throws doesn't stop the others
+// (`reportLater`).
 export function rpcOn(event, fn) {
   if (!rpcListeners.has(event)) rpcListeners.set(event, new Set());
   rpcListeners.get(event).add(fn);
@@ -72,6 +74,12 @@ if (rpcBridge) {
       return;
     }
     if ('re' in msg) rpcSettle(msg.re, msg);
-    else if ('ev' in msg) rpcListeners.get(msg.ev)?.forEach(fn => fn(msg.data));
+    else if ('ev' in msg) rpcListeners.get(msg.ev)?.forEach(fn => {
+      try {
+        fn(msg.data);
+      } catch (error) {
+        reportLater(error);
+      }
+    });
   };
 }
