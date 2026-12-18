@@ -2897,6 +2897,21 @@ fn a_changed_member_stops_the_whole_operation() {
 }
 
 #[test]
+fn reloading_a_copy_of_another_entity_leaves_it_out() {
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    fs::copy(root.join("Notes/n1.md"), root.join("Notes/n0.md")).unwrap();
+
+    assert_eq!(index.reload(&ids[0]).unwrap(), None, "as an indexing would");
+    assert!(index.get(&ids[0]).is_none());
+    let other = index.entry(&ids[1]).unwrap();
+    assert!(other.path.ends_with("Notes/n1.md"), "{:?}", other.path);
+    assert_eq!(index.all().len(), 2);
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
 fn reloading_takes_in_what_the_file_holds() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
