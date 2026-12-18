@@ -431,7 +431,9 @@ fn says_nothing(doc: &Document) -> bool {
 
 // ----------------------------------------------------------------------------
 /// Write `bytes` to a new file at `path`, creating its folder; fails rather
-/// than replace a file that already exists. A failure is
+/// than replace a file that already exists. A write that fails (a full
+/// disk) removes the file again, so no cut-off one is left; a rename can't
+/// do that here, as it would replace a file there. A failure is
 /// `Error::FileWrite` with `path`.
 fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let written = (|| {
@@ -443,6 +445,11 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
             .create_new(true)
             .open(path)?;
         file.write_all(bytes)
+            .and_then(|()| file.sync_all())
+            .inspect_err(|_| {
+                drop(file);
+                let _ = fs::remove_file(path); // best effort, as write_atomic's
+            })
     })();
     written.map_err(|err| Error::FileWrite {
         path: path.to_path_buf(),
