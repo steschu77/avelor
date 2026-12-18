@@ -109,7 +109,8 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
   another type stays unread; an encrypted PDF is marked, not read; one
   that fails keeps its document without text. A body is written only while
   it is still empty. The spend limit is checked before each file the model
-  reads, and the read pauses at it (`architecture.md#jobs`). The summary: "3 read · 1 failed · 1 unread · 1 encrypted"; one
+  reads, and the read pauses at it (`architecture.md#jobs`). The summary: "3 read · 1 failed · 1 unread · 1 encrypted · 2
+  unchanged" (documents that got text meanwhile, or were removed); one
   notice names the first failure. Stop ends it; a vault switch leaves it
   for when the vault is open again (`architecture.md#journal`). The
   analysis starts as it ends, unless it was stopped, and takes the
