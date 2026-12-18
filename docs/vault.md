@@ -258,7 +258,8 @@ missing key means not starred.
 `archived` puts an entity away without deleting it. Like `starred`, it is
 only written as `archived: true`; a missing key means not archived.
 
-`rename` is kept but ignored: the app renames no file (`#filenames`).
+`rename: false` keeps the file's name as it is: the app doesn't rename it
+(`#filenames`).
 
 The `date` field carries a date, or a date-time in UTC.
 
@@ -993,10 +994,18 @@ in place of `md` (`….ab12.doc.pdf`), so the two sort together. An
 extension the indexing reads gets `.txt` after it (`….doc.md.txt`), and one
 that isn't a short ASCII word becomes `bin`.
 
-Only the files the app creates get generated names. One made with New gets
-its name once its card is left, as it has no title before
-(`saving.md#new-entries`); the app renames no file later: it keeps the slug
-of the title it had then, and the `rename` key is ignored.
+Only the files the app creates get generated names, and they follow: after
+every save through `Index::update` (every edit but the editor's text, of
+which no name is made), a file whose name is one generated for its entity,
+with its `id4` and its format's extension, gets the one its date, title
+and type give now (`filename::renamed`). A name gone stale changes at the
+next save. An entity without a `date` keeps its name's date part, which
+would otherwise follow the clock. Names chosen by hand or by another app
+keep theirs, and so does a file that says `rename: false`. Nothing is
+renamed while the vault is read. A rename that fails, the name taken or the
+file held open by another program, leaves the name for the next save. The
+steps to undo follow the file (`History::renamed`), and Undo puts the name
+back with the title.
 
 ## Vault Configuration <a id="vault-config"></a>
 

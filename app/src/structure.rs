@@ -622,6 +622,28 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
+    fn a_projects_file_is_named_after_it() {
+        let (mut h, _) = notes("project-named", 1);
+        let sent = h.call("create_project", json!({ "title": "New project" }));
+        assert!(
+            sent[0]["data"]["path"]
+                .as_str()
+                .unwrap()
+                .contains(".new-project.")
+        );
+        let project = sent[1]["ok"]["id"].as_str().unwrap().to_string();
+        let sent = undoes(
+            &mut h,
+            "set_title",
+            json!({ "id": project, "title": "Move" }),
+        );
+        let path = sent[0]["data"]["path"].as_str().unwrap();
+        let files = h.files();
+        assert!(path.contains(".move.") && files.keys().any(|f| f.to_string_lossy() == path));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
     fn a_new_task_is_pushed_before_the_answer() {
         let (mut h, ids) = notes("create-entity", 1);
         let sent = h.call(

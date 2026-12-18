@@ -197,10 +197,8 @@ opens, the host finishes it.
   that says nothing -- no title, no text, no type of an event -- that holds
   what it was made with, in memory and on disk, and that nothing is linked
   to. The day, project or link it was made with doesn't keep it.
-- **Else its file gets its name** (`Index::name_anew`), from its date,
-  title and type as they are now: the one it was made with says
-  `untitled` (`vault.md#filenames`). A file changed outside the app since
-  keeps it.
+- **Else it stays**; its file's name, `untitled` when it is made, follows
+  its title from the first save on, as any file's (`vault.md#filenames`).
 - Until then no sync sends a new event to Google
   (`calendar.md#sync-points`), and it goes to any calendar, or none
   (`calendar.md#two-way-sync`).
