@@ -128,22 +128,23 @@ export function leaveThreadLocal(doc_id, thread_id) {
 
 // ----------------------------------------------------------------------------
 // Adds `doc_id` to the project `project_id` (dropped on its sidebar pill
-// or its group row in the Documents lens); the selection stays. `step`: the
-// group it is one step with (`newGroup`).
+// or its group row in the Documents lens); nothing is published, the cards
+// follow the entity's push. `step`: the group it is one step with
+// (`newGroup`).
 export function joinProjectLocal(doc_id, project_id, step = undefined) {
   const doc = entities.get(doc_id);
   if (!doc || doc.projects?.includes(project_id)) return;
 
-  structureCall('join_project', { id: doc_id, project: project_id }, () => store.getState(), step);
+  structureCall('join_project', { id: doc_id, project: project_id }, null, step);
 }
 
 // ----------------------------------------------------------------------------
-// Removes `doc_id` from the project `project_id`; the selection stays.
+// Removes `doc_id` from the project `project_id`; nothing is published.
 export function leaveProjectLocal(doc_id, project_id) {
   const doc = entities.get(doc_id);
   if (!doc || !doc.projects?.includes(project_id)) return;
 
-  structureCall('leave_project', { id: doc_id, project: project_id }, () => store.getState());
+  structureCall('leave_project', { id: doc_id, project: project_id });
 }
 
 // ----------------------------------------------------------------------------
@@ -163,15 +164,15 @@ export function createThreadLocal(target_id, dropped_id) {
 
 // ----------------------------------------------------------------------------
 // Set `doc_id`'s labels to `labels`; the host writes them and pushes the
-// entity back. The selection stays.
+// entity back, which the cards follow. Nothing is published.
 export function setLabelsLocal(doc_id, labels) {
-  structureCall('set_labels', { id: doc_id, labels }, () => store.getState());
+  structureCall('set_labels', { id: doc_id, labels });
 }
 
 // Link `id` to `to`, null to remove its link; the host writes it and pushes
-// the entity back. The selection stays.
+// the entity back, which the cards follow. Nothing is published.
 export function setLinkLocal(id, to, step = undefined) {
-  return structureCall('set_link', { id, to }, () => store.getState(), step);
+  return structureCall('set_link', { id, to }, null, step);
 }
 
 // Title `id` `title`, an empty one removing it (`set_title`); the host
@@ -217,9 +218,10 @@ export function setBankAccountLocal(id, change) {
 }
 
 // Write the recurring payment `id`'s role as `recurring` (vault.md#recurring);
-// the host pushes the entity back. The selection stays.
+// the host pushes the entity back. Nothing is published, so a field keeps
+// the focus.
 export function setRecurringPaymentLocal(id, recurring) {
-  structureCall('set_recurring_payment', { id, recurring_payment: recurring }, () => store.getState());
+  structureCall('set_recurring_payment', { id, recurring_payment: recurring });
 }
 
 // Write the project `id`'s block as `project` (vault.md#project): its facts,
