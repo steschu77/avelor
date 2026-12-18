@@ -164,9 +164,10 @@ pub fn auto_sync(app: &mut App, now: DateTime) {
 
 // ----------------------------------------------------------------------------
 /// An auto-sync's search answered: fetch the new emails as a job -- or do
-/// nothing, if there are none (no job, no write). Dropped if another vault
-/// opened or auto-sync was switched off meanwhile; while the vault is indexed
-/// again, again at the next tick.
+/// nothing, if there are none (no job, no write), which counts as having
+/// worked; a fetch's end tells whether it did (`fetch::finish`). Dropped if
+/// another vault opened or auto-sync was switched off meanwhile; while the
+/// vault is indexed again, again at the next tick.
 pub(super) fn on_sync_listed(
     app: &mut App,
     account: Id,
@@ -190,10 +191,7 @@ pub(super) fn on_sync_listed(
         return log::info!("Email auto-sync of {account}: dropped, the vault or setting changed");
     }
     let ids = match result {
-        Ok(ids) => {
-            app.email.auto.worked(&account);
-            ids
-        }
+        Ok(ids) => ids,
         Err(e) => {
             log::warn!("Email auto-sync of {account} failed: {e}");
             // Shown once, not at every run while offline.
@@ -215,6 +213,7 @@ pub(super) fn on_sync_listed(
         .remote_values(DocumentType::Email, Some(&account), GMAIL_ID);
     let (queue, _) = plan_fetch(ids, &HashSet::new(), &known);
     if queue.is_empty() {
+        app.email.auto.worked(&account);
         return log::info!("Email auto-sync of {account}: nothing new");
     }
     if app.email.fetch.is_some() {

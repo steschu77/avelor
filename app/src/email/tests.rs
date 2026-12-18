@@ -13,7 +13,7 @@ use serde_json::json;
 use super::apply::{Action, Saved, Stored, apply_email, existing_email, fetch_action};
 use super::auto_sync::{on_sync_listed, sync_query};
 use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
-use super::fetch::{FetchPlan, finish, new_email_notice, plan_fetch, start_fetch};
+use super::fetch::{FetchPlan, finish, new_email_notice, on_downloaded, plan_fetch, start_fetch};
 use super::preview::KnownEmails;
 use crate::analysis::Analysis;
 use crate::google::accounts::AttachmentSettings;
@@ -661,6 +661,94 @@ fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     assert!(h.app.email.fetch.is_none(), "g1 is in the vault");
     let next = h.app.email.auto.next[&account];
     assert!(next <= DateTime::now(), "again at the next tick");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn an_email_that_keeps_failing_is_shown_once() {
+    let known = format!(
+        "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b31\ntitle: Known\nremote:\n  account: {CONNECTED}\n  remote:\n  - gmail-id: g1\nemail: {{}}\n---\nBody\n"
+    );
+    let mut h = with_google("email-sync-failing", EMAIL, &[("Email/known.md", known)]);
+    switch_on(&mut h, json!({}));
+    h.take();
+    let account = connected_id();
+    let root = Some(h.vault());
+    let notices = |h: &mut Harness| {
+        shape(&parse(&h.take()))
+            .iter()
+            .filter(|ev| **ev == "notice")
+            .count()
+    };
+
+    g2_fails_in_an_auto_sync(&mut h, account);
+    assert_eq!(notices(&mut h), 1, "the first failure is shown");
+
+    // The next run's search answers while the page's fetch runs.
+    let client = h.app.google.connected(account).unwrap();
+    let plan = FetchPlan {
+        account,
+        client,
+        queue: VecDeque::new(),
+        skipped: 0,
+        replace: HashSet::new(),
+        origin: Origin::Manual,
+        started: DateTime::now(),
+        analysis: None,
+        attachments: None,
+    };
+    start_fetch(&mut h.app, Text::new("email.fetching"), plan);
+    on_sync_listed(
+        &mut h.app,
+        account,
+        root.clone(),
+        DateTime::now(),
+        Ok(vec!["g2".into()]),
+    );
+    finish(&mut h.app);
+    h.run_queue();
+    h.take();
+    g2_fails_in_an_auto_sync(&mut h, account);
+    assert_eq!(notices(&mut h), 0, "failing still");
+
+    on_sync_listed(
+        &mut h.app,
+        account,
+        root,
+        DateTime::now(),
+        Ok(vec!["g1".into()]),
+    );
+    g2_fails_in_an_auto_sync(&mut h, account);
+    assert_eq!(
+        notices(&mut h),
+        1,
+        "after a run with nothing new, shown again"
+    );
+}
+
+// ------------------------------------------------------------------------
+/// An auto-sync's fetch of the email `g2`, whose download fails.
+fn g2_fails_in_an_auto_sync(h: &mut Harness, account: Id) {
+    let client = h.app.google.connected(account).unwrap();
+    let plan = FetchPlan {
+        account,
+        client,
+        queue: VecDeque::new(),
+        skipped: 0,
+        replace: HashSet::new(),
+        origin: Origin::AutoSync,
+        started: DateTime::now(),
+        analysis: None,
+        attachments: None,
+    };
+    let job = start_fetch(&mut h.app, Text::new("email.syncing"), plan);
+    // As `pump` started it.
+    h.app.email.fetch.as_mut().unwrap().in_flight = 1;
+    let offline = Error::Network {
+        msg: "offline".into(),
+    };
+    on_downloaded(&mut h.app, job, "g2".into(), Err(offline));
+    h.run_queue();
 }
 
 // ------------------------------------------------------------------------
