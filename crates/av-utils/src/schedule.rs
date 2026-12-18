@@ -19,6 +19,18 @@ enum Freq {
     Yearly,
 }
 
+impl Freq {
+    /// The fewest days one step of it moves.
+    fn min_days(self) -> i32 {
+        match self {
+            Freq::Daily => 1,
+            Freq::Weekly => 7,
+            Freq::Monthly => 28,
+            Freq::Yearly => 365,
+        }
+    }
+}
+
 /// A `BYDAY` entry: a weekday, Monday 0, and in a month the nth of them,
 /// counted from the end when negative; 0 for each.
 #[derive(Clone, Copy, Debug)]
@@ -136,8 +148,13 @@ pub fn occurrences(
     let weekday = i32::from(from.weekday());
     let mut out = Vec::new();
     let mut counted = 0;
+    // A step farther starts after `last` (2 more: a period starts before
+    // the day it was stepped from); stopping there, no date overflows.
+    let reach = last.days().saturating_sub(from.days()) / rule.freq.min_days() + 2;
     for period in 0..MAX_PERIODS {
-        let step = period * rule.interval;
+        let Some(step) = period.checked_mul(rule.interval).filter(|&s| s <= reach) else {
+            break;
+        };
         let (start, mut days) = match rule.freq {
             Freq::Daily => {
                 let date = Date::new(from.days() + step);
@@ -279,6 +296,16 @@ mod tests {
             until.map(day),
             day(last),
         )
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_huge_interval_gives_its_first_days_only() {
+        for freq in ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] {
+            let rule = format!("FREQ={freq};INTERVAL=2147483647");
+            let found = every(&rule, "2026-08-15", None, "2026-11-30");
+            assert_eq!(found, Some(days(&["2026-08-15"])), "{freq}");
+        }
     }
 
     // ------------------------------------------------------------------------
