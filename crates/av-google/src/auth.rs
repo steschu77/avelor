@@ -231,9 +231,11 @@ pub(crate) struct AccessToken {
 
 impl AccessToken {
     // ------------------------------------------------------------------------
-    /// Valid for `expires_in` seconds, minus a margin for clock and latency.
+    /// Valid for `expires_in` seconds, minus a margin for clock and latency;
+    /// a day at most (Google's last an hour).
     fn new(token: String, expires_in: u64) -> Self {
-        let expiry = Instant::now() + Duration::from_secs(expires_in.max(60) - 30);
+        let expires_in = expires_in.clamp(60, 24 * 3600);
+        let expiry = Instant::now() + Duration::from_secs(expires_in - 30);
         Self { token, expiry }
     }
 
@@ -743,6 +745,13 @@ fn respond(stream: &mut TcpStream, status: &str, body: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_huge_expiry_lasts_a_day() {
+        let token = AccessToken::new("token".to_string(), u64::MAX);
+        assert!(token.expiry < Instant::now() + Duration::from_secs(24 * 3600));
+    }
 
     // ------------------------------------------------------------------------
     #[test]

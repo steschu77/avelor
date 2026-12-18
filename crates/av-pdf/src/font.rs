@@ -83,8 +83,11 @@ impl Font {
         let first = doc.entry(dict, "FirstChar").as_int().unwrap_or(0);
         if let Some(w) = doc.entry(dict, "Widths").as_array() {
             for (i, width) in w.iter().enumerate() {
-                if let Some(width) = doc.resolve(width).as_f64() {
-                    widths.insert((first + i as i64) as u32, width);
+                let code = first
+                    .checked_add(i as i64)
+                    .and_then(|c| u32::try_from(c).ok());
+                if let (Some(code), Some(width)) = (code, doc.resolve(width).as_f64()) {
+                    widths.insert(code, width);
                 }
             }
         }

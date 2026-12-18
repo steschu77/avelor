@@ -294,8 +294,8 @@ impl<'a> Document<'a> {
                         else {
                             return None;
                         };
-                        if kind == b"n" && offset > 0 {
-                            let num = (start + i) as u32;
+                        let num = start.checked_add(i).and_then(|n| u32::try_from(n).ok());
+                        if let Some(num) = num.filter(|_| kind == b"n" && offset > 0) {
                             self.entries
                                 .entry(num)
                                 .or_insert(Entry::At(offset as usize));
@@ -687,6 +687,24 @@ mod tests {
             Document::parse(b"hello"),
             Err(Error::InvalidFileType)
         ));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn hostile_numbers_dont_overflow() {
+        let data = one_page();
+        let at = rfind(&data, b"xref\n0 ").unwrap() + b"xref\n".len();
+        let mut huge = data[..at].to_vec();
+        huge.extend(i64::MAX.to_string().as_bytes());
+        huge.extend(&data[at + 1..]);
+        let _ = Document::parse(&huge);
+
+        let doc = Document::parse(&data).unwrap();
+        let widths = vec![Object::Int(500), Object::Int(600)];
+        let font = Dict::default()
+            .with("FirstChar", Object::Int(i64::MAX))
+            .with("Widths", Object::Array(widths));
+        Font::load(&doc, &font);
     }
 
     // ------------------------------------------------------------------------
