@@ -123,8 +123,8 @@ impl Entry {
 
     /// The text the app writes to the entry's file: its document, with the
     /// file's BOM and line endings.
-    pub fn file_text(&self) -> String {
-        renormalize(&self.bom, self.crlf, self.doc.save())
+    pub fn file_text(&self) -> Result<String> {
+        Ok(renormalize(&self.bom, self.crlf, self.doc.save()?))
     }
 
     /// Whether this entry has no file yet.
@@ -463,7 +463,7 @@ impl Index {
         if !overwrite && entry.changed_on_disk()? {
             return Ok(SaveOutcome::Conflict(*id));
         }
-        write_atomic(&entry.path, entry.file_text().as_bytes())?;
+        write_atomic(&entry.path, entry.file_text()?.as_bytes())?;
         // Without a stamp the next save is a conflict: the safe side.
         let stamp = FileStamp::read(&entry.path).ok().flatten();
 

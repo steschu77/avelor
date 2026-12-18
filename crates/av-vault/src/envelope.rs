@@ -1144,8 +1144,8 @@ impl Envelope {
         serde_yaml_ng::from_str(yaml).map_err(Error::from)
     }
 
-    pub fn compose(&self) -> Option<String> {
-        serde_yaml_ng::to_string(self).ok()
+    pub fn compose(&self) -> Result<String> {
+        serde_yaml_ng::to_string(self).map_err(Error::from)
     }
 
     /// Which models may read the entity (vault.md#metadata): its own

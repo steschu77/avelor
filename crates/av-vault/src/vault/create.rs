@@ -342,7 +342,7 @@ impl Index {
     /// never over an existing file, and add it to the index.
     pub(super) fn create_at(&mut self, doc: Document, local: PathBuf) -> Result<Id> {
         let path = self.root.join(&local);
-        write_new(&path, doc.save().as_bytes())?;
+        write_new(&path, doc.save()?.as_bytes())?;
         let stamp = FileStamp::read(&path).ok().flatten();
 
         let id = doc.id();

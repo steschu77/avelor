@@ -2478,7 +2478,7 @@ fn a_conflict_puts_back_everything_an_edit_changed() {
     use crate::envelope::Event;
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
-    let before = index.get(&ids[0]).unwrap().save();
+    let before = index.get(&ids[0]).unwrap().save().unwrap();
     edit_outside(&root, 0, &ids[0], "Theirs, longer\n");
 
     let mut changes = Changes::default();
@@ -2493,9 +2493,36 @@ fn a_conflict_puts_back_everything_an_edit_changed() {
     });
     assert_eq!(edited.unwrap(), SaveOutcome::Conflict(ids[0]));
     let doc = index.get(&ids[0]).unwrap();
-    assert_eq!(doc.save(), before, "as the app last read it");
+    assert_eq!(doc.save().unwrap(), before, "as the app last read it");
     assert!(!doc.is_dirty());
     assert!(changes.saved.is_empty());
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_frontmatter_that_cant_be_written_leaves_the_file() {
+    use serde_yaml_ng::Value;
+    use serde_yaml_ng::value::{Tag, TaggedValue};
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    let path = index.entry(&ids[0]).unwrap().path.clone();
+    let before = fs::read_to_string(&path).unwrap();
+
+    let tagged = |tag: &str, value| {
+        Value::Tagged(Box::new(TaggedValue {
+            tag: Tag::new(tag),
+            value,
+        }))
+    };
+    let nested = tagged("a", tagged("b", Value::Null));
+    let edited = index.edit(&ids[0], &mut Changes::default(), |doc| {
+        let mut envelope = doc.envelope().cloned().unwrap();
+        envelope.set_extra("odd", nested);
+        doc.set_envelope(envelope);
+    });
+    assert!(edited.is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
 
     fs::remove_dir_all(&root).ok();
 }

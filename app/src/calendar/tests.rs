@@ -1523,7 +1523,7 @@ fn what_a_recurring_event_keeps_compares_equal_to_googles_instance() {
     );
     let mut doc = event_entity(&remote, Id::generate(), connected(), "cal1");
     take_exceptions(&mut doc, std::slice::from_ref(&moved));
-    let reloaded = Document::load(doc.save(), FileFormat::Markdown);
+    let reloaded = Document::load(doc.save().unwrap(), FileFormat::Markdown);
     let local = local_event(&reloaded, Path::new("x.evt.md"), connected());
     assert_eq!(local.exceptions, [exception(&moved, &local.payload)]);
     assert_eq!(local.snapshot, calendar_sync::snapshot(&normalize(&remote)));
@@ -1630,7 +1630,11 @@ fn an_arrival_in_another_zone_keeps_its_zone_both_ways() {
     let end = to_google(&fields).end.unwrap();
     assert_eq!(end.time_zone.as_deref(), Some("Europe/Berlin"));
     let doc = event_entity(&google_event(), Id::generate(), connected(), "cal1");
-    assert!(!doc.save().contains("end-tz"), "{}", doc.save());
+    assert!(
+        !doc.save().unwrap().contains("end-tz"),
+        "{}",
+        doc.save().unwrap()
+    );
 }
 
 #[test]
@@ -1788,7 +1792,7 @@ fn a_google_event_becomes_an_event_entity_that_snapshots_like_it() {
 
     // What it stores hashes like the normalized remote, so the next run
     // sees it unchanged on both sides.
-    let reloaded = Document::load(doc.save(), FileFormat::Markdown);
+    let reloaded = Document::load(doc.save().unwrap(), FileFormat::Markdown);
     let snapshot = calendar_sync::snapshot(&payload_of(&reloaded));
     assert_eq!(snapshot, calendar_sync::snapshot(&normalize(&remote)));
     assert_eq!(bookkeeping.get(SNAPSHOT), Some(snapshot.as_str()));
