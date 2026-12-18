@@ -749,7 +749,8 @@ enum PushOutcome {
     /// the last sync but not locally; or of a kind Google keeps as it is
     /// (`KEPT_TYPES`), which no change reaches.
     Pulled(Box<Event>),
-    /// Gone in Google before it could be moved.
+    /// Gone in Google before it could be moved or patched: deleted there
+    /// longer ago than Google keeps it.
     Vanished,
 }
 
@@ -783,12 +784,9 @@ fn push_one(
         .as_deref()
         .filter(|&c| c != calendar_id)
     {
-        let moved = match calendar::move_event(client, cancel, old_calendar_id, rid, calendar_id) {
-            Ok(moved) => moved,
-            Err(Error::Http {
-                status: 404 | 410, ..
-            }) => return Ok(PushOutcome::Vanished),
-            Err(e) => return Err(e),
+        let moved = calendar::move_event(client, cancel, old_calendar_id, rid, calendar_id);
+        let Some(moved) = unless_gone(moved)? else {
+            return Ok(PushOutcome::Vanished);
         };
         match after_move(l, &moved, normalize) {
             AfterMove::Record => {
@@ -806,7 +804,10 @@ fn push_one(
     let etag = etag.as_deref();
     // what Google has: the patch names what to drop by it, and its kind says
     // whether Google lets the event be changed at all
-    let remote = calendar::get_event(client, cancel, calendar_id, rid)?;
+    let remote = calendar::get_event(client, cancel, calendar_id, rid);
+    let Some(remote) = unless_gone(remote)? else {
+        return Ok(PushOutcome::Vanished);
+    };
     match change_of(&remote) {
         Change::Pull => return Ok(PushOutcome::Pulled(Box::new(remote))),
         Change::Replace => {
@@ -814,17 +815,34 @@ fn push_one(
         }
         Change::Patch => {}
     }
-    match calendar::patch_event(client, cancel, calendar_id, rid, etag, &l.payload, &remote)? {
-        WriteOutcome::Written(updated) => Ok(PushOutcome::Synced {
+    let patched =
+        calendar::patch_event(client, cancel, calendar_id, rid, etag, &l.payload, &remote);
+    match unless_gone(patched)? {
+        Some(WriteOutcome::Written(updated)) => Ok(PushOutcome::Synced {
             remote_event_id: rid.clone(),
             snapshot: l.snapshot.clone(),
             remote: updated,
         }),
-        WriteOutcome::Conflict => {
+        Some(WriteOutcome::Conflict) => {
             // Remote changed since our snapshot: fetch the winner.
-            let remote = calendar::get_event(client, cancel, calendar_id, rid)?;
-            Ok(PushOutcome::Conflict(Box::new(remote)))
+            let remote = calendar::get_event(client, cancel, calendar_id, rid);
+            let remote = unless_gone(remote)?.map(Box::new);
+            Ok(remote.map_or(PushOutcome::Vanished, PushOutcome::Conflict))
         }
+        None => Ok(PushOutcome::Vanished),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// `result`, a 404 or 410 as `None`: the event is gone in Google, which keeps
+/// a deleted one only for a while.
+fn unless_gone<T>(result: Result<T>) -> Result<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(Error::Http {
+            status: 404 | 410, ..
+        }) => Ok(None),
+        Err(e) => Err(e),
     }
 }
 
@@ -969,6 +987,22 @@ fn delete_one(
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn an_event_google_no_longer_has_is_gone_not_failed() {
+        let http = |status| {
+            Err::<(), _>(Error::Http {
+                status,
+                reason: String::new(),
+                msg: String::new(),
+            })
+        };
+        assert!(matches!(unless_gone(Ok(1)), Ok(Some(1))));
+        assert!(matches!(unless_gone(http(404)), Ok(None)));
+        assert!(matches!(unless_gone(http(410)), Ok(None)));
+        let failed = unless_gone(http(500));
+        assert!(matches!(failed, Err(Error::Http { status: 500, .. })));
+    }
 
     #[test]
     fn a_failed_push_keeps_the_sync_token_back() {
