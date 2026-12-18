@@ -7,7 +7,7 @@
 //! (`with_placeholders`), and the reply shows the vault's values in their
 //! place (`fill`): assistant.md#context.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::net::IpAddr;
 
 use av_llm::Provider;
@@ -139,70 +139,108 @@ pub type Placeholders = BTreeMap<String, Placeholder>;
 
 // ----------------------------------------------------------------------------
 /// `frontmatter` (the entity `entity` named `title`, as a model sees it)
-/// with its values as placeholders, each added to `given`; `None` if it has
-/// more than `MOST` of them.
+/// with its values as placeholders, each added to `given`; `None`, and
+/// nothing added, if it has more than `MOST` of them or a value a
+/// placeholder couldn't name back (`fill`): under a key that isn't text or
+/// has a dot, tagged, or in a list item whose id another item has too.
 pub fn with_placeholders(
     frontmatter: &mut Value,
     entity: Id,
     title: &str,
     given: &mut Placeholders,
 ) -> Option<()> {
-    let mut found = Vec::new();
-    collect(frontmatter, &mut Vec::new(), &mut found);
-    if found.len() > MOST {
-        return None;
-    }
-    let stem = slug(title);
-    for path in found {
-        let key = path.last().map(String::as_str).unwrap_or("value");
-        let base = format!("{stem}-{}", slug(key));
-        let mut name = base.clone();
-        let mut n = 2;
-        while given
-            .get(&name)
-            .is_some_and(|p| p.entity != entity || p.path != path.join("."))
-        {
-            name = format!("{base}-{n}");
-            n += 1;
-        }
-        *value_mut(frontmatter, &path)? = Value::String(format!("{{{name}}}"));
-        given.insert(
-            name,
-            Placeholder {
-                entity,
-                path: path.join("."),
-                extra: Default::default(),
-            },
-        );
-    }
+    let mut walk = Walk {
+        entity,
+        stem: slug(title),
+        given,
+        named: Placeholders::new(),
+        path: Vec::new(),
+    };
+    walk.value(frontmatter, false)?;
+    given.extend(walk.named);
     Some(())
 }
 
-/// The path of each scalar value under `value` but the kept keys at the
-/// top and the ids (a list's item by its `id`, else its index).
-fn collect(value: &Value, path: &mut Vec<String>, found: &mut Vec<Vec<String>>) {
-    match value {
-        Value::Mapping(map) => {
-            for (key, inner) in map {
-                let Some(key) = key.as_str() else { continue };
-                // an item's id names it in a path, and is no personal value
-                if key == "id" || path.is_empty() && KEPT.contains(&key) {
-                    continue;
+/// One walk of `with_placeholders`: the placeholders named so far, and the
+/// path to the value at hand.
+struct Walk<'a> {
+    entity: Id,
+    stem: String,
+    given: &'a Placeholders,
+    named: Placeholders,
+    path: Vec<String>,
+}
+
+impl Walk<'_> {
+    /// Each value under `value` a placeholder, but the kept keys at the top
+    /// and the ids that name list items (`item_key`).
+    fn value(&mut self, value: &mut Value, item: bool) -> Option<()> {
+        match value {
+            Value::Mapping(map) => {
+                for (key, inner) in map.iter_mut() {
+                    let key = key.as_str().filter(|key| !key.contains('.'))?;
+                    let kept = match self.path.is_empty() {
+                        true => KEPT.contains(&key),
+                        false => item && key == "id" && inner.is_string(),
+                    };
+                    if kept {
+                        continue;
+                    }
+                    self.path.push(key.to_string());
+                    self.value(inner, false)?;
+                    self.path.pop();
                 }
-                path.push(key.to_string());
-                collect(inner, path, found);
-                path.pop();
             }
-        }
-        Value::Sequence(items) => {
-            for (i, item) in items.iter().enumerate() {
-                path.push(item_key(item, i));
-                collect(item, path, found);
-                path.pop();
+            Value::Sequence(items) => {
+                let mut keys = HashSet::new();
+                for (i, inner) in items.iter_mut().enumerate() {
+                    let key = item_key(inner, i);
+                    if !keys.insert(key.clone()) {
+                        return None;
+                    }
+                    self.path.push(key);
+                    self.value(inner, true)?;
+                    self.path.pop();
+                }
             }
+            Value::String(_) | Value::Number(_) => *value = self.placeholder()?,
+            Value::Tagged(_) => return None,
+            Value::Null | Value::Bool(_) => {}
         }
-        Value::String(_) | Value::Number(_) => found.push(path.clone()),
-        _ => {}
+        Some(())
+    }
+
+    /// A placeholder for the value at the path, named by the title and its
+    /// key; the name the entity's value at that path already has.
+    fn placeholder(&mut self) -> Option<Value> {
+        if self.named.len() == MOST {
+            return None;
+        }
+        let path = self.path.join(".");
+        let key = self.path.last().map_or("value", String::as_str);
+        let base = format!("{}-{}", self.stem, slug(key));
+        let taken = |name: &str| {
+            let placeholder = self.given.get(name).or(self.named.get(name));
+            placeholder.is_some_and(|p| p.entity != self.entity || p.path != path)
+        };
+        let mut name = base.clone();
+        let mut n = 2;
+        while taken(&name) {
+            name = format!("{base}-{n}");
+            n += 1;
+        }
+        let value = Value::String(format!("{{{name}}}"));
+        let extra = Default::default();
+        let entity = self.entity;
+        self.named.insert(
+            name,
+            Placeholder {
+                entity,
+                path,
+                extra,
+            },
+        );
+        Some(value)
     }
 }
 
@@ -456,5 +494,27 @@ mod tests {
             .join("\n");
         let mut fm: Value = serde_yaml_ng::from_str(&many).unwrap();
         assert!(with_placeholders(&mut fm, entity, "Many", &mut Placeholders::new()).is_none());
+    }
+
+    #[test]
+    fn an_entity_with_a_value_a_placeholder_cant_name_is_left_out() {
+        let entity = Id::generate();
+        let cases = [
+            "k: v\nnotes:\n  2024: PIN 1234\n",
+            "k: v\npassport: !number X123\n",
+            "k: v\nbank.iban: DE89 3704\n",
+            "k: v\nitems:\n- id: a\n  pin: '1'\n- id: a\n  pin: '2'\n",
+            "k: v\nitems:\n- id: '1'\n  pin: '1'\n- pin: '2'\n",
+        ];
+        for yaml in cases {
+            let mut fm: Value = serde_yaml_ng::from_str(yaml).unwrap();
+            let mut given = Placeholders::new();
+            let named = with_placeholders(&mut fm, entity, "Odd", &mut given);
+            assert!(named.is_none() && given.is_empty(), "{yaml}");
+        }
+        let mut fm: Value = serde_yaml_ng::from_str("passport:\n  id: X123\n").unwrap();
+        let mut given = Placeholders::new();
+        with_placeholders(&mut fm, entity, "Maya", &mut given).unwrap();
+        assert_eq!(given["maya-id"].path, "passport.id");
     }
 }
