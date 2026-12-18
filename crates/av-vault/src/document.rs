@@ -578,19 +578,16 @@ impl Document {
 
     // ------------------------------------------------------------------------
     pub fn set_labels(&mut self, labels: Vec<String>) {
-        self.envelope_mut().labels = labels;
+        if let Some(envelope) = self.envelope_for(!labels.is_empty()) {
+            envelope.labels = labels;
+        }
     }
 
     // ------------------------------------------------------------------------
     /// Set the entity's own `classification`; `None` removes the key.
     pub fn set_classification(&mut self, class: Option<Classification>) {
-        match class {
-            Some(class) => self.envelope_mut().classification = Some(class),
-            None => {
-                if let Some(envelope) = &mut self.envelope {
-                    envelope.classification = None;
-                }
-            }
+        if let Some(envelope) = self.envelope_for(class.is_some()) {
+            envelope.classification = class;
         }
     }
 
@@ -598,13 +595,8 @@ impl Document {
     /// Link the entity to `to`, replacing an older link; `None` removes the
     /// `linked-to` key.
     pub fn set_link(&mut self, to: Option<Id>) {
-        match to {
-            Some(to) => self.envelope_mut().linked_to = Some(to),
-            None => {
-                if let Some(envelope) = &mut self.envelope {
-                    envelope.linked_to = None;
-                }
-            }
+        if let Some(envelope) = self.envelope_for(to.is_some()) {
+            envelope.linked_to = to;
         }
     }
 
@@ -612,22 +604,28 @@ impl Document {
     /// Set the entity's title. An empty (or all-whitespace) title removes the
     /// `title` key altogether; a missing title loads as `""` again.
     pub fn set_title(&mut self, title: String) {
-        let title = title.trim().to_string();
-        self.envelope_mut().title = (!title.is_empty()).then_some(title);
+        let title = Some(title.trim().to_string()).filter(|t| !t.is_empty());
+        if let Some(envelope) = self.envelope_for(title.is_some()) {
+            envelope.title = title;
+        }
     }
 
     // ------------------------------------------------------------------------
     /// Star or unstar the entity. Unstarring removes the `starred` key; a
     /// missing key loads as not starred.
     pub fn set_starred(&mut self, starred: bool) {
-        self.envelope_mut().starred = starred.then_some(true);
+        if let Some(envelope) = self.envelope_for(starred) {
+            envelope.starred = starred.then_some(true);
+        }
     }
 
     // ------------------------------------------------------------------------
     /// Archive the entity or take it out of the archive. Unarchiving removes
     /// the `archived` key; a missing key loads as not archived.
     pub fn set_archived(&mut self, archived: bool) {
-        self.envelope_mut().archived = archived.then_some(true);
+        if let Some(envelope) = self.envelope_for(archived) {
+            envelope.archived = archived.then_some(true);
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -714,6 +712,17 @@ impl Document {
     /// The envelope to change; a file without frontmatter gets one.
     fn envelope_mut(&mut self) -> &mut Envelope {
         self.envelope.get_or_insert_default()
+    }
+
+    /// The envelope to set a key in: made if missing when the key gets a
+    /// value, else only one there already, so that setting nothing on a
+    /// file without frontmatter doesn't write an empty one.
+    fn envelope_for(&mut self, value: bool) -> Option<&mut Envelope> {
+        if value {
+            Some(self.envelope_mut())
+        } else {
+            self.envelope.as_mut()
+        }
     }
 }
 
@@ -973,6 +982,20 @@ mod tests {
         assert_eq!(yaml.plain_text(), "Milk");
         let plain = Document::load("Body\n".into(), FileFormat::Markdown);
         assert_eq!(plain.plain_text(), "Body");
+    }
+
+    #[test]
+    fn setting_nothing_writes_no_frontmatter() {
+        let mut doc = Document::load("Body\n".into(), FileFormat::Markdown);
+        doc.set_starred(false);
+        doc.set_archived(false);
+        doc.set_labels(vec![]);
+        doc.set_title(" ".into());
+        doc.set_link(None);
+        doc.set_classification(None);
+        assert_eq!(doc.save(), "Body\n");
+        doc.set_starred(true);
+        assert!(doc.save().starts_with("---\n"), "{}", doc.save());
     }
 
     #[test]
