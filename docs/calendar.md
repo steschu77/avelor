@@ -28,7 +28,9 @@ entity.
 The first sync fetches the events from a year back on; later syncs only
 fetch what changed since (Google's sync token, `vault.md#remote`). Events
 are written to a folder named after the calendar beside it, e.g.
-`Calendar/Personal/`.
+`Calendar/Personal/`: without the characters and the device names
+Windows refuses, and without a leading dot, which would hide it from the
+vault's walk.
 
 ## Two-way sync <a id="two-way-sync"></a>
 
