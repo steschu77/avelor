@@ -40,7 +40,8 @@
   The words need SQLite's FTS5 with the trigram tokenizer, 3.34 or later.
 - The build bundles the page's modules and checks them
   (`development.md#the-bundled-page`); `av-bundle`'s rules have their own
-  tests. It checks the catalogs too (`localization.md#check`), with
+  tests, as have its CSS minifier, the colors' check and the icons' sprite
+  (`css`, `icons`). It checks the catalogs too (`localization.md#check`), with
   the rules of `av-bundle`'s `texts` tested the same way.
 - `cargo fmt --all --check` and
   `cargo clippy --workspace --all-targets -- -D warnings`.

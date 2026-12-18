@@ -117,149 +117,12 @@ fn process_javascript(source: &str) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// Minify `css` without changing what it means: comments are dropped,
-/// whitespace collapses to one space and goes where it can't matter -- after
-/// `{ } ; , > :` and before `{ } ; , >` -- and the `;` before a `}` goes.
-/// Before `:` it stays (`a :hover` is a descendant combinator), and so it
-/// does around `+ - *` (`calc(a + b)`). Strings and `\` escapes are copied
-/// as they are.
-fn minify_css(css: &str) -> String {
-    const NO_SPACE_AFTER: &str = "{};,>:";
-    const NO_SPACE_BEFORE: &str = "{};,>";
-
-    let mut out = String::with_capacity(css.len());
-    let mut chars = css.chars().peekable();
-    let mut space = false;
-
-    while let Some(c) = chars.next() {
-        if c == '/' && chars.peek() == Some(&'*') {
-            chars.next();
-            let mut prev = '\0';
-            for c in chars.by_ref() {
-                if prev == '*' && c == '/' {
-                    break;
-                }
-                prev = c;
-            }
-            continue;
-        }
-
-        if c.is_whitespace() {
-            space = true;
-            continue;
-        }
-
-        let tight = out
-            .chars()
-            .next_back()
-            .is_none_or(|prev| NO_SPACE_AFTER.contains(prev));
-        if space && !tight && !NO_SPACE_BEFORE.contains(c) {
-            out.push(' ');
-        }
-        space = false;
-
-        if c == '}' && out.ends_with(';') {
-            out.pop();
-        }
-        out.push(c);
-
-        match c {
-            '"' | '\'' => {
-                while let Some(s) = chars.next() {
-                    out.push(s);
-                    if s == '\\' {
-                        out.extend(chars.next());
-                    } else if s == c {
-                        break;
-                    }
-                }
-            }
-            '\\' => out.extend(chars.next()),
-            _ => {}
-        }
-    }
-
-    out
-}
-
-// ----------------------------------------------------------------------------
 fn process_css(source: &str) -> String {
     if env::var("PROFILE").as_deref() == Ok("release") {
-        minify_css(source)
+        av_bundle::css::minify(source)
     } else {
         source.to_owned()
     }
-}
-
-// ----------------------------------------------------------------------------
-/// The lines of `css` where a declaration's value has a color of its own: a
-/// hex color, a color function, `white` or `black`. Only the tokens hold
-/// colors, each with its dark value. A selector's `:` starts what looks like
-/// a value too, but its `{` drops what was found in it (`#add-btn`).
-fn color_literals(css: &str) -> Vec<usize> {
-    const FUNCTIONS: &[&str] = &[
-        "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color",
-    ];
-    const NAMES: &[&str] = &["white", "black"];
-    let ident = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-    let chars: Vec<char> = css.chars().collect();
-    let mut lines = Vec::new();
-    let mut found = Vec::new();
-    let mut line = 1;
-    let mut in_value = false;
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        let skip_to = match c {
-            '/' if chars.get(i + 1) == Some(&'*') => (i + 2..chars.len().saturating_sub(1))
-                .find(|&j| chars[j] == '*' && chars[j + 1] == '/')
-                .map(|j| j + 2),
-            '"' | '\'' => (i + 1..chars.len())
-                .find(|&j| chars[j] == c && chars[j - 1] != '\\')
-                .map(|j| j + 1),
-            _ => None,
-        };
-        if let Some(end) = skip_to {
-            line += chars[i..end].iter().filter(|&&c| c == '\n').count();
-            i = end;
-            continue;
-        }
-        match c {
-            '\n' => line += 1,
-            ':' => in_value = true,
-            ';' | '}' => {
-                lines.append(&mut found);
-                in_value = false;
-            }
-            '{' => {
-                found.clear();
-                in_value = false;
-            }
-            '#' if in_value => {
-                let digits = chars[i + 1..]
-                    .iter()
-                    .take_while(|c| c.is_ascii_hexdigit())
-                    .count();
-                let after = chars.get(i + 1 + digits).copied();
-                if [3, 4, 6, 8].contains(&digits) && !after.is_some_and(ident) {
-                    found.push(line);
-                }
-            }
-            c if in_value && c.is_ascii_alphabetic() && (i == 0 || !ident(chars[i - 1])) => {
-                let len = chars[i..].iter().take_while(|&&c| ident(c)).count();
-                let word: String = chars[i..i + len].iter().collect();
-                let call = chars.get(i + len) == Some(&'(');
-                if NAMES.contains(&word.as_str()) || call && FUNCTIONS.contains(&word.as_str()) {
-                    found.push(line);
-                }
-                i += len;
-                continue;
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    lines
 }
 
 // ----------------------------------------------------------------------------
@@ -281,7 +144,7 @@ fn inline_styles(static_dir: &Path, html: &str) -> String {
             Some(href) => {
                 let text = source(static_dir, &href);
                 if href != "css/tokens.css" {
-                    let lines = color_literals(&text);
+                    let lines = av_bundle::css::color_literals(&text);
                     assert!(
                         lines.is_empty(),
                         "{href}: a color of its own on line {lines:?}; colors are the tokens' \
@@ -301,10 +164,8 @@ fn inline_styles(static_dir: &Path, html: &str) -> String {
 
 // ----------------------------------------------------------------------------
 /// The icons, `icons/*.svg` under `static_dir` (Fluent UI System Icons), as
-/// one hidden SVG of symbols, each `#i-<file name>`: the file's `viewBox`
-/// and shapes, their `fill` left to the page's CSS (`.icon`). An icon that
-/// none of `sources` refers to, or a reference to an icon that isn't
-/// there, fails the build.
+/// one hidden SVG of symbols (`av_bundle::icons::sprite`); a problem with
+/// them or with the references of `sources` fails the build.
 fn icon_sprite(static_dir: &Path, sources: &[&str]) -> String {
     let mut files: Vec<PathBuf> = fs::read_dir(static_dir.join("icons"))
         .expect("app/static has no icons folder")
@@ -312,75 +173,16 @@ fn icon_sprite(static_dir: &Path, sources: &[&str]) -> String {
         .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
         .collect();
     files.sort();
-
-    let mut names = Vec::new();
-    let mut symbols = String::new();
-    for path in files {
-        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-        let file = format!("icons/{name}.svg");
-        let svg = source(static_dir, &file);
-        let start = svg
-            .find("<svg")
-            .unwrap_or_else(|| panic!("{file}: no <svg>"));
-        let (tag, rest) = svg[start..]
-            .split_once('>')
-            .unwrap_or_else(|| panic!("{file}: no end of <svg>"));
-        let view_box = tag
-            .split_once("viewBox=\"")
-            .and_then(|(_, after)| after.split_once('"'))
-            .map(|(view_box, _)| view_box)
-            .unwrap_or_else(|| panic!("{file}: no viewBox"));
-        let (shapes, _) = rest
-            .rsplit_once("</svg>")
-            .unwrap_or_else(|| panic!("{file}: no </svg>"));
-        let shapes = without_fill(shapes.trim());
-        symbols.push_str(&format!(
-            "<symbol id=\"i-{name}\" viewBox=\"{view_box}\">{shapes}</symbol>\n"
-        ));
-        names.push(name);
-    }
-
-    let used: Vec<String> = sources.iter().flat_map(|text| icon_refs(text)).collect();
-    for name in &names {
-        assert!(
-            used.contains(name),
-            "icons/{name}.svg: no page source refers to #i-{name}"
-        );
-    }
-    for name in &used {
-        assert!(
-            names.contains(name),
-            "#i-{name}: there is no icons/{name}.svg"
-        );
-    }
-    format!("<svg style=\"display: none\" aria-hidden=\"true\">\n{symbols}</svg>\n")
-}
-
-// ----------------------------------------------------------------------------
-/// `svg` without its `fill` attributes.
-fn without_fill(svg: &str) -> String {
-    let mut out = String::new();
-    let mut rest = svg;
-    while let Some(at) = rest.find(" fill=\"") {
-        out.push_str(&rest[..at]);
-        let value = &rest[at + " fill=\"".len()..];
-        rest = value.split_once('"').map_or("", |(_, after)| after);
-    }
-    out.push_str(rest);
-    out
-}
-
-// ----------------------------------------------------------------------------
-/// The icons `text` refers to: the names after `#i-`.
-fn icon_refs(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.match_indices("#i-")
-        .map(|(at, _)| {
-            text[at + "#i-".len()..]
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
-                .collect::<String>()
+    let icons: Vec<(String, String)> = files
+        .iter()
+        .map(|path| {
+            let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+            let svg = source(static_dir, &format!("icons/{name}.svg"));
+            (name, svg)
         })
-        .filter(|name| !name.is_empty())
+        .collect();
+    av_bundle::icons::sprite(&icons, sources)
+        .unwrap_or_else(|problems| panic!("{}", problems.join("\n")))
 }
 
 // ----------------------------------------------------------------------------

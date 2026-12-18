@@ -4,9 +4,11 @@
 //! scope that returns its exports, an import a `const` taken from them. It
 //! takes only named imports and exports, and imports for a module's side
 //! effects; unused exports are found across a build's bundles
-//! (`unused_exports`). The app's texts are checked here too (`texts`).
-//! Build-time only.
+//! (`unused_exports`). The page's CSS (`css`) and icons (`icons`) are built
+//! here too, and the app's texts checked (`texts`). Build-time only.
 
+pub mod css;
+pub mod icons;
 pub mod texts;
 
 use oxc::{
