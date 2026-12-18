@@ -1176,6 +1176,22 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
+    let mut h = with_google("calendar-auto-indexing", FULL, &[calendar_file()]);
+    let key = switch_on(&mut h);
+    let root = h.vault();
+    crate::api::switch_to(&mut h.app, root.clone());
+    assert!(h.app.indexing());
+    on_auto_listed(&mut h.app, key.clone(), Some(root), listed(true));
+    assert!(h.app.calendar.sync.is_none());
+    let next = h.app.calendar.auto.next[&key];
+    assert!(next <= DateTime::now(), "again at the next tick");
+    h.wait_indexed();
+    assert_eq!(calendar_files(&h), 1);
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn an_auto_syncs_failures_are_shown_until_a_run_succeeds() {
     let mut h = with_google("calendar-auto-failing", FULL, &[calendar_file()]);
     let failed = || SyncOutput {

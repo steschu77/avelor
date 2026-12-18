@@ -646,6 +646,25 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
+    let known = format!(
+        "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b31\ntitle: Known\nremote:\n  account: {CONNECTED}\n  remote:\n  - gmail-id: g1\nemail: {{}}\n---\nBody\n"
+    );
+    let mut h = with_google("email-sync-indexing", EMAIL, &[("Email/known.md", known)]);
+    switch_on(&mut h, json!({}));
+    let account = connected_id();
+    let root = h.vault();
+    crate::api::switch_to(&mut h.app, root.clone());
+    assert!(h.app.indexing());
+    let ids = Ok(vec!["g1".into()]);
+    on_sync_listed(&mut h.app, account, Some(root), DateTime::now(), ids);
+    assert!(h.app.email.fetch.is_none(), "g1 is in the vault");
+    let next = h.app.email.auto.next[&account];
+    assert!(next <= DateTime::now(), "again at the next tick");
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn a_complete_auto_sync_moves_its_start_on() {
     let mut h = with_google("email-sync-finish", EMAIL, &[]);
     switch_on(&mut h, json!({ "starred": true }));

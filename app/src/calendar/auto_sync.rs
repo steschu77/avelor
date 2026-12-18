@@ -86,7 +86,8 @@ pub fn auto_sync(app: &mut App, now: DateTime) {
 /// An auto-sync's list answered: sync the calendar as a job with what was
 /// listed -- or do nothing, if that changes nothing and nothing waits to be
 /// pushed (no job, no write). Dropped if another vault opened or the
-/// calendar's auto-sync was switched off meanwhile.
+/// calendar's auto-sync was switched off meanwhile; while the vault is
+/// indexed again, again at the next tick.
 pub(super) fn on_auto_listed(
     app: &mut App,
     key: SourceKey,
@@ -106,9 +107,11 @@ pub(super) fn on_auto_listed(
         Ok(changes) => changes,
         Err(e) => return auto_sync_failed(app, key, &source.name, &e),
     };
-    if app.calendar.sync.is_some() || editing_sources(app).contains(&key) {
-        // A sync started meanwhile, or one of its events is being edited:
-        // again at the next tick, or once the edit ends.
+    let busy = app.indexing() || app.calendar.sync.is_some();
+    if busy || editing_sources(app).contains(&key) {
+        // The index doesn't know the calendar entity yet, a sync started
+        // meanwhile, or one of its events is being edited: again at the next
+        // tick, or once the edit ends.
         app.calendar.auto.again(key);
         return;
     }

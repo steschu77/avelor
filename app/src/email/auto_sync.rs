@@ -165,7 +165,8 @@ pub fn auto_sync(app: &mut App, now: DateTime) {
 // ----------------------------------------------------------------------------
 /// An auto-sync's search answered: fetch the new emails as a job -- or do
 /// nothing, if there are none (no job, no write). Dropped if another vault
-/// opened or auto-sync was switched off meanwhile.
+/// opened or auto-sync was switched off meanwhile; while the vault is indexed
+/// again, again at the next tick.
 pub(super) fn on_sync_listed(
     app: &mut App,
     account: Id,
@@ -203,6 +204,11 @@ pub(super) fn on_sync_listed(
             return;
         }
     };
+    if app.indexing() {
+        // The index doesn't know every email yet.
+        app.email.auto.again(account);
+        return;
+    }
     let known = app
         .vault
         .index()
