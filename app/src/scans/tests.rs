@@ -619,6 +619,46 @@ fn a_read_pauses_before_its_next_page_at_the_spend_limit() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn files_that_join_a_read_take_the_newest_pick() {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m", "n"])
+        .replying(&["# A"])
+        .recording(&requests)
+        .start();
+    let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m, n]\n");
+    let (mut h, _) = with_scans_and("scan-join", &[(".avelor/accounts/ollama.yaml", account)]);
+    let send = |h: &mut Harness, cmd: &str, args: Value| {
+        let request = json!({ "id": 1, "cmd": cmd, "args": args });
+        h.app.on_web_message(request.to_string());
+    };
+    // Sent without running the queue, so the first file is still being read.
+    send(
+        &mut h,
+        "scan_read",
+        json!({ "watch": WATCH_ID, "files": ["a.jpg"] }),
+    );
+    let pick = json!({ "read": { "account": OLLAMA_ID, "model": "n" } });
+    send(
+        &mut h,
+        "set_watch",
+        json!({ "watch": WATCH_ID, "models": pick }),
+    );
+    send(
+        &mut h,
+        "scan_read",
+        json!({ "watch": WATCH_ID, "files": ["b.jpg"] }),
+    );
+    let ended = |t: &String| t.contains(r#""state":"done""#);
+    h.wait_for(|sent| sent.iter().any(ended));
+
+    let requests = requests.lock().unwrap().clone();
+    let chats = requests.iter().filter(|r| r.get("messages").is_some());
+    let models: Vec<&Value> = chats.map(|r| &r["model"]).collect();
+    assert_eq!(models, ["m", "n"]);
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn requests_for_unknown_watches_accounts_and_files_are_refused() {
     let (mut h, folder) = with_scans("scan-refused");
     let unknown = Id::generate();

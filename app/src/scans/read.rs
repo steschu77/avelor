@@ -237,6 +237,9 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
     if total == 0 {
         // Nothing new to read.
     } else if let Some(read) = &mut app.scans.read {
+        // The files not read yet take the newest pick.
+        read.engine = engine;
+        read.queue.pick(ai);
         read.queue.extend(queue);
         post_progress(app);
     } else {
@@ -291,7 +294,7 @@ fn pump(app: &mut App) {
     let (file, progress_file, done_file) = (name.clone(), name.clone(), name);
     let progress =
         app.progress(move |app, words: usize| on_progress(app, job, &progress_file, words));
-    let reader = engine.clone();
+    let (reader, used) = (engine.clone(), engine.clone());
     app.read_for_job(
         job,
         &engine,
@@ -301,7 +304,7 @@ fn pump(app: &mut App) {
                 progress.send_latest(words)
             })
         },
-        move |app, result| on_read(app, job, done_file, result),
+        move |app, result| on_read(app, job, done_file, &used, result),
     );
 }
 
@@ -349,14 +352,15 @@ fn on_progress(app: &mut App, job: Id, name: &str, words: usize) {
 }
 
 // ----------------------------------------------------------------------------
-/// A file was read: keep its text and report it, or the failure; then read
-/// the next. A failure that would meet every file pauses the read, this one
+/// A file was read by `engine`: keep its text and report it, or the
+/// failure; then read the next. A failure that would meet every file pauses the read, this one
 /// queued again (`ReadError::meets_all`). Ignored if the read is gone
 /// (stopped).
 fn on_read(
     app: &mut App,
     job: Id,
     name: String,
+    engine: &Engine,
     result: Result<(FolderFile, Result<String, ReadError>), Error>,
 ) {
     let Some(read) = app.scans.read.as_mut().filter(|r| r.job == job) else {
@@ -366,7 +370,7 @@ fn on_read(
     if let Ok((_, Err(e))) = &result
         && e.meets_all()
     {
-        let (watch, why) = (read.watch, e.words(&read.engine));
+        let (watch, why) = (read.watch, e.words(engine));
         read.queue.again(name.clone());
         post_page(app, watch, &name, &PageStatus::Queued);
         return app.hold_job(job, why);
@@ -374,13 +378,17 @@ fn on_read(
     let page = match result {
         Ok((file, Ok(text))) => Ok(page_of(file, text, false)),
         Ok((file, Err(ReadError::Encrypted))) => Ok(page_of(file, String::new(), true)),
-        Ok((_, Err(e))) => Err(e.words(&read.engine)),
+        Ok((_, Err(e))) => Err(e.words(engine)),
         Err(e) => {
             log::warn!("Scan read {job}: could not read {name}: {e}");
             Err(Text::new("reader.unread"))
         }
     };
-    let (watch, account) = (read.watch, read.queue.account());
+    let account = match engine {
+        Engine::Ai(ai) => Some(ai.account),
+        Engine::None { .. } => None,
+    };
+    let watch = read.watch;
     match page {
         Ok((path, ocr)) => {
             read.read += 1;
