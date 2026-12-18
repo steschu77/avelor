@@ -1,7 +1,8 @@
 [package]
 name = "av-bundle"
 version.workspace = true
-edition = "2024"
+edition.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 oxc = { workspace = true, features = ["semantic"] }
