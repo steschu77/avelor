@@ -32,8 +32,9 @@ const LEFT_OUT: &str = "(left out: the thread is long)";
 const FILES: &str = "(YAML frontmatter, then its text). Answer about it unless they ask \
 about something else.";
 
-/// What the model is told of placeholders, when it got any.
-const PLACEHOLDERS: &str = "Values in braces, like {checking-iban}, stand for personal data \
+/// What the model is told of placeholders, when it got any: with the
+/// context, or with a tool's first result that has them (`agent::run`).
+pub const PLACEHOLDERS: &str = "Values in braces, like {checking-iban}, stand for personal data \
 the user's PC keeps from you: where such a value belongs, write its placeholder as it is, \
 and the user sees the value.";
 

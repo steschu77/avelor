@@ -8,6 +8,7 @@ use av_utils::id::Id;
 use serde_json::Value;
 
 use super::handles::Handles;
+use crate::ai::context::PLACEHOLDERS;
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
@@ -22,6 +23,9 @@ pub struct Outcome {
     pub searched: Option<String>,
     /// What the gate kept from the model, each by its title and why.
     pub left_out: Vec<String>,
+    /// Its text has placeholders: the first such result of a run says what
+    /// they are, unless the system text did.
+    pub placeholders: bool,
 }
 
 impl Outcome {
@@ -84,6 +88,8 @@ pub struct Run {
     pub searched: Vec<String>,
     pub left_out: Vec<String>,
     pub handles: Handles,
+    /// The model was told what placeholders are.
+    told: bool,
 }
 
 impl Run {
@@ -91,6 +97,10 @@ impl Run {
     /// A run of `request` with at most `steps` answers calling its tools,
     /// the model shown `handles` so far. Without tools it is one call.
     pub fn new(request: ChatRequest, steps: usize, handles: Handles) -> Self {
+        let told = request
+            .system
+            .as_deref()
+            .is_some_and(|system| system.contains(PLACEHOLDERS));
         Run {
             request,
             step: 0,
@@ -103,6 +113,7 @@ impl Run {
             searched: Vec::new(),
             left_out: Vec::new(),
             handles,
+            told,
         }
     }
 
@@ -168,7 +179,7 @@ fn answered(run: &mut Run, resp: ChatResponse) -> Vec<Action> {
 }
 
 // ----------------------------------------------------------------------------
-fn done(run: &mut Run, call: &str, outcome: Outcome) -> Vec<Action> {
+fn done(run: &mut Run, call: &str, mut outcome: Outcome) -> Vec<Action> {
     let Some(at) = run
         .awaited
         .iter()
@@ -190,6 +201,10 @@ fn done(run: &mut Run, call: &str, outcome: Outcome) -> Vec<Action> {
         if !run.left_out.contains(text) {
             run.left_out.push(text.clone());
         }
+    }
+    if outcome.placeholders && !run.told {
+        run.told = true;
+        outcome.text = format!("{}\n{PLACEHOLDERS}", outcome.text);
     }
     run.awaited[at].1 = Some(result_of(&run.awaited[at].0, outcome));
     next(run)
@@ -335,6 +350,46 @@ mod tests {
     }
 
     // ------------------------------------------------------------------------
+    #[test]
+    fn the_first_result_with_placeholders_says_what_they_are() {
+        let masked = |call: &str, text: &str| Event::Done {
+            call: call.to_string(),
+            outcome: Outcome {
+                text: text.to_string(),
+                placeholders: true,
+                ..Default::default()
+            },
+        };
+        let two = || {
+            answer(
+                "",
+                &[
+                    ("a", "vault_search", json!({"words": "rent"})),
+                    ("b", "money_sums", json!({})),
+                ],
+            )
+        };
+        let mut first = run(8);
+        advance(&mut first, two());
+        advance(&mut first, masked("a", "{october-amount}"));
+        advance(&mut first, masked("b", "{october-amount-2}"));
+        let texts = |run: &Run| -> Vec<String> {
+            let results = results(&run.request).into_iter();
+            results.map(|(_, text, _)| text).collect()
+        };
+        let told = format!("{{october-amount}}\n{PLACEHOLDERS}");
+        assert_eq!(texts(&first), [told.as_str(), "{october-amount-2}"]);
+
+        // Told in the system text, the results stay as they are.
+        let mut request = run(8).request;
+        request.system = Some(format!("The context. {PLACEHOLDERS}"));
+        let mut run = Run::new(request, 8, Handles::default());
+        advance(&mut run, two());
+        advance(&mut run, masked("a", "{october-amount}"));
+        advance(&mut run, masked("b", "{october-amount-2}"));
+        assert_eq!(texts(&run), ["{october-amount}", "{october-amount-2}"]);
+    }
+
     #[test]
     fn the_calls_run_and_their_results_go_back_together() {
         let mut run = run(8);
