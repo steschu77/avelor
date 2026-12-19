@@ -4,7 +4,7 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
 use av_google::client::Client;
-use av_google::gmail::{self, EmailFilter};
+use av_google::gmail;
 use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
@@ -22,7 +22,7 @@ use crate::app::App;
 use crate::attachments;
 use crate::google;
 use crate::google::accounts::AttachmentSettings;
-use crate::google::accounts::FetchEmail;
+use crate::google::accounts::{FetchEmail, FetchFilter};
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
 use crate::jobs::{Answer, Wrote};
@@ -139,7 +139,7 @@ pub(crate) struct FetchRequest {
     pub(super) replace: Vec<String>,
     /// Remembered in the account for the next time the page opens.
     #[serde(default)]
-    pub(super) filter: EmailFilter,
+    pub(super) filter: FetchFilter,
     #[serde(default)]
     auto_update: bool,
     /// Remembered like the filter; with a level other than off, the new
@@ -394,7 +394,7 @@ pub(super) fn find_account_email(app: &App, account: Id) -> String {
 // ----------------------------------------------------------------------------
 /// What Fetch email remembers in the account.
 struct Remembered {
-    pub(super) filter: EmailFilter,
+    pub(super) filter: FetchFilter,
     auto_update: bool,
     pub(super) analysis: Option<Analysis>,
     pub(super) attachments: Option<AttachmentSettings>,

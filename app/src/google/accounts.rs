@@ -179,7 +179,7 @@ pub struct GoogleAccount {
 #[serde(rename_all = "kebab-case")]
 pub struct FetchEmail {
     #[serde(default)]
-    pub filter: EmailFilter,
+    pub filter: FetchFilter,
     #[serde(default = "auto_update_default")]
     pub auto_update: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -200,7 +200,7 @@ pub struct FetchEmail {
 impl Default for FetchEmail {
     fn default() -> Self {
         Self {
-            filter: EmailFilter::default(),
+            filter: FetchFilter::default(),
             auto_update: auto_update_default(),
             last_fetch: None,
             auto_sync: None,
@@ -213,6 +213,18 @@ impl Default for FetchEmail {
 
 fn auto_update_default() -> bool {
     true
+}
+
+// ----------------------------------------------------------------------------
+/// Fetch email's filter as the page edits it: Gmail's, with the date preset
+/// its `after` and `before` come from.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FetchFilter {
+    #[serde(flatten)]
+    pub email: EmailFilter,
+    /// `last`, `day`, `week`, `month` or `custom`; none: any time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
 }
 
 // ----------------------------------------------------------------------------
@@ -388,7 +400,7 @@ impl<'a> From<&'a CalendarSource> for CalendarMeta<'a> {
 /// The email settings as the page gets them (see `FetchEmail`).
 #[derive(Serialize)]
 pub struct FetchEmailMeta<'a> {
-    pub filter: &'a EmailFilter,
+    pub filter: &'a FetchFilter,
     pub auto_update: bool,
     pub last_fetch: Option<DateTime>,
     pub auto_sync: Option<&'a AutoSync>,
@@ -857,11 +869,13 @@ last-sync: 2026-09-27T10:30:00Z
     // ------------------------------------------------------------------------
     #[test]
     fn email_settings_round_trip_in_the_account_file() {
-        let email = "  fetch-email:\n    filter:\n      labels: [Umzug]\n      since: week\n    last-fetch: 2026-09-22T12:10:00Z\n    attachments:\n      enabled: true\n      patterns: ['*.pdf']\n      read: true\n      models:\n        read:\n          account: 01a0e1cc-a24c-7490-82fe-e75669985b42\n          model: gemini-3.8-flash\n      custom: kept\n";
+        let email = "  fetch-email:\n    filter:\n      labels: [Umzug]\n      since: week\n      after: 2026-09-15T22:00:00Z\n    last-fetch: 2026-09-22T12:10:00Z\n    attachments:\n      enabled: true\n      patterns: ['*.pdf']\n      read: true\n      models:\n        read:\n          account: 01a0e1cc-a24c-7490-82fe-e75669985b42\n          model: gemini-3.8-flash\n      custom: kept\n";
         let yaml = GOOGLE.replacen("  custom: kept\n", &format!("  custom: kept\n{email}"), 1);
         let file: AccountFile = serde_yaml_ng::from_str(&yaml).unwrap();
         let email = file.google.fetch_email.as_ref().unwrap();
-        assert_eq!(email.filter.labels, ["Umzug"]);
+        assert_eq!(email.filter.email.labels, ["Umzug"]);
+        assert_eq!(email.filter.since.as_deref(), Some("week"));
+        assert!(email.filter.email.after.is_some());
         assert!(email.auto_update, "auto-update defaults to on");
         assert_eq!(
             email.last_fetch.map(|d| d.as_iso8601()).as_deref(),
