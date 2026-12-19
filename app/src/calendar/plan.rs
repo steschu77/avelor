@@ -144,12 +144,12 @@ pub(super) fn build_job(
         push,
         normalize,
         exception,
-        calendars: vec![CalendarJob {
+        calendar: CalendarJob {
             events: locals,
             elsewhere,
             listed,
             ..calendar_job(app, account, Some(calendar), source)
-        }],
+        },
     };
     (job, events)
 }
@@ -163,7 +163,7 @@ fn of_calendar(doc: &Document, calendar: Id) -> bool {
 
 // ----------------------------------------------------------------------------
 /// The job's part for `source` without its events: the calendar entity's
-/// path and bookkeeping, if it has one yet.
+/// bookkeeping, if it has one yet.
 pub(super) fn calendar_job(
     app: &App,
     account: Id,
@@ -174,8 +174,6 @@ pub(super) fn calendar_job(
     let remote = entry.and_then(|e| e.doc.remote_from(Some(&account)));
     let property = |key| remote.and_then(|r| r.get(key)).map(str::to_string);
     CalendarJob {
-        calendar_path: entry.map(|e| e.local.clone()).unwrap_or_default(),
-        local_calendar_id: calendar.map(|id| id.to_string()).unwrap_or_default(),
         remote_calendar_id: source.id.clone(),
         sync_token: property(SYNC_TOKEN),
         stored_time_min: property(TIME_MIN),

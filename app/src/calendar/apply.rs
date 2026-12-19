@@ -151,7 +151,6 @@ fn apply_effect(
             remote,
             remote_calendar_id,
             exceptions,
-            ..
         } => {
             create_event(app, sync, &remote, &exceptions, &remote_calendar_id)?;
             counts.created += 1;
@@ -266,9 +265,7 @@ fn apply_effect(
                 false => counts.created += 1,
             }
         }
-        Effect::SetSyncToken {
-            token, time_min, ..
-        } => {
+        Effect::SetSyncToken { token, time_min } => {
             app.edit_written(|index, changes| {
                 index.edit(&sync.calendar, changes, |doc| {
                     set_bookkeeping(doc, account, |r| {
