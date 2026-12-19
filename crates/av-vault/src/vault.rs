@@ -36,8 +36,10 @@ mod trash;
 
 pub use create::NewEntity;
 pub use indexing::{IndexControl, IndexEvent, index_vault};
-pub use steps::{Changes, FileState, FileStep, InTrash, Op, Place};
+pub use steps::{Changes, FileStep, Op};
 pub use trash::Trashed;
+
+use steps::{FileState, InTrash};
 
 // ----------------------------------------------------------------------------
 /// A file's text as read, its BOM and line endings kept, with the stamp the
@@ -149,7 +151,7 @@ impl Entry {
 
     /// Whether the file changed (or went away) since the app last read or
     /// wrote it.
-    pub fn changed_on_disk(&self) -> Result<bool> {
+    pub(crate) fn changed_on_disk(&self) -> Result<bool> {
         Ok(FileStamp::read(&self.path)? != self.doc.stamp())
     }
 
@@ -199,7 +201,7 @@ impl Index {
 
     /// Drop `id`'s entry from the index and return it. Only the in-memory index
     /// changes: a file on disk stays, and comes back on the next indexing.
-    pub fn remove(&mut self, id: &Id) -> Option<Entry> {
+    pub(crate) fn remove(&mut self, id: &Id) -> Option<Entry> {
         let i = self.by_id.remove(id)?;
         let entry = self.documents.swap_remove(i);
         // swap_remove moved the former last entry into slot `i`.
@@ -458,7 +460,7 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    pub fn members_of(&self, project_id: &Id) -> Vec<&Entry> {
+    pub(crate) fn members_of(&self, project_id: &Id) -> Vec<&Entry> {
         self.documents
             .iter()
             .filter(|e| e.doc.projects().iter().any(|p| p == project_id))

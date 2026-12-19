@@ -251,7 +251,7 @@ const CLASSIFICATIONS: [(&str, Classification); 4] = [
 // ----------------------------------------------------------------------------
 impl Classification {
     /// A known value (case-insensitive), or `Other`.
-    pub fn parse(s: &str) -> Classification {
+    pub(crate) fn parse(s: &str) -> Classification {
         CLASSIFICATIONS
             .iter()
             .find(|(name, _)| name.eq_ignore_ascii_case(s))
@@ -260,7 +260,7 @@ impl Classification {
     }
 
     /// The value as written to disk.
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         match self {
             Classification::Other(s) => s,
             known => CLASSIFICATIONS
@@ -285,7 +285,7 @@ impl Classification {
     }
 
     /// The stricter of `self` and `other`.
-    pub fn stricter(self, other: Classification) -> Classification {
+    pub(crate) fn stricter(self, other: Classification) -> Classification {
         if other.rank() > self.rank() {
             other
         } else {

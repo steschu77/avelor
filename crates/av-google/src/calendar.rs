@@ -121,28 +121,11 @@ pub struct Event {
 // ----------------------------------------------------------------------------
 /// The kind of an event Gmail made from a mail (a flight, a hotel stay): no
 /// app may change it, but one may delete it.
-pub const FROM_GMAIL: &str = "fromGmail";
+pub(crate) const FROM_GMAIL: &str = "fromGmail";
 
 /// The kinds of event Google keeps as they are: an app can't change what
 /// the sync keeps of them, nor delete or make one.
 pub const KEPT_TYPES: [&str; 4] = ["birthday", "outOfOffice", "workingLocation", "focusTime"];
-
-impl Event {
-    // ------------------------------------------------------------------------
-    /// The pushable payload: identity and server-owned fields stripped.
-    /// This is also what the change-detection snapshot hashes — one code
-    /// path for both, so they can never disagree.
-    pub fn payload(&self) -> Event {
-        let mut p = self.clone();
-        p.id = None;
-        p.etag = None;
-        p.recurring_event_id = None;
-        p.created = None;
-        p.updated = None;
-        p.event_type = None;
-        p
-    }
-}
 
 // ----------------------------------------------------------------------------
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -194,7 +177,7 @@ impl Page for EventList {
 
 // ----------------------------------------------------------------------------
 /// The result of a write that assumed a server state.
-pub enum WriteOutcome {
+pub(crate) enum WriteOutcome {
     Written(Box<Event>),
     /// The server's state differs from what the write assumed: the event id
     /// is taken (insert), or the event changed since its etag (patch).
@@ -203,7 +186,7 @@ pub enum WriteOutcome {
 
 // ----------------------------------------------------------------------------
 /// The result of a delete that assumed a server state.
-pub enum DeleteOutcome {
+pub(crate) enum DeleteOutcome {
     Deleted,
     /// The event isn't there (anymore): deleted before.
     Gone,
@@ -252,7 +235,7 @@ pub fn list_calendars(client: &Client, cancel: &Cancel) -> Result<Vec<CalendarLi
 /// full list starts at `time_min` and includes deleted events, so the sync
 /// token it issues covers future deletions. Also whether it was a full
 /// list.
-pub fn list_events(
+pub(crate) fn list_events(
     client: &Client,
     cancel: &Cancel,
     calendar_id: &str,
@@ -275,7 +258,7 @@ pub fn list_events(
 
 // ----------------------------------------------------------------------------
 /// Create `event` under the id it carries; `Conflict` if that id is taken.
-pub fn insert_event(
+pub(crate) fn insert_event(
     client: &Client,
     cancel: &Cancel,
     calendar_id: &str,
@@ -291,7 +274,7 @@ pub fn insert_event(
 /// (`patch_body`); with an `etag`, only if the event hasn't changed since
 /// (`Conflict` otherwise). A patch Google refuses is logged by its shape,
 /// its keys without their values.
-pub fn patch_event(
+pub(crate) fn patch_event(
     client: &Client,
     cancel: &Cancel,
     calendar_id: &str,
@@ -390,7 +373,7 @@ fn named_flat(key: &str, value: &Value) -> String {
 // ----------------------------------------------------------------------------
 /// Delete the event; with an `etag`, only if it hasn't changed since
 /// (`Conflict` otherwise).
-pub fn delete_event(
+pub(crate) fn delete_event(
     client: &Client,
     cancel: &Cancel,
     calendar_id: &str,
@@ -412,7 +395,7 @@ pub fn delete_event(
 }
 
 // ----------------------------------------------------------------------------
-pub fn get_event(
+pub(crate) fn get_event(
     client: &Client,
     cancel: &Cancel,
     calendar_id: &str,
@@ -423,7 +406,7 @@ pub fn get_event(
 
 // ----------------------------------------------------------------------------
 /// Move an event to another calendar (both must belong to the account).
-pub fn move_event(
+pub(crate) fn move_event(
     client: &Client,
     cancel: &Cancel,
     from_calendar_id: &str,

@@ -34,4 +34,4 @@ pub use types::{ChatRequest, ChatResponse, Message, Part, Role, StopReason};
 pub use types::{Echo, Tool, ToolCall, ToolChoice, ToolResult};
 pub use types::{ModelInfo, PROVIDERS, Provider, ProviderSpec, base_url};
 pub use usage::Price;
-pub use usage::{Ledger, Totals, Usage};
+pub use usage::{Ledger, LedgerEntry, Totals, Usage};

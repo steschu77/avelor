@@ -171,7 +171,7 @@ pub(crate) trait Page: DeserializeOwned {
 
 // ----------------------------------------------------------------------------
 /// Everything a list walk produced.
-pub struct Listed<T> {
+pub(crate) struct Listed<T> {
     pub items: Vec<T>,
     /// For the next incremental list (syncable endpoints only).
     pub next_sync_token: Option<String>,

@@ -72,7 +72,7 @@ pub struct FileStep {
 // ----------------------------------------------------------------------------
 /// Where a step's file is.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Place {
+pub(crate) enum Place {
     /// In the vault, holding a state.
     Vault(FileState),
     /// In the trash, where a move put it; `None` before any did, for a file
@@ -84,7 +84,7 @@ pub enum Place {
 /// Where a step's file is in the trash: its path, vault-relative (in
 /// `.trash/`), and its stamp, which it keeps while nothing changes it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct InTrash {
+pub(crate) struct InTrash {
     pub(super) at: PathBuf,
     pub(super) stamp: Option<FileStamp>,
 }
@@ -217,7 +217,7 @@ impl FileStep {
 /// frontmatter's source block, the bookkeeping of the writer the file came
 /// from (a calendar sync's `remote` properties), is no part of it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FileState {
+pub(crate) struct FileState {
     envelope: Option<Box<Envelope>>,
     pub(super) body: Option<String>,
 }

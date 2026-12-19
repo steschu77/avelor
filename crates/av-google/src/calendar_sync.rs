@@ -35,7 +35,7 @@ pub fn snapshot(payload: &impl Serialize) -> String {
 /// Our UUIDv7 as a Google event id: hex with the dashes stripped is valid
 /// base32hex alphabet, making inserts idempotent (a retry finds the id
 /// taken and adopts instead of duplicating).
-pub fn google_id_for(local_id: &str) -> String {
+pub(crate) fn google_id_for(local_id: &str) -> String {
     local_id
         .chars()
         .filter(|c| c.is_ascii_hexdigit())
@@ -374,7 +374,7 @@ impl SyncOutput {
 /// A local event to push (`plan`): its index into `CalendarJob::events`,
 /// and the etag a patch may assume of the remote (If-Match).
 #[derive(Debug, PartialEq)]
-pub struct Push {
+pub(crate) struct Push {
     pub index: usize,
     pub etag: Option<String>,
     /// The remote id of the event's own earlier insert, found by the list
@@ -420,7 +420,7 @@ pub struct Push {
 /// | equal to local       | refresh          | refresh                 |
 /// | untouched            | refresh          | push with delta's etag  |
 /// | otherwise            | overwrite        | conflict                |
-pub fn plan(job: &SyncJob, deltas: &[Event], out: &mut SyncOutput) -> Vec<Push> {
+pub(crate) fn plan(job: &SyncJob, deltas: &[Event], out: &mut SyncOutput) -> Vec<Push> {
     let (cal, push, normalize) = (&job.calendar, job.push, job.normalize);
     let locals = &cal.events;
     let mut by_remote: HashMap<&str, usize> = HashMap::new();
@@ -1096,7 +1096,7 @@ mod tests {
         SyncJob {
             time_min: "2026-01-01T00:00:00Z".into(),
             push,
-            normalize: Event::payload,
+            normalize: payload_of,
             exception: kept,
             calendar: cal,
         }
@@ -1112,7 +1112,7 @@ mod tests {
     }
 
     fn run_plan(cal: &CalendarJob, deltas: &[Event]) -> (SyncOutput, Vec<usize>) {
-        let (out, pushes) = plan_with(cal, deltas, true, Event::payload);
+        let (out, pushes) = plan_with(cal, deltas, true, payload_of);
         (out, pushes.into_iter().map(|p| p.index).collect())
     }
 
@@ -1131,11 +1131,25 @@ mod tests {
         (out, pushes)
     }
 
+    /// `event` as the app would push it: without its identity and what only
+    /// Google sets.
+    fn payload_of(event: &Event) -> Event {
+        Event {
+            id: None,
+            etag: None,
+            recurring_event_id: None,
+            created: None,
+            updated: None,
+            event_type: None,
+            ..event.clone()
+        }
+    }
+
     /// A local side that doesn't keep attendees.
     fn without_attendees(event: &Event) -> Event {
         Event {
             attendees: None,
-            ..event.payload()
+            ..payload_of(event)
         }
     }
 
@@ -1230,7 +1244,7 @@ mod tests {
             ..Event::default()
         };
         let mut l = local("a", Some("ra"), "", Some("stale"), false);
-        l.snapshot = snapshot(&remote.payload());
+        l.snapshot = snapshot(&payload_of(&remote));
         let (out, pushes) = run_plan(&job(vec![l]), &[remote]);
         assert!(
             pushes.is_empty(),
@@ -1253,12 +1267,7 @@ mod tests {
         // Pushed with etag e2, edited locally since; the delta is our push.
         let mut l = local("a", Some("ra"), "edited", Some("pushed"), false);
         l.etag = Some("\"e2\"".into());
-        let (out, pushes) = plan_with(
-            &job(vec![l]),
-            &[delta("ra", "confirmed")],
-            true,
-            Event::payload,
-        );
+        let (out, pushes) = plan_with(&job(vec![l]), &[delta("ra", "confirmed")], true, payload_of);
         assert!(out.effects.is_empty() && out.report.conflicts.is_empty());
         assert_eq!(
             pushes,
@@ -1274,7 +1283,7 @@ mod tests {
     fn a_refresh_that_records_nothing_new_is_left_out() {
         // Synced with etag e2; the delta is that version again (the echo
         // of our push, listed again while nothing changed).
-        let synced = snapshot(&delta("ra", "confirmed").payload());
+        let synced = snapshot(&payload_of(&delta("ra", "confirmed")));
         let mut l = local("a", Some("ra"), &synced, Some(&synced), false);
         l.etag = Some("\"e2\"".into());
         let cal = job(vec![l]);
@@ -1371,7 +1380,7 @@ mod tests {
             local("c", Some("rc"), "h3", Some("old"), false), // changed
             local("d", None, "h4", None, false),              // never synced
         ]);
-        let (out, pushes) = plan_with(&cal, &[], false, Event::payload);
+        let (out, pushes) = plan_with(&cal, &[], false, payload_of);
         assert!(pushes.is_empty() && out.effects.is_empty());
     }
 
@@ -1477,7 +1486,7 @@ mod tests {
     #[test]
     fn a_local_delete_is_pushed_only_two_way() {
         let cal = job(vec![trashed("a", "ra")]);
-        let (out, pushes) = plan_with(&cal, &[], true, Event::payload);
+        let (out, pushes) = plan_with(&cal, &[], true, payload_of);
         assert!(out.effects.is_empty());
         assert_eq!(
             pushes,
@@ -1488,7 +1497,7 @@ mod tests {
             }],
             "with the stored etag"
         );
-        let (out, pushes) = plan_with(&cal, &[], false, Event::payload);
+        let (out, pushes) = plan_with(&cal, &[], false, payload_of);
         assert!(out.effects.is_empty() && pushes.is_empty());
 
         let with = |push: bool| {
@@ -1572,7 +1581,7 @@ mod tests {
 
         // Equal: recorded under its id.
         let equal = LocalEvent {
-            snapshot: snapshot(&listed.payload()),
+            snapshot: snapshot(&payload_of(&listed)),
             ..unsynced()
         };
         let (out, pushes) = run_plan(&job(vec![equal]), std::slice::from_ref(&listed));
@@ -1589,7 +1598,7 @@ mod tests {
 
         // Changed since: patched there, with the delta's etag.
         let cal = job(vec![unsynced()]);
-        let (out, pushes) = plan_with(&cal, std::slice::from_ref(&listed), true, Event::payload);
+        let (out, pushes) = plan_with(&cal, std::slice::from_ref(&listed), true, payload_of);
         assert!(out.effects.is_empty() && out.report.conflicts.is_empty());
         assert_eq!(
             pushes,
@@ -1601,7 +1610,7 @@ mod tests {
         );
 
         // Pull only: recorded, the change stays pending.
-        let (out, pushes) = plan_with(&cal, std::slice::from_ref(&listed), false, Event::payload);
+        let (out, pushes) = plan_with(&cal, std::slice::from_ref(&listed), false, payload_of);
         assert!(pushes.is_empty());
         let [Effect::SetRemote { snapshot, .. }] = &out.effects[..] else {
             panic!("expected one SetRemote");
@@ -1665,7 +1674,7 @@ mod tests {
         let (out, pushes) = run_plan(&cal, &[]);
         assert_eq!(pushes, [0]);
         assert!(out.effects.is_empty());
-        let (_, pushes) = plan_with(&cal, &[], false, Event::payload);
+        let (_, pushes) = plan_with(&cal, &[], false, payload_of);
         assert!(pushes.is_empty(), "pull only, the move waits");
     }
 
@@ -1721,7 +1730,7 @@ mod tests {
             etag: Some("e3".into()),
             ..payload(summary)
         };
-        let decide = |l: &LocalEvent, m: &Event| after_move(l, m, Event::payload);
+        let decide = |l: &LocalEvent, m: &Event| after_move(l, m, payload_of);
         assert_eq!(decide(&synced("x", "x"), &moved("x")), AfterMove::Record);
         assert_eq!(decide(&synced("y", "x"), &moved("y")), AfterMove::Record);
         assert_eq!(decide(&synced("y", "x"), &moved("x")), AfterMove::Patch);

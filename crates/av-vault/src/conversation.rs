@@ -23,7 +23,7 @@ impl ConversationMessage {
 impl Conversation {
     // ------------------------------------------------------------------------
     /// The message `id`, if it is in the tree.
-    pub fn message(&self, id: Id) -> Option<&ConversationMessage> {
+    pub(crate) fn message(&self, id: Id) -> Option<&ConversationMessage> {
         self.messages.iter().find(|m| m.id == Some(id))
     }
 
