@@ -538,6 +538,10 @@
     "other": "{n} entradas leídas"
   },
   "chat.refused": "El modelo se negó a responder.",
+  "chat.related": {
+    "one": "{n} entrada relacionada",
+    "other": "{n} entradas relacionadas"
+  },
   "chat.reply_failed": "La respuesta falló.",
   "chat.reply_save_failed": "No se pudo guardar la respuesta: {error}",
   "chat.save_as_document": "Guardar como documento",
