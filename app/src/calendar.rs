@@ -392,7 +392,7 @@ fn start(
 ) -> Id {
     let label = Text::new("calendar.syncing").arg("name", source.name.as_str());
     let job_id = app.start_job(JobKind::CalendarSync, label, 1);
-    let auto_sync = job.calendars.iter().any(|c| c.listed.is_some());
+    let auto_sync = job.calendar.listed.is_some();
     log::info!(
         "Calendar sync {job_id}: {} of {account}, {} events, {}{}",
         source.id,

@@ -162,8 +162,6 @@ fn a_sync_writes_its_events_and_finishes_the_accounts_sync() {
     let output = SyncOutput {
         effects: vec![
             Effect::CreateLocal {
-                calendar_path: PathBuf::new(),
-                local_calendar_id: CAL.into(),
                 remote: google_event(),
                 remote_calendar_id: "cal1".into(),
                 exceptions: vec![google_instance(
@@ -173,7 +171,6 @@ fn a_sync_writes_its_events_and_finishes_the_accounts_sync() {
                 )],
             },
             Effect::SetSyncToken {
-                calendar_path: PathBuf::new(),
                 token: "token-2".into(),
                 time_min: "2025-10-07T00:00:00Z".into(),
             },
@@ -488,14 +485,14 @@ fn two_way_jobs_take_the_calendars_deleted_events() {
     ];
     let h = with_google("calendar-trashed", FULL, &files);
     let (job, events) = planned(&h, true);
-    let [l] = &job.calendars[0].events[..] else {
+    let [l] = &job.calendar.events[..] else {
         panic!("one deleted event");
     };
     assert!(l.deleted && l.wants_push("cal1"));
     assert_eq!(l.path, Path::new(".trash/Calendar/Personal/a.evt.md"));
     assert!(events.contains_key(&l.path));
     let (job, _) = planned(&h, false);
-    assert!(job.calendars[0].events.is_empty(), "pull only: no deletes");
+    assert!(job.calendar.events.is_empty(), "pull only: no deletes");
 }
 
 // ------------------------------------------------------------------------
@@ -650,7 +647,7 @@ fn an_event_moves_into_a_calendar_never_synced() {
 
     let source = find_source(&h.app, connected(), "cal2").unwrap();
     let (job, _) = build_job(&h.app, connected(), work, &source, true, None);
-    let cal = &job.calendars[0];
+    let cal = &job.calendar;
     assert!(cal.sync_token.is_none(), "its first sync");
     let [moved] = &cal.events[..] else {
         panic!("the moved event");
@@ -906,7 +903,7 @@ fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
     h.call("set_title", json!({ "id": id, "title": "Dentist" }));
     let next = &h.app.calendar.auto.next;
     assert!(next.contains_key(&key), "not due while its card is open");
-    assert!(planned(&h, true).0.calendars[0].events.is_empty());
+    assert!(planned(&h, true).0.calendar.events.is_empty());
 
     // Another list in flight keeps its run from going out in this test.
     h.app.calendar.auto.listing = Some(key.clone());
@@ -914,7 +911,7 @@ fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
     let next = &h.app.calendar.auto.next;
     assert!(!next.contains_key(&key), "due: its card was left");
     let (job, _) = planned(&h, true);
-    let [event] = &job.calendars[0].events[..] else {
+    let [event] = &job.calendar.events[..] else {
         panic!("the new event");
     };
     assert!(event.wants_push("cal1"));
@@ -947,20 +944,20 @@ fn an_event_moved_to_another_calendar_is_left_to_it() {
     );
 
     let (job, _) = planned(&h, true);
-    let cal = &job.calendars[0];
+    let cal = &job.calendar;
     assert!(cal.events.is_empty());
     assert_eq!(cal.elsewhere, HashSet::from(["abc".to_string()]));
 
     let source = find_source(&h.app, connected(), "cal2").unwrap();
     let (job, _) = build_job(&h.app, connected(), work, &source, true, None);
-    let [l] = &job.calendars[0].events[..] else {
+    let [l] = &job.calendar.events[..] else {
         panic!("the moved event");
     };
     assert!(
         l.wants_push("cal2"),
         "its move is pushed by its new calendar"
     );
-    assert!(job.calendars[0].elsewhere.is_empty());
+    assert!(job.calendar.elsewhere.is_empty());
 }
 
 // ------------------------------------------------------------------------
@@ -978,7 +975,7 @@ fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
     assert!(!next.contains_key(&key), "due: the delete is pushed");
 
     let (job, events) = planned(&h, true);
-    let path = job.calendars[0].events[0].path.clone();
+    let path = job.calendar.events[0].path.clone();
     let job_id = begin(&mut h, events);
     let output = SyncOutput {
         effects: vec![Effect::CancelTrashed {
@@ -999,7 +996,7 @@ fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
     assert!(text.contains("status: cancelled"), "{text}");
     assert!(text.contains("etag: '\"2\"'"), "{text}");
     let (job, _) = planned(&h, true);
-    assert!(job.calendars[0].events.is_empty(), "done with it");
+    assert!(job.calendar.events.is_empty(), "done with it");
 
     // A restore brings it back cancelled.
     let sent = h.call("restore_entity", json!({ "path": event_file().0 }));
@@ -1027,7 +1024,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
     h.call("delete_entity", json!({ "id": EV }));
     let come_back = |h: &mut Harness| {
         let (job, events) = planned(h, true);
-        let path = job.calendars[0].events[0].path.clone();
+        let path = job.calendar.events[0].path.clone();
         let job_id = begin(h, events);
         let output = SyncOutput {
             effects: vec![Effect::RestoreLocal {

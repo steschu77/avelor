@@ -1,7 +1,7 @@
 //! The Google Calendar sync engine; its shape, the exceptions and the
-//! deletes: calendar.md#design. Effects are applied in order; each
-//! calendar's `SetSyncToken` comes last and must only be applied if
-//! everything before it was.
+//! deletes: calendar.md#design. Effects are applied in order;
+//! `SetSyncToken` comes last and must only be applied if everything before
+//! it was.
 //!
 //! The decision core is `plan()`, a pure function over (local snapshot, remote
 //! deltas) — unit-tested with no HTTP anywhere near it. Change detection: an
@@ -46,6 +46,7 @@ pub fn google_id_for(local_id: &str) -> String {
 // ----------------------------------------------------------------------------
 // job input (built on the caller's UI thread)
 
+#[derive(Clone)]
 pub struct LocalEvent {
     pub local_id: String,
     pub path: PathBuf,
@@ -133,9 +134,8 @@ impl LocalEvent {
 }
 
 // ----------------------------------------------------------------------------
+#[derive(Clone)]
 pub struct CalendarJob {
-    pub calendar_path: PathBuf,
-    pub local_calendar_id: String,
     /// The linked Google calendar.
     pub remote_calendar_id: String,
     pub sync_token: Option<String>,
@@ -155,6 +155,7 @@ pub struct CalendarJob {
 
 // ----------------------------------------------------------------------------
 /// What a calendar's events list found (`list_changes`).
+#[derive(Clone)]
 pub struct Changes {
     /// Google's deltas since the sync token; after a full list, every event
     /// from the time-min on.
@@ -169,10 +170,10 @@ pub struct Changes {
 
 // ----------------------------------------------------------------------------
 pub struct SyncJob {
-    /// The RFC 3339 lower bound of a calendar's first full sync (the
+    /// The RFC 3339 lower bound of the calendar's first full sync (the
     /// caller's choice, e.g. a year back).
     pub time_min: String,
-    /// Push local changes (the account may write the calendars); pull
+    /// Push local changes (the account may write the calendar); pull
     /// only otherwise: local changes then stay pending.
     pub push: bool,
     /// A remote event as the local side would store it, in Google's shape
@@ -186,24 +187,22 @@ pub struct SyncJob {
     /// side keeps nothing of it. Whether an instance is pulled compares only
     /// this.
     pub exception: fn(&Event, &Event) -> Event,
-    pub calendars: Vec<CalendarJob>,
+    pub calendar: CalendarJob,
 }
 
 impl SyncJob {
     // ------------------------------------------------------------------------
-    /// Whether running the job would change anything, given its calendars'
+    /// Whether running the job would change anything, given its calendar's
     /// listed changes (`CalendarJob::listed`): a full list (its new token
     /// is kept), a delta to pull or record, or a local event to push. A
     /// calendar not listed yet counts as work.
     pub fn has_work(&self) -> bool {
-        self.calendars.iter().any(|cal| {
-            let Some(changes) = &cal.listed else {
-                return true;
-            };
-            let mut out = SyncOutput::default();
-            let pushes = plan(cal, &changes.deltas, self, &mut out);
-            changes.full || !pushes.is_empty() || !out.effects.is_empty()
-        })
+        let Some(changes) = &self.calendar.listed else {
+            return true;
+        };
+        let mut out = SyncOutput::default();
+        let pushes = plan(self, &changes.deltas, &mut out);
+        changes.full || !pushes.is_empty() || !out.effects.is_empty()
     }
 }
 
@@ -214,8 +213,6 @@ pub enum Effect {
     /// A new event, with the instances Google reports of it if it is a
     /// recurring event.
     CreateLocal {
-        calendar_path: PathBuf,
-        local_calendar_id: String,
         remote: Event,
         remote_calendar_id: String,
         exceptions: Vec<Event>,
@@ -226,7 +223,10 @@ pub enum Effect {
         remote_calendar_id: String,
     },
     /// Remote tombstone for an unchanged local event: set status only.
-    CancelLocal { path: PathBuf, etag: Option<String> },
+    CancelLocal {
+        path: PathBuf,
+        etag: Option<String>,
+    },
     /// Both sides changed: preserve the local version as a sibling, then
     /// let the remote version win the file (None = remote cancelled it).
     Conflict {
@@ -257,7 +257,10 @@ pub enum Effect {
     /// Google too -- deleted by this sync, or there: its trashed file says
     /// so (`cancelled`, and the `etag` if known), so no sync deletes it
     /// again.
-    CancelTrashed { path: PathBuf, etag: Option<String> },
+    CancelTrashed {
+        path: PathBuf,
+        etag: Option<String>,
+    },
     /// An event deleted locally changed in Google since: it comes back from
     /// the trash (`path`) with the remote version, and the instances Google
     /// reports of it if it is a recurring event.
@@ -268,7 +271,6 @@ pub enum Effect {
         exceptions: Vec<Event>,
     },
     SetSyncToken {
-        calendar_path: PathBuf,
         token: String,
         time_min: String,
     },
@@ -418,8 +420,8 @@ pub struct Push {
 /// | equal to local       | refresh          | refresh                 |
 /// | untouched            | refresh          | push with delta's etag  |
 /// | otherwise            | overwrite        | conflict                |
-pub fn plan(cal: &CalendarJob, deltas: &[Event], job: &SyncJob, out: &mut SyncOutput) -> Vec<Push> {
-    let (push, normalize) = (job.push, job.normalize);
+pub fn plan(job: &SyncJob, deltas: &[Event], out: &mut SyncOutput) -> Vec<Push> {
+    let (cal, push, normalize) = (&job.calendar, job.push, job.normalize);
     let locals = &cal.events;
     let mut by_remote: HashMap<&str, usize> = HashMap::new();
     for deleted in [true, false] {
@@ -474,8 +476,6 @@ pub fn plan(cal: &CalendarJob, deltas: &[Event], job: &SyncJob, out: &mut SyncOu
             let exceptions = instances.remove(rid).unwrap_or_default();
             if !remote_cancelled {
                 out.pulled(Effect::CreateLocal {
-                    calendar_path: cal.calendar_path.clone(),
-                    local_calendar_id: cal.local_calendar_id.clone(),
                     remote: d.clone(),
                     remote_calendar_id: cal.remote_calendar_id.clone(),
                     exceptions: exceptions.into_values().cloned().collect(),
@@ -604,23 +604,21 @@ fn is_cancelled(event: &Event) -> bool {
 // ----------------------------------------------------------------------------
 // execution (blocking — the caller picks the thread)
 
-/// Run the whole job: pull every linked calendar (listing it, unless its
-/// changes were listed already), and push it unless the job is pull-only
+/// Run the job: pull the calendar (listing it, unless its changes were
+/// listed already), and push it unless the job is pull-only
 /// (`SyncJob::push`). `Err` only if the account can't authorize at all
 /// (`Error::Expired`: reconnect needed); anything narrower lands in
 /// `report.failures`.
 pub fn run_sync(client: &Client, cancel: &Cancel, mut job: SyncJob) -> Result<SyncOutput> {
     client.access_token(cancel)?;
 
+    let listed = job.calendar.listed.take();
     let mut out = SyncOutput::default();
-    for mut cal in std::mem::take(&mut job.calendars) {
-        let listed = cal.listed.take();
-        if let Err(error) = sync_calendar(client, cancel, &job, &cal, listed, &mut out) {
-            out.report.failures.push(Failure {
-                subject: cal.remote_calendar_id.clone(),
-                error,
-            });
-        }
+    if let Err(error) = sync_calendar(client, cancel, &job, listed, &mut out) {
+        out.report.failures.push(Failure {
+            subject: job.calendar.remote_calendar_id,
+            error,
+        });
     }
     Ok(out)
 }
@@ -656,16 +654,16 @@ fn sync_calendar(
     client: &Client,
     cancel: &Cancel,
     job: &SyncJob,
-    cal: &CalendarJob,
     listed: Option<Changes>,
     out: &mut SyncOutput,
 ) -> Result<()> {
+    let cal = &job.calendar;
     // ---- pull ----
     let changes = match listed {
         Some(changes) => changes,
         None => list_changes(client, cancel, cal, &job.time_min)?,
     };
-    let pushes = plan(cal, &changes.deltas, job, out);
+    let pushes = plan(job, &changes.deltas, out);
 
     // ---- push ----
     let failed_before = out.report.failures.len();
@@ -707,7 +705,6 @@ fn sync_calendar(
     let failed = out.report.failures.len() - failed_before;
     if let Some(token) = kept_token(changes.next_sync_token, failed) {
         out.effects.push(Effect::SetSyncToken {
-            calendar_path: cal.calendar_path.clone(),
             token,
             time_min: changes.time_min,
         });
@@ -1086,8 +1083,6 @@ mod tests {
 
     fn job(events: Vec<LocalEvent>) -> CalendarJob {
         CalendarJob {
-            calendar_path: PathBuf::from("Calendar"),
-            local_calendar_id: "local-cal".into(),
             remote_calendar_id: "cal@remote".into(),
             sync_token: None,
             stored_time_min: None,
@@ -1103,7 +1098,7 @@ mod tests {
             push,
             normalize: Event::payload,
             exception: kept,
-            calendars: vec![cal],
+            calendar: cal,
         }
     }
 
@@ -1129,11 +1124,10 @@ mod tests {
     ) -> (SyncOutput, Vec<Push>) {
         let sync = SyncJob {
             normalize,
-            calendars: Vec::new(),
-            ..sync_job(job(Vec::new()), push)
+            ..sync_job(cal.clone(), push)
         };
         let mut out = SyncOutput::default();
-        let pushes = plan(cal, deltas, &sync, &mut out);
+        let pushes = plan(&sync, deltas, &mut out);
         (out, pushes)
     }
 
