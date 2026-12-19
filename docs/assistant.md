@@ -208,7 +208,11 @@ handle (`e7`, `agent/handles.rs`) in place of its id: the item the
 conversation is about is `e1`, then come those each reply on the path read,
 then each new one as a result shows it; nothing is kept for them. Ids in the
 conversation's text go to the model as handles, and the reply is written
-with the ids: a link to a handle it was never shown keeps only its label.
+with the ids: a link to a handle it was never shown keeps only its label,
+and a label that is only the handle ("e7", "transaction e7") becomes the
+item's title, for a transaction its other side or else its title. One whose
+values stay on this PC gets the placeholder, so its name is neither in the
+file nor in the next request; one kept from the model keeps the label.
 Each item goes through the gate as the context does (`#context`): a
 `masked` one's values as placeholders, kept with the conversation, the
 first result of a run that has any telling the model what they are, as the

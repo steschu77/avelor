@@ -177,6 +177,48 @@ fn money_comes_whole_on_this_pc_and_as_placeholders_to_the_cloud() {
 }
 
 // ----------------------------------------------------------------------------
+/// What a link to `id` is called to a model, `local` or not, that has the
+/// placeholders `given`.
+fn name_of(h: &Harness, local: bool, given: &mut Placeholders, id: &str) -> Option<String> {
+    let default = h.app.settings.classification();
+    let gate = Gate {
+        local,
+        default: &default,
+    };
+    let ctx = Ctx {
+        index: h.app.vault.index(),
+        gate: &gate,
+        handles: &mut Handles::default(),
+        given,
+    };
+    tools::name_of(&ctx, Id::parse(id).unwrap())
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_links_name_tells_a_model_nothing_new() {
+    let h = vault("agent-names");
+    let mut given = Placeholders::new();
+    let mut named = |local: bool, id: &str| name_of(&h, local, &mut given, id);
+    assert_eq!(named(false, LEASE).as_deref(), Some("Lease"));
+    assert_eq!(named(false, DIARY), None, "sealed");
+    assert_eq!(named(true, RENT).as_deref(), Some("Shady Pines"));
+    assert_eq!(named(true, FEE).as_deref(), Some("Account fee"));
+    assert_eq!(named(false, RENT), None, "masked, its row never shown");
+
+    let mut handles = Handles::default();
+    let (_, mut given) = call(&h, false, &mut handles, "money_transactions", json!({}));
+    let mut named = |id: &str| name_of(&h, false, &mut given, id);
+    assert_eq!(named(RENT).as_deref(), Some("{september-receiver}"));
+    assert_eq!(named(FEE).as_deref(), Some("{september-title}"));
+    assert_eq!(
+        tools::label("Lease [draft]").as_deref(),
+        Some("Lease \\[draft\\]")
+    );
+    assert_eq!(tools::label(" "), None);
+}
+
+// ----------------------------------------------------------------------------
 #[test]
 fn calculate_takes_each_handle_as_its_amount() {
     let h = vault("agent-calculate");
