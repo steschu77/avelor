@@ -87,7 +87,6 @@ pub fn set_email_sync(app: &mut App, req: Req, change: SyncChange) {
 // ----------------------------------------------------------------------------
 /// `filter` without its date conditions.
 fn without_dates(mut filter: EmailFilter) -> EmailFilter {
-    filter.since = None;
     filter.after = None;
     filter.before = None;
     filter

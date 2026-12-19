@@ -458,7 +458,6 @@ fn an_auto_sync_asks_for_the_email_since() {
     let filter = EmailFilter {
         labels: vec!["Umzug".into()],
         starred: true,
-        since: Some("week".into()),
         after: Some(DateTime::from_unix_millis(1_700_000_000_000)),
         before: Some(DateTime::from_unix_millis(1_800_000_000_000)),
         ..EmailFilter::default()

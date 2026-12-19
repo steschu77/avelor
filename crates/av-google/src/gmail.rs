@@ -59,10 +59,6 @@ pub struct EmailFilter {
     /// operators work here too.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub words: String,
-    /// The date preset the page resolved `after`/`before` from (`last`,
-    /// `day`, `week`, `month`, `custom`); the query only uses the bounds.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub since: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub after: Option<DateTime>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -418,7 +414,6 @@ mod tests {
             words: " Rechnung ".into(),
             after: Some(DateTime::from_unix_millis(1_790_467_200_000)),
             before: Some(DateTime::from_unix_millis(1_790_553_600_000)),
-            since: Some("custom".into()),
             ..Default::default()
         };
         assert_eq!(
@@ -435,14 +430,13 @@ mod tests {
         let filter = EmailFilter {
             labels: vec!["Umzug".into()],
             starred: true,
-            since: Some("week".into()),
             after: Some(DateTime::from_unix_millis(1_790_467_200_000)),
             ..Default::default()
         };
         let json = serde_json::to_string(&filter).unwrap();
         assert_eq!(
             json,
-            r#"{"labels":["Umzug"],"starred":true,"since":"week","after":"2026-09-27T00:00:00Z"}"#
+            r#"{"labels":["Umzug"],"starred":true,"after":"2026-09-27T00:00:00Z"}"#
         );
         assert_eq!(serde_json::from_str::<EmailFilter>(&json).unwrap(), filter);
         assert_eq!(
