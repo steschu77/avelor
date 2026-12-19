@@ -142,14 +142,14 @@ Ollama account's at a loopback address, but not one of its cloud tags
 (`gpt-oss:120b-cloud`). The conversation keeps what each placeholder
 names (`vault.md#conversation`), never the value; the reply shows the
 vault's value in its place, filled in by the host as it renders it (a
-transaction's amount with its account's currency, its date as its day), and
-says it does (`personal`): saved as a document, or + Task from this, what
-it makes is `masked`. The reply names what its model wasn't given ("Kept
-from gpt-5: “Checking”: its personal values as placeholders · “Diary”
-(sealed)"). The analysis of emails and documents and the reading of
-attachments leave out what isn't wholly theirs to read, which a notice
-counts; a scan read takes the vault's default, a folder's files being in
-no entity yet.
+transaction's amount with its account's currency, its date as its day, a
+contact by its title), and says it does (`personal`): saved as a document,
+or + Task from this, what it makes is `masked`. The reply names what its
+model wasn't given ("Kept from gpt-5: “Checking”: its personal values as
+placeholders · “Diary” (sealed)"). The analysis of emails and documents and
+the reading of attachments leave out what isn't wholly theirs to read, which
+a notice counts; a scan read takes the vault's default, a folder's files
+being in no entity yet.
 
 A conversation that starts with a reply (the email analysis's conversation) is sent
 after a fixed question of the user's, "Have a look at it." (`OPENING`):

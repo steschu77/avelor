@@ -16,7 +16,7 @@ use av_vault::document::Document;
 use av_vault::document::item_key;
 use av_vault::document::item_position;
 use av_vault::envelope::Placeholder;
-use av_vault::shared::Classification;
+use av_vault::shared::{Classification, ContactRef};
 use av_vault::vault::Index;
 use serde_yaml_ng::Value;
 
@@ -339,7 +339,7 @@ pub fn fill(text: &str, placeholders: &Placeholders, index: &Index) -> String {
 }
 
 /// The value `placeholder` names, as text: a transaction's as the agent's
-/// rows give it (`agent::money`), any other as it is.
+/// rows give it (`agent::money`), a contact's title, any other as it is.
 fn value_of(index: &Index, placeholder: &Placeholder) -> Option<String> {
     let doc = index.entry(&placeholder.entity)?.doc();
     if let Some(path) = placeholder.path.strip_prefix("statement.transactions.")
@@ -351,7 +351,10 @@ fn value_of(index: &Index, placeholder: &Placeholder) -> Option<String> {
     let mut value = serde_yaml_ng::to_value(envelope).ok()?;
     let path: Vec<String> = placeholder.path.split('.').map(str::to_string).collect();
     match value_mut(&mut value, &path)? {
-        Value::String(s) => Some(s.clone()),
+        Value::String(s) => match ContactRef::parse(s) {
+            ContactRef::Id(id) => index.get(&id).map(|contact| contact.title().to_string()),
+            ContactRef::Name(name) => Some(name),
+        },
         Value::Number(n) => Some(n.to_string()),
         _ => None,
     }
@@ -377,6 +380,7 @@ fn transaction_value(index: &Index, doc: &Document, path: &str) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Harness;
 
     #[test]
     fn a_classification_reaches_as_far_as_it_says() {
@@ -516,5 +520,34 @@ mod tests {
         let mut given = Placeholders::new();
         with_placeholders(&mut fm, entity, "Maya", &mut given).unwrap();
         assert_eq!(given["maya-id"].path, "passport.id");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_contact_fills_in_by_its_title() {
+        const MAYA: &str = "01a0e1cc-a24c-7490-82fe-e75669985b70";
+        const LETTER: &str = "01a0e1cc-a24c-7490-82fe-e75669985b71";
+        let files = [
+            (
+                "Contacts/maya.ct.yaml",
+                format!("id: {MAYA}\ntitle: Maya Yahnek\ncontact: {{}}\n"),
+            ),
+            (
+                "Documents/letter.md",
+                format!("---\nid: {LETTER}\ntitle: Letter\ndocument:\n  sender: '@{MAYA}'\n---\n"),
+            ),
+        ];
+        let h = Harness::with_vault("fill-contact", &files);
+        let index = h.app.vault.index();
+        let entity = Id::parse(LETTER).unwrap();
+        let envelope = index.get(&entity).unwrap().envelope().unwrap();
+        let mut fm = serde_yaml_ng::to_value(envelope).unwrap();
+        fm.as_mapping_mut().unwrap().remove("id");
+        let mut given = Placeholders::new();
+        with_placeholders(&mut fm, entity, "Letter", &mut given).unwrap();
+        assert_eq!(
+            fill("From {letter-sender}.", &given, index),
+            "From Maya Yahnek."
+        );
     }
 }
