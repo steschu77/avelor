@@ -44,7 +44,7 @@ pub const TOOLS: [Spec; 5] = [
             (\"plumbing\", \"lease renewal\"), not a question. Filter by kinds, a project, \
             labels or a date range (an item's own date: an email's day, an event's start). \
             Returns a row per item: its handle, kind, date, title, and where the words are. \
-            For payments use money_transactions or money_sums; for what is due on which day, \
+            For payments use money_transactions; for what is due on which day, \
             vault_agenda.",
         schema: || {
             json!({
@@ -103,41 +103,44 @@ pub const TOOLS: [Spec; 5] = [
     },
     Spec {
         name: "money_transactions",
-        description: "The bank transactions of the user's statements, newest first, filtered \
-            by account, by the other party, by words in their title or memo, and by a date \
-            range. Amounts are negative for money out. For totals use money_sums: never add \
-            up amounts yourself.",
-        schema: || money_schema(false),
+        description: "The bank transactions of the user's statements, newest first, each \
+            with its party, filtered by account, by party or what for, and by a date range. \
+            Amounts are negative for money out. For totals give the transactions' handles to \
+            calculate: never add up amounts yourself.",
+        schema: || {
+            json!({
+                "type": "object",
+                "properties": {
+                    "account": {"type": "string", "description": "Only this bank account: its handle."},
+                    "party": {"type": "string", "description": "Only transactions with these words \
+                        in their party's name, title or memo: a name (\"Shady Pines\") or what \
+                        for (\"deposit\"); or a contact's handle."},
+                    "from": {"type": "string", "description": DATE},
+                    "to": {"type": "string", "description": DATE},
+                    "page": {"type": "integer", "description": "The page of rows, from 1."},
+                },
+            })
+        },
         doing: || Text::new("chat.doing_transactions"),
     },
     Spec {
-        name: "money_sums",
-        description: "Sums of the bank transactions that match a filter (as \
-            money_transactions takes it), by month, by party or by account, with the total \
-            and how many were summed. Pending transactions aren't counted. Use it for every \
-            total, average or comparison of amounts.",
-        schema: || money_schema(true),
-        doing: || Text::new("chat.doing_sums"),
+        name: "calculate",
+        description: "Work out an expression with + - * / and parentheses. Its operands are \
+            numbers and transactions' handles, each standing for its amount (negative for \
+            money out), such as \"e3 + e7 + e9\" or \"(e3 + e7) / 2\". Use it for every \
+            total, average or difference.",
+        schema: || {
+            json!({
+                "type": "object",
+                "properties": {
+                    "expression": {"type": "string", "description": "The expression, such as e3 + e7."},
+                },
+                "required": ["expression"],
+            })
+        },
+        doing: || Text::new("chat.doing_calculate"),
     },
 ];
-
-// ----------------------------------------------------------------------------
-fn money_schema(sums: bool) -> Value {
-    let mut properties = json!({
-        "account": {"type": "string", "description": "Only this bank account: its handle."},
-        "party": {"type": "string", "description": "Only payments to or from this party: a name, or a contact's handle."},
-        "words": {"type": "string", "description": "Only transactions with these words in their title or memo."},
-        "from": {"type": "string", "description": DATE},
-        "to": {"type": "string", "description": DATE},
-    });
-    if sums {
-        properties["by"] = json!({"type": "string", "enum": ["month", "party", "account"],
-            "description": "How to group the sums; by month if left out."});
-    } else {
-        properties["page"] = json!({"type": "integer", "description": "The page of rows, from 1."});
-    }
-    json!({"type": "object", "properties": properties})
-}
 
 // ----------------------------------------------------------------------------
 /// The tool named `name`.
@@ -189,7 +192,7 @@ pub fn start(ctx: &mut Ctx, call: &ToolCall) -> Work {
         "vault_get" => vault::get(ctx, args),
         "vault_agenda" => vault::agenda(ctx, args),
         "money_transactions" => money::transactions(ctx, args),
-        "money_sums" => money::sums(ctx, args),
+        "calculate" => money::calculate(ctx, args),
         name => Outcome::failed(format!("No tool {name}.")),
     };
     Work::Now(outcome)

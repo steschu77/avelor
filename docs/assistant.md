@@ -194,10 +194,14 @@ about, with its handle, and its tools go with every request of the reply:
   its days (its exceptions kept), a task on its due day; times in UTC with
   the zone's name;
 - `money_transactions`: the statements' transactions, each once (a pending
-  one a later statement booked, as booked), by account, party, words and
-  days, newest first, 25 a page;
-- `money_sums`: their sums by month, party or account, with the total;
-  pending ones aren't counted. A model adds up nothing itself.
+  one a later statement booked, as booked), by account, by words of the
+  party's name, the title or the memo (or a contact), and by days, newest
+  first, 25 a page;
+- `calculate`: an expression with + - * / and parentheses over numbers and
+  transactions' handles, each its amount as the vault has it; different
+  currencies are refused, and the result names how many transactions it
+  took. A model adds up nothing itself and copies no amount: it picks the
+  rows, the host does the arithmetic.
 
 A result is rows of text, at most about 6,000 characters, each item with a
 handle (`e7`, `agent/handles.rs`) in place of its id: the item the
@@ -209,9 +213,9 @@ Each item goes through the gate as the context does (`#context`): a
 `masked` one's values as placeholders, kept with the conversation, the
 first result of a run that has any telling the model what they are, as the
 context does unless it did; one kept out counted in a line and named in the
-reply's left out. A sum leaves out
-what the model may not see whole: statements are `masked` by their kind, so
-a model off this PC gets their transactions as placeholders, and no sums.
+reply's left out. `calculate` refuses what the model may not see whole:
+statements are `masked` by their kind, so a model off this PC gets their
+transactions as placeholders, and no totals.
 
 A run (`agent/run.rs`) takes at most 8 answers that call tools; then a last
 call may call none and asks for the answer with what was found. A call made

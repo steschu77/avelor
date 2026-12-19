@@ -1,8 +1,9 @@
 //! The tools over the bank transactions (vault.md#statement):
-//! `money_transactions` lists them, `money_sums` adds them up, so a sum
-//! comes from the host, never from a model's arithmetic.
+//! `money_transactions` lists them, `calculate` works out an expression
+//! over their handles, so a total comes from the host, never from a
+//! model's arithmetic or an amount it copied.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use av_utils::datetime::Date;
 use av_utils::id::Id;
@@ -12,22 +13,24 @@ use av_vault::shared::ContactRef;
 use serde_json::Value;
 use serde_yaml_ng::Value as Yaml;
 
+use super::calc;
 use super::run::Outcome;
 use super::tools::{self, Ctx, iso};
 use crate::ai::context;
 use crate::ai::policy::{self, Reach};
 use crate::bank::{currency_of, money_text};
 
-/// The rows of a page.
+/// The rows of a page: few enough that rows with a bank's long memos fit
+/// `tools::BUDGET`.
 const PAGE: usize = 25;
 
 // ----------------------------------------------------------------------------
-/// Which transactions a call wants.
+/// Which transactions a call wants; all by default.
+#[derive(Default)]
 struct Filter {
     account: Option<Id>,
-    /// A contact's id, or the words of a name.
+    /// A contact's id, or words of the party's name, the title or the memo.
     party: Option<Party>,
-    words: Vec<String>,
     from: Option<Date>,
     to: Option<Date>,
     query: String,
@@ -67,17 +70,14 @@ fn filter(ctx: &Ctx, args: &Value) -> Result<Filter, Outcome> {
         Some(id) => Party::Contact(id),
         None => Party::Words(words(&party)),
     });
-    let words = tools::text(args, "words").map_or_else(Vec::new, |w| words(&w));
     let (from, to) = tools::range(args)?;
     let mut query = Vec::new();
     query.extend(tools::text(args, "party"));
-    query.extend(tools::text(args, "words"));
     query.extend(from.map(|from| format!("from {}", iso(from))));
     query.extend(to.map(|to| format!("to {}", iso(to))));
     Ok(Filter {
         account,
         party,
-        words,
         from,
         to,
         query: query.join(" · "),
@@ -133,27 +133,21 @@ fn keeps(ctx: &Ctx, filter: &Filter, tx: &Transaction) -> bool {
         .from
         .is_none_or(|from| day.is_some_and(|d| d >= from))
         && filter.to.is_none_or(|to| day.is_some_and(|d| d <= to));
-    let text = format!(
-        "{} {}",
-        tx.title.as_deref().unwrap_or_default(),
-        tx.memo.as_deref().unwrap_or_default()
-    )
-    .to_lowercase();
-    let has_words = filter.words.iter().all(|w| text.contains(w));
     let party = match &filter.party {
         None => true,
         Some(Party::Contact(id)) => tx.party() == Some(&ContactRef::Id(*id)),
         Some(Party::Words(words)) => {
-            let name = format!(
-                "{} {}",
+            let text = format!(
+                "{} {} {}",
                 party_name(ctx, tx),
-                tx.title.as_deref().unwrap_or_default()
-            );
-            let name = name.to_lowercase();
-            words.iter().all(|w| name.contains(w))
+                tx.title.as_deref().unwrap_or_default(),
+                tx.memo.as_deref().unwrap_or_default()
+            )
+            .to_lowercase();
+            words.iter().all(|w| text.contains(w))
         }
     };
-    in_range && has_words && party
+    in_range && party
 }
 
 // ----------------------------------------------------------------------------
@@ -224,7 +218,8 @@ pub fn transactions(ctx: &mut Ctx, args: &Value) -> Outcome {
         rows.push(row);
     }
     let mut text = if rows.is_empty() {
-        "No transactions match: try another party, fewer words, or a wider range.\n".to_string()
+        "No transactions match: try fewer or other words for the party, or a wider range.\n"
+            .to_string()
     } else {
         tools::paged(&rows, page, PAGE)
     };
@@ -300,114 +295,61 @@ fn masked_row(ctx: &mut Ctx, f: &Found, outcome: &mut Outcome) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// `money_sums`: the transactions a filter keeps, summed by month, party or
-/// account.
-pub fn sums(ctx: &mut Ctx, args: &Value) -> Outcome {
-    let filter = match filter(ctx, args) {
-        Ok(filter) => filter,
-        Err(refused) => return refused,
+/// `calculate`: an expression over numbers and transactions' handles, each
+/// handle its transaction's amount as the vault has it; a booked one's, if
+/// the model saw it pending.
+pub fn calculate(ctx: &mut Ctx, args: &Value) -> Outcome {
+    let Some(expr) = tools::text(args, "expression") else {
+        return Outcome::failed("Give `expression`, such as e3 + e7.");
     };
-    let by = tools::text(args, "by").unwrap_or_else(|| "month".to_string());
-    if !["month", "party", "account"].contains(&by.as_str()) {
-        return Outcome::failed("`by` is month, party or account.");
-    }
-    let mut outcome = Outcome {
-        searched: Some(
-            format!("sums by {by} · {}", filter.query)
-                .trim_end_matches(" · ")
-                .to_string(),
-        ),
-        ..Default::default()
-    };
-    // (group, currency) → (cents, count)
-    let mut groups: BTreeMap<(String, String), (i64, usize)> = BTreeMap::new();
-    let mut totals: BTreeMap<String, (i64, usize)> = BTreeMap::new();
-    let (mut pending, mut masked, mut sealed) = (0, 0, 0);
-    for f in found(ctx, &filter) {
-        let reach = tools::reach(ctx, f.statement);
-        if reach != Reach::Whole {
-            if reach == Reach::Placeholders {
-                masked += 1;
-            } else {
-                sealed += 1;
-            }
-            let note = context::left_out(f.statement, ctx.gate);
-            if !outcome.left_out.contains(&note) {
-                outcome.left_out.push(note);
-            }
-            continue;
-        }
-        if f.tx.is_pending() {
-            pending += 1;
-            continue;
-        }
-        let Some(cents) = f.tx.cents() else { continue };
-        let group = match by.as_str() {
-            "month" => {
-                f.tx.day()
-                    .map(|d| iso(d)[..7].to_string())
-                    .unwrap_or_default()
-            }
-            "party" => {
-                let name = party_of(ctx, f.tx);
-                if name.is_empty() {
-                    f.tx.title.clone().unwrap_or_default()
-                } else {
-                    name
-                }
-            }
-            _ => match f.account.and_then(|id| ctx.index.get(&id)) {
-                Some(account) => format!("{} ({})", account.title(), ctx.handles.of(account.id())),
-                None => String::new(),
-            },
-        };
-        let currency = currency_of(ctx.index, f.account);
-        let sum = groups.entry((group, currency.clone())).or_default();
-        *sum = (sum.0 + cents, sum.1 + 1);
-        let total = totals.entry(currency).or_default();
-        *total = (total.0 + cents, total.1 + 1);
-    }
-    let mut lines: Vec<String> = groups
+    let all = found(ctx, &Filter::default());
+    let by_id: BTreeMap<Id, &Found> = all
         .iter()
-        .map(|((group, currency), (cents, n))| {
-            format!("{group} · {} · {}", money_text(*cents, currency), count(*n))
-        })
+        .filter_map(|f| f.tx.id.map(|id| (id, f)))
         .collect();
-    if lines.is_empty() {
-        lines.push(
-            "No transactions to sum: try another party, fewer words, or a wider range.".to_string(),
+    let mut currencies = BTreeSet::new();
+    let mut used = BTreeSet::new();
+    let ctx = &*ctx;
+    let value = calc::evaluate(&expr, &mut |handle| {
+        let no = || format!("{handle} is no transaction: use numbers and transactions' handles.");
+        let id = ctx.handles.id(handle).ok_or_else(no)?;
+        let f = by_id.get(&id).ok_or_else(no)?;
+        match tools::reach(ctx, f.statement) {
+            Reach::Whole => {}
+            Reach::Placeholders => {
+                return Err(format!("{handle}'s amount stays on the user's PC."));
+            }
+            Reach::Nothing => return Err(format!("{handle} is kept from you.")),
+        }
+        let cents =
+            f.tx.cents()
+                .ok_or_else(|| format!("{handle} has no amount."))?;
+        currencies.insert(currency_of(ctx.index, f.account));
+        used.insert(id);
+        Ok(cents as f64 / 100.0)
+    });
+    let value = match value {
+        Ok(value) => value,
+        Err(wrong) => return Outcome::failed(wrong),
+    };
+    if currencies.len() > 1 {
+        return Outcome::failed(
+            "These transactions are in different currencies: work them out apart.",
         );
     }
-    for (currency, (cents, n)) in &totals {
-        lines.push(format!(
-            "Total · {} · {}",
-            money_text(*cents, currency),
-            count(*n)
-        ));
-    }
-    if pending > 0 {
-        lines.push(format!("{} pending, not counted", count(pending)));
-    }
-    if masked > 0 {
-        lines.push(format!(
-            "{} left out: personal, their values stay on the user's PC; \
-             money_transactions lists them",
-            count(masked)
-        ));
-    }
-    if sealed > 0 {
-        lines.push(format!(
-            "{} left out: their classification keeps them from you",
-            count(sealed)
-        ));
-    }
-    let text = lines.join("\n");
-    outcome.text = tools::paged(
-        &text.lines().map(str::to_string).collect::<Vec<_>>(),
-        1,
-        usize::MAX,
+    let currency = currencies.pop_first().unwrap_or_default();
+    let mut text = format!(
+        "= {}",
+        money_text((value * 100.0).round() as i64, &currency)
     );
-    outcome
+    if !used.is_empty() {
+        text.push_str(&format!(" ({})", count(used.len())));
+    }
+    text.push('\n');
+    Outcome {
+        text,
+        ..Default::default()
+    }
 }
 
 fn count(n: usize) -> String {

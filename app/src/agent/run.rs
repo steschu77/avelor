@@ -278,7 +278,7 @@ mod tests {
         let request = ChatRequest::new("m")
             .message(Message::user("What did we pay?"))
             .tools(
-                vec![tool("vault_search"), tool("money_sums")],
+                vec![tool("vault_search"), tool("calculate")],
                 ToolChoice::Auto,
             );
         Run::new(request, steps, Handles::default())
@@ -365,7 +365,7 @@ mod tests {
                 "",
                 &[
                     ("a", "vault_search", json!({"words": "rent"})),
-                    ("b", "money_sums", json!({})),
+                    ("b", "calculate", json!({})),
                 ],
             )
         };
@@ -398,7 +398,7 @@ mod tests {
             &mut run,
             answer(
                 "Let me look.",
-                &[("a", "vault_search", words), ("b", "money_sums", json!({}))],
+                &[("a", "vault_search", words), ("b", "calculate", json!({}))],
             ),
         );
         assert_eq!(calls(&actions), ["a", "b"]);
@@ -467,7 +467,7 @@ mod tests {
                 ("b".into(), "You have this result (step 1).".into(), true),
                 (
                     "c".into(),
-                    "No tool web_fetch: the tools are vault_search, money_sums.".into(),
+                    "No tool web_fetch: the tools are vault_search, calculate.".into(),
                     true
                 ),
             ]
@@ -502,7 +502,7 @@ mod tests {
         // A call in the last answer isn't run: the text is the reply.
         let actions = advance(
             &mut run,
-            answer("Found a.", &[("c", "money_sums", json!({}))]),
+            answer("Found a.", &[("c", "calculate", json!({}))]),
         );
         assert!(matches!(&actions[..], [Action::Write(text)] if text == "Found a."));
     }
