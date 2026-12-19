@@ -12,7 +12,7 @@ use serde_json::Value;
 use serde_json::json;
 
 use crate::client::{CHAT_TIMEOUT, count, cut_short, open, stream_error};
-use crate::client::{Client, limit, send_json, string};
+use crate::client::{Client, limit, parse, send_json, string};
 use crate::stream::read_sse;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, StopReason};
@@ -183,7 +183,7 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
     let mut blocks: Vec<Block> = Vec::new();
     let mut done = false;
     read_sse(body, |_, data| {
-        let event: Value = serde_json::from_str(data)?;
+        let event = parse(data)?;
         let index = event["index"].as_u64().unwrap_or(0) as usize;
         match event["type"].as_str().unwrap_or_default() {
             "message_start" => {
@@ -277,7 +277,7 @@ impl Block {
             let input = if self.input.trim().is_empty() {
                 json!({})
             } else {
-                serde_json::from_str(&self.input)?
+                parse(&self.input)?
             };
             self.value["input"] = input;
         }
@@ -539,6 +539,11 @@ data: {"type":"message_stop"}
                    \"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n";
         assert!(matches!(
             read_stream(cut.as_bytes(), &mut |_| {}),
+            Err(Error::InvalidResponse { .. })
+        ));
+        let broken = "event: message_start\ndata: {\"type\":\n\n";
+        assert!(matches!(
+            read_stream(broken.as_bytes(), &mut |_| {}),
             Err(Error::InvalidResponse { .. })
         ));
     }

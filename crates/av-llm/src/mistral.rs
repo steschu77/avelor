@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::client::data_url;
 use crate::client::{CHAT_TIMEOUT, cut_short, open, stream_error};
-use crate::client::{Client, count, limit, send_json, string};
+use crate::client::{Client, count, limit, parse, send_json, string};
 use crate::stream::read_sse;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, Role, StopReason};
@@ -176,7 +176,7 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
         if data == "[DONE]" {
             return Ok(());
         }
-        let chunk: Value = serde_json::from_str(data)?;
+        let chunk = parse(data)?;
         if let Some(err) = stream_error(&chunk) {
             return Err(err);
         }
@@ -252,13 +252,15 @@ fn tool_call(call: &Value) -> Result<ToolCall> {
         arguments: if arguments.trim().is_empty() {
             json!({})
         } else {
-            serde_json::from_str(arguments)?
+            parse(arguments)?
         },
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use av_utils::error::Error;
+
     use super::*;
     use crate::types::FileData;
     use crate::types::Message;
@@ -399,5 +401,15 @@ data: [DONE]
         assert_eq!(resp.model, "mistral-small-latest");
         assert_eq!(resp.stop, StopReason::End);
         assert_eq!((resp.usage.input, resp.usage.output), (5, 3));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_calls_broken_arguments_are_an_invalid_response() {
+        let call = json!({ "id": "a", "function": { "name": "f", "arguments": "{\"q\":" } });
+        assert!(matches!(
+            tool_call(&call),
+            Err(Error::InvalidResponse { .. })
+        ));
     }
 }

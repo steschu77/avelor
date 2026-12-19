@@ -13,7 +13,7 @@ use serde_json::Value;
 use serde_json::json;
 
 use crate::client::{CHAT_TIMEOUT, count, cut_short, open, stream_error};
-use crate::client::{Client, send_json, string};
+use crate::client::{Client, parse, send_json, string};
 use crate::stream::read_lines;
 use crate::types::FileData;
 use crate::types::ModelInfo;
@@ -209,7 +209,7 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
         if line.trim().is_empty() {
             return Ok(());
         }
-        let chunk: Value = serde_json::from_str(line)?;
+        let chunk = parse(line)?;
         if let Some(err) = stream_error(&chunk) {
             return Err(err);
         }
