@@ -54,6 +54,7 @@ pub const CHAT: Skill = Skill {
     tools: &[
         "vault_search",
         "vault_get",
+        "vault_related",
         "vault_agenda",
         "money_transactions",
         "calculate",

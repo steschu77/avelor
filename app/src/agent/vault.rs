@@ -1,6 +1,7 @@
 //! The tools that read the vault's items: `vault_search` on the search's
 //! catalog, `vault_get` as the context builder describes an item,
-//! `vault_agenda` over the events and tasks.
+//! `vault_related` by `ai::related`, `vault_agenda` over the events and
+//! tasks.
 
 use std::collections::HashMap;
 
@@ -9,6 +10,7 @@ use av_utils::id::Id;
 use av_utils::text::cut_marked;
 use av_vault::document::Document;
 use av_vault::envelope::{DocumentType, Event};
+use av_vault::markdown;
 use av_vault::schedule;
 use serde_json::Value;
 
@@ -16,6 +18,7 @@ use super::run::Outcome;
 use super::tools::{self, BUDGET, Ctx, iso};
 use crate::ai::context;
 use crate::ai::policy::Reach;
+use crate::ai::related;
 use crate::app::catalog_key;
 use crate::search::{self, Excerpt, Rows};
 
@@ -27,6 +30,11 @@ const AGENDA_ROWS: usize = 60;
 const AGENDA_DAYS: i32 = 92;
 /// The links `vault_get` names at most.
 const LINKS: usize = 20;
+/// The related items' rows at most, in characters: beside an item's text
+/// in a chat's system text, they never cut it.
+const RELATED: usize = 3_000;
+/// The start of its text a related item's row quotes, in characters.
+const EXCERPT: usize = 120;
 
 /// The kinds a search may be narrowed to, as a model names them.
 const KINDS: [&str; 10] = [
@@ -326,6 +334,93 @@ fn links(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome) -> Vec<String> {
     }
     lines.extend(tools::kept_line(left_out));
     lines
+}
+
+// ----------------------------------------------------------------------------
+/// `vault_related`: the items related to one, a row each.
+pub fn related(ctx: &mut Ctx, args: &Value) -> Outcome {
+    let id = match tools::item(ctx, args, "item") {
+        Ok(id) => id,
+        Err(refused) => return refused,
+    };
+    let handle = ctx.handles.of(id);
+    if ctx.index.get(&id).is_none() {
+        return Outcome::failed(format!(
+            "{handle} is no item of its own: a transaction's row is all there is of it."
+        ));
+    }
+    let mut outcome = Outcome::default();
+    let Some(rows) = related_rows(ctx, id, &mut outcome) else {
+        let doc = ctx.index.get(&id).expect("an item");
+        outcome.left_out.push(context::left_out(doc, ctx.gate));
+        outcome.text = format!("{handle} is left out: its classification keeps it from you.");
+        return outcome;
+    };
+    outcome.text = if rows.text.is_empty() {
+        format!("Nothing relates to {handle}: no link, thread, project or sender.\n")
+    } else {
+        format!("What relates to {handle}, each with why:\n{}", rows.text)
+    };
+    outcome
+}
+
+// ----------------------------------------------------------------------------
+/// The rows of the items related to an item, and their ids.
+#[derive(Default)]
+pub struct Related {
+    pub text: String,
+    pub ids: Vec<Id>,
+}
+
+// ----------------------------------------------------------------------------
+/// The items related to `id` (`ai::related`) as rows, each with why and the
+/// start of its text, as many as fit `RELATED`; those the gate keeps out
+/// `outcome` names. `None` if the gate keeps `id` itself out: what relates
+/// to it tells of it.
+pub fn related_rows(ctx: &mut Ctx, id: Id, outcome: &mut Outcome) -> Option<Related> {
+    let index = ctx.index;
+    let item = index.get(&id)?;
+    if tools::reach(ctx, item) == Reach::Nothing {
+        return None;
+    }
+    let mut rows = Related::default();
+    let (mut left_out, mut more) = (0, 0);
+    for (id, why) in related::related(index, id, ctx.own) {
+        let Some(doc) = index.get(&id) else {
+            continue;
+        };
+        let Some(mut row) = tools::row(ctx, doc, outcome, true) else {
+            left_out += 1;
+            continue;
+        };
+        row.push_str(&format!(" ({})", why.text()));
+        if tools::reach(ctx, doc) == Reach::Placeholders {
+            row.push_str(" (personal: its values stay on the user's PC)");
+        } else if let Some(excerpt) = excerpt(doc) {
+            let excerpt = ctx.handles.for_model(&excerpt);
+            row.push_str(&format!("\n  \u{201C}{excerpt}\u{201D}"));
+        }
+        if rows.text.len() + row.len() > RELATED {
+            more += 1;
+            continue;
+        }
+        rows.text.push_str(&row);
+        rows.text.push('\n');
+        rows.ids.push(id);
+    }
+    if more > 0 {
+        rows.text.push_str(&format!("{more} more, cut to fit\n"));
+    }
+    rows.text.extend(tools::kept_line(left_out));
+    Some(rows)
+}
+
+// ----------------------------------------------------------------------------
+/// The start of `doc`'s text, on one line.
+fn excerpt(doc: &Document) -> Option<String> {
+    let text = markdown::plain_text(doc.content());
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!text.is_empty()).then(|| cut_marked(&text, EXCERPT, "\u{2026}").into_owned())
 }
 
 // ----------------------------------------------------------------------------

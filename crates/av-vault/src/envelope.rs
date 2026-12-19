@@ -777,6 +777,10 @@ pub struct ConversationMessage {
     /// What the reply proposes to write (assistant.md#proposals).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub proposals: Vec<Proposal>,
+    /// The items related to the one the conversation is about, as the
+    /// reply's model was told of them, by id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub related: Vec<Id>,
     /// What the reply's run read: entities and transactions, by id.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub read: Vec<Id>,

@@ -151,6 +151,23 @@ the reading of attachments leave out what isn't wholly theirs to read, which
 a notice counts; a scan read takes the vault's default, a folder's files
 being in no entity yet.
 
+After the entity come the items related to it (`ai/related.rs`), by exact
+signals only: what it links to and what links to it (not its attachments,
+whose text it holds, nor conversations), the 4 other messages of its
+thread nearest in date, each of its projects with the 3 other items
+nearest in date, and the 4 items nearest in date from the same sender (an
+email's address, a message's sender, a document's author; none when that
+is the user: a Google account's address, or the user's contact and its
+addresses); at most 12, each once, under its first reason. Each is a row as
+`vault_search` gives one (`#tools`), with why it is related and the start
+of its text, the rows at most about 3,000 characters, so the entity's own
+text never gives way to them. They pass the gate as the entity does: a
+`masked` one goes to a model off this PC without its text, one kept out is
+counted and named in the reply's left out, and none go when the entity
+itself is kept out, since they would tell of it. Every model gets them,
+with tools or without; the reply keeps them (`related`,
+`vault.md#conversation`).
+
 A conversation that starts with a reply (the email analysis's conversation) is sent
 after a fixed question of the user's, "Have a look at it." (`OPENING`):
 providers want a request to start with the user, and so the model sees its
@@ -182,7 +199,8 @@ takes tools (`agent/`, `chat.rs`): the key providers' chat models do; an
 Ollama model says so in its `capabilities` (`/api/show`), asked once a
 session. The chat is the agent's one skill (`agent::CHAT`): its
 instructions follow the system text, then the item the conversation is
-about, with its handle, and its tools go with every request of the reply:
+about and its related items (`#context`), with the item's handle, and its
+tools go with every request of the reply:
 
 - `vault_search`: the items holding every word (the search's rule,
   `vault.md#search`), filtered by kinds, a project, labels and their date;
@@ -190,6 +208,8 @@ about, with its handle, and its tools go with every request of the reply:
 - `vault_get`: an item as its file, as the context gives it, a long text by
   its sections, then its links (what it is linked to, its projects and
   thread, its attachments, what links to it); a thread as its messages;
+- `vault_related`: the items related to one, as the context gives them,
+  a row each with why; like a search's rows, they aren't read;
 - `vault_agenda`: the events and tasks of up to 92 days, a series on each of
   its days (its exceptions kept), a task on its due day; times in UTC with
   the zone's name;
@@ -205,14 +225,15 @@ about, with its handle, and its tools go with every request of the reply:
 
 A result is rows of text, at most about 6,000 characters, each item with a
 handle (`e7`, `agent/handles.rs`) in place of its id: the item the
-conversation is about is `e1`, then come those each reply on the path read,
-then each new one as a result shows it; nothing is kept for them. Ids in the
-conversation's text go to the model as handles, and the reply is written
-with the ids: a link to a handle it was never shown keeps only its label,
-and a label that is only the handle ("e7", "transaction e7") becomes the
-item's title, for a transaction its other side or else its title. One whose
-values stay on this PC gets the placeholder, so its name is neither in the
-file nor in the next request; one kept from the model keeps the label.
+conversation is about is `e1`, its related items next, then those each
+reply on the path read, then each new one as a result shows it; nothing is
+kept for them. Ids in the conversation's text go to the model as handles,
+and the reply is written with the ids: a link to a handle it was never
+shown keeps only its label, and a label that is only the handle ("e7",
+"transaction e7") becomes the item's title, for a transaction its other side
+or else its title. One whose values stay on this PC gets the placeholder, so
+its name is neither in the file nor in the next request; one kept from the
+model keeps the label.
 Each item goes through the gate as the context does (`#context`): a
 `masked` one's values as placeholders, kept with the conversation, the
 first result of a run that has any telling the model what they are, as the
@@ -228,8 +249,9 @@ after the first counts what the ones before spent, and the spend limit ends
 the run with its error. What a model writes before its tool calls isn't
 shown. While the reply is being written, its label is the step line, what it
 looks up ("Looking at the transactions · step 3", `doing`), until its answer
-streams in. A written reply keeps what its run read and searched (`read`,
-`searched`, `vault.md#conversation`): a line under it ("Read 3 items ·
+streams in. A written reply keeps the related items it was given, and what
+its run read and searched (`related`, `read`, `searched`,
+`vault.md#conversation`): a line under it ("Read 3 items ·
 Searched “telekom”", `renderAssistantNotes`) opens to the items read as
 link chips. The items a reply cites (`[its title](id:…)`) are chips within
 its lines, with the icon of what each opens (`renderCitations`); a click

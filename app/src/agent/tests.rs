@@ -9,6 +9,7 @@ use super::run::Outcome;
 use super::tools::{self, Ctx, Work};
 use crate::ai::context::Gate;
 use crate::ai::policy::Placeholders;
+use crate::ai::related::Own;
 use crate::testing::Harness;
 
 const ACCOUNT: &str = "01955b3b-ca80-7fef-afbe-46d15556d9a1";
@@ -117,6 +118,7 @@ fn call(
         gate: &gate,
         handles,
         given: &mut given,
+        own: &Own::default(),
     };
     let call = ToolCall {
         id: "c1".to_string(),
@@ -190,6 +192,7 @@ fn name_of(h: &Harness, local: bool, given: &mut Placeholders, id: &str) -> Opti
         gate: &gate,
         handles: &mut Handles::default(),
         given,
+        own: &Own::default(),
     };
     tools::name_of(&ctx, Id::parse(id).unwrap())
 }
@@ -350,5 +353,78 @@ fn an_item_comes_as_its_file_with_its_links_through_the_gate() {
     assert_eq!(
         unknown.text,
         "No e9 in this conversation: handles come from results."
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn related_items_come_as_rows_with_why_through_the_gate() {
+    let files = [
+        (
+            "Documents/lease.md",
+            format!("---\nid: {LEASE}\ntitle: Lease\ndocument: {{}}\n---\nRent.\n"),
+        ),
+        (
+            "Notes/keys.md",
+            format!(
+                "---\nid: {}\ntitle: Keys\nlinked-to: {LEASE}\n---\nThe spare key is with   the\nneighbour.\n",
+                Id::generate()
+            ),
+        ),
+        (
+            "Records/deposit.rec.yaml",
+            format!(
+                "id: {}\ntitle: Deposit\nclassification: masked\nlinked-to: {LEASE}\nrecord: {{}}\niban: DE89 3704\n",
+                Id::generate()
+            ),
+        ),
+        (
+            "Notes/diary.md",
+            format!(
+                "---\nid: {DIARY}\ntitle: Diary\nclassification: sealed\nlinked-to: {LEASE}\n---\nDear diary.\n"
+            ),
+        ),
+    ];
+    let h = Harness::with_vault("agent-related", &files);
+    let mut handles = Handles::default();
+    handles.of(Id::parse(LEASE).unwrap());
+    let args = json!({ "item": "e1" });
+    let (outcome, _) = call(&h, false, &mut handles, "vault_related", args);
+    let text = &outcome.text;
+    assert!(
+        text.starts_with("What relates to e1, each with why:\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Keys (linked)\n  \u{201C}The spare key is with the neighbour.\u{201D}\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Deposit (linked) (personal: its values stay on the user's PC)\n"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("DE89") && !text.contains("Dear diary"),
+        "{text}"
+    );
+    assert!(
+        text.ends_with("1 item left out: its classification keeps it from you."),
+        "{text}"
+    );
+    assert_eq!(outcome.left_out, ["\u{201C}Diary\u{201D} (sealed)"]);
+    assert!(outcome.read.is_empty(), "rows aren't read");
+
+    // What relates to an item kept out would tell of it.
+    let diary = handles.of(Id::parse(DIARY).unwrap());
+    let (outcome, _) = call(
+        &h,
+        false,
+        &mut handles,
+        "vault_related",
+        json!({ "item": diary }),
+    );
+    assert_eq!(
+        outcome.text,
+        format!("{diary} is left out: its classification keeps it from you.")
     );
 }

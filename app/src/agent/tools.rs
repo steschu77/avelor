@@ -15,6 +15,7 @@ use super::run::Outcome;
 use super::{money, vault};
 use crate::ai::context::{self, Gate};
 use crate::ai::policy::{self, Placeholders, Reach};
+use crate::ai::related::Own;
 use crate::texts::Text;
 
 /// The characters one result holds at most, about 1,500 tokens.
@@ -36,7 +37,7 @@ pub struct Spec {
 const DATE: &str = "A day, YYYY-MM-DD.";
 
 /// Every tool a model may be offered.
-pub const TOOLS: [Spec; 5] = [
+pub const TOOLS: [Spec; 6] = [
     Spec {
         name: "vault_search",
         description: "Find items in the user's vault (documents, emails, notes, events, \
@@ -84,6 +85,24 @@ pub const TOOLS: [Spec; 5] = [
             })
         },
         doing: || Text::new("chat.doing_get"),
+    },
+    Spec {
+        name: "vault_related",
+        description: "The items related to one by its handle: what it links to and what \
+            links to it, its thread's other messages, its projects' other items, and items \
+            from the same sender, nearest in date first. Returns a row per item: its handle, \
+            kind, date, title, why it is related, and the start of its text. The item the \
+            user is asking about comes with its related items already.",
+        schema: || {
+            json!({
+                "type": "object",
+                "properties": {
+                    "item": {"type": "string", "description": "The item's handle, such as e7."},
+                },
+                "required": ["item"],
+            })
+        },
+        doing: || Text::new("chat.doing_related"),
     },
     Spec {
         name: "vault_agenda",
@@ -171,6 +190,8 @@ pub struct Ctx<'a> {
     pub handles: &'a mut Handles,
     /// The conversation's placeholders, and those the run gave.
     pub given: &'a mut Placeholders,
+    /// The user as a sender (`ai::related`).
+    pub own: &'a Own,
 }
 
 // ----------------------------------------------------------------------------
@@ -191,6 +212,7 @@ pub fn start(ctx: &mut Ctx, call: &ToolCall) -> Work {
             Err(refused) => refused,
         },
         "vault_get" => vault::get(ctx, args),
+        "vault_related" => vault::related(ctx, args),
         "vault_agenda" => vault::agenda(ctx, args),
         "money_transactions" => money::transactions(ctx, args),
         "calculate" => money::calculate(ctx, args),

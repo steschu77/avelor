@@ -499,6 +499,7 @@
   "chat.click_to_edit": "Click to edit and send again",
   "chat.doing_agenda": "Looking at the calendar",
   "chat.doing_get": "Reading an item",
+  "chat.doing_related": "Looking at related items",
   "chat.doing_search": "Searching the vault",
   "chat.doing_calculate": "Calculating",
   "chat.doing_transactions": "Looking at the transactions",
