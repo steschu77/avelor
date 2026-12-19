@@ -277,7 +277,7 @@ pub fn list_message_ids(
 
 // ----------------------------------------------------------------------------
 /// The preview headers of the email `id`.
-pub fn get_header(client: &Client, cancel: &Cancel, id: &str) -> Result<EmailHeader> {
+pub(crate) fn get_header(client: &Client, cancel: &Cancel, id: &str) -> Result<EmailHeader> {
     let metadata = [
         ("format", "metadata"),
         ("metadataHeaders", "From"),

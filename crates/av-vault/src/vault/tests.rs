@@ -1,3 +1,4 @@
+use super::steps::Place;
 use super::trash::{trash_prefix, untrashed};
 use super::*;
 use crate::change::Change;

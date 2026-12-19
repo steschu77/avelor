@@ -44,7 +44,7 @@ pub enum DocumentType {
 // ----------------------------------------------------------------------------
 impl DocumentType {
     /// The three-letter code used in filenames (vault.md#filenames).
-    pub fn type_id(&self) -> &'static str {
+    pub(crate) fn type_id(&self) -> &'static str {
         match self {
             DocumentType::Project => "prj",
             DocumentType::Thread => "thd",
@@ -905,7 +905,7 @@ impl Roles {
     /// vault.md#kind-derivation: specific roles win over the
     /// generic `record`, `document`, and `message`. `None` if there are no
     /// roles; the caller then falls back on the file format.
-    pub fn derived_type(&self) -> Option<DocumentType> {
+    pub(crate) fn derived_type(&self) -> Option<DocumentType> {
         let rules = [
             (self.project.is_some(), DocumentType::Project),
             (self.calendar.is_some(), DocumentType::Calendar),
@@ -1002,7 +1002,7 @@ impl Remote {
     // ------------------------------------------------------------------------
     /// The values of the property `key` (vault.md#remote: a list of
     /// `{key: value}` maps), in order.
-    pub fn values<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    pub(crate) fn values<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
         self.remote
             .iter()
             .filter_map(move |property| property.get(key)?.as_str())
@@ -1210,7 +1210,7 @@ impl<'de> Deserialize<'de> for Envelope {
 }
 
 impl Envelope {
-    pub fn parse(yaml: &str) -> Result<Envelope> {
+    pub(crate) fn parse(yaml: &str) -> Result<Envelope> {
         serde_yaml_ng::from_str(yaml).map_err(Error::from)
     }
 
@@ -1240,7 +1240,7 @@ impl Envelope {
     /// (`vault.md#search`): the roles' names, places, items and messages,
     /// then every string a record keeps in `extra`. Typed fields that are
     /// ids, dates, states or codes are left out by naming the others.
-    pub fn text(&self) -> Vec<&str> {
+    pub(crate) fn text(&self) -> Vec<&str> {
         let mut out = Vec::new();
         let roles = &self.roles;
         if let Some(document) = &roles.document {

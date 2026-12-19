@@ -181,7 +181,7 @@ impl GoogleScope {
 
     // ------------------------------------------------------------------------
     /// The space-separated OAuth `scope` parameter; identity is always in.
-    pub fn to_scope_string(&self) -> String {
+    pub(crate) fn to_scope_string(&self) -> String {
         let accesses = [self.calendar, self.gmail, self.contacts, self.tasks];
         let services = accesses
             .into_iter()
@@ -203,7 +203,7 @@ impl GoogleScope {
     // ------------------------------------------------------------------------
     /// Parse a token response's `scope` (what was granted); unknown scopes
     /// are ignored.
-    pub fn from_scope_string(granted: &str) -> Self {
+    pub(crate) fn from_scope_string(granted: &str) -> Self {
         let mut scope = Self::default();
         for name in granted
             .split_whitespace()

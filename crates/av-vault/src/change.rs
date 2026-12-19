@@ -211,7 +211,7 @@ impl Change {
     /// - a calendar's: a calendar;
     /// - its own fields: an entity they leave readable, its core as it was;
     /// - a date: anything but an event.
-    pub fn fits(&self, doc: &Document) -> bool {
+    pub(crate) fn fits(&self, doc: &Document) -> bool {
         let kind = doc.kind();
         match self {
             Change::DocType(_) => kind == DocumentType::Document || kind == DocumentType::Email,
@@ -238,7 +238,7 @@ impl Change {
     // ------------------------------------------------------------------------
     /// Apply the change to `doc`, one that [`Change::fits`] it; `now` is
     /// when a task is marked done.
-    pub fn apply(&self, doc: &mut Document, now: DateTime) {
+    pub(crate) fn apply(&self, doc: &mut Document, now: DateTime) {
         match self {
             Change::DocType(doc_type) => {
                 doc.set_doc_type(text(doc_type).map(DocType::parse));

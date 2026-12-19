@@ -31,7 +31,7 @@ pub struct Trashed {
 
 impl Trashed {
     /// The date of what it holds, if it could be read and has one.
-    pub fn date(&self) -> Option<DateTime> {
+    pub(crate) fn date(&self) -> Option<DateTime> {
         self.doc.as_ref().ok().and_then(Document::date)
     }
 }
@@ -111,7 +111,7 @@ impl Index {
     /// skips dot-folders, so it stays gone until it is restored
     /// ([`Index::restore`]). An already trashed file of the same name is
     /// kept: the new ones get a timestamp prefix.
-    pub fn trash(&mut self, id: &Id, changes: &mut Changes) -> Result<()> {
+    pub(crate) fn trash(&mut self, id: &Id, changes: &mut Changes) -> Result<()> {
         let entry = self.entry(id).ok_or(Error::NotFound)?;
         let (local, state) = (entry.local.clone(), FileState::of(&entry.doc));
         let trashed = self.move_to_trash(id, changes)?;

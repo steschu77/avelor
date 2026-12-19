@@ -37,7 +37,7 @@ pub enum FileFormat {
 impl FileFormat {
     /// The format of a file with the extension `ext`, any case: `md`, `yaml`
     /// or `yml`; `None` for any other, which isn't an entity.
-    pub fn of_extension(ext: &str) -> Option<Self> {
+    pub(crate) fn of_extension(ext: &str) -> Option<Self> {
         match ext.to_ascii_lowercase().as_str() {
             "md" => Some(Self::Markdown),
             "yaml" | "yml" => Some(Self::YAML),
@@ -46,12 +46,12 @@ impl FileFormat {
     }
 
     /// The format of the file `path`, by its extension.
-    pub fn of_path(path: &Path) -> Option<Self> {
+    pub(crate) fn of_path(path: &Path) -> Option<Self> {
         Self::of_extension(path.extension()?.to_str()?)
     }
 
     /// The extension a new file of the format gets.
-    pub fn extension(self) -> &'static str {
+    pub(crate) fn extension(self) -> &'static str {
         match self {
             Self::Markdown => "md",
             Self::YAML => "yaml",
@@ -277,7 +277,7 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// The `rename` key.
-    pub fn rename(&self) -> Option<bool> {
+    pub(crate) fn rename(&self) -> Option<bool> {
         self.envelope.as_ref().and_then(|e| e.rename)
     }
 
@@ -383,14 +383,14 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Whether the document differs from what its file held at the last
     /// read or write; one made in the app is, until it is written.
-    pub fn is_dirty(&self) -> bool {
+    pub(crate) fn is_dirty(&self) -> bool {
         self.disk
             .as_ref()
             .is_none_or(|disk| disk.envelope != self.envelope || disk.content != self.content)
     }
 
     // ------------------------------------------------------------------------
-    pub fn is_broken(&self) -> bool {
+    pub(crate) fn is_broken(&self) -> bool {
         self.err.is_err()
     }
 
@@ -435,7 +435,7 @@ impl Document {
     /// Set a task's `status` (vault.md#task): becoming `done` writes when
     /// (`done`, `now`), any other status removes it. Nothing changes for an
     /// entity that isn't a task, or a done task set to done again.
-    pub fn set_task_status(&mut self, status: String, now: DateTime) {
+    pub(crate) fn set_task_status(&mut self, status: String, now: DateTime) {
         let Some(task) = self.task_mut() else {
             return;
         };
@@ -450,7 +450,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Set a task's `due` date; `None` removes it. Nothing changes for an
     /// entity that isn't a task.
-    pub fn set_task_due(&mut self, due: Option<DateTime>) {
+    pub(crate) fn set_task_due(&mut self, due: Option<DateTime>) {
         if let Some(task) = self.task_mut() {
             task.due = due;
         }
@@ -459,7 +459,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Set a task's `assignee`; `None` removes it. Nothing changes for an
     /// entity that isn't a task.
-    pub fn set_task_assignee(&mut self, assignee: Option<ContactRef>) {
+    pub(crate) fn set_task_assignee(&mut self, assignee: Option<ContactRef>) {
         if let Some(task) = self.task_mut() {
             task.assignee = assignee;
         }
@@ -474,7 +474,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Make the entity a member of `thread`, adding the `message` role if
     /// needed (vault.md#message).
-    pub fn join_thread(&mut self, thread: Id) {
+    pub(crate) fn join_thread(&mut self, thread: Id) {
         let roles = &mut self.envelope_mut().roles;
         let message = roles.message.get_or_insert_with(Message::default);
         if !message.threads.contains(&thread) {
@@ -485,7 +485,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Remove the entity from `thread`; drops the `message` role once its
     /// block is empty.
-    pub fn leave_thread(&mut self, thread: &Id) {
+    pub(crate) fn leave_thread(&mut self, thread: &Id) {
         let Some(roles) = self.envelope.as_mut().map(|e| &mut e.roles) else {
             return;
         };
@@ -501,7 +501,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Set the entity's `conversation` block (vault.md#conversation);
     /// `None` drops the role.
-    pub fn set_conversation(&mut self, conversation: Option<Conversation>) {
+    pub(crate) fn set_conversation(&mut self, conversation: Option<Conversation>) {
         self.envelope_mut().roles.conversation = conversation;
     }
 
@@ -515,7 +515,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Set the entity's `calendar` block (vault.md#calendar); `None` drops
     /// the role.
-    pub fn set_calendar(&mut self, calendar: Option<Calendar>) {
+    pub(crate) fn set_calendar(&mut self, calendar: Option<Calendar>) {
         self.envelope_mut().roles.calendar = calendar;
     }
 
@@ -567,7 +567,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Name `by` in the source block, unless it names someone already or
     /// there is no block.
-    pub fn made_by(&mut self, by: Option<&ContactRef>) {
+    pub(crate) fn made_by(&mut self, by: Option<&ContactRef>) {
         let unnamed = self.source().is_some_and(|source| source.by().is_none());
         if let Some(by) = by.filter(|_| unnamed)
             && let Some(source) = &mut self.envelope_mut().source
@@ -585,7 +585,7 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// Set the entity's own `classification`; `None` removes the key.
-    pub fn set_classification(&mut self, class: Option<Classification>) {
+    pub(crate) fn set_classification(&mut self, class: Option<Classification>) {
         if let Some(envelope) = self.envelope_for(class.is_some()) {
             envelope.classification = class;
         }
@@ -613,7 +613,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Star or unstar the entity. Unstarring removes the `starred` key; a
     /// missing key loads as not starred.
-    pub fn set_starred(&mut self, starred: bool) {
+    pub(crate) fn set_starred(&mut self, starred: bool) {
         if let Some(envelope) = self.envelope_for(starred) {
             envelope.starred = starred.then_some(true);
         }
@@ -622,7 +622,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Archive the entity or take it out of the archive. Unarchiving removes
     /// the `archived` key; a missing key loads as not archived.
-    pub fn set_archived(&mut self, archived: bool) {
+    pub(crate) fn set_archived(&mut self, archived: bool) {
         if let Some(envelope) = self.envelope_for(archived) {
             envelope.archived = archived.then_some(true);
         }
@@ -644,7 +644,7 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// Remove the entity from `project`.
-    pub fn leave_project(&mut self, project: &Id) {
+    pub(crate) fn leave_project(&mut self, project: &Id) {
         if let Some(envelope) = &mut self.envelope {
             envelope.projects.retain(|p| p != project);
         }
@@ -659,7 +659,7 @@ impl Document {
     /// block is as the mail came: their paths are refused, but for the
     /// sender and recipient of a document or of a message that isn't a mail
     /// (vault.md#message).
-    pub fn with_fields(&self, fields: &BTreeMap<String, Value>) -> Option<Envelope> {
+    pub(crate) fn with_fields(&self, fields: &BTreeMap<String, Value>) -> Option<Envelope> {
         const OWN_COMMANDS: [&str; 5] = ["message", "thread", "conversation", "project", "event"];
         let roles = self.roles();
         let letter = roles.email.is_none()
@@ -704,7 +704,7 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// Replace the entity's envelope (one `with_fields` gave).
-    pub fn set_envelope(&mut self, envelope: Envelope) {
+    pub(crate) fn set_envelope(&mut self, envelope: Envelope) {
         self.envelope = Some(envelope);
     }
 

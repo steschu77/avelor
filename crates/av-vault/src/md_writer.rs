@@ -50,7 +50,7 @@ fn quote_depth(line: &str) -> (usize, &str) {
 // ----------------------------------------------------------------------------
 /// A position in the line being written, taken by [`MdWriter::mark`].
 #[derive(Clone, Copy)]
-pub struct Mark {
+pub(crate) struct Mark {
     line: usize,
     at: usize,
     /// The same position in the line's plain copy.
@@ -60,7 +60,7 @@ pub struct Mark {
 // ----------------------------------------------------------------------------
 /// An inline style with a markdown form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Style {
+pub(crate) enum Style {
     Strong,
     Emphasis,
     Strikethrough,
@@ -102,7 +102,7 @@ struct List {
 
 // ----------------------------------------------------------------------------
 #[derive(Default)]
-pub struct MdWriter {
+pub(crate) struct MdWriter {
     lines: Vec<Line>,
     /// The current line, with its emphasis delimiters.
     cur: String,
@@ -131,7 +131,7 @@ impl MdWriter {
     /// Append literal text: whitespace runs collapse to one space (none at
     /// the start of a line), zero-width characters vanish, and markdown
     /// syntax characters are escaped.
-    pub fn text(&mut self, text: &str) {
+    pub(crate) fn text(&mut self, text: &str) {
         for c in text.chars() {
             if c.is_whitespace() {
                 self.space = true;
@@ -151,7 +151,7 @@ impl MdWriter {
 
     // ------------------------------------------------------------------------
     /// Ask for a space before the next text (e.g. between table cells).
-    pub fn space(&mut self) {
+    pub(crate) fn space(&mut self) {
         self.space = true;
     }
 
@@ -172,14 +172,14 @@ impl MdWriter {
 
     // ------------------------------------------------------------------------
     /// Write the following text in `style`, until [`MdWriter::close`].
-    pub fn open(&mut self, style: Style) {
+    pub(crate) fn open(&mut self, style: Style) {
         self.styles.push(style);
         self.stale = true;
     }
 
     // ------------------------------------------------------------------------
     /// End the innermost open `style`; one that isn't open is ignored.
-    pub fn close(&mut self, style: Style) {
+    pub(crate) fn close(&mut self, style: Style) {
         if let Some(i) = self.styles.iter().rposition(|&s| s == style) {
             self.styles.remove(i);
             self.stale = true;
@@ -233,7 +233,7 @@ impl MdWriter {
     // ------------------------------------------------------------------------
     /// The current position, for [`MdWriter::link`]. What no open element
     /// wants any more closes here, outside the link.
-    pub fn mark(&mut self) -> Mark {
+    pub(crate) fn mark(&mut self) -> Mark {
         let kept = self.kept(&self.wanted());
         self.close_from(kept);
         Mark {
@@ -247,7 +247,7 @@ impl MdWriter {
     /// Turn the text written since `mark` into a link to `href`; what it
     /// opened closes inside the link. Text that is empty (an image-only
     /// link) or spans lines stays as it is.
-    pub fn link(&mut self, mark: Mark, href: &str) {
+    pub(crate) fn link(&mut self, mark: Mark, href: &str) {
         if mark.line != self.lines.len() || mark.plain_at > self.plain.len() {
             return;
         }
@@ -276,7 +276,7 @@ impl MdWriter {
 
     // ------------------------------------------------------------------------
     /// End the current line, if it has any text.
-    pub fn end_line(&mut self) {
+    pub(crate) fn end_line(&mut self) {
         if !self.plain.trim().is_empty() {
             self.push_line();
         }
@@ -286,7 +286,7 @@ impl MdWriter {
     // ------------------------------------------------------------------------
     /// End the current line even if it is empty: an empty one separates
     /// paragraphs, like two `<br>` in a row.
-    pub fn hard_break(&mut self) {
+    pub(crate) fn hard_break(&mut self) {
         self.push_line();
         self.clear_line();
     }
@@ -305,7 +305,7 @@ impl MdWriter {
 
     // ------------------------------------------------------------------------
     /// End the current paragraph.
-    pub fn paragraph(&mut self) {
+    pub(crate) fn paragraph(&mut self) {
         self.end_line();
         if self.lines.last().is_some_and(|l| !l.text.is_empty()) {
             self.push_blank();
@@ -315,7 +315,7 @@ impl MdWriter {
     // ------------------------------------------------------------------------
     /// Set the blockquote depth of what follows, at most `MAX_QUOTE_DEPTH`;
     /// a change ends the paragraph.
-    pub fn set_depth(&mut self, depth: usize) {
+    pub(crate) fn set_depth(&mut self, depth: usize) {
         let depth = depth.min(MAX_QUOTE_DEPTH);
         if depth != self.depth {
             self.paragraph();
@@ -326,7 +326,7 @@ impl MdWriter {
     // ------------------------------------------------------------------------
     /// Start a list, numbered from `start` or with bullets. A list inside
     /// another one is indented to its item's text.
-    pub fn start_list(&mut self, start: Option<u32>) {
+    pub(crate) fn start_list(&mut self, start: Option<u32>) {
         if self.lists.is_empty() {
             self.paragraph();
         } else {
@@ -344,7 +344,7 @@ impl MdWriter {
     // ------------------------------------------------------------------------
     /// Start a list item with the next text: `- `, or the list's next
     /// number. Outside a list, a bullet.
-    pub fn list_item(&mut self) {
+    pub(crate) fn list_item(&mut self) {
         self.end_line();
         let Some(list) = self.lists.last_mut() else {
             self.marker = Some(("- ".to_string(), 0));
@@ -364,7 +364,7 @@ impl MdWriter {
 
     // ------------------------------------------------------------------------
     /// End the innermost list; the outermost one ends the paragraph.
-    pub fn end_list(&mut self) {
+    pub(crate) fn end_list(&mut self) {
         self.end_line();
         self.marker = None;
         self.lists.pop();
@@ -415,7 +415,7 @@ impl MdWriter {
     /// The markdown: blocks separated by a blank line (a bare `>` inside a
     /// quote), lines of a block by hard breaks, list items by a newline.
     /// Empty, or ending in exactly one newline.
-    pub fn finish(mut self) -> String {
+    pub(crate) fn finish(mut self) -> String {
         self.end_line();
 
         // Blocks: maximal runs of non-blank lines of one depth.

@@ -11,7 +11,7 @@ const SLUG_LEN: usize = 20;
 // ----------------------------------------------------------------------------
 /// The generated filename for `doc`, from its `date` (now, if it has none),
 /// `title`, `id`, derived type, and file format.
-pub fn generated_name(doc: &Document) -> String {
+pub(crate) fn generated_name(doc: &Document) -> String {
     let date = doc.date().unwrap_or_else(DateTime::now);
     name_with(&fn_date(&date), doc)
 }
@@ -21,7 +21,7 @@ pub fn generated_name(doc: &Document) -> String {
 /// (vault.md#filenames): its generated name, with `name`'s date part kept
 /// if `doc` has no date, as its name would follow the clock. `None` if
 /// `name` isn't a name generated for `doc`, or is the one already.
-pub fn renamed(name: &str, doc: &Document) -> Option<String> {
+pub(crate) fn renamed(name: &str, doc: &Document) -> Option<String> {
     let (date, ext) = generated_parts(name, doc)?;
     if ext != doc.format().extension() {
         return None;
@@ -36,7 +36,7 @@ pub fn renamed(name: &str, doc: &Document) -> Option<String> {
 /// called `name` (vault.md#document): `name`'s stem with `file`'s own
 /// ending, if both are named after `doc`. `None` if they aren't, or `file`
 /// has that name already.
-pub fn original_renamed(file: &str, doc: &Document, name: &str) -> Option<String> {
+pub(crate) fn original_renamed(file: &str, doc: &Document, name: &str) -> Option<String> {
     let (_, ending) = generated_parts(file, doc)?;
     let (_, ext) = generated_parts(name, doc)?;
     let stem = name.strip_suffix(ext)?.strip_suffix('.')?;
@@ -83,7 +83,7 @@ fn id4(doc: &Document) -> String {
 /// with the original's extension `ext` in place of its own, so the two sort
 /// together. An extension the index reads gets `.txt` after it, so the file
 /// is never taken for an entity; one that isn't a short ASCII word is `bin`.
-pub fn original_name(doc: &Document, ext: &str) -> String {
+pub(crate) fn original_name(doc: &Document, ext: &str) -> String {
     let name = generated_name(doc);
     let stem = name
         .rsplit_once('.')
@@ -103,7 +103,7 @@ pub fn original_name(doc: &Document, ext: &str) -> String {
 /// punctuation) collapsed to one `-`, truncated to [`SLUG_LEN`]. Never
 /// empty and never contains a dot, so a generated name always has five
 /// segments.
-pub fn slug(title: &str) -> String {
+pub(crate) fn slug(title: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
     for c in title.chars().flat_map(char::to_lowercase) {
