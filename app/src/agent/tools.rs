@@ -6,6 +6,7 @@ use av_llm::{Tool, ToolCall};
 use av_utils::datetime::{Date, DateTime};
 use av_utils::id::Id;
 use av_vault::document::Document;
+use av_vault::md_writer::plain_to_markdown;
 use av_vault::vault::Index;
 use serde_json::{Value, json};
 
@@ -271,6 +272,25 @@ pub fn item(ctx: &Ctx, args: &Value, key: &str) -> Result<Id, Outcome> {
             "No {handle} in this conversation: handles come from results."
         ))
     })
+}
+
+// ----------------------------------------------------------------------------
+/// The label of a link to `id` the model gave none, in markdown: an item's
+/// title, a transaction as `money::name_of`; `None` if it has none or is
+/// kept from the model, which reads the reply again with the next question.
+pub fn name_of(ctx: &Ctx, id: Id) -> Option<String> {
+    match ctx.index.get(&id) {
+        Some(doc) if reach(ctx, doc) == Reach::Nothing => None,
+        Some(doc) => label(doc.title()),
+        None => money::name_of(ctx, id),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// `name` as a link's label, if it has any text.
+pub fn label(name: &str) -> Option<String> {
+    let label = plain_to_markdown(name).trim().to_string();
+    (!label.is_empty()).then_some(label)
 }
 
 // ----------------------------------------------------------------------------

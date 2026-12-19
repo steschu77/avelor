@@ -55,7 +55,8 @@ pub enum Action {
     Call(ChatRequest),
     /// Run the tool call.
     Tool(ToolCall),
-    /// The reply is complete: write it, with the ids in its links.
+    /// The reply is complete: write it, its links as the vault keeps them
+    /// (`Handles::for_vault`).
     Write(String),
     Fail(Text),
 }
@@ -137,7 +138,7 @@ pub fn advance(run: &mut Run, event: Event) -> Vec<Action> {
 fn answered(run: &mut Run, resp: ChatResponse) -> Vec<Action> {
     let echo = match resp.echo {
         Some(echo) if !resp.calls.is_empty() && !run.last && !run.request.tools.is_empty() => echo,
-        _ => return vec![reply(run, resp.text, &resp.stop)],
+        _ => return vec![reply(resp.text, &resp.stop)],
     };
     run.step += 1;
     run.limited = run.step >= run.steps;
@@ -249,10 +250,10 @@ fn result_of(call: &ToolCall, outcome: Outcome) -> ToolResult {
 }
 
 // ----------------------------------------------------------------------------
-/// The run's answer `text`, the ids in its links, or why there is none.
-fn reply(run: &Run, text: String, stop: &StopReason) -> Action {
+/// The run's answer `text`, or why there is none.
+fn reply(text: String, stop: &StopReason) -> Action {
     if !text.trim().is_empty() {
-        return Action::Write(run.handles.for_vault(&text));
+        return Action::Write(text);
     }
     match stop {
         StopReason::Refused => Action::Fail(Text::new("chat.refused")),

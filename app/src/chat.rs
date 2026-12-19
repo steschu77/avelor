@@ -651,10 +651,25 @@ fn carry_out(app: &mut App, id: Id, reply: Id, actions: Vec<Action>) {
         match action {
             Action::Call(request) => ask(app, id, reply, request),
             Action::Tool(call) => actions.extend(run_tool(app, id, reply, call)),
-            Action::Write(text) => finish(app, id, reply, Ok(text)),
+            Action::Write(text) => {
+                let text = for_vault(app, id, reply, &text);
+                finish(app, id, reply, text.ok_or_else(|| Text::new("chat.gone")));
+            }
             Action::Fail(error) => finish(app, id, reply, Err(error)),
         }
     }
+}
+
+// ----------------------------------------------------------------------------
+/// The model's `text` for the reply `reply` as the vault keeps it: its
+/// links with the ids, and a name where a label is only a handle. `None` if
+/// the reply or the conversation is gone.
+fn for_vault(app: &mut App, id: Id, reply: Id, text: &str) -> Option<String> {
+    with_ctx(app, id, reply, |ctx| {
+        let ctx = &*ctx;
+        ctx.handles
+            .for_vault(text, |item| tools::name_of(ctx, item))
+    })
 }
 
 // ----------------------------------------------------------------------------
@@ -694,13 +709,15 @@ fn ask(app: &mut App, id: Id, reply: Id, request: ChatRequest) {
 // ----------------------------------------------------------------------------
 /// The text of the reply's call `call` so far: send it, rendered.
 fn on_delta(app: &mut App, id: Id, reply: Id, call: usize, text: String) {
-    let Some(writing) = writing_mut(app, id, reply).filter(|w| w.calls == call) else {
+    if writing_mut(app, id, reply).is_none_or(|w| w.calls != call) {
         return; // stopped meanwhile, or an earlier call's
-    };
-    if let Some(run) = &writing.run {
-        writing.text = run.handles.for_vault(&text);
     }
-    let text = writing.text.clone();
+    let Some(text) = for_vault(app, id, reply, &text) else {
+        return;
+    };
+    if let Some(writing) = writing_mut(app, id, reply) {
+        writing.text.clone_from(&text);
+    }
     let html = match conversation_of(app, &id) {
         Ok((_, conversation)) => {
             let shown = ai::policy::fill(&text, &conversation.placeholders, app.vault.index());
@@ -1896,19 +1913,19 @@ mod tests {
     fn a_cloud_model_is_told_once_what_the_placeholders_in_its_results_are() {
         use crate::ai::context::PLACEHOLDERS;
         const BANK: &str = "01955b3b-ca80-7fef-afbe-46d15556d9a1";
+        const RENT: &str = "01a05bdf-f8c0-72e2-9833-76b178de839f";
         let model = "m:cloud";
         let bank = format!(
             "id: {BANK}\ntitle: Checking\nbank-account:\n  type: checking\n  currency: EUR\n"
         );
         let statement = format!(
-            "id: {}\ntitle: October\nstatement:\n  account: {BANK}\n  transactions:\n  - id: {}\n    date: 2026-10-01\n    amount: -1150.0\n    receiver: Shady Pines\n    title: Rent October\n",
-            Id::generate(),
+            "id: {}\ntitle: October\nstatement:\n  account: {BANK}\n  transactions:\n  - id: {RENT}\n    date: 2026-10-01\n    amount: -1150.0\n    receiver: Shady Pines\n    title: Rent October\n",
             Id::generate()
         );
         let turns = [
             calling("money_transactions", json!({ "party": "Shady Pines" })),
             calling("money_transactions", json!({ "words": "Rent" })),
-            json!({ "content": "You paid {october-amount} on {october-date}." }),
+            json!({ "content": "You paid {october-amount} on {october-date} ([transaction e1](id:e1))." }),
         ];
         let requests = Arc::new(Mutex::new(Vec::new()));
         let address = FakeOllama::new(&[model])
@@ -1953,7 +1970,21 @@ mod tests {
         assert_eq!(told(&requests[2]), 1, "told once");
         let done = events(&sent, "conversation");
         let reply = &done.last().unwrap()["messages"][1];
-        assert_eq!(reply["content"], "You paid -1150.00 EUR on 2026-10-01.");
+        assert_eq!(
+            reply["content"],
+            format!("You paid -1150.00 EUR on 2026-10-01 ([Shady Pines](id:{RENT})).")
+        );
+
+        // The file, which the next question sends again, has no value.
+        let id = Id::parse(done.last().unwrap()["id"].as_str().unwrap()).unwrap();
+        let written = conversation(&h, id);
+        assert_eq!(
+            written.messages[1].content.as_deref(),
+            Some(
+                format!("You paid {{october-amount}} on {{october-date}} ([{{october-receiver}}](id:{RENT})).")
+                    .as_str()
+            )
+        );
     }
 
     // ------------------------------------------------------------------------
@@ -1962,7 +1993,7 @@ mod tests {
         let turns = [
             calling("vault_get", json!({ "item": "e1" })),
             calling("vault_search", json!({ "words": "Telekom" })),
-            json!({ "content": "Pay [the invoice](id:e1) by Friday, as [the bill](id:e9) says." }),
+            json!({ "content": "Pay [the invoice](id:e1) by Friday, as [the bill](id:e9) says ([e1](id:e1))." }),
         ];
         let (h, sent, requests) = run_chat("chat-tools", &turns);
 
@@ -2004,12 +2035,18 @@ mod tests {
             ["Reading an item · step 1", "Searching the vault · step 2"]
         );
 
-        // Written with the ids; a handle it was never shown keeps its label.
+        // Written with the ids; a handle it was never shown keeps its label,
+        // a label that is only a handle becomes the title.
         let written = conversation(&h, Id::parse(CHAT_ID).unwrap());
         let reply = written.messages.last().unwrap();
         assert_eq!(
             reply.content.as_deref(),
-            Some(format!("Pay [the invoice](id:{NOTE_ID}) by Friday, as the bill says.").as_str())
+            Some(
+                format!(
+                    "Pay [the invoice](id:{NOTE_ID}) by Friday, as the bill says ([Telekom invoice](id:{NOTE_ID}))."
+                )
+                .as_str()
+            )
         );
         assert_eq!(reply.read, [Id::parse(NOTE_ID).unwrap()]);
         assert_eq!(reply.searched, ["telekom"]);

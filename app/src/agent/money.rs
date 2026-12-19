@@ -180,6 +180,42 @@ fn party_of(ctx: &mut Ctx, tx: &Transaction) -> String {
 }
 
 // ----------------------------------------------------------------------------
+/// The label of a link to the transaction `id` (`tools::name_of`): its other
+/// side, else its title; of a statement whose values stay on this PC, the
+/// placeholder the conversation has for it.
+pub fn name_of(ctx: &Ctx, id: Id) -> Option<String> {
+    let all = found(ctx, &Filter::default());
+    let f = all.iter().find(|f| f.tx.id == Some(id))?;
+    match tools::reach(ctx, f.statement) {
+        Reach::Whole => {
+            let party = match f.tx.party() {
+                Some(ContactRef::Id(contact)) => tools::name_of(ctx, *contact),
+                Some(ContactRef::Name(name)) => tools::label(name),
+                None => None,
+            };
+            party.or_else(|| tools::label(f.tx.title.as_deref()?))
+        }
+        Reach::Placeholders => [party_key(f.tx), "title"].iter().find_map(|key| {
+            let path = format!("statement.transactions.{id}.{key}");
+            let mut given = ctx.given.iter();
+            let (name, _) = given.find(|(_, p)| p.entity == f.statement.id() && p.path == path)?;
+            Some(format!("{{{name}}}"))
+        }),
+        Reach::Nothing => None,
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The key of the side `Transaction::party` is.
+fn party_key(tx: &Transaction) -> &'static str {
+    if tx.amount.is_some_and(|amount| amount < 0.0) {
+        "receiver"
+    } else {
+        "sender"
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// `money_transactions`: the transactions a filter keeps, a row each.
 pub fn transactions(ctx: &mut Ctx, args: &Value) -> Outcome {
     let filter = match filter(ctx, args) {
@@ -280,16 +316,11 @@ fn masked_row(ctx: &mut Ctx, f: &Found, outcome: &mut Outcome) -> String {
             .unwrap_or_default()
             .to_string()
     };
-    let party = if f.tx.amount.is_some_and(|a| a < 0.0) {
-        "receiver"
-    } else {
-        "sender"
-    };
     format!(
         "{} · {handle} · {} · {} · {}",
         field("date"),
         field("amount"),
-        field(party),
+        field(party_key(f.tx)),
         field("title")
     )
 }
