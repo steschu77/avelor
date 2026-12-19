@@ -29,6 +29,7 @@ use crate::ai::accounts::Resolved;
 use crate::ai::calls::Caller;
 use crate::ai::context::Gate;
 use crate::ai::policy::Placeholders;
+use crate::ai::related::Own;
 use crate::app::App;
 use crate::me;
 use crate::protocol::Req;
@@ -48,6 +49,11 @@ for more.";
 /// what it is about is in the system text.
 const OPENING: &str = "Have a look at it.";
 
+/// What leads the rows of the items related to the one a conversation is
+/// about, in the system text.
+const RELATED: &str = "Items related to it in the vault, a row each: its handle, kind, \
+date, title, why it is related, and the start of its text.";
+
 // ----------------------------------------------------------------------------
 /// A reply being written: a run of the chat's skill (`agent`).
 struct Writing {
@@ -59,13 +65,20 @@ struct Writing {
     date: DateTime,
     /// The text of the model's answer so far, with the ids in its links.
     text: String,
-    /// What its model wasn't told of the item (`ai::context::Described`).
+    /// What its model wasn't told of the item (`ai::context::Described`)
+    /// and of the items related to it.
     left_out: Vec<String>,
+    /// The items related to the item, as its system text names them
+    /// (`ai::related`).
+    related: Vec<Id>,
     cancel: Cancel,
     /// What its call to the model waits for (`ai::calls`).
     waiting: Option<Text>,
     /// What the system text tells of the item, until the run begins.
     context: Option<String>,
+    /// The handles `context` gives, the item's first; the run's once it
+    /// begins.
+    handles: Handles,
     /// Whether its model takes tools, once known.
     tools: Option<bool>,
     /// The run once begun; out of here while a tool reads the app.
@@ -169,7 +182,10 @@ struct MessageView<'a> {
     /// What it proposes to write (`proposals`).
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     proposals: &'a [Proposal],
-    /// The entities its run read, and what it searched.
+    /// The items related to its item, those its run read, and what it
+    /// searched.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    related: &'a [Id],
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     read: &'a [Id],
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
@@ -469,11 +485,13 @@ fn set_active(app: &mut App, id: Id, message: Id, user_only: bool) -> Result<()>
 /// Get the reply to `question` ready, with the account and model
 /// `resolved`: shown as being written from now on. Its model is told about
 /// the item the conversation is linked to, as it is now and as much of it
-/// as its classification lets the model read (`ai::context`); the
-/// placeholders it gave are kept with the conversation. The reply's id;
-/// `None` if the conversation is gone.
+/// as its classification lets the model read (`ai::context`), and the
+/// items related to it (`ai::related`); the placeholders it gave are kept
+/// with the conversation. The reply's id; `None` if the conversation is
+/// gone.
 fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Id> {
-    let entry = app.vault.index().entry(&id)?;
+    let index = app.vault.index();
+    let entry = index.entry(&id)?;
     let conversation = entry.doc().roles().conversation.as_ref()?;
     let item = entry.doc().linked_to();
     let default = app.settings.classification();
@@ -483,11 +501,32 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
     };
     let known = &conversation.placeholders;
     let described =
-        item.and_then(|item| ai::context::describe(app.vault.index(), item, &gate, known));
-    let (context, placeholders, left_out) = match described {
-        Some(d) => (Some(d.text), d.placeholders, d.left_out),
-        None => (None, Placeholders::new(), Vec::new()),
-    };
+        item.and_then(|item| Some((item, ai::context::describe(index, item, &gate, known)?)));
+    let mut handles = Handles::default();
+    let (mut context, mut placeholders) = (None, Placeholders::new());
+    let (mut left_out, mut related) = (Vec::new(), Vec::new());
+    if let Some((item, described)) = described {
+        let (mut text, own) = (described.text, Own::of(app));
+        placeholders = described.placeholders;
+        handles.of(item);
+        let mut ctx = Ctx {
+            index,
+            gate: &gate,
+            handles: &mut handles,
+            given: &mut placeholders,
+            own: &own,
+        };
+        let mut kept = run::Outcome::default();
+        if let Some(rows) = agent::vault::related_rows(&mut ctx, item, &mut kept)
+            && !rows.text.is_empty()
+        {
+            text.push_str(&format!("\n\n{RELATED}\n{}", rows.text));
+            related = rows.ids;
+        }
+        context = Some(text);
+        left_out = described.left_out;
+        left_out.extend(kept.left_out);
+    }
     keep_placeholders(app, id, placeholders);
     let reply = Id::generate();
     let writing = Writing {
@@ -497,9 +536,11 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
         date: DateTime::now(),
         text: String::new(),
         left_out,
+        related,
         cancel: Cancel::new(),
         waiting: None,
         context,
+        handles,
         tools: None,
         run: None,
         calls: 0,
@@ -605,9 +646,9 @@ fn begin_run(app: &mut App, id: Id, reply: Id, takes: bool) {
         return;
     };
     let context = writing.context.take();
+    let mut handles = std::mem::take(&mut writing.handles);
     let (question, model) = (writing.parent, writing.ai.model.clone());
     let skill = takes.then_some(&agent::CHAT);
-    let mut handles = Handles::default();
     let request = match conversation_of(app, &id) {
         Ok((doc, conversation)) => {
             let item = doc.linked_to().filter(|_| context.is_some());
@@ -802,6 +843,7 @@ fn with_ctx<T>(app: &mut App, id: Id, reply: Id, f: impl FnOnce(&mut Ctx) -> T) 
     let mut run = writing.run.take()?;
     let ai = &writing.ai;
     let local = ai::policy::is_local(ai.provider, &ai.address, &ai.model);
+    let own = Own::of(app);
     let out = conversation_of(app, &id).ok().map(|(_, conversation)| {
         let mut given = conversation.placeholders.clone();
         let default = app.settings.classification();
@@ -814,6 +856,7 @@ fn with_ctx<T>(app: &mut App, id: Id, reply: Id, f: impl FnOnce(&mut Ctx) -> T) 
             gate: &gate,
             handles: &mut run.handles,
             given: &mut given,
+            own: &own,
         };
         (f(&mut ctx), given)
     });
@@ -877,8 +920,9 @@ fn finish(app: &mut App, id: Id, reply: Id, text: std::result::Result<String, Te
 }
 
 // ----------------------------------------------------------------------------
-/// The reply of `writing`, with `text`, as it is written to the file: what
-/// its run read and searched, what its model wasn't given.
+/// The reply of `writing`, with `text`, as it is written to the file: the
+/// items related to its item, what its run read and searched, what its
+/// model wasn't given.
 fn reply_message(writing: &Writing, text: String) -> ConversationMessage {
     let mut left_out = writing.left_out.clone();
     let (mut read, mut searched) = (Vec::new(), Vec::new());
@@ -899,6 +943,7 @@ fn reply_message(writing: &Writing, text: String) -> ConversationMessage {
         date: Some(writing.date),
         content: Some(text),
         left_out,
+        related: writing.related.clone(),
         read,
         searched,
         skill: Some(agent::CHAT.name.to_string()),
@@ -973,6 +1018,7 @@ fn view_of<'a>(
                 suggestions: m.suggestions.clone(),
                 left_out: m.left_out.clone(),
                 proposals: &m.proposals,
+                related: &m.related,
                 read: &m.read,
                 searched: &m.searched,
                 without_tools: m.without_tools,
@@ -998,6 +1044,7 @@ fn view_of<'a>(
             suggestions: Vec::new(),
             left_out: Vec::new(),
             proposals: &[],
+            related: &[],
             read: &[],
             searched: &[],
             without_tools: false,
@@ -1025,6 +1072,7 @@ fn view_of<'a>(
             suggestions: Vec::new(),
             left_out: writing.left_out.clone(),
             proposals: &[],
+            related: &writing.related,
             read: run.map_or(&[], |run| &run.read),
             searched: run.map_or(&[], |run| &run.searched),
             without_tools: writing.tools == Some(false),
@@ -1104,7 +1152,9 @@ fn request_for(
         system.push_str(&handles.for_model(context));
     }
     if let Some(item) = item.filter(|_| skill.is_some()) {
-        system.push_str(&format!("\n\nIts handle in your tools is {item}."));
+        system.push_str(&format!(
+            "\n\nIn your tools, the item the user is asking about is {item}."
+        ));
     }
     let mut request = ChatRequest::new(model).system(system);
     for (role, text) in turns {
@@ -1548,6 +1598,65 @@ mod tests {
         assert_eq!(reply["content"], "Your IBAN is DE89 3704 0044.");
         assert_eq!(reply["personal"], true);
         assert!(reply["html"].as_str().unwrap().contains("DE89 3704 0044"));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_model_is_told_the_related_items_and_the_reply_keeps_them() {
+        const MAIL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b49";
+        let mail = |id: &str, title: &str, day: &str, extra: &str| {
+            format!(
+                "---\nid: {id}\ntitle: {title}\ndate: {day}T09:00:00Z\n{extra}email:\n  from: Notices <notices@example.com>\n---\nYour warranty   ends.\n"
+            )
+        };
+        let (first, second, sealed) = (Id::generate(), Id::generate(), Id::generate());
+        let files = [
+            (
+                "Mail/third.md",
+                mail(MAIL, "Third notice", "2026-11-11", ""),
+            ),
+            (
+                "Mail/first.md",
+                mail(&first.to_string(), "First notice", "2026-09-18", ""),
+            ),
+            (
+                "Mail/second.md",
+                mail(
+                    &second.to_string(),
+                    "Second notice",
+                    "2026-10-09",
+                    "classification: masked\n",
+                ),
+            ),
+            (
+                "Mail/sealed.md",
+                mail(
+                    &sealed.to_string(),
+                    "Sealed notice",
+                    "2026-08-01",
+                    "classification: sealed\n",
+                ),
+            ),
+        ];
+        let (h, id, sent, requests) = chat_about("chat-related", "m:cloud", "Twice.", MAIL, &files);
+        let system = requests[0]["messages"][0]["content"].as_str().unwrap();
+        let rows = format!(
+            "{RELATED}\n\
+             e2 · email · 2026-10-09 · Second notice (same sender) (personal: its values stay on the user's PC)\n\
+             e3 · email · 2026-09-18 · First notice (same sender)\n  \u{201C}Your warranty ends.\u{201D}\n\
+             1 item left out: its classification keeps it from you."
+        );
+        assert!(system.contains(&rows), "{system}");
+        assert!(!system.contains("Sealed notice"), "{system}");
+
+        let written = conversation(&h, id);
+        let reply = &written.messages[1];
+        assert_eq!(reply.related, [second, first]);
+        assert_eq!(reply.left_out, ["\u{201C}Sealed notice\u{201D} (sealed)"]);
+        assert!(reply.without_tools);
+        let done = events(&sent, "conversation");
+        let shown = &done.last().unwrap()["messages"][1];
+        assert_eq!(shown["related"], json!([second, first]));
     }
 
     // ------------------------------------------------------------------------
@@ -2009,7 +2118,7 @@ mod tests {
         assert!(
             system.contains(agent::CHAT.instructions)
                 && system.contains("title: Telekom invoice")
-                && system.ends_with("Its handle in your tools is e1."),
+                && system.ends_with("the item the user is asking about is e1."),
             "{system}"
         );
         let file = holding(

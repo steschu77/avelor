@@ -732,6 +732,9 @@ It carries the following additional fields:
     `email.md#analysis`),
   * `left-out`: [string], what the reply's model wasn't given, by their
     classification (`#metadata`),
+  * `related`: [UUIDv7], the entities related to the one the conversation
+    is linked to, as the reply's model was given them
+    (`assistant.md#context`),
   * `read`: [UUIDv7], the entities the reply's tools read
     (`assistant.md#tools`), transactions among them,
   * `searched`: [string], what they searched for, as the reply shows it,

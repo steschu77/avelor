@@ -23,6 +23,7 @@ pub(crate) mod calls;
 pub(crate) mod context;
 pub(crate) mod policy;
 pub(crate) mod queue;
+pub(crate) mod related;
 
 /// The context length Ollama runs a model with unless its account names
 /// another (`ContextLength`; assistant.md#context). A scanned page alone

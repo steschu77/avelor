@@ -460,7 +460,7 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    pub(crate) fn members_of(&self, project_id: &Id) -> Vec<&Entry> {
+    pub fn members_of(&self, project_id: &Id) -> Vec<&Entry> {
         self.documents
             .iter()
             .filter(|e| e.doc.projects().iter().any(|p| p == project_id))
