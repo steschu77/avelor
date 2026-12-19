@@ -5,9 +5,9 @@ use std::fs;
 use std::path::Component;
 use std::path::{Path, PathBuf};
 
+use super::indexing::{Found, walk};
 use super::{
-    Changes, Entry, FileState, FileStep, Found, InTrash, Index, SaveOutcome, load, original_file,
-    walk,
+    Changes, Entry, FileState, FileStep, InTrash, Index, SaveOutcome, load, original_file,
 };
 use crate::document::{Document, FileFormat};
 use crate::envelope::DocumentType;
