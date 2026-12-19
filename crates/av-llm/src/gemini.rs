@@ -9,7 +9,7 @@ use serde_json::Value;
 use serde_json::json;
 
 use crate::client::{CHAT_TIMEOUT, count, cut_short, open, stream_error};
-use crate::client::{Client, limit, send_json, string};
+use crate::client::{Client, limit, parse, send_json, string};
 use crate::stream::read_sse;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, Role, StopReason};
@@ -206,7 +206,7 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
     let mut parts: Vec<Value> = Vec::new();
     let mut finished = false;
     read_sse(body, |_, data| {
-        let json: Value = serde_json::from_str(data)?;
+        let json = parse(data)?;
         if let Some(err) = stream_error(&json) {
             return Err(err);
         }

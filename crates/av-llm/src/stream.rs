@@ -70,6 +70,8 @@ pub(crate) fn read_lines(
 
 #[cfg(test)]
 mod tests {
+    use av_utils::error::Error;
+
     use super::*;
 
     // ------------------------------------------------------------------------
@@ -111,5 +113,14 @@ mod tests {
         })
         .unwrap();
         assert_eq!(lines, ["{\"a\":1}", "{\"b\":2}", "", "last"]);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_line_that_isnt_utf8_is_an_invalid_response() {
+        assert!(matches!(
+            read_lines(&b"ok\n\xff\n"[..], |_| Ok(())),
+            Err(Error::InvalidResponse { .. })
+        ));
     }
 }

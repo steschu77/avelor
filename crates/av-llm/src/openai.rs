@@ -13,7 +13,7 @@ use serde_json::json;
 
 use crate::client::data_url;
 use crate::client::{CHAT_TIMEOUT, cut_short, open, stream_error};
-use crate::client::{Client, count, send_json, string};
+use crate::client::{Client, count, parse, send_json, string};
 use crate::stream::read_sse;
 use crate::types::ModelInfo;
 use crate::types::{ChatRequest, ChatResponse, Part, Role, StopReason};
@@ -190,7 +190,7 @@ fn calls(items: &[Value]) -> Result<Vec<ToolCall>> {
                 arguments: if arguments.trim().is_empty() {
                     json!({})
                 } else {
-                    serde_json::from_str(arguments)?
+                    parse(arguments)?
                 },
             })
         })
@@ -222,7 +222,7 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
         if data == "[DONE]" {
             return Ok(());
         }
-        let event: Value = serde_json::from_str(data)?;
+        let event = parse(data)?;
         match event["type"].as_str().unwrap_or_default() {
             "response.output_text.delta" | "response.refusal.delta" => {
                 let delta = event["delta"].as_str().unwrap_or_default();

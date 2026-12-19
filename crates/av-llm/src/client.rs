@@ -15,7 +15,6 @@ use av_utils::base64::to_base64;
 use av_utils::cancel::Cancel;
 use av_utils::error::Error;
 use av_utils::error::Result;
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::types::{Auth, ModelInfo, Provider};
@@ -259,8 +258,16 @@ impl Client {
 
 // ----------------------------------------------------------------------------
 /// Send `req` and decode its JSON answer; a non-2xx status is `Error::Http`.
-pub(crate) fn send_json<T: DeserializeOwned>(req: Request<'static>) -> Result<T> {
-    open(req)?.json()
+pub(crate) fn send_json(req: Request<'static>) -> Result<Value> {
+    parse(open(req)?.bytes()?)
+}
+
+// ----------------------------------------------------------------------------
+/// JSON a provider sent; `Error::InvalidResponse` if it isn't any.
+pub(crate) fn parse(json: impl AsRef<[u8]>) -> Result<Value> {
+    serde_json::from_slice(json.as_ref()).map_err(|err| Error::InvalidResponse {
+        msg: err.to_string(),
+    })
 }
 
 // ----------------------------------------------------------------------------
@@ -347,10 +354,13 @@ fn text(value: &Value) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// The `av_utils` error a response's `Read` wrapped, or the I/O error.
+/// The `av_utils` error a response's `Read` wrapped; any other is the line
+/// reader's own, for an answer that isn't UTF-8.
 pub(crate) fn io_error(err: io::Error) -> Error {
     if !err.get_ref().is_some_and(|inner| inner.is::<Error>()) {
-        return Error::FileIo { err };
+        return Error::InvalidResponse {
+            msg: err.to_string(),
+        };
     }
     let inner = err.into_inner().expect("checked to wrap an error");
     *inner
@@ -617,6 +627,15 @@ mod tests {
         let wrapped = io::Error::other(Error::Cancelled);
         assert!(matches!(io_error(wrapped), Error::Cancelled));
         let plain = io::Error::new(io::ErrorKind::InvalidData, "bad utf-8");
-        assert!(matches!(io_error(plain), Error::FileIo { .. }));
+        assert!(matches!(io_error(plain), Error::InvalidResponse { .. }));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_answer_that_isnt_json_is_an_invalid_response() {
+        assert_eq!(parse(r#"{"a":1}"#).unwrap()["a"], 1);
+        for broken in [&b"{\"a\":"[..], b"<html>", b"", b"\"\xff\""] {
+            assert!(matches!(parse(broken), Err(Error::InvalidResponse { .. })));
+        }
     }
 }
