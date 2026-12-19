@@ -113,7 +113,7 @@ pub fn found(ctx: &mut Ctx, search: Search, rows: Rows) -> Outcome {
         .index
         .all()
         .iter()
-        .filter_map(|entry| Some((&entry.doc, rows.remove(&catalog_key(&entry.local)?)?)))
+        .filter_map(|entry| Some((entry.doc(), rows.remove(&catalog_key(entry.local())?)?)))
         .filter(|(doc, _)| keeps(&search, doc))
         .collect();
     // Those whose title holds the words first, then the newest.
@@ -180,7 +180,7 @@ pub fn get(ctx: &mut Ctx, args: &Value) -> Outcome {
         Err(refused) => return refused,
     };
     let handle = ctx.handles.of(id);
-    let Some(doc) = ctx.index.entry(&id).map(|e| &e.doc) else {
+    let Some(doc) = ctx.index.entry(&id).map(|e| e.doc()) else {
         return Outcome::failed(format!(
             "{handle} is no item of its own: a transaction's row is all there is of it."
         ));
@@ -196,7 +196,7 @@ pub fn get(ctx: &mut Ctx, args: &Value) -> Outcome {
         )];
         let mut left_out = 0;
         for member in ctx.index.thread_members(&id) {
-            match tools::row(ctx, &member.doc, &mut outcome, true) {
+            match tools::row(ctx, member.doc(), &mut outcome, true) {
                 Some(row) => lines.push(row),
                 None => left_out += 1,
             }
@@ -295,20 +295,24 @@ fn links(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome) -> Vec<String> {
     let index = ctx.index;
     let mut linked: Vec<(&str, &Document)> = Vec::new();
     let to = doc.linked_to().and_then(|id| index.entry(&id));
-    linked.extend(to.map(|e| ("linked to", &e.doc)));
+    linked.extend(to.map(|e| ("linked to", e.doc())));
     for project in doc.projects() {
-        linked.extend(index.entry(project).map(|e| ("in project", &e.doc)));
+        linked.extend(index.entry(project).map(|e| ("in project", e.doc())));
     }
     let threads = doc.roles().message.iter().flat_map(|m| &m.threads);
     for thread in threads {
-        linked.extend(index.entry(thread).map(|e| ("in thread", &e.doc)));
+        linked.extend(index.entry(thread).map(|e| ("in thread", e.doc())));
     }
-    linked.extend(index.attachments_of(doc.id()).map(|e| ("attached", &e.doc)));
+    linked.extend(
+        index
+            .attachments_of(doc.id())
+            .map(|e| ("attached", e.doc())),
+    );
     let from = index
         .all()
         .iter()
-        .filter(|e| e.doc.linked_to() == Some(doc.id()));
-    linked.extend(from.map(|e| ("linked from", &e.doc)));
+        .filter(|e| e.doc().linked_to() == Some(doc.id()));
+    linked.extend(from.map(|e| ("linked from", e.doc())));
     let mut lines = Vec::new();
     let mut left_out = 0;
     for (how, linked) in linked.iter().take(LINKS) {
@@ -338,7 +342,7 @@ pub fn agenda(ctx: &mut Ctx, args: &Value) -> Outcome {
     let index = ctx.index;
     let mut found: Vec<(Date, String, &Document)> = Vec::new();
     for entry in index.all() {
-        let doc = &entry.doc;
+        let doc = entry.doc();
         if let Some(event) = &doc.roles().event {
             for (day, time) in days_of(event, from, to) {
                 found.push((day, time, doc));

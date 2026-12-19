@@ -69,7 +69,7 @@ pub struct Described {
 /// as `gate` lets each reach; `None` if it is gone. Its placeholders are
 /// named apart from the `known` ones, which it holds too.
 pub fn describe(index: &Index, id: Id, gate: &Gate, known: &Placeholders) -> Option<Described> {
-    let doc = &index.entry(&id)?.doc;
+    let doc = index.entry(&id)?.doc();
     let mut seen = Seen {
         gate,
         placeholders: known.clone(),
@@ -85,7 +85,7 @@ pub fn describe(index: &Index, id: Id, gate: &Gate, known: &Placeholders) -> Opt
         let files: Vec<(String, Cow<str>)> = members
             .iter()
             .map(|e| {
-                seen.file(index, &e.doc).unwrap_or_else(|| {
+                seen.file(index, e.doc()).unwrap_or_else(|| {
                     let (frontmatter, body) = MEMBER_LEFT_OUT;
                     (frontmatter.to_string(), Cow::Borrowed(body))
                 })
@@ -179,7 +179,7 @@ impl Seen<'_> {
             .projects()
             .iter()
             .filter_map(|p| index.entry(p))
-            .map(|e| e.doc.title().to_string())
+            .map(|e| e.doc().title().to_string())
             .collect();
         match self.reach(doc) {
             Reach::Whole if !self.gate.local && doc.roles().id_documents.is_some() => {
@@ -221,20 +221,20 @@ impl Seen<'_> {
     fn body_of<'a>(&mut self, index: &Index, doc: &'a Document) -> Cow<'a, str> {
         let mut attached: Vec<(String, &str, &str)> = Vec::new();
         for e in index.attachments_of(doc.id()) {
-            let text = e.doc.content().trim();
-            let Some(original) = e.doc.original() else {
+            let text = e.doc().content().trim();
+            let Some(original) = e.doc().original() else {
                 continue;
             };
             if text.is_empty() {
                 continue;
             }
-            if self.reach(&e.doc) != Reach::Whole {
-                self.leave_out(&e.doc);
+            if self.reach(e.doc()) != Reach::Whole {
+                self.leave_out(e.doc());
                 continue;
             }
             let name = original.name.clone();
-            let name = name.unwrap_or_else(|| e.doc.title().to_string());
-            attached.push((name, e.doc.title(), text));
+            let name = name.unwrap_or_else(|| e.doc().title().to_string());
+            attached.push((name, e.doc().title(), text));
         }
         with_attachments(doc.content(), &attached)
     }

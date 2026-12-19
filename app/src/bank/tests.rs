@@ -522,18 +522,18 @@ fn a_statement_goes_into_its_account_once() {
     assert_eq!(known[0].items.len(), 30);
     assert_eq!(known[0].balance, Some(2_932_622));
     let entry = h.app.vault.index().entry(&known[0].id).unwrap();
-    let path = entry.local.to_string_lossy().replace('\\', "/");
+    let path = entry.local().to_string_lossy().replace('\\', "/");
     assert!(
         path.starts_with("Accounts/20261201T0000.checking-account"),
         "{path}"
     );
-    assert_eq!(entry.doc.title(), "Checking account, December 2026");
+    assert_eq!(entry.doc().title(), "Checking account, December 2026");
     let fields = account(&h);
     assert_eq!(
         (fields.balance, fields.currency.as_deref()),
         (Some(29326.22), Some("EUR"))
     );
-    let text = fs::read_to_string(&entry.path).unwrap();
+    let text = fs::read_to_string(entry.path()).unwrap();
     assert!(
         text.contains(&format!(
             "import:\n  watch: {WATCH}\n  origin: statement_2026-12.csv\n"
@@ -652,7 +652,14 @@ fn a_transfer_is_paired_with_the_other_accounts_half() {
     let (sent, named) = paired[0];
     assert_eq!(named, half);
     assert_eq!(transfers(&h, fund), [(half, sent)]);
-    let path = h.app.vault.index().entry(&fund).unwrap().path.clone();
+    let path = h
+        .app
+        .vault
+        .index()
+        .entry(&fund)
+        .unwrap()
+        .path()
+        .to_path_buf();
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.contains(&format!("transfer: {sent}")), "{text}");
 

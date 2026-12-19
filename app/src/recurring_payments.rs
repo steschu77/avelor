@@ -218,11 +218,11 @@ fn payments_of(index: &Index, account: Id, last: Date) -> Vec<Joinable> {
     entries
         .iter()
         .filter_map(|e| {
-            let recurring = e.doc.roles().recurring_payment.as_ref()?;
+            let recurring = e.doc().roles().recurring_payment.as_ref()?;
             if recurring.account != Some(account) {
                 return None;
             }
-            let id = e.doc.id();
+            let id = e.doc().id();
             let days = days_of(recurring, last)?;
             let own: Vec<&&Transaction> = transactions
                 .iter()
@@ -594,10 +594,10 @@ mod tests {
         assert_eq!(shape(&sent), ["entity", "reply"]);
         let id = Id::parse(sent[1]["ok"]["id"].as_str().unwrap()).unwrap();
         let entry = h.app.vault.index().entry(&id).unwrap();
-        let path = entry.local.to_string_lossy().replace('\\', "/");
+        let path = entry.local().to_string_lossy().replace('\\', "/");
         assert!(path.starts_with("Accounts/20260901T0000.rent."), "{path}");
         assert!(path.ends_with(".rcp.yaml"), "{path}");
-        assert_eq!(entry.doc.linked_to(), Some(lease));
+        assert_eq!(entry.doc().linked_to(), Some(lease));
 
         let transactions = json!([{ "id": STATEMENT, "transaction": RENT }]);
         let sent = undoes(
@@ -704,7 +704,7 @@ mod tests {
                 .index()
                 .all()
                 .iter()
-                .all(|e| e.doc.roles().recurring_payment.is_none())
+                .all(|e| e.doc().roles().recurring_payment.is_none())
         );
     }
 }

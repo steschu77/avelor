@@ -334,7 +334,7 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
     let index = app.vault.index();
     let refill: Vec<Id> = (batch.replaced.iter().copied())
         .filter(|id| !batch.emails.contains(id))
-        .filter(|id| index.entry(id).is_some_and(|entry| lacks_type(&entry.doc)))
+        .filter(|id| index.entry(id).is_some_and(|entry| lacks_type(entry.doc())))
         .collect();
     let nothing = batch.emails.is_empty() && refill.is_empty() && batch.documents.is_empty();
     if nothing && going_on.is_none() {
@@ -365,7 +365,7 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
         .chain(&refill)
         .chain(&batch.documents)
         .filter_map(|id| index.entry(id))
-        .filter(|entry| !reads(&entry.doc))
+        .filter(|entry| !reads(entry.doc()))
         .count();
     if kept > 0 {
         let notice = Text::new("job.notice").arg("job", batch.notices());
@@ -373,8 +373,8 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
     }
     let index = app.vault.index();
     let email_item = |id: &Id, fill: bool| {
-        let entry = index.entry(id).filter(|entry| reads(&entry.doc))?;
-        let mut email = EmailText::of(&entry.doc);
+        let entry = index.entry(id).filter(|entry| reads(entry.doc()))?;
+        let mut email = EmailText::of(entry.doc());
         email.attachments = attachment_texts(index, email.id, reads);
         email.fill = fill;
         Some(Item::Email(email))
@@ -386,10 +386,10 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
         .documents
         .iter()
         .filter_map(|id| index.entry(id))
-        .filter(|entry| reads(&entry.doc))
-        .filter(|entry| !entry.doc.content().trim().is_empty())
+        .filter(|entry| reads(entry.doc()))
+        .filter(|entry| !entry.doc().content().trim().is_empty())
         .map(|entry| {
-            let mut doc = DocText::of(index, &entry.doc);
+            let mut doc = DocText::of(index, entry.doc());
             doc.keep_title = batch.titled.contains(&doc.id);
             Item::Document(doc)
         });
@@ -458,7 +458,7 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
 pub(crate) fn left_out<T>(index: &Index, out: &[String], queue: &mut AiQueue<T>) {
     for item in out {
         let entry = Id::parse(item).ok().and_then(|id| index.entry(&id));
-        let title = entry.map_or(item.clone(), |entry| entry.doc.title().to_string());
+        let title = entry.map_or(item.clone(), |entry| entry.doc().title().to_string());
         queue.fail(&title, Text::new("job.left_out"));
     }
 }
@@ -635,7 +635,7 @@ fn write(
         return Ok(gone);
     };
     let given = matches!(item, Item::Document(doc) if doc.keep_title);
-    if entry.doc.title() != item.title() || given {
+    if entry.doc().title() != item.title() || given {
         lite.title = None;
     }
     if let Item::Email(email) = item
@@ -647,7 +647,7 @@ fn write(
         };
     }
     if let Item::Document(doc) = item
-        && entry.doc.date() != doc.date
+        && entry.doc().date() != doc.date
     {
         lite.date = None;
     }
@@ -677,7 +677,7 @@ fn write(
             chat: None,
         });
     };
-    let args = [("title", entry.doc.title())];
+    let args = [("title", entry.doc().title())];
     let title = match item {
         Item::Email(_) => texts::filled("analysis.chat_title.email", &args),
         Item::Document(_) => texts::filled("analysis.chat_title.document", &args),

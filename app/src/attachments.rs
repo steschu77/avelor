@@ -218,7 +218,7 @@ fn start(app: &mut App, work: ReadWork, written: Vec<Id>, going_on: Option<Going
         .filter(|id| {
             index
                 .entry(id)
-                .is_some_and(|e| ai::policy::reads_whole(&e.doc, &default, local))
+                .is_some_and(|e| ai::policy::reads_whole(e.doc(), &default, local))
         })
         .collect();
     let kept = present.len() - queue.len();
@@ -295,7 +295,7 @@ fn pump(app: &mut App, job: Id) {
         };
         let index = app.vault.index();
         let step = step_for(
-            index.entry(&id).map(|e| &e.doc),
+            index.entry(&id).map(|e| e.doc()),
             index.original_path(&id).filter(|p| p.is_file()),
         );
         let (kind, path, name) = match step {
@@ -390,7 +390,7 @@ fn on_read(app: &mut App, job: Id, id: Id, kind: Kind, result: Result<String, Re
                 .vault
                 .index()
                 .entry(&id)
-                .map(|e| e.doc.title().to_string());
+                .map(|e| e.doc().title().to_string());
             read.queue.fail(&title.unwrap_or_default(), error);
         }
     }

@@ -391,7 +391,7 @@ pub(crate) fn conversation_of<'a>(
     app: &'a App,
     id: &Id,
 ) -> Result<(&'a Document, &'a Conversation)> {
-    let doc = &app.vault.index().entry(id).ok_or(Error::NotFound)?.doc;
+    let doc = app.vault.index().entry(id).ok_or(Error::NotFound)?.doc();
     let conversation = doc.roles().conversation.as_ref().ok_or(Error::WrongKind)?;
     Ok((doc, conversation))
 }
@@ -474,8 +474,8 @@ fn set_active(app: &mut App, id: Id, message: Id, user_only: bool) -> Result<()>
 /// `None` if the conversation is gone.
 fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Id> {
     let entry = app.vault.index().entry(&id)?;
-    let conversation = entry.doc.roles().conversation.as_ref()?;
-    let item = entry.doc.linked_to();
+    let conversation = entry.doc().roles().conversation.as_ref()?;
+    let item = entry.doc().linked_to();
     let default = app.settings.classification();
     let gate = Gate {
         local: ai::policy::is_local(resolved.provider, &resolved.address, &resolved.model),
@@ -1317,7 +1317,7 @@ mod tests {
     /// The conversation `id` as it is in the vault.
     fn conversation(h: &Harness, id: Id) -> Conversation {
         let entry = h.app.vault.index().entry(&id).unwrap();
-        entry.doc.roles().conversation.clone().unwrap()
+        entry.doc().roles().conversation.clone().unwrap()
     }
 
     // ------------------------------------------------------------------------

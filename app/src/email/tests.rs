@@ -348,7 +348,7 @@ fn applying_saves_each_attachment_once_beside_its_document() {
     let index = h.app.vault.index();
     assert_eq!(
         existing_email(index, account, "g1", ""),
-        Some(index.all()[0].doc.id())
+        Some(index.all()[0].doc().id())
     );
     let known = KnownEmails::of(&h.app, account);
     assert_eq!(known.gmail.len(), 1);

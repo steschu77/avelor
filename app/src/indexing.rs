@@ -182,8 +182,8 @@ impl App {
                 ..
             } => {
                 step = Some((*index, *total));
-                if let Some(e) = entry.doc.error() {
-                    self.unreadable(&entry.path, &e.to_string());
+                if let Some(e) = entry.doc().error() {
+                    self.unreadable(entry.path(), &e.to_string());
                 }
             }
             IndexEvent::Failed { path, error } => self.unreadable(path, error),
@@ -285,7 +285,7 @@ fn read_files(
                 entry,
                 read: Some(_),
                 ..
-            } => read = Some((SystemTime::now(), search::words_of(&entry.doc))),
+            } => read = Some((SystemTime::now(), search::words_of(entry.doc()))),
             IndexEvent::Failed { .. } => {}
             IndexEvent::Done => log::info!(
                 "{}: {unchanged} of {total} files from the catalog",

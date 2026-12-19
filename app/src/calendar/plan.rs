@@ -35,13 +35,13 @@ pub(super) fn first_sync_start(now: DateTime) -> DateTime {
 pub(super) fn find_calendar(app: &App, account: Id, calendar_id: &str) -> Option<Id> {
     let entries = app.vault.index().all();
     let entry = entries.iter().find(|e| {
-        e.doc.kind() == DocumentType::Calendar
-            && e.doc
+        e.doc().kind() == DocumentType::Calendar
+            && e.doc()
                 .remote_from(Some(&account))
                 .and_then(|r| r.get(CALENDAR_ID))
                 == Some(calendar_id)
     });
-    entry.map(|e| e.doc.id())
+    entry.map(|e| e.doc().id())
 }
 
 // ----------------------------------------------------------------------------
@@ -96,12 +96,12 @@ pub(super) fn build_job(
         .index()
         .all()
         .iter()
-        .filter(|e| of_calendar(&e.doc, calendar) && !app.new_entries.is_open(&e.doc.id()))
+        .filter(|e| of_calendar(e.doc(), calendar) && !app.new_entries.is_open(&e.doc().id()))
         .map(|entry| {
-            let local = local_event(&entry.doc, &entry.local, account);
+            let local = local_event(entry.doc(), entry.local(), account);
             events.insert(
-                entry.local.clone(),
-                (entry.doc.id(), local.snapshot.clone()),
+                entry.local().to_path_buf(),
+                (entry.doc().id(), local.snapshot.clone()),
             );
             local
         })
@@ -131,9 +131,9 @@ pub(super) fn build_job(
         .index()
         .all()
         .iter()
-        .filter(|e| e.doc.roles().event.is_some() && !of_calendar(&e.doc, calendar))
+        .filter(|e| e.doc().roles().event.is_some() && !of_calendar(e.doc(), calendar))
         .filter_map(|e| {
-            let remote = e.doc.remote_from(Some(&account))?;
+            let remote = e.doc().remote_from(Some(&account))?;
             (remote.get(CALENDAR_ID) == Some(source.id.as_str()))
                 .then(|| remote.get(EVENT_ID).map(str::to_string))?
         })
@@ -171,7 +171,7 @@ pub(super) fn calendar_job(
     source: &CalendarSource,
 ) -> CalendarJob {
     let entry = calendar.and_then(|id| app.vault.index().entry(&id));
-    let remote = entry.and_then(|e| e.doc.remote_from(Some(&account)));
+    let remote = entry.and_then(|e| e.doc().remote_from(Some(&account)));
     let property = |key| remote.and_then(|r| r.get(key)).map(str::to_string);
     CalendarJob {
         remote_calendar_id: source.id.clone(),

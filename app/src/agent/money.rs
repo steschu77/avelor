@@ -95,7 +95,7 @@ fn found<'a>(ctx: &Ctx<'a>, filter: &Filter) -> Vec<Found<'a>> {
     let mut by_id: BTreeMap<Id, Found<'a>> = BTreeMap::new();
     let mut without_id = Vec::new();
     for entry in ctx.index.all() {
-        let Some(statement) = &entry.doc.roles().statement else {
+        let Some(statement) = &entry.doc().roles().statement else {
             continue;
         };
         if filter.account.is_some_and(|a| statement.account != Some(a)) {
@@ -107,7 +107,7 @@ fn found<'a>(ctx: &Ctx<'a>, filter: &Filter) -> Vec<Found<'a>> {
             }
             let found = Found {
                 tx,
-                statement: &entry.doc,
+                statement: entry.doc(),
                 account: statement.account,
             };
             match tx.id {

@@ -53,7 +53,7 @@ pub fn context(index: &Index) -> Context {
     let mut projects = Vec::new();
     let mut types: Vec<String> = DocType::well_known().map(str::to_string).collect();
     for entry in index.all() {
-        let doc = &entry.doc;
+        let doc = entry.doc();
         let role = doc.roles().document.as_ref();
         if let Some(doc_type) = role.and_then(|role| role.doc_type.as_ref()) {
             types.push(doc_type.as_str().to_string());
@@ -156,12 +156,12 @@ pub(super) fn attachment_texts(
 ) -> Vec<(String, String)> {
     index
         .attachments_of(email)
-        .filter(|entry| reads(&entry.doc))
+        .filter(|entry| reads(entry.doc()))
         .filter_map(|entry| {
-            let original = entry.doc.original()?;
-            let text = entry.doc.content().trim();
+            let original = entry.doc().original()?;
+            let text = entry.doc().content().trim();
             let name = original.name.clone();
-            let name = name.unwrap_or_else(|| entry.doc.title().to_string());
+            let name = name.unwrap_or_else(|| entry.doc().title().to_string());
             (!text.is_empty()).then(|| (name, cut_marked(text, ATTACHMENT_CHARS, CUT).into_owned()))
         })
         .take(ATTACHMENTS_SENT)

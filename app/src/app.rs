@@ -170,7 +170,7 @@ impl Vault {
         read: Option<(SystemTime, Words)>,
     ) -> Option<Id> {
         let text = match &mut event {
-            IndexEvent::Entry { entry, read, .. } => read.take().zip(catalog_key(&entry.local)),
+            IndexEvent::Entry { entry, read, .. } => read.take().zip(catalog_key(entry.local())),
             _ => None,
         };
         let added = self.index.apply(event);
@@ -206,7 +206,7 @@ impl Vault {
             .all()
             .iter()
             .filter(|entry| !entry.is_unsaved())
-            .filter_map(|entry| catalog_key(&entry.local))
+            .filter_map(|entry| catalog_key(entry.local()))
             .collect();
         self.catalog.keep_only(locals);
     }
@@ -295,7 +295,7 @@ impl Vault {
     /// The vault-relative path of `id`'s file, as the catalog keeps it.
     fn local_of(&self, id: &Id) -> Option<String> {
         let entry = self.index.entry(id).filter(|entry| !entry.is_unsaved())?;
-        catalog_key(&entry.local)
+        catalog_key(entry.local())
     }
 
     // ------------------------------------------------------------------------
@@ -312,7 +312,7 @@ impl Vault {
                     local,
                     text: entry.file_text().ok()?,
                     read: None,
-                    words: search::words_of(&entry.doc),
+                    words: search::words_of(entry.doc()),
                 })
             })
             .collect();
@@ -345,7 +345,7 @@ impl Vault {
     /// When `id`'s file was last modified, as it is now: for a conflict, the
     /// time of the change made outside the app. `None` if the file is gone.
     pub fn changed_at(&self, id: &Id) -> Option<DateTime> {
-        let stamp = FileStamp::read(&self.index.entry(id)?.path).ok()??;
+        let stamp = FileStamp::read(self.index.entry(id)?.path()).ok()??;
         Some(DateTime::from_system_time(stamp.modified()))
     }
 
@@ -358,7 +358,7 @@ impl Vault {
                 path: self
                     .index
                     .entry(&id)
-                    .map(|e| e.local.clone())
+                    .map(|e| e.local().to_path_buf())
                     .unwrap_or_default(),
             }),
             SaveOutcome::Saved | SaveOutcome::Unchanged => Ok(()),
@@ -834,11 +834,11 @@ impl App {
     /// Send one entity to the page: the `entity` event, for indexed entries
     /// and for entities written in the app alike.
     pub fn post_entity(&self, entry: &Entry) {
-        let doc = &entry.doc;
+        let doc = entry.doc();
         let meta = EntityMeta {
             id: doc.id(),
             title: doc.title().to_string(),
-            path: entry.local.display().to_string(),
+            path: entry.local().display().to_string(),
             kind: doc.kind(),
             source: doc.source().cloned(),
             doc_type: doc
@@ -916,7 +916,7 @@ impl App {
         let result = f(&mut self.vault.index, &mut changes);
         for id in &changes.renamed {
             if let Some(entry) = self.vault.index.entry(id) {
-                self.vault.history.renamed(id, &entry.local);
+                self.vault.history.renamed(id, entry.local());
             }
         }
         self.vault.keep_edited(&changes);

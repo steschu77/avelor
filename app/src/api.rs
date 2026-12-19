@@ -316,7 +316,7 @@ pub fn show_file(app: &mut App, req: Req, id: Id) {
     let index = app.vault.index();
     let Some(path) = index
         .entry(&id)
-        .map(|entry| entry.path.clone())
+        .map(|entry| entry.path().to_path_buf())
         .filter(|p| p.is_file())
     else {
         return req.err(Error::NotFound);

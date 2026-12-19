@@ -204,7 +204,7 @@ pub(crate) fn keep_conflict_copy(
     let Some(entry) = app.vault.index().entry(&id) else {
         return Err(Error::NotFound);
     };
-    let doc = &entry.doc;
+    let doc = entry.doc();
     let mut kept = doc.roles().clone();
     roles(&mut kept);
     let mut copy = Document::create(
@@ -223,7 +223,11 @@ pub(crate) fn keep_conflict_copy(
         labels.push(CONFLICT_LABEL.to_string());
     }
     copy.set_labels(labels);
-    let folder = entry.local.parent().unwrap_or(Path::new("")).to_path_buf();
+    let folder = entry
+        .local()
+        .parent()
+        .unwrap_or(Path::new(""))
+        .to_path_buf();
     app.edit(|index, changes| index.create(copy, &folder, changes))
 }
 
@@ -301,7 +305,7 @@ pub fn check_files(app: &mut App, req: Req, ids: Vec<Id>) {
 /// the vault doesn't hold `id`: the page asked before it heard that another
 /// vault opened (the `vault` event), which is no failure to log.
 fn refresh(app: &mut App, id: &Id) -> Option<Refresh> {
-    let path = app.vault.index().entry(id)?.local.display().to_string();
+    let path = app.vault.index().entry(id)?.local().display().to_string();
     match app.vault.refresh(id) {
         Ok(Refresh::TakenIn(now)) => {
             log::info!("Took in {path}: changed outside the app");

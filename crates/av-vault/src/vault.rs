@@ -95,16 +95,16 @@ pub enum Refresh {
 // ----------------------------------------------------------------------------
 #[derive(Debug)]
 pub struct Entry {
-    pub path: PathBuf,
-    pub local: PathBuf,
-    pub readonly: bool,
-    pub bom: String,
-    pub crlf: LineEnding,
+    path: PathBuf,
+    local: PathBuf,
+    readonly: bool,
+    bom: String,
+    crlf: LineEnding,
     /// Whether the app wrote the file since it last read it: a change made
     /// outside the app afterwards replaced the app's own edits
     /// ([`Index::refresh`]).
-    pub written: bool,
-    pub doc: Document,
+    written: bool,
+    doc: Document,
 }
 
 impl Entry {
@@ -120,6 +120,20 @@ impl Entry {
             written: false,
             doc,
         }
+    }
+
+    /// Its file; empty while it has none ([`Entry::is_unsaved`]).
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Its file, vault-relative; empty while it has none.
+    pub fn local(&self) -> &Path {
+        &self.local
+    }
+
+    pub fn doc(&self) -> &Document {
+        &self.doc
     }
 
     /// The text the app writes to the entry's file: its document, with the
@@ -164,7 +178,7 @@ impl Entry {
 // ----------------------------------------------------------------------------
 #[derive(Debug, Default)]
 pub struct Index {
-    pub root: PathBuf,
+    root: PathBuf,
     documents: Vec<Entry>,
     by_id: HashMap<Id, usize>,
 }

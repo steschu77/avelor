@@ -176,7 +176,10 @@ fn account_origins(app: &App, account: Id) -> HashSet<String> {
 /// The vault's bank accounts but `account`, with their statements.
 fn others_of(app: &App, account: Id) -> Vec<OtherAccount> {
     let index = app.vault.index();
-    let others = index.all().iter().filter(|entry| entry.doc.id() != account);
+    let others = index
+        .all()
+        .iter()
+        .filter(|entry| entry.doc().id() != account);
     let other = |doc: &Document| {
         let fields = doc.roles().bank_account.as_ref()?;
         Some(OtherAccount {
@@ -184,7 +187,7 @@ fn others_of(app: &App, account: Id) -> Vec<OtherAccount> {
             statements: known(app, doc.id()),
         })
     };
-    others.filter_map(|entry| other(&entry.doc)).collect()
+    others.filter_map(|entry| other(entry.doc())).collect()
 }
 
 // ----------------------------------------------------------------------------
