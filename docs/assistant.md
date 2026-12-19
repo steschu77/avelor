@@ -251,15 +251,15 @@ shown. While the reply is being written, its label is the step line, what it
 looks up ("Looking at the transactions · step 3", `doing`), until its answer
 streams in. A written reply keeps the related items it was given, and what
 its run read and searched (`related`, `read`, `searched`,
-`vault.md#conversation`): a line under it ("Read 3 items ·
-Searched “telekom”", `renderAssistantNotes`) opens to the items read as
-link chips. The items a reply cites (`[its title](id:…)`) are chips within
-its lines, with the icon of what each opens (`renderCitations`); a click
-opens it (`openLink`), a transaction's its card (`selectById`). Under the
-reply, after what its model wasn't given, a reply that reached its steps
-says so until the app closes (`limited`), and one from a model without
-tools says it looked nothing up (`without-tools`). Stop and a vault switch
-end a run as they end a reply.
+`vault.md#conversation`): a line under it ("3 related items ·
+Read 2 items · Searched “telekom”", `renderAssistantNotes`) opens to the
+related items, then the others read, as link chips. The items a reply cites
+(`[its title](id:…)`) are chips within its lines, with the icon of what each
+opens (`renderCitations`); a click opens it (`openLink`), a transaction's its
+card (`selectById`). Under the reply, after what its model wasn't given, a
+reply that reached its steps says so until the app closes (`limited`), and
+one from a model without tools says it looked nothing up (`without-tools`).
+Stop and a vault switch end a run as they end a reply.
 
 ## Flows
 

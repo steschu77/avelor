@@ -532,6 +532,10 @@
     "other": "Read {n} items"
   },
   "chat.refused": "The model declined to answer.",
+  "chat.related": {
+    "one": "{n} related item",
+    "other": "{n} related items"
+  },
   "chat.reply_failed": "The reply failed.",
   "chat.reply_save_failed": "Could not save the reply: {error}",
   "chat.save_as_document": "Save as document",

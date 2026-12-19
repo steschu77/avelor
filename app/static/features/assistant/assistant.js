@@ -703,7 +703,8 @@ function citedTarget(id) {
   return { title: transactionName(transaction, pair), icon: transactionIcon(pair, recurringPaymentOf(transaction)) };
 }
 
-// An item a reply's run read, as a link chip; a transaction's selects it.
+// An item a reply's model was given or its run read, as a link chip; a
+// transaction's selects it.
 function readChip(id) {
   if (linkTarget(id)) return linkChip(id);
   const found = transactionById(id);
@@ -712,22 +713,24 @@ function readChip(id) {
   return linkChip(found.statement.id, { label: title, onSelect: () => selectTransaction(found.statement.id, id) });
 }
 
-// Under a reply: what its run looked up (assistant.md#tools), a line that
-// opens to the items it read; what its model wasn't given, by their
-// classification (assistant.md#context); a model that takes no tools; a
-// run that reached its steps.
+// Under a reply: the related items its model was given and what its run
+// looked up (assistant.md#tools), a line that opens to those items; what its
+// model wasn't given, by their classification (assistant.md#context); a
+// model that takes no tools; a run that reached its steps.
 function renderAssistantNotes(node, message) {
+  const related = message.related ?? [];
   const read = message.read ?? [];
   const searched = message.searched ?? [];
-  node.looked.hidden = !read.length && !searched.length;
+  node.looked.hidden = !related.length && !read.length && !searched.length;
   if (!node.looked.hidden) {
     const looked = [];
+    if (related.length) looked.push(t('chat.related', { n: related.length }));
     if (read.length) looked.push(t('chat.read', { n: read.length }));
     if (searched.length) {
       looked.push(t('chat.searched', { what: searched.map(query => t('chat.query', { query })).join(', ') }));
     }
     const chips = accEl('div', 'chat__read');
-    chips.append(...read.map(readChip).filter(Boolean));
+    chips.append(...[...new Set([...related, ...read])].map(readChip).filter(Boolean));
     node.looked.replaceChildren(accEl('summary', '', looked.join(' \u00b7 ')), chips);
   }
   const notes = [];

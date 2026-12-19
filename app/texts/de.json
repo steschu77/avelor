@@ -532,6 +532,10 @@
     "other": "{n} Einträge gelesen"
   },
   "chat.refused": "Das Modell hat die Antwort verweigert.",
+  "chat.related": {
+    "one": "{n} verwandter Eintrag",
+    "other": "{n} verwandte Einträge"
+  },
   "chat.reply_failed": "Die Antwort ist fehlgeschlagen.",
   "chat.reply_save_failed": "Die Antwort konnte nicht gespeichert werden: {error}",
   "chat.save_as_document": "Als Dokument speichern",
