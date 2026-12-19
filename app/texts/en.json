@@ -500,7 +500,7 @@
   "chat.doing_agenda": "Looking at the calendar",
   "chat.doing_get": "Reading an item",
   "chat.doing_search": "Searching the vault",
-  "chat.doing_sums": "Adding up the transactions",
+  "chat.doing_calculate": "Calculating",
   "chat.doing_transactions": "Looking at the transactions",
   "chat.empty": "The message is empty.",
   "chat.empty_answer": "The answer was empty.",

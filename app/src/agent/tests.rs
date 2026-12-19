@@ -16,11 +16,13 @@ const RENT: &str = "01a05bdf-f8c0-72e2-9833-76b178de839f";
 const FEE: &str = "01a0d314-5440-7f08-9d18-a0c75bd9e696";
 const LEASE: &str = "01a0e1cc-a24c-7490-82fe-e75669985b60";
 const DIARY: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
+const TRAVEL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b62";
+const TAXI: &str = "01a0e1cc-a24c-7490-82fe-e75669985b63";
 
 // ----------------------------------------------------------------------------
-/// A vault with a checking account and two statements of it, a weekly
-/// event with a day cancelled, a task, a lease with sections, and a sealed
-/// note linked to it.
+/// A vault with a checking account and two statements of it, a travel
+/// account in another currency, a weekly event with a day cancelled, a
+/// task, a lease with sections, and a sealed note linked to it.
 fn vault(name: &str) -> Harness {
     let statement = |month: &str, transactions: &str| {
         format!(
@@ -47,6 +49,19 @@ fn vault(name: &str) -> Harness {
             "Accounts/checking.bnk.yaml",
             format!(
                 "id: {ACCOUNT}\ntitle: Checking\nbank-account:\n  type: checking\n  currency: EUR\n"
+            ),
+        ),
+        (
+            "Accounts/travel.bnk.yaml",
+            format!(
+                "id: {TRAVEL}\ntitle: Travel\nbank-account:\n  type: checking\n  currency: USD\n"
+            ),
+        ),
+        (
+            "Accounts/travel-oct.txs.yaml",
+            format!(
+                "id: {}\ntitle: Travel October\nstatement:\n  account: {TRAVEL}\n  transactions:\n  - id: {TAXI}\n    date: 2026-10-03\n    amount: -42.5\n    receiver: Cab Co\n    title: Ride\n    memo: Airport\n",
+                Id::generate()
             ),
         ),
         ("Accounts/sep.txs.yaml", september),
@@ -134,14 +149,9 @@ fn money_comes_whole_on_this_pc_and_as_placeholders_to_the_cloud() {
     assert_eq!(rows.read[1], Id::parse(RENT).unwrap());
     assert_eq!(rows.searched.as_deref(), Some("transactions · shady"));
 
-    let (sums, _) = call(&h, true, &mut handles, "money_sums", json!({}));
-    assert_eq!(
-        sums.text,
-        "2026-09 · -1154.90 EUR · 2 transactions\n\
-         2026-10 · -1150.00 EUR · 1 transaction\n\
-         Total · -2304.90 EUR · 3 transactions\n\
-         1 transaction pending, not counted\n"
-    );
+    let expression = json!({ "expression": "(e1 + e3) / 2" });
+    let (average, _) = call(&h, true, &mut handles, "calculate", expression);
+    assert_eq!(average.text, "= -1150.00 EUR (2 transactions)\n");
 
     // A statement is masked by its kind: its values stay on this PC.
     let mut handles = Handles::default();
@@ -160,15 +170,58 @@ fn money_comes_whole_on_this_pc_and_as_placeholders_to_the_cloud() {
             "\u{201C}September\u{201D}: its personal values as placeholders"
         ]
     );
-    let (sums, _) = call(&h, false, &mut handles, "money_sums", json!({}));
-    assert!(
-        sums.text.starts_with("No transactions to sum")
-            && sums
-                .text
-                .contains("4 transactions left out: personal, their values stay on the user's PC"),
-        "{}",
-        sums.text
+    let expression = json!({ "expression": "e1 + e3" });
+    let (total, _) = call(&h, false, &mut handles, "calculate", expression);
+    assert!(total.failed);
+    assert_eq!(total.text, "e1's amount stays on the user's PC.");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn calculate_takes_each_handle_as_its_amount() {
+    let h = vault("agent-calculate");
+    let mut handles = Handles::default();
+    let (by_memo, _) = call(
+        &h,
+        true,
+        &mut handles,
+        "money_transactions",
+        json!({ "party": "airport" }),
     );
+    assert_eq!(
+        by_memo.text,
+        "2026-10-03 · e1 · -42.50 USD · Cab Co · Ride · \u{201C}Airport\u{201D} · on e2\n",
+        "the party's words match the memo too"
+    );
+    call(&h, true, &mut handles, "money_transactions", json!({}));
+    let [rent, fee, taxi, account] =
+        [RENT, FEE, TAXI, ACCOUNT].map(|id| handles.of(Id::parse(id).unwrap()));
+    let mut calculate = |expression: String| {
+        let args = json!({ "expression": expression });
+        call(&h, true, &mut handles, "calculate", args).0
+    };
+    let total = calculate(format!("{rent} + {fee} + {rent}"));
+    assert_eq!(total.text, "= -2304.90 EUR (2 transactions)\n");
+    assert_eq!(calculate("12 / 5".to_string()).text, "= 2.40\n");
+    for (expression, refused) in [
+        (
+            format!("{rent} + {taxi}"),
+            "These transactions are in different currencies: work them out apart.".to_string(),
+        ),
+        (
+            format!("{account} * 2"),
+            format!("{account} is no transaction: use numbers and transactions' handles."),
+        ),
+        (
+            "e99 - 1".to_string(),
+            "e99 is no transaction: use numbers and transactions' handles.".to_string(),
+        ),
+        (format!("{fee} / 0"), "Division by zero.".to_string()),
+    ] {
+        let outcome = calculate(expression);
+        assert!(outcome.failed);
+        assert_eq!(outcome.text, refused);
+    }
 }
 
 // ----------------------------------------------------------------------------
