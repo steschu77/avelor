@@ -26,8 +26,8 @@ pub struct Client {
 impl Client {
     // ------------------------------------------------------------------------
     /// A session sending `user_agent`. `timeout` limits each phase of a
-    /// request (resolve, connect, send, each read), not the request as a
-    /// whole; zero means none.
+    /// request (connect, send, each read; resolving the name on Windows
+    /// only), not the request as a whole; zero means none.
     pub fn new(user_agent: &str, timeout: Duration) -> Result<Self> {
         Ok(Self {
             session: backend::Session::new(user_agent)?,
@@ -185,7 +185,7 @@ impl Request<'_> {
     // ------------------------------------------------------------------------
     /// Override the client's timeout for sending and for each read, which
     /// includes waiting for the response headers: long for an answer that
-    /// takes a while to start, zero for none.
+    /// takes a while to start, zero for none. On Linux for connecting too.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self
