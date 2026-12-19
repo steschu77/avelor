@@ -206,7 +206,7 @@ fn apply_effect(
                 .vault
                 .index()
                 .entry(&id)
-                .and_then(|e| e.doc.roles().event.clone());
+                .and_then(|e| e.doc().roles().event.clone());
             app.edit_written(|index, changes| {
                 index.edit(&id, changes, |doc| {
                     take_guests(doc, &remote);
@@ -225,7 +225,7 @@ fn apply_effect(
                 .vault
                 .index()
                 .entry(&id)
-                .and_then(|e| e.doc.roles().event.clone());
+                .and_then(|e| e.doc().roles().event.clone());
             let guests = |e: Option<Event>| e.map(|e| e.guests).unwrap_or_default();
             if guests(before) != guests(after) {
                 counts.updated += 1;
@@ -284,7 +284,7 @@ fn apply_effect(
 /// with (the user didn't edit it while the sync ran).
 fn unchanged_event(app: &App, sync: &CalendarSync, path: &Path) -> Option<Id> {
     let (id, planned) = sync.events.get(path)?;
-    let doc = &app.vault.index().entry(id)?.doc;
+    let doc = app.vault.index().entry(id)?.doc();
     (calendar_sync::snapshot(&payload_of(doc)) == *planned).then_some(*id)
 }
 
@@ -326,9 +326,9 @@ fn create_event(
 fn events_folder(app: &App, calendar: Id) -> PathBuf {
     let entry = app.vault.index().entry(&calendar);
     let beside = entry
-        .and_then(|e| e.local.parent())
+        .and_then(|e| e.local().parent())
         .unwrap_or(Path::new(layout::CALENDAR));
-    let title = entry.map_or("", |e| e.doc.title());
+    let title = entry.map_or("", |e| e.doc().title());
     beside.join(filename::folder_name(title))
 }
 
@@ -348,10 +348,10 @@ fn take_remote(
         return Err(Error::NotFound);
     };
     let (body, event) = (
-        entry.doc.content().to_string(),
-        entry.doc.roles().event.clone(),
+        entry.doc().content().to_string(),
+        entry.doc().roles().event.clone(),
     );
-    let title = entry.doc.title().to_string();
+    let title = entry.doc().title().to_string();
 
     app.edit_written(|index, changes| {
         index.edit(&id, changes, |doc| {
@@ -372,7 +372,7 @@ fn take_remote(
     })?;
 
     // A changed body has gone to the page with the entity (`App::edit`).
-    let doc = app.vault.index().entry(&id).map(|e| &e.doc);
+    let doc = app.vault.index().entry(&id).map(|e| e.doc());
     let changed =
         doc.is_some_and(|d| d.content() != body || d.roles().event != event || d.title() != title);
     Ok(changed)
@@ -386,7 +386,7 @@ fn cancel_event(app: &mut App, account: Id, id: Id, etag: Option<&str>) -> Resul
         .vault
         .index()
         .entry(&id)
-        .and_then(|e| e.doc.roles().event.as_ref()?.status.clone())
+        .and_then(|e| e.doc().roles().event.as_ref()?.status.clone())
         .is_some_and(|s| s == CANCELLED);
     app.edit_written(|index, changes| {
         index.edit(&id, changes, |doc| mark_cancelled(doc, account, etag))

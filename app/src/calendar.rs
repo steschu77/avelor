@@ -196,7 +196,7 @@ pub fn access(app: &App, calendar: &Document) -> Option<Access> {
 /// back.
 pub fn read_only(app: &App, calendar: &Id) -> bool {
     let entry = app.vault.index().entry(calendar);
-    entry.is_some_and(|e| access(app, &e.doc) == Some(Access::ReadOnly))
+    entry.is_some_and(|e| access(app, e.doc()) == Some(Access::ReadOnly))
 }
 
 // ----------------------------------------------------------------------------
@@ -211,10 +211,10 @@ pub fn kept_by_google(app: &App, id: &Id, change: Option<&Change>) -> Option<Err
         return None;
     }
     let entry = app.vault.index().entry(id)?;
-    let calendar = entry.doc.roles().event.as_ref()?.calendar;
-    let kept = kept_kind(&entry.doc) || calendar.is_some_and(|c| read_only(app, &c));
+    let calendar = entry.doc().roles().event.as_ref()?.calendar;
+    let kept = kept_kind(entry.doc()) || calendar.is_some_and(|c| read_only(app, &c));
     kept.then(|| Error::NotWritable {
-        path: entry.local.clone(),
+        path: entry.local().to_path_buf(),
     })
 }
 
@@ -262,25 +262,25 @@ pub fn move_refused(app: &App, id: &Id, to: &Id) -> bool {
     let Some(target) = entry(to) else {
         return false;
     };
-    if entry(id).is_some_and(|e| !matches!(e.doc.source(), Some(Source::Remote(_)))) {
+    if entry(id).is_some_and(|e| !matches!(e.doc().source(), Some(Source::Remote(_)))) {
         return read_only(app, to);
     }
-    if access(app, &target.doc) != Some(Access::TwoWay) {
+    if access(app, target.doc()) != Some(Access::TwoWay) {
         return true;
     }
     let plain = |doc: &Document| match doc.source() {
         Some(Source::Remote(remote)) => remote.get(EVENT_TYPE).is_none(),
         _ => true,
     };
-    if entry(id).is_some_and(|e| !plain(&e.doc)) {
+    if entry(id).is_some_and(|e| !plain(e.doc())) {
         return true;
     }
-    let from = entry(id).and_then(|e| e.doc.roles().event.as_ref()?.calendar);
+    let from = entry(id).and_then(|e| e.doc().roles().event.as_ref()?.calendar);
     match from.as_ref().and_then(entry) {
-        Some(from) if from.doc.id() == *to => false,
+        Some(from) if from.doc().id() == *to => false,
         Some(from) => {
-            access(app, &from.doc) != Some(Access::TwoWay)
-                || account(&from.doc) != account(&target.doc)
+            access(app, from.doc()) != Some(Access::TwoWay)
+                || account(from.doc()) != account(target.doc())
         }
         None => false,
     }
@@ -314,7 +314,7 @@ pub fn post_calendars(app: &App, account: Id) {
         doc.kind() == DocumentType::Calendar
             && matches!(doc.source(), Some(Source::Remote(r)) if r.account == Some(account))
     };
-    for entry in index.all().iter().filter(|e| of_account(&e.doc)) {
+    for entry in index.all().iter().filter(|e| of_account(e.doc())) {
         app.post_entity(entry);
     }
 }

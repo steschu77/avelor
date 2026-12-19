@@ -341,7 +341,7 @@ pub fn fill(text: &str, placeholders: &Placeholders, index: &Index) -> String {
 /// The value `placeholder` names, as text: a transaction's as the agent's
 /// rows give it (`agent::money`), any other as it is.
 fn value_of(index: &Index, placeholder: &Placeholder) -> Option<String> {
-    let doc = &index.entry(&placeholder.entity)?.doc;
+    let doc = index.entry(&placeholder.entity)?.doc();
     if let Some(path) = placeholder.path.strip_prefix("statement.transactions.")
         && let Some(text) = transaction_value(index, doc, path)
     {

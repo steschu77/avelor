@@ -111,8 +111,8 @@ pub fn search(app: &mut App, req: Req, text: String) {
             .all()
             .iter()
             .filter_map(|entry| {
-                let found = rows.remove(&catalog_key(&entry.local)?)?;
-                Some(Hit::new(entry.doc.id(), found))
+                let found = rows.remove(&catalog_key(entry.local())?)?;
+                Some(Hit::new(entry.doc().id(), found))
             })
             .collect();
         req.ok(Found { terms, hits });

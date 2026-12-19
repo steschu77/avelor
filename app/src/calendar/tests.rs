@@ -217,8 +217,8 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
     let mut h = with_google("calendar-conflict", FULL, &[calendar_file(), event_file()]);
     let id = Id::parse(EV).unwrap();
     let entry = h.app.vault.index().entry(&id).unwrap();
-    let path = entry.local.clone();
-    let planned = calendar_sync::snapshot(&payload_of(&entry.doc));
+    let path = entry.local().to_path_buf();
+    let planned = calendar_sync::snapshot(&payload_of(entry.doc()));
     let job_id = begin(&mut h, HashMap::from([(path.clone(), (id, planned))]));
     let output = SyncOutput {
         effects: vec![Effect::Conflict {
@@ -235,7 +235,7 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
     h.run_queue();
     let sent = parse(&h.take());
 
-    let theirs = &h.app.vault.index().entry(&id).unwrap().doc;
+    let theirs = h.app.vault.index().entry(&id).unwrap().doc();
     assert_eq!(theirs.title(), "Dentist");
     assert!(theirs.content().starts_with("Bring the **card**."));
     let copy = sent
@@ -245,7 +245,7 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
         .expect("the kept copy");
     assert_eq!(copy["data"]["labels"], json!(["conflict"]));
     let copy = Id::parse(copy["data"]["id"].as_str().unwrap()).unwrap();
-    let ours = &h.app.vault.index().entry(&copy).unwrap().doc;
+    let ours = h.app.vault.index().entry(&copy).unwrap().doc();
     assert_eq!(ours.title(), "Dentist at 10");
     assert!(ours.content().contains("Local body"));
     let job = ended(&sent);
@@ -371,8 +371,8 @@ fn a_recurring_event_takes_googles_instances_and_its_conflict_copy_doesnt() {
     );
     let id = Id::parse(EV).unwrap();
     let entry = h.app.vault.index().entry(&id).unwrap();
-    let path = entry.local.clone();
-    let planned = calendar_sync::snapshot(&payload_of(&entry.doc));
+    let path = entry.local().to_path_buf();
+    let planned = calendar_sync::snapshot(&payload_of(entry.doc()));
     let job_id = begin(&mut h, HashMap::from([(path.clone(), (id, planned))]));
     let as_recurring = |instance: GoogleEvent| GoogleEvent {
         summary: Some("Dentist at 10".into()),
@@ -420,7 +420,7 @@ fn a_recurring_event_takes_googles_instances_and_its_conflict_copy_doesnt() {
         .index()
         .entry(&copy)
         .unwrap()
-        .doc
+        .doc()
         .roles()
         .event
         .clone();
@@ -528,7 +528,7 @@ fn a_calendar_entity_names_its_access() {
     };
     let access_of = |h: &Harness| {
         let entry = h.app.vault.index().entry(&Id::parse(CAL).unwrap()).unwrap();
-        access(&h.app, &entry.doc)
+        access(&h.app, entry.doc())
     };
     let cases = [
         ("full", "", Access::TwoWay),
@@ -589,7 +589,7 @@ fn checking_a_calendar_makes_its_entity_once() {
     check_work(&mut h, true);
     check_work(&mut h, false);
     let entry = h.app.vault.index().entry(&work).unwrap();
-    assert_eq!(access(&h.app, &entry.doc), Some(Access::NotSynced), "kept");
+    assert_eq!(access(&h.app, entry.doc()), Some(Access::NotSynced), "kept");
     check_work(&mut h, true);
     assert_eq!(find_calendar(&h.app, connected(), "cal2"), Some(work));
     assert_eq!(calendar_files(&h), 2);
@@ -664,7 +664,7 @@ fn a_move_pushed_since_is_undone_and_waits_to_be_moved_back() {
     let id = Id::parse(EV).unwrap();
     let local = |h: &Harness| {
         let entry = h.app.vault.index().entry(&id).unwrap();
-        local_event(&entry.doc, &entry.local, connected())
+        local_event(entry.doc(), entry.local(), connected())
     };
     let moved = local(&h);
     let pushed = Effect::SetRemote {
@@ -683,7 +683,7 @@ fn a_move_pushed_since_is_undone_and_waits_to_be_moved_back() {
 
     h.call("undo", json!({}));
     let entry = h.app.vault.index().entry(&id).unwrap();
-    let event = entry.doc.roles().event.clone().unwrap();
+    let event = entry.doc().roles().event.clone().unwrap();
     assert_eq!(event.calendar, Some(Id::parse(CAL).unwrap()));
     let back = local(&h);
     assert_eq!(back.remote_calendar_id.as_deref(), Some("cal2"));
@@ -751,8 +751,8 @@ fn googles_kind_of_event_is_kept_and_a_kept_one_locked() {
     let mut h = with_google("calendar-kinds", FULL, &[calendar_file(), event_file()]);
     let id = Id::parse(EV).unwrap();
     let entry = h.app.vault.index().entry(&id).unwrap();
-    let path = entry.local.clone();
-    let planned = calendar_sync::snapshot(&payload_of(&entry.doc));
+    let path = entry.local().to_path_buf();
+    let planned = calendar_sync::snapshot(&payload_of(entry.doc()));
     let set_remote = |h: &mut Harness, kind: Option<&str>| {
         let job_id = begin(h, HashMap::from([(path.clone(), (id, planned.clone()))]));
         let remote = GoogleEvent {
@@ -859,9 +859,9 @@ fn a_move_stays_between_the_accounts_two_way_calendars() {
     assert_eq!(moved["ok"]["changed"], json!([EV]));
 
     let entry = h.app.vault.index().entry(&Id::parse(EV).unwrap()).unwrap();
-    let event = entry.doc.roles().event.clone().unwrap();
+    let event = entry.doc().roles().event.clone().unwrap();
     assert_eq!(event.calendar, Some(work));
-    let local = local_event(&entry.doc, &entry.local, connected());
+    let local = local_event(entry.doc(), entry.local(), connected());
     assert!(local.wants_push("cal2"), "its new calendar's sync moves it");
 }
 
@@ -1007,7 +1007,7 @@ fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
         .index()
         .entry(&id)
         .unwrap()
-        .doc
+        .doc()
         .roles()
         .event
         .clone();
@@ -1041,7 +1041,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
     };
     let sent = come_back(&mut h);
     assert_eq!(shown(&ended(&sent)["data"]["summary"]), "1 restored");
-    let doc = &h.app.vault.index().entry(&id).unwrap().doc;
+    let doc = h.app.vault.index().entry(&id).unwrap().doc();
     assert_eq!(doc.title(), "Dentist", "Google's version");
     assert_eq!(doc.labels(), ["dentist"], "its labels kept");
     let Some(Source::Remote(bookkeeping)) = doc.source() else {
@@ -1224,7 +1224,7 @@ fn an_auto_syncs_failures_are_shown_until_a_run_succeeds() {
 fn synced_event_file(name: &str) -> (&'static str, String) {
     let h = with_google(name, FULL, &[calendar_file(), event_file()]);
     let entry = h.app.vault.index().entry(&Id::parse(EV).unwrap()).unwrap();
-    let snapshot = calendar_sync::snapshot(&payload_of(&entry.doc));
+    let snapshot = calendar_sync::snapshot(&payload_of(entry.doc()));
     let (path, text) = event_file();
     let recorded = format!("  - snapshot: {snapshot}\n  - etag:");
     (path, text.replace("  - etag:", &recorded))
@@ -1267,7 +1267,7 @@ fn an_edit_undone_after_its_push_makes_the_calendar_due() {
     let key = switch_on(&mut h);
     h.call("set_title", json!({ "id": EV, "title": "Dentist at 11" }));
     let path = PathBuf::from(event_file().0);
-    let doc = &h.app.vault.index().entry(&id).unwrap().doc;
+    let doc = h.app.vault.index().entry(&id).unwrap().doc();
     let pushed = Effect::SetRemote {
         path: path.clone(),
         remote_event_id: "abc".into(),

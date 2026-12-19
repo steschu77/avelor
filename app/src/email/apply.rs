@@ -166,7 +166,7 @@ fn saved_originals(index: &Index, email: Id) -> HashSet<(String, u64)> {
     index
         .attachments_of(email)
         .filter_map(|entry| {
-            let original = entry.doc.original()?;
+            let original = entry.doc().original()?;
             Some((original.name.clone()?, original.size?))
         })
         .collect()
@@ -177,7 +177,7 @@ fn saved_originals(index: &Index, email: Id) -> HashSet<(String, u64)> {
 fn unread_originals(index: &Index, email: Id) -> Vec<Id> {
     index
         .attachments_of(email)
-        .filter(|entry| entry.doc.content().trim().is_empty())
-        .map(|entry| entry.doc.id())
+        .filter(|entry| entry.doc().content().trim().is_empty())
+        .map(|entry| entry.doc().id())
         .collect()
 }

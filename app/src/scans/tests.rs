@@ -223,7 +223,7 @@ fn an_import_keeps_a_single_image_and_hands_its_documents_to_the_analysis() {
     // Where the analysis's title and date put them.
     let path = |i: usize| {
         let id = Id::parse(sent[i]["data"]["id"].as_str().unwrap()).unwrap();
-        h.app.vault.index().entry(&id).unwrap().path.clone()
+        h.app.vault.index().entry(&id).unwrap().path().to_path_buf()
     };
     let (single, double) = (path(0), path(1));
 

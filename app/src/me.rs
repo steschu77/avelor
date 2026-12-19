@@ -63,7 +63,7 @@ pub fn by(app: &App) -> Option<ContactRef> {
 /// Whether `id` is a contact of the open vault.
 fn is_contact(app: &App, id: &Id) -> bool {
     let entry = app.vault.index().entry(id);
-    entry.is_some_and(|entry| entry.doc.kind() == DocumentType::Contact)
+    entry.is_some_and(|entry| entry.doc().kind() == DocumentType::Contact)
 }
 
 // ----------------------------------------------------------------------------
@@ -278,7 +278,7 @@ mod tests {
             .edit(|index, changes| index.create(doc, folder, changes))
             .unwrap();
         let entry = h.app.vault.index().entry(&made).unwrap();
-        let by = entry.doc.source().and_then(|source| source.by());
+        let by = entry.doc().source().and_then(|source| source.by());
         assert_eq!(by, Some(&ContactRef::Name("Oma".into())));
     }
 

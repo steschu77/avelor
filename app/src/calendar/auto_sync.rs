@@ -181,8 +181,8 @@ fn make_due(app: &mut App, key: SourceKey, why: &str) {
 /// would push the event: one never synced, changed since, or moved to it.
 pub(super) fn waiting_push(app: &App, id: &Id) -> Option<SourceKey> {
     let entry = app.vault.index().entry(id)?;
-    let key = two_way_auto_sync(app, &entry.doc)?;
-    let local = local_event(&entry.doc, &entry.local, key.0);
+    let key = two_way_auto_sync(app, entry.doc())?;
+    let local = local_event(entry.doc(), entry.local(), key.0);
     local.wants_push(&key.1).then_some(key)
 }
 
@@ -192,8 +192,8 @@ pub(super) fn waiting_push(app: &App, id: &Id) -> Option<SourceKey> {
 /// with it, not cancelled. Asked before the delete (`deleted`).
 pub(crate) fn waiting_delete(app: &App, id: &Id) -> Option<SourceKey> {
     let entry = app.vault.index().entry(id)?;
-    let key = two_way_auto_sync(app, &entry.doc)?;
-    let local = local_event(&entry.doc, &entry.local, key.0);
+    let key = two_way_auto_sync(app, entry.doc())?;
+    let local = local_event(entry.doc(), entry.local(), key.0);
     (local.remote_event_id.is_some() && !local.cancelled).then_some(key)
 }
 
@@ -214,7 +214,7 @@ fn two_way_auto_sync(app: &App, doc: &Document) -> Option<SourceKey> {
 fn source_of(app: &App, doc: &Document) -> Option<SourceKey> {
     let calendar = doc.roles().event.as_ref()?.calendar?;
     let entry = app.vault.index().entry(&calendar)?;
-    let Some(Source::Remote(remote)) = entry.doc.source() else {
+    let Some(Source::Remote(remote)) = entry.doc().source() else {
         return None;
     };
     Some((remote.account?, remote.get(CALENDAR_ID)?.to_string()))
@@ -228,7 +228,7 @@ fn editing_sources(app: &App) -> HashSet<SourceKey> {
         .documents
         .editing()
         .filter_map(|id| app.vault.index().entry(id));
-    entries.filter_map(|e| source_of(app, &e.doc)).collect()
+    entries.filter_map(|e| source_of(app, e.doc())).collect()
 }
 
 // ----------------------------------------------------------------------------

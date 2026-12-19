@@ -257,7 +257,7 @@ mod tests {
         let copies: Vec<_> = entries
             .iter()
             .filter(|e| {
-                e.doc
+                e.doc()
                     .labels()
                     .iter()
                     .any(|t| t == documents::CONFLICT_LABEL)
@@ -265,9 +265,9 @@ mod tests {
             .collect();
         assert_eq!(copies.len(), 1, "one copy");
         let copy = copies[0];
-        assert_eq!(copy.doc.title(), "Note 0");
-        assert_eq!(copy.doc.content().trim(), "Ours");
-        assert_eq!(copy.local.parent(), Some(std::path::Path::new("Notes")));
-        assert_ne!(copy.doc.id(), id);
+        assert_eq!(copy.doc().title(), "Note 0");
+        assert_eq!(copy.doc().content().trim(), "Ours");
+        assert_eq!(copy.local().parent(), Some(std::path::Path::new("Notes")));
+        assert_ne!(copy.doc().id(), id);
     }
 }
