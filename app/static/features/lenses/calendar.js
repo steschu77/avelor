@@ -19,6 +19,7 @@ import { docIcon, iconEl } from '../../ui/icons.js';
 import { markSelection, selectDay } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
 import { dueTag, taskTag } from '../panel/details.js';
+import { markUnread } from '../panel/schedule-field.js';
 import { refreshDay, scrollIntoView, scrollToOverdue } from '../panel/panel.js';
 
 const calContainerEl = $('lens-calendar');
@@ -165,6 +166,7 @@ function monthCell(d, { events, tasks, overdue }, inMonth, isToday, isSelected) 
             const timeEl = accEl('span', 'cal__event-time', TIME_FORMAT.format(ev.date));
             evEl.appendChild(timeEl);
         }
+        markUnread(evEl, ev);
 
         cell.appendChild(evEl);
     }

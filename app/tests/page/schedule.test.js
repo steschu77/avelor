@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { isoInstant, localDay, parseDate } from '../../static/core/format.js';
 import {
-  byDay, eventRuleOf, eventScheduleLines, icalDate, parseSchedule, periodOf, ruleSupported, scheduleLine, scheduleStarts,
+  byDay, eventRuleOf, eventScheduleLines, icalDate, isUnread, parseSchedule, periodOf, ruleSupported, scheduleLine, scheduleStarts,
   timesAYear, weekdayOf,
 } from '../../static/model/schedule.js';
 
@@ -67,6 +67,14 @@ test('yearly in some months', () => {
 
 test('a date left out still counts', () => {
   equal(days('2027-03-22', 'RRULE:FREQ=WEEKLY;COUNT=3', 'EXDATE;VALUE=DATE:20270329'), ['2027-03-22', '2027-04-05']);
+});
+
+test('a schedule is unread by a rule the page does not expand, or without one', () => {
+  equal(isUnread(['RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1']), true);
+  equal(isUnread(['RDATE;VALUE=DATE:20261224']), true);
+  equal(isUnread(['RRULE:FREQ=WEEKLY;BYDAY=TU', 'EXDATE:20261222T090000Z']), false);
+  equal(isUnread([]), false);
+  equal(isUnread(undefined), false);
 });
 
 test('a rule the page does not expand is its first occurrence', () => {

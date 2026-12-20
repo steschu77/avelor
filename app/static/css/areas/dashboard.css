@@ -202,7 +202,7 @@
 .week__event {
   width: 100%;
   display: grid;
-  grid-template-columns: var(--w-week-time) minmax(0, 1fr);
+  grid-template-columns: var(--w-week-time) minmax(0, 1fr) auto;
   align-items: baseline;
   padding: 3px 4px;
   border: none;

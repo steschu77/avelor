@@ -1751,6 +1751,7 @@
     "one": ", una vez",
     "other": ", {n} veces"
   },
+  "schedule.unread": "Avelor no puede leer esta regla de repetición, así que no se muestran más eventos.",
   "schedule.until": ", hasta el {date}",
   "schedule.until_day": "Hasta",
   "scrub.clear": "Borrar",

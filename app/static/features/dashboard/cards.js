@@ -38,6 +38,7 @@ import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
 import { showMenu } from '../../ui/menu.js';
 import { selectTransaction, selectDocument } from '../selection.js';
 import { TASK_STATUSES } from '../panel/details.js';
+import { markUnread } from '../panel/schedule-field.js';
 import { renderSetup, setupDone } from './setup.js';
 
 // ----------------------------------------------------------------------------
@@ -142,6 +143,7 @@ function weekItem(doc, time) {
   const el = entityEl('button', 'week__event', doc.doc_id);
   el.title = doc.title;
   el.append(accEl('span', 'week__time', time), accEl('span', 'week__title', doc.title));
+  markUnread(el, doc);
   return el;
 }
 

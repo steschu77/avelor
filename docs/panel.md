@@ -54,7 +54,8 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
   actions (`#card-actions`); in a thread, the header is the card's drag
   handle (`panel.md#structural-edits`);
 - for an event its details — when (a day card's occurrence, and where
-  Google moved it from), its schedule in words, where, the guests, its
+  Google moved it from), its schedule in words (a rule Avelor can't read as
+  it is, under a note), where, the guests, its
   calendar with what becomes of a change in Google (two-way, read-only in
   Google, not synced: its entity's `access`, `api.md#events`; read-only in
   Google for a kind of event Google keeps as it is, and "from Gmail" for

@@ -445,6 +445,9 @@ in either place; cancelled events hidden.
   shows them). Done tasks aren't shown.
 - A click on an event, a task or a day selects the day, which the side
   panel shows (`panel.md#the-day-view`). At midnight, today moves on.
+- An event whose rule Avelor can't read shows once, on its first day. Its
+  chip has a warning sign after the title, also on the Dashboard's Week
+  card, and its tooltip and its card say that no further events are shown.
 - The selected entity's chips are marked, every occurrence of a recurring event
   (`markSelection`, `features/selection.js`, as on the Dashboard's Week
   card). A planned event (tentative) is hatched (`.cal__event--planned`); a
