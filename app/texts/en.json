@@ -790,6 +790,11 @@
   "email.labels_failed": "Could not list the labels.",
   "email.labels_unavailable": "Labels unavailable: {error}",
   "email.last_fetch": "last fetch {date}",
+  "email.limit_reached": {
+    "one": "Gmail’s limit was reached: {n} email wasn’t fetched.",
+    "other": "Gmail’s limit was reached: {n} emails weren’t fetched."
+  },
+  "email.limit_wait": "waiting for Gmail’s limit",
   "email.loading_labels": "Loading labels…",
   "email.manual": "Manual",
   "email.matches": "Matches",

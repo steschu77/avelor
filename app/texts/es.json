@@ -850,6 +850,11 @@
   "email.labels_failed": "No se pudieron listar las etiquetas.",
   "email.labels_unavailable": "Etiquetas no disponibles: {error}",
   "email.last_fetch": "última recogida {date}",
+  "email.limit_reached": {
+    "one": "Se alcanzó el límite de Gmail: no se obtuvo {n} correo.",
+    "other": "Se alcanzó el límite de Gmail: no se obtuvieron {n} correos."
+  },
+  "email.limit_wait": "a la espera por el límite de Gmail",
   "email.loading_labels": "Cargando etiquetas…",
   "email.manual": "Manual",
   "email.matches": "Coincidencias",

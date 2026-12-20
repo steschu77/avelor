@@ -2,6 +2,7 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
+use std::time::Duration;
 
 use av_google::client::Client;
 use av_google::gmail;
@@ -35,6 +36,15 @@ use av_vault::schema::remote::GMAIL_ID;
 /// Message downloads in flight per fetch.
 const FETCH_PARALLEL: usize = 4;
 
+/// How long a fetch waits when Gmail refuses a download for its limit per
+/// minute: 6,000 units for a user, of which a whole email takes 60
+/// (<https://developers.google.com/workspace/gmail/api/reference/quota>).
+/// After less than the minute, only a few more come.
+const LIMIT_WAIT: Duration = Duration::from_secs(60);
+
+/// The waits in a row without an email after which a fetch gives up.
+pub(super) const LIMIT_WAITS: usize = 5;
+
 // ----------------------------------------------------------------------------
 /// An email fetch in progress: the ids still to download, and what the
 /// finished ones came to. Stepped by `pump` / `on_downloaded`.
@@ -47,6 +57,10 @@ pub(super) struct EmailFetch {
     /// confirmed it); any other email found in the vault is skipped.
     pub(super) replace: HashSet<String>,
     pub(super) in_flight: usize,
+    /// It waits for Gmail's limit (`on_limit`): no download starts.
+    pub(super) waiting: bool,
+    /// Its waits for the limit since the last email.
+    pub(super) waits: usize,
     total: usize,
     done: usize,
     pub(super) counts: FetchCounts,
@@ -343,6 +357,8 @@ fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> 
         queue: plan.queue,
         replace: plan.replace,
         in_flight: 0,
+        waiting: false,
+        waits: 0,
         total,
         done: skipped + before,
         counts: FetchCounts {
@@ -423,9 +439,10 @@ fn remember_settings(app: &mut App, account: Id, remembered: Remembered) {
 }
 
 // ----------------------------------------------------------------------------
-/// Start downloads until `FETCH_PARALLEL` are in flight.
+/// Start downloads until `FETCH_PARALLEL` are in flight; none while the fetch
+/// waits for Gmail's limit.
 pub(super) fn pump(app: &mut App) {
-    let Some(fetch) = &mut app.email.fetch else {
+    let Some(fetch) = app.email.fetch.as_mut().filter(|f| !f.waiting) else {
         return;
     };
     let mut starting = Vec::new();
@@ -470,17 +487,22 @@ fn download(
 
 // ----------------------------------------------------------------------------
 /// One download finished: apply it, count it, report progress, and start
-/// the next -- or finish the job. A failure is shown unless it is an
-/// auto-sync's whose account is failing already (`AutoSyncs::is_failing`).
-/// Ignored if the job is gone (stopped).
+/// the next -- or finish the job. One refused for Gmail's limit is tried
+/// again (`on_limit`). A failure is shown unless it is `is_quiet`. Ignored if
+/// the job is gone (stopped).
 pub(super) fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Result<Downloaded>) {
     let Some(fetch) = app.email.fetch.as_mut().filter(|f| f.job_id == job) else {
         return;
     };
     fetch.in_flight -= 1;
+    match &result {
+        Ok(_) => fetch.waits = 0,
+        Err(e) if gmail::is_over_limit(e) => return on_limit(app, job, gmail_id),
+        Err(_) => {}
+    }
     fetch.done += 1;
     let (account, replace) = (fetch.account, fetch.replace.contains(&gmail_id));
-    let quiet = fetch.origin == Origin::AutoSync && app.email.auto.is_failing(&account);
+    let quiet = is_quiet(app);
 
     let stored = result.and_then(|email| apply_email(app, account, &gmail_id, email, replace));
     if let Err(e) = &stored {
@@ -526,6 +548,65 @@ pub(super) fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Re
     } else {
         pump(app);
     }
+}
+
+// ----------------------------------------------------------------------------
+/// Whether the fetch's failures aren't shown: an auto-sync's whose account is
+/// failing already (`AutoSyncs::is_failing`).
+fn is_quiet(app: &App) -> bool {
+    let fetch = app.email.fetch.as_ref();
+    fetch.is_some_and(|f| f.origin == Origin::AutoSync && app.email.auto.is_failing(&f.account))
+}
+
+// ----------------------------------------------------------------------------
+/// Gmail refused the download of `gmail_id` for its limit: the email goes back
+/// into the queue, and the fetch waits. After `LIMIT_WAITS` in vain, what is
+/// left counts as failed, once the downloads in flight have failed too.
+fn on_limit(app: &mut App, job: Id, gmail_id: String) {
+    let Some(fetch) = &mut app.email.fetch else {
+        return;
+    };
+    fetch.queue.push_front(gmail_id);
+    if fetch.waiting {
+        return;
+    }
+    if fetch.waits < LIMIT_WAITS {
+        fetch.waiting = true;
+        fetch.waits += 1;
+        let (wait, left) = (fetch.waits, fetch.queue.len());
+        log::info!("Email fetch {job}: over Gmail's limit, {left} left, wait {wait}");
+        app.set_job_waiting(job, Some(Text::new("email.limit_wait")));
+        return app.run_job(
+            job,
+            |cancel| cancel.wait(LIMIT_WAIT),
+            move |app, _| on_limit_waited(app, job),
+        );
+    }
+    if fetch.in_flight > 0 {
+        return;
+    }
+    let left = std::mem::take(&mut fetch.queue).len();
+    fetch.counts.failed += left;
+    fetch.done += left;
+    let (done, total) = (fetch.done, fetch.total);
+    log::warn!("Email fetch {job}: over Gmail's limit still, {left} emails not fetched");
+    if !is_quiet(app) {
+        app.notice(Text::new("email.limit_reached").arg("n", left));
+    }
+    app.update_job(job, done, total);
+    finish(app);
+}
+
+// ----------------------------------------------------------------------------
+/// The wait for Gmail's limit is over: the downloads go on. Ignored if the
+/// job is gone (stopped).
+pub(super) fn on_limit_waited(app: &mut App, job: Id) {
+    let Some(fetch) = app.email.fetch.as_mut().filter(|f| f.job_id == job) else {
+        return;
+    };
+    fetch.waiting = false;
+    app.set_job_waiting(job, None);
+    pump(app);
 }
 
 // ----------------------------------------------------------------------------

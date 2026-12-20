@@ -364,12 +364,46 @@ pub fn get_raw_message(client: &Client, cancel: &Cancel, id: &str) -> Result<Raw
     })
 }
 
+// ----------------------------------------------------------------------------
+/// Whether Gmail refused a request for its limit per minute, so that the same
+/// request works a while later. A limit per day isn't one of these.
+pub fn is_over_limit(error: &Error) -> bool {
+    let Error::Http { status, reason, .. } = error else {
+        return false;
+    };
+    let per_minute = [
+        "RATE_LIMIT_EXCEEDED",
+        "rateLimitExceeded",
+        "userRateLimitExceeded",
+    ];
+    *status == 429 || (*status == 403 && per_minute.contains(&reason.as_str()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn query(filter: EmailFilter) -> String {
         filter.to_query()
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_refusal_for_the_limit_per_minute_is_told_from_the_others() {
+        let over = |status, reason: &str| {
+            is_over_limit(&Error::Http {
+                status,
+                reason: reason.to_string(),
+                msg: String::new(),
+            })
+        };
+        assert!(over(403, "RATE_LIMIT_EXCEEDED"));
+        assert!(over(403, "userRateLimitExceeded"));
+        assert!(over(429, ""));
+        assert!(!over(403, "PERMISSION_DENIED"));
+        assert!(!over(403, "dailyLimitExceeded"));
+        assert!(!over(500, "RATE_LIMIT_EXCEEDED"));
+        assert!(!is_over_limit(&Error::Cancelled));
     }
 
     // ------------------------------------------------------------------------

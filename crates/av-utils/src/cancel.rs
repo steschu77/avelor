@@ -1,6 +1,8 @@
 //! Cancelling from another thread.
 
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use crate::error::{Error, Result};
 
@@ -63,6 +65,19 @@ impl Cancel {
     }
 
     // ------------------------------------------------------------------------
+    /// Wait for `time`; `Error::Cancelled` as soon as this is cancelled.
+    pub fn wait(&self, time: Duration) -> Result<()> {
+        let (wake, woken) = mpsc::channel();
+        let _hook = self.on_cancel(move || {
+            let _ = wake.send(());
+        })?;
+        match woken.recv_timeout(time) {
+            Err(RecvTimeoutError::Timeout) => Ok(()),
+            Ok(()) | Err(RecvTimeoutError::Disconnected) => Err(Error::Cancelled),
+        }
+    }
+
+    // ------------------------------------------------------------------------
     fn lock(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -111,6 +126,20 @@ mod tests {
         assert_eq!(runs.load(Ordering::SeqCst), 1);
         assert!(!hook.unwrap().release(), "the cancel ran it");
         assert!(matches!(cancel.on_cancel(|| ()), Err(Error::Cancelled)));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_wait_ends_with_its_time_or_the_cancel() {
+        let cancel = Cancel::new();
+        assert!(cancel.wait(Duration::from_millis(1)).is_ok());
+
+        let hour = Duration::from_secs(3600);
+        let waiting = cancel.clone();
+        let wait = std::thread::spawn(move || waiting.wait(hour));
+        cancel.cancel();
+        assert!(matches!(wait.join().unwrap(), Err(Error::Cancelled)));
+        assert!(matches!(cancel.wait(hour), Err(Error::Cancelled)));
     }
 
     // ------------------------------------------------------------------------
