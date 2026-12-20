@@ -73,11 +73,11 @@ pub fn languages() -> Vec<String> {
 
 // ----------------------------------------------------------------------------
 /// The session ends: the session manager's `query-end` (the app registers
-/// with it), or SIGTERM or SIGHUP. The window's state is kept, and `App`
-/// keeps what only it has (`close::on_session_end`), without asking
+/// with it), or SIGTERM, SIGHUP or SIGINT. The window's state is kept, and
+/// `App` keeps what only it has (`close::on_session_end`), without asking
 /// anything (`architecture.md#principles`, principle 8); a signal also ends
-/// the app. SIGINT (Ctrl+C in a terminal) closes the window as its
-/// Close does.
+/// the app. Nor is the page asked at SIGINT: Ctrl+C in a terminal ends
+/// WebKit's web process as well.
 fn end_session_on_request(
     app: &gtk::Application,
     window: &gtk::ApplicationWindow,
@@ -90,7 +90,11 @@ fn end_session_on_request(
         s.on_session_end();
     });
 
-    for (signal, name) in [(libc::SIGTERM, "SIGTERM"), (libc::SIGHUP, "SIGHUP")] {
+    for (signal, name) in [
+        (libc::SIGTERM, "SIGTERM"),
+        (libc::SIGHUP, "SIGHUP"),
+        (libc::SIGINT, "SIGINT"),
+    ] {
         let (a, w, s) = (app.clone(), window.clone(), Rc::clone(shell));
         glib_unix::unix_signal_add_local_once(signal, move || {
             log::info!("{name}: the session ends");
@@ -99,11 +103,4 @@ fn end_session_on_request(
             a.quit();
         });
     }
-
-    let w = window.clone();
-    glib_unix::unix_signal_add_local(libc::SIGINT, move || {
-        log::info!("SIGINT: closing the window");
-        w.close();
-        glib::ControlFlow::Continue
-    });
 }

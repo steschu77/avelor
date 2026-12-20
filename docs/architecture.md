@@ -361,7 +361,7 @@ A calendar is also made due by its sync points
 The window's Close asks the page to save first and goes on once the saves
 are answered; Windows ending the session waits
 for nothing (principle 8); on Linux the session manager's `query-end`,
-SIGTERM and SIGHUP end it the same way. Both are
+SIGTERM, SIGHUP and SIGINT end it the same way. Both are
 `saving.md#closing-the-app`.
 
 ### Vault edits and the outbox <a id="vault-edits"></a>
@@ -548,7 +548,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | Window, main loop, UI queue | Win32 window; `PostMessageW(WM_TASK)` wakes `run_tasks` | `sys/*/window.rs` (`UiSignal`) | `gtk::Application` (`NON_UNIQUE`, one process per start as on Windows) and an `ApplicationWindow`; `glib::idle_add_once` wakes the queue (`MainContext::invoke` would run it at once on the UI thread, inside the task that woke it) |
 | Fullscreen | F11 from the controller's `AcceleratorKeyPressed`, or the page's `window`; the frame removed and the monitor filled, the placement from before restored | `sys/*/window.rs`, `sys/win32/webview.rs` | F11 from an `EventControllerKey` in the capture phase, ahead of the web view; `fullscreen()`, `unfullscreen()` |
 | Zoom | Ctrl+Plus, Ctrl+Minus and Ctrl+0 from the controller's `AcceleratorKeyPressed`, or the page's `window`, `SetZoomFactor`; Ctrl+wheel and a pinch are WebView2's own (`SetIsZoomControlEnabled`) | `sys.rs` (`Zoom`: Chromium's levels), `sys/linux/window.rs`, `sys/win32/webview.rs` | the keys from F11's `EventControllerKey`, Ctrl+wheel from an `EventControllerScroll`, both in the capture phase, ahead of the web view; `set_zoom_level`; a pinch is WebKitGTK's own |
-| Session end | `WM_QUERYENDSESSION`, `WM_ENDSESSION` | `sys/win32/window.rs`, `sys/linux.rs` | `query-end` (the application registers with the session manager), SIGTERM and SIGHUP; SIGINT closes as the window's Close does |
+| Session end | `WM_QUERYENDSESSION`, `WM_ENDSESSION` | `sys/win32/window.rs`, `sys/linux.rs` | `query-end` (the application registers with the session manager), SIGTERM, SIGHUP and SIGINT (Ctrl+C in a terminal) |
 | Web view | WebView2: `PostWebMessageAsString`, `WebMessageReceived`, `NavigateToString`; `NavigationStarting` and `NewWindowRequested` refuse leaving the page, the context menu and DevTools in a debug build only, `ProcessFailed` logged | `sys/*/webview.rs` (`BRIDGE_JS`, `hold`); `rpc.js` | WebKitGTK 6.0: a script message handler `host`, `evaluate_javascript`, `load_html`; `decide-policy` refuses leaving the page, the context menu (`context-menu`) and developer extras in a debug build only, `web-process-terminated` logged |
 | Theme | the one picked (`config.yaml` `theme`), else Windows' theme for apps (`AppsUseLightTheme`): the title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`) and the web view's ground before the page paints (`SetDefaultBackgroundColor`), again on `WM_SETTINGCHANGE` and when another is picked (`UiSignal::theme`); WebView2's `prefers-color-scheme` follows Windows' setting | `sys/win32/window.rs`, `sys/win32/webview.rs` | GTK's theme: the window's, whatever is picked, and through it WebKitGTK's color scheme |
 | Language | the display languages (`GetUserPreferredUILanguages`); WebView2's `Language` | `sys/*.rs` (`languages`), `sys/*/webview.rs` | the languages GLib reads from the environment (`language_names`); the web context's preferred languages |
