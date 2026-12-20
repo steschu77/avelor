@@ -26,6 +26,9 @@ use crate::search::{self, Excerpt, Rows};
 const SEARCH_PAGE: usize = 12;
 /// The rows of an agenda.
 const AGENDA_ROWS: usize = 60;
+
+/// What an agenda says of a series whose rule `occurrences` doesn't read.
+const UNREAD_RULE: &str = "(repeats by a rule Avelor can't read: its other days are missing here)";
 /// The longest agenda, in days.
 const AGENDA_DAYS: i32 = 92;
 /// The links `vault_get` names at most.
@@ -494,7 +497,9 @@ pub fn agenda(ctx: &mut Ctx, args: &Value) -> Outcome {
 // ----------------------------------------------------------------------------
 /// The days from `from` to `to` that `event` is on, each with its time
 /// (UTC, and the zone it is meant in); a series' days from its schedule,
-/// those cancelled left out and those moved on their new day.
+/// those cancelled left out and those moved on their new day. One whose rule
+/// `occurrences` doesn't read is on its first day, as in the calendar, with
+/// `UNREAD_RULE`.
 fn days_of(event: &Event, from: Date, to: Date) -> Vec<(Date, String)> {
     if event.status.as_deref() == Some("cancelled") {
         return Vec::new();
@@ -522,9 +527,10 @@ fn days_of(event: &Event, from: Date, to: Date) -> Vec<(Date, String)> {
             Vec::new()
         };
     }
-    let days = schedule::occurrences(&event.schedule, start.date, None, to).unwrap_or_default();
+    let read = schedule::occurrences(&event.schedule, start.date, None, to);
+    let unread = read.is_none();
     let mut out = Vec::new();
-    for day in days {
+    for day in read.unwrap_or_else(|| vec![start.date]) {
         let changed = event.exceptions.iter().find(|e| e.original.date == day);
         match changed {
             Some(e) if e.status.as_deref() == Some("cancelled") => {}
@@ -538,6 +544,11 @@ fn days_of(event: &Event, from: Date, to: Date) -> Vec<(Date, String)> {
                 out.push((day, time(DateTime { date: day, ..start })))
             }
             None => {}
+        }
+    }
+    if unread {
+        for (_, time) in &mut out {
+            *time = format!("{time} {UNREAD_RULE}").trim_start().to_string();
         }
     }
     out

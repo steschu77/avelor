@@ -295,6 +295,42 @@ fn the_agenda_gives_a_series_on_its_days_and_a_task_on_its_due_day() {
 
 // ----------------------------------------------------------------------------
 #[test]
+fn the_agenda_gives_a_series_it_cannot_read_on_its_first_day() {
+    let event = |title: &str, start: &str| {
+        format!(
+            "---\nid: {}\ntitle: {title}\nevent:\n  start: {start}\n  schedule:\n  - RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1\n---\n",
+            Id::generate()
+        )
+    };
+    let files = [
+        (
+            "Calendar/payroll.md",
+            event("Payroll", "2026-09-30T08:00:00Z"),
+        ),
+        ("Calendar/closing.md", event("Closing", "2026-09-30")),
+    ];
+    let h = Harness::with_vault("agent-agenda-unread", &files);
+    let mut handles = Handles::default();
+    let mut agenda = |from: &str, to: &str| {
+        let args = json!({ "from": from, "to": to });
+        call(&h, true, &mut handles, "vault_agenda", args).0.text
+    };
+
+    let text = agenda("2026-09-28", "2026-10-31");
+    let note = "(repeats by a rule Avelor can't read: its other days are missing here) \u{b7}";
+    assert!(
+        text.contains(&format!("2026-09-30 08:00Z {note}")),
+        "{text}"
+    );
+    assert!(text.contains(&format!("2026-09-30 {note}")), "{text}");
+    assert_eq!(text.matches("2026-").count(), 4, "{text}");
+
+    let text = agenda("2026-10-01", "2026-10-31");
+    assert!(text.contains("Nothing on these days."), "{text}");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
 fn an_item_comes_as_its_file_with_its_links_through_the_gate() {
     let h = vault("agent-get");
     let mut handles = Handles::default();
