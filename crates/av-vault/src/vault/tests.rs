@@ -131,10 +131,14 @@ fn an_indexed_entry_the_index_already_has_is_skipped() {
     index.add(Entry::unsaved(Document::load(text, FileFormat::Markdown)));
 
     let mut added = Vec::new();
-    index_vault(&root, &mut HashMap::new(), |event| {
-        added.extend(index.apply(event));
-        IndexControl::Continue
-    });
+    index_vault(
+        &root,
+        |_| None,
+        |event| {
+            added.extend(index.apply(event));
+            IndexControl::Continue
+        },
+    );
 
     assert!(added.contains(&proj_id));
     assert!(!added.contains(&doc_id));
@@ -152,13 +156,17 @@ fn an_indexed_entry_the_index_already_has_is_skipped() {
 fn indexing_ends_where_it_is_told_to_stop() {
     let (root, ..) = fixture_vault();
     let mut events = 0;
-    index_vault(&root, &mut HashMap::new(), |event| {
-        events += 1;
-        match event {
-            IndexEvent::Entry { .. } => IndexControl::Stop,
-            _ => IndexControl::Continue,
-        }
-    });
+    index_vault(
+        &root,
+        |_| None,
+        |event| {
+            events += 1;
+            match event {
+                IndexEvent::Entry { .. } => IndexControl::Stop,
+                _ => IndexControl::Continue,
+            }
+        },
+    );
     assert_eq!(events, 2, "the start and the first file");
 
     fs::remove_dir_all(&root).ok();
@@ -172,12 +180,16 @@ fn a_file_whose_name_isnt_unicode_fails_to_load() {
     let name = std::ffi::OsStr::from_bytes(b"Notes/K\xf6ln.md");
     fs::write(root.join(name), "Text").unwrap();
     let mut failed = Vec::new();
-    index_vault(&root, &mut HashMap::new(), |event| {
-        if let IndexEvent::Failed { path, error } = event {
-            failed.push((path, error));
-        }
-        IndexControl::Continue
-    });
+    index_vault(
+        &root,
+        |_| None,
+        |event| {
+            if let IndexEvent::Failed { path, error } = event {
+                failed.push((path, error));
+            }
+            IndexControl::Continue
+        },
+    );
     assert_eq!(
         failed,
         [(root.join(name), "its name isn't valid Unicode".to_string())]
@@ -196,15 +208,19 @@ fn a_folder_that_cant_be_read_fails_after_the_start() {
     fs::write(locked.join("a.md"), "Text").unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
     let mut events = Vec::new();
-    index_vault(&root, &mut HashMap::new(), |event| {
-        events.push(match event {
-            IndexEvent::Start { .. } => "start".to_string(),
-            IndexEvent::Failed { path, .. } => format!("failed {}", path.display()),
-            IndexEvent::Entry { .. } => "entry".to_string(),
-            IndexEvent::Done => "done".to_string(),
-        });
-        IndexControl::Continue
-    });
+    index_vault(
+        &root,
+        |_| None,
+        |event| {
+            events.push(match event {
+                IndexEvent::Start { .. } => "start".to_string(),
+                IndexEvent::Failed { path, .. } => format!("failed {}", path.display()),
+                IndexEvent::Entry { .. } => "entry".to_string(),
+                IndexEvent::Done => "done".to_string(),
+            });
+            IndexControl::Continue
+        },
+    );
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     fs::remove_dir_all(&root).ok();
 
@@ -223,13 +239,17 @@ fn build_failing(root: &Path) -> (Index, Vec<(PathBuf, String)>) {
     let mut index = Index::default();
     index.begin(root);
     let mut failed = Vec::new();
-    index_vault(root, &mut HashMap::new(), |event| {
-        if let IndexEvent::Failed { path, error } = &event {
-            failed.push((path.clone(), error.clone()));
-        }
-        index.apply(event);
-        IndexControl::Continue
-    });
+    index_vault(
+        root,
+        |_| None,
+        |event| {
+            if let IndexEvent::Failed { path, error } = &event {
+                failed.push((path.clone(), error.clone()));
+            }
+            index.apply(event);
+            IndexControl::Continue
+        },
+    );
     (index, failed)
 }
 
@@ -239,12 +259,16 @@ fn index_known(
     known: &mut HashMap<PathBuf, FileText>,
 ) -> Vec<(Entry, Option<FileText>)> {
     let mut entries = Vec::new();
-    index_vault(root, known, |event| {
-        if let IndexEvent::Entry { entry, read, .. } = event {
-            entries.push((entry, read));
-        }
-        IndexControl::Continue
-    });
+    index_vault(
+        root,
+        |local| known.remove(local),
+        |event| {
+            if let IndexEvent::Entry { entry, read, .. } = event {
+                entries.push((entry, read));
+            }
+            IndexControl::Continue
+        },
+    );
     entries
 }
 
@@ -344,7 +368,7 @@ fn a_changed_stamp_has_the_file_read_again() {
 }
 
 #[test]
-fn after_indexing_the_gone_and_unreadable_files_are_left_known() {
+fn only_the_files_found_are_asked_for() {
     let (root, ..) = fixture_vault();
     fs::write(root.join("Notes/latin1.md"), b"caf\xe9\n").unwrap();
     let any = FileText {
@@ -356,14 +380,18 @@ fn after_indexing_the_gone_and_unreadable_files_are_left_known() {
         paths.iter().map(|p| (p.clone(), any.clone())).collect();
 
     let mut done = false;
-    index_vault(&root, &mut known, |event| {
-        done |= matches!(event, IndexEvent::Done);
-        IndexControl::Continue
-    });
+    index_vault(
+        &root,
+        |local| known.remove(local),
+        |event| {
+            done |= matches!(event, IndexEvent::Done);
+            IndexControl::Continue
+        },
+    );
     assert!(done);
     let mut left: Vec<PathBuf> = known.into_keys().collect();
     left.sort();
-    assert_eq!(left, paths[..2]);
+    assert_eq!(left, paths[..1]);
 
     fs::remove_dir_all(&root).ok();
 }
@@ -377,10 +405,14 @@ fn a_stopped_indexing_leaves_what_it_didnt_reach_known() {
         .map(|(entry, read)| (entry.local.clone(), read.clone().unwrap()))
         .collect();
 
-    index_vault(&root, &mut known, |event| match event {
-        IndexEvent::Entry { .. } => IndexControl::Stop,
-        _ => IndexControl::Continue,
-    });
+    index_vault(
+        &root,
+        |local| known.remove(local),
+        |event| match event {
+            IndexEvent::Entry { .. } => IndexControl::Stop,
+            _ => IndexControl::Continue,
+        },
+    );
     assert_eq!(known.len(), first.len() - 1);
     assert!(!known.contains_key(&first[0].0.local));
 

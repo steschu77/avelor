@@ -1172,11 +1172,11 @@ sequenceDiagram
     S-->>P: vault_settings
     S->>C: open the vault's catalog
     S->>W: run_indexing(root)
-    W->>C: the cached rows?
-    C-->>W: their texts and stamps
     W->>W: walk the tree
     W->>S: [Start, Failed for a folder, …]
     S-->>P: vault (indexing), job (running), vault_error
+    W->>C: the cached rows?
+    C-->>W: their texts and stamps
     loop a batch: at most 100 files, or what 50 ms read
         W->>W: parse the files: the cached from their rows, the others read
         W->>S: [Entry, Failed, …]
@@ -1189,8 +1189,8 @@ sequenceDiagram
     S->>C: keep the index's files only
 ```
 
-The worker asks the vault's catalog for its cached rows
-(`vault.md#catalog`), walks the vault and reads its files
+The worker walks the vault, asks its catalog for its cached rows
+(`vault.md#catalog`) and reads the files
 (`indexing.rs`, av-vault's `index_vault`), taking a file whose stamp is its
 row's from the row instead, and sends what it read in batches through
 `run_with_progress`: the start alone, then a batch once it holds 100

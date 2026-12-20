@@ -1,7 +1,6 @@
 //! Indexing: a vault read into the index on a worker, the events it sends and
 //! how it is stopped.
 
-use std::collections::HashMap;
 use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 
@@ -52,10 +51,14 @@ impl Index {
     pub fn build(root: &Path) -> Index {
         let mut index = Index::default();
         index.begin(root);
-        self::index_vault(root, &mut HashMap::new(), |event| {
-            index.apply(event);
-            IndexControl::Continue
-        });
+        self::index_vault(
+            root,
+            |_| None,
+            |event| {
+                index.apply(event);
+                IndexControl::Continue
+            },
+        );
         index
     }
 
@@ -101,14 +104,14 @@ impl Index {
 /// `Entry`/`Failed` per file; emit `Done`. `on_event` answering `Stop` ends
 /// the indexing there.
 ///
-/// `known` holds texts read before, by vault-relative path. A file whose
-/// stamp in the directory listing is its known text's is loaded from that
-/// text, not read; a file read is sent with its text (`read`). Either way
-/// its path leaves `known`, so once `Done` is sent, what is left there is
-/// gone or couldn't be read.
+/// `known` gives the text read before of a file, by vault-relative path. A
+/// file whose stamp in the directory listing is its known text's is loaded
+/// from that text, not read; a file read is sent with its text (`read`). It is
+/// asked once per file, after `Start`: where it takes the texts from may be
+/// slow to answer.
 pub fn index_vault(
     root: &Path,
-    known: &mut HashMap<PathBuf, FileText>,
+    mut known: impl FnMut(&Path) -> Option<FileText>,
     mut on_event: impl FnMut(IndexEvent) -> IndexControl,
 ) {
     let (mut files, mut failed) = (Vec::new(), Vec::new());
@@ -159,19 +162,12 @@ pub fn index_vault(
             }
             continue;
         }
-        let unchanged = known
-            .get(&local)
-            .is_some_and(|file| Some(file.stamp) == stamp);
-        let (file, read) = if unchanged && let Some(file) = known.remove(&local) {
-            (Ok(file), false)
-        } else {
-            (read_file(&path), true)
+        let (file, read) = match known(&local) {
+            Some(file) if Some(file.stamp) == stamp => (Ok(file), false),
+            _ => (read_file(&path), true),
         };
         let event = match file {
             Ok(file) => {
-                if read {
-                    known.remove(&local);
-                }
                 let read = read.then(|| file.clone());
                 IndexEvent::Entry {
                     index: i + 1,
