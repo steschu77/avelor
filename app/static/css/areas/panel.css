@@ -134,6 +134,11 @@
   padding-right: calc(var(--p-pane) + var(--h-control-sm) + 4px);
 }
 
+/* without a text, the pen still has its line */
+.msg__content:has(>.msg__pen:not([hidden])) {
+  min-height: calc(2 * var(--p-section) + var(--h-control-sm));
+}
+
 .msg__pen {
   position: absolute;
   top: calc(var(--p-section) - 2px);
@@ -231,6 +236,12 @@
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  /* a value without a space (a rule, an address) */
+  overflow-wrap: anywhere;
+}
+
+.props>dd>* {
+  overflow-wrap: normal;
 }
 
 /* a task's fields on its card (features/panel/details.js): the due date as
