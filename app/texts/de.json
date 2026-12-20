@@ -1418,6 +1418,7 @@
   "props.where": "Wo",
   "props.work": "Arbeit",
   "reader.blank": "Das Modell hat keinen Text gelesen.",
+  "reader.cut_off": "Dem Modell ging der Platz aus, bevor es mit der Seite fertig war.",
   "reader.encrypted": "Das PDF ist verschlüsselt; es wird an kein Modell geschickt.",
   "reader.failed": "Das Lesen ist fehlgeschlagen: {error}",
   "reader.no_text": "Die Datei enthält keinen Text.",

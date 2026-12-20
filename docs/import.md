@@ -417,7 +417,10 @@ whichever watch imported it.
   (`architecture.md#jobs`). The read text is kept in
   memory while the app runs. Ollama runs the model with the
   context length of every request (`assistant.md#context`): a scanned page
-  alone came to 4,118 tokens, which its default of 4,096 refuses.
+  alone came to 4,118 tokens, which its default of 4,096 refuses. Its
+  answer is limited too (`PAGE_TOKENS`), as a model that repeats itself
+  wouldn't end. A page whose answer was cut off, by any model, fails
+  instead of being kept in part.
 - **Importing**: `scans::import::gather_pages` gathers the pages (the plan), and
   `scans::import::scan_document` turns pages into a document — a pure function
   with tests — written through the vault edit. The import has no run step:

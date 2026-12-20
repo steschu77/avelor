@@ -619,6 +619,26 @@ fn a_read_pauses_before_its_next_page_at_the_spend_limit() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn a_page_whose_answer_is_cut_off_fails() {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m"])
+        .replying(&["The same line. The same line."])
+        .cut_off()
+        .recording(&requests)
+        .start();
+    let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
+    let (mut h, _) = with_scans_and("scan-cut", &[(".avelor/accounts/ollama.yaml", account)]);
+    let sent = read_all(&mut h, &["a.jpg"]);
+
+    let page = last_page(&sent, "a.jpg");
+    assert_eq!(page["status"], "failed");
+    assert_eq!(page["error"]["key"], "reader.cut_off");
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests[0]["options"]["num_predict"], reader::PAGE_TOKENS);
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn files_that_join_a_read_take_the_newest_pick() {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let address = FakeOllama::new(&["m", "n"])
