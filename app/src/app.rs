@@ -572,7 +572,7 @@ impl App {
         apply: impl FnOnce(&mut App, T) + Send + 'static,
     ) -> Task {
         let cancel = Cancel::new();
-        self.spawn(cancel.clone(), false, work, apply);
+        let _ = self.spawn(cancel.clone(), false, work, apply);
         Task(cancel)
     }
 
@@ -580,21 +580,9 @@ impl App {
     /// Run `work` on a new worker thread under `cancel`, then `apply` its
     /// output on the UI thread -- unless `cancel` was cancelled meanwhile
     /// and not `apply_if_cancelled` (`run`; a job's continuation always runs,
-    /// `App::run_job`). A thread that can't start is logged.
+    /// `App::run_job`). If the thread can't start, which is logged, neither
+    /// runs, and the caller ends what waits for them.
     pub(crate) fn spawn<T: Send + 'static>(
-        &self,
-        cancel: Cancel,
-        apply_if_cancelled: bool,
-        work: impl FnOnce(&Cancel) -> T + Send + 'static,
-        apply: impl FnOnce(&mut App, T) + Send + 'static,
-    ) {
-        let _ = self.try_spawn(cancel, apply_if_cancelled, work, apply);
-    }
-
-    // ------------------------------------------------------------------------
-    /// `spawn`, answering whether the thread started: if not, neither `work`
-    /// nor `apply` runs, and the caller ends what waits for them.
-    pub(crate) fn try_spawn<T: Send + 'static>(
         &self,
         cancel: Cancel,
         apply_if_cancelled: bool,

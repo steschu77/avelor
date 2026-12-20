@@ -4,6 +4,7 @@
 //! once.
 
 use av_utils::cancel::Cancel;
+use av_utils::error::Error;
 use av_utils::id::Id;
 
 use super::accounts::Resolved;
@@ -103,7 +104,10 @@ impl App {
             Caller::Job(id) => self.job_cancel(id),
         };
         if !policy::is_local(ai.provider, &ai.address, &ai.model) {
-            return self.spawn(cancel, true, work, apply);
+            if let Err(e) = self.spawn(cancel, true, work, apply) {
+                self.not_started(caller, e.into());
+            }
+            return;
         }
         self.calls.waiting.push(Waiting {
             caller,
@@ -135,7 +139,7 @@ impl App {
             self.calls.running = Some(caller);
             let before = self.calls.load(&ai);
             self.tell_waiting(caller, None);
-            self.spawn(
+            let started = self.spawn(
                 cancel,
                 true,
                 move |cancel| {
@@ -151,8 +155,26 @@ impl App {
                     app.next_call();
                 },
             );
+            if let Err(e) = started {
+                self.calls.running = None;
+                self.not_started(caller, e.into());
+            }
         }
         self.tell_waiting_calls();
+    }
+
+    // ------------------------------------------------------------------------
+    /// The worker of `caller`'s call couldn't start: its job or its reply
+    /// ends, and the next call is made. From the UI's queue, as the caller
+    /// may still be at work on what asked.
+    fn not_started(&self, caller: Caller, error: Error) {
+        self.ui().send_to_ui(move |app| {
+            match caller {
+                Caller::Chat(id) => chat::call_failed(app, id, &error),
+                Caller::Job(id) => app.fail_job(id, &error.to_string()),
+            }
+            app.next_call();
+        });
     }
 
     // ------------------------------------------------------------------------
@@ -308,6 +330,31 @@ mod tests {
         c1.send(()).unwrap();
         let (said, _) = logged(&mut h, &log, 4);
         assert_eq!(said, ["a asked", "a applied", "c asked", "c applied"]);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_call_whose_worker_can_t_start_ends_its_job_and_the_next_is_made() {
+        let mut h = Harness::new("calls-not-started");
+        let address = FakeOllama::new(&["m"]).start();
+        let ai = local(&address, "m");
+        let log = Log::default();
+        let [a, b] = ["a", "b"].map(|label| job(&mut h, label));
+        h.app.calls.running = Some(Caller::Job(a));
+        let b1 = ask(&mut h, &log, b, &ai, "b");
+        h.take();
+
+        h.app.calls.running = None;
+        let error = std::io::Error::other("no more threads");
+        h.app.not_started(Caller::Job(a), error.into());
+        let (said, sent) = logged(&mut h, &log, 1);
+        assert_eq!(said, ["b asked"]);
+        assert!(h.app.job_label(a).is_none(), "ended");
+        let notice = sent.iter().find(|m| m["ev"] == "notice").unwrap();
+        let told = shown(&notice["data"]["text"]);
+        assert!(told.contains("no more threads"), "{told}");
+        b1.send(()).unwrap();
+        logged(&mut h, &log, 2);
     }
 
     // ------------------------------------------------------------------------

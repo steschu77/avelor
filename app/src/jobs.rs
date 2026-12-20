@@ -521,11 +521,25 @@ impl App {
         work: impl FnOnce(&Cancel) -> T + Send + 'static,
         apply: impl FnOnce(&mut App, T) + Send + 'static,
     ) {
-        if let Err(e) = self.try_spawn(self.job_cancel(id), true, work, apply) {
-            let failed = Text::new("job.failed").arg("error", e.to_string());
+        if let Err(e) = self.spawn(self.job_cancel(id), true, work, apply) {
             self.ui()
-                .send_to_ui(move |app| app.end_job(id, vec![failed]));
+                .send_to_ui(move |app| app.fail_job(id, &e.to_string()));
         }
+    }
+
+    // ------------------------------------------------------------------------
+    /// End the job `id`, whose worker couldn't start for `error`, and tell
+    /// so: stopped, so that its kind drops what it keeps for the job.
+    pub(crate) fn fail_job(&mut self, id: Id, error: &str) {
+        let Some(label) = self.job_label(id).cloned() else {
+            return;
+        };
+        let failed = Text::new("job.failed").arg("error", error);
+        let notice = Text::new("job.notice").arg("job", label);
+        self.notice(notice.arg("text", failed.clone()));
+        stop(self, id);
+        // Of a kind whose stop leaves the end to its worker.
+        self.end_job(id, vec![failed]);
     }
 
     // ------------------------------------------------------------------------

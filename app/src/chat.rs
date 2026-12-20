@@ -621,7 +621,7 @@ fn start_reply(app: &mut App, id: Id, reply: Id) {
         return begin_run(app, id, reply, takes);
     }
     let client = ai.client.clone();
-    app.spawn(
+    let started = app.spawn(
         cancel,
         false,
         move |cancel| client.takes_tools(cancel, &key.1).map(|takes| (key, takes)),
@@ -636,6 +636,20 @@ fn start_reply(app: &mut App, id: Id, reply: Id) {
             }
         },
     );
+    if let Err(e) = started {
+        call_failed(app, id, &e.into());
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The model of the reply being written in the conversation `id` couldn't be
+/// asked, for `error`: the reply failed.
+pub fn call_failed(app: &mut App, id: Id, error: &Error) {
+    let Some(writing) = app.chat.writing.get(&id) else {
+        return;
+    };
+    let why = ai::chat_error(writing.ai.provider, &writing.ai.address, error);
+    finish(app, id, writing.id, Err(why));
 }
 
 // ----------------------------------------------------------------------------
@@ -1526,6 +1540,26 @@ mod tests {
                 assert!(!request.contains(told), "{told} in {request}");
             }
         }
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_reply_whose_model_can_t_be_asked_fails() {
+        let address = FakeOllama::new(&["m"]).start();
+        let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
+        let files = [(".avelor/accounts/ollama.yaml", account), picked()];
+        let mut h = with_accounts("chat-not-asked", &files);
+        let args = json!({ "conversation": CHAT_ID, "text": "And then?", "parent": A1B });
+        let request = json!({ "id": 1, "cmd": "chat_send", "args": args });
+        h.app.on_web_message(request.to_string());
+        let id = Id::parse(CHAT_ID).unwrap();
+        assert!(h.app.chat.writing.contains_key(&id));
+
+        let error = std::io::Error::other("no more threads");
+        call_failed(&mut h.app, id, &error.into());
+        assert!(h.app.chat.writing.is_empty());
+        let why = h.app.chat.failed[&id][0].error.to_string();
+        assert!(why.contains("no more threads"), "{why}");
     }
 
     // ------------------------------------------------------------------------
