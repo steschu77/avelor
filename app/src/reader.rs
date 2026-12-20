@@ -29,6 +29,9 @@ pub const PROGRESS_WORDS: usize = 10;
 /// takes PDFs too: Anthropic takes images up to 5 MB as base64. A larger
 /// page goes with the whole file.
 const MAX_PAGE_IMAGE: usize = (5 << 20) / 4 * 3;
+/// The most tokens an Ollama model's answer may take, several times a full
+/// page's: without a limit, a model that repeats itself never ends.
+pub const PAGE_TOKENS: u32 = 8192;
 /// What the model is told, and asked of a page (an image) or a document (a
 /// PDF).
 const SYSTEM: &str = "You transcribe scanned pages and documents. Write the \
@@ -145,6 +148,8 @@ pub enum ReadError {
     Refused,
     /// The model read no text.
     Blank,
+    /// The model's answer for a page was cut off.
+    CutOff,
     /// The file has no text.
     NoText,
     /// An encrypted PDF, which no model is sent.
@@ -173,6 +178,7 @@ impl ReadError {
             }
             (ReadError::Refused, _) => Text::new("reader.refused"),
             (ReadError::Blank, _) => Text::new("reader.blank"),
+            (ReadError::CutOff, _) => Text::new("reader.cut_off"),
             (ReadError::NoText, _) => Text::new("reader.no_text"),
             (ReadError::Encrypted, _) => Text::new("reader.encrypted"),
             (ReadError::Unreadable(why), _) => why.clone(),
@@ -384,6 +390,8 @@ fn transcribe(
     let response = ask(client, cancel, model, kind, file, on_words).map_err(ReadError::Model)?;
     let text = clean(&response.text);
     match (text.is_empty(), response.stop) {
+        // A long document keeps what was read of it.
+        (_, StopReason::MaxTokens) if kind == Kind::Image => Err(ReadError::CutOff),
         (false, _) => Ok(text),
         (true, StopReason::Refused) => Err(ReadError::Refused),
         (true, _) => Err(ReadError::Blank),
@@ -421,7 +429,8 @@ pub fn ask(
     let asked = if kind == Kind::Pdf { DOCUMENT } else { PAGE };
     let request = ChatRequest::new(model)
         .system(SYSTEM)
-        .message(Message::user(asked).with(Part::Inline(data)));
+        .message(Message::user(asked).with(Part::Inline(data)))
+        .max_output(PAGE_TOKENS);
     let mut text = String::new();
     let mut sent = 0;
     client.chat_stream(cancel, &request, |delta| {

@@ -1423,6 +1423,7 @@
   "props.where": "Where",
   "props.work": "Work",
   "reader.blank": "The model read no text.",
+  "reader.cut_off": "The model ran out of room before it finished the page.",
   "reader.encrypted": "The PDF is encrypted; it isn't sent to a model.",
   "reader.failed": "The read failed: {error}",
   "reader.no_text": "The file has no text.",
