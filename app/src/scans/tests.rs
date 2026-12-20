@@ -395,7 +395,9 @@ fn import_waits_for_the_index() {
     h.app.run_indexing(root, Vec::new());
     let import = json!({ "watch": WATCH_ID, "docs": [{ "files": ["a.jpg"] }] });
     let sent = h.call("scan_import", import);
-    let message = shown(&sent[0]["err"]["text"]);
+    // the indexing's events may come before the reply
+    let refused = sent.iter().find(|m| m["re"] == 1).unwrap();
+    let message = shown(&refused["err"]["text"]);
     assert!(
         message.starts_with("The vault is still being read"),
         "{sent:?}"
