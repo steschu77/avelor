@@ -489,6 +489,23 @@ export function createEditor(editor, {
     insertPastedContent(e.dataTransfer);
   }
 
+  // After a key, WebKit puts a caret that is out of view into the middle of
+  // what scrolls. Brought just inside the edge before, it stays there.
+  function keepCaretInView() {
+    const range = getSelectionRange();
+    if (!range) return;
+    let scroller = editor;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight
+      && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    if (!scroller) return;
+    const at = range.startContainer;
+    const caret = range.getClientRects()[0]
+      ?? (at.nodeType === Node.TEXT_NODE ? at.parentElement : at).getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
+    if (caret.bottom > box.bottom) scroller.scrollTop += Math.ceil(caret.bottom - box.bottom);
+    else if (caret.top < box.top) scroller.scrollTop -= Math.ceil(box.top - caret.top);
+  }
+
   function onInput(e) {
     if (e.target !== editor) {
       e.target.toggleAttribute('checked', e.target.checked);
@@ -511,6 +528,7 @@ export function createEditor(editor, {
       }
       normalizeInlineTags();
     }
+    keepCaretInView();
     scheduleToolbarUpdate();
     notifyChange();
   }

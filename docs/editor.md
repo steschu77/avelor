@@ -184,6 +184,11 @@ Two Chrome behaviors, worked around in `blocks.js` and `editor.js`:
   of every `input` event) detects growth and moves the grown tail back out
   as a plain sibling. This only ever needs to fire once per closed span.
 
+One of WebKitGTK's: after a key, it puts a caret that is out of view into
+the middle of what scrolls, so the text jumps when the last line wraps at
+the lower edge. `keepCaretInView()`, at the end of every `input` event,
+scrolls just as far as the caret needs, and WebKit finds it in view.
+
 ### The block structure <a id="block-structure"></a>
 
 The browsers' own edits can leave the shape `editor.md#block-model`
