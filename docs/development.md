@@ -148,8 +148,8 @@ so `check_files` opens the dialog. The kept copy is a new entity labelled
 On Linux, `kill -TERM` or `kill -HUP` with the app's process id ends the
 session as a logout's signal does: the log shows "SIGTERM: the session
 ends" and the window's size is in `config.yaml`. Ctrl+C in the terminal
-closes the window. The session manager's `query-end` needs a desktop
-session; WSLg has none.
+does the same with SIGINT. The session manager's `query-end` needs a
+desktop session; WSLg has none.
 
 ## Diagnosis <a id="diagnosis"></a>
 

@@ -421,7 +421,8 @@ a conflict copy beside its file (`close::on_session_end`,
 `saving.md#held-saves`), a new entity's card counts as left
 (`saving.md#new-entries`), and the jobs' journals are kept
 (`architecture.md#journal`). What was typed since the last save is lost. On
-Linux the session manager's `query-end`, SIGTERM and SIGHUP do the same.
+Linux the session manager's `query-end`, SIGTERM, SIGHUP and SIGINT do the
+same.
 Both messages are logged as they arrive. How to test it:
 `development.md#session-end`.
 
