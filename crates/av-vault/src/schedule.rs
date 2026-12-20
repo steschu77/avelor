@@ -130,7 +130,8 @@ fn property(line: &str) -> Option<(&str, &str)> {
 // ----------------------------------------------------------------------------
 /// Whether `lines` are a schedule as Google keeps one: one `RRULE` with a
 /// `FREQ`, beside `EXDATE` and `RDATE` lines. What the rule says isn't
-/// checked: Google takes rules `occurrences` doesn't read.
+/// checked: Google takes rules `occurrences` doesn't read, and such an event
+/// is kept and shown on its first day.
 pub(crate) fn is_schedule(lines: &[String]) -> bool {
     let mut rules = Vec::new();
     for line in lines {

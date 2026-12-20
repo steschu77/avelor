@@ -211,8 +211,9 @@ tools go with every request of the reply:
 - `vault_related`: the items related to one, as the context gives them,
   a row each with why; like a search's rows, they aren't read;
 - `vault_agenda`: the events and tasks of up to 92 days, a series on each of
-  its days (its exceptions kept), a task on its due day; times in UTC with
-  the zone's name;
+  its days (its exceptions kept; one whose rule Avelor can't read on its
+  first day, saying so), a task on its due day; times in UTC with the zone's
+  name;
 - `money_transactions`: the statements' transactions, each once (a pending
   one a later statement booked, as booked), by account, by words of the
   party's name, the title or the memo (or a contact), and by days, newest

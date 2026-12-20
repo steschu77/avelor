@@ -579,7 +579,8 @@ An event is a markdown file with the following additional fields:
   start's (a flight from Chicago arriving in Berlin). Optional,
 * `schedule`: [string], a recurring event's RFC 5545 lines as Google keeps them
   (`RRULE:FREQ=WEEKLY;BYDAY=MO`, `EXDATE:…`). A recurring event is one entity; the
-  calendar shows its occurrences. Optional,
+  calendar shows its occurrences, or only the first if Avelor can't read the
+  rule (`BYSETPOS`, say), which is kept as it is. Optional,
 * `location`: string,
 * `guests`: [ContactRef]; on an event synced from Google, Google's guest
   list (`Name <email>`), replaced whenever Google's version is taken,
