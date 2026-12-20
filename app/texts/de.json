@@ -1676,6 +1676,7 @@
     "one": ", einmal",
     "other": ", {n}-mal"
   },
+  "schedule.unread": "Avelor kann diese Wiederholungsregel nicht lesen. Weitere Termine werden nicht angezeigt.",
   "schedule.until": ", bis {date}",
   "schedule.until_day": "Bis",
   "scrub.clear": "Leeren",

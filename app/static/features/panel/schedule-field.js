@@ -10,8 +10,9 @@
 import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, MONTH, WEEKDAY, addMonths, localDay } from '../../core/format.js';
 import { ordinal, t } from '../../core/text.js';
-import { EVENT_PERIODS, byDay, icalDate, parseSchedule, ruleSupported, weekdayOf } from '../../model/schedule.js';
+import { EVENT_PERIODS, byDay, icalDate, isUnread, parseSchedule, ruleSupported, weekdayOf } from '../../model/schedule.js';
 import { fieldInput } from '../../ui/field.js';
+import { iconEl } from '../../ui/icons.js';
 import { accSeg, accSegMany, keyedSeg } from '../../ui/segmented.js';
 
 // ----------------------------------------------------------------------------
@@ -111,6 +112,26 @@ export function scheduleText(lines) {
     if (rule.COUNT) text += t('schedule.times', { n: Number(rule.COUNT) });
     if (rule.UNTIL) text += t('schedule.until', { date: DATE_FORMAT.format(icalDate(rule.UNTIL, true)) });
     return text;
+}
+
+// ----------------------------------------------------------------------------
+// An event's schedule `lines` on its card, what its row holds: in words;
+// for a rule the page doesn't read what that means, then the rule.
+export function eventScheduleText(lines) {
+    const text = scheduleText(lines);
+    if (!isUnread(lines)) return [text];
+    const note = accEl('span', 'note unread-note');
+    note.append(iconEl('#i-warning', 'unread-mark'), t('schedule.unread'));
+    return [note, text];
+}
+
+// ----------------------------------------------------------------------------
+// Marks the chip `el` of the event `doc` (the Calendar's, the Week card's)
+// if its rule isn't read, its tooltip says what that means.
+export function markUnread(el, doc) {
+    if (!isUnread(doc.event?.schedule)) return;
+    el.append(iconEl('#i-warning', 'unread-mark'));
+    el.title += `\n${t('schedule.unread')}`;
 }
 
 // ----------------------------------------------------------------------------

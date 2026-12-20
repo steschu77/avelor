@@ -244,6 +244,20 @@
   overflow-wrap: normal;
 }
 
+/* an event whose rule isn't read (features/panel/schedule-field.js): the
+   mark on its chips, what it means on its card */
+.unread-mark {
+  flex: none;
+  width: var(--fs-label);
+  height: var(--fs-label);
+  color: var(--c-danger-ink);
+}
+
+.unread-note>.unread-mark {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
 /* a task's fields on its card (features/panel/details.js): the due date as
    wide as the New dialog's, the meta and the x beside it */
 .props>dd:has(>.props__date) {

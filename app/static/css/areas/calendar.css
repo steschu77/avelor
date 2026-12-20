@@ -156,3 +156,10 @@
     display: inline;
   }
 }
+
+/* in a narrow day the mark takes the icon's room, not the title's */
+@container (max-width: 89px) {
+  .cal__event:has(>.unread-mark)>.cal__event-icon {
+    display: none;
+  }
+}

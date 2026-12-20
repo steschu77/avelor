@@ -47,6 +47,13 @@ export function ruleSupported(rule) {
 }
 
 // ----------------------------------------------------------------------------
+// Whether the schedule `lines` repeats by a rule the page doesn't expand: of
+// its occurrences only the first shows.
+export function isUnread(lines) {
+    return !!lines?.length && !ruleSupported(parseSchedule(lines).rule);
+}
+
+// ----------------------------------------------------------------------------
 // The occurrence starts of the schedule `lines` from `first`, before
 // `before`. They are counted on the wall clock of `zone` (an IANA zone, a
 // timed event's), else of this PC: each candidate a Date whose UTC fields

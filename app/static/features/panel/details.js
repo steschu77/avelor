@@ -32,7 +32,7 @@ import { classificationOf } from './classification.js';
 import { contactFields } from './contact-fields.js';
 import { calendarMenu, plainEventFields, statusField } from './event-fields.js';
 import { store } from '../../model/state.js';
-import { eventScheduleField, scheduleField, scheduleText } from './schedule-field.js';
+import { eventScheduleField, eventScheduleText, scheduleField, scheduleText } from './schedule-field.js';
 import { eventTypeField, meetsField, tripFields } from './trip-fields.js';
 
 // ----------------------------------------------------------------------------
@@ -203,11 +203,11 @@ function eventFields(doc, add, occurrence) {
         // a recurring event's occurrence on a day card, then the series
         if (occurrence?.occurrence) add(t('props.when'), whenText(occurrence) + movedText(occurrence.exception, doc.all_day));
         plainEventFields(doc, add, edit);
-        add(t('props.schedule'), scheduleRow(doc, edit));
+        add(t('props.schedule'), ...scheduleRow(doc, edit));
     } else {
         const exception = occurrence?.exception;
         add(t('props.when'), whenText(occurrence ?? doc) + movedText(exception, doc.all_day));
-        if (event.schedule?.length) add(t('props.schedule'), scheduleText(event.schedule));
+        if (event.schedule?.length) add(t('props.schedule'), ...eventScheduleText(event.schedule));
         const location = exception?.location ?? event.location;
         if (location) add(t('props.where'), location);
     }
@@ -276,14 +276,14 @@ function scheduleRow(doc, edit) {
     const { event } = doc;
     const zone = doc.all_day ? null : event.tz ?? LOCAL_ZONE;
     const rule = eventRuleOf(event.schedule, doc.date, zone);
-    if (!rule) return scheduleText(event.schedule);
-    return eventScheduleField(rule, {
+    if (!rule) return eventScheduleText(event.schedule);
+    return [eventScheduleField(rule, {
         from: doc.date, key: 'schedule', bind: editField,
         onChange: next => {
             const lines = eventScheduleLines(next, doc.date, zone, doc.all_day);
             edit({ schedule: lines.length ? lines : null, ...(zone && !event.tz ? { tz: zone } : {}) });
         },
-    });
+    })];
 }
 
 // ----------------------------------------------------------------------------

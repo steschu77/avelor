@@ -1681,6 +1681,7 @@
     "one": ", once",
     "other": ", {n} times"
   },
+  "schedule.unread": "Avelor can’t read this repeat rule, so no further events are shown.",
   "schedule.until": ", until {date}",
   "schedule.until_day": "Until",
   "scrub.clear": "Clear",
