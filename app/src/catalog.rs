@@ -2,7 +2,8 @@
 //! (`vault.md#catalog`, One writer).
 
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, mpsc};
 
 use av_store::catalog::{Catalog, FileRow};
 use av_utils::error::Result;
@@ -47,6 +48,9 @@ impl CatalogState {
 #[derive(Clone)]
 pub struct CatalogThread {
     jobs: mpsc::Sender<Job>,
+    /// How many catalogs were opened: a write queued before the last of them
+    /// is dropped (`write`).
+    opened: Arc<AtomicU64>,
 }
 
 impl CatalogThread {
@@ -64,7 +68,10 @@ impl CatalogThread {
         if let Err(e) = spawned {
             log::error!("Could not start the catalog's thread: {e}");
         }
-        Self { jobs }
+        Self {
+            jobs,
+            opened: Arc::default(),
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -78,6 +85,7 @@ impl CatalogThread {
     /// open, emptied for `rebuild`. One that can't be opened is logged, and
     /// the vault goes without.
     pub fn open(&self, dir: PathBuf, root: PathBuf, rebuild: bool) {
+        self.opened.fetch_add(1, Ordering::Relaxed);
         self.queue(move |state| {
             // The old one first: it may be the same file.
             *state = CatalogState::default();
@@ -91,9 +99,16 @@ impl CatalogThread {
     // ------------------------------------------------------------------------
     /// Queue `write`, unless the vault has no catalog. A failure is logged,
     /// and leaves the catalog behind until the vault opens again, which sets
-    /// it right: a row left stale doesn't have its file's stamp.
+    /// it right: a row left stale doesn't have its file's stamp. So a write
+    /// still queued when another catalog opens is dropped: after the indexing
+    /// of a large vault they take far longer than the indexing did, and the
+    /// vault opened would wait for them.
     fn write(&self, write: impl FnOnce(&mut Catalog) -> Result<()> + Send + 'static) {
+        let (opened, at) = (self.opened.clone(), self.opened.load(Ordering::Relaxed));
         self.queue(move |state| {
+            if opened.load(Ordering::Relaxed) != at {
+                return;
+            }
             if let Some(catalog) = &mut state.catalog
                 && let Err(err) = write(catalog)
             {
@@ -178,6 +193,7 @@ impl CatalogThread {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use av_store::catalog::Words;
     use av_utils::error::Error;
 
     // ------------------------------------------------------------------------
@@ -209,6 +225,38 @@ mod tests {
         thread.open(dir.join("catalog"), dir.join("vault"), false);
         assert_eq!(state_of(&thread), "current");
         thread.close();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn what_is_queued_for_a_vault_is_dropped_once_another_opens() {
+        let dir = std::env::temp_dir().join(format!("avelor-catalog-left-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let row = |local: &str| FileRow {
+            local: local.to_string(),
+            text: String::new(),
+            read: None,
+            words: Words::default(),
+        };
+        let thread = CatalogThread::start();
+        thread.open(dir.join("catalog"), dir.join("left"), false);
+        thread.put(vec![row("written.md")]);
+        assert_eq!(thread.locals(), ["written.md"]);
+
+        let (release, held) = mpsc::channel::<()>();
+        thread.queue(move |_| {
+            let _ = held.recv();
+        });
+        thread.put(vec![row("queued.md")]);
+        thread.open(dir.join("catalog"), dir.join("opened"), false);
+        thread.put(vec![row("opened.md")]);
+        drop(release);
+        assert_eq!(thread.locals(), ["opened.md"]);
+
+        thread.open(dir.join("catalog"), dir.join("left"), false);
+        assert_eq!(thread.locals(), ["written.md"]);
+        thread.close_waiting();
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

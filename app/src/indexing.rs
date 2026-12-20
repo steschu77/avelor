@@ -506,10 +506,12 @@ mod tests {
     }
 
     // ------------------------------------------------------------------------
-    /// Open `root` as a switch does, and wait for its indexing.
+    /// Open `root` as a switch does, and wait for its indexing and for the
+    /// catalog's rows, which the next open would drop.
     fn open(h: &mut Harness, root: &Path) {
         crate::api::switch_to(&mut h.app, root.to_path_buf());
         h.wait_indexed();
+        h.app.vault.catalog().locals();
         h.take();
     }
 

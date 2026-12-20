@@ -1269,7 +1269,9 @@ holds nothing the files don't: deleting it costs one full read.
   editor's save, a change taken in (`Vault::reload`, `Vault::refresh`), a
   trashed file's row dropped. The app's own rows have no stamp: a file the
   app just wrote or read again hasn't settled, and is read again at the
-  next open. What is asked of the catalog after a change sees it.
+  next open. What is asked of the catalog after a change sees it. Writes
+  still queued when another vault opens, or the same one again, are dropped:
+  their files are read again at that vault's next open.
 - **What goes**: once an indexing read every file, the catalog keeps exactly
   the index's files: the rows of the files gone or unreadable go with
   their words, and those of a file whose id another file has. A file the app made meanwhile
