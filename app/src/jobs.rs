@@ -93,7 +93,8 @@ struct Job {
     cancel: Cancel,
     /// Stopped (`cancel_job`, a vault switch), not ended yet.
     stopping: bool,
-    /// What its next call to a model waits for (`ai::calls`).
+    /// What it waits for: its next call to a model (`ai::calls`), or a fetch
+    /// for Gmail's limit.
     waiting: Option<Text>,
     paused: Option<Pause>,
     /// What it has to do, and what of it is done (`journal.rs`).
@@ -373,8 +374,7 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// What the job `id`'s next call to a model waits for; `None`: it is
-    /// under way.
+    /// What the job `id` waits for (`Job::waiting`); `None`: it goes on.
     pub fn set_job_waiting(&mut self, id: Id, waiting: Option<Text>) {
         let Some(job) = self.jobs.running.get_mut(&id) else {
             return;

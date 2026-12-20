@@ -790,6 +790,11 @@
   "email.labels_failed": "Die Labels konnten nicht gelesen werden.",
   "email.labels_unavailable": "Labels nicht verfügbar: {error}",
   "email.last_fetch": "zuletzt abgerufen {date}",
+  "email.limit_reached": {
+    "one": "Gmails Limit ist erreicht: {n} E-Mail wurde nicht abgerufen.",
+    "other": "Gmails Limit ist erreicht: {n} E-Mails wurden nicht abgerufen."
+  },
+  "email.limit_wait": "wartet wegen Gmails Limit",
   "email.loading_labels": "Labels werden geladen …",
   "email.manual": "Manuell",
   "email.matches": "Treffer",

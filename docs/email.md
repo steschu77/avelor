@@ -33,6 +33,11 @@ account's last filter (`accounts.md#google-file`).
   again when the job ends. Cut short by a close or a crash, it goes on
   when the vault is open again, and so do the reading and the analysis
   after it (`architecture.md#journal`). Esc closes the page.
+- **Gmail's limit per minute** (about 100 emails): an email Gmail refuses
+  for it goes back into the queue. The fetch starts no download for a
+  minute, the jobs panel says that it waits for the limit, and Stop works.
+  After five waits in a row without an email, the rest counts as failed,
+  told by one notice.
 - **Attachments** (section 2): Off or On, the file types, the size they
   are saved up to, and whether they are read, with the model that reads
   them in a Model row; on, the fetch saves the emails' attached files

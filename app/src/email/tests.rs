@@ -14,6 +14,7 @@ use super::apply::{Action, Saved, Stored, apply_email, existing_email, fetch_act
 use super::auto_sync::{on_sync_listed, sync_query};
 use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
 use super::fetch::{FetchPlan, finish, new_email_notice, on_downloaded, plan_fetch, start_fetch};
+use super::fetch::{LIMIT_WAITS, on_limit_waited, pump};
 use super::preview::KnownEmails;
 use crate::analysis::Analysis;
 use crate::google::accounts::AttachmentSettings;
@@ -748,6 +749,121 @@ fn g2_fails_in_an_auto_sync(h: &mut Harness, account: Id) {
     };
     on_downloaded(&mut h.app, job, "g2".into(), Err(offline));
     h.run_queue();
+}
+
+// ------------------------------------------------------------------------
+/// A fetch of `ids` whose downloads have started, under a cancelled `Cancel`:
+/// they and the waits end at once, and nothing goes to Gmail. What they came
+/// to waits in the queue.
+fn fetching(h: &mut Harness, ids: &[&str]) -> Id {
+    let account = connected_id();
+    let plan = FetchPlan {
+        account,
+        client: h.app.google.connected(account).unwrap(),
+        queue: ids.iter().map(|id| id.to_string()).collect(),
+        skipped: 0,
+        replace: HashSet::new(),
+        origin: Origin::Manual,
+        started: DateTime::now(),
+        analysis: None,
+        attachments: None,
+    };
+    let job = start_fetch(&mut h.app, Text::new("email.fetching"), plan);
+    h.app.job_cancel(job).cancel();
+    pump(&mut h.app);
+    h.take();
+    job
+}
+
+// ------------------------------------------------------------------------
+fn over_limit() -> Error {
+    Error::Http {
+        status: 403,
+        reason: "RATE_LIMIT_EXCEEDED".into(),
+        msg: "Quota exceeded".into(),
+    }
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn an_email_over_gmails_limit_waits_and_is_tried_again() {
+    let mut h = with_google("email-limit", EMAIL, &[]);
+    let job = fetching(&mut h, &["g1", "g2", "g3", "g4", "g5"]);
+    on_downloaded(&mut h.app, job, "g1".into(), Err(over_limit()));
+    on_downloaded(&mut h.app, job, "g2".into(), Err(over_limit()));
+    let sent = parse(&h.take());
+    assert_eq!(shape(&sent), ["job"], "one wait, no failure: {sent:?}");
+    let waiting = &sent[0]["data"];
+    assert_eq!(shown(&waiting["waiting"]), "waiting for Gmail’s limit");
+    assert_eq!(
+        (&waiting["done"], &waiting["total"]),
+        (&json!(0), &json!(5))
+    );
+
+    // One in flight still comes; none starts while the fetch waits.
+    let email = downloaded("<m3@example.com>", "Hello");
+    on_downloaded(&mut h.app, job, "g3".into(), Ok(email));
+    let fetch = h.app.email.fetch.as_ref().unwrap();
+    assert_eq!(fetch.queue, ["g2", "g1", "g5"]);
+    assert_eq!((fetch.in_flight, fetch.waits), (1, 0), "an email came");
+    assert_eq!((fetch.counts.created.len(), fetch.counts.failed), (1, 0));
+    h.take();
+
+    on_limit_waited(&mut h.app, job);
+    let fetch = h.app.email.fetch.as_ref().unwrap();
+    assert!(fetch.queue.is_empty() && fetch.in_flight == 4, "it goes on");
+    let sent = parse(&h.take());
+    assert_eq!(shape(&sent), ["job"], "{sent:?}");
+    assert!(sent[0]["data"].get("waiting").is_none(), "{sent:?}");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_fetch_over_gmails_limit_gives_up_after_its_waits() {
+    let mut h = with_google("email-limit-stays", EMAIL, &[]);
+    let job = fetching(&mut h, &["g1", "g2"]);
+    for wait in 1..=LIMIT_WAITS {
+        on_downloaded(&mut h.app, job, "g1".into(), Err(over_limit()));
+        on_downloaded(&mut h.app, job, "g2".into(), Err(over_limit()));
+        let fetch = h.app.email.fetch.as_ref().unwrap();
+        assert!(fetch.waiting && fetch.waits == wait);
+        on_limit_waited(&mut h.app, job);
+    }
+    h.take();
+    on_downloaded(&mut h.app, job, "g1".into(), Err(over_limit()));
+    assert!(h.take().is_empty(), "the other may still come");
+    on_downloaded(&mut h.app, job, "g2".into(), Err(over_limit()));
+    assert!(h.app.email.fetch.is_none());
+    let sent = parse(&h.take());
+    let notices: Vec<String> = sent
+        .iter()
+        .filter(|ev| ev["ev"] == "notice")
+        .map(|ev| shown(&ev["data"]["text"]))
+        .collect();
+    assert_eq!(
+        notices[0], "Gmail’s limit was reached: 2 emails weren’t fetched.",
+        "{sent:?}"
+    );
+    let ended = sent.iter().find(|ev| ev["data"]["state"] == "done");
+    assert_eq!(shown(&ended.unwrap()["data"]["summary"]), "2 failed");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_fetch_stopped_while_it_waits_for_gmails_limit_ends_at_once() {
+    let mut h = with_google("email-limit-stop", EMAIL, &[]);
+    let job = fetching(&mut h, &["g1"]);
+    on_downloaded(&mut h.app, job, "g1".into(), Err(over_limit()));
+    h.take();
+    let stop = json!({ "id": 1, "cmd": "cancel_job", "args": { "id": job } });
+    h.app.on_web_message(stop.to_string());
+    assert!(h.app.email.fetch.is_none());
+    h.run_queue();
+    let sent = parse(&h.take());
+    assert!(
+        sent.iter().any(|ev| ev["data"]["state"] == "done"),
+        "{sent:?}"
+    );
 }
 
 // ------------------------------------------------------------------------

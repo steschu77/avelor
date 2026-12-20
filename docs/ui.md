@@ -659,7 +659,7 @@ jobs panel, not in the status bar.
 ## Jobs panel <a id="jobs-panel"></a>
 
 A card per job from the `job` event (`features/jobs.js`, `renderJob`): its label,
-its progress, what it waits for if another call to a model on this PC is under way (`architecture.md#model-calls`), a Stop button while it is `stoppable` (an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; an indexing and a statements import can't be stopped), Pause or Resume beside it while it is `pausable` (those that ask a model), and its summary when it ends. A paused card says so, and why if the user didn't pause it (`architecture.md#jobs`); its bar is dimmed. A card is removed 1.5 s after its job is done, 8 s
+its progress, what it waits for (another call to a model on this PC, `architecture.md#model-calls`; Gmail's limit, `email.md#fetch-email`), a Stop button while it is `stoppable` (an email fetch, a calendar sync, the reading of scans or attachments, an email analysis; an indexing and a statements import can't be stopped), Pause or Resume beside it while it is `pausable` (those that ask a model), and its summary when it ends. A paused card says so, and why if the user didn't pause it (`architecture.md#jobs`); its bar is dimmed. A card is removed 1.5 s after its job is done, 8 s
 when it has a summary, but for a job the user started, whose summary the
 status bar tells (`answered`). How jobs run on the host: `architecture.md#jobs`.
 
