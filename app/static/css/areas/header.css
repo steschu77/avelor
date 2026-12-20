@@ -46,8 +46,10 @@
   text-overflow: ellipsis;
 }
 
-/* what Details unfolds; it scrolls, so a long one leaves the lens room */
+/* what Details unfolds; it scrolls, so a long one leaves the lens room.
+   Isolated, or WebKitGTK draws the description over the scrollbar */
 .project-fold {
+  isolation: isolate;
   flex: none;
   display: flex;
   flex-direction: column;
