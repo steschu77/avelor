@@ -731,7 +731,9 @@ function renderScanImport() {
   } else {
     importAll.addEventListener('click', () => scanImport(checked));
   }
-  foot.append(importAll, accEl('span', 'meta', scan.importing ? t('scans.importing') : shortcutText('Ctrl+Enter')));
+  foot.append(importAll, accEl('span', 'meta', scan.importing ? t('scans.importing')
+    : vaultIndexing() ? t('scans.waiting')
+    : shortcutText('Ctrl+Enter')));
   if (replacing.length) {
     foot.append(accEl('div', 'note scans__warning', t('scans.replacing', { n: replacing.length })));
   }
@@ -791,7 +793,8 @@ function renderScanDoc(doc, index, arranges) {
       n > 1 ? t('scans.split_into', { n }) : t('scans.nothing_to_split'),
       n < 2, () => scanSplit(doc)));
   }
-  const importOne = scanButton(IMPORT_ICON, t('watch.import'), t('scans.import_as', { title: scanDocTitle(doc) }),
+  const importOne = scanButton(IMPORT_ICON, t('watch.import'),
+    vaultIndexing() ? t('vault.being_read') : t('scans.import_as', { title: scanDocTitle(doc) }),
     busy || scanImportBlocked(), replaces ? null : () => scanImport([doc]));
   if (replaces) {
     importOne.classList.add('btn--danger');
