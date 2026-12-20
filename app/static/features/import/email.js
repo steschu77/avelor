@@ -876,8 +876,8 @@ function renderEmailMatches() {
 
   const matches = email.matches;
   if (matches === null) {
-    box.append(accEl('div', 'page-text email__empty',
-      email.searching ? t('email.reading_matches') : t('email.press_update')));
+    const reading = vaultIndexing() ? t('email.waiting') : t('email.reading_matches');
+    box.append(accEl('div', 'page-text email__empty', email.searching ? reading : t('email.press_update')));
     drawEmailMatches(box);
     return;
   }

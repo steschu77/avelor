@@ -924,6 +924,7 @@
   "email.update": "Actualizar",
   "email.update_matches": "Actualizar las coincidencias",
   "email.updates_as_you_edit": "se actualiza mientras editas",
+  "email.waiting": "Esperando a que se lea la bóveda…",
   "email.words": "Palabras",
   "email.words_placeholder": "en el asunto o el cuerpo",
   "error.code": "Algo ha fallado ({code}).",
@@ -1707,6 +1708,7 @@
   "scans.taken": "Tomada",
   "scans.taken_at": "tomada {date}",
   "scans.to_read": "{n} por leer",
+  "scans.waiting": "esperando a que se lea la bóveda…",
   "scans.words": {
     "one": "{n} palabra",
     "other": "{n} palabras"
