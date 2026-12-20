@@ -216,6 +216,12 @@ function scanAnalysisBlocked() {
   return !!analysis && analysis.level !== 'off' && !!aiModelOf(analysis.model).problem;
 }
 
+// Whether importing waits: for the vault being read (the host refuses it
+// then), for the import under way, or for the analysis's model.
+function scanImportBlocked() {
+  return vaultIndexing() || scan.importing || scanAnalysisBlocked();
+}
+
 // Whether reading waits: for a model that works, where the watch needs one
 // to read, or for the analysis's.
 function scanReadBlocked() {
@@ -346,10 +352,6 @@ function scanList() {
   });
 }
 
-store.subscribe(state => state.vault_state, vault_state => {
-  if (vault_state === 'open' && scan?.listing) scanList();
-});
-
 // The model the watch picked for reading its files, or what keeps it from
 // reading (`aiModelOf`).
 function scanSetup() {
@@ -415,7 +417,7 @@ function scanOpen(file) {
 // Import `docs`, leaving out those with a page being read.
 function scanImport(docs) {
   const ready = docs.filter(doc => !doc.pages.some(page => scanBusy(scanFile(page))));
-  if (!ready.length || scan.importing || scanAnalysisBlocked()) return;
+  if (!ready.length || scanImportBlocked()) return;
   for (const doc of ready) doc.error = null;
   const s = scan;
   s.error = null;
@@ -533,11 +535,12 @@ function renderScanFiles() {
   const fresh = unread.filter(f => !f.in_vault).length;
 
   const head = accEl('div', 'section-head', t('scans.section.files'));
-  const note = scan.listed
-    ? [t('scans.to_read', { n: fresh }), inVault && t('email.in_vault_n', { n: inVault }),
+  // The files kept from before stay shown while the list waits.
+  const note = vaultIndexing() ? t('scans.waiting')
+    : !scan.listed ? t('scans.listing')
+    : [t('scans.to_read', { n: fresh }), inVault && t('email.in_vault_n', { n: inVault }),
       t('scans.listed_at', { time: TIME_FORMAT.format(scan.listed) })]
-      .filter(Boolean).join(' \u00b7 ')
-    : vaultIndexing() ? t('scans.waiting') : t('scans.listing');
+      .filter(Boolean).join(' \u00b7 ');
   const again = accEl('button', 'tool');
   again.append(iconEl(SCAN_LIST_ICON));
   again.type = 'button';
@@ -719,7 +722,7 @@ function renderScanImport() {
   importAll.append(iconEl(IMPORT_ICON), checked.length === scan.docs.length
     ? t('scans.import_all', { n: checked.length })
     : t('scans.import_n', { n: checked.length }));
-  importAll.disabled = !checked.length || scan.importing || scanAnalysisBlocked();
+  importAll.disabled = !checked.length || scanImportBlocked();
   // Replacing texts takes a second click; another set to replace asks again.
   if (replacing.length) {
     importAll.classList.add('btn--danger');
@@ -789,7 +792,7 @@ function renderScanDoc(doc, index, arranges) {
       n < 2, () => scanSplit(doc)));
   }
   const importOne = scanButton(IMPORT_ICON, t('watch.import'), t('scans.import_as', { title: scanDocTitle(doc) }),
-    busy || scan.importing || scanAnalysisBlocked(), replaces ? null : () => scanImport([doc]));
+    busy || scanImportBlocked(), replaces ? null : () => scanImport([doc]));
   if (replaces) {
     importOne.classList.add('btn--danger');
     armedButton(importOne, t('scans.replace_one_again'), () => scanImport([doc]),
@@ -930,6 +933,12 @@ function scanPageButton(icon, title, disabled, onClick) {
   button.addEventListener('click', onClick);
   return button;
 }
+
+// List once the vault is open, if the list waited for it.
+store.subscribe(state => state.vault_state, vault_state => {
+  if (vault_state === 'open' && scan?.listing) scanList();
+  else scheduleRenderScans();
+});
 
 // Re-render while shown when the op, the watch (its folder, patterns,
 // Collect) or the AI accounts (the OCR model) change. A removed watch takes
