@@ -46,21 +46,24 @@ export function setPageFocus(key) {
 }
 
 // Show `page` in the vault area in place of the one shown. Pages are
-// rebuilt on every change, so the focused input keeps its focus and caret
-// (found again by its data-focus-key), unless `pageFocus` names another.
+// rebuilt on every change, so the area stays scrolled where it was, and the
+// focused input keeps its focus and caret (found again by its
+// data-focus-key), unless `pageFocus` names another, which comes into view.
 export function replaceVaultPage(page) {
   const body = $('vault-area-body');
   const active = document.activeElement;
   const focusKey = pageFocus ?? (body.contains(active) ? active.dataset.focusKey : undefined);
   const caret = !pageFocus && focusKey ? [active.selectionStart, active.selectionEnd] : null;
   pageFocus = null;
+  const top = body.scrollTop;
 
   body.replaceChildren(page);
+  body.scrollTop = top; // WebKit goes to the top if the page has container queries
 
   const input = focusKey && [...body.querySelectorAll('[data-focus-key]')]
     .find(el => el.dataset.focusKey === focusKey);
   if (input && !input.disabled) {
-    input.focus();
+    input.focus({ preventScroll: !!caret });
     if (caret?.[0] != null) input.setSelectionRange(...caret);
   }
 }

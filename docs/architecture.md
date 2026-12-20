@@ -698,9 +698,9 @@ nothing imports `app.js`.
 A page is drawn in one of three ways, by what it must keep while it
 changes:
 
-- **Rebuilt whole**, the focused input found again by its
-  `data-focus-key` (`replaceVaultPage`): the pages of the vault area,
-  forms that change as a whole and are small.
+- **Rebuilt whole**, scrolled where it was and the focused input found
+  again by its `data-focus-key` (`replaceVaultPage`): the pages of the
+  vault area, forms that change as a whole and are small.
 - **Built once and patched**: the panel and Fetch email, whose editors,
   scroll position and inputs must survive a change.
 - **Reconciled by key** (`placeChildren`): the lenses and the sidebar,
