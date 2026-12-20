@@ -258,25 +258,19 @@ fn read_files(
     progress: &Progress<Vec<Indexed>>,
     cancel: &Cancel,
 ) {
-    let mut known = match catalog
-        .ask(|catalog| catalog.map(Catalog::cached))
-        .flatten()
-    {
-        Some(Ok(files)) => files.into_iter().map(known_text).collect(),
-        Some(Err(err)) => {
-            log::warn!(
-                "{}: the catalog's rows can't be read: {err}",
-                root.display()
-            );
-            HashMap::new()
-        }
-        None => HashMap::new(),
+    // Asked at the first file, once the page has the start: the catalog may
+    // still be writing what was queued before, also another vault's.
+    let mut texts = None;
+    let known = |local: &Path| {
+        texts
+            .get_or_insert_with(|| known_texts(root, catalog))
+            .remove(local)
     };
 
     let mut batch = Vec::new();
     let mut sent = Instant::now();
     let (mut total, mut unchanged) = (0, 0);
-    vault::index_vault(root, &mut known, |event| {
+    vault::index_vault(root, known, |event| {
         let mut read = None;
         match &event {
             IndexEvent::Start { total: files, .. } => total = *files,
@@ -305,6 +299,25 @@ fn read_files(
             IndexControl::Continue
         }
     });
+}
+
+// ----------------------------------------------------------------------------
+/// The texts the catalog holds, by vault-relative path.
+fn known_texts(root: &Path, catalog: &CatalogThread) -> HashMap<PathBuf, FileText> {
+    match catalog
+        .ask(|catalog| catalog.map(Catalog::cached))
+        .flatten()
+    {
+        Some(Ok(files)) => files.into_iter().map(known_text).collect(),
+        Some(Err(err)) => {
+            log::warn!(
+                "{}: the catalog's rows can't be read: {err}",
+                root.display()
+            );
+            HashMap::new()
+        }
+        None => HashMap::new(),
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -356,6 +369,25 @@ mod tests {
             .map(|m| m["err"]["code"].as_str().unwrap())
             .collect();
         assert_eq!(codes, [["not_initialized"; 5], ["not_found"; 5]].concat());
+    }
+
+    // ------------------------------------------------------------------------
+    /// The catalog may be busy for long with what another vault left queued.
+    #[test]
+    fn the_page_hears_of_the_vault_before_the_catalog_answers() {
+        let mut h = Harness::new("busy-catalog");
+        let root = h.vault();
+        write_notes(&root, "Note", 3);
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        h.app.vault.catalog().queue(move |_| {
+            let _ = held.recv();
+        });
+        crate::api::switch_to(&mut h.app, root);
+        let told = |sent: &[String]| !events(&parse(sent), "vault").is_empty();
+        h.wait_for(told);
+        assert!(h.app.indexing());
+        drop(release);
+        h.wait_indexed();
     }
 
     // ------------------------------------------------------------------------
