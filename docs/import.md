@@ -227,7 +227,9 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   changed since), are no longer in the folder or are in the vault already,
   isn't written and shows why. Imported documents leave the page; their
   files count as in the vault from then on, and the status bar tells them
-  (`informResult`, `ui.md#status-bar`).
+  (`informResult`, `ui.md#status-bar`). While the vault is being read,
+  Import is off and says so, beside Import all and in each document's
+  tooltip; Read goes on, as it needs nothing of the vault.
 - **Import again**: pages in the vault, read again, form a document of
   their own (an images watch joins them only with pages of the same
   document), marked "replaces “<title>”" and shown with the title the
