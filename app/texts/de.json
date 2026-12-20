@@ -861,6 +861,7 @@
   "email.update": "Aktualisieren",
   "email.update_matches": "Treffer aktualisieren",
   "email.updates_as_you_edit": "aktualisiert sich beim Bearbeiten",
+  "email.waiting": "Wartet, bis der Tresor gelesen ist …",
   "email.words": "Wörter",
   "email.words_placeholder": "im Betreff oder Inhalt",
   "error.code": "Etwas ist schiefgegangen ({code}).",
@@ -1632,6 +1633,7 @@
   "scans.taken": "Aufgenommen",
   "scans.taken_at": "aufgenommen {date}",
   "scans.to_read": "{n} zu lesen",
+  "scans.waiting": "wartet, bis der Tresor gelesen ist …",
   "scans.words": {
     "one": "{n} Wort",
     "other": "{n} Wörter"

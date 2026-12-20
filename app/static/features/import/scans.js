@@ -537,7 +537,7 @@ function renderScanFiles() {
     ? [t('scans.to_read', { n: fresh }), inVault && t('email.in_vault_n', { n: inVault }),
       t('scans.listed_at', { time: TIME_FORMAT.format(scan.listed) })]
       .filter(Boolean).join(' \u00b7 ')
-    : t('scans.listing');
+    : vaultIndexing() ? t('scans.waiting') : t('scans.listing');
   const again = accEl('button', 'tool');
   again.append(iconEl(SCAN_LIST_ICON));
   again.type = 'button';

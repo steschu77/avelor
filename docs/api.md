@@ -52,7 +52,7 @@ which answers through a `Req`.
   make one not read yet a second time: `calendar_sync`, `email_search`,
   `email_fetch`, `statements_import`, `scan_list`, `scan_import`,
   `apply_proposals`, and `set_me`. The page dims what acts at once; Fetch email and Import scans
-  wait and ask once the vault is open.
+  say that they wait, and ask once the vault is open.
 - **Long operations answer once they have started**: a job (email fetch,
   calendar sync, scan read) with `{job}`, then reports through `job`
   events; `chat_send` once the user's message is written, its reply

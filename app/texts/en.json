@@ -861,6 +861,7 @@
   "email.update": "Update",
   "email.update_matches": "Update matches",
   "email.updates_as_you_edit": "updates as you edit",
+  "email.waiting": "Waiting for the vault to be read…",
   "email.words": "Words",
   "email.words_placeholder": "in subject or body",
   "error.code": "Something went wrong ({code}).",
@@ -1637,6 +1638,7 @@
   "scans.taken": "Taken",
   "scans.taken_at": "taken {date}",
   "scans.to_read": "{n} to read",
+  "scans.waiting": "waiting for the vault to be read…",
   "scans.words": {
     "one": "{n} word",
     "other": "{n} words"
