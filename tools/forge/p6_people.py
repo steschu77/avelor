@@ -1,6 +1,6 @@
 """Tasks, contacts, records and lists (story.md §5.4–§5.6)."""
 
-from core import Ref
+from core import ContactLink, Ref
 
 VCF = 'contacts_old_phone.vcf'
 
@@ -120,14 +120,15 @@ def build(f):
          **summer)
 
     # -- contacts --------------------------------------------------------------------
-    def contact(key, title, kind, *, circle=None, email=(), phone=(), address=(),
-                birthday=None, iban=None, body='', source=None, when='2026-09-06 11:00',
-                tags=(), papers=()):
+    def contact(key, title, kind, *, circle=None, called=None, org=None, role=None,
+                email=(), phone=(), address=(), birthday=None, iban=None, body='',
+                source=None, when='2026-09-06 11:00', tags=(), papers=()):
         """papers: the ID documents the contact holds, each its fields in the
         order the app writes them, an id of its own made from `key`."""
         c = {'type': kind}
-        if circle:
-            c['circle'] = circle
+        for name, value in (('circle', circle), ('called', called), ('org', org), ('role', role)):
+            if value:
+                c[name] = value
         if email:
             c['email'] = list(email)
         if phone:
@@ -145,10 +146,15 @@ def build(f):
         return f.ent(key, 'Contacts', title, f.t(when), source or f.created(), roles,
                      body, tags=tags)
 
+    def labeled(value, label):
+        return {'value': value, 'label': label}
+
     imp = f.imported(VCF)
     home = '1313 Mockingbird Lane, Springfield 12345'
-    contact('cnt:alex', 'Alexander Yahnek', 'person', circle='household', email=['alex@example.com',
-            'mustang67@example.net'], phone=['+1-555-0167'], address=[home],
+    contact('cnt:alex', 'Alexander Yahnek', 'person', circle='household', called='Alex',
+            org='Cogsworth Classic Restoration', role='restoration mechanic',
+            email=['alex@example.com', labeled('mustang67@example.net', 'old')],
+            phone=[labeled('+1-555-0167', 'mobile')], address=[home],
             birthday='1991-03-14', source=imp, body='Me. Mechanic. Not a filer.',
             papers=[
                 {'type': 'id-card', 'number': 'L01X00T47', 'country': 'US',
@@ -190,21 +196,27 @@ def build(f):
     contact('cnt:warranty', "DON'T ANSWER — car warranty", 'org', circle='other',
             phone=['+1-555-0100'],
             source=imp, tags=['sus'], body='Calls about the extended warranty of a car from 1967.')
-    contact('cnt:rita', 'Rita Cogsworth', 'org',
-            email=['rita@cogsworth-restoration.example'], phone=['+1-555-0150'],
-            address=['Cogsworth Classic Restoration, 12 Gear Street, Springfield 12345'],
+    contact('cnt:rita', 'Rita Cogsworth', 'person', org='Cogsworth Classic Restoration', role='owner',
+            email=['rita@cogsworth-restoration.example'], phone=[labeled('+1-555-0150', 'work')],
+            address=[labeled('12 Gear Street, Springfield 12345', 'work')],
             when='2026-10-06 10:30', body='My new boss. Carburetor record: 46 minutes.')
-    contact('cnt:bill', 'Bill Lundberg', 'org',
+    contact('cnt:bill', 'Bill Lundberg', 'person', org='Springfield Power Station',
+            role='supervisor, motor pool',
             email=['b.lundberg@springfield-power.example'], when='2026-09-06 11:05',
-            body='Supervisor, motor pool, Springfield Power Station. Has a memo for everything.')
-    contact('cnt:keating', 'John Keating', 'org',
-            email=['keating@sms.springfield.example'], phone=['+1-555-0122'],
-            address=['Springfield Middle School, 800 School Lane, Springfield 12345'],
+            body='Has a memo for everything.')
+    contact('cnt:school', 'Springfield Middle School', 'org',
+            address=['800 School Lane, Springfield 12345'], when='2026-09-02 07:55', tags=['school'],
+            body="Lisa's school. No volcanoes indoors.")
+    contact('cnt:keating', 'John Keating', 'person', called='Mr. Keating',
+            org=ContactLink('cnt:school'), role='science teacher',
+            email=['keating@sms.springfield.example'], phone=[labeled('+1-555-0122', 'work')],
             when='2026-09-02 08:00', tags=['school'],
             body="Lisa's science teacher. Still mentions the volcano incident.")
     contact('cnt:pivot', 'Pivot! Movers', 'org', email=['claims@pivot-movers.example',
-            'bookings@pivot-movers.example'], phone=['+1-555-0177'], when='2026-10-08 10:05',
-            body='Crew lead: Ross. They get it around the corner. Mostly.')
+            labeled('bookings@pivot-movers.example', 'bookings')], phone=['+1-555-0177'],
+            when='2026-10-08 10:05', body='They get it around the corner. Mostly.')
+    contact('cnt:ross', 'Ross', 'person', org=ContactLink('cnt:pivot'), role='crew lead',
+            when='2026-10-31 08:10', body='PIVOT!')
     contact('cnt:shady', 'Shady Pines Properties', 'org',
             email=['office@shadypines.example'], phone=['+1-555-0185'],
             address=['400 Pine Street, Springfield 12345'], when='2025-02-20 10:00',

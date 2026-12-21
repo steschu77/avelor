@@ -139,6 +139,7 @@ def build(f):
           body='Bring the multimeter and a 12-volt battery. Park in front, not behind.')
     event('evt:xmasparty', 'cal:personal', 'Cogsworth Christmas party', '2026-12-23 16:00',
           '2026-12-23 19:00', location='Cogsworth Classic Restoration, 12 Gear Street',
+          attendees=['Rita Cogsworth <rita@cogsworth-restoration.example>'],
           projects=['prj:job'], body='Carburetor clock at 5. Record to beat: 46 minutes.')
     event('evt:roadtrip', 'cal:personal', 'Road trip to Scottsdale', '2027-01-15', '2027-01-18',
           allday=True, projects=['prj:volt'],
