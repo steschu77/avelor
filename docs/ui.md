@@ -634,7 +634,7 @@ narrowing it, every contact shows.
   first phone (gone where the lens is narrow), the entries and the
   newest's date.
 - A tile's or a row's click or Enter selects the contact, its card in
-  the panel (`panel.md#field-edits`); the selected one is marked.
+  the panel (`panel.md#contact-fields`); the selected one is marked.
 - **Empty**: without a contact, a line and New contact; with contacts but
   none in the scope or the box, a note.
 

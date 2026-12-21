@@ -301,14 +301,41 @@ mark {
   flex: none;
 }
 
+.text-list__copy {
+  flex: none;
+}
+
 .text-list__label.is-empty,
+.text-list__copy,
 .text-list__remove {
   opacity: 0;
 }
 
-.text-list__item:is(:hover, :focus-within) :is(.text-list__label, .text-list__remove),
+.text-list__item:is(:hover, :focus-within) :is(.text-list__label, .text-list__copy, .text-list__remove),
 .text-list__label[aria-expanded="true"] {
   opacity: 1;
+}
+
+/* what Copy copies where the Clipboard API isn't offered, out of sight */
+.clipboard-area {
+  position: fixed;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+/* a contact's organization, its face if the vault has it, and the role */
+.work-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.work-field__org {
+  gap: 6px;
 }
 
 /* a recurring payment's fields, on its card and in New recurring payment

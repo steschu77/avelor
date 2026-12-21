@@ -368,14 +368,6 @@
   min-width: 0;
 }
 
-/* what Copy copies where the Clipboard API isn't offered, out of sight */
-.id-document__copy {
-  position: fixed;
-  top: 0;
-  left: 0;
-  opacity: 0;
-}
-
 .id-document__about {
   min-width: 0;
   overflow: hidden;

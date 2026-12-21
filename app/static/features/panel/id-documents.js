@@ -1,10 +1,11 @@
 // A contact's ID documents (panel.md#id-documents): a part of its card
-// after its toolbar (`registerCardBlock`), its head saying what models read
-// of them and + ID document; a row each by its type -- the number (Copy),
-// the type's own fields, the issuer and country, what it is linked to, the
-// expiry at the end (marked when it runs out soon or has); one that runs
-// out before a trip its holder travels on ends, the trip and the task to
-// renew it, with Open (`tripsShortOf`, model/trip.js). While the host can
+// after its toolbar (`registerCardBlock`) while it has any, the first one
+// added from its fields' + Detail (`id_document.new`): its head saying what
+// models read of them and + ID document; a row each by its type -- the
+// number (Copy), the type's own fields, the issuer and country, what it is
+// linked to, the expiry at the end (marked when it runs out soon or has);
+// one that runs out before a trip its holder travels on ends, the trip and
+// the task to renew it, with Open (`tripsShortOf`, model/trip.js). While the host can
 // write the contact a click on a row opens its fields under it, with
 // Link... and Remove. Each writes the contact's own fields by path
 // (`setFieldsLocal`), an item's as `id-documents.<its id>.<key>`.
@@ -14,10 +15,12 @@ import { pressable } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { DATE_FORMAT, parseDate, relativeDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
+import { registerAction } from '../../core/actions.js';
 import { entities, vaultSettings } from '../../model/entities.js';
 import { ID_DOCUMENT_TYPES, idDocumentExtras, idDocumentIcon, idDocumentType, idDocumentState, newItemId } from '../../model/id-documents.js';
 import { setFieldsLocal } from '../../model/structure.js';
 import { tripsShortOf } from '../../model/trip.js';
+import { COPIED_MS, copyText } from '../../ui/clipboard.js';
 import { armedButton } from '../../ui/confirm.js';
 import { editField, fieldInput } from '../../ui/field.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
@@ -29,9 +32,6 @@ import { registerCardBlock } from './panel.js';
 // The item whose fields are open: `{ contact, key }`, null for none.
 let editing = null;
 
-// How long Copy says it copied.
-const COPIED_MS = 1500;
-
 // What models read of the ID documents, by the contact's classification
 // (assistant.md#context): the head's words and their tooltip.
 const REACH = {
@@ -42,12 +42,10 @@ const REACH = {
 REACH.masked = REACH.open;
 
 // The part on a contact's card: its head, then a row per document, the
-// open one's fields under it; none on a contact the host can't write that
-// holds none.
+// open one's fields under it.
 function idDocumentsPart(doc, redraw) {
-  if (!doc?.contact && !doc?.['id-documents']) return null;
-  const items = doc['id-documents'] ?? [];
-  if (!items.length && !doc.writable) return null;
+  const items = doc?.['id-documents'] ?? [];
+  if (!items.length) return null;
   const [note, why] = REACH[doc.classification ?? vaultSettings().classification ?? 'open'] ?? REACH.sealed;
   const privacy = accEl('span', 'meta private', t('id_documents.private', { note }));
   privacy.prepend(iconEl('#i-lock-closed'));
@@ -98,32 +96,14 @@ function idDocumentEls(doc, item, key, trips, redraw) {
 
 // The number, and Copy, which puts it on the clipboard and says so.
 function numberEls(number) {
-  const copy = toolButton(t('id_documents.copy'), t('id_documents.copy_title'), async () => {
+  const copy = toolButton(t('clipboard.copy'), t('id_documents.copy_title'), async () => {
     await copyText(number);
-    copy.textContent = t('id_documents.copied');
+    copy.textContent = t('clipboard.copied');
     setTimeout(() => {
-      copy.textContent = t('id_documents.copy');
+      copy.textContent = t('clipboard.copy');
     }, COPIED_MS);
   });
   return [accEl('span', 'id-document__number', number), copy];
-}
-
-// `text` on the clipboard: by the Clipboard API, else (a page it isn't
-// offered to) by copying it selected in a textarea out of sight; the focus
-// stays where it was.
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const active = document.activeElement;
-    const area = accEl('textarea', 'id-document__copy');
-    area.value = text;
-    document.body.append(area);
-    area.select();
-    document.execCommand('copy');
-    area.remove();
-    active?.focus?.({ preventScroll: true });
-  }
 }
 
 // "Runs out before Summer with Oma 2027 ends 07/18/2027 \u00b7 Renew Maya's
@@ -251,15 +231,20 @@ function linkMenu(anchor, doc, item, key) {
 // + ID document: a type picked, or typed, adds an item with a new id and
 // opens its fields.
 function addButton(doc) {
-  const btn = toolButton(t('id_documents.add'), t('id_documents.add_title'), () => showMenu(btn,
+  const btn = toolButton(t('id_documents.add'), t('id_documents.add_title'), () => showTypes(btn, doc));
+  btn.dataset.focusKey = 'id-document-add';
+  return btn;
+}
+
+function showTypes(anchor, doc) {
+  showMenu(anchor,
     ID_DOCUMENT_TYPES.map(([type, label]) => ({ label, icon: idDocumentIcon(type), run: () => addIdDocument(doc, type) })),
     {
       head: t('id_documents.new_for', { name: doc.title || t('untitled') }),
       filter: { placeholder: t('id_documents.another_type'), extra: text => [{ label: t('id_documents.add_type', { type: text }), run: () => addIdDocument(doc, text) }] },
-    }));
-  btn.dataset.focusKey = 'id-document-add';
-  return btn;
+    });
 }
+registerAction({ id: 'id_document.new', run: showTypes });
 
 function addIdDocument(doc, type) {
   const id = newItemId();

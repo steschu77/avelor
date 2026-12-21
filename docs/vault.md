@@ -522,7 +522,7 @@ contact:
 ```
 
 A label is any text; the card offers `mobile`, `home` and `work`
-(`panel.md#field-edits`). An entry whose label goes is its text again.
+(`panel.md#contact-fields`). An entry whose label goes is its text again.
 
 The content of the markdown can be used to store additional information
 about the contact.
