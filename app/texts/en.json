@@ -2270,6 +2270,8 @@
   "watch.type.images": "Images",
   "watch.type.statements": "Account statements",
   "week.of": "Week of {day} · {what}",
+  "welcome.again": "Open {name} again",
+  "welcome.again_tag": "Last opened",
   "welcome.foot": "Nothing leaves this PC until you connect an account.",
   "welcome.new_note": "An empty folder for your papers.",
   "welcome.new_tag": "Start here",
@@ -2277,6 +2279,7 @@
   "welcome.open_tag": "A folder you already use",
   "welcome.text": "Your documents, messages and records, connected in one workspace. Everything is kept as plain files in a folder of yours, the vault.",
   "welcome.title": "Welcome to Avelor",
+  "welcome.unfinished": "Avelor was closed before {name} finished opening.",
   "when.a_calendar": "A calendar…",
   "when.about_nights": {
     "one": "about {n} night",

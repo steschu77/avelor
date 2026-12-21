@@ -28,16 +28,28 @@ use serde_json::json;
 
 // ----------------------------------------------------------------------------
 /// `ready` (`api.md#vault-cmds`). The config set aside at start is
-/// `config::load_config`'s, which logs why.
+/// `config::load_config`'s, which logs why. At the start, a vault whose
+/// opening the page didn't show, as the app was closed or the page hung, is
+/// left to the user (`unfinished`); a reload opens the vault again.
 pub fn ready(app: &mut App, req: Req) {
     if app.config.take_error().is_some() {
         app.notice(Text::new("config.unread"));
     }
-    if let Some(root) = app.config.vault().map(Path::to_path_buf) {
+    let root = app.config.vault().map(Path::to_path_buf);
+    let starting = app.vault.root().is_none();
+    let unfinished = root
+        .clone()
+        .filter(|root| starting && app.config.opening() == Some(root.as_path()));
+    if let Some(root) = root.filter(|_| unfinished.is_none()) {
         open_vault(app, &root, false);
     }
+    let unfinished = unfinished.map(|root| {
+        let name = root.file_name().unwrap_or_default().to_string_lossy();
+        json!({ "path": root, "name": name })
+    });
     req.ok(json!({
         "vault": app.vault.root(),
+        "unfinished": unfinished,
         "google_client": oauth::meta(app),
         "language": settings::language(app),
         "me": app.config.me(),
@@ -196,12 +208,14 @@ pub fn rebuild_index(app: &mut App, req: Req) {
 /// the account and watch files that couldn't be read with its own. A save of
 /// the old vault still held for the conflict dialog is kept as a conflict
 /// copy there first (`documents::keep_held`), and the card of a new entity
-/// is left (`new_entries`).
+/// is left (`new_entries`). The vault is marked as being opened until the
+/// page has shown it (`vault_shown`).
 pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     if let Some(why) = vault_settings::refused(root) {
         log::warn!("{}: {why}", root.display());
         return app.notice(why);
     }
+    app.mark_opening(Some(root.to_path_buf()));
     documents::keep_held(app);
     new_entries::leave_all(app);
     app.vault.begin_open(root, rebuild);
@@ -213,6 +227,13 @@ pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     email::vault_opened(app);
     calendar::vault_opened(app);
     app.run_indexing(root.to_path_buf(), unreadable);
+}
+
+// ----------------------------------------------------------------------------
+/// `vault_shown` (`api.md#vault-cmds`).
+pub fn vault_shown(app: &mut App, req: Req) {
+    app.mark_opening(None);
+    req.ok(());
 }
 
 // ----------------------------------------------------------------------------
@@ -480,6 +501,39 @@ mod tests {
         assert_eq!(sent[0], json!({ "ev": "notice", "data": notice }));
         assert_eq!(sent[1]["ok"]["google_client"], json!("built-in"));
         assert_eq!(h.call("ready", json!({})), [sent[1].clone()], "told once");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_vault_whose_opening_wasnt_shown_waits_for_the_user_at_the_start() {
+        let mut h = Harness::new("unfinished");
+        let root = h.vault();
+        let path = root.to_str().unwrap().to_string();
+        h.app.config.set_vault(root.clone()).unwrap();
+        h.app.config.set_opening(Some(root.clone())).unwrap();
+        let ready = |h: &mut Harness| {
+            let sent = h.call("ready", json!({}));
+            let reply = sent.iter().find(|m| m["re"].is_number()).unwrap();
+            (
+                reply["ok"]["vault"].clone(),
+                reply["ok"]["unfinished"].clone(),
+            )
+        };
+        let asked = json!({ "path": path, "name": "vault" });
+        assert_eq!(ready(&mut h), (json!(null), asked));
+        assert!(h.app.vault.root().is_none(), "not opened");
+
+        h.call("switch_vault", json!({ "path": root }));
+        h.wait_indexed();
+        h.take();
+        assert_eq!(h.app.config.opening(), Some(&*root), "not shown yet");
+        assert_eq!(h.call("vault_shown", json!({}))[0]["ok"], json!(null));
+        assert_eq!(load_config(h.dir()).unwrap().opening(), None, "written");
+
+        // A reload opens it again, marked again.
+        assert_eq!(ready(&mut h), (json!(path), json!(null)));
+        assert_eq!(h.app.config.opening(), Some(&*root));
+        h.wait_indexed();
     }
 
     // ------------------------------------------------------------------------

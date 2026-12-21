@@ -23,6 +23,10 @@ pub const FILES: [&str; 2] = [CONFIG_FILE, BROKEN_FILE];
 pub struct AppConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vault: Option<PathBuf>,
+    /// The vault being opened, until the page has shown it: a start that
+    /// would open it asks first (`api::ready`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opening: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<WindowState>,
     /// The language the user picked (`de`, `es-MX`, `system`), and how its
@@ -137,6 +141,21 @@ impl ConfigStore {
         self.update(|config| config.vault = Some(root))?;
         self.session_vault = None;
         Ok(())
+    }
+
+    // ------------------------------------------------------------------------
+    pub fn opening(&self) -> Option<&Path> {
+        self.config.opening.as_deref()
+    }
+
+    // ------------------------------------------------------------------------
+    /// Mark `root` as being opened, none once the page has shown it, and
+    /// write the file if that changes it.
+    pub fn set_opening(&mut self, root: Option<PathBuf>) -> Result<()> {
+        if self.config.opening == root {
+            return Ok(());
+        }
+        self.update(|config| config.opening = root)
     }
 
     // ------------------------------------------------------------------------

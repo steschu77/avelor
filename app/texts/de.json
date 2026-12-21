@@ -2265,6 +2265,8 @@
   "watch.type.images": "Bilder",
   "watch.type.statements": "Kontoauszüge",
   "week.of": "Woche vom {day} · {what}",
+  "welcome.again": "{name} erneut öffnen",
+  "welcome.again_tag": "Zuletzt geöffnet",
   "welcome.foot": "Nichts verlässt diesen PC, bevor du ein Konto verbindest.",
   "welcome.new_note": "Ein leerer Ordner für deine Unterlagen.",
   "welcome.new_tag": "Hier anfangen",
@@ -2272,6 +2274,7 @@
   "welcome.open_tag": "Ein Ordner, den du schon nutzt",
   "welcome.text": "Deine Dokumente, Nachrichten und Unterlagen, verbunden in einem Arbeitsbereich. Alles liegt als einfache Dateien in einem Ordner von dir, dem Tresor.",
   "welcome.title": "Willkommen bei Avelor",
+  "welcome.unfinished": "Avelor wurde geschlossen, bevor {name} fertig geöffnet war.",
   "when.a_calendar": "Ein Kalender …",
   "when.about_nights": {
     "one": "etwa {n} Nacht",

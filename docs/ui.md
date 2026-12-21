@@ -65,6 +65,13 @@ kept as plain files in a folder of yours, the vault."), and two tiles:
 Its foot: "Nothing leaves this PC until you connect an account." Once a
 vault opens, the welcome goes and never comes back in that run.
 
+A vault whose opening the page didn't show last time, as the app was
+closed while it read the vault or the page hung, isn't opened at the start
+(`ready`'s `unfinished`, `api.md#vault-cmds`). The welcome then says
+"Avelor was closed before Large finished opening." in place of what the
+vault is, and a first tile, **Open Large again** (its path; last opened),
+opens it as Open a vault… would, without asking about the folder again.
+
 Meanwhile what needs a vault (marked `data-needs-vault` in `index.html`:
 the lens tabs, Filter by words, New, the Projects and Sources rows, + Project,
 + Source and the Workspace pages) is greyed and titled "Open a vault

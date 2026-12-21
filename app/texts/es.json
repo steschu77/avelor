@@ -2343,6 +2343,8 @@
   "watch.type.images": "Imágenes",
   "watch.type.statements": "Extractos de cuenta",
   "week.of": "Semana del {day} · {what}",
+  "welcome.again": "Volver a abrir {name}",
+  "welcome.again_tag": "Abierta la última vez",
   "welcome.foot": "Nada sale de este PC hasta que conectes una cuenta.",
   "welcome.new_note": "Una carpeta vacía para tus papeles.",
   "welcome.new_tag": "Empieza aquí",
@@ -2350,6 +2352,7 @@
   "welcome.open_tag": "Una carpeta que ya usas",
   "welcome.text": "Tus documentos, mensajes y registros, conectados en un espacio de trabajo. Todo se guarda como archivos sencillos en una carpeta tuya, la bóveda.",
   "welcome.title": "Te damos la bienvenida a Avelor",
+  "welcome.unfinished": "Avelor se cerró antes de que {name} terminara de abrirse.",
   "when.a_calendar": "Un calendario…",
   "when.about_nights": {
     "one": "unas {n} noche",
