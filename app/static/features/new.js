@@ -141,10 +141,11 @@ function newTaskFor(target, prefill = {}) {
 }
 
 // An assistant reply's "+ Task from this" (features/assistant/chat.js,
-// the `task.with` action): a task for what the panel shows, the reply's
-// `html` its body; `personal` (a reply showing personal values) makes it
-// `masked`. The conversation stays beside its card.
-function newTaskWith(html, personal = false) {
-  newTaskFor(contextTarget(store.getState()), { html, ...(personal && { classification: 'masked' }) });
+// the `task.with` action): a task for `target`, what the panel shows if not
+// given ('' for nothing: the Assistant lens's), the reply's `html` its
+// body; `personal` (a reply showing personal values) makes it `masked`. The
+// conversation stays where it is.
+function newTaskWith(html, personal = false, target = contextTarget(store.getState())) {
+  newTaskFor(target, { html, ...(personal && { classification: 'masked' }) });
 }
 registerAction({ id: 'task.with', title: t('new.task_with'), run: newTaskWith });

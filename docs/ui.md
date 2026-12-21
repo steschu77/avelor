@@ -30,7 +30,7 @@ recurring payment (`panel.md#a-new-recurring`), Set the dates
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,
 every one of them), a click on a filter or a lens picked (its tab, Ctrl+1
-to Ctrl+6, Go to) closes it (`closeVaultArea`). Menus are popups
+to Ctrl+7, Go to) closes it (`closeVaultArea`). Menus are popups
 (`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; an
 item may say on its right what it makes (`.menu__desc`, New project's
 blueprints), open a submenu beside it, marked with a triangle (a
@@ -225,9 +225,9 @@ switched off at its rows' end (`ui.md#documents`).
 
 ## Lenses <a id="lenses"></a>
 
-The main view's tabs are Dashboard, Documents, Timeline, Calendar, Bank and People; each
-lens registers itself (`registerLens`, `features/lenses/registry.js`), a
-tab selects it (`selectLens`), and the visible lens is rendered again if
+The main view's tabs are Dashboard, Assistant, Documents, Timeline,
+Calendar, Bank and People; each lens registers itself (`registerLens`,
+`features/lenses/registry.js`), a tab selects it (`selectLens`), and the visible lens is rendered again if
 it is stale. The lens shown last comes back on the next start
 (`restoreLens`, the `lens` preference); one that no longer exists leaves
 the Dashboard. There is no task kanban of its own: the Dashboard's Tasks
@@ -293,8 +293,8 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 - **Recent files**: the six newest dated entities that aren't events,
   tasks, calendars or conversations with an AI.
 - **Recent conversations**: the four newest conversations with an AI, with their
-  projects; + New conversation in the head starts one linked to nothing
-  (`assistant.md#conversations`).
+  projects; + New conversation in the head starts one linked to nothing,
+  in the Assistant lens (`#assistant-lens`).
 
 The cards (`features/dashboard/cards.js`) are drawn by the lens
 (`features/dashboard/dashboard.js`), again when what they show changes,
@@ -307,6 +307,28 @@ and offers Show all cards. An empty card says what fills it ("Nothing
 yet. What you add or change shows here."). The order and the closed cards are
 preferences (`dashboard_cards`, `dashboard_closed`); an id they don't
 know is dropped, a card they don't name joins at the end.
+
+### Assistant <a id="assistant-lens"></a>
+
+`features/lenses/assistant.js`: a chat with the assistant about nothing in
+particular, over the whole vault, with all a card's chat has
+(`assistant.md#conversations`), as a column in the middle of the lens.
+
+- **Its conversations** are those linked to nothing: the switcher lists
+  them, and a new one is linked to nothing. The newest shows at first,
+  once the vault is read, unless a question was begun meanwhile. One
+  about an entity or a thread opens beside its card instead.
+- **Always the whole vault**: the vault panel's filter doesn't apply, and
+  the lens head says so.
+- **Selected anywhere**, such a conversation shows the lens and opens
+  there (`selectDocument`), its own card in the panel, to rename or
+  delete it. Show in Documents (`showInDocuments`) and the selection
+  restored on start leave the lens as it is (`selectInLens`). A
+  conversation picked in the switcher takes the place of the one whose
+  card the panel shows (`switched`).
+- **A source** in a reply opens as its card in the panel, the reply
+  beside it; that card's Ask opens the card's own chat.
+- Shown, the lens is at the chat's end, the focus in its input.
 
 ### Documents <a id="documents"></a>
 
@@ -700,7 +722,7 @@ What a key, a menu, a button or Go to starts is a registered action
 - **F6** and **Shift+F6** move between the areas: the lens tabs, the vault
   panel, the main view and the panel, onto what is current or selected
   there, else its first control.
-- **Ctrl+1** to **Ctrl+6** show the lenses, in the tabs' order, closing
+- **Ctrl+1** to **Ctrl+7** show the lenses, in the tabs' order, closing
   the page in the expanded vault area.
 - A key the editor already handled (Ctrl+I as italic) is left alone.
 
@@ -931,13 +953,13 @@ the days as they were.
 | B1 | Filter by project | pill or No project → `selectProject` → `selected_project` (`NO_PROJECT` for No project) | — | lens, header, counts re-render |
 | B2 | Filter by source | source row → `selectSource(key)` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
-| B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+6 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
-| B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
+| B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+7 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
+| B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectInLens` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |
 | D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, projects}` per row ticked → `entity`; then `set_project {id, project}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
 | F1 | Sort / drag in Documents | header click (`onSortClick`, `features/lenses/documents.js`); row drag | — | multi-key sort in `sort_state`; drag preview chip |
-| F3 | Dashboard item | a Week event or task, a task card, a row of Upcoming, Payments, Recent files or Recent conversations → `selectDocument`; a transaction of Payments → `selectTransaction` | — | the entity (or the transaction) in the panel, its rows marked on the dashboard; a conversation in the assistant, beside what it is about |
+| F3 | Dashboard item | a Week event or task, a task card, a row of Upcoming, Payments, Recent files or Recent conversations → `selectDocument`; a transaction of Payments → `selectTransaction` | — | the entity (or the transaction) in the panel, its rows marked on the dashboard; a conversation in the assistant, beside what it is about, one about nothing in the Assistant lens |
 | F4 | Dashboard layout | a card's ×, the Cards menu, Show all cards, a card's head dropped on another, Reset layout; the Week card's gear | `set_prefs {prefs}` (`dashboard_cards`, `dashboard_closed`, `week_start`) | the cards in their order, the closed ones hidden and counted on the Cards button; kept across restarts |
 | F5 | Task dropped on a column | a task card of the Tasks card dragged onto another column (`dragTask`, `dropColumn`, `features/dashboard/cards.js`) → `editEntityLocal(id, {task: {status}})` | `edit_entities` → `entity` (with `task.done` for Done), `ok {changed, skipped}` | the task in its new column, Done first; the panel's card follows |
 | F6 | Fold, select, types in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Open → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; a type toggle, Show all types, Types | `set_prefs {prefs}` (`doc_folded`, `doc_hidden`, `doc_types_bar`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the projects' folds and the types kept across restarts |

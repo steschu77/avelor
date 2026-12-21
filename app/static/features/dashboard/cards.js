@@ -422,13 +422,10 @@ function renderFiles() {
 
 // ----------------------------------------------------------------------------
 // Recent conversations: the newest conversations with an AI, with their
-// projects; + New conversation starts one linked to nothing, the selection
-// cleared first (`chat.new`, features/assistant/assistant.js).
+// projects; + New conversation starts one about nothing, in the Assistant
+// lens (`chat.in_lens`, features/lenses/assistant.js).
 const CHATS_SHOWN = 4;
-const newChatBtn = toolButton('tool', t('dash.new_conversation'), '', () => {
-  store.setState({ selected_entity: null, selected_thread: null, selected_transaction: null, selected_leg: null });
-  runAction('chat.new');
-});
+const newChatBtn = toolButton('tool', t('dash.new_conversation'), '', () => runAction('chat.in_lens'));
 
 function renderConversations() {
   const conversations = [...entities.values()]

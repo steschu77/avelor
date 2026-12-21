@@ -257,7 +257,8 @@ several — and otherwise uses the entity's first thread in the vault
 (`threadOf`), or `null` for a standalone entity. A thread the entity still
 names but that isn't in the vault — dissolved while the entity was in the
 trash — is skipped. Under the calendar lens it does more
-(`panel.md#the-day-view`).
+(`panel.md#the-day-view`), and an AI conversation linked to nothing shows
+the Assistant lens (`ui.md#assistant-lens`).
 
 Three related but independent things happen when an entity becomes "the
 one in view":
@@ -338,8 +339,9 @@ entity with all messages inline, forming a tree with siblings and an
 (`assistant.md`), with the tree helpers of `features/assistant/tree.js`
 (`childrenByParent`, `pathToActive`, `siblingsOf`, `firstLeafFrom`).
 Selected, it opens there, and the panel shows what it is linked to
-(`aboutConversation`): that entity's card or that thread, its own card
-if it is linked to nothing (`assistant.md#conversations`).
+(`aboutConversation`): that entity's card or that thread. Linked to
+nothing, it opens in the Assistant lens, and the panel shows its own card
+(`assistant.md#conversations`).
 
 ## Switching threads <a id="thread-switch"></a>
 
@@ -451,7 +453,8 @@ entry under its card (`#new-entries`, `coveredMode`,
 `features/selection.js`).
 
 - **Conversation** — the assistant; the card's chat button opens the
-  panel half-open on this tab (`assistant.md#conversations`).
+  panel half-open on this tab (`assistant.md#conversations`). Nothing
+  shown, the tab says to select an item.
 - **Tasks** — the tasks `linked-to` the selected card, else the shown
   thread (`features/new.js`), as the dashboard's board orders and dates
   them (`byDue`, `byDoneDesc`, `taskWhen`): the open ones by due date, an

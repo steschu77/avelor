@@ -92,6 +92,7 @@
     <header class="topbar">
       <nav class="tabs" data-t-aria-label="shell.lenses">
         <button type="button" data-lens="dashboard" aria-selected="true" data-needs-vault data-t="lens.dashboard"></button>
+        <button type="button" data-lens="assistant" aria-selected="false" data-needs-vault data-t="lens.assistant"></button>
         <button type="button" data-lens="documents" aria-selected="false" data-needs-vault data-t="lens.documents"></button>
         <button type="button" data-lens="timeline" aria-selected="false" data-needs-vault data-t="lens.timeline"></button>
         <button type="button" data-lens="calendar" aria-selected="false" data-needs-vault data-t="lens.calendar"></button>
@@ -186,6 +187,7 @@
         <button type="button" class="chip chip--action" id="label-add-btn" data-t-title="header.filter_label" data-t-aria-label="header.filter_label"
           aria-haspopup="menu" hidden>+</button>
         <button type="button" class="tool label" id="clear-filters-btn" hidden data-t="header.clear_filters"></button>
+        <span class="meta" id="assistant-scope" data-t-title="assistant.whole_vault_title" hidden data-t="assistant.whole_vault"></span>
         <span class="meta docs-count" id="doc-count" hidden></span>
         <span class="meta docs-count" id="bank-count" hidden></span>
         <span class="meta docs-count" id="people-count" hidden></span>
@@ -225,6 +227,9 @@
         </div>
         <div class="dash__grid" id="dash-grid"></div>
       </div>
+
+      <!-- Assistant (features/lenses/assistant.js) -->
+      <div class="chat chat--lens" id="lens-assistant" hidden></div>
 
       <!-- Documents (features/lenses/documents.js) -->
       <div class="stack docs-lens" id="lens-documents" hidden>
@@ -345,8 +350,11 @@
         <!-- Tabs about what the panel shows (context.js) -->
         <div class="context">
           <nav class="tabs context__tabs" id="context-tabs" role="tablist"></nav>
-          <!-- Assistant (features/assistant/assistant.js) -->
-          <div id="assistant" class="chat"></div>
+          <!-- The assistant about what is shown (features/assistant/assistant.js) -->
+          <div id="assistant" class="stack">
+            <div id="assistant-chat" class="chat" hidden></div>
+            <div id="assistant-none" class="context__pane"><div class="note" data-t="chat.select_hint"></div></div>
+          </div>
           <!-- A new task for what is shown (features/new.js) -->
           <div id="context-task" class="context__pane" hidden></div>
           <!-- The links of what is shown (features/linked.js) -->

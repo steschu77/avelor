@@ -160,6 +160,8 @@
   --w-panel: 400px;
   --w-expanded-context: 400px;
   --o-panel: 0px;
+  /* the Assistant lens's column */
+  --w-chat: 640px;
   /* a dialog */
   --w-dialog: 500px;
   /* Go to: its width, how far from the top, its box */
