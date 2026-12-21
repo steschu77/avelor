@@ -22,7 +22,7 @@ import {
 } from '../../model/bank.js';
 import { editEntityLocal, setBankAccountLocal, setFieldsLocal, setRecurringPaymentLocal } from '../../model/structure.js';
 import { LOCAL_ZONE, isTripEvent } from '../../model/trip.js';
-import { editField, fieldInput, heldWhileTyping, keepingFocus } from '../../ui/field.js';
+import { contactField, editField, fieldInput, heldWhileTyping, keepingFocus } from '../../ui/field.js';
 import { fileIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
@@ -99,7 +99,13 @@ export function renderCardDetails(row, doc, occurrence = null) {
     if (takesType(doc) && doc.writable && shows('type')) add(t('props.type'), docTypeField(doc));
     else if (takesType(doc) && doc.type) add(t('props.type'), doc.type);
     if (doc?.document?.original) add(t('props.file'), ...originalField(doc));
-    if (doc?.contact) contactFields(doc, add);
+    if (doc?.contact) {
+        contactFields(doc, add, {
+            has: key => isPicked(doc, key),
+            keep: key => keepRow(doc, key),
+            pick: (key, focus) => pickRow(row, doc, key, focus, occurrence),
+        });
+    }
     if (doc?.list) listFields(doc, add);
     if (doc?.['bank-account']) bankAccountFields(doc, add);
     if (doc?.statement) statementFields(doc, add);
@@ -154,15 +160,27 @@ const OPTIONAL = {
     type: { empty: doc => takesType(doc) && !doc.type, label: t('props.type') },
 };
 
-// The rows picked from + Field, by entity id, until the panel shows
-// another entry.
+// The rows shown empty, by entity id, until the panel shows another entry:
+// those picked from + Field or a contact's + Detail, and a contact's
+// emptied on its card.
 const picked = new Map();
 store.subscribe([state => state.selected_entity, state => state.selected_thread], () => picked.clear());
 
 const isPicked = (doc, key) => picked.get(doc?.doc_id)?.has(key) ?? false;
 
-// + Field: a menu of the `keys` that are empty; a pick shows that row on the
-// card drawn into `row` and focuses its editor.
+function keepRow(doc, key) {
+    if (!picked.has(doc.doc_id)) picked.set(doc.doc_id, new Set());
+    picked.get(doc.doc_id).add(key);
+}
+
+// Show the row `key` on the card drawn into `row` and focus its editor.
+function pickRow(row, doc, key, focus, occurrence) {
+    keepRow(doc, key);
+    renderCardDetails(row, entities.get(doc.doc_id) ?? doc, occurrence);
+    row.querySelector(`[data-focus-key="${focus}"]`)?.focus();
+}
+
+// + Field: a menu of the `keys` that are empty.
 function addFieldButton(row, doc, keys, occurrence) {
     const button = accEl('button', 'tool label', t('props.add_field'));
     button.type = 'button';
@@ -172,12 +190,7 @@ function addFieldButton(row, doc, keys, occurrence) {
         ev.stopPropagation();
         showMenu(button, keys.map(key => ({
             label: OPTIONAL[key].label,
-            run: () => {
-                if (!picked.has(doc.doc_id)) picked.set(doc.doc_id, new Set());
-                picked.get(doc.doc_id).add(key);
-                renderCardDetails(row, entities.get(doc.doc_id) ?? doc, occurrence);
-                row.querySelector(`[data-focus-key="${key}"]`)?.focus();
-            },
+            run: () => pickRow(row, doc, key, key, occurrence),
         })));
     });
     return button;
@@ -381,17 +394,6 @@ function dateField(doc) {
 function authorField(doc) {
     return contactField('author', doc.document?.author, t('contact.unknown'),
         author => setFieldsLocal(doc.doc_id, { 'document.author': author }));
-}
-
-// A contact typed in (a ContactRef, vault.md#shared-types), `key` its
-// focus key: a contact of the vault (`@id`) shows its name and stays the
-// contact until the text is changed; `write(ref)` with the text, null for
-// none.
-function contactField(key, ref, placeholder, write) {
-    const input = fieldInput('text', key, ref ? parseContact(ref).name : '', 'form-input');
-    input.placeholder = placeholder;
-    editField(input, value => write(value.trim() || null));
-    return input;
 }
 
 // ----------------------------------------------------------------------------

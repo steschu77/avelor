@@ -1099,15 +1099,7 @@ one shows them as text:
   vault's documents and mails use offered (`#type-list`); empty removes
   it, a mail's block with it when nothing else is in it, and it is behind
   + Field while empty. A document's icon follows.
-- **A contact's fields** (`contactFields`,
-  `features/panel/contact-fields.js`, `vault.md#contact`): Circle, Household, Close, Known or Other, Known
-  removing the key; Email, Phone and Address, each a list (`textListField`,
-  `ui/text-list.js`: each typed in, Enter adding an empty one after it,
-  Backspace in an empty one removing it, x removing one, + Add one at the
-  end), written whole, empty ones left out, each with a label or + Label,
-  a menu of mobile, home, work, one typed in its box, and No label; Birthday, a day; IBAN, its
-  spaces dropped and in capitals, + Add while empty. Through `edit_entities`' `fields`
-  (`contact.email`, ...), an empty value removing its key.
+- **A contact's fields**: `#contact-fields`.
 - **A list's items** (`listFields`, `vault.md#list`): a list of texts as a
   contact's emails are, written whole as `list.items`.
 - **An event's Type** (`eventTypeField`, `features/panel/trip-fields.js`):
@@ -1169,10 +1161,42 @@ in the status bar.
 The dashboard's Tasks card sets a task's status the same way, by dragging
 it to another column (`ui.md#dashboard`).
 
+### A contact's fields <a id="contact-fields"></a>
+
+`contactFields`, `features/panel/contact-fields.js`; the fields are
+`vault.md#contact`'s. Circle always shows; Called, Work, Email, Phone,
+Address, Birthday and IBAN show while they hold something, whatever the
+circle.
+
+- **+ Detail** offers the others, under the circle that keeps each: Other
+  email and phone; Known the address, what they are called and work; Close
+  the birthday and the IBAN; Household the ID documents
+  (`#id-documents`). A pick shows the field and leaves the contact in its
+  circle. As with + Field, one picked shows empty until the panel shows
+  another entry, and so does one emptied on the card.
+- **Circle** is Household, Close, Known or Other, Known removing the key.
+  An organization is Known or Other; one its file puts elsewhere shows that
+  too, until it is moved. It is offered no Work and no Birthday.
+- **Work** is the organization, typed in as a task's assignee is
+  (`contactField`, `ui/field.js`), and the role. An organization that is a
+  contact of the vault (`contactOf`, `ui.md#people`) has its face before
+  it, which selects it.
+- **Email, Phone and Address** are a list each (`textListField`,
+  `ui/text-list.js`): each typed in, Enter adding an empty one after it,
+  Backspace in an empty one removing it, x removing one, + Add one at the
+  end; written whole, empty ones left out. Each has a label or + Label, a
+  menu of mobile, home, work, one typed in its box, and No label.
+- **IBAN** loses its spaces and is written in capitals. It and each email,
+  phone and address have Copy (`copyButton`, `ui/clipboard.js`).
+
+They are written through `edit_entities`' `fields` (`contact.email`, ...),
+an empty value removing its key. The type is in the card's head and stays
+as it was made (`#new-entries`).
+
 ### A contact's ID documents <a id="id-documents"></a>
 
-A contact's card has a part for the ID documents it holds
-(`vault.md#id-documents`), before its editing toolbar
+The card of a contact that holds ID documents (`vault.md#id-documents`) has
+a part for them, before its editing toolbar
 (`features/panel/id-documents.js`): its head, "ID documents", what models
 read of them by the contact's classification ("Private · numbers to local
 models only", a cloud model getting each number as a placeholder; "local
@@ -1200,12 +1224,11 @@ under it, another closes them: the type (the app's offered as it is
 typed), number, country, issued, expiry and issuer, each written by
 itself on Enter or leaving it; Link…, a menu of the vault's documents,
 tasks and emails, newest first, a filter finding any; Remove, which asks
-first ("Remove?"); Done. A contact the host can't write shows the part
-only with documents.
+first ("Remove?"); Done.
 
-+ ID document offers the types (ID card, Passport, Driving licence,
-Residence permit, Visa), or one typed in: an item with a new id, its
-fields open. Every write is the contact's own fields by path
++ ID document, and + Detail for the first one (`#contact-fields`), offers
+the types (ID card, Passport, Driving licence, Residence permit, Visa), or
+one typed in: an item with a new id, its fields open. Every write is the contact's own fields by path
 (`edit_entities`' `fields`, `vault.md#record`): `id-documents.<id>.<key>`,
 the item itself to remove it, the whole list for the first one.
 

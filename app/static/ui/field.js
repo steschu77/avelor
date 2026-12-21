@@ -7,6 +7,7 @@
 import { accEl } from '../core/dom.js';
 import { titled } from '../core/dom.js';
 import { t } from '../core/text.js';
+import { parseContact } from '../model/entities.js';
 import { iconEl } from './icons.js';
 import { setPageFocus } from './page.js';
 
@@ -96,6 +97,17 @@ export function editField(input, write) {
     });
   };
   input.addEventListener('focus', arm);
+}
+
+// A contact typed in (a ContactRef, vault.md#shared-types), `key` its
+// focus key: a contact of the vault (`@id`) shows its name and stays the
+// contact until the text is changed; `write(ref)` with the text, null for
+// none.
+export function contactField(key, ref, placeholder, write) {
+  const input = fieldInput('text', key, ref ? parseContact(ref).name : '', 'form-input');
+  input.placeholder = placeholder;
+  editField(input, value => write(value.trim() || null));
+  return input;
 }
 
 // ----------------------------------------------------------------------------

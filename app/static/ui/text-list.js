@@ -1,14 +1,15 @@
-// A list of texts as a field (panel.md#field-edits): a contact's emails,
+// A list of texts as a field (panel.md#contact-fields): a contact's emails,
 // phones and addresses, a list's items. Each is typed in; Enter adds an
 // empty one after it, Backspace in an empty one removes it, x removes one,
 // + adds one at the end. `write(values)` gets the whole list, empty ones
 // left out, once a value changed or one went; an empty one added waits to
 // be typed in. A contact's each have a label too, picked from a menu or
 // typed in its box: such a value is `{ value, label }`, without a label its
-// text (vault.md#contact); other keys it has stay with it.
+// text (vault.md#contact); other keys it has stay with it. Each can have Copy.
 
 import { accEl, titled } from '../core/dom.js';
 import { t } from '../core/text.js';
+import { copyButton } from './clipboard.js';
 import { iconEl } from './icons.js';
 import { showMenu } from './menu.js';
 
@@ -30,8 +31,9 @@ function valueOf({ text, label, own = {} }) {
 
 // `values` as such a field; `key` finds its inputs again once their block
 // is drawn anew (`${key}:${index}`), `type` and `placeholder` are each
-// input's; `labels`, `[label, its word]` each, are those offered.
-export function textListField(values, key, write, { type = 'text', placeholder = '', labels = null } = {}) {
+// input's; `labels`, `[label, its word]` each, are those offered; `copy`:
+// with Copy.
+export function textListField(values, key, write, { type = 'text', placeholder = '', labels = null, copy = false } = {}) {
   const field = accEl('span', 'text-list');
   const rows = values.map(rowOf);
   const commit = () => write(rows.filter(({ text }) => text.trim()).map(valueOf));
@@ -82,7 +84,7 @@ export function textListField(values, key, write, { type = 'text', placeholder =
       commit();
       render();
     });
-    el.append(input, ...(labels ? [labelButton(row, i)] : []), remove);
+    el.append(input, ...(labels ? [labelButton(row, i)] : []), ...(copy ? [copyButton(() => input.value)] : []), remove);
     return el;
   }
 
