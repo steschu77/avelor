@@ -174,9 +174,10 @@ providers want a request to start with the user, and so the model sees its
 points and quick reply when the conversation goes on. Past about 40,000 characters
 of what the conversation is linked to, a thread's oldest members' text is
 left out, and a document's text is cut, its attachments' first, as they
-come last. A conversation started with nothing
-selected sends only what is typed; the hint of a new conversation says which. The
-request also carries the conversation's shown path, whole.
+come last. A conversation started with nothing selected sends what is typed;
+either way, what the model looks up (`#tools`) goes to it too, and the hint of
+a new conversation says so. The request also carries the conversation's shown
+path, whole.
 
 The model is the one picked for conversations, checked by the host
 (`accounts.md#model-choice`). An Ollama model takes only as much of a
