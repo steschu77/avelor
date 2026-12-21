@@ -244,6 +244,12 @@
   overflow-wrap: normal;
 }
 
+/* a single text with Copy (an IBAN) */
+.props>dd>.text-list__item {
+  flex: 1;
+  min-width: 0;
+}
+
 /* an event whose rule isn't read (features/panel/schedule-field.js): the
    mark on its chips, what it means on its card */
 .unread-mark {
