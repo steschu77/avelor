@@ -54,6 +54,11 @@ const OPENING: &str = "Have a look at it.";
 const RELATED: &str = "Items related to it in the vault, a row each: its handle, kind, \
 date, title, why it is related, and the start of its text.";
 
+/// What leads the rows of a project's items, when a conversation is about
+/// one, in the system text.
+const MEMBERS: &str = "The project's items, the newest first, a row each: its handle, kind, \
+date and title.";
+
 // ----------------------------------------------------------------------------
 /// A reply being written: a run of the chat's skill (`agent`).
 struct Writing {
@@ -421,7 +426,7 @@ pub(crate) fn save(app: &mut App, id: Id, conversation: Conversation) -> Result<
 
 // ----------------------------------------------------------------------------
 /// Write a new AI conversation titled `title`, of `messages`, `linked-to`
-/// `linked_to`: the first starts it (no parent), each later one follows a
+/// `linked_to`, and in it if that is a project: the first starts it (no parent), each later one follows a
 /// message before it (`Conversation::add`), and the last is `active`.
 /// `Error::InvalidArgument` if there is none or the first has a parent,
 /// `Error::NotFound` if a later one's parent is missing. A chat's first
@@ -454,6 +459,12 @@ pub fn create(
         FileFormat::YAML,
     );
     doc.set_link(linked_to);
+    if let Some(to) = linked_to
+        && let Some(entry) = app.vault.index().entry(&to)
+        && entry.doc().roles().project.is_some()
+    {
+        doc.join_project(to);
+    }
     if let Some(id) = id {
         doc.set_id(id);
     }
@@ -485,9 +496,9 @@ fn set_active(app: &mut App, id: Id, message: Id, user_only: bool) -> Result<()>
 /// Get the reply to `question` ready, with the account and model
 /// `resolved`: shown as being written from now on. Its model is told about
 /// the item the conversation is linked to, as it is now and as much of it
-/// as its classification lets the model read (`ai::context`), and the
-/// items related to it (`ai::related`); the placeholders it gave are kept
-/// with the conversation. The reply's id; `None` if the conversation is
+/// as its classification lets the model read (`ai::context`), a project's
+/// items, and the items related to it (`ai::related`); the placeholders it
+/// gave are kept with the conversation. The reply's id; `None` if the conversation is
 /// gone.
 fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Id> {
     let index = app.vault.index();
@@ -517,6 +528,10 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
             own: &own,
         };
         let mut kept = run::Outcome::default();
+        let members = agent::vault::member_rows(&mut ctx, item, &mut kept);
+        if !members.is_empty() {
+            text.push_str(&format!("\n\n{MEMBERS}\n{members}"));
+        }
         if let Some(rows) = agent::vault::related_rows(&mut ctx, item, &mut kept)
             && !rows.text.is_empty()
         {
@@ -1200,6 +1215,7 @@ mod tests {
     use super::*;
     use crate::jobs::JobKind;
     use crate::testing::{self, FakeOllama, Harness, parse, shape};
+    use av_utils::datetime::Date;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
 
@@ -1691,6 +1707,114 @@ mod tests {
         let done = events(&sent, "conversation");
         let shown = &done.last().unwrap()["messages"][1];
         assert_eq!(shown["related"], json!([second, first]));
+    }
+
+    // ------------------------------------------------------------------------
+    /// The day of `a_project`'s note `n`.
+    fn day_of(n: usize) -> String {
+        let date = Date::new(20_000 + n as i32);
+        DateTime { date, time: None }.as_iso8601()
+    }
+
+    // ------------------------------------------------------------------------
+    /// The project `PROJECT` of `count` notes, "Note 1" the oldest, one of
+    /// them sealed and one without a date; `extra` in the project's
+    /// frontmatter.
+    fn a_project(count: usize, extra: &str) -> Vec<(String, String)> {
+        let note = |n: usize, date: &str, extra: &str| {
+            let id = Id::generate();
+            (
+                format!("Notes/{n}.md"),
+                format!(
+                    "---\nid: {id}\ntitle: Note {n}\n{date}{extra}projects: [{PROJECT}]\ndocument: {{}}\n---\nText {n}.\n"
+                ),
+            )
+        };
+        let mut files: Vec<(String, String)> = (1..=count)
+            .map(|n| {
+                let date = day_of(n);
+                note(n, &format!("date: {date}\n"), "")
+            })
+            .collect();
+        files.push(note(count + 1, "", ""));
+        files.push(note(
+            count + 2,
+            "date: 2026-12-01\n",
+            "classification: sealed\n",
+        ));
+        files.push((
+            "Projects/house.prj.md".to_string(),
+            format!(
+                "---\nid: {PROJECT}\ntitle: House\n{extra}project: {{}}\n---\nThe roof first.\n"
+            ),
+        ));
+        files
+    }
+
+    const PROJECT: &str = "01a0e1cc-a24c-7490-82fe-e75669985b50";
+
+    /// The system text of a first question about `PROJECT` in a vault of
+    /// `files`, the vault then, and the conversation's id.
+    fn asked_about_project(name: &str, files: &[(String, String)]) -> (String, Harness, Id) {
+        let files: Vec<(&str, String)> = files
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.clone()))
+            .collect();
+        let (h, id, _, requests) = chat_about(name, "m:cloud", "Two.", PROJECT, &files);
+        let system = requests[0]["messages"][0]["content"].as_str().unwrap();
+        (system.to_string(), h, id)
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_projects_model_is_told_its_items_and_the_conversation_is_in_it() {
+        let (system, h, id) = asked_about_project("chat-project", &a_project(2, ""));
+        let rows = format!(
+            "{MEMBERS}\n\
+             e2 · document · {} · Note 2\n\
+             e3 · document · {} · Note 1\n\
+             e4 · document · Note 3\n\
+             1 item left out: its classification keeps it from you.",
+            day_of(2),
+            day_of(1)
+        );
+        assert!(system.contains("about this project"), "{system}");
+        assert!(system.contains("The roof first."), "{system}");
+        assert!(system.contains(&rows), "{system}");
+        assert!(
+            !system.contains("Note 4") && !system.contains("Text 1"),
+            "{system}"
+        );
+
+        let project = Id::parse(PROJECT).unwrap();
+        let doc = h.app.vault.index().get(&id).unwrap();
+        assert_eq!(doc.linked_to(), Some(project));
+        assert_eq!(doc.projects(), [project]);
+        let reply = &doc.roles().conversation.as_ref().unwrap().messages[1];
+        assert_eq!(reply.left_out, ["\u{201C}Note 4\u{201D} (sealed)"]);
+        assert!(reply.related.is_empty());
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_large_projects_oldest_items_are_counted_and_a_sealed_ones_not_told() {
+        let (system, ..) = asked_about_project("chat-project-large", &a_project(500, ""));
+        let rows = system.split(MEMBERS).nth(1).unwrap();
+        assert!(rows.contains(" · Note 500\n") && !rows.contains(" · Note 1\n"));
+        let shown = rows.matches(" · Note ").count();
+        assert!(
+            rows.contains(&format!("\n{} more, cut to fit\n", 501 - shown)),
+            "{rows}"
+        );
+        assert!(rows.len() < 12_200, "{}", rows.len());
+
+        let sealed = a_project(2, "classification: sealed\n");
+        let (system, ..) = asked_about_project("chat-project-sealed", &sealed);
+        assert!(system.contains("its classification keeps"), "{system}");
+        assert!(
+            !system.contains("Note ") && !system.contains(MEMBERS),
+            "{system}"
+        );
     }
 
     // ------------------------------------------------------------------------

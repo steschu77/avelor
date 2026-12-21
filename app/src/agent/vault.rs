@@ -36,6 +36,8 @@ const LINKS: usize = 20;
 /// The related items' rows at most, in characters: beside an item's text
 /// in a chat's system text, they never cut it.
 const RELATED: usize = 3_000;
+/// A project's items' rows at most, in characters.
+const MEMBERS: usize = 12_000;
 /// The start of its text a related item's row quotes, in characters.
 const EXCERPT: usize = 120;
 
@@ -416,6 +418,49 @@ pub fn related_rows(ctx: &mut Ctx, id: Id, outcome: &mut Outcome) -> Option<Rela
     }
     rows.text.extend(tools::kept_line(left_out));
     Some(rows)
+}
+
+// ----------------------------------------------------------------------------
+/// The items of the project `id` as rows, the newest first, without
+/// conversations, as many as fit `MEMBERS`; those the gate keeps out
+/// `outcome` names. Empty if `id` is no project, or the gate keeps it out:
+/// its items tell of it.
+pub fn member_rows(ctx: &mut Ctx, id: Id, outcome: &mut Outcome) -> String {
+    let index = ctx.index;
+    let project = index.get(&id).filter(|doc| doc.roles().project.is_some());
+    if project.is_none_or(|doc| tools::reach(ctx, doc) == Reach::Nothing) {
+        return String::new();
+    }
+    let mut members: Vec<&Document> = index
+        .members_of(&id)
+        .into_iter()
+        .map(|entry| entry.doc())
+        .filter(|doc| doc.roles().conversation.is_none())
+        .collect();
+    members.sort_by_key(|doc| std::cmp::Reverse(doc.date()));
+    let mut text = String::new();
+    let (mut left_out, mut more) = (0, 0);
+    for doc in members {
+        if more > 0 {
+            more += 1;
+            continue;
+        }
+        let Some(row) = tools::row(ctx, doc, outcome, true) else {
+            left_out += 1;
+            continue;
+        };
+        if text.len() + row.len() > MEMBERS {
+            more = 1;
+            continue;
+        }
+        text.push_str(&row);
+        text.push('\n');
+    }
+    if more > 0 {
+        text.push_str(&format!("{more} more, cut to fit\n"));
+    }
+    text.extend(tools::kept_line(left_out));
+    text
 }
 
 // ----------------------------------------------------------------------------

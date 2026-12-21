@@ -756,8 +756,9 @@ It carries the following additional fields:
 A message with a `model` is an AI reply. In an AI conversation (the `ai`
 source) a user's message names in `sender` who asked, if someone was picked
 (`ui.md#settings`, Who you are); an older one has none. The app writes its
-conversations to `Conversations/`, `linked-to` (the metadata field) the document
-or thread shown when the conversation started; a reply is written once it is
+conversations to `Conversations/`, `linked-to` (the metadata field) the document,
+thread or project the conversation was started about, one about a project in
+its `projects` too; a reply is written once it is
 complete or stopped, and a failed reply isn't written at all. The email
 analysis writes a conversation that starts with replies, `linked-to` its email.
 
