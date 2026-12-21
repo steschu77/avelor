@@ -1712,7 +1712,8 @@ mod tests {
         let args = json!({ "conversation": id, "parent": parent, "text": "And now?" });
         h.call("chat_send", args);
         let written = conversation(&h, id);
-        assert_eq!(written.messages.len(), 3, "the question is asked");
+        // the worker may have saved its reply already
+        assert_eq!(written.messages[2].content.as_deref(), Some("And now?"));
         assert_eq!(
             written.placeholders["checking-iban"].extra["my-note"],
             "kept"
