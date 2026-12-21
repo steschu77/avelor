@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { NO_PROJECT, entities } from '../../static/model/entities.js';
-import { circleOf, contactInScope, contactOf, entriesOfContacts } from '../../static/model/people.js';
+import { circleOf, contactInScope, contactOf, entriesOfContacts, entryText } from '../../static/model/people.js';
 
 const FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
 const contact = (id, title, fields = {}, more = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields }, ...more });
@@ -18,6 +18,12 @@ test('a ContactRef finds its contact by id, address or title', () => {
   vault(ANNA, BOB, ...KIMS);
   const found = ref => contactOf(ref)?.doc_id ?? null;
   equal(['@anna', 'anna berg ', 'Someone <Anna@Berg.de>', 'anna@berg.de', '@nobody', null].map(found), ['anna', 'anna', 'anna', 'anna', null, null]);
+});
+
+test('an address with a label finds its contact as one without', () => {
+  vault(contact('carl', 'Carl', { email: ['carl@home.de', { value: 'carl@work.de', label: 'work' }] }));
+  equal(['carl@home.de', 'Someone <carl@work.de>'].map(ref => contactOf(ref)?.doc_id), ['carl', 'carl']);
+  equal(['carl@home.de', { value: 'carl@work.de', label: 'work' }, undefined].map(entryText), ['carl@home.de', 'carl@work.de', undefined]);
 });
 
 test('in a mail the address decides, and a title two contacts share finds neither', () => {

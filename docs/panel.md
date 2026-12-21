@@ -1104,7 +1104,8 @@ one shows them as text:
   removing the key; Email, Phone and Address, each a list (`textListField`,
   `ui/text-list.js`: each typed in, Enter adding an empty one after it,
   Backspace in an empty one removing it, x removing one, + Add one at the
-  end), written whole, empty ones left out; Birthday, a day; IBAN, its
+  end), written whole, empty ones left out, each with a label or + Label,
+  a menu of mobile, home, work, one typed in its box, and No label; Birthday, a day; IBAN, its
   spaces dropped and in capitals, + Add while empty. Through `edit_entities`' `fields`
   (`contact.email`, ...), an empty value removing its key.
 - **A list's items** (`listFields`, `vault.md#list`): a list of texts as a

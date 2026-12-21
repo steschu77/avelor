@@ -86,8 +86,8 @@ fn indexes_a_vault() {
 
     let contact = index.get(&cont_id).unwrap();
     assert_eq!(
-        contact.roles().contact.as_ref().unwrap().email,
-        ["jane@example.com"]
+        contact.roles().contact.as_ref().unwrap().email[0].value,
+        "jane@example.com"
     );
 
     let record = index.get(&rec_id).unwrap();

@@ -296,12 +296,18 @@ mark {
   gap: 4px;
 }
 
+/* an entry's label, a quiet "+ Label" without one */
+.text-list__label {
+  flex: none;
+}
+
+.text-list__label.is-empty,
 .text-list__remove {
   opacity: 0;
 }
 
-.text-list__item:hover .text-list__remove,
-.text-list__item:focus-within .text-list__remove {
+.text-list__item:is(:hover, :focus-within) :is(.text-list__label, .text-list__remove),
+.text-list__label[aria-expanded="true"] {
   opacity: 1;
 }
 

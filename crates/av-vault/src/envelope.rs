@@ -661,18 +661,86 @@ pub struct Contact {
     pub contact_type: Option<ContactType>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub circle: Option<Circle>,
+    /// What they are called.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub called: Option<String>,
+    /// Where they work, a contact or a name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub org: Option<ContactRef>,
+    /// What they do there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub email: Vec<String>,
+    pub email: Vec<Labeled>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub phone: Vec<String>,
+    pub phone: Vec<Labeled>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub address: Vec<String>,
+    pub address: Vec<Labeled>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub birthday: Option<DateTime>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iban: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+// ----------------------------------------------------------------------------
+/// An email, a phone or an address of a contact, with a label ("work") or
+/// without; written as its text alone if it has nothing else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "LabeledForm", into = "LabeledForm")]
+pub struct Labeled {
+    pub value: String,
+    pub label: Option<String>,
+    pub extra: Extra,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged, expecting = "a text or a map of `value` and `label`")]
+enum LabeledForm {
+    Text(String),
+    Map(LabeledMap),
+}
+
+#[derive(Serialize, Deserialize)]
+struct LabeledMap {
+    value: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(flatten)]
+    extra: Extra,
+}
+
+impl From<LabeledForm> for Labeled {
+    fn from(form: LabeledForm) -> Self {
+        let (value, label, extra) = match form {
+            LabeledForm::Text(value) => (value, None, Extra::new()),
+            LabeledForm::Map(map) => (map.value, map.label, map.extra),
+        };
+        Labeled {
+            value,
+            label: label.filter(|label| !label.trim().is_empty()),
+            extra,
+        }
+    }
+}
+
+impl From<Labeled> for LabeledForm {
+    fn from(entry: Labeled) -> Self {
+        let Labeled {
+            value,
+            label,
+            extra,
+        } = entry;
+        if label.is_none() && extra.is_empty() {
+            return LabeledForm::Text(value);
+        }
+        LabeledForm::Map(LabeledMap {
+            value,
+            label,
+            extra,
+        })
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -1279,8 +1347,16 @@ impl Envelope {
             names(&mut out, &task.assignee);
         }
         if let Some(contact) = &roles.contact {
-            let lists = [&contact.email, &contact.phone, &contact.address];
-            out.extend(lists.into_iter().flatten().map(String::as_str));
+            out.extend(contact.called.as_deref());
+            names(&mut out, &contact.org);
+            out.extend(contact.role.as_deref());
+            for entry in [&contact.email, &contact.phone, &contact.address]
+                .into_iter()
+                .flatten()
+            {
+                out.push(&entry.value);
+                out.extend(entry.label.as_deref());
+            }
             out.extend(contact.iban.as_deref());
         }
         for document in roles.id_documents.iter().flatten() {
@@ -1561,14 +1637,26 @@ service:
     - {id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5, model: some-model, content: The answer}
 contact:
   type: person
+  called: Janie
+  org: City Hall
+  role: clerk
   email: [jane@example.com]
-  phone: ['+49 30 1234']
+  phone: [{value: '+49 30 1234', label: work}]
   iban: DE02 1203
 ";
         let envelope = Envelope::parse(yaml).unwrap();
         assert_eq!(
             envelope.text(),
-            ["jane@example.com", "+49 30 1234", "DE02 1203", "The answer"]
+            [
+                "Janie",
+                "City Hall",
+                "clerk",
+                "jane@example.com",
+                "+49 30 1234",
+                "work",
+                "DE02 1203",
+                "The answer"
+            ]
         );
     }
 
@@ -1578,6 +1666,35 @@ contact:
         let close = contact("close").unwrap().roles.contact.unwrap();
         assert_eq!(close.circle, Some(Circle::Close));
         assert!(contact("friends").is_err());
+    }
+
+    #[test]
+    fn a_contacts_phone_is_a_text_or_has_a_label() {
+        let phones = |yaml: &str| {
+            Envelope::parse(&format!("contact:\n  phone: [{yaml}]\n"))
+                .map(|envelope| envelope.roles.contact.unwrap().phone)
+        };
+        let entry = |value: &str, label: Option<&str>| Labeled {
+            value: value.into(),
+            label: label.map(String::from),
+            extra: Extra::new(),
+        };
+        let both = phones("555-0177, {value: 555-0178, label: work}").unwrap();
+        assert_eq!(
+            both,
+            [entry("555-0177", None), entry("555-0178", Some("work"))]
+        );
+        let written = serde_yaml_ng::to_string(&both).unwrap();
+        assert_eq!(written, "- 555-0177\n- value: 555-0178\n  label: work\n");
+        // without a label it is written as the text again
+        for label in ["''", "null"] {
+            let plain = phones(&format!("{{value: 555-0177, label: {label}}}")).unwrap();
+            assert_eq!(plain, [entry("555-0177", None)]);
+        }
+        let own = phones("{value: 555-0177, my-note: after six}").unwrap();
+        let written = serde_yaml_ng::to_string(&own).unwrap();
+        assert_eq!(written, "- value: 555-0177\n  my-note: after six\n");
+        assert!(phones("{label: work}").is_err());
     }
 
     #[test]

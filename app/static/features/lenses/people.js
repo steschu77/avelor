@@ -4,7 +4,7 @@
 // after the persons of their circle, each with how to reach them, its
 // entries in the scope and the newest's date. The scope is the vault
 // panel's filter, as `contactInScope` takes it for a contact; the box
-// filters by name or address, and a circle is in the order picked: by
+// filters by name, what they are called or address, and a circle is in the order picked: by
 // name, the newest entry first, or the most entries first. A tile or a row
 // selects its contact, its card in the panel. The head counts the
 // contacts shown, and New contact makes one.
@@ -16,7 +16,7 @@ import { t } from '../../core/text.js';
 import { NO_PROJECT, entities, me, projects } from '../../model/entities.js';
 import { idDocumentIcon, idDocumentType, nextExpiry } from '../../model/id-documents.js';
 import { makeNew } from '../../model/new-entry.js';
-import { CIRCLES, circleOf, contactInScope, entriesOfContacts } from '../../model/people.js';
+import { CIRCLES, circleOf, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
 import { store } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { KIND_ICONS, iconEl } from '../../ui/icons.js';
@@ -85,7 +85,8 @@ function renderPeopleLens() {
     return;
   }
   const words = wordsOf(box.value);
-  const found = doc => !words.length || fit(words, prepare(doc.title ?? '', doc.contact?.email ?? [])) > 0;
+  const alsoOf = ({ contact }) => [contact?.called, ...(contact?.email ?? []).map(entryText)].filter(Boolean);
+  const found = doc => !words.length || fit(words, prepare(doc.title ?? '', alsoOf(doc))) > 0;
   const shown = all.filter(doc => contactInScope(doc, state) && found(doc));
   const entries = entriesOfContacts(state);
   const project = state.selected_project === NO_PROJECT ? t('people.without_project')
@@ -172,7 +173,7 @@ function renderRow(doc, entries) {
   const row = pressable(accEl('div', 'list-row table__row people-row'));
   row.dataset.contact = doc.doc_id;
   row.title = t('open.named', { name });
-  const reach = doc.contact?.email?.[0] ?? doc.contact?.phone?.[0] ?? '';
+  const reach = entryText(doc.contact?.email?.[0] ?? doc.contact?.phone?.[0]) ?? '';
   row.append(faceEl(doc), nameCell(doc, name, 'people-row__name'), accEl('span', 'meta people-row__reach', reach),
     accEl('span', 'meta people-row__n', n ? t('count.entries', { n }) : ''),
     accEl('span', 'meta people-row__last', latest ? shortDate(latest) : ''));

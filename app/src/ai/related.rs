@@ -67,7 +67,7 @@ impl Own {
             && let Some(entry) = app.vault.index().entry(id)
             && let Some(contact) = &entry.doc().roles().contact
         {
-            addresses.extend(contact.email.iter().map(|a| a.to_lowercase()));
+            addresses.extend(contact.email.iter().map(|a| a.value.to_lowercase()));
         }
         Own { addresses, me }
     }

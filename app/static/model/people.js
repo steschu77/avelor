@@ -24,6 +24,10 @@ export function circleOf(doc) {
   return doc.contact?.circle ?? 'known';
 }
 
+// The text of `entry`, an email, a phone or an address of a contact: a text
+// alone or `{ value, label }` (vault.md#contact).
+export const entryText = entry => entry?.value ?? entry;
+
 const nameKey = name => String(name ?? '').trim().toLowerCase() || null;
 const ibanKey = iban => String(iban ?? '').replace(/\s+/g, '').toUpperCase() || null;
 const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/;
@@ -38,7 +42,7 @@ function contactIndex() {
   for (const doc of entities.values()) {
     if (doc.kind !== 'contact') continue;
     index.byId.set(doc.doc_id, doc);
-    for (const address of doc.contact?.email ?? []) put(index.byAddress, nameKey(address), doc);
+    for (const address of doc.contact?.email ?? []) put(index.byAddress, nameKey(entryText(address)), doc);
     put(index.byIban, ibanKey(doc.contact?.iban), doc);
     put(index.byTitle, nameKey(doc.title), doc);
   }

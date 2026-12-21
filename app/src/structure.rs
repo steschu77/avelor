@@ -1066,6 +1066,13 @@ Body
         assert!(contact.get("email").is_none(), "{contact}");
         assert_eq!(contact["circle"], "close");
 
+        let phones = json!(["+1-555-0177", { "value": "+1-555-0178", "label": "work" }]);
+        let contact = edit(json!({ "contact.phone": phones, "contact.org": "City Hall" }));
+        assert_eq!(
+            (&contact["phone"], &contact["org"]),
+            (&phones, &json!("City Hall"))
+        );
+
         let friends = json!({ "fields": { "contact.circle": "friends" } });
         let sent = h.call("edit_entities", json!({ "ids": [id], "change": friends }));
         assert_eq!(

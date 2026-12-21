@@ -18,6 +18,7 @@ import { t } from '../../core/text.js';
 import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, dayStart, everyMidnight, localDay, shortDate } from '../../core/format.js';
 import { store } from '../../model/state.js';
 import { entities, matchesFilter, parseContact, projectNames, projects } from '../../model/entities.js';
+import { entryText } from '../../model/people.js';
 import { leaveThreadLocal } from '../../model/structure.js';
 import { isPlanned, tripGaps, tripSummary } from '../../model/trip.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
@@ -81,7 +82,7 @@ function summaryOf(doc) {
   } else if (doc.list) {
     parts.push(t('count.items', { n: doc.list.items?.length ?? 0 }));
   } else if (doc.contact) {
-    parts.push(doc.contact.phone?.[0] ?? doc.contact.email?.[0]);
+    parts.push(entryText(doc.contact.phone?.[0] ?? doc.contact.email?.[0]));
   } else if (doc['bank-account']) {
     parts.push(doc['bank-account'].bank, doc['bank-account'].number);
   } else if (doc.statement) {
