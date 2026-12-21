@@ -620,7 +620,8 @@ narrowing it, every contact shows.
 - **The head** counts the contacts shown, and names the project ("14
   contacts · in The Money Pit"); New contact makes one
   (`panel.md#new-entries`).
-- **The bar**: a box that filters by name or address, and the order
+- **The bar**: a box that filters by name, what they are called or
+  address, and the order
   within a circle, for the session: Name, Recent (the newest entry
   first) or Most (the most entries first).
 - **The household** as tiles: the face, the name ("me" after the user's,

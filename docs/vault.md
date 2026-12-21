@@ -500,11 +500,28 @@ A contact is a markdown file with the following additional fields:
   `household` (the vault's users), `close` (family and friends), `known`
   (people and firms the household deals with) or `other` (seen in the
   vault, nothing more); without one, `known`, which isn't written,
-* `email`: [string],
-* `phone`: [string],
-* `address`: [string],
+* `called`: string, what they are called,
+* `org`: ContactRef, where they work,
+* `role`: string, what they do there,
+* `email`, `phone`, `address`: a list each, an entry its text or, with a
+  label, a map of `value` and `label`,
 * `birthday`: Date,
 * `iban`: string.
+
+```yaml
+contact:
+  type: person
+  org: Springfield Middle School
+  role: teacher
+  email: [john.keating@example.com]
+  phone:
+  - +1-555-0177
+  - value: +1-555-0178
+    label: work
+```
+
+A label is any text; the card offers `mobile`, `home` and `work`
+(`panel.md#field-edits`). An entry whose label goes is its text again.
 
 The content of the markdown can be used to store additional information
 about the contact.
