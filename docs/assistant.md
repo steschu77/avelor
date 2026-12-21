@@ -38,6 +38,8 @@ both can be on screen, and what follows holds for both.
   so), the card beside it the item the conversation is linked to; one
   linked to nothing opens in the lens. Only a new selection opens it, so a
   chat closed stays closed. Nothing shown, the tab says to select an item.
+  A conversation opens at its end, and one that grew while another tab was
+  shown is at its end again (`shown`); a place read further up stays.
   A card's chat
   button carries a dot while conversations are linked to the card
   (`renderCardChat`, `panel.md#card-actions`).

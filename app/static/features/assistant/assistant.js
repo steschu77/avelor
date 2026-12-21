@@ -21,7 +21,10 @@ const chat = createChat(chatEl);
 
 registerContextTab({
   id: 'conversation', title: t('kind.conversation'), el: $('assistant'),
-  show: focus => { if (focus) chat.focus({ preventScroll: true }); },
+  show: focus => {
+    chat.shown();
+    if (focus) chat.focus({ preventScroll: true });
+  },
 });
 
 // The item the panel shows: the thread in the thread view, the entity in
@@ -43,7 +46,10 @@ function assistantShow(state) {
   }
   chatEl.hidden = !item;
   noneEl.hidden = !!item;
-  if (item) chat.show(item, open);
+  if (item) {
+    chat.show(item, open);
+    chat.shown();
+  }
 }
 
 // A new conversation about what is shown, beside it; with nothing shown or

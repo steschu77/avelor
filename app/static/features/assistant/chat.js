@@ -187,7 +187,8 @@ function renderAssistantNotes(node, message) {
 // switcher, or a new one (null). Returns what its owner drives it with:
 // `show` (what it is about), `openChat`, `begun` (whether it shows a
 // conversation, or the first message of one is typed or being sent),
-// `focus` (the input), `scrollToEnd` and `update` (the vault has changed).
+// `focus` (the input), `scrollToEnd`, `shown` (it is on screen again) and
+// `update` (the vault has changed).
 export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
   el.append($('chat-template').content.cloneNode(true));
   const assistantMessagesEl = el.querySelector('.chat__messages');
@@ -204,6 +205,7 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
   let assistantSend = null; // { draft } of a chat_send not answered yet
   let assistantEditing = null; // { id, markdown } of the user message being edited
   let assistantNotice = null; // what went wrong with the last send, stop or switch
+  let assistantOwesEnd = false; // drawn while hidden, where scrolling does nothing
   // the item's id ('' for none) -> the conversation last shown for it
   const assistantLastOpen = new Map();
   // message id -> { el, label, body, role, editor?, actions, html, ... }
@@ -456,6 +458,13 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
 
   function assistantScrollDown() {
     assistantMessagesEl.scrollTop = assistantMessagesEl.scrollHeight;
+    assistantOwesEnd = !assistantMessagesEl.getClientRects().length;
+  }
+
+  // What was drawn while the chat was hidden shows its end now; else it
+  // stays where it was read.
+  function assistantShown() {
+    if (assistantOwesEnd) assistantScrollDown();
   }
 
   function assistantDraftText() {
@@ -838,6 +847,7 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
     begun: () => !!(assistantOpen || assistantSend || assistantDraftText()),
     focus: options => assistantInput.focus(options),
     scrollToEnd: assistantScrollDown,
+    shown: assistantShown,
     update,
   };
 }
