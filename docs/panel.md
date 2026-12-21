@@ -257,8 +257,8 @@ several — and otherwise uses the entity's first thread in the vault
 (`threadOf`), or `null` for a standalone entity. A thread the entity still
 names but that isn't in the vault — dissolved while the entity was in the
 trash — is skipped. Under the calendar lens it does more
-(`panel.md#the-day-view`), and an AI conversation linked to nothing shows
-the Assistant lens (`ui.md#assistant-lens`).
+(`panel.md#the-day-view`), and an AI conversation linked to a project or
+to nothing shows the Assistant lens (`ui.md#assistant-lens`).
 
 Three related but independent things happen when an entity becomes "the
 one in view":
@@ -685,6 +685,10 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   `leave_project`). Only a pill is a valid target (`features/sidebar.js`),
   highlighted (`.is-drop-target`) while dragged over. A card's head dragged
   out of a thread joins a project the same way.
+- **Ask**: before the header's menu (`#project-ask-btn`), the Assistant
+  lens about the project (`ui.md#assistant-lens`), in every lens but that
+  one; with a card's dot, titled with how many, while there are
+  conversations about it.
 - **The header's menu**: at the head's end, the pill's menu
   (`projectMenu`, `features/projects.js`), with Blueprint ▸ while the
   project has none (`#blueprint`) and Link to… while it has no link,

@@ -1,8 +1,8 @@
 # Avelor — Assistant
 
 > The AI assistant: conversations about the shown document or thread, also
-> beside a card in the half-open panel, and about the whole vault in a lens
-> of their own, a reply kept as a document or a task, the tasks a reply
+> beside a card in the half-open panel, and about a project or the whole
+> vault in a lens of their own, a reply kept as a document or a task, the tasks a reply
 > proposes, the context it sends, what a reply looks up, and how a reply streams. The model that answers is
 > picked in the
 > assistant's head (`accounts.md#model-choice`); the conversation format,
@@ -14,8 +14,9 @@ The assistant lives in the Conversation tab of the panel's context column
 (`features/assistant/assistant.js`, `panel.md#context-column`): a chat
 (`createChat`, `features/assistant/chat.js`) about what the panel shows.
 Its conversations are saved in `Conversations/`, each linked to the document
-or thread the panel showed when it started. A conversation linked to
-nothing is the Assistant lens's, a chat of its own (`ui.md#assistant-lens`):
+or thread the panel showed when it started. A conversation linked to a
+project or to nothing is the Assistant lens's (`isLensConversation`,
+`model/entities.js`), a chat of its own (`ui.md#assistant-lens`):
 both can be on screen, and what follows holds for both.
 
 - A card's Ask opens the assistant beside the card
@@ -36,7 +37,7 @@ both can be on screen, and what follows holds for both.
   conversation selected, in a lens, on the dashboard or through Go to,
   opens itself: the panel half-open on this tab (at full width it stays
   so), the card beside it the item the conversation is linked to; one
-  linked to nothing opens in the lens. Only a new selection opens it, so a
+  of the lens's opens there. Only a new selection opens it, so a
   chat closed stays closed. Nothing shown, the tab says to select an item.
   A conversation opens at its end, and one that grew while another tab was
   shown is at its end again (`shown`); a place read further up stays.
@@ -74,13 +75,13 @@ both can be on screen, and what follows holds for both.
     host's `plain_title` makes a conversation's title, but cut at a word to
     at most 80 characters, not 60; else the conversation's title). It is
     `linked-to` the conversation's entity and in its projects, else in the project selected in the sidebar
-    (`projectsFor`, `model/entities.js`). The conversation stays; the reply notes "Saved"
+    (`projectsFor`, `model/entities.js`); in the lens, linked to nothing. The conversation stays; the reply notes "Saved"
     and the title, with Open, for this session, while the document is in
     the vault. The card shows the document among its links; its title can
     be changed there.
   - **+ Task from this** (the `task.with` action: `newTaskWith`,
     `features/new.js`) makes a task for what the panel shows, in the lens
-    one linked to nothing, the reply its text, and opens it, its title
+    one linked to nothing, in the project picked, the reply its text, and opens it, its title
     being typed (`panel.md#new-entries`). A
     reply showing personal values makes it `masked`. The conversation stays
     beside it.
@@ -285,11 +286,11 @@ Stop and a vault switch end a run as they end a reply.
 | L3 | Stop | Stop | `chat_stop` → partial reply written, `conversation`, `ok` | — |
 | L4 | Retry, edit and resend | click own message, edit, Enter → `assistantResend` | `chat_send {retry}` or `{text, parent}` | sibling branch |
 | L5 | Switch sibling | ‹ › | `chat_select` → `active` written → `conversation`, `ok` | — |
-| L6 | Switch / new conversation | switcher menu; Go to's New conversation (`chat.new`), about what is shown, in the lens with nothing shown or from the lens; the dashboard's + New conversation, in the lens (`chat.in_lens`) | `chat_open`, or a first `chat_send` | — |
+| L6 | Switch / new conversation | switcher menu; Go to's New conversation (`chat.new`), about what is shown, in the lens with nothing shown or from the lens; the dashboard's + New conversation, in the lens (`chat.in_lens`), about the project picked if one is | `chat_open`, or a first `chat_send` | — |
 | L7 | Pick the model, setup guide | the head's picker, or the guide's button → `aiShowModels` → a model → `assistantPickModel`; without a provider or key, or at the spend limit, the guide's button opens Accounts | `set_vault_settings {chat_model}` → `vault_settings`, `ok` | chats answered by the picked model |
-| L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel; the card of a conversation about nothing: the lens |
+| L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel; the card of one of the lens's conversations: the lens |
 | L9 | Save a reply as a document | Save as document under a written reply → `assistantSaveReply` | `create_entity {roles: {document}, title, content, projects, linked_to?}` → `entity`, `ok {id}` | the conversation stays; the reply notes the document, with Open; the card lists it among its links |
-| L10 | Task from a reply | "+ Task from this" → `newTaskWith` → `makeNew('task')` | as D8 (`panel.md`) | a task for what the panel shows, in the lens one linked to nothing, the reply its text, its title being typed |
+| L10 | Task from a reply | "+ Task from this" → `newTaskWith` → `makeNew('task')` | as D8 (`panel.md`) | a task for what the panel shows, in the lens one linked to nothing, in the project picked, the reply its text, its title being typed |
 | L11 | Apply proposals | Apply under a reply → `applyTicked` | `apply_proposals {conversation, proposals}` → `entity` each, `ok` | the ticked ones' tasks, as one step; their rows offer Open, the status bar Undo |
 | L12 | Drop a proposal | a row's × | `drop_proposal {conversation, proposal}` → `conversation`, `ok` | the row is gone, for good |
 

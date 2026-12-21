@@ -9,9 +9,9 @@ import { t } from '../core/text.js';
 import { isLink } from '../editor/links.js';
 import { savePrefs, store } from '../model/state.js';
 import { showError } from '../model/state.js';
-import { entities, isUnlinkedConversation, threadOf, threads } from '../model/entities.js';
+import { entities, isLensConversation, threadOf, threads } from '../model/entities.js';
 import { transactionById, transactionOf } from '../model/bank.js';
-import { projects } from '../model/entities.js';
+import { projectScope, projects } from '../model/entities.js';
 import { calendarDayOf } from '../model/calendar.js';
 import { closeVaultArea } from '../ui/page.js';
 
@@ -31,9 +31,11 @@ export function selectFilter(patch) {
 // standalone. The calendar's panel shows a day: an entity it lists is
 // focused there, an event of the calendar selects its (first) day and an
 // open task its due day, and anything else is shown in the Documents lens.
-// An AI conversation about nothing shows the Assistant lens, where it opens.
+// An AI conversation about a project or nothing shows the Assistant lens,
+// where it opens.
 export function selectDocument(doc_id, thread_id = null) {
-  if (isUnlinkedConversation(entities.get(doc_id))) selectLens('assistant');
+  const doc = entities.get(doc_id);
+  if (isLensConversation(doc)) showItsLens(doc);
   selectInLens(doc_id, thread_id);
 }
 
@@ -120,6 +122,14 @@ export function documentsIfCalendar() {
 export function selectLens(selected_lens) {
   closeVaultArea();
   store.setState({ selected_lens });
+}
+
+// The Assistant lens for its conversation `doc`: with the project it is
+// about picked, or none.
+export function showItsLens(doc) {
+  const project = doc.linked_to ?? null;
+  if (project !== projectScope()) selectFilter({ selected_project: project });
+  selectLens('assistant');
 }
 
 // Open a link clicked in a preview (an editor's `onLinkClick`, a reply of

@@ -8,7 +8,7 @@
 import { runAction } from '../core/actions.js';
 import { $, accEl } from '../core/dom.js';
 import { t } from '../core/text.js';
-import { entities, isUnlinkedConversation } from '../model/entities.js';
+import { entities, isLensConversation } from '../model/entities.js';
 import { store } from '../model/state.js';
 import { coveredMode, expandPanel, selectDocument } from './selection.js';
 import { dayShows } from './selection.js';
@@ -80,9 +80,10 @@ export function openLinkedTab(doc_id) {
 // A card's Ask: the Conversation tab beside the card, the panel
 // half-open (`panel_size: 'chat'`; at full width it stays so), the input
 // focused. Pressed while the chat is open, it goes back to the normal panel.
-// A conversation about nothing opens in the Assistant lens instead.
+// A conversation about a project or nothing opens in the Assistant lens
+// instead.
 export function toggleCardChat(doc_id) {
-  if (isUnlinkedConversation(entities.get(doc_id))) {
+  if (isLensConversation(entities.get(doc_id))) {
     runAction('chat.in_lens', doc_id);
     return;
   }

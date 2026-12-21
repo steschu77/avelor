@@ -39,7 +39,7 @@ The window shows its page in the system's web view (WebView2 on Windows, WebKitG
 ## Features
 
 - **A vault of plain files.** Documents, emails, notes, tasks, events, contacts, lists, and records are Markdown and YAML files in a folder you own. Edits are saved straight to the file; deleted entities move to a trash folder inside the vault.
-- **Lenses on your data.** A dashboard of cards (the week, tasks, upcoming events, payments, recent files), a document list, a timeline, a calendar, a bank view, and your contacts by circle, closest first, each following one filter by project, source, or words. One more lens is for chats about the whole vault.
+- **Lenses on your data.** A dashboard of cards (the week, tasks, upcoming events, payments, recent files), a document list, a timeline, a calendar, a bank view, and your contacts by circle, closest first, each following one filter by project, source, or words. One more lens is for chats about a project or the whole vault.
 - **Projects, threads, and links.** Documents are grouped into projects and threads, linked to each other (a task to its letter, a payment to its bill), and labeled.
 - **A WYSIWYG editor.** Lists, checklists, tables, code blocks, links, and images, written back to Markdown; a change made to a file outside the app is taken in without losing yours.
 - **Google account sync.** Gmail and Google Calendar sync into the vault: email fetched by a filter or kept in sync automatically, its attachments saved and new email announced; calendars two-way with full access, an event changed on both sides kept as a copy, never overwritten.

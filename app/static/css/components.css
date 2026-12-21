@@ -89,8 +89,8 @@
   color: var(--c-on-accent);
 }
 
-/* a card's Ask while conversations are linked to the card (features/panel/panel.js):
-   a dot in its corner */
+/* a card's Ask while conversations are linked to the card (features/panel/panel.js),
+   a project's while some are to it (features/header.js): a dot in its corner */
 .tool[data-conversations] {
   position: relative;
 }
