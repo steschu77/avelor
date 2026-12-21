@@ -765,8 +765,17 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
+    /// Mark `root` in the app config as being opened, none once the page has
+    /// shown it (`api::open_vault`, `api::vault_shown`).
+    pub fn mark_opening(&mut self, root: Option<PathBuf>) {
+        let saved = self.config.set_opening(root);
+        self.config_saved(saved);
+    }
+
+    // ------------------------------------------------------------------------
     /// How a write of the config for a change no request asked for went (the
-    /// window's state, the vault remembered on a switch): a failure is shown
+    /// window's state, the vault remembered on a switch, the vault being
+    /// opened): a failure is shown
     /// in the status bar (`notice`), the error logged.
     fn config_saved(&self, saved: Result<()>) {
         if let Err(e) = saved {

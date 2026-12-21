@@ -52,6 +52,11 @@ body[data-vault="none"] [data-needs-vault]:hover {
   border-color: var(--c-ink);
 }
 
+/* a vault's path as the note */
+.welcome__tile--path>.note {
+  overflow-wrap: anywhere;
+}
+
 /* New vault's sheet, on the welcome or as a page of its own */
 .welcome__sheet {
   padding: 14px 16px;

@@ -113,8 +113,16 @@ rpcOn('vault', ({ state }) => {
   if (state === 'indexing' && page && page.ofVault !== false) page.close();
 });
 
+// Once the page has rendered a vault open, the host no longer counts it as
+// being opened (`vault_shown`): the renders run in the next frame, and a
+// task queued there runs after them.
+store.subscribe(state => state.vault_state, vault_state => {
+  if (vault_state === 'open') requestAnimationFrame(() => setTimeout(() => rpcCall('vault_shown')));
+});
+
 // The page listens: the host opens the vault of the last session, and
-// says which (none: the welcome), Google's client, the language, who the
-// user is, and where a new vault goes.
-rpcCall('ready').then(({ vault, google_client, language, me, vaults_in, env_keys }) =>
-  store.setState({ welcome: !vault, google_client, language, me, vaults_in, env_keys }));
+// says which (none: the welcome, which offers one it didn't open as its
+// opening wasn't shown), Google's client, the language, who the user is,
+// and where a new vault goes.
+rpcCall('ready').then(({ vault, unfinished, google_client, language, me, vaults_in, env_keys }) =>
+  store.setState({ welcome: !vault, unfinished, google_client, language, me, vaults_in, env_keys }));

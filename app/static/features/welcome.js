@@ -3,14 +3,16 @@
 // opens says so only once its files are listed). `body[data-vault="none"]`
 // says it is shown (css/areas/welcome.css). New vault... makes a vault in a
 // folder of its own (`new_vault`, its sheet `newVaultSheet`); Open a
-// vault... picks one on the host (`vault.switch`). Meanwhile what needs a
-// vault is greyed and says so (`askForVault`).
+// vault... picks one on the host (`vault.switch`). A vault the host didn't
+// open, as its opening last time wasn't shown (`unfinished`), comes first:
+// Open again. Meanwhile what needs a vault is greyed and says so
+// (`askForVault`).
 
 import { registerAction, runAction } from '../core/actions.js';
 import { $, accEl } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { store } from '../model/state.js';
+import { showError, store } from '../model/state.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
 import { informActions } from '../ui/statusbar.js';
 
@@ -18,7 +20,7 @@ const welcomeEl = $('welcome');
 let making = false; // New vault's sheet is open on the welcome
 
 function renderWelcome() {
-  const { welcome, vault_state } = store.getState();
+  const { welcome, vault_state, unfinished } = store.getState();
   const shown = welcome && vault_state === 'none';
   if (shown) document.body.dataset.vault = 'none';
   else delete document.body.dataset.vault;
@@ -30,14 +32,22 @@ function renderWelcome() {
     return;
   }
   const col = accEl('div', 'welcome__col');
-  col.append(accEl('h1', 'page-title', t('welcome.title')), accEl('p', 'page-text', t('welcome.text')));
+  const text = unfinished ? t('welcome.unfinished', { name: unfinished.name }) : t('welcome.text');
+  col.append(accEl('h1', 'page-title', t('welcome.title')), accEl('p', 'page-text', text));
   const tiles = accEl('div', 'welcome__tiles');
   const make = welcomeTile(t('vault.new_dots'), t('welcome.new_note'), t('welcome.new_tag'), () => {
     making = !making;
     renderWelcome();
   });
-  make.classList.add('welcome__tile--main');
   make.setAttribute('aria-expanded', String(making));
+  if (unfinished) {
+    const { path, name } = unfinished;
+    const again = welcomeTile(t('welcome.again', { name }), path, t('welcome.again_tag'), () => openAgain(path));
+    again.classList.add('welcome__tile--main', 'welcome__tile--path');
+    tiles.append(again);
+  } else {
+    make.classList.add('welcome__tile--main');
+  }
   tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), openVault));
   col.append(tiles);
   if (making) {
@@ -60,6 +70,12 @@ function welcomeTile(name, note, tag, run) {
 }
 
 const openVault = () => runAction('vault.switch');
+
+// It was opened before, so a folder the host would ask about first was
+// agreed to already.
+function openAgain(path) {
+  rpcCall('switch_vault', { path, sure: true }).catch(e => showError(e.message));
+}
 
 // New vault...: on the welcome its sheet; with a vault open a page of its
 // own, which closes once the new vault opens (app.js).

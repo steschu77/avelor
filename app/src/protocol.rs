@@ -80,6 +80,7 @@ enum Command {
     SetVaultSettings(vault_settings::SettingsChange),
     RevealVault,
     RebuildIndex,
+    VaultShown,
     /// The window's zoom or fullscreen (`api::window`).
     Window(Step),
     /// The entities holding the words (`search`).
@@ -445,6 +446,7 @@ impl Command {
             "set_vault_settings" => Command::SetVaultSettings(from_value(args)?),
             "reveal_vault" => Command::RevealVault,
             "rebuild_index" => Command::RebuildIndex,
+            "vault_shown" => Command::VaultShown,
             "window" => Command::Window(from_value(args)?),
             "search" => Command::Search(from_value(args)?),
             "open_url" => Command::OpenUrl(from_value(args)?),
@@ -569,6 +571,7 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::SetVaultSettings(a) => vault_settings::set_vault_settings(app, req, a),
         Command::RevealVault => api::reveal_vault(app, req),
         Command::RebuildIndex => api::rebuild_index(app, req),
+        Command::VaultShown => api::vault_shown(app, req),
         Command::Window(a) => api::window(app, req, a.step),
         Command::Search(a) => search::search(app, req, a.text),
         Command::OpenUrl(a) => api::open_url(app, req, a.url),
