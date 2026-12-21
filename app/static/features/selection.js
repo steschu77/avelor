@@ -9,7 +9,7 @@ import { t } from '../core/text.js';
 import { isLink } from '../editor/links.js';
 import { savePrefs, store } from '../model/state.js';
 import { showError } from '../model/state.js';
-import { entities, threadOf, threads } from '../model/entities.js';
+import { entities, isUnlinkedConversation, threadOf, threads } from '../model/entities.js';
 import { transactionById, transactionOf } from '../model/bank.js';
 import { projects } from '../model/entities.js';
 import { calendarDayOf } from '../model/calendar.js';
@@ -31,7 +31,15 @@ export function selectFilter(patch) {
 // standalone. The calendar's panel shows a day: an entity it lists is
 // focused there, an event of the calendar selects its (first) day and an
 // open task its due day, and anything else is shown in the Documents lens.
+// An AI conversation about nothing shows the Assistant lens, where it opens.
 export function selectDocument(doc_id, thread_id = null) {
+  if (isUnlinkedConversation(entities.get(doc_id))) selectLens('assistant');
+  selectInLens(doc_id, thread_id);
+}
+
+// Selects an entity as `selectDocument` does, such a conversation in the
+// lens shown: in Documents, where it was asked for, and on start.
+export function selectInLens(doc_id, thread_id = null) {
   const selection = selectionOf(doc_id, thread_id);
   const { selected_lens, selected_new } = store.getState();
   if (selected_lens === 'calendar' && selected_new !== doc_id && !dayShows(doc_id)) {
@@ -107,7 +115,7 @@ export function documentsIfCalendar() {
   return store.getState().selected_lens === 'calendar' ? { selected_lens: 'documents' } : {};
 }
 
-// A lens picked (its tab, Ctrl+1 to Ctrl+6, Go to): the vault page that
+// A lens picked (its tab, Ctrl+1 to Ctrl+7, Go to): the vault page that
 // covers the lenses closes.
 export function selectLens(selected_lens) {
   closeVaultArea();
@@ -184,7 +192,7 @@ export function restoreSelection(reveal) {
     if (selected_entity || selected_thread) {
       remember([selected_entity, selected_thread]); // selected meanwhile
     } else if (entities.has(entity)) {
-      selectDocument(entity, thread || null);
+      selectInLens(entity, thread || null);
       reveal(entity);
     } else if (threads.has(thread)) {
       selectById(thread);

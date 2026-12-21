@@ -1,5 +1,6 @@
 /* The context column (features/context.js), the Linked tab
-   (features/linked.js) and the assistant (features/assistant/). */
+   (features/linked.js) and the assistant (features/assistant/), in the
+   column and in its lens (features/lenses/assistant.js). */
 
 /* The context column (context.js): tabs about what the panel shows,
    raised over the panel's body */
@@ -118,6 +119,26 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* the Assistant lens: the chat as a column in the middle, the head's line
+   and the scrollbar the lens's, the input at its foot */
+.chat--lens {
+  border-top: 1px solid var(--c-line);
+  background: var(--c-card);
+}
+
+.chat--lens>.chat__head,
+.chat--lens>.chat__messages {
+  padding-inline: max(var(--p-pane), calc((100% - var(--w-chat)) / 2));
+}
+
+.chat--lens>.chat__messages {
+  flex: 1;
+}
+
+.chat--lens>.chat__compose {
+  margin-inline: max(var(--p-pane), calc((100% - var(--w-chat)) / 2));
 }
 
 .chat__msg {

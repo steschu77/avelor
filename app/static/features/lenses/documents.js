@@ -34,7 +34,7 @@ import { excerptNodes, markedNodes } from '../../ui/marks.js';
 import {
   dropTarget, endDragPreview, startDragPreview, takeMemberDrops,
 } from '../../ui/dropzone.js';
-import { markSelection, selectById, selectDocument } from '../selection.js';
+import { markSelection, selectById, selectDocument, selectInLens } from '../selection.js';
 import { selectFilter } from '../selection.js';
 import { selectLens } from '../selection.js';
 import { readOnlyTag } from './read-only.js';
@@ -546,7 +546,7 @@ function showInDocuments(id, { behind = false } = {}) {
   docTypes.show(typeOf(members.find(doc => matchesFilter(doc))));
   showLens('documents', behind);
   if (thread) selectById(id);
-  else selectDocument(id);
+  else selectInLens(id);
   revealInDocuments(id);
 }
 registerAction({ id: 'documents.show', title: t('docs.show_in_documents'), run: showInDocuments });

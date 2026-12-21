@@ -1,7 +1,8 @@
 // A chat with the assistant (assistant.md): conversations with the model
 // picked for them (the vault's settings, picked in the head:
 // accounts.md#model-choice). `createChat` makes one in an element, with a
-// state of its own; the panel's is features/assistant/assistant.js. A
+// state of its own: the panel's (features/assistant/assistant.js) and the
+// Assistant lens's (features/lenses/assistant.js). A
 // conversation is an entity in the vault, linked to the entity or thread
 // the chat was about when it started; the switcher lists the conversations
 // linked to that. The host checks the picked model (`aiModelOf` mirrors
@@ -180,10 +181,14 @@ function renderAssistantNotes(node, message) {
   node.notes.replaceChildren(...notes);
 }
 
-// A chat in `el`, which gets the markup of index.html's template. Returns
-// what its owner drives it with: `show` (what it is about), `openChat`,
-// `focus` (the input) and `update` (the vault has changed).
-export function createChat(el) {
+// A chat in `el`, which gets the markup of index.html's template.
+// `wholeVault`: it is never about an item (the lens's), so a reply's task
+// links to none; `onSwitch(id)`: the user picked a conversation in the
+// switcher, or a new one (null). Returns what its owner drives it with:
+// `show` (what it is about), `openChat`, `begun` (whether it shows a
+// conversation, or the first message of one is typed or being sent),
+// `focus` (the input), `scrollToEnd` and `update` (the vault has changed).
+export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
   el.append($('chat-template').content.cloneNode(true));
   const assistantMessagesEl = el.querySelector('.chat__messages');
   const assistantModelEl = el.querySelector('.ai-pick');
@@ -191,6 +196,7 @@ export function createChat(el) {
   const assistantTitleEl = el.querySelector('.chat__title');
   const assistantInputEl = el.querySelector('.chat__input');
   const assistantSendEl = el.querySelector('.chat__send');
+  if (wholeVault) assistantSwitchEl.title = t('assistant.switch_title_vault');
 
   let assistantItem = null; // the id of the entity or thread it is about, or null
   let assistantOpen = null; // the id of the conversation shown, or null for a new one
@@ -393,7 +399,10 @@ export function createChat(el) {
       label: conversation.title || t('untitled'),
       hint: conversation.date ? DAY_SHORT_MONTH.format(conversation.date) : '',
       checked: conversation.doc_id === assistantOpen,
-      run: () => assistantOpenChat(conversation.doc_id),
+      run: () => {
+        assistantOpenChat(conversation.doc_id);
+        onSwitch?.(conversation.doc_id);
+      },
     }));
     items.push({
       label: t('chat.new_conversation'),
@@ -401,6 +410,7 @@ export function createChat(el) {
       separator: conversations.length > 0,
       run: () => {
         assistantOpenChat(null);
+        onSwitch?.(null);
         assistantInput.focus();
       },
     });
@@ -670,7 +680,7 @@ export function createChat(el) {
       id: message.id, el, label, body, looked, notes, role: 'assistant', actions, task, saved: null, content: '', html: null,
       personal: false, proposals: [], proposalsEl: null, message: null, doing: false,
     };
-    task.addEventListener('click', () => runAction('task.with', node.html, node.personal));
+    task.addEventListener('click', () => runAction('task.with', node.html, node.personal, wholeVault ? '' : undefined));
     return node;
   }
 
@@ -825,7 +835,9 @@ export function createChat(el) {
   return {
     show,
     openChat: assistantOpenChat,
+    begun: () => !!(assistantOpen || assistantSend || assistantDraftText()),
     focus: options => assistantInput.focus(options),
+    scrollToEnd: assistantScrollDown,
     update,
   };
 }

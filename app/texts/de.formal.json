@@ -45,6 +45,7 @@
   "chat.guide.pick": "Wählen Sie das Modell, mit dem Unterhaltungen beantwortet werden.",
   "chat.guide.tick": "Haken Sie unter Konten ein Modell an und wählen Sie es dann für Unterhaltungen.",
   "chat.pick_to_chat": "Wählen Sie ein Modell zum Chatten",
+  "chat.select_hint": "Wählen Sie einen Eintrag, um etwas dazu zu fragen.",
   "chat.sent_only": "Was Sie eingeben und was der Assistent im Tresor nachschlägt, wird an {model} gesendet.",
   "chat.sent_with_item": "Was Sie eingeben, „{item}“ und was der Assistent im Tresor nachschlägt, wird an {model} gesendet.",
   "chat.you_at": "Sie · {time}",

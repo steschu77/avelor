@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { entity, vault } from './vault.js';
 import {
-  NO_PROJECT, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, knownThreads, likelyFirst, matchesFilter, me, parseContact,
+  NO_PROJECT, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isUnlinkedConversation, knownThreads, likelyFirst, matchesFilter, me, parseContact,
   projectNames, projectScope, projects, projectsFor, projectsInOrder, projectsOf, sourceKeyOf, threadMatchesFilter, threadMembers,
   threadOf, threadProjects, threads, watches,
 } from '../../static/model/entities.js';
@@ -150,6 +150,7 @@ test('the conversations with an AI on an entity, the newest first', () => {
     chat('5', '2027-07-10', { linked_to: null }),
   );
   equal([ids(assistantConversations('letter')), ids(assistantConversations(null))], [['3', '2', '1'], ['5']]);
+  equal([...entities.values()].filter(isUnlinkedConversation).map(doc => doc.doc_id), ['5']);
 });
 
 test('a contact of the vault, one named with an email, and one as written', () => {

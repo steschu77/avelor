@@ -2,22 +2,25 @@
 // (features/assistant/chat.js) about what the panel shows, in its context
 // column (expanded or half-open), the Conversation tab
 // (features/context.js). A card's Ask opens it beside the card
-// (`toggleCardChat`).
+// (`toggleCardChat`). A conversation about nothing is the Assistant
+// lens's (features/lenses/assistant.js): with nothing shown, the tab says
+// to select something.
 
 import { $ } from '../../core/dom.js';
-import { registerAction } from '../../core/actions.js';
+import { registerAction, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { entities, isAiConversation } from '../../model/entities.js';
+import { entities, isAiConversation, isUnlinkedConversation } from '../../model/entities.js';
 import { coveredMode, dayShows } from '../selection.js';
 import { registerContextTab, selectContextTab } from '../context.js';
 import { createChat } from './chat.js';
 
-const chatEl = $('assistant');
+const chatEl = $('assistant-chat');
+const noneEl = $('assistant-none');
 const chat = createChat(chatEl);
 
 registerContextTab({
-  id: 'conversation', title: t('kind.conversation'), el: chatEl,
+  id: 'conversation', title: t('kind.conversation'), el: $('assistant'),
   show: focus => { if (focus) chat.focus({ preventScroll: true }); },
 });
 
@@ -38,13 +41,18 @@ function assistantShow(state) {
     open = item;
     item = doc.linked_to ?? null;
   }
-  chat.show(item, open);
+  chatEl.hidden = !item;
+  noneEl.hidden = !!item;
+  if (item) chat.show(item, open);
 }
 
+// A new conversation about what is shown, beside it; with nothing shown or
+// in the Assistant lens, one about nothing there.
 registerAction({
   id: 'chat.new', group: 'assistant', title: t('chat.new_conversation'), icon: '#i-chat', also: t('chat.also'),
   when: vaultOpen,
   run: () => {
+    if (chatEl.hidden || store.getState().selected_lens === 'assistant') return runAction('chat.in_lens');
     if (store.getState().panel_size !== 'expanded') store.setState({ panel_size: 'chat' });
     selectContextTab('conversation', true);
     chat.openChat(null);
@@ -58,12 +66,13 @@ store.subscribe([
   state => state.selected_new, state => state.threads_rev,
 ], (_values, state) => assistantShow(state));
 
-// An AI conversation selected, in a lens, on the dashboard or through Go to,
-// opens beside what it is about: the panel half-open (at full width it
-// stays so) on the Conversation tab, the focus where it was. Only a new
-// selection opens it, so a chat closed stays closed.
+// An AI conversation about something, selected in a lens, on the dashboard
+// or through Go to, opens beside what it is about: the panel half-open (at
+// full width it stays so) on the Conversation tab, the focus where it was.
+// Only a new selection opens it, so a chat closed stays closed.
 store.subscribe(state => state.selected_entity, id => {
-  if (!isAiConversation(entities.get(id))) return;
+  const doc = entities.get(id);
+  if (!isAiConversation(doc) || isUnlinkedConversation(doc)) return;
   if (store.getState().panel_size !== 'expanded') store.setState({ panel_size: 'chat' });
   selectContextTab('conversation');
 });
