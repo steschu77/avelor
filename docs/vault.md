@@ -1199,7 +1199,11 @@ events or 50 ms have passed since the one before, the end with the last
 one. The UI thread puts each batch into the index, hands the reads the
 index took to the catalog and tells the page, so a file that is slow to
 read (a network share, an online-only file of a cloud folder) never
-blocks the window. The page gets one `entity` per file, as from any edit.
+blocks the window. The page gets one `entity` per file, as from any edit,
+and shows the indexing's new files paced: the lenses, the sidebar and the
+header render them a second after the last time at the earliest, and no
+sooner than twice as long as that render took; once the vault is open, at
+once (`raise`, `model/events.js`).
 When it ends, the log says how many files the indexing read in how many
 milliseconds and how many came from the catalog, the catalog keeps the
 index's files only, and the auto-syncs that are due start.
