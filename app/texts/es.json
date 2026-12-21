@@ -642,6 +642,9 @@
   "contact_label.none": "Sin tipo",
   "contact_label.use": "Usar «{label}»",
   "contact_label.work": "trabajo",
+  "contact_parts.in_the_vault": "En la bóveda",
+  "contact_parts.next": "Próximamente",
+  "contact_parts.people": "Personas",
   "contact_type.org": "Organización",
   "contact_type.person": "Persona",
   "context.open": "Abrir",
@@ -661,6 +664,14 @@
     "one": "{n} eliminado",
     "other": "{n} eliminados"
   },
+  "count.documents": {
+    "one": "{n} documento",
+    "other": "{n} documentos"
+  },
+  "count.emails": {
+    "one": "{n} correo",
+    "other": "{n} correos"
+  },
   "count.encrypted": {
     "one": "{n} cifrado",
     "other": "{n} cifrados"
@@ -676,6 +687,10 @@
   "count.entries": {
     "one": "{n} elemento",
     "other": "{n} elementos"
+  },
+  "count.events": {
+    "one": "{n} evento",
+    "other": "{n} eventos"
   },
   "count.failed": {
     "one": "{n} fallido",
@@ -703,6 +718,14 @@
   },
   "count.of_kind": "{kind}: {n}",
   "count.of_total": "{at} de {n}",
+  "count.others": {
+    "one": "{n} otro",
+    "other": "{n} otros"
+  },
+  "count.payments": {
+    "one": "{n} pago",
+    "other": "{n} pagos"
+  },
   "count.pushed": {
     "one": "{n} enviado",
     "other": "{n} enviados"
@@ -730,6 +753,10 @@
   "count.stopped": {
     "one": "{n} detenido",
     "other": "{n} detenidos"
+  },
+  "count.tasks": {
+    "one": "{n} tarea",
+    "other": "{n} tareas"
   },
   "count.tasks_proposed": {
     "one": "{n} tarea propuesta",

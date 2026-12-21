@@ -1,7 +1,8 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { NO_PROJECT, entities } from '../../static/model/entities.js';
-import { circleOf, contactInScope, contactOf, entriesOfContacts, entryText } from '../../static/model/people.js';
+import { store } from '../../static/model/state.js';
+import { circleOf, contactInScope, contactOf, entriesOf, entriesOfContacts, entryText, peopleOf } from '../../static/model/people.js';
 
 const FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
 const contact = (id, title, fields = {}, more = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields }, ...more });
@@ -47,6 +48,26 @@ test("a contact's entries: by id, address, IBAN, link and title, each once", () 
       },
     });
   equal(counts(), { anna: [3, [2027, 2, 1]], bob: [3, [2027, 3, 1]] });
+});
+
+test("a contact's entries as a list: the newest first, one without a date last, whatever is filtered", () => {
+  vault(ANNA, BOB,
+    mail('m1', '2027-01-03', { from: 'anna@berg.de' }),
+    { id: 'task', kind: 'task', title: 'Call', date: null, task: { assignee: '@anna' } },
+    { id: 's', kind: 'statement', title: 's', date: '2027-03-01', statement: { transactions: [{ id: 't1', date: '2027-02-01', amount: -5, iban: 'de123456' }] } },
+    mail('m2', '2027-01-04', { from: 'Anna Berg <anna@berg.de>' }));
+  const listed = () => entriesOf('anna').map(({ doc, transaction }) => transaction?.id ?? doc.doc_id);
+  equal(listed(), ['t1', 'm2', 'm1', 'task']);
+  store.setState({ selected_project: NO_PROJECT, selected_labels: ['x'] });
+  equal(listed(), ['t1', 'm2', 'm1', 'task']);
+  store.setState({ selected_project: null, selected_labels: [] });
+  equal(entriesOf('bob'), []);
+});
+
+test("an organization's people: the persons whose organization names it, by name", () => {
+  vault(contact('firm', 'Firm', { type: 'org' }), contact('sub', 'Sub', { type: 'org', org: 'Firm' }),
+    contact('carl', 'Carl', { org: 'firm ' }), contact('amy', 'Amy', { org: '@firm' }), contact('dan', 'Dan', { org: 'Elsewhere' }), BOB);
+  equal(peopleOf('firm').map(doc => doc.doc_id), ['amy', 'carl']);
 });
 
 test("a contact is in a project's scope without one or in it, and counts the scope's entries", () => {

@@ -291,29 +291,23 @@ mark {
 
 .text-list__item {
   align-self: stretch;
+  min-height: var(--h-control-sm);
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
 /* an entry's label, a quiet "+ Label" without one */
-.text-list__label {
-  flex: none;
-}
-
+.text-list__label,
 .text-list__copy {
   flex: none;
 }
 
-.text-list__label.is-empty,
-.text-list__copy,
-.text-list__remove {
+/* out of sight they leave their room to the text, and still take the focus */
+.text-list__item:not(:hover, :focus-within) :is(.is-empty:not([aria-expanded="true"]), .text-list__copy, .text-list__remove) {
+  position: absolute;
   opacity: 0;
-}
-
-.text-list__item:is(:hover, :focus-within) :is(.text-list__label, .text-list__copy, .text-list__remove),
-.text-list__label[aria-expanded="true"] {
-  opacity: 1;
+  pointer-events: none;
 }
 
 /* what Copy copies where the Clipboard API isn't offered, out of sight */
@@ -324,7 +318,8 @@ mark {
   opacity: 0;
 }
 
-/* a contact's organization, its face if the vault has it, and the role */
+/* a contact's organization, its face if the vault has it, and the role
+   under it */
 .work-field {
   flex: 1;
   min-width: 0;
@@ -336,6 +331,11 @@ mark {
 
 .work-field__org {
   gap: 6px;
+  padding: 0;
+}
+
+.work-field>.form-input:last-child {
+  flex-basis: 100%;
 }
 
 /* a recurring payment's fields, on its card and in New recurring payment

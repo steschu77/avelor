@@ -1232,6 +1232,24 @@ one typed in: an item with a new id, its fields open. Every write is the contact
 (`edit_entities`' `fields`, `vault.md#record`): `id-documents.<id>.<key>`,
 the item itself to remove it, the whole list for the first one.
 
+### What the vault holds of a contact <a id="contact-parts"></a>
+
+A contact's card has these parts before its editing toolbar, after its ID
+documents, each while it has something
+(`features/panel/contact-parts.js`). They read the whole vault, whatever
+the vault panel's filter shows, by the rule the People lens counts with
+(`ui.md#people`; `entriesOf`, `model/people.js`):
+
+- **People**, of an organization: the persons whose `org` names it
+  (`peopleOf`), by name, with the face and the role.
+- **Next**: the events that name the contact and are on or come within a
+  year, the three soonest, a recurring one by its next occurrence.
+- **In the vault**: how many entries name it, how many of each kind, and
+  the newest three up to now with their day. A transaction is an entry, a
+  payment here.
+
+A row's name selects what it names.
+
 ### A trip's event <a id="trip-fields"></a>
 
 An event that says what part of a trip it is (`event.type`,

@@ -636,6 +636,9 @@
   "contact_label.none": "No label",
   "contact_label.use": "Use “{label}”",
   "contact_label.work": "work",
+  "contact_parts.in_the_vault": "In the vault",
+  "contact_parts.next": "Next",
+  "contact_parts.people": "People",
   "contact_type.org": "Organization",
   "contact_type.person": "Person",
   "context.open": "Open",
@@ -649,6 +652,14 @@
     "other": "{n} conversations"
   },
   "count.deleted": "{n} deleted",
+  "count.documents": {
+    "one": "{n} document",
+    "other": "{n} documents"
+  },
+  "count.emails": {
+    "one": "{n} email",
+    "other": "{n} emails"
+  },
   "count.encrypted": "{n} encrypted",
   "count.ended": "{n} ended",
   "count.entities": {
@@ -658,6 +669,10 @@
   "count.entries": {
     "one": "{n} entry",
     "other": "{n} entries"
+  },
+  "count.events": {
+    "one": "{n} event",
+    "other": "{n} events"
   },
   "count.failed": "{n} failed",
   "count.files": {
@@ -676,6 +691,14 @@
   "count.new": "{n} new",
   "count.of_kind": "{n} {kind}",
   "count.of_total": "{at} of {n}",
+  "count.others": {
+    "one": "{n} other",
+    "other": "{n} others"
+  },
+  "count.payments": {
+    "one": "{n} payment",
+    "other": "{n} payments"
+  },
   "count.pushed": "{n} pushed",
   "count.read": "{n} read",
   "count.recurring_payments": {
@@ -686,6 +709,10 @@
   "count.restored": "{n} restored",
   "count.skipped": "{n} skipped",
   "count.stopped": "{n} stopped",
+  "count.tasks": {
+    "one": "{n} task",
+    "other": "{n} tasks"
+  },
   "count.tasks_proposed": {
     "one": "{n} task proposed",
     "other": "{n} tasks proposed"

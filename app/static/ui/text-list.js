@@ -84,7 +84,7 @@ export function textListField(values, key, write, { type = 'text', placeholder =
       commit();
       render();
     });
-    el.append(input, ...(labels ? [labelButton(row, i)] : []), ...(copy ? [copyButton(() => input.value)] : []), remove);
+    el.append(input, ...(copy ? [copyButton(() => input.value)] : []), remove, ...(labels ? [labelButton(row, i)] : []));
     return el;
   }
 
