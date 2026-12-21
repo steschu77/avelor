@@ -593,7 +593,8 @@ it myself, no cap"), living room ✓, "box 51 of 52", box 52 (labelled
 ### 5.5 Contacts
 
 One `contact` per person and firm of §2, with `email`, `phone` and `address`
-where known. Family and friends come from Alex's old phone
+where known, some with a label, a person's organization and role, and
+Lisa's school. Family and friends come from Alex's old phone
 (`import: origin: contacts_old_phone.vcf`), among them a contact named
 "DON'T ANSWER — car warranty"; the firms are created in the app. Extra
 fields:
