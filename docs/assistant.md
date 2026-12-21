@@ -131,7 +131,13 @@ prompt, fresh for every request:
   (`Index::attachments_of`; an email's, `email.md#attachments`), each under
   a line naming its file and title, an attachment not read left out;
 - a thread as its members, oldest first, each with its attachments the
-  same way.
+  same way;
+- a project as its file, its description, followed by its items
+  (`member_rows`, `agent/vault.rs`): a row each as `vault_search` gives one
+  (`#tools`), the newest first, without conversations, up to about 12,000
+  characters, then how many more there are. They pass the gate as a
+  thread's members do, and none go when the project itself is kept out.
+  The reply doesn't keep them.
 
 Each entity goes as far as its classification reaches the model
 (`vault.md#metadata`, `ai/policy.rs`, the one gate every request to a model
