@@ -24,7 +24,8 @@ export function titleHint(kind) {
 // sidebar, an event today from 9:00 to 10:00 in this PC's zone, in that
 // project's calendar if it can take new events, else in the one picked for
 // them (`newEventCalendar`). `prefill`: an event's `day`, or fields of its
-// block (`event`: a gap's stay or journey, features/gaps.js); the `project`
+// block (`event`: a gap's stay or journey, features/gaps.js); a contact's
+// `type`; the `project`
 // it starts in, in place of the selected one (a project's New here,
 // features/projects.js), or its `projects`; what it is `linked_to`; its body
 // as `html`; its `classification`.
@@ -37,10 +38,10 @@ function newEntryArgs(kind, prefill = {}) {
   return args;
 }
 
-function rolesOf(kind, scope, { day, event }) {
+function rolesOf(kind, scope, { day, event, type = 'person' }) {
   if (kind === 'document') return { document: { type: 'note' } };
   if (kind === 'task') return { task: { status: 'todo' } };
-  if (kind === 'contact') return { contact: { type: 'person' } };
+  if (kind === 'contact') return { contact: { type } };
   if (kind === 'list') return { list: { items: [] } };
   if (kind === 'record') return { record: {} };
   const start = zonedInstant(day ?? localDay(new Date()), '09:00', LOCAL_ZONE);

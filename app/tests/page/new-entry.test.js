@@ -60,6 +60,12 @@ test('a new entity is selected, and taken back the selection before it is again'
   equal(selected(), ['letter', null]);
 });
 
+test('a new contact is the person or the organization picked', async () => {
+  vault();
+  equal((await asked('contact', { type: 'org' })).roles, { contact: { type: 'org' } });
+  equal((await asked('contact')).roles, { contact: { type: 'person' } });
+});
+
 test('one made beside an entry leaves it selected', async () => {
   vault({ id: 'letter', kind: 'document' });
   store.setState(SHOWN);

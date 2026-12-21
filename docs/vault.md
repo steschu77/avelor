@@ -495,7 +495,8 @@ Block: `contact:`
 
 A contact is a markdown file with the following additional fields:
 
-* `type`: `person` or `org`,
+* `type`: `person` or `org`, picked in New (`ui.md#new`) and fixed from then
+  on in the app,
 * `circle`: how close the contact is to the household, closest first:
   `household` (the vault's users), `close` (family and friends), `known`
   (people and firms the household deals with) or `other` (seen in the

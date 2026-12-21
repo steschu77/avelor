@@ -20,20 +20,21 @@ import { linkedRow } from './linked.js';
 import { linksOf } from './panel/panel.js';
 import { askForVault } from './welcome.js';
 
-// The types New makes: their derived kind, what Go to calls it (`command`,
-// `also`) and the folder the host writes them into (shown only; av-vault's
+// The types New makes: their derived kind, a contact's `type`, which stays
+// as it is made (vault.md#contact), what Go to calls it (`command`, `also`) and the folder the host writes them into (shown only; av-vault's
 // `schema::layout` decides).
 const NEW_TYPES = [
   { kind: 'document', name: t('kind.document'), command: t('new.document'), also: t('new.document_also'), folder: 'Documents' },
   { kind: 'task', name: t('kind.task'), command: t('new.task'), folder: 'Tasks' },
   { kind: 'event', name: t('kind.event'), command: t('day.new_event'), folder: 'Calendar\\Created Here' },
-  { kind: 'contact', name: t('kind.contact'), command: t('new.contact'), also: t('new.contact_also'), folder: 'Contacts' },
+  { kind: 'contact', type: 'person', name: t('contact_type.person'), command: t('new.person'), also: t('new.person_also'), folder: 'Contacts' },
+  { kind: 'contact', type: 'org', name: t('contact_type.org'), command: t('new.org'), also: t('new.org_also'), folder: 'Contacts' },
   { kind: 'list', name: t('kind.list'), command: t('new.list'), folder: 'Lists' },
   { kind: 'record', name: t('kind.record'), command: t('new.record'), folder: 'Records' },
 ];
 
-function newTypeIcon(type) {
-  return docIcon({ kind: type.kind, type: type.kind === 'document' ? 'note' : null });
+function newTypeIcon({ kind }) {
+  return docIcon({ kind, type: kind === 'document' ? 'note' : null });
 }
 
 // ----------------------------------------------------------------------------
@@ -45,9 +46,9 @@ registerAction({
 });
 for (const type of NEW_TYPES) {
   registerAction({
-    id: `new.a_${type.kind}`, group: 'new', title: type.command, icon: newTypeIcon(type), also: type.also,
+    id: `new.a_${type.type ?? type.kind}`, group: 'new', title: type.command, icon: newTypeIcon(type), also: type.also,
     when: vaultOpen,
-    run: () => makeNew(type.kind),
+    run: () => makeNew(type.kind, { type: type.type }),
   });
 }
 
@@ -58,14 +59,15 @@ registerAction({
   run: day => makeNew('event', { day: localDay(day) }),
 });
 
-// The types as a menu's items; `prefill`: what the new one starts with
-// (`newEntryArgs`), a project's New here its project (features/projects.js).
-export function newTypeItems(prefill = {}) {
-  return NEW_TYPES.map(type => ({
+// The types as a menu's items, or a `kind`'s alone (the People lens's New
+// contact); `prefill`: what the new one starts with (`newEntryArgs`), a
+// project's New here its project (features/projects.js).
+export function newTypeItems(prefill = {}, kind = null) {
+  return NEW_TYPES.filter(type => !kind || type.kind === kind).map(type => ({
     label: type.name,
     icon: newTypeIcon(type),
     hint: type.folder.split('\\')[0],
-    run: () => makeNew(type.kind, prefill),
+    run: () => makeNew(type.kind, { type: type.type, ...prefill }),
   }));
 }
 
