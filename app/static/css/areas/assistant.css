@@ -76,7 +76,7 @@
   margin: 10px 0 4px;
 }
 
-/* the assistant (features/assistant/assistant.js): the head with the
+/* a chat (features/assistant/chat.js): the head with the
    switcher, the messages, and the input with its send/stop button */
 .chat {
   flex: 1 1 0;
@@ -216,7 +216,7 @@
 }
 
 /* under the last reply: the questions it offers to ask next (the email
-   analysis's conversation, features/assistant/assistant.js), each sent on a click */
+   analysis's conversation, features/assistant/chat.js), each sent on a click */
 .chat__suggestions {
   display: flex;
   flex-wrap: wrap;

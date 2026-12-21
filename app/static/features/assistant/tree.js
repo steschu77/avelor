@@ -4,7 +4,7 @@
 //
 // Threads are flat, date-ordered lists (vault.md#thread). The
 // parent tree, active leaf, and sibling navigation belong to conversations
-// ("Conversation"): the assistant (features/assistant/assistant.js) uses these helpers, with
+// ("Conversation"): a chat (features/assistant/chat.js) uses these helpers, with
 // messages keyed by `id`.
 
 // ----------------------------------------------------------------------------

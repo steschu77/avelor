@@ -689,7 +689,7 @@ nothing imports `app.js`.
 | `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
 | `features/workspace/settings.js` | the Settings page (`ui.md#settings`), its rows as commands, Help and settings |
 | `features/workspace/about.js` | the About page (`ui.md#about`) |
-| `features/assistant/tree.js`, `features/assistant/proposals.js`, `features/assistant/assistant.js` | conversation tree helpers; the tasks a reply proposes; the assistant |
+| `features/assistant/tree.js`, `features/assistant/proposals.js`, `features/assistant/chat.js`, `features/assistant/assistant.js` | conversation tree helpers; the tasks a reply proposes; a chat with the assistant, in any element (`createChat`); the panel's, about what it shows |
 | `features/layout.js` | the shell's layout: the resizing grips with the widths in the preferences, the vault area's and the panel's layout, the page items, the sidebar's sections, the panel's close, open and expand buttons |
 | `app.js` | the entry: its imports run the modules that act when they load, in the order they act; the lenses' start, the renders wired to the model, the dirty dots, `ready` |
 | `css/` | the stylesheets in cascade order (`architecture.md#css`) |
