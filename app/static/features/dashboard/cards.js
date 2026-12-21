@@ -422,8 +422,8 @@ function renderFiles() {
 
 // ----------------------------------------------------------------------------
 // Recent conversations: the newest conversations with an AI, with their
-// projects; + New conversation starts one about nothing, in the Assistant
-// lens (`chat.in_lens`, features/lenses/assistant.js).
+// projects; + New conversation starts one about the project picked, else
+// about nothing, in the Assistant lens (`chat.in_lens`, features/lenses/assistant.js).
 const CHATS_SHOWN = 4;
 const newChatBtn = toolButton('tool', t('dash.new_conversation'), '', () => runAction('chat.in_lens'));
 

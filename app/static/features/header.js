@@ -15,7 +15,7 @@ import { createEditor } from '../editor/editor.js';
 import { serializeMarkdown } from '../editor/markdown.js';
 import { NO_WORDS, savePrefs, store, vaultOpen } from '../model/state.js';
 import { registerAction } from '../core/actions.js';
-import { NO_PROJECT, entities, matchesFilter, projects } from '../model/entities.js';
+import { NO_PROJECT, assistantConversations, entities, matchesFilter, projects } from '../model/entities.js';
 import { projectScope } from '../model/entities.js';
 import {
   bindDocContent, editorRoots, onEdited, onTicked, trySave,
@@ -27,7 +27,7 @@ import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
 import { editTextInPlace } from '../ui/field.js';
 import { openLink } from './selection.js';
-import { selectFilter } from './selection.js';
+import { selectFilter, selectLens } from './selection.js';
 import { showBlueprint } from './blueprint.js';
 import { BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, hasBlueprint, withBlueprint } from '../model/blueprint.js';
 import { tripLine } from '../model/trip.js';
@@ -364,6 +364,24 @@ store.subscribe(
     projectNameEl.classList.toggle('renamable', Boolean(project?.writable));
     projectMoreBtn.hidden = !project;
     if (project) titled(projectMoreBtn, t('menu.actions', { name: project.name || t('untitled') }));
+  });
+
+// Ask, the Assistant lens about the project (features/lenses/assistant.js),
+// from every other lens: marked with a dot and titled with how many, as a
+// card's is, while there are conversations about it.
+const projectAskBtn = $('project-ask-btn');
+projectAskBtn.addEventListener('click', () => selectLens('assistant'));
+const renderProjectAsk = oncePerFrame(() => {
+  const count = projectAskBtn.hidden ? 0 : assistantConversations(projectScope()).length;
+  projectAskBtn.toggleAttribute('data-conversations', count > 0);
+  if (count) projectAskBtn.title = t('panel.chat_count', { n: count });
+  else projectAskBtn.removeAttribute('title');
+});
+store.subscribe(
+  [projectScope, state => state.selected_lens, state => state.entities_rev],
+  ([project, selected_lens]) => {
+    projectAskBtn.hidden = !project || selected_lens === 'assistant';
+    renderProjectAsk();
   });
 
 // Another project selected: the outgoing one is saved first; its fold is

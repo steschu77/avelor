@@ -8,16 +8,25 @@
   padding: 0 var(--p-gutter) 10px;
 }
 
-/* the project's menu at the head's end (after the lens's own, which push
-   themselves there) */
+/* the project's Ask and menu at the head's end (after the lens's own, which
+   push themselves there) */
+.project-ask,
 .project-more {
   margin-left: auto;
+}
+
+.project-ask {
+  flex: none;
+}
+
+.project-more {
   font-size: var(--fs-ui);
 }
 
-.docs-count:not([hidden])~.project-more,
-.lens-types:not([hidden])~.project-more,
-.dash__cards:not([hidden])~.project-more {
+.docs-count:not([hidden])~:is(.project-ask, .project-more),
+.lens-types:not([hidden])~:is(.project-ask, .project-more),
+.dash__cards:not([hidden])~:is(.project-ask, .project-more),
+.project-ask:not([hidden])~.project-more {
   margin-left: 0;
 }
 

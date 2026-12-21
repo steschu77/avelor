@@ -113,10 +113,11 @@
   margin-left: auto;
 }
 
-/* the lens head's menus: the dashboard's Cards, the Types of the Documents
-   and Timeline lenses */
+/* the lens head's menus, the dashboard's Cards, the Types of the Documents
+   and Timeline lenses, and the project's Ask */
 .dash__cards,
-.lens-types {
+.lens-types,
+.project-ask {
   gap: 6px;
   font: 400 var(--fs-ui)/1 var(--f-chrome);
 }

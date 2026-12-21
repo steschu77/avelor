@@ -272,10 +272,11 @@ export function isAiConversation(doc) {
   return doc?.kind === 'conversation' && sourceKind(doc.source) === 'ai';
 }
 
-// Whether `doc` is such a conversation about nothing in particular: the
-// Assistant lens shows it (features/lenses/assistant.js), not the panel.
-export function isUnlinkedConversation(doc) {
-  return isAiConversation(doc) && !doc.linked_to;
+// Whether `doc` is such a conversation about a project or nothing in
+// particular: the Assistant lens shows it (features/lenses/assistant.js),
+// not the panel.
+export function isLensConversation(doc) {
+  return isAiConversation(doc) && (!doc.linked_to || projects.has(doc.linked_to));
 }
 
 // The conversations linked to `item` (null: linked to nothing), newest first.

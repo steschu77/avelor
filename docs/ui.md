@@ -293,8 +293,8 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 - **Recent files**: the six newest dated entities that aren't events,
   tasks, calendars or conversations with an AI.
 - **Recent conversations**: the four newest conversations with an AI, with their
-  projects; + New conversation in the head starts one linked to nothing,
-  in the Assistant lens (`#assistant-lens`).
+  projects; + New conversation in the head starts one in the Assistant
+  lens (`#assistant-lens`), about the project picked if one is.
 
 The cards (`features/dashboard/cards.js`) are drawn by the lens
 (`features/dashboard/dashboard.js`), again when what they show changes,
@@ -310,20 +310,27 @@ know is dropped, a card they don't name joins at the end.
 
 ### Assistant <a id="assistant-lens"></a>
 
-`features/lenses/assistant.js`: a chat with the assistant about nothing in
-particular, over the whole vault, with all a card's chat has
+`features/lenses/assistant.js`: a chat with the assistant about the
+project picked in the vault panel, else about nothing in particular, over
+the whole vault, with all a card's chat has
 (`assistant.md#conversations`), as a column in the middle of the lens.
 
-- **Its conversations** are those linked to nothing: the switcher lists
-  them, and a new one is linked to nothing. The newest shows at first,
-  once the vault is read, unless a question was begun meanwhile. One
-  about an entity or a thread opens beside its card instead.
-- **Always the whole vault**: the vault panel's filter doesn't apply, and
-  the lens head says so.
+- **Its conversations** are those linked to that project, else those
+  linked to nothing: the switcher lists them, and a new one is linked like
+  them, and in the project (`vault.md#conversation`). The newest shows at
+  first, once the vault is read, unless a question was begun meanwhile;
+  another project picked, the one last shown for it. One about an entity or
+  a thread opens beside its card instead.
+- **What it is about** stands in the lens head: this project, whose name
+  is there too, or the whole vault, with All Projects and No project. The
+  vault panel's other filters don't apply. What the model looks up
+  (`assistant.md#tools`) is the whole vault's either way.
 - **Selected anywhere**, such a conversation shows the lens and opens
-  there (`selectDocument`), its own card in the panel, to rename or
+  there, its project picked, or All Projects (`selectDocument`,
+  `showItsLens`), its own card in the panel, to rename or
   delete it. Show in Documents (`showInDocuments`) and the selection
-  restored on start leave the lens as it is (`selectInLens`). A
+  restored on start leave the lens and the project as they are
+  (`selectInLens`). A
   conversation picked in the switcher takes the place of the one whose
   card the panel shows (`switched`).
 - **A source** in a reply opens as its card in the panel, the reply

@@ -31,7 +31,7 @@ import { serializeMarkdown } from '../../editor/markdown.js';
 import { store } from '../../model/state.js';
 import { showError } from '../../model/state.js';
 import {
-  assistantConversations, entities, me, parseContact, threads, vaultSettings,
+  assistantConversations, entities, me, parseContact, projects, threads, vaultSettings,
 } from '../../model/entities.js';
 import { projectsFor } from '../../model/entities.js';
 import { pairOf, recurringPaymentOf, transactionById, transactionName } from '../../model/bank.js';
@@ -58,7 +58,7 @@ const assistantSaved = new Map();
 
 function assistantItemTitle(item) {
   if (!item) return '';
-  return threads.get(item)?.title ?? entities.get(item)?.title ?? '';
+  return threads.get(item)?.title ?? entities.get(item)?.title ?? projects.get(item)?.name ?? '';
 }
 
 // The messages shown: from the first one to `active`, then on down to the
@@ -182,14 +182,14 @@ function renderAssistantNotes(node, message) {
 }
 
 // A chat in `el`, which gets the markup of index.html's template.
-// `wholeVault`: it is never about an item (the lens's), so a reply's task
-// links to none; `onSwitch(id)`: the user picked a conversation in the
+// `inLens`: it is about a project or the whole vault (the lens's), so a
+// reply's task links to nothing; `onSwitch(id)`: the user picked a conversation in the
 // switcher, or a new one (null). Returns what its owner drives it with:
 // `show` (what it is about), `openChat`, `begun` (whether it shows a
 // conversation, or the first message of one is typed or being sent),
 // `focus` (the input), `scrollToEnd`, `shown` (it is on screen again) and
 // `update` (the vault has changed).
-export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
+export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   el.append($('chat-template').content.cloneNode(true));
   const assistantMessagesEl = el.querySelector('.chat__messages');
   const assistantModelEl = el.querySelector('.ai-pick');
@@ -197,9 +197,8 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
   const assistantTitleEl = el.querySelector('.chat__title');
   const assistantInputEl = el.querySelector('.chat__input');
   const assistantSendEl = el.querySelector('.chat__send');
-  if (wholeVault) assistantSwitchEl.title = t('assistant.switch_title_vault');
 
-  let assistantItem = null; // the id of the entity or thread it is about, or null
+  let assistantItem = null; // the id of the entity, thread or project it is about, or null
   let assistantOpen = null; // the id of the conversation shown, or null for a new one
   let assistantConversation = null; // what the host sent for `assistantOpen`
   let assistantSend = null; // { draft } of a chat_send not answered yet
@@ -421,14 +420,14 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
 
   // Save as document: the reply of `node` becomes a document -- its markdown
   // the body, titled by its first line, linked to what the conversation is about and
-  // in its projects (`projectsFor`). The conversation stays; the reply notes the
+  // in its projects (`projectsFor`), or only in the project it is about. The conversation stays; the reply notes the
   // document.
   function assistantSaveReply(node) {
     const content = node.content.trim();
     const saved = assistantSaved.get(node.id);
     if (!content || saved?.busy || (saved && entities.has(saved.id))) return;
     const item = assistantConversation?.linked_to ?? null;
-    const linked = item && linkTarget(item) ? item : null;
+    const linked = item && !projects.has(item) && linkTarget(item) ? item : null;
     const title = assistantTitleOf(content) || assistantConversation?.title || t('chat.assistant_reply');
     const args = { roles: { document: { type: 'note' } }, title, content, projects: projectsFor(linked) };
     if (linked) args.linked_to = linked;
@@ -486,6 +485,7 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
 
     const conversations = assistantConversations(assistantItem);
     const index = conversations.findIndex(conversation => conversation.doc_id === assistantOpen);
+    if (inLens) assistantSwitchEl.title = assistantItem ? t('assistant.switch_title_project') : t('assistant.switch_title_vault');
     assistantSwitchEl.textContent = index >= 0
       ? `${t('count.of_total', { at: index + 1, n: conversations.length })} \u2304`
       : conversations.length ? `${t('chat.new_more', { n: conversations.length })} \u2304` : `${t('new.head')} \u2304`;
@@ -536,7 +536,7 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
         const hint = accEl('div', 'chat__hint');
         const item = assistantItemTitle(assistantItem);
         hint.append(accEl('div', '', item
-          ? t('chat.sent_with_item', { item, model: setup.model })
+          ? projects.has(assistantItem) ? t('chat.sent_with_project', { item, model: setup.model }) : t('chat.sent_with_item', { item, model: setup.model })
           : t('chat.sent_only', { model: setup.model })));
         hint.append(accEl('div', '', item
           ? t('chat.saved_linked', { item })
@@ -683,13 +683,13 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
     actions.hidden = true;
     const task = accEl('button', 'btn', t('chat.task_from_this'));
     task.type = 'button';
-    task.title = t('chat.task_from_this_title');
+    task.title = inLens ? t('chat.task_from_this_lens') : t('chat.task_from_this_title');
     el.append(label, body, looked, notes, actions);
     const node = {
       id: message.id, el, label, body, looked, notes, role: 'assistant', actions, task, saved: null, content: '', html: null,
       personal: false, proposals: [], proposalsEl: null, message: null, doing: false,
     };
-    task.addEventListener('click', () => runAction('task.with', node.html, node.personal, wholeVault ? '' : undefined));
+    task.addEventListener('click', () => runAction('task.with', node.html, node.personal, inLens ? '' : undefined));
     return node;
   }
 
@@ -707,7 +707,7 @@ export function createChat(el, { wholeVault = false, onSwitch = null } = {}) {
     const save = accEl('button', 'btn', key ? t('chat.saving') : t('chat.save_as_document'));
     save.type = 'button';
     save.disabled = !!key;
-    save.title = t('chat.save_as_document_title');
+    save.title = inLens ? t('chat.save_as_document_lens') : t('chat.save_as_document_title');
     save.addEventListener('click', () => assistantSaveReply(node));
     node.actions.replaceChildren(node.task, save);
   }
