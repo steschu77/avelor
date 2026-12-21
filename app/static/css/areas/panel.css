@@ -287,6 +287,21 @@
   color: var(--c-ink);
 }
 
+/* a contact's entries by kind (features/panel/contact-parts.js) */
+.contact-parts__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-bottom: 4px;
+}
+
+.contact-parts__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
 .card-part__head>.private {
   margin-left: auto;
 }

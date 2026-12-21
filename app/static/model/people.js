@@ -5,7 +5,7 @@
 // two contacts share names neither. The People lens counts by it, and
 // `contactOf` finds a ContactRef's contact by it.
 
-import { parseDate } from '../core/format.js';
+import { compareText, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { transactionInProject } from './bank.js';
 import { NO_PROJECT, addedBy, entities, matchesFilter, projectsOf } from './entities.js';
@@ -96,23 +96,13 @@ function namedBy(index, refs, iban, link) {
 }
 
 // ----------------------------------------------------------------------------
-// The entries of the vault panel's filter `state` that name each contact:
-// `Map(id -> { n, latest })`, `latest` the date of the newest, null while
-// none has one. A transaction is an entry, in a project through its links
+// Each entry of the vault panel's filter `state` with the contacts it names:
+// `visit(named, { doc, transaction, date })`. A transaction is an entry
+// (`doc` its statement), in a project through its links
 // (`transactionInProject`); its statement isn't. A contact is no entry of
 // its own.
-export function entriesOfContacts(state = store.getState()) {
+function eachEntry(state, visit) {
   const index = contactIndex();
-  const found = new Map();
-  const count = (named, date, self = null) => {
-    for (const doc of named) {
-      if (doc === self) continue;
-      const entry = found.get(doc.doc_id) ?? { n: 0, latest: null };
-      entry.n++;
-      if (date && !isNaN(date) && !(entry.latest >= date)) entry.latest = date;
-      found.set(doc.doc_id, entry);
-    }
-  };
   const statements = state.selected_project ? { ...state, selected_project: null } : state;
   for (const doc of entities.values()) {
     if (doc.statement) {
@@ -120,13 +110,53 @@ export function entriesOfContacts(state = store.getState()) {
       for (const transaction of doc.statement.transactions ?? []) {
         if (!transactionInProject(transaction, state.selected_project)) continue;
         const named = namedBy(index, [transaction.sender, transaction.receiver], transaction.iban, transaction['linked-to']);
-        count(named, parseDate(transaction.date));
+        visit(named, { doc, transaction, date: dated(parseDate(transaction.date)) });
       }
     } else if (matchesFilter(doc, state)) {
-      count(namedBy(index, refsOf(doc), null, doc.linked_to), doc.date, doc);
+      const named = namedBy(index, refsOf(doc), null, doc.linked_to);
+      named.delete(doc);
+      visit(named, { doc, transaction: null, date: dated(doc.date) });
     }
   }
+}
+
+const dated = date => (date && !isNaN(date) ? date : null);
+
+// The entries of the filter `state` that name each contact:
+// `Map(id -> { n, latest })`, `latest` the date of the newest, null while
+// none has one.
+export function entriesOfContacts(state = store.getState()) {
+  const found = new Map();
+  eachEntry(state, (named, { date }) => {
+    for (const doc of named) {
+      const entry = found.get(doc.doc_id) ?? { n: 0, latest: null };
+      entry.n++;
+      if (date && !(entry.latest >= date)) entry.latest = date;
+      found.set(doc.doc_id, entry);
+    }
+  });
   return found;
+}
+
+const NO_FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
+
+// The entries of the whole vault that name the contact `id`, the newest
+// first, those without a date last: `{ doc, transaction, date }` each.
+export function entriesOf(id) {
+  const contact = entities.get(id);
+  const entries = [];
+  eachEntry(NO_FILTER, (named, entry) => {
+    if (named.has(contact)) entries.push(entry);
+  });
+  return entries.sort((a, b) => (b.date ?? -Infinity) - (a.date ?? -Infinity));
+}
+
+// The persons whose organization is the contact `id`, by name.
+export function peopleOf(id) {
+  const index = contactIndex();
+  return [...index.byId.values()]
+    .filter(({ contact }) => contact?.type !== 'org' && contact?.org && find(index, String(contact.org))?.doc_id === id)
+    .sort((a, b) => compareText(a.title ?? '', b.title ?? ''));
 }
 
 // Whether the contact `doc` shows in the vault panel's filter `state`:

@@ -636,6 +636,9 @@
   "contact_label.none": "Ohne Art",
   "contact_label.use": "„{label}“ verwenden",
   "contact_label.work": "Arbeit",
+  "contact_parts.in_the_vault": "Im Tresor",
+  "contact_parts.next": "Demnächst",
+  "contact_parts.people": "Personen",
   "contact_type.org": "Organisation",
   "contact_type.person": "Person",
   "context.open": "Öffnen",
@@ -649,6 +652,14 @@
     "other": "{n} Unterhaltungen"
   },
   "count.deleted": "{n} gelöscht",
+  "count.documents": {
+    "one": "{n} Dokument",
+    "other": "{n} Dokumente"
+  },
+  "count.emails": {
+    "one": "{n} E-Mail",
+    "other": "{n} E-Mails"
+  },
   "count.encrypted": "{n} verschlüsselt",
   "count.ended": "{n} beendet",
   "count.entities": {
@@ -658,6 +669,10 @@
   "count.entries": {
     "one": "{n} Eintrag",
     "other": "{n} Einträge"
+  },
+  "count.events": {
+    "one": "{n} Termin",
+    "other": "{n} Termine"
   },
   "count.failed": "{n} fehlgeschlagen",
   "count.files": {
@@ -676,6 +691,14 @@
   "count.new": "{n} neu",
   "count.of_kind": "{kind}: {n}",
   "count.of_total": "{at} von {n}",
+  "count.others": {
+    "one": "{n} weiterer",
+    "other": "{n} weitere"
+  },
+  "count.payments": {
+    "one": "{n} Zahlung",
+    "other": "{n} Zahlungen"
+  },
   "count.pushed": "{n} übertragen",
   "count.read": "{n} gelesen",
   "count.recurring_payments": {
@@ -686,6 +709,10 @@
   "count.restored": "{n} wiederhergestellt",
   "count.skipped": "{n} übersprungen",
   "count.stopped": "{n} gestoppt",
+  "count.tasks": {
+    "one": "{n} Aufgabe",
+    "other": "{n} Aufgaben"
+  },
   "count.tasks_proposed": {
     "one": "{n} Aufgabe vorgeschlagen",
     "other": "{n} Aufgaben vorgeschlagen"

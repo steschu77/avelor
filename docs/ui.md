@@ -616,7 +616,8 @@ narrowing it, every contact shows.
   neither. An entry counts once; a transaction is one, in a project
   through its link (`transactionInProject`), its statement isn't. A
   ContactRef finds its contact by the same rule (`contactOf`), a trip's
-  traveler too.
+  traveler too, and a contact's card lists its entries by it
+  (`panel.md#contact-parts`).
 - **The head** counts the contacts shown, and names the project ("14
   contacts · in The Money Pit"); New contact makes a
   person or an organization, picked from its menu (`panel.md#new-entries`).
