@@ -188,7 +188,7 @@ export function likelyFirst(target, ids, now = new Date()) {
 // none) starts in: its own (a thread's, its members'), else the one
 // selected in the sidebar (`projectScope`). A task's made for it (+ Task,
 // features/new.js), a reply's saved as a document
-// (features/assistant/assistant.js).
+// (features/assistant/chat.js).
 export function projectsFor(target) {
   const doc = target ? getMeta(target) : null;
   const own = doc ? doc.projects ?? [] : threads.has(target) ? threadProjects(target) : [];

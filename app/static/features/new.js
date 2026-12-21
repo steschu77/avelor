@@ -140,7 +140,7 @@ function newTaskFor(target, prefill = {}) {
   makeNew('task', { linked_to: target, projects: projectsFor(target), beside: Boolean(target), ...prefill });
 }
 
-// An assistant reply's "+ Task from this" (features/assistant/assistant.js,
+// An assistant reply's "+ Task from this" (features/assistant/chat.js,
 // the `task.with` action): a task for what the panel shows, the reply's
 // `html` its body; `personal` (a reply showing personal values) makes it
 // `masked`. The conversation stays beside its card.

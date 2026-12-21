@@ -11,9 +11,10 @@
 ## Conversations <a id="conversations"></a>
 
 The assistant lives in the Conversation tab of the panel's context column
-(`features/assistant/assistant.js`, `panel.md#context-column`). Its conversations are saved in
-`Conversations/`, each linked to the document or thread the panel showed
-when it started.
+(`features/assistant/assistant.js`, `panel.md#context-column`): a chat
+(`createChat`, `features/assistant/chat.js`) about what the panel shows.
+Its conversations are saved in `Conversations/`, each linked to the document
+or thread the panel showed when it started.
 
 - A card's Ask opens the assistant beside the card
   (`toggleCardChat`): the card is selected, and the panel opens half-open
