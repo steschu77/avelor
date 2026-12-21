@@ -24,6 +24,11 @@ export function circleOf(doc) {
   return doc.contact?.circle ?? 'known';
 }
 
+// A contact's type in words, which its card's head names.
+export function contactTypeName(doc) {
+  return doc.contact?.type === 'org' ? t('contact_type.org') : t('contact_type.person');
+}
+
 // The text of `entry`, an email, a phone or an address of a contact: a text
 // alone or `{ value, label }` (vault.md#contact).
 export const entryText = entry => entry?.value ?? entry;

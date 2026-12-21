@@ -618,8 +618,8 @@ narrowing it, every contact shows.
   ContactRef finds its contact by the same rule (`contactOf`), a trip's
   traveler too.
 - **The head** counts the contacts shown, and names the project ("14
-  contacts · in The Money Pit"); New contact makes one
-  (`panel.md#new-entries`).
+  contacts · in The Money Pit"); New contact makes a
+  person or an organization, picked from its menu (`panel.md#new-entries`).
 - **The bar**: a box that filters by name, what they are called or
   address, and the order
   within a circle, for the session: Name, Recent (the newest entry
@@ -813,12 +813,13 @@ a checked calendar its sync.
   back where it was. The foot says what Enter and Ctrl+Enter do. **Esc** or a
   press beside the dialog closes it.
 
-## New
+## New <a id="new"></a>
 
 The New item under the words box and Ctrl+N open a menu of types
-(`showNewMenu`, `features/new.js`): a document, task, event, contact, list
-or record. The choice makes it at once in its type's folder and opens its
-card in the side panel, the title being typed (`panel.md#new-entries`).
+(`showNewMenu`, `features/new.js`): a document, task, event, person,
+organization, list or record. The choice makes it at once in its type's
+folder and opens its card in the side panel, the title being typed
+(`panel.md#new-entries`).
 
 ## Settings <a id="settings"></a>
 

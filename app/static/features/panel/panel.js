@@ -30,6 +30,7 @@ import { bindDocContent } from '../../model/documents.js';
 import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/documents.js';
 import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
 import { titleHint } from '../../model/new-entry.js';
+import { contactTypeName } from '../../model/people.js';
 import { structureCall } from '../../model/structure.js';
 import {
   joinProjectLocal, leaveProjectLocal, setLinkLocal, setLabelsLocal,
@@ -458,7 +459,7 @@ function renderCardChat(controller) {
 }
 
 // A card's icon and title as its entity has them now (a document's icon
-// is its type's, a contact's its face); a day card's title is its occurrence's if Google gave it
+// is its type's, a contact's its face, its type in words after the title); a day card's title is its occurrence's if Google gave it
 // another. A title being renamed keeps what is typed; an empty one says
 // "Untitled", and what it is for while it is typed (css/areas/panel.css).
 // The pen is hidden for an entity the host can't write, and for an
@@ -478,6 +479,8 @@ function renderCardHead(controller) {
   controller.faceEl = face;
   controller.iconEl.toggleAttribute('hidden', !!face);
   if (face) controller.iconEl.before(face);
+  controller.typeEl.textContent = doc.contact ? contactTypeName(doc) : '';
+  controller.typeEl.hidden = !doc.contact;
   renderCardActions(controller, doc, ownTitle ?? doc.title);
   controller.renameBtn.hidden = !doc.writable || ownTitle !== undefined || googleLocked(doc);
 }
@@ -930,6 +933,8 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   headTitle.appendChild(titleEl);
   headTitle.appendChild(dirtyDot);
   headTitle.appendChild(renameBtn);
+  const typeEl = accEl('span', 'meta');
+  headTitle.appendChild(typeEl);
 
   head.appendChild(headTitle);
 
@@ -1012,7 +1017,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   const unsubscribeContent = bindDocContent(doc_id, editor, editorRoot, onShown);
 
   const controller = {
-    doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, titleEl,
+    doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, titleEl, typeEl,
     detailsEl, chipsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
     blocks: [...headBlocks, ...detailBlocks, ...partBlocks],
   };

@@ -49,7 +49,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
 (`app/static/features/panel/panel.js`) builds a `.msg` card:
 
 - a header: icon (a contact's face, `ui.md#faces`), title, dirty dot, a pen that renames it
-  (`panel.md#titles`), for an entity in
+  (`panel.md#titles`), a contact's type (Person or Organization), for an entity in
   several threads a line of them (`panel.md#thread-switch`), and last its
   actions (`#card-actions`); in a thread, the header is the card's drag
   handle (`panel.md#structural-edits`);
@@ -75,7 +75,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
   entity but an event (whose start it is) its date, for a document its
   author, its type and the file it stands for, with Open
   (`vault.md#document`), for a bank account its bank,
-  number, balance and holder, for a contact its type, emails, phones,
+  number, balance and holder, for a contact its circle, emails, phones,
   addresses, birthday and IBAN, for a list its items, for a statement its
   account, its transactions
   (and how many are pending) and the balance it ends with
@@ -378,7 +378,8 @@ which covers it, closes.
   otherwise has Move: until the card is left, Google hasn't heard of the
   event (`calendar.md#sync-points`).
 - **It starts** untitled in the project selected in the sidebar; a document
-  as a note; an event today from 9:00 to 10:00 in this PC's zone, in that
+  as a note; a contact as the person or the organization picked, which it
+  stays; an event today from 9:00 to 10:00 in this PC's zone, in that
   project's calendar (its `calendar` fact) if that is still in the vault and
   not read-only, else in the one picked for new events (`ui.md#settings`),
   else in none (`newEntryArgs`).
@@ -1099,8 +1100,7 @@ one shows them as text:
   it, a mail's block with it when nothing else is in it, and it is behind
   + Field while empty. A document's icon follows.
 - **A contact's fields** (`contactFields`,
-  `features/panel/contact-fields.js`, `vault.md#contact`): Type, Person
-  or Organization; Circle, Household, Close, Known or Other, Known
+  `features/panel/contact-fields.js`, `vault.md#contact`): Circle, Household, Close, Known or Other, Known
   removing the key; Email, Phone and Address, each a list (`textListField`,
   `ui/text-list.js`: each typed in, Enter adding an empty one after it,
   Backspace in an empty one removing it, x removing one, + Add one at the

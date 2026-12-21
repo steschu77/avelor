@@ -7,7 +7,7 @@
 // filters by name, what they are called or address, and a circle is in the order picked: by
 // name, the newest entry first, or the most entries first. A tile or a row
 // selects its contact, its card in the panel. The head counts the
-// contacts shown, and New contact makes one.
+// contacts shown, and New contact makes a person or an organization.
 
 import { $, accEl, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
@@ -15,12 +15,13 @@ import { fit, prepare, wordsOf } from '../../core/match.js';
 import { t } from '../../core/text.js';
 import { NO_PROJECT, entities, me, projects } from '../../model/entities.js';
 import { idDocumentIcon, idDocumentType, nextExpiry } from '../../model/id-documents.js';
-import { makeNew } from '../../model/new-entry.js';
 import { CIRCLES, circleOf, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
 import { store } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { KIND_ICONS, iconEl } from '../../ui/icons.js';
+import { showMenu } from '../../ui/menu.js';
 import { accSeg } from '../../ui/segmented.js';
+import { newTypeItems } from '../new.js';
 import { selectDocument } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
 
@@ -55,7 +56,7 @@ function showHead() {
   newEl.hidden = !shown || !anyContact;
 }
 store.subscribe(state => state.selected_lens, showHead);
-newEl.addEventListener('click', () => makeNew('contact'));
+newEl.addEventListener('click', () => pickNew(newEl));
 store.subscribe(state => state.me, () => invalidateLenses('people'));
 
 // A tile or a row selects its contact, by click, Enter or Space.
@@ -188,12 +189,18 @@ function nameCell(doc, name, className) {
   return cell;
 }
 
+// New contact's menu at `anchor`.
+function pickNew(anchor) {
+  showMenu(anchor, newTypeItems({}, 'contact'));
+}
+
 // No contact yet: a line and New contact.
 function renderEmpty() {
   const empty = accEl('div', 'empty');
   const add = accEl('button', 'btn btn--primary', t('new.contact'));
   add.type = 'button';
-  add.addEventListener('click', () => makeNew('contact'));
+  add.setAttribute('aria-haspopup', 'menu');
+  add.addEventListener('click', () => pickNew(add));
   empty.append(iconEl(KIND_ICONS.contact.icon, 'empty__icon'), accEl('span', 'empty__title', t('people.none')), add);
   return empty;
 }
