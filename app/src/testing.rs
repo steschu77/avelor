@@ -208,8 +208,9 @@ impl Harness {
     }
 
     // ------------------------------------------------------------------------
-    /// The vault's files with what they hold, by their path in the vault;
-    /// not those in its dot-folders, the trash among them.
+    /// The vault's files with what they hold, by their path in the vault, a
+    /// file not in UTF-8 as its bytes; not those in its dot-folders, the
+    /// trash among them.
     pub fn files(&self) -> BTreeMap<PathBuf, String> {
         fn walk(root: &Path, dir: &Path, files: &mut BTreeMap<PathBuf, String>) {
             for entry in std::fs::read_dir(dir).unwrap() {
@@ -220,7 +221,9 @@ impl Harness {
                 if path.is_dir() {
                     walk(root, &path, files);
                 } else {
-                    let text = std::fs::read_to_string(&path).unwrap();
+                    let bytes = std::fs::read(&path).unwrap();
+                    let text = String::from_utf8(bytes)
+                        .unwrap_or_else(|e| format!("{:?}", e.into_bytes()));
                     files.insert(path.strip_prefix(root).unwrap().to_path_buf(), text);
                 }
             }

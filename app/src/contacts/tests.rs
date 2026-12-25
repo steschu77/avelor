@@ -209,3 +209,71 @@ fn a_merge_of_a_contact_with_itself_or_with_another_entity_is_refused() {
     let sent = h.call("contacts_merge", json!({ "keep": VET, "other": GUS_P }));
     assert_eq!(sent[0]["err"]["code"], "not_found", "an alias: {sent:?}");
 }
+
+// ----------------------------------------------------------------------------
+/// A PNG of two by two pixels, in base64.
+const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGM44OAARAwQCgAlDgUBrqS64gAAAABJRU5ErkJggg==";
+
+#[test]
+fn a_photo_from_the_page_is_a_jpeg_beside_the_contact_with_an_undo() {
+    let mut h = Harness::with_vault("contact-photo", &vault(CREATED));
+    let before = h.files();
+    let sent = h.call_waiting("contact_photo_set", json!({ "id": GUS, "data": PIXEL }));
+    assert_eq!(reply(&sent)["ok"]["id"], GUS, "{sent:?}");
+    assert!(shape(&sent).contains(&"contact_photo"), "{sent:?}");
+    let jpeg = std::fs::read(h.vault().join("Contacts/Gus.jpg")).unwrap();
+    assert_eq!(jpeg[..2], [0xFF, 0xD8], "a JPEG");
+    assert!(file(&h, "Contacts/Gus.md").contains("  photo: Gus.jpg\n"));
+    let after = h.files();
+    h.call("undo", json!({}));
+    assert_eq!(h.files(), before, "undone");
+    h.call("redo", json!({}));
+    assert_eq!(h.files(), after, "redone");
+
+    let sent = h.call("contact_photos", json!({ "ids": [GUS, GUS_P] }));
+    let photos = reply(&sent)["ok"].as_object().unwrap();
+    assert_eq!(photos.keys().collect::<Vec<_>>(), [GUS]);
+    let url = photos[GUS].as_str().unwrap();
+    assert!(url.starts_with("data:image/jpeg;base64,/9j/"), "{url}");
+
+    let sent = undoes(&mut h, "contact_photo_remove", json!({ "id": GUS }));
+    assert_eq!(reply(&sent)["ok"]["id"], GUS, "{sent:?}");
+    assert!(!h.vault().join("Contacts/Gus.jpg").exists());
+    assert!(!file(&h, "Contacts/Gus.md").contains("photo:"));
+}
+
+#[test]
+fn a_photo_is_an_image_of_a_contact() {
+    let mut h = Harness::with_vault("contact-photo-refused", &vault(CREATED));
+    let before = h.files();
+    let sent = h.call_waiting(
+        "contact_photo_set",
+        json!({ "id": GUS, "data": "bm8gaW1hZ2U=" }),
+    );
+    assert_eq!(
+        reply(&sent)["err"]["text"]["key"],
+        "contact_photo.unreadable",
+        "{sent:?}"
+    );
+    let sent = h.call("contact_photo_set", json!({ "id": PROJECT, "data": PIXEL }));
+    assert_eq!(reply(&sent)["err"]["code"], "wrong_kind", "{sent:?}");
+    assert_eq!(h.files(), before, "nothing written");
+}
+
+#[test]
+fn the_others_photo_goes_to_the_trash_with_it_and_comes_back_with_undo() {
+    // Without Google's links: an undo keeps the source block they are in.
+    let mut files = vault("");
+    files[1].1 = format!(
+        "---\nid: {GUS_P}\ntitle: Gus P\ncontact:\n  type: person\n  photo: Gus P.jpg\n---\n"
+    );
+    files.push(("Contacts/Gus P.jpg", "jpeg".into()));
+    let mut h = Harness::with_vault("contacts-merge-photo", &files);
+    let sent = undoes(&mut h, "contacts_merge", args(json!({})));
+    assert_eq!(reply(&sent)["ok"]["id"], GUS, "{sent:?}");
+    assert!(!h.vault().join("Contacts/Gus P.jpg").exists());
+    assert!(
+        !file(&h, "Contacts/Gus.md").contains("photo:"),
+        "Gus keeps having none"
+    );
+}

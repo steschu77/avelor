@@ -282,9 +282,12 @@ contact card holds (`vault.md#contact`):
   Google's own words for any other type; an address on one line, Google's
   formatted text, else its parts;
 - the birthday, only with a year;
-- Google's note, as the text.
+- Google's note, as the text;
+- its own photo, not the letter Google draws for one without: downloaded
+  on Import for the contacts that take it, and made the contact's photo
+  (`vault.md#contact`); a contact of the vault that has one keeps its own.
 
-Photos, websites, messengers, relations and other dates stay in Google.
+Websites, messengers, relations and other dates stay in Google.
 
 An import writes into `Contacts/` as one step to undo. A new contact's
 source is `remote` (`vault.md#remote`): the account, Google's

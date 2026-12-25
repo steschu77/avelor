@@ -311,8 +311,9 @@ the status bar).
 
 Every write keeps its step: `Changes`, the record of an operation, holds
 each file it wrote with what the file held before and after
-(`FileStep`): its frontmatter, and its body only where the operation
-changed it, so undoing a title keeps the text written since. The
+(`FileStep`): its frontmatter, and its body and a contact's photo only
+where the operation changed them, so undoing a title keeps the text
+written since; a photo is kept in memory, its bytes. The
 frontmatter's source block, the bookkeeping of the writer the file came
 from (a calendar sync's `remote` properties, `vault.md#remote`), is no
 part of it: set aside when compared, kept as it is when written, so an

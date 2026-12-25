@@ -938,7 +938,8 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// Send what an edit wrote: every created or rewritten entity
-    /// (`entity`), a rewritten body (`content`), every trashed entity
+    /// (`entity`), a rewritten body (`content`), a contact's photo written
+    /// or removed (`contact_photo`), every trashed entity
     /// (`entity_deleted`).
     fn post_changes(&self, changes: &Changes) {
         for id in changes.created.iter().chain(&changes.saved) {
@@ -948,6 +949,9 @@ impl App {
         }
         for id in &changes.content {
             self.post_content(id);
+        }
+        for id in &changes.photos {
+            self.post_event("contact_photo", serde_json::json!({ "id": id }));
         }
         for id in &changes.trashed {
             self.post_entity_deleted(id);

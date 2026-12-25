@@ -680,6 +680,9 @@ pub struct Contact {
     pub birthday: Option<DateTime>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iban: Option<String>,
+    /// Its photo, a JPEG beside the contact's file, by its file name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
     /// The contacts merged into this one: their ids name it from then on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub merged: Vec<Id>,

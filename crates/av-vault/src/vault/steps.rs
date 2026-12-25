@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::photos::{Photo, photo_path};
 use super::{Index, SaveOutcome};
 use crate::document::Document;
 use crate::envelope::Envelope;
@@ -36,6 +37,9 @@ pub struct Changes {
     /// Entities of `saved` whose body the write changed, so a view showing
     /// the old body can load the new one.
     pub content: Vec<Id>,
+    /// Contacts whose photo file was written or removed, so a view showing
+    /// the old photo can load the new one.
+    pub photos: Vec<Id>,
     /// What each written file held before and after, in the order written:
     /// the operation's step, to undo and redo ([`Index::replay`]).
     pub files: Vec<FileStep>,
@@ -102,6 +106,7 @@ impl FileStep {
         let state = |(envelope, body): (Option<Envelope>, String)| FileState {
             envelope: envelope.map(Box::new),
             body: body_changed.then_some(body),
+            photo: None,
         };
         FileStep {
             id,
@@ -109,6 +114,16 @@ impl FileStep {
             before: Place::Vault(state(before)),
             after: Place::Vault(state(after)),
         }
+    }
+
+    /// This step, which wrote the file's photo from `before` to `after`.
+    pub(super) fn with_photo(mut self, before: Photo, after: Photo) -> Self {
+        for (place, photo) in [(&mut self.before, before), (&mut self.after, after)] {
+            if let Place::Vault(state) = place {
+                state.photo = Some(photo);
+            }
+        }
+        self
     }
 
     /// The file of `doc` made at `local`.
@@ -197,14 +212,17 @@ impl FileStep {
     /// This step of a file followed by `later`, the same file's.
     fn then(&mut self, later: FileStep) {
         self.local = later.local;
-        // A body the first left alone was then what the later found.
+        // A body or a photo the first left alone was then what the later
+        // found.
         if let (Place::Vault(was), Place::Vault(found)) = (&mut self.before, later.before) {
             was.body = was.body.take().or(found.body);
+            was.photo = was.photo.take().or(found.photo);
         }
         match (&mut self.after, later.after) {
             (Place::Vault(then), Place::Vault(last)) => {
                 then.envelope = last.envelope;
                 then.body = last.body.or(then.body.take());
+                then.photo = last.photo.or(then.photo.take());
             }
             (then, last) => *then = last,
         }
@@ -212,14 +230,16 @@ impl FileStep {
 }
 
 // ----------------------------------------------------------------------------
-/// What a step keeps of a file: its frontmatter, and its body only where the
-/// step changed it, so undoing a title keeps the text written since. The
+/// What a step keeps of a file: its frontmatter, and its body and a
+/// contact's photo only where the step changed them, so undoing a title
+/// keeps the text written since. The
 /// frontmatter's source block, the bookkeeping of the writer the file came
 /// from (a calendar sync's `remote` properties), is no part of it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FileState {
     envelope: Option<Box<Envelope>>,
     pub(super) body: Option<String>,
+    photo: Option<Photo>,
 }
 
 impl FileState {
@@ -229,6 +249,7 @@ impl FileState {
         FileState {
             envelope: envelope.map(Box::new),
             body: Some(body),
+            photo: None,
         }
     }
 
@@ -332,7 +353,11 @@ impl Index {
                         path: entry.local.clone(),
                     });
                 }
-                Ok(state.held_by(&entry.doc) && !entry.changed_on_disk()?)
+                let photo_held = match &state.photo {
+                    Some(photo) => Photo::of(entry)? == *photo,
+                    None => true,
+                };
+                Ok(state.held_by(&entry.doc) && photo_held && !entry.changed_on_disk()?)
             }
             Place::Trash(Some(trashed)) => Ok(self.in_trash(trashed)
                 && self.exact(&file.id).is_none()
@@ -352,13 +377,13 @@ impl Index {
     ) -> Result<SaveOutcome> {
         let id = file.id;
         let moved = match file.transition(op) {
-            (Place::Vault(_), Place::Vault(state)) => self.update(&id, changes, |d| state.put(d)),
+            (Place::Vault(_), Place::Vault(state)) => self.put_state(&id, state, changes),
             (Place::Trash(Some(trashed)), Place::Vault(state)) => {
                 let state = state.clone();
                 self.out_of_trash(&id, trashed, &file.local, changes)?;
                 // Joined to a step before its move to the trash, it may
                 // have held something else then.
-                let put = self.update(&id, changes, |d| state.put(d))?;
+                let put = self.put_state(&id, &state, changes)?;
                 Ok(SaveOutcome::Saved.and(put))
             }
             (Place::Vault(_), Place::Trash(_)) => {
@@ -375,5 +400,23 @@ impl Index {
             file.renamed(&entry.local);
         }
         moved
+    }
+
+    /// Put `state` into `id`'s file, and its photo beside it.
+    fn put_state(
+        &mut self,
+        id: &Id,
+        state: &FileState,
+        changes: &mut Changes,
+    ) -> Result<SaveOutcome> {
+        let was = self.exact(id).and_then(photo_path);
+        let put = self.update(id, changes, |d| state.put(d))?;
+        match (&state.photo, put) {
+            (_, SaveOutcome::Conflict(_)) | (None, _) => Ok(put),
+            (Some(photo), _) => {
+                self.put_photo(id, was, photo, changes)?;
+                Ok(SaveOutcome::Saved)
+            }
+        }
     }
 }

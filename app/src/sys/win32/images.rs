@@ -96,6 +96,18 @@ pub fn preview(path: &Path, max_w: u32, max_h: u32) -> Result<Vec<u8>> {
 }
 
 // ----------------------------------------------------------------------------
+/// The image `bytes` as `preview` makes a file's, through a file of its own
+/// in the user's temporary folder, removed again.
+pub fn preview_bytes(bytes: &[u8], max_w: u32, max_h: u32) -> Result<Vec<u8>> {
+    let name = format!("avelor-image-{}", av_utils::id::Id::generate());
+    let path = std::env::temp_dir().join(name);
+    std::fs::write(&path, bytes)?;
+    let preview = preview(&path, max_w, max_h);
+    let _ = std::fs::remove_file(&path);
+    preview
+}
+
+// ----------------------------------------------------------------------------
 /// The EXIF orientation of `frame` (`System.Photo.Orientation`, 1 to 8);
 /// 1, upright, if it has none.
 unsafe fn orientation(frame: &IWICBitmapFrameDecode) -> u16 {

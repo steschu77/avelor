@@ -1,6 +1,6 @@
 use super::*;
 use av_google::people::{Biography, Birthday, Date as GoogleDate, GroupMembership};
-use av_google::people::{Membership, Name, Organization, Text as Nickname};
+use av_google::people::{Membership, Name, Organization, Photo, Text as Nickname};
 use serde_json::{Value, json};
 
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, reply, shown, with_google};
@@ -181,12 +181,13 @@ fn an_organization_alone_is_one_and_a_birthday_needs_a_year() {
         }],
         ..person("")
     };
-    let found = found(&firm, &groups);
+    let found = super::found(&firm, &groups);
     assert_eq!(found.title, "Critter Busters");
     assert_eq!(found.contact.contact_type, Some(ContactType::Org));
     assert_eq!((found.contact.org, found.contact.role), (None, None));
     assert_eq!(found.contact.birthday, None);
     assert!(found.birthday_without_year);
+    assert_eq!(found.photo, None);
 
     let given = Person {
         names: vec![Name {
@@ -205,6 +206,42 @@ fn an_organization_alone_is_one_and_a_birthday_needs_a_year() {
         super::found(&nameless, &groups).title,
         "",
         "left out by the page"
+    );
+    let photographed = Person {
+        photos: vec![Photo {
+            url: "https://lh3.googleusercontent.com/a".into(),
+            ..Photo::default()
+        }],
+        ..person("Hilde")
+    };
+    let found = super::found(&photographed, &groups);
+    assert_eq!(
+        found.photo.as_deref(),
+        Some("https://lh3.googleusercontent.com/a")
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_photo_that_cant_be_had_leaves_the_contact_without_one() {
+    let mut h = with_google("contacts-import-photo", READ, &contacts());
+    let mut args = import_args();
+    args["create"][0]["photo"] = json!("https://example.com/hilde.jpg");
+    args["create"][0]["contact"]["photo"] = json!("Ingrid.md");
+    args["merge"][2]["photo"] = json!("https://example.com/dom.jpg");
+    let sent = h.call_waiting("contacts_import", args);
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "created": 2, "merged": 3, "failed": ["people/c9"] })
+    );
+    assert!(
+        !file_of(&h, "Hilde Wagner").contains("photo:"),
+        "never a name the page gave"
+    );
+    assert!(
+        !h.files()
+            .keys()
+            .any(|path| path.extension().is_some_and(|e| e == "jpg"))
     );
 }
 

@@ -7,8 +7,9 @@
 use std::path::Path;
 
 use av_utils::error::{Error, Result};
-use gtk::gdk_pixbuf::{InterpType, Pixbuf};
+use gtk::gdk_pixbuf::{Colorspace, InterpType, Pixbuf, PixbufLoader};
 use gtk::glib;
+use gtk::prelude::*;
 
 use crate::sys::fit;
 
@@ -29,15 +30,57 @@ impl ImageThread {
 /// by its EXIF orientation, keeping its aspect; never scaled up.
 pub fn preview(path: &Path, max_w: u32, max_h: u32) -> Result<Vec<u8>> {
     let pixbuf = Pixbuf::from_file(path).map_err(gtk_error)?;
-    let pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
+    fitted(&pixbuf, max_w, max_h)
+}
+
+// ----------------------------------------------------------------------------
+/// The image `bytes` as `preview` makes a file's.
+pub fn preview_bytes(bytes: &[u8], max_w: u32, max_h: u32) -> Result<Vec<u8>> {
+    let loader = PixbufLoader::new();
+    loader.write(bytes).map_err(gtk_error)?;
+    loader.close().map_err(gtk_error)?;
+    let pixbuf = loader.pixbuf().ok_or_else(|| Error::Gtk {
+        msg: "no image".into(),
+    })?;
+    fitted(&pixbuf, max_w, max_h)
+}
+
+// ----------------------------------------------------------------------------
+fn fitted(pixbuf: &Pixbuf, max_w: u32, max_h: u32) -> Result<Vec<u8>> {
+    let pixbuf = pixbuf
+        .apply_embedded_orientation()
+        .unwrap_or_else(|| pixbuf.clone());
     let (width, height) = fit(pixbuf.width() as u32, pixbuf.height() as u32, max_w, max_h);
+    let (w, h) = (width as i32, height as i32);
+    let failed = || Error::Gtk {
+        msg: format!("could not scale to {width} x {height}"),
+    };
     let scaled = pixbuf
-        .scale_simple(width as i32, height as i32, InterpType::Hyper)
-        .ok_or_else(|| Error::Gtk {
-            msg: format!("could not scale {}", path.display()),
-        })?;
+        .scale_simple(w, h, InterpType::Hyper)
+        .ok_or_else(failed)?;
+    // A JPEG has no alpha, and gdk-pixbuf's saver refuses an image with one.
+    let opaque = if scaled.has_alpha() {
+        let white = Pixbuf::new(Colorspace::Rgb, false, 8, w, h).ok_or_else(failed)?;
+        white.fill(0xffffffff);
+        scaled.composite(
+            &white,
+            0,
+            0,
+            w,
+            h,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            InterpType::Nearest,
+            255,
+        );
+        white
+    } else {
+        scaled
+    };
     // The quality WIC's JPEG encoder takes by default.
-    scaled
+    opaque
         .save_to_bufferv("jpeg", &[("quality", "90")])
         .map_err(gtk_error)
 }
@@ -50,8 +93,6 @@ fn gtk_error(e: glib::Error) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gtk::gdk_pixbuf::{Colorspace, PixbufLoader};
-    use gtk::prelude::*;
     use std::fs;
 
     /// The size of the image in `bytes`.
@@ -89,5 +130,29 @@ mod tests {
         assert_eq!(size_of(&large_preview), (360, 180));
         assert_eq!(size_of(&small_preview.unwrap()), (100, 50));
         assert!(missing.is_err());
+    }
+
+    #[test]
+    fn an_images_bytes_make_a_preview_too() {
+        let path = image(1024, 768, "png");
+        let bytes = fs::read(&path).unwrap();
+        let _ = fs::remove_file(&path);
+        let preview = preview_bytes(&bytes, 512, 512).unwrap();
+        assert_eq!(&preview[..2], [0xFF, 0xD8], "a JPEG");
+        assert_eq!(size_of(&preview), (512, 384));
+        assert!(preview_bytes(b"no image", 512, 512).is_err());
+    }
+
+    #[test]
+    fn a_transparent_image_is_laid_on_white() {
+        let pixbuf = Pixbuf::new(Colorspace::Rgb, true, 8, 64, 64).unwrap();
+        pixbuf.fill(0xc0202000);
+        let png = pixbuf.save_to_bufferv("png", &[]).unwrap();
+        let preview = preview_bytes(&png, 512, 512).unwrap();
+        let loader = PixbufLoader::new();
+        loader.write(&preview).unwrap();
+        loader.close().unwrap();
+        let pixels = loader.pixbuf().unwrap().read_pixel_bytes();
+        assert!(pixels[..3].iter().all(|&c| c > 250), "{:?}", &pixels[..3]);
     }
 }

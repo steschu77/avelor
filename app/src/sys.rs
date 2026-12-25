@@ -13,11 +13,12 @@
 //!   tests use `Owner::none()`.
 //! - `pick_folder(owner: &Owner, title) -> Option<PathBuf>`: a folder the
 //!   user picks; `pick_file(owner, title, kind, pattern)`: a file of those
-//!   `pattern` matches (`*.json`); `open_path(path) -> Result<()>`: a file
-//!   or folder opened in its default app; `show_in_folder(path) ->
-//!   Result<()>`: a file shown in the file manager, picked out in its
-//!   folder; `open_url(url) -> Result<()>`: a link opened in its default
-//!   app. All five wait in the platform's modal loop.
+//!   `pattern` matches (`*.json`, several apart by `;`); `open_path(path)
+//!   -> Result<()>`: a file or folder opened in its default app;
+//!   `show_in_folder(path) -> Result<()>`: a file shown in the file
+//!   manager, picked out in its folder; `open_url(url) -> Result<()>`: a
+//!   link opened in its default app. All five wait in the platform's modal
+//!   loop.
 //! - `expand_env(text) -> PathBuf`, `collapse_env(path) -> String`: a
 //!   watch's folder as used and as stored: `%NAME%` and `%USERPROFILE%\…`
 //!   on Windows, a leading `~` and `$NAME` and `~/…` on Linux.
@@ -25,7 +26,8 @@
 //!   the internet (the mark of the web on Windows; nothing on Linux).
 //! - `preview(path, max_w, max_h) -> Result<Vec<u8>>`: an image as a JPEG
 //!   that fits the box, upright by its EXIF orientation (WIC on Windows,
-//!   gdk-pixbuf on Linux); a worker that makes previews holds an
+//!   gdk-pixbuf on Linux); `preview_bytes(bytes, max_w, max_h)`: the same
+//!   of an image's bytes; a worker that makes previews holds an
 //!   `ImageThread` while it does (COM on Windows).
 //! - `BRIDGE_JS`: the page's bridge to the host, `window.host.post(text)`
 //!   and `window.host.receive(text)` (`architecture.md#platforms`).
@@ -45,7 +47,7 @@ pub use win32::run;
 #[cfg(target_os = "windows")]
 pub use win32::{BRIDGE_JS, UiSignal};
 #[cfg(target_os = "windows")]
-pub use win32::{ImageThread, preview};
+pub use win32::{ImageThread, preview, preview_bytes};
 #[cfg(target_os = "windows")]
 pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
@@ -62,7 +64,7 @@ pub use linux::run;
 #[cfg(target_os = "linux")]
 pub use linux::{BRIDGE_JS, UiSignal};
 #[cfg(target_os = "linux")]
-pub use linux::{ImageThread, preview};
+pub use linux::{ImageThread, preview, preview_bytes};
 #[cfg(target_os = "linux")]
 pub use linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]

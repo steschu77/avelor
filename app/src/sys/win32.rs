@@ -16,7 +16,7 @@ use windows::core::PWSTR;
 pub use dialogs::open_url;
 pub use dialogs::show_error;
 pub use dialogs::{Owner, open_path, pick_file, pick_folder, show_in_folder};
-pub use images::{ComThread as ImageThread, preview};
+pub use images::{ComThread as ImageThread, preview, preview_bytes};
 pub use paths::Paths;
 pub use paths::paths;
 pub use paths::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};

@@ -29,6 +29,7 @@ use av_utils::text::{LineEnding, normalize};
 
 mod create;
 mod indexing;
+mod photos;
 mod properties;
 mod steps;
 mod structure;
@@ -652,17 +653,39 @@ fn parse_file(
 }
 
 // ----------------------------------------------------------------------------
-/// The file name of `doc`'s original (`document.original.file`), if it is
-/// a plain name and not an entity's: anything else could point out of the
-/// document's folder, or at another entity's file.
+/// The file name of `doc`'s original: the file beside its own that goes
+/// with it, a document's (`document.original.file`) or a contact's photo
+/// (`contact.photo`). Only a plain name and not an entity's: anything else
+/// could point out of the entity's folder, or at another entity's file.
 fn original_file(doc: &Document) -> Option<&str> {
-    let file = doc.original()?.file.as_deref()?;
+    let file = match doc.original() {
+        Some(original) => original.file.as_deref()?,
+        None => doc.roles().contact.as_ref()?.photo.as_deref()?,
+    };
     let mut parts = Path::new(file).components();
     let plain = matches!(
         (parts.next(), parts.next()),
         (Some(Component::Normal(_)), None)
     );
     (plain && FileFormat::of_path(Path::new(file)).is_none()).then_some(file)
+}
+
+/// Whether `doc` names an original ([`original_file`]), even one that
+/// isn't a plain name.
+fn names_original(doc: &Document) -> bool {
+    let photo = doc.roles().contact.as_ref().map(|c| &c.photo);
+    doc.original().is_some() || photo.is_some_and(Option::is_some)
+}
+
+/// Name `file` as `doc`'s original, where [`original_file`] reads it.
+fn set_original_file(doc: &mut Document, file: String) {
+    if let Some(mut original) = doc.original().cloned() {
+        original.file = Some(file);
+        doc.set_original(original);
+    } else if let Some(mut contact) = doc.roles().contact.clone() {
+        contact.photo = Some(file);
+        doc.set_contact(Some(contact));
+    }
 }
 
 #[cfg(test)]

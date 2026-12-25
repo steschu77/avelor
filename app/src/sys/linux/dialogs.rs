@@ -76,12 +76,17 @@ pub fn pick_folder(owner: &Owner, title: &str) -> Option<PathBuf> {
 
 // ----------------------------------------------------------------------------
 /// The file the user picks in a dialog owned by `owner`, of the files
-/// `pattern` matches (`*.json`), named `kind`; `None` if the dialog was
-/// cancelled.
+/// `pattern` matches (`*.json`, several apart by `;`; an ending in any
+/// case), named `kind`; `None` if the dialog was cancelled.
 pub fn pick_file(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Option<PathBuf> {
     let filter = gtk::FileFilter::new();
     filter.set_name(Some(kind));
-    filter.add_pattern(pattern);
+    for pattern in pattern.split(';') {
+        match pattern.strip_prefix("*.") {
+            Some(ending) => filter.add_suffix(ending),
+            None => filter.add_pattern(pattern),
+        }
+    }
     let dialog = gtk::FileDialog::builder()
         .title(title)
         .modal(true)

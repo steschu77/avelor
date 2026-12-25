@@ -640,6 +640,9 @@
   "contact_parts.in_the_vault": "In the vault",
   "contact_parts.next": "Next",
   "contact_parts.people": "People",
+  "contact_photo.images": "Images",
+  "contact_photo.pick": "Choose a photo",
+  "contact_photo.unreadable": "This isn’t an image Avelor can read.",
   "contact_type.org": "Organization",
   "contact_type.person": "Person",
   "contacts_import.allow": "Allow Contacts for a Google account.",
@@ -2208,6 +2211,8 @@
   },
   "undo.changed": "Not undone, changed since: {step}",
   "undo.changed_redo": "Not redone, changed since: {step}",
+  "undo.contact_photo_remove": "Removed the photo of {title}",
+  "undo.contact_photo_set": "Changed the photo of {title}",
   "undo.contacts_import": {
     "one": "Imported {n} contact from Google",
     "other": "Imported {n} contacts from Google"

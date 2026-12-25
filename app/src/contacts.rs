@@ -1,6 +1,7 @@
 //! Two contacts made one (`contacts_merge`). The other goes to the trash
 //! and its id becomes an alias of the kept contact (`contact.merged`,
-//! vault.md#contact), which the index's lookup follows.
+//! vault.md#contact), which the index's lookup follows. Their photos are
+//! `photos`'.
 
 use serde::Deserialize;
 
@@ -15,6 +16,8 @@ use crate::app::App;
 use crate::protocol::Req;
 use crate::structure::{answer, named};
 use crate::texts::Text;
+
+pub mod photos;
 
 // ----------------------------------------------------------------------------
 /// `contacts_merge`: `other` merged into `keep`, as the page's review chose.
@@ -211,7 +214,8 @@ fn join_links(doc: &mut Document, other: Option<Source>) {
 
 // ----------------------------------------------------------------------------
 /// `contact` takes `add`'s entries it lacks and the fields `add` sets; the
-/// type and the circle are the caller's.
+/// type and the circle are the caller's, and the photo is a file's
+/// (`photos`).
 pub fn join_contact(contact: &mut Contact, add: Contact) {
     join_entries(&mut contact.email, add.email);
     join_entries(&mut contact.phone, add.phone);

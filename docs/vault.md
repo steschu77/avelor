@@ -43,7 +43,7 @@ app doesn't know, in the frontmatter, its blocks and the entries of their
 lists (`extra` in each type of `av-vault/envelope.rs`). A save writes the
 YAML anew, so its comments (`# …`) are lost.
 The indexing reads no other file; a document can name one as its original
-(`vault.md#document`). It skips every name that starts with a dot, files
+(`vault.md#document`), a contact one as its photo (`vault.md#contact`). It skips every name that starts with a dot, files
 and folders, and doesn't follow symbolic links. A folder it can't read is
 listed as unreadable (`vault_error`), as is any file it can't read.
 
@@ -101,8 +101,8 @@ be versioned with git, so any earlier state of a file can be recovered.
 
 Deleting an entity moves its file, unchanged, to `.trash/` at its
 vault-relative path: `Documents/a.md` goes to `.trash/Documents/a.md`. A
-document's original goes along, next to it (`vault.md#document`). If a
-file of either name is already there, the new ones get the prefix
+document's original goes along, next to it (`vault.md#document`), as
+does a contact's photo (`vault.md#contact`). If a file of either name is already there, the new ones get the prefix
 `YYYYMMDD_hhmmss.`, the time of the delete. The indexing skips `.trash/` like
 every dot-folder. Ctrl+Z after a delete (`saving.md#undo`) brings the file
 back with its original, and what the delete did elsewhere: the members of
@@ -508,6 +508,14 @@ A contact is a markdown file with the following additional fields:
   label, a map of `value` and `label`,
 * `birthday`: Date,
 * `iban`: string,
+* `photo`: string, the file name of its photo: a JPEG beside the contact's
+  file, at most 512 x 512 and upright by its EXIF orientation (made as the
+  scans' previews are, `sys::preview`), named as the contact's file with
+  `jpg`. It moves with its contact as a document's original does: into
+  the trash, back on a restore, and to its new name
+  (`vault.md#filenames`). A step keeps a photo it wrote over or removed,
+  in memory (`saving.md#undo`); the page gets photos as `data:` URLs
+  (`api.md#contacts`),
 * `merged`: [UUIDv7], the contacts merged into this one, and those merged
   into them (`api.md#contacts`): an id of theirs finds this contact,
   unless an entity of that id is in the vault.
@@ -1044,8 +1052,9 @@ always exactly five dot-separated segments: `prefix.slug.id4.type-id.ext`.
 A document's original takes the document's name with its own extension
 in place of `md` (`….ab12.doc.pdf`), so the two sort together, and follows
 it: when the document's name changes, its original's does in the same
-save, and `original.file` with it (`filename::original_renamed`). The
-original is the file the document names, else the one it named before the
+save, and `original.file` with it (`filename::original_renamed`); a
+contact's photo follows its contact's name the same way, and `photo` with
+it. The original is the file the document names, else the one it named before the
 save, as an Undo puts back a name the file doesn't have yet; one named by
 hand keeps its name. An
 extension the indexing reads gets `.txt` after it (`….doc.md.txt`), and one

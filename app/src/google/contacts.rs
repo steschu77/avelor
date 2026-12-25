@@ -2,13 +2,15 @@
 //! once (`contacts_read`), reviewed on the page, written on Import
 //! (`contacts_import`) as one step to undo. The page matches Google's
 //! contacts with the vault's and picks what is written; nothing goes back
-//! to Google.
+//! to Google. Google's photos are downloaded on Import, for the contacts
+//! that take them.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use av_google::auth::ScopeAccess;
 use av_google::people::{self, Address, ContactGroup, Person, Typed};
+use av_utils::cancel::Cancel;
 use av_utils::datetime::{Date, DateTime};
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
@@ -18,15 +20,20 @@ use av_vault::envelope::{Roles, Source};
 use av_vault::schema::layout;
 use av_vault::schema::remote::{ETAG, RESOURCE_NAME};
 use av_vault::shared::ContactRef;
-use av_vault::vault::SaveOutcome;
+use av_vault::vault::{Changes, Index, SaveOutcome};
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
 use crate::contacts::join_contact;
+use crate::contacts::photos::SIZE;
 use crate::google::accounts::ContactsImport;
 use crate::google::refuse_account;
 use crate::protocol::Req;
+use crate::sys;
 use crate::texts::Text;
+
+/// How many photos are downloaded at once.
+const PHOTOS_AT_ONCE: usize = 4;
 
 // ----------------------------------------------------------------------------
 /// What `contacts_read` answers.
@@ -59,6 +66,8 @@ struct Found {
     e164: BTreeMap<String, String>,
     /// Google holds a birthday without a year, which isn't taken.
     birthday_without_year: bool,
+    /// The URL of its own photo, not the letter Google draws.
+    photo: Option<String>,
     /// The contact an earlier import of this account wrote.
     in_vault: Option<Id>,
 }
@@ -231,6 +240,7 @@ fn found(person: &Person, groups: &HashMap<&str, &str>) -> Found {
             .map(|p| (trimmed(&p.value), p.canonical_form.clone()))
             .collect(),
         birthday_without_year: birthday.is_none() && dated.clone().any(|d| d.year <= 0),
+        photo: person.photo().map(str::to_string),
         in_vault: None,
     }
 }
@@ -334,6 +344,9 @@ struct NewContact {
     /// Google's note, the contact's text.
     #[serde(default)]
     text: String,
+    /// Google's photo, the URL `contacts_read` gave.
+    #[serde(default)]
+    photo: Option<String>,
 }
 
 // ----------------------------------------------------------------------------
@@ -354,6 +367,9 @@ struct Merge {
     /// Google's note, taken only by a contact without a text.
     #[serde(default)]
     text: String,
+    /// Google's photo, taken only by a contact without one.
+    #[serde(default)]
+    photo: Option<String>,
 }
 
 // ----------------------------------------------------------------------------
@@ -361,16 +377,73 @@ struct Merge {
 struct Imported {
     created: usize,
     merged: usize,
+    /// The photos taken, by new contacts and merged ones, for the log.
+    #[serde(skip)]
+    photos: usize,
     /// The contacts that couldn't be written, by Google's id.
     failed: Vec<String>,
 }
 
 // ----------------------------------------------------------------------------
 /// `contacts_import {account, circles, no_label, create, merge}`: the new
-/// contacts made and the merges written, as one step to undo; the circles
-/// kept in the account's file. A contact an earlier import wrote isn't made
-/// twice.
+/// contacts made and the merges written, with Google's photos, as one step
+/// to undo; the circles kept in the account's file. A contact an earlier
+/// import wrote isn't made twice. The photos are downloaded first, on
+/// workers.
 pub fn contacts_import(app: &mut App, req: Req, request: ImportRequest) {
+    if let Err(e) = app.google.get(request.account) {
+        return req.err(e);
+    }
+    let creates = request.create.iter().map(|new| &new.photo);
+    let merges = request.merge.iter().map(|merge| &merge.photo);
+    let urls: Vec<String> = creates.chain(merges).flatten().cloned().collect();
+    if urls.is_empty() {
+        return write_import(app, req, request, HashMap::new());
+    }
+    log::info!("Downloading {} photos of contacts", urls.len());
+    app.run(
+        move |cancel| photos(&urls, cancel),
+        move |app, photos| write_import(app, req, request, photos),
+    );
+}
+
+// ----------------------------------------------------------------------------
+/// Google's photos at `urls`, each made a photo of the vault
+/// (`contacts::photos`), by URL; one that fails is left out, in the log.
+fn photos(urls: &[String], cancel: &Cancel) -> HashMap<String, Vec<u8>> {
+    let chunk = urls.len().div_ceil(PHOTOS_AT_ONCE).max(1);
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = urls
+            .chunks(chunk)
+            .map(|urls| {
+                scope.spawn(move || {
+                    let _thread = sys::ImageThread::new();
+                    let mut photos = Vec::new();
+                    for url in urls.iter().take_while(|_| !cancel.is_cancelled()) {
+                        let photo = people::photo(url, SIZE, cancel)
+                            .and_then(|bytes| sys::preview_bytes(&bytes, SIZE, SIZE));
+                        match photo {
+                            Ok(jpeg) => photos.push((url.clone(), jpeg)),
+                            Err(e) => log::info!("A contact's photo not taken: {e}"),
+                        }
+                    }
+                    photos
+                })
+            })
+            .collect();
+        let done = workers.into_iter().map(|w| w.join().unwrap_or_default());
+        done.flatten().collect()
+    })
+}
+
+// ----------------------------------------------------------------------------
+/// `contacts_import`'s step, with the `photos` downloaded, by URL.
+fn write_import(
+    app: &mut App,
+    req: Req,
+    request: ImportRequest,
+    mut photos: HashMap<String, Vec<u8>>,
+) {
     let ImportRequest {
         account,
         circles,
@@ -378,9 +451,6 @@ pub fn contacts_import(app: &mut App, req: Req, request: ImportRequest) {
         create,
         merge,
     } = request;
-    if let Err(e) = app.google.get(account) {
-        return req.err(e);
-    }
     let known = imported(app, account);
     let n = create.len() + merge.len();
     let step = Text::new("undo.contacts_import").arg("n", n);
@@ -393,9 +463,13 @@ pub fn contacts_import(app: &mut App, req: Req, request: ImportRequest) {
                 log::info!("Contact {resource}: in the vault already, not made again");
                 continue;
             }
+            let photo = new.photo.as_ref().and_then(|url| photos.remove(url));
             match new_contact(account, new) {
                 Some(doc) => match index.create(doc, folder, changes) {
-                    Ok(_) => done.created += 1,
+                    Ok(id) => {
+                        done.created += 1;
+                        done.photos += take_photo(index, changes, &id, photo);
+                    }
                     Err(e) => {
                         log::warn!("Contact {resource}: not made ({e})");
                         done.failed.push(resource);
@@ -412,13 +486,20 @@ pub fn contacts_import(app: &mut App, req: Req, request: ImportRequest) {
                 done.failed.push(resource);
                 continue;
             }
+            let photo = merge.photo.as_ref().and_then(|url| photos.remove(url));
+            let photo = photo.filter(|_| index.photo_path(&id).is_none());
             match index.edit(&id, changes, |doc| merge_into(doc, account, merge)) {
                 Ok(SaveOutcome::Conflict(_)) => {
                     log::info!("Contact {resource}: changed outside, not merged");
                     done.failed.push(resource);
                 }
-                Ok(SaveOutcome::Saved) => done.merged += 1,
-                Ok(_) => {}
+                Ok(outcome) => {
+                    let photo = take_photo(index, changes, &id, photo);
+                    if outcome == SaveOutcome::Saved || photo > 0 {
+                        done.merged += 1;
+                    }
+                    done.photos += photo;
+                }
                 Err(e) => {
                     log::warn!("Contact {resource}: not merged ({e})");
                     done.failed.push(resource);
@@ -433,12 +514,30 @@ pub fn contacts_import(app: &mut App, req: Req, request: ImportRequest) {
     };
     keep_circles(app, account, circles, no_label);
     log::info!(
-        "Contacts of {account}: {} made, {} merged, {} failed",
+        "Contacts of {account}: {} made, {} merged, {} photos, {} failed",
         done.created,
         done.merged,
+        done.photos,
         done.failed.len()
     );
     req.ok(done);
+}
+
+// ----------------------------------------------------------------------------
+/// Write `photo`, if there is one, as the contact `id`'s: how many photos
+/// were taken. One that can't be written is left out, in the log.
+fn take_photo(index: &mut Index, changes: &mut Changes, id: &Id, photo: Option<Vec<u8>>) -> usize {
+    let Some(jpeg) = photo else {
+        return 0;
+    };
+    match index.set_photo(id, Some(jpeg), changes) {
+        Ok(SaveOutcome::Saved) => 1,
+        Ok(_) => 0,
+        Err(e) => {
+            log::warn!("Contact {id}: its photo not written ({e})");
+            0
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -450,12 +549,14 @@ fn new_contact(account: Id, new: NewContact) -> Option<Document> {
         title,
         mut contact,
         text,
+        ..
     } = new;
     let title = title.trim().to_string();
     if title.is_empty() || resource.is_empty() {
         return None;
     }
     contact.contact_type.get_or_insert(ContactType::Person);
+    contact.photo = None;
     if contact.circle == Some(Circle::Known) {
         contact.circle = None;
     }

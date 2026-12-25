@@ -640,6 +640,9 @@
   "contact_parts.in_the_vault": "Im Tresor",
   "contact_parts.next": "Demnächst",
   "contact_parts.people": "Personen",
+  "contact_photo.images": "Bilder",
+  "contact_photo.pick": "Foto auswählen",
+  "contact_photo.unreadable": "Das ist kein Bild, das Avelor lesen kann.",
   "contact_type.org": "Organisation",
   "contact_type.person": "Person",
   "contacts_import.allow": "Erlaube Kontakte für ein Google-Konto.",
@@ -2203,6 +2206,8 @@
   },
   "undo.changed": "Nicht rückgängig gemacht, seitdem geändert: {step}",
   "undo.changed_redo": "Nicht wiederhergestellt, seitdem geändert: {step}",
+  "undo.contact_photo_remove": "Foto von {title} entfernt",
+  "undo.contact_photo_set": "Foto von {title} geändert",
   "undo.contacts_import": {
     "one": "{n} Kontakt aus Google importiert",
     "other": "{n} Kontakte aus Google importiert"

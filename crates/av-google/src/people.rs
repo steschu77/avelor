@@ -1,20 +1,25 @@
 //! Thin typed client for the Google People API v1 -- only the calls and
 //! fields the contacts import reads: the account's own contacts
-//! (`people/me/connections`) and its labels (`contactGroups`).
+//! (`people/me/connections`), its labels (`contactGroups`), and their
+//! photos.
 
 use serde::Deserialize;
 
+use av_http::Method;
 use av_utils::cancel::Cancel;
-use av_utils::error::Result;
+use av_utils::error::{Error, Result};
 
-use crate::client::{Client, Page};
+use crate::client::{Client, Page, reason};
 
 // ----------------------------------------------------------------------------
 const BASE: &str = "https://people.googleapis.com/v1";
 
 /// What a person is read with: everything a contact of the vault can hold.
 const PERSON_FIELDS: &str = "names,nicknames,emailAddresses,phoneNumbers,addresses,\
-                             birthdays,organizations,biographies,memberships";
+                             birthdays,organizations,biographies,memberships,photos";
+
+/// Where Google serves its photos, the host's end.
+const PHOTO_HOST: &str = ".googleusercontent.com";
 
 // ----------------------------------------------------------------------------
 /// A contact of the account.
@@ -33,6 +38,7 @@ pub struct Person {
     pub organizations: Vec<Organization>,
     pub biographies: Vec<Biography>,
     pub memberships: Vec<Membership>,
+    pub photos: Vec<Photo>,
 }
 
 // ----------------------------------------------------------------------------
@@ -132,7 +138,40 @@ pub struct GroupMembership {
     pub contact_group_resource_name: String,
 }
 
+// ----------------------------------------------------------------------------
+/// A photo of the person; `default` is the letter Google draws for one
+/// without.
+#[derive(Debug, Default, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Photo {
+    pub url: String,
+    pub default: bool,
+    pub metadata: FieldMetadata,
+}
+
+// ----------------------------------------------------------------------------
+#[derive(Debug, Default, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct FieldMetadata {
+    pub primary: bool,
+}
+
 impl Person {
+    // ------------------------------------------------------------------------
+    /// The URL of the person's own photo, the primary one if it has
+    /// several; none for the letter Google draws.
+    pub fn photo(&self) -> Option<&str> {
+        let own = || {
+            self.photos
+                .iter()
+                .filter(|p| !p.default && !p.url.is_empty())
+        };
+        let photo = own()
+            .find(|p| p.metadata.primary)
+            .or_else(|| own().next())?;
+        Some(&photo.url)
+    }
+
     // ------------------------------------------------------------------------
     /// The labels (contact groups) the person is in, by resource name.
     pub fn groups(&self) -> impl Iterator<Item = &str> {
@@ -207,6 +246,32 @@ pub fn list_groups(client: &Client, cancel: &Cancel) -> Result<Vec<ContactGroup>
 }
 
 // ----------------------------------------------------------------------------
+/// The photo at `url`, one of [`Person::photo`]'s, `size` pixels a side
+/// where Google has it so large. Only a URL of Google's photos is fetched,
+/// and without the account's token: they are served to anyone who has the
+/// URL.
+pub fn photo(url: &str, size: u32, cancel: &Cancel) -> Result<Vec<u8>> {
+    if !is_photo_url(url) {
+        return Err(Error::InvalidArgument { arg: "url".into() });
+    }
+    av_http::Client::shared()
+        .request(Method::Get, url)
+        .query(&[("sz", &size.to_string())])
+        .cancel_with(cancel)
+        .send_logged(reason)?
+        .bytes()
+}
+
+/// Whether `url` is one of Google's photos: `https://` on its photo host.
+fn is_photo_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    host.ends_with(PHOTO_HOST) && !host.contains(['@', ':'])
+}
+
+// ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,7 +298,11 @@ mod tests {
                   {"contactGroupMembership": {"contactGroupResourceName": "contactGroups/fam"}},
                   {"domainMembership": {"inViewerDomain": false}}
                 ],
-                "photos": [{"url": "https://example.com/p.jpg"}]
+                "photos": [
+                  {"url": "https://lh3.googleusercontent.com/a", "default": true},
+                  {"url": "https://lh3.googleusercontent.com/b"},
+                  {"url": "https://lh3.googleusercontent.com/c", "metadata": {"primary": true}}
+                ]
               }, {
                 "resourceName": "people/c2",
                 "etag": "%EgZ"
@@ -251,6 +320,8 @@ mod tests {
         assert_eq!(ingrid.phone_numbers[0].kind, "mobile");
         assert_eq!(ingrid.birthdays[0].date.unwrap().year, 0, "no year");
         assert_eq!(ingrid.groups().collect::<Vec<_>>(), ["contactGroups/fam"]);
+        assert_eq!(ingrid.photo(), Some("https://lh3.googleusercontent.com/c"));
+        assert_eq!(people[1].photo(), None);
         assert_eq!(
             people[1],
             Person {
@@ -259,6 +330,20 @@ mod tests {
                 ..Person::default()
             }
         );
+    }
+
+    #[test]
+    fn only_googles_photos_are_fetched() {
+        assert!(is_photo_url("https://lh3.googleusercontent.com/cm/AB=s100"));
+        for url in [
+            "http://lh3.googleusercontent.com/a",
+            "https://example.com/googleusercontent.com/a",
+            "https://lh3.googleusercontent.com.example.com/a",
+            "https://user@lh3.googleusercontent.com/a",
+            "https://googleusercontent.com/a",
+        ] {
+            assert!(!is_photo_url(url), "{url}");
+        }
     }
 
     #[test]

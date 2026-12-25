@@ -3300,3 +3300,184 @@ fn an_edit_writes_each_entity_it_fits_and_refuses_the_others() {
 
     fs::remove_dir_all(&root).ok();
 }
+
+/// A vault at a new temporary root with the contact `title` in it.
+fn contact_vault(title: &str) -> (PathBuf, Index, Id) {
+    let root = std::env::temp_dir().join(format!("av-vault-test-{}", Id::generate()));
+    let mut index = Index::default();
+    index.begin(&root);
+    let roles = Roles {
+        contact: Some(Default::default()),
+        ..Default::default()
+    };
+    let source = Source::Created(Bare::default());
+    let doc = Document::create(
+        roles,
+        source,
+        title.into(),
+        Vec::new(),
+        FileFormat::Markdown,
+    );
+    let id = index
+        .create(doc, Path::new(layout::CONTACTS), &mut Changes::default())
+        .unwrap();
+    (root, index, id)
+}
+
+fn photo_named(index: &Index, id: &Id) -> Option<String> {
+    index.get(id)?.roles().contact.as_ref()?.photo.clone()
+}
+
+#[test]
+fn a_contacts_photo_is_set_replaced_and_removed_each_with_an_undo() {
+    let (root, mut index, id) = contact_vault("Gus Pappas");
+    let mut set = Changes::default();
+    assert_eq!(
+        index
+            .set_photo(&id, Some(b"one".to_vec()), &mut set)
+            .unwrap(),
+        SaveOutcome::Saved
+    );
+    let path = index.photo_path(&id).unwrap();
+    let name = file_name(&index, &id);
+    assert_eq!(
+        *path.file_name().unwrap(),
+        *name.replace(".cnt.md", ".cnt.jpg")
+    );
+    assert_eq!(
+        photo_named(&index, &id).as_deref(),
+        path.file_name().unwrap().to_str()
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"one");
+    assert_eq!(
+        (set.saved.as_slice(), set.photos.as_slice()),
+        ([id].as_slice(), [id].as_slice())
+    );
+    assert_eq!(
+        Index::build(&root).documents.len(),
+        1,
+        "the photo is no entity"
+    );
+
+    let mut replaced = Changes::default();
+    let outcome = index.set_photo(&id, Some(b"two".to_vec()), &mut replaced);
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert_eq!(fs::read(&path).unwrap(), b"two");
+    assert!(replaced.saved.is_empty(), "the contact names the same file");
+    assert_eq!((replaced.photos.len(), replaced.files.len()), (1, 1));
+    let mut same = Changes::default();
+    let outcome = index.set_photo(&id, Some(b"two".to_vec()), &mut same);
+    assert_eq!(outcome.unwrap(), SaveOutcome::Unchanged);
+    assert!(same.files.is_empty() && same.photos.is_empty());
+
+    let mut removed = Changes::default();
+    assert_eq!(
+        index.set_photo(&id, None, &mut removed).unwrap(),
+        SaveOutcome::Saved
+    );
+    assert!(!path.exists() && photo_named(&index, &id).is_none());
+    assert_eq!(index.photo_path(&id), None);
+
+    // Each undone in turn, the photo it wrote over back from memory.
+    let mut undone = Changes::default();
+    let outcome = index.replay(&mut removed.files, Op::Undo, &mut undone);
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert_eq!(fs::read(&path).unwrap(), b"two");
+    assert_eq!(undone.photos, [id]);
+    let outcome = index.replay(&mut replaced.files, Op::Undo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert_eq!(fs::read(&path).unwrap(), b"one");
+    let outcome = index.replay(&mut set.files, Op::Undo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert!(!path.exists() && photo_named(&index, &id).is_none());
+    let outcome = index.replay(&mut set.files, Op::Redo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert_eq!(fs::read(&path).unwrap(), b"one");
+
+    // A photo changed outside since is a conflict, and stays.
+    fs::write(&path, b"by hand").unwrap();
+    let outcome = index.replay(&mut set.files, Op::Undo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Conflict(id));
+    assert_eq!(fs::read(&path).unwrap(), b"by hand");
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_photo_follows_its_contacts_name_and_goes_to_the_trash_with_it() {
+    let (root, mut index, id) = contact_vault("Gus");
+    let _ = index.set_photo(&id, Some(b"jpeg".to_vec()), &mut Changes::default());
+    let first = index.photo_path(&id).unwrap();
+
+    let mut titled = Changes::default();
+    let _ = index.set_title(&id, "Gus Pappas".into(), &mut titled);
+    let photo = index.photo_path(&id).unwrap();
+    let name = file_name(&index, &id);
+    assert!(name.contains(".gus-pappas."), "{name}");
+    assert_eq!(
+        *photo.file_name().unwrap(),
+        *name.replace(".cnt.md", ".cnt.jpg")
+    );
+    assert!(!first.exists() && fs::read(&photo).unwrap() == b"jpeg");
+    let outcome = index.replay(&mut titled.files, Op::Undo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert!(first.exists() && !photo.exists());
+    let outcome = index.replay(&mut titled.files, Op::Redo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+
+    let mut deleted = Changes::default();
+    assert_eq!(index.delete(&id, &mut deleted).unwrap(), SaveOutcome::Saved);
+    assert!(!photo.exists());
+    let trashed = index.trashed();
+    assert_eq!(trashed.len(), 1, "only the contact is listed");
+    let restored = index.restore(&trashed[0].local, &mut Changes::default());
+    assert_eq!(restored.unwrap(), id);
+    assert_eq!(fs::read(&photo).unwrap(), b"jpeg");
+
+    // Made with its photo in one step: undone and redone together.
+    let mut made = Changes::default();
+    let roles = Roles {
+        contact: Some(Default::default()),
+        ..Default::default()
+    };
+    let doc = Document::create(
+        roles,
+        Source::Created(Bare::default()),
+        "Ana".into(),
+        Vec::new(),
+        FileFormat::Markdown,
+    );
+    let ana = index
+        .create(doc, Path::new(layout::CONTACTS), &mut made)
+        .unwrap();
+    let _ = index.set_photo(&ana, Some(b"ana".to_vec()), &mut made);
+    assert_eq!(made.files.len(), 1, "one file step");
+    let ana_photo = index.photo_path(&ana).unwrap();
+    let outcome = index.replay(&mut made.files, Op::Undo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert!(index.get(&ana).is_none() && !ana_photo.exists());
+    let outcome = index.replay(&mut made.files, Op::Redo, &mut Changes::default());
+    assert_eq!(outcome.unwrap(), SaveOutcome::Saved);
+    assert_eq!(fs::read(&ana_photo).unwrap(), b"ana");
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_photo_is_only_a_contacts_and_never_over_another_file() {
+    let (root, mut index, id) = contact_vault("Gus");
+    let name = file_name(&index, &id).replace(".cnt.md", ".cnt.jpg");
+    let stray = root.join(layout::CONTACTS).join(&name);
+    fs::write(&stray, b"stray").unwrap();
+    let set = index.set_photo(&id, Some(b"jpeg".to_vec()), &mut Changes::default());
+    assert!(matches!(set, Err(Error::FileExists { .. })), "{set:?}");
+    assert_eq!(fs::read(&stray).unwrap(), b"stray");
+    assert!(photo_named(&index, &id).is_none());
+
+    let (other_root, mut other, doc) = original_vault("Rechnung");
+    let doc = other
+        .create(doc, Path::new("Notes"), &mut Changes::default())
+        .unwrap();
+    let set = other.set_photo(&doc, Some(b"jpeg".to_vec()), &mut Changes::default());
+    assert!(matches!(set, Err(Error::WrongKind)), "{set:?}");
+    fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&other_root).ok();
+}

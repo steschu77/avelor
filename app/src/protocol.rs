@@ -147,8 +147,12 @@ enum Command {
     // Google's contacts imported (`google::contacts`).
     ContactsRead(OfAccount),
     ContactsImport(google::contacts::ImportRequest),
-    // Two contacts made one (`contacts`).
+    // Two contacts made one, and contacts' photos (`contacts`).
     ContactsMerge(contacts::MergeRequest),
+    ContactPhotos(Ids),
+    ContactPhotoChoose(Target),
+    ContactPhotoSet(contacts::photos::PhotoRequest),
+    ContactPhotoRemove(Target),
     DisconnectAccount(OfAccount),
     RemoveAccount(OfAccount),
     // AI accounts (`ai`).
@@ -501,6 +505,10 @@ impl Command {
             "contacts_read" => Command::ContactsRead(from_value(args)?),
             "contacts_import" => Command::ContactsImport(from_value(args)?),
             "contacts_merge" => Command::ContactsMerge(from_value(args)?),
+            "contact_photos" => Command::ContactPhotos(from_value(args)?),
+            "contact_photo_choose" => Command::ContactPhotoChoose(from_value(args)?),
+            "contact_photo_set" => Command::ContactPhotoSet(from_value(args)?),
+            "contact_photo_remove" => Command::ContactPhotoRemove(from_value(args)?),
             "disconnect_account" => Command::DisconnectAccount(from_value(args)?),
             "remove_account" => Command::RemoveAccount(from_value(args)?),
             "connect_ai" => Command::ConnectAi(from_value(args)?),
@@ -670,6 +678,10 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::ContactsRead(a) => google::contacts::contacts_read(app, req, a.account),
         Command::ContactsImport(a) => google::contacts::contacts_import(app, req, a),
         Command::ContactsMerge(a) => contacts::contacts_merge(app, req, a),
+        Command::ContactPhotos(a) => contacts::photos::contact_photos(app, req, a.ids),
+        Command::ContactPhotoChoose(a) => contacts::photos::contact_photo_choose(app, req, a.id),
+        Command::ContactPhotoSet(a) => contacts::photos::contact_photo_set(app, req, a),
+        Command::ContactPhotoRemove(a) => contacts::photos::contact_photo_remove(app, req, a.id),
         Command::DisconnectAccount(a) => accounts::disconnect_account(app, req, a.account),
         Command::RemoveAccount(a) => accounts::remove_account(app, req, a.account),
         Command::ConnectAi(a) => ai::connect_ai(app, req, a.account, a.provider, a.key, a.address),

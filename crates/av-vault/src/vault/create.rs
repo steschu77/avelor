@@ -6,7 +6,10 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use super::{Changes, Entry, FileStep, Index, Op, SaveOutcome, original_file};
+use super::{
+    Changes, Entry, FileStep, Index, Op, SaveOutcome, names_original, original_file,
+    set_original_file,
+};
 use crate::document::{Document, FileFormat};
 use crate::envelope::DocumentType;
 use crate::envelope::Original;
@@ -287,15 +290,15 @@ impl Index {
 
     /// After a save of `id`, whose original was at `was` in its folder before
     /// it: the original gets the name that goes with its document's
-    /// ([`filename::original_renamed`]), and `original.file` says where it
-    /// is. The original is the file the document names, if there is one,
+    /// ([`filename::original_renamed`]), and `original.file` (a contact's
+    /// `photo`) says where it is. The original is the file the document names, if there is one,
     /// else the one at `was`: an Undo puts back a name its file doesn't have
     /// yet. A rename that fails leaves the original where it is, in the log.
     pub(super) fn follow_original(&mut self, id: &Id, was: &str) {
         let Some(entry) = self.exact(id) else {
             return;
         };
-        let (Some(dir), Some(_)) = (entry.path.parent(), entry.doc.original()) else {
+        let Some(dir) = entry.path.parent().filter(|_| names_original(&entry.doc)) else {
             return;
         };
         let at = match original_file(&entry.doc) {
@@ -315,12 +318,7 @@ impl Index {
             return;
         }
         let (dir, local) = (dir.to_path_buf(), entry.local.clone());
-        let said = self.write_change(id, false, |d| {
-            if let Some(mut original) = d.original().cloned() {
-                original.file = Some(place.clone());
-                d.set_original(original);
-            }
-        });
+        let said = self.write_change(id, false, |d| set_original_file(d, place.clone()));
         if !matches!(said, Ok((SaveOutcome::Saved, _))) {
             log::warn!("{local:?}: where its original is wasn't written");
             if place != at {

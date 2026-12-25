@@ -230,7 +230,7 @@ struct ErrorReason {
 /// The reason and message of a failed response's body
 /// (`Request::send_logged`): the most specific machine-readable reason the
 /// body offers, and its human-readable message.
-fn reason(body: &[u8]) -> Option<(String, String)> {
+pub(crate) fn reason(body: &[u8]) -> Option<(String, String)> {
     match serde_json::from_slice::<ErrorBody>(body).ok()? {
         ErrorBody {
             error: ErrorField::Api(api),
