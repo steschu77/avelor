@@ -55,7 +55,14 @@
   "conflict.changed_unsaved": "Die Datei auf der Festplatte hat sich {when} geändert, daher wurde Ihre Änderung nicht gespeichert. Laden Sie die Fassung von der Festplatte und nehmen Sie die Änderung erneut vor.",
   "conflict.deleted_editing": "Die Datei wurde außerhalb der App gelöscht, während Sie sie hier bearbeitet haben. Wählen Sie, ob Ihre Fassung bleiben soll.",
   "conflict.deleted_unsaved": "Die Datei wurde außerhalb der App gelöscht, daher wurde Ihre Änderung nicht gespeichert.",
+  "contacts_import.allow": "Erlauben Sie Kontakte für ein Google-Konto.",
   "contacts_import.api_off": "Schalten Sie die People API in Ihrem Google-Cloud-Projekt ein.",
+  "contacts_import.circle_note": "der Kreis kommt von den Labels; hier ändern Sie ihn",
+  "contacts_import.intro": {
+    "one": "{n} Kontakt gelesen am {date}. Nichts wird geschrieben, bis Sie importieren, und nichts geht an Google zurück.",
+    "other": "{n} Kontakte gelesen am {date}. Nichts wird geschrieben, bis Sie importieren, und nichts geht an Google zurück."
+  },
+  "contacts_import.vault_stays": "der Wert des Tresors bleibt, wenn Sie nicht den von Google wählen",
   "dash.empty_vault": "Hier sieht es noch ziemlich leer aus. Keine Sorge: Mit der Zeit wird es hier unordentlicher, als Sie sich vorstellen können.",
   "dash.no_conversations": "Noch keine Unterhaltungen. Beginnen Sie eine mit „+ Neue Unterhaltung“ oder mit „Fragen“ auf einer Karte.",
   "dash.no_files": "Noch nichts. Was Sie hinzufügen oder ändern, erscheint hier.",

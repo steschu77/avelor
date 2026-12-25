@@ -354,7 +354,8 @@ accounts with a detail pane.
   `edit_entities`), its events then telling that person's days off and
   remote days (`panel.md#field-edits`); the Email row has its own Auto-sync
   check and filter (`email.md#email-auto-sync`), and Fetch email… beside
-  them (`email.md#fetch-email`).
+  them (`email.md#fetch-email`); the Contacts row, with access, Import
+  contacts… (`ui.md#contacts-import`).
 - **AI providers**: the AI provider menu offers Anthropic, OpenAI, Mistral
   and Gemini with an API key, and Ollama by its address. A key or an
   address is checked by listing the provider's models before it is stored;

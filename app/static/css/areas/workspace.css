@@ -202,6 +202,11 @@
   gap: 8px;
 }
 
+/* Import contacts..., under the Contacts row */
+.accounts__import {
+  align-self: flex-start;
+}
+
 .accounts__calendar {
   font: 400 var(--fs-body)/1.3 var(--f-serif);
 }

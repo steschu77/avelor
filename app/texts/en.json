@@ -641,8 +641,73 @@
   "contact_parts.people": "People",
   "contact_type.org": "Organization",
   "contact_type.person": "Person",
+  "contacts_import.allow": "Allow Contacts for a Google account.",
+  "contacts_import.also": "people, Google, address book",
   "contacts_import.api_off": "Turn on the People API in your Google Cloud project.",
+  "contacts_import.button": "Import",
+  "contacts_import.by": "by {key}",
+  "contacts_import.by_google": "imported before",
+  "contacts_import.by_name": "same name only",
+  "contacts_import.called": "called “{called}”",
+  "contacts_import.circle_note": "the circle comes from the labels; change it here",
+  "contacts_import.done": "Contacts from Google: {parts}",
+  "contacts_import.done_created": {
+    "one": "{n} imported",
+    "other": "{n} imported"
+  },
+  "contacts_import.done_failed": {
+    "one": "{n} not written",
+    "other": "{n} not written"
+  },
+  "contacts_import.done_merged": {
+    "one": "{n} merged",
+    "other": "{n} merged"
+  },
+  "contacts_import.from": "Import contacts from {name}…",
+  "contacts_import.google": "Google",
+  "contacts_import.import_merge": "Import {n}, merge {m}",
+  "contacts_import.import_n": "Import {n}",
+  "contacts_import.in_google": "Google {value}",
+  "contacts_import.in_vault": "vault {value}",
+  "contacts_import.intro": {
+    "one": "{n} contact read on {date}. Nothing is written until you import, and nothing goes back to Google.",
+    "other": "{n} contacts read on {date}. Nothing is written until you import, and nothing goes back to Google."
+  },
+  "contacts_import.joined": {
+    "one": "{n} in Google, joined",
+    "other": "{n} in Google, joined"
+  },
+  "contacts_import.labels": "Google's labels",
+  "contacts_import.labels_note": "where each label's new contacts go · one in two labels goes to the closer circle",
+  "contacts_import.left": "Left out",
+  "contacts_import.left_note": "none of these is written",
+  "contacts_import.matches": "Already in the vault",
+  "contacts_import.matches_note": {
+    "one": "{n} found",
+    "other": "{n} found"
+  },
+  "contacts_import.merge_n": "Merge {n}",
+  "contacts_import.more": "Show {n} more",
+  "contacts_import.name": "Name",
+  "contacts_import.nameless": "Without a name",
+  "contacts_import.news": "New from Google",
+  "contacts_import.news_note": {
+    "one": "{n} contact",
+    "other": "{n} contacts"
+  },
   "contacts_import.no_access": "The account has no contacts access.",
+  "contacts_import.no_label": "No label",
+  "contacts_import.no_year": "Google's birthday has no year",
+  "contacts_import.note": "Google's note: {text}",
+  "contacts_import.open": "Import contacts…",
+  "contacts_import.reading": "Reading the contacts…",
+  "contacts_import.same": "the same as the vault",
+  "contacts_import.stay": "Photos, websites, messengers and relations stay in Google.",
+  "contacts_import.title": "Import contacts",
+  "contacts_import.twins": "The same person twice in Google",
+  "contacts_import.twins_into": "{names}, merged into {title}",
+  "contacts_import.vault": "Vault",
+  "contacts_import.vault_stays": "the vault's value stays unless you pick Google's",
   "context.open": "Open",
   "count.analysed": "{n} analysed",
   "count.conflicts": {

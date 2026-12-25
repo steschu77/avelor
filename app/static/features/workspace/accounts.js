@@ -23,7 +23,7 @@ import { entities } from '../../model/entities.js';
 import { watches } from '../../model/entities.js';
 import { calendarEntityOf, parseContact } from '../../model/entities.js';
 import { editEntityLocal } from '../../model/structure.js';
-import { kindName } from '../../ui/icons.js';
+import { IMPORT_ICON, iconEl, kindName } from '../../ui/icons.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { armedButton } from '../../ui/confirm.js';
 import {
@@ -38,9 +38,10 @@ import { aiLimitReached } from './models.js';
 import { isAiAccount } from './models.js';
 import { WATCH_READ_STEP, watchType } from './folders.js';
 import { renderEmailSync } from '../import/email.js';
+import { openContactsImport } from '../import/contacts.js';
 import { hasGoogleClient, ownGoogleClient, renderGoogleClient } from './client.js';
 import { contactMenu } from '../facts.js';
-import { syncCalendar } from '../sources.js';
+import { readsContacts, syncCalendar } from '../sources.js';
 import { vaultButtons } from '../welcome.js';
 
 // The access rows shown; `tasks` stays in the account (and in every
@@ -318,8 +319,21 @@ function renderAccessRows(account) {
     if (key === 'calendar' && connected && granted.scope?.calendar !== 'off') {
       rows.append(renderCalendarSources(account));
     }
+    if (key === 'contacts' && readsContacts(granted ?? {})) rows.append(renderContactsImport(account));
   }
   return rows;
+}
+
+// Import contacts..., which reads the account's contacts once
+// (features/import/contacts.js).
+function renderContactsImport(account) {
+  const box = accEl('div', 'accounts__sub');
+  const open = accEl('button', 'tool label accounts__import', t('contacts_import.open'));
+  open.type = 'button';
+  open.prepend(iconEl(IMPORT_ICON));
+  open.addEventListener('click', () => openContactsImport(account));
+  box.append(open);
+  return box;
 }
 
 // Checkboxes for the account's calendars: checked ones show as sources in

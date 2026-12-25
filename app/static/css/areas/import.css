@@ -1,4 +1,5 @@
-/* The import pages (features/import/): Import scans and Fetch email. */
+/* The import pages (features/import/): Import scans, Fetch email and Import
+   contacts. */
 
 /* Import scans (the Import button of an images source, features/import/scans.js): the
    files not read yet, then the documents ready for import, their pages
@@ -569,4 +570,144 @@
 .email__warning,
 .scans__warning {
   color: var(--c-ink-soft);
+}
+
+/* Import contacts (features/import/contacts.js): Google's labels and the
+   circles they give, the contacts already in the vault with what Google
+   adds, the new ones, what is left out, then Import */
+.cimp__where {
+  color: var(--c-ink-mute);
+}
+
+.cimp__part {
+  margin-top: 26px;
+  max-width: 980px;
+}
+
+.cimp-map {
+  --cols: minmax(0, 1fr) 70px auto;
+  min-height: 38px;
+  padding: 0 2px;
+}
+
+.cimp-map__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font: 400 var(--fs-body)/1.3 var(--f-serif);
+}
+
+.cimp-map .seg>*,
+.cimp-row .seg>* {
+  padding: 4px 7px;
+}
+
+/* a contact from Google: tick, face, name over what it is called, how to
+   reach it, its labels, its circle */
+.cimp-row {
+  --cols: 14px 24px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 90px) auto;
+  min-height: 44px;
+  padding: 5px 2px;
+}
+
+.cimp-row--match {
+  --cols: 14px 24px minmax(0, 0.9fr) minmax(0, 1.5fr);
+  align-items: start;
+  padding: 9px 2px;
+}
+
+.cimp-row--match>.face,
+.cimp-row--match>.check {
+  margin-top: 1px;
+}
+
+.cimp-row:has(.check[aria-pressed="false"]) .cimp-row__who,
+.cimp-row:has(.check[aria-pressed="false"]) .cimp-row__reach,
+.cimp-row:has(.check[aria-pressed="false"]) .diff {
+  opacity: 0.45;
+}
+
+.cimp-row__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cimp-row__reach,
+.cimp-row__labels,
+.cimp__left-note {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cimp-row__labels {
+  display: block;
+  justify-self: start;
+  max-width: 100%;
+}
+
+/* what a merge changes: what Google adds, and where it says otherwise,
+   the value kept marked */
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.diff__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  min-width: 0;
+  font: 400 var(--fs-small)/1.35 var(--f-serif);
+  color: var(--c-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.diff__add::before {
+  content: "+";
+  margin-right: 4px;
+  font-family: var(--f-chrome);
+  color: var(--c-ink-mute);
+}
+
+.diff__same {
+  color: var(--c-label);
+}
+
+.diff__kept {
+  color: var(--c-ink);
+}
+
+.diff__line>.seg {
+  margin-left: auto;
+}
+
+.cimp__more {
+  margin-top: 8px;
+}
+
+.cimp__left {
+  --cols: minmax(0, 1fr) 80px;
+  min-height: 36px;
+  padding: 0 2px;
+}
+
+.cimp__foot {
+  max-width: 980px;
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.cimp__stay {
+  margin-left: auto;
 }

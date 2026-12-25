@@ -641,8 +641,73 @@
   "contact_parts.people": "Personen",
   "contact_type.org": "Organisation",
   "contact_type.person": "Person",
+  "contacts_import.allow": "Erlaube Kontakte für ein Google-Konto.",
+  "contacts_import.also": "Personen, Google, Adressbuch",
   "contacts_import.api_off": "Schalte die People API in deinem Google-Cloud-Projekt ein.",
+  "contacts_import.button": "Importieren",
+  "contacts_import.by": "über {key}",
+  "contacts_import.by_google": "schon einmal importiert",
+  "contacts_import.by_name": "nur gleicher Name",
+  "contacts_import.called": "genannt „{called}“",
+  "contacts_import.circle_note": "der Kreis kommt von den Labels; hier änderst du ihn",
+  "contacts_import.done": "Kontakte aus Google: {parts}",
+  "contacts_import.done_created": {
+    "one": "{n} importiert",
+    "other": "{n} importiert"
+  },
+  "contacts_import.done_failed": {
+    "one": "{n} nicht geschrieben",
+    "other": "{n} nicht geschrieben"
+  },
+  "contacts_import.done_merged": {
+    "one": "{n} zusammengeführt",
+    "other": "{n} zusammengeführt"
+  },
+  "contacts_import.from": "Kontakte aus {name} importieren …",
+  "contacts_import.google": "Google",
+  "contacts_import.import_merge": "{n} importieren, {m} zusammenführen",
+  "contacts_import.import_n": "{n} importieren",
+  "contacts_import.in_google": "Google {value}",
+  "contacts_import.in_vault": "Tresor {value}",
+  "contacts_import.intro": {
+    "one": "{n} Kontakt gelesen am {date}. Nichts wird geschrieben, bis du importierst, und nichts geht an Google zurück.",
+    "other": "{n} Kontakte gelesen am {date}. Nichts wird geschrieben, bis du importierst, und nichts geht an Google zurück."
+  },
+  "contacts_import.joined": {
+    "one": "{n} in Google, zusammengeführt",
+    "other": "{n} in Google, zusammengeführt"
+  },
+  "contacts_import.labels": "Labels von Google",
+  "contacts_import.labels_note": "wohin die neuen Kontakte jedes Labels kommen · wer zwei Labels hat, kommt in den näheren Kreis",
+  "contacts_import.left": "Ausgelassen",
+  "contacts_import.left_note": "nichts davon wird geschrieben",
+  "contacts_import.matches": "Schon im Tresor",
+  "contacts_import.matches_note": {
+    "one": "{n} gefunden",
+    "other": "{n} gefunden"
+  },
+  "contacts_import.merge_n": "{n} zusammenführen",
+  "contacts_import.more": "{n} weitere zeigen",
+  "contacts_import.name": "Name",
+  "contacts_import.nameless": "Ohne Namen",
+  "contacts_import.news": "Neu von Google",
+  "contacts_import.news_note": {
+    "one": "{n} Kontakt",
+    "other": "{n} Kontakte"
+  },
   "contacts_import.no_access": "Das Konto hat keinen Zugriff auf Kontakte.",
+  "contacts_import.no_label": "Ohne Label",
+  "contacts_import.no_year": "Geburtstag in Google ohne Jahr",
+  "contacts_import.note": "Notiz in Google: {text}",
+  "contacts_import.open": "Kontakte importieren …",
+  "contacts_import.reading": "Die Kontakte werden gelesen …",
+  "contacts_import.same": "wie im Tresor",
+  "contacts_import.stay": "Fotos, Websites, Messenger und Beziehungen bleiben in Google.",
+  "contacts_import.title": "Kontakte importieren",
+  "contacts_import.twins": "Dieselbe Person doppelt in Google",
+  "contacts_import.twins_into": "{names}, zusammengeführt in {title}",
+  "contacts_import.vault": "Tresor",
+  "contacts_import.vault_stays": "der Wert des Tresors bleibt, wenn du nicht den von Google wählst",
   "context.open": "Öffnen",
   "count.analysed": "{n} analysiert",
   "count.conflicts": {

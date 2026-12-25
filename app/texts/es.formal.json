@@ -59,7 +59,14 @@
   "conflict.changed_unsaved": "El archivo del disco cambió {when}, así que su cambio no se guardó. Cargue la versión del disco y vuelva a hacer el cambio.",
   "conflict.deleted_editing": "El archivo se eliminó fuera de la aplicación mientras lo editaba aquí. Elija si conservar su versión.",
   "conflict.deleted_unsaved": "El archivo se eliminó fuera de la aplicación, así que su cambio no se guardó.",
+  "contacts_import.allow": "Permita Contactos en una cuenta de Google.",
   "contacts_import.api_off": "Active la People API en su proyecto de Google Cloud.",
+  "contacts_import.circle_note": "el círculo viene de las etiquetas; cámbielo aquí",
+  "contacts_import.intro": {
+    "one": "{n} contacto leído el {date}. Nada se escribe hasta que importe, y nada vuelve a Google.",
+    "other": "{n} contactos leídos el {date}. Nada se escribe hasta que importe, y nada vuelve a Google."
+  },
+  "contacts_import.vault_stays": "el valor de la bóveda se queda salvo que elija el de Google",
   "dash.drag": "Arrastre para mover",
   "dash.empty_vault": "Esto se ve bastante vacío ahora. Pero no se preocupe: con el tiempo estará más desordenado de lo que puede imaginar.",
   "dash.no_conversations": "Aún no hay conversaciones. Empiece una con «+ Conversación nueva» o con «Preguntar» en una ficha.",
