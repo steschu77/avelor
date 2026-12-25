@@ -113,3 +113,99 @@
     display: none;
   }
 }
+
+/* Merge contacts (features/merge-contacts.js): the other contact picked,
+   the likely ones first; then the two side by side, what joins and where
+   they differ, then Merge */
+.cmerge__filter {
+  display: block;
+  width: min(360px, 100%);
+  margin-top: 14px;
+}
+
+.cmerge__list,
+.cmerge__part,
+.cmerge__pair,
+.cmerge__foot {
+  max-width: 720px;
+}
+
+.cmerge__list {
+  margin-top: 12px;
+}
+
+.cmerge-row {
+  --cols: var(--w-face-sm) minmax(0, 1fr);
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 2px;
+  border-width: 0 0 1px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cmerge-row:hover {
+  background: var(--c-hover);
+}
+
+.cmerge__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cmerge__who>* {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cmerge__more {
+  margin-top: 8px;
+}
+
+.cmerge__pair {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+}
+
+.cmerge__side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmerge__again {
+  margin-left: auto;
+}
+
+.cmerge__part {
+  margin-top: 22px;
+}
+
+.cmerge__part>.diff {
+  margin-top: 8px;
+}
+
+.cmerge__part .seg>* {
+  padding: 4px 7px;
+}
+
+.cmerge__refs {
+  margin-top: 16px;
+}
+
+.cmerge__foot {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

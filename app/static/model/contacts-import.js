@@ -108,15 +108,16 @@ function matchOf(person, index) {
 }
 
 // The name of a contact's organization, a ContactRef.
-function orgName(ref) {
+export function orgName(ref) {
   return ref && String(ref).startsWith('@') ? contactOf(ref)?.title ?? ref : ref;
 }
 
 // What `person` adds to the vault's contact `doc`, and where it says
 // otherwise: `adds`, each `{ field, entry }` for an email, a phone or an
-// address the vault lacks, else `{ field, value }`; `differs`, each
-// `{ field, vault, google }`, the title or a field.
-function compared(doc, person) {
+// address the vault lacks, else `{ field, value }` of one of `fields`;
+// `differs`, each `{ field, vault, google }`, the title or a field. Merge
+// contacts compares two of the vault's (model/contacts-merge.js).
+export function compared(doc, person, fields = FIELDS) {
   const mine = doc.contact ?? {};
   const theirs = person.contact ?? {};
   const adds = [];
@@ -129,7 +130,7 @@ function compared(doc, person) {
       if (!keys.some(key => known.has(key))) adds.push({ field, entry });
     }
   }
-  for (const field of FIELDS) {
+  for (const field of fields) {
     const google = theirs[field];
     if (!google) continue;
     const vault = field === 'org' ? orgName(mine.org) : mine[field];

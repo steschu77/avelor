@@ -63,6 +63,8 @@
     "other": "{n} Kontakte gelesen am {date}. Nichts wird geschrieben, bis Sie importieren, und nichts geht an Google zurück."
   },
   "contacts_import.vault_stays": "der Wert des Tresors bleibt, wenn Sie nicht den von Google wählen",
+  "contacts_merge.pick": "Wählen Sie den Kontakt, der mit {title} zusammengeführt wird.",
+  "contacts_merge.this_stays": "der Wert von diesem bleibt, wenn Sie nicht den des anderen wählen",
   "dash.empty_vault": "Hier sieht es noch ziemlich leer aus. Keine Sorge: Mit der Zeit wird es hier unordentlicher, als Sie sich vorstellen können.",
   "dash.no_conversations": "Noch keine Unterhaltungen. Beginnen Sie eine mit „+ Neue Unterhaltung“ oder mit „Fragen“ auf einer Karte.",
   "dash.no_files": "Noch nichts. Was Sie hinzufügen oder ändern, erscheint hier.",

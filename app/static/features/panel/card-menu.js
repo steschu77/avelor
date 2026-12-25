@@ -67,6 +67,7 @@ export function cardMenu(doc_id, { anchor, thread = null }) {
   if (!doc) return [];
   return [
     { label: t('card.thread'), items: threadItems(doc, anchor, thread) },
+    ...(doc.kind === 'contact' ? [mergeItem(doc)] : []),
     modelsItem(doc),
     { label: t('card.show_file'), run: () => showFile(doc_id) },
   ];
@@ -94,6 +95,12 @@ function threadItems(doc, anchor, thread) {
     },
     ...(thread ? [{ label: t('card.leave_thread'), separator: true, run: () => leaveThreadLocal(id, thread) }] : []),
   ];
+}
+
+// Merge...: another contact merged into this one (features/merge-contacts.js);
+// dim while the host can't write it.
+function mergeItem(doc) {
+  return { label: t('card.merge'), dim: !doc.writable, run: doc.writable ? () => runAction('contacts.merge', doc.doc_id) : undefined };
 }
 
 // The entity `id`'s file in the file manager, picked out in its folder

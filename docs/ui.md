@@ -689,6 +689,33 @@ row on the Accounts page opens it too, and so does Go to.
 - A failed read says why: without contacts access or a sign-in, with
   Open Accounts; else with Retry.
 
+#### Merge contacts <a id="contacts-merge"></a>
+
+`features/merge-contacts.js`, a page of the expanded vault area: another
+contact merged into the one whose card is shown (`contacts_merge`,
+`api.md#contacts`), which stays. Merge with… in the card's menu
+(`panel.md#card-actions`) opens it, and so does Go to while a contact's
+card is shown.
+
+- **The pick**: the other contacts of its type that can be written, with
+  a filter by name, email or phone; first those sharing an email or a
+  phone with it, then those of its name (an offer), then the others, each
+  part by name; 20, then Show N more. Enter in the filter picks the
+  first.
+- **The review** (`model/contacts-merge.js`, with Import contacts'
+  comparison): the two faces and names, this one staying, the other going
+  to the trash, and Pick another. What joins: the other's emails, phones
+  and addresses this one lacks, the fields it lacks, its projects, labels
+  and ID documents, its text below this one's. Where both differ (the
+  name, what they are called, the work, the role, the birthday, the IBAN,
+  the circle): This | Other, This pressed. Then the line "Entries naming
+  Gus P will show under Gus Pappas.": the other's id becomes an alias of
+  this one (`vault.md#contact`).
+- **The foot**: Merge (Ctrl+Enter) writes it as one step and closes the
+  page; the status bar says it, with Undo. A contact gone meanwhile:
+  without the one that stays the page closes, without the other it asks
+  again.
+
 ## Status bar <a id="status-bar"></a>
 
 The status bar is a snackbar (`ui/statusbar.js`): it floats over the

@@ -23,7 +23,7 @@ import { createEditor } from '../../editor/editor.js';
 import { store } from '../../model/state.js';
 import { entities, knownThreads, threadMembers, threads } from '../../model/entities.js';
 import { projects, projectsInOrder, threadProjects } from '../../model/entities.js';
-import { getMeta } from '../../model/entities.js';
+import { entityById, getMeta } from '../../model/entities.js';
 import { assistantConversations, isAiConversation, parseContact } from '../../model/entities.js';
 import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js';
 import { bindDocContent } from '../../model/documents.js';
@@ -265,7 +265,7 @@ export function addChip(has, { onJoin = null, onAddLabel }) {
 // The entity, thread or project `id` as a link shows it: its title and
 // icon; null if it isn't in the vault.
 export function linkTarget(id) {
-  const doc = entities.get(id);
+  const doc = entityById(id);
   if (doc) return { title: doc.title, icon: docIcon(doc), date: doc.date };
   const thread = threads.get(id);
   if (thread) return { title: thread.title, icon: KIND_ICONS.thread.icon, date: parseDate(thread.date) };
@@ -280,13 +280,15 @@ export function linkTarget(id) {
 // title }`: their statement, the transaction's id and title.
 export function linksOf(id) {
   const holder = entities.get(id) ?? threads.get(id);
-  const to = holder?.linked_to && linkTarget(holder.linked_to) ? holder.linked_to : null;
+  // A link to a merged contact is one to the contact it was merged into.
+  const named = to => entityById(to)?.doc_id ?? to;
+  const to = holder?.linked_to && linkTarget(holder.linked_to) ? named(holder.linked_to) : null;
   const from = [];
   const items = [];
   for (const doc of [...entities.values(), ...threads.values()]) {
-    if (doc.linked_to === id) from.push(doc.id);
+    if (named(doc.linked_to) === id) from.push(doc.id);
     for (const item of doc.statement?.transactions ?? []) {
-      if (item['linked-to'] === id) items.push({ doc_id: doc.id, transaction: item.id ?? null, title: item.title ?? '' });
+      if (named(item['linked-to']) === id) items.push({ doc_id: doc.id, transaction: item.id ?? null, title: item.title ?? '' });
     }
   }
   const time = id => entities.get(id)?.date?.getTime() ?? 0;
@@ -548,7 +550,8 @@ function switchThread(doc_id, thread_id) {
 function aboutConversation(state) {
   const doc = entities.get(state.selected_entity);
   if (!isAiConversation(doc) || !doc.linked_to) return state;
-  if (entities.has(doc.linked_to)) return { ...state, selected_entity: doc.linked_to, selected_thread: null };
+  const linked = entityById(doc.linked_to);
+  if (linked) return { ...state, selected_entity: linked.doc_id, selected_thread: null };
   if (threads.has(doc.linked_to)) return { ...state, selected_entity: null, selected_thread: doc.linked_to };
   return state;
 }

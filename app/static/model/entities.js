@@ -16,6 +16,9 @@ export const threads = new Map(); // thread_id -> thread data
 export const accounts = new Map(); // account_id -> account data
 export const watches = new Map(); // watch_id -> the open vault's folder watch
 export const entities = new Map(); // doc_id -> document data (every non-{project, thread, account} entity)
+// A merged contact's id -> the contact it was merged into (`contact.merged`,
+// vault.md#contact), kept with the entity events (`keepAliases`).
+export const aliases = new Map();
 
 // The open vault's own settings (the `vault_settings` event,
 // vault.md#vault-config): { chat_model, classification }. Read through
@@ -48,6 +51,21 @@ export function knownThreads(doc) {
 // ----------------------------------------------------------------------------
 export function getMeta(doc_id) {
   return entities.get(doc_id);
+}
+
+// The entity a reference to `id` names (an `@id`, a `linked-to`): its own,
+// else the contact it was merged into.
+export function entityById(id) {
+  return entities.get(id) ?? entities.get(aliases.get(id));
+}
+
+// The aliases of the entity `doc_id` as `doc`, its new data, has them; null
+// while it goes. Called before `entities` takes `doc`.
+export function keepAliases(doc_id, doc) {
+  for (const alias of entities.get(doc_id)?.contact?.merged ?? []) {
+    if (aliases.get(alias) === doc_id) aliases.delete(alias);
+  }
+  for (const alias of doc?.contact?.merged ?? []) aliases.set(alias, doc_id);
 }
 
 // ----------------------------------------------------------------------------
@@ -294,14 +312,16 @@ export function assistantConversations(item) {
 // email, else as written.
 export function parseContact(ref) {
   const id = /^@(.+)$/.exec(ref)?.[1];
-  if (id && entities.has(id)) return { id, name: entities.get(id).title || t('untitled') };
+  const doc = id && entityById(id);
+  if (doc) return { id: doc.doc_id, name: doc.title || t('untitled') };
   const named = /^(.+?)\s*<([^<>]+)>$/.exec(ref);
   return named ? { name: named[1], email: named[2] } : { name: ref };
 }
 
 // The user as a contact of the open vault, its id, or null.
 export function me() {
-  return store.getState().me.find(id => entities.get(id)?.kind === 'contact') ?? null;
+  const doc = store.getState().me.map(entityById).find(doc => doc?.kind === 'contact');
+  return doc?.doc_id ?? null;
 }
 
 // Who the user is in the open vault set to the contact `contact` (null:

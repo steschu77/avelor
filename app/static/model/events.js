@@ -5,6 +5,7 @@ import { rpcOn } from '../core/rpc.js';
 import { store } from './state.js';
 import { NO_WORDS } from './state.js';
 import { entities, entityOf } from './entities.js';
+import { aliases, keepAliases } from './entities.js';
 import { projects } from './entities.js';
 import { threads } from './entities.js';
 import { accounts } from './entities.js';
@@ -98,7 +99,9 @@ rpcOn('content', ({ id, source, html }) => onDocContent(id, source, html));
 
 // ----------------------------------------------------------------------------
 function onDocMeta(doc_id, meta, paced) {
-  entities.set(doc_id, entityOf(meta));
+  const doc = entityOf(meta);
+  keepAliases(doc_id, doc);
+  entities.set(doc_id, doc);
   raise('entities_rev', paced);
 }
 
@@ -108,6 +111,7 @@ function onDocMeta(doc_id, meta, paced) {
 // edit's answer triggers (`structureCall`); a deleted project that was
 // the filter leaves it, back to all documents.
 function onEntityDeleted(id) {
+  keepAliases(id, null);
   entities.delete(id);
   threads.delete(id);
   const project = projects.delete(id);
@@ -186,6 +190,7 @@ function forgetVault() {
   forgetDocuments();
 
   entities.clear();
+  aliases.clear();
   projects.clear();
   threads.clear();
 

@@ -8,7 +8,7 @@
 import { compareText, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { transactionInProject } from './bank.js';
-import { NO_PROJECT, addedBy, entities, matchesFilter, projectsOf } from './entities.js';
+import { NO_PROJECT, addedBy, aliases, entities, matchesFilter, projectsOf } from './entities.js';
 import { store } from './state.js';
 
 // The circles, closest to the household first, in words and what each
@@ -47,8 +47,9 @@ export function phoneKey(phone) {
   return digits.startsWith('00') ? `+${digits.slice(2)}` : digits;
 }
 
-// The vault's contacts by id, address, phone, IBAN and title; a key two
-// contacts share is kept as null, so it finds neither.
+// The vault's contacts by id (a merged contact's too), address, phone, IBAN
+// and title; a key two contacts share is kept as null, so it finds
+// neither.
 export function contactIndex() {
   const index = { byId: new Map(), byAddress: new Map(), byPhone: new Map(), byIban: new Map(), byTitle: new Map() };
   const put = (map, key, doc) => {
@@ -61,6 +62,9 @@ export function contactIndex() {
     for (const phone of doc.contact?.phone ?? []) put(index.byPhone, phoneKey(entryText(phone)), doc);
     put(index.byIban, ibanKey(doc.contact?.iban), doc);
     put(index.byTitle, nameKey(doc.title), doc);
+  }
+  for (const [alias, kept] of aliases) {
+    if (!entities.has(alias) && index.byId.has(kept)) index.byId.set(alias, index.byId.get(kept));
   }
   return index;
 }

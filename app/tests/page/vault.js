@@ -2,7 +2,7 @@
 // as the host's events do (model/events.js), without a filter.
 
 import { parseDate } from '../../static/core/format.js';
-import { entities, projects } from '../../static/model/entities.js';
+import { aliases, entities, keepAliases, projects } from '../../static/model/entities.js';
 import { store } from '../../static/model/state.js';
 
 const UNFILTERED = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
@@ -11,11 +11,17 @@ const UNFILTERED = { selected_project: null, selected_source: null, selected_lab
 // (api.md#events), in place of the one before.
 export function vault(...metas) {
   entities.clear();
+  aliases.clear();
   projects.clear();
   store.setState(UNFILTERED);
   for (const meta of metas) {
-    if (meta.kind === 'project') projects.set(meta.id, { name: meta.title, starred: false, archived: false, ...meta });
-    else entities.set(meta.id, entity(meta));
+    if (meta.kind === 'project') {
+      projects.set(meta.id, { name: meta.title, starred: false, archived: false, ...meta });
+      continue;
+    }
+    const doc = entity(meta);
+    keepAliases(meta.id, doc);
+    entities.set(meta.id, doc);
   }
 }
 

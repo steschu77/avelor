@@ -67,6 +67,8 @@
     "other": "{n} contactos leídos el {date}. Nada se escribe hasta que importe, y nada vuelve a Google."
   },
   "contacts_import.vault_stays": "el valor de la bóveda se queda salvo que elija el de Google",
+  "contacts_merge.pick": "Elija el contacto que se fusiona con {title}.",
+  "contacts_merge.this_stays": "el valor de este se queda salvo que elija el del otro",
   "dash.drag": "Arrastre para mover",
   "dash.empty_vault": "Esto se ve bastante vacío ahora. Pero no se preocupe: con el tiempo estará más desordenado de lo que puede imaginar.",
   "dash.no_conversations": "Aún no hay conversaciones. Empiece una con «+ Conversación nueva» o con «Preguntar» en una ficha.",

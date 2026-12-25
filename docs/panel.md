@@ -178,6 +178,8 @@ host may do now:
   another entity; dim while the host can't write the entity, Add to a
   thread also while there is no other thread. On a card shown in a thread
   Remove from thread too (`#structural-edits`).
+- **Merge with…**, on a contact's card: another contact merged into it
+  (`ui.md#contacts-merge`); dim while the host can't write it.
 - **Which models read it ▸**, what applies beside it: the entity's own
   classification, else the stricter of its kind's ("Masked · its type")
   and the vault's ("Open · the vault's"); the submenu sets its own or none,
