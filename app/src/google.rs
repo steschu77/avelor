@@ -85,10 +85,12 @@ pub fn finish_sync(app: &mut App, id: Id, record: impl FnOnce(&mut Account)) {
 }
 
 // ----------------------------------------------------------------------------
-/// The auto-syncs of one kind (an account's email, a calendar), by key: when
-/// each may run next, the one whose look at Google is in flight, and those
-/// whose last run failed, which said so once.
+/// The auto-syncs of one kind (an account's email, a calendar, an account's
+/// contacts), by key: when each may run next, the one whose look at Google
+/// is in flight, and those whose last run failed, which said so once.
 pub struct AutoSyncs<K> {
+    /// How long after a run the next one is due, in seconds.
+    every: i64,
     /// When each may run next; none: at the next chance. Cleared when a
     /// vault opens.
     pub(crate) next: HashMap<K, DateTime>,
@@ -101,9 +103,21 @@ pub struct AutoSyncs<K> {
 impl<K> Default for AutoSyncs<K> {
     fn default() -> Self {
         Self {
+            every: SYNC_EVERY,
             next: HashMap::new(),
             listing: None,
             failing: HashSet::new(),
+        }
+    }
+}
+
+impl<K> AutoSyncs<K> {
+    // ------------------------------------------------------------------------
+    /// Auto-syncs that run every `seconds`, not every `SYNC_EVERY`.
+    pub fn every(seconds: i64) -> Self {
+        Self {
+            every: seconds,
+            ..Self::default()
         }
     }
 }
@@ -123,8 +137,8 @@ impl<K: Eq + Hash + Clone> AutoSyncs<K> {
     }
 
     // ------------------------------------------------------------------------
-    /// The auto-sync of `key` looks at Google now; it runs next
-    /// `SYNC_EVERY` later.
+    /// The auto-sync of `key` looks at Google now; it runs next a run's
+    /// interval later.
     pub fn listing(&mut self, key: K, now: DateTime) {
         self.ran(key.clone(), now);
         self.listing = Some(key);
@@ -137,9 +151,9 @@ impl<K: Eq + Hash + Clone> AutoSyncs<K> {
     }
 
     // ------------------------------------------------------------------------
-    /// `key` was synced at `at`: it runs next `SYNC_EVERY` later.
+    /// `key` was synced at `at`: it runs next a run's interval later.
     pub fn ran(&mut self, key: K, at: DateTime) {
-        self.next.insert(key, at.plus_seconds(SYNC_EVERY));
+        self.next.insert(key, at.plus_seconds(self.every));
     }
 
     // ------------------------------------------------------------------------
@@ -558,6 +572,18 @@ mod tests {
         assert_eq!(syncs.first_due([a, b], now), Some(b), "made due");
         syncs.listed();
         assert!(!syncs.is_listing());
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn auto_syncs_of_their_own_interval_run_that_much_later() {
+        let a = Id::generate();
+        let now = DateTime::from_unix_millis(1_790_000_000_000);
+        let mut syncs = AutoSyncs::every(24 * 60 * 60);
+        syncs.listing(a, now);
+        assert_eq!(syncs.first_due([a], now.plus_seconds(SYNC_EVERY)), None);
+        let day = now.plus_seconds(24 * 60 * 60);
+        assert_eq!(syncs.first_due([a], day), Some(a));
     }
 
     // ------------------------------------------------------------------------

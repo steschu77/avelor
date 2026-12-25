@@ -22,7 +22,9 @@ use crate::config::{ConfigStore, Theme, WindowState};
 use crate::documents::DocumentState;
 use crate::email;
 use crate::email::EmailState;
+use crate::google::AutoSyncs;
 use crate::google::accounts::GoogleAccounts;
+use crate::google::contacts;
 use crate::google::oauth::{self, GoogleClient};
 use crate::indexing::Indexing;
 use crate::jobs::Jobs;
@@ -444,6 +446,9 @@ pub struct App {
     /// time, and the auto-syncs' schedule.
     pub calendar: CalendarState,
 
+    /// The daily reads of Google's contacts (`google::contacts::auto_sync`).
+    pub contacts_sync: AutoSyncs<Id>,
+
     /// The close asked of the page (`close`).
     pub close: CloseState,
 
@@ -498,6 +503,7 @@ impl App {
             new_entries: NewEntries::default(),
             email: EmailState::default(),
             calendar: CalendarState::default(),
+            contacts_sync: AutoSyncs::every(contacts::READ_EVERY),
             close: CloseState::default(),
             scans: ScanState::default(),
             chat: ChatState::default(),
@@ -786,11 +792,13 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// The clock ticked (the window's timer, every minute): start what the
-    /// app does on its own -- the email and calendar auto-syncs that are due.
+    /// app does on its own -- the email, calendar and contacts auto-syncs
+    /// that are due.
     pub fn on_clock(&mut self) {
         let now = DateTime::now();
         email::auto_sync(self, now);
         calendar::auto_sync(self, now);
+        contacts::auto_sync(self, now);
     }
 
     // ------------------------------------------------------------------------

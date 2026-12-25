@@ -16,6 +16,7 @@ use crate::app::{App, Progress, Task};
 use crate::calendar;
 use crate::catalog::CatalogThread;
 use crate::email;
+use crate::google;
 use crate::jobs::JobKind;
 use crate::journal;
 use crate::protocol::Req;
@@ -244,6 +245,7 @@ impl App {
         let now = DateTime::now();
         email::auto_sync(self, now);
         calendar::auto_sync(self, now);
+        google::contacts::auto_sync(self, now);
     }
 }
 

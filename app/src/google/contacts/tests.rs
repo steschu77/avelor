@@ -230,10 +230,7 @@ fn a_photo_that_cant_be_had_leaves_the_contact_without_one() {
     args["create"][0]["contact"]["photo"] = json!("Ingrid.md");
     args["merge"][2]["photo"] = json!("https://example.com/dom.jpg");
     let sent = h.call_waiting("contacts_import", args);
-    assert_eq!(
-        reply(&sent)["ok"],
-        json!({ "created": 2, "merged": 3, "failed": ["people/c9"] })
-    );
+    assert_eq!(reply(&sent)["ok"], made_and_merged());
     assert!(
         !file_of(&h, "Hilde Wagner").contains("photo:"),
         "never a name the page gave"
@@ -336,6 +333,12 @@ fn import_args() -> Value {
 }
 
 // ----------------------------------------------------------------------------
+/// What `import_args` makes and merges.
+fn made_and_merged() -> Value {
+    json!({ "created": 2, "merged": 3, "unlinked": 0, "trashed": 0, "failed": ["people/c9"] })
+}
+
+// ----------------------------------------------------------------------------
 fn file_of(h: &Harness, title: &str) -> String {
     let files = h.files();
     let found = files.iter().find(|(path, text)| {
@@ -352,10 +355,7 @@ fn an_import_makes_and_merges_contacts_as_one_step() {
     let mut h = with_google("contacts-import", READ, &contacts());
     h.call("set_me", json!({ "contact": INGRID }));
     let sent = h.call("contacts_import", import_args());
-    assert_eq!(
-        reply(&sent)["ok"],
-        json!({ "created": 2, "merged": 3, "failed": ["people/c9"] })
-    );
+    assert_eq!(reply(&sent)["ok"], made_and_merged());
     let mut shown: Vec<&str> = sent
         .iter()
         .filter(|m| m["ev"] == "entity")
@@ -472,9 +472,12 @@ fn a_contact_imported_before_is_found_and_not_made_twice() {
     let mut h = with_google("contacts-import-again", READ, &contacts());
     h.call("contacts_import", import_args());
     let sent = h.call("contacts_import", import_args());
+    let nothing = json!({
+        "created": 0, "merged": 0, "unlinked": 0, "trashed": 0, "failed": ["people/c9"]
+    });
     assert_eq!(
         reply(&sent)["ok"],
-        json!({ "created": 0, "merged": 0, "failed": ["people/c9"] }),
+        nothing,
         "a merge that adds nothing isn't counted"
     );
     let found = imported(&h.app, account());
@@ -530,4 +533,169 @@ fn a_merged_contact_is_found_by_each_link_the_one_it_came_from_first() {
     set_ids(&mut remote, "people/g1", Some("e3"));
     let ids = remote.groups(RESOURCE_NAME, ETAG);
     assert_eq!(ids, [("people/g1", Some("e3")), ("people/g2", Some("e2"))]);
+}
+
+// ----------------------------------------------------------------------------
+/// The front matter after a contact's title: its links to the account.
+fn linked_contact(links: &str) -> String {
+    format!(
+        "remote:\n  account: {CONNECTED}\n  remote:\n{links}  by: Alex\ncontact:\n  type: person\n---\n"
+    )
+}
+
+// ----------------------------------------------------------------------------
+/// Gus, linked to `people/g1` in the version `e1`; Dom to `people/d1`;
+/// Ingrid, merged, to `people/i1` and `people/i2`.
+fn linked_contacts() -> Vec<(&'static str, String)> {
+    let contact = |id: &str, title: &str, links: &str| {
+        format!("---\nid: {id}\ntitle: {title}\n{}", linked_contact(links))
+    };
+    vec![
+        (
+            "Contacts/Gus.md",
+            contact(
+                GUS,
+                "Gus Pappas",
+                "  - resource-name: people/g1\n  - etag: e1\n",
+            ),
+        ),
+        (
+            "Contacts/Dom.md",
+            contact(DOM, "Dom Castellano", "  - resource-name: people/d1\n"),
+        ),
+        (
+            "Contacts/Ingrid.md",
+            contact(
+                INGRID,
+                "Ingrid Brenner",
+                "  - resource-name: people/i1\n  - resource-name: people/i2\n",
+            ),
+        ),
+    ]
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_contact_waits_until_its_version_is_reviewed_and_one_deleted_in_google_is_gone() {
+    let h = with_google("contacts-seen-gone", READ, &linked_contacts());
+    let listed = |resource: &str, etag: &str| Found {
+        resource: resource.into(),
+        etag: etag.into(),
+        ..found(&person("Someone"), &HashMap::new())
+    };
+    let mut people = vec![
+        listed("people/g1", "e1"),
+        listed("people/i2", "i2"),
+        listed("people/n1", "n1"),
+        listed("people/n2", "n2"),
+    ];
+    let seen = BTreeMap::from([
+        ("people/n1".to_string(), "n1".to_string()),
+        ("people/n2".to_string(), "before".to_string()),
+    ]);
+    let gone = compare(&mut people, &linked(&h.app, account()), &seen);
+    let id = |id: &str| Some(Id::parse(id).unwrap());
+    let marks: Vec<(&str, bool, Option<Id>)> = people
+        .iter()
+        .map(|f| (f.resource.as_str(), f.seen, f.in_vault))
+        .collect();
+    assert_eq!(
+        marks,
+        [
+            ("people/g1", true, id(GUS)),
+            ("people/i2", false, id(INGRID)),
+            ("people/n1", true, None),
+            ("people/n2", false, None),
+        ],
+        "the link's version or the one reviewed"
+    );
+    let dom = Gone {
+        id: Id::parse(DOM).unwrap(),
+        title: "Dom Castellano".into(),
+    };
+    assert_eq!(gone, [dom], "Ingrid keeps a link Google lists");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_import_unlinks_or_trashes_what_google_deleted_and_keeps_what_was_reviewed() {
+    let mut h = with_google("contacts-import-gone", READ, &linked_contacts());
+    let args = json!({
+        "account": CONNECTED,
+        "seen": { "people/i2": "i2", "people/n1": "n1" },
+        "unlink": [GUS, OTHER_ACCOUNT],
+        "trash": [DOM]
+    });
+    let sent = h.call("contacts_import", args);
+    let done = json!({
+        "created": 0, "merged": 0, "unlinked": 1, "trashed": 1, "failed": [OTHER_ACCOUNT]
+    });
+    assert_eq!(reply(&sent)["ok"], done);
+    let gus = file_of(&h, "Gus Pappas");
+    assert!(
+        !gus.contains("resource-name") && !gus.contains("etag"),
+        "{gus}"
+    );
+    let source = format!("account: {CONNECTED}\n");
+    assert!(gus.contains(&source) && gus.contains("by: Alex"), "{gus}");
+    assert!(!h.files().contains_key(Path::new("Contacts/Dom.md")));
+    let kept = h
+        .app
+        .google
+        .get(account())
+        .unwrap()
+        .file
+        .google
+        .contacts
+        .clone();
+    let seen = kept.unwrap().seen;
+    assert_eq!(seen.get("people/n1").map(String::as_str), Some("n1"));
+    assert_eq!(seen.len(), 2);
+
+    h.call("undo", json!({}));
+    let dom = file_of(&h, "Dom Castellano");
+    assert!(dom.contains("- resource-name: people/d1\n"), "{dom}");
+    assert!(
+        !file_of(&h, "Gus Pappas").contains("resource-name"),
+        "the link is bookkeeping, not undone"
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn auto_sync_is_kept_in_the_accounts_file_and_due_once_switched_on() {
+    let mut h = with_google("contacts-sync", READ, &[]);
+    let set = |h: &mut Harness, enabled: bool| {
+        h.call(
+            "set_contacts_sync",
+            json!({ "account": CONNECTED, "enabled": enabled }),
+        )
+    };
+    let now = DateTime::now();
+    h.app.contacts_sync.ran(account(), now);
+    let sent = set(&mut h, true);
+    assert_eq!(reply(&sent)["ok"], json!(null));
+    let posted = sent.iter().find(|m| m["ev"] == "account").unwrap();
+    assert_eq!(posted["data"]["contacts_auto_sync"], true);
+    assert_eq!(
+        h.app.contacts_sync.first_due([account()], now),
+        Some(account())
+    );
+    let file = h
+        .app
+        .vault
+        .root()
+        .unwrap()
+        .join(".avelor/accounts/google_a.yaml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("contacts:\n    auto-sync: true\n"), "{text}");
+
+    set(&mut h, false);
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(!text.contains("auto-sync"), "{text}");
+    let sent = h.call(
+        "set_contacts_sync",
+        json!({ "account": OTHER_ACCOUNT, "enabled": true }),
+    );
+    assert!(reply(&sent).get("err").is_some(), "{sent:?}");
 }

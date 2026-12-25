@@ -12,6 +12,7 @@ use crate::app::Prefs;
 use crate::calendar;
 use crate::documents;
 use crate::email;
+use crate::google;
 use crate::google::oauth;
 use crate::new_entries;
 use crate::protocol::Req;
@@ -226,6 +227,7 @@ pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     vault_settings::open(app, root);
     email::vault_opened(app);
     calendar::vault_opened(app);
+    google::contacts::vault_opened(app);
     app.run_indexing(root.to_path_buf(), unreadable);
 }
 

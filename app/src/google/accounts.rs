@@ -168,7 +168,8 @@ pub struct GoogleAccount {
     /// The email import's remembered settings; absent until the first fetch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fetch_email: Option<FetchEmail>,
-    /// The contacts import's remembered circles; absent until the first.
+    /// The contacts import's remembered circles, what it reviewed and its
+    /// auto-sync; absent until the first import or auto-sync.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contacts: Option<ContactsImport>,
     #[serde(flatten)]
@@ -178,7 +179,9 @@ pub struct GoogleAccount {
 // ----------------------------------------------------------------------------
 /// What the contacts import remembers per account: the circle each of
 /// Google's labels puts its contacts in, by the label's name, and the circle
-/// of the contacts without one.
+/// of the contacts without one; Google's version (`etag`) of each contact
+/// the last import reviewed, by its `resource-name`, taken or not; and
+/// whether the contacts are read daily on their own.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct ContactsImport {
@@ -186,6 +189,10 @@ pub struct ContactsImport {
     pub circles: BTreeMap<String, Circle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_label: Option<Circle>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub seen: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub auto_sync: bool,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
 }
@@ -392,6 +399,8 @@ pub struct AccountMeta<'a> {
     pub status: ConnectionStatus,
     pub calendars: Vec<CalendarMeta<'a>>,
     pub fetch_email: Option<FetchEmailMeta<'a>>,
+    /// The contacts are read daily on their own (`ContactsImport`).
+    pub contacts_auto_sync: bool,
 }
 
 // ----------------------------------------------------------------------------
@@ -512,6 +521,12 @@ impl Account {
                     analysis: email.analysis.as_ref(),
                     attachments: email.attachments.as_ref(),
                 }),
+            contacts_auto_sync: self
+                .file
+                .google
+                .contacts
+                .as_ref()
+                .is_some_and(|c| c.auto_sync),
         }
     }
 

@@ -652,6 +652,7 @@
   "contacts_import.allow": "Allow Contacts for a Google account.",
   "contacts_import.also": "people, Google, address book",
   "contacts_import.api_off": "Turn on the People API in your Google Cloud project.",
+  "contacts_import.auto_sync_failed": "Contacts auto-sync of {email} failed.",
   "contacts_import.button": "Import",
   "contacts_import.by": "by {key}",
   "contacts_import.by_google": "imported before",

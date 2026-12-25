@@ -131,8 +131,11 @@ A Google account file also has:
       complete run; `analysis` and `attachments`, its own, as above
   * `contacts`: what Import contacts keeps (`#contacts`), written on each
     import: `circles`, the circle each of Google's labels puts its
-    contacts in (`close`, `known`, `other`), by the label's name, and
-    `no-label`, the circle of contacts without a label
+    contacts in (`close`, `known`, `other`), by the label's name;
+    `no-label`, the circle of contacts without a label; `seen`, Google's
+    `etag` of each contact the import reviewed, taken or not, by its
+    `resource-name`; and `auto-sync: true` while the contacts are read on
+    their own (absent: off)
 
 
 ```yaml
@@ -186,6 +189,9 @@ google:
       Familie: close
       Arbeit: other
     no-label: known
+    seen:
+      people/c1874: '%EgUBAgMuPTcaBAECBQciDE1ZcXdrQ1JYYlVvPQ=='
+    auto-sync: true
 last-sync: 2026-09-27T10:30:00Z
 ```
 
@@ -265,12 +271,12 @@ maps onto these three.
 
 ## Google's contacts <a id="contacts"></a>
 
-Import contacts reads a Google account's contacts once, with contacts
-access (`google/contacts.rs`, `api.md#contacts`): the contacts of the
-People API (`people/me/connections`) and the user's own labels (contact
-groups). Gmail's "Other contacts" aren't read. Nothing is written until
-the user imports, and nothing goes back to Google. A contact takes what a
-contact card holds (`vault.md#contact`):
+Import contacts reads a Google account's contacts, with contacts access
+(`google/contacts.rs`, `api.md#contacts`): the contacts of the People API
+(`people/me/connections`) and the user's own labels (contact groups).
+Gmail's "Other contacts" aren't read. Nothing is written until the user
+imports, and nothing goes back to Google. A contact takes what a contact
+card holds (`vault.md#contact`):
 
 - the name: Google's display name, else the given and family names; a
   contact without one is left out;
@@ -305,6 +311,29 @@ either; a link of another account is dropped. An undone merge leaves the
 link on the kept contact, as undo does; the contact whose first link it
 is wins. The circles the user gave the labels are kept in the account file
 (`#google-file`).
+
+Each import also keeps what it reviewed: the `etag`, Google's version, of
+every contact of the read, taken or not (`seen`). A contact of a later
+read is reviewed when its `etag` is that one or the one its link holds;
+any other waits: new in Google, changed in Google since, or left out
+before without being reviewed. A contact's own edits in the vault change
+no `etag`, so Google's older values aren't offered back. A contact linked
+to the account none of whose `resource-name`s Google still lists is
+deleted in Google: on Import a kept one loses the account's links (its
+`resource-name`s and `etag`s) and keeps the rest of its source; one
+moved to the trash keeps them, so an undo brings it back as it was.
+
+### Auto-sync <a id="contacts-sync"></a>
+
+With Auto-sync on (`contacts.auto-sync`, `set_contacts_sync`), the
+account's contacts are read on their own: when a vault opens, once its
+indexing has ended, then every 24 hours while the app runs
+(`google::contacts::auto_sync`, `READ_EVERY`, through the clock,
+`architecture.md#the-clock`). One read runs at a time, never while the
+vault is indexed. It writes nothing: the read goes to the page
+(`contacts_waiting`), which counts what the review would show. A failed
+read is said once ("Contacts auto-sync of jan@gmail.com failed.") and
+not again until one works.
 
 ## Your own Google client <a id="own-client"></a>
 
