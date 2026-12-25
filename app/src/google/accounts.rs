@@ -15,6 +15,7 @@ use av_google::gmail::EmailFilter;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
+use av_vault::envelope::Circle;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
@@ -167,6 +168,24 @@ pub struct GoogleAccount {
     /// The email import's remembered settings; absent until the first fetch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fetch_email: Option<FetchEmail>,
+    /// The contacts import's remembered circles; absent until the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contacts: Option<ContactsImport>,
+    #[serde(flatten)]
+    rest: BTreeMap<String, Value>,
+}
+
+// ----------------------------------------------------------------------------
+/// What the contacts import remembers per account: the circle each of
+/// Google's labels puts its contacts in, by the label's name, and the circle
+/// of the contacts without one.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct ContactsImport {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub circles: BTreeMap<String, Circle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_label: Option<Circle>,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
 }
@@ -419,6 +438,7 @@ impl Account {
             connected: Some(DateTime::now()),
             disconnected: None,
             fetch_email: None,
+            contacts: None,
             rest: BTreeMap::new(),
         };
         google.set_scope(client.scope());

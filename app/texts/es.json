@@ -647,6 +647,8 @@
   "contact_parts.people": "Personas",
   "contact_type.org": "Organización",
   "contact_type.person": "Persona",
+  "contacts_import.api_off": "Activa la People API en tu proyecto de Google Cloud.",
+  "contacts_import.no_access": "La cuenta no tiene acceso a los contactos.",
   "context.open": "Abrir",
   "count.analysed": {
     "one": "{n} analizado",
@@ -2185,6 +2187,10 @@
   },
   "undo.changed": "No deshecho, ha cambiado desde entonces: {step}",
   "undo.changed_redo": "No rehecho, ha cambiado desde entonces: {step}",
+  "undo.contacts_import": {
+    "one": "{n} contacto importado de Google",
+    "other": "{n} contactos importados de Google"
+  },
   "undo.create_entity": "{title} creado",
   "undo.create_project": "{title} creado",
   "undo.create_recurring_payment": "Pago recurrente {title} creado",

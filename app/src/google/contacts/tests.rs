@@ -1,0 +1,432 @@
+use super::*;
+use av_google::people::{Biography, Birthday, Date as GoogleDate, GroupMembership};
+use av_google::people::{Membership, Name, Organization, Text as Nickname};
+use serde_json::{Value, json};
+
+use crate::testing::{CONNECTED, DISCONNECTED, Harness, reply, shown, with_google};
+
+/// The accounts' access (`with_google`).
+const READ: &str = "  scopes:\n    - contacts: read\n";
+const INGRID: &str = "01a0e1cc-a24c-7490-82fe-e75669985c01";
+const GUS: &str = "01a0e1cc-a24c-7490-82fe-e75669985c02";
+const DOM: &str = "01a0e1cc-a24c-7490-82fe-e75669985c03";
+const OTHER_ACCOUNT: &str = "01a0e1cc-a24c-7490-82fe-e75669985c09";
+
+fn account() -> Id {
+    Id::parse(CONNECTED).unwrap()
+}
+
+// ----------------------------------------------------------------------------
+/// Ingrid, made in the app by Alex, with a text; Gus without one; Dom from
+/// another account's import.
+fn contacts() -> Vec<(&'static str, String)> {
+    vec![
+        (
+            "Contacts/Ingrid.md",
+            format!(
+                "---\nid: {INGRID}\ntitle: Ingrid Brenner\ncreated:\n  by: Alex\ncontact:\n  \
+                 type: person\n  circle: close\n  email: [ingrid@example.net]\n---\n\
+                 Lisa's grandmother.\n"
+            ),
+        ),
+        (
+            "Contacts/Gus.md",
+            format!(
+                "---\nid: {GUS}\ntitle: Gus Pappas\ncreated: {{}}\ncontact:\n  type: person\n  \
+                 phone: [+1-555-0111]\n---\n"
+            ),
+        ),
+        (
+            "Contacts/Dom.md",
+            format!(
+                "---\nid: {DOM}\ntitle: Dom Castellano\nremote:\n  account: {OTHER_ACCOUNT}\n  \
+                 remote:\n  - resource-name: people/d1\ncontact:\n  type: person\n---\n"
+            ),
+        ),
+    ]
+}
+
+// ----------------------------------------------------------------------------
+fn typed(value: &str, kind: &str, formatted: &str) -> Typed {
+    Typed {
+        value: value.into(),
+        kind: kind.into(),
+        formatted_type: formatted.into(),
+        ..Typed::default()
+    }
+}
+
+// ----------------------------------------------------------------------------
+fn person(name: &str) -> Person {
+    Person {
+        resource_name: "people/c1".into(),
+        etag: "%Eg1".into(),
+        names: vec![Name {
+            display_name: name.into(),
+            ..Name::default()
+        }],
+        ..Person::default()
+    }
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_person_reads_as_a_contact_with_labels_work_and_a_note() {
+    let groups = HashMap::from([("contactGroups/fam", "Family")]);
+    let p = Person {
+        nicknames: vec![
+            Nickname { value: " ".into() },
+            Nickname {
+                value: "Oma".into(),
+            },
+        ],
+        email_addresses: vec![
+            typed("ingrid@example.net", "home", "Home"),
+            typed("INGRID@example.net", "work", "Work"),
+            typed("old@example.net", "other", "Other"),
+        ],
+        phone_numbers: vec![
+            Typed {
+                canonical_form: "+49405550129".into(),
+                ..typed("040 5550129", "workMobile", "Work mobile")
+            },
+            typed("+1-555-0100", "Bowling", "Bowling"),
+        ],
+        addresses: vec![
+            Address {
+                formatted_value: "Elbchaussee 1\n 22763 Hamburg \n".into(),
+                kind: "home".into(),
+                ..Address::default()
+            },
+            Address {
+                street_address: "9 Elm Street".into(),
+                postal_code: "12345".into(),
+                city: "Springfield".into(),
+                ..Address::default()
+            },
+        ],
+        birthdays: vec![
+            Birthday {
+                date: Some(GoogleDate {
+                    year: 0,
+                    month: 2,
+                    day: 29,
+                }),
+            },
+            Birthday {
+                date: Some(GoogleDate {
+                    year: 1956,
+                    month: 2,
+                    day: 29,
+                }),
+            },
+        ],
+        organizations: vec![Organization {
+            name: "Cogsworth".into(),
+            title: "Owner".into(),
+        }],
+        biographies: vec![
+            Biography {
+                value: "<b>html</b>".into(),
+                content_type: "TEXT_HTML".into(),
+            },
+            Biography {
+                value: " Lisa's grandmother ".into(),
+                content_type: "TEXT_PLAIN".into(),
+            },
+        ],
+        memberships: vec![Membership {
+            contact_group_membership: Some(GroupMembership {
+                contact_group_resource_name: "contactGroups/fam".into(),
+            }),
+        }],
+        ..person("Ingrid Brenner")
+    };
+    let found = found(&p, &groups);
+    let yaml = serde_yaml_ng::to_string(&found.contact).unwrap();
+    assert_eq!(
+        yaml,
+        "type: person\ncalled: Oma\norg: Cogsworth\nrole: Owner\n\
+         email:\n- value: ingrid@example.net\n  label: home\n- old@example.net\n\
+         phone:\n- value: 040 5550129\n  label: Work mobile\n\
+         - value: +1-555-0100\n  label: Bowling\n\
+         address:\n- value: Elbchaussee 1, 22763 Hamburg\n  label: home\n\
+         - 9 Elm Street, 12345 Springfield\n\
+         birthday: 1956-02-29\n"
+    );
+    assert_eq!(found.title, "Ingrid Brenner");
+    assert_eq!(found.text, "Lisa's grandmother");
+    assert_eq!(found.labels, ["Family"]);
+    let e164 = BTreeMap::from([("040 5550129".to_string(), "+49405550129".to_string())]);
+    assert_eq!(found.e164, e164);
+    assert!(!found.birthday_without_year, "one has a year");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_organization_alone_is_one_and_a_birthday_needs_a_year() {
+    let groups = HashMap::new();
+    let firm = Person {
+        names: Vec::new(),
+        organizations: vec![Organization {
+            name: "Critter Busters".into(),
+            title: "ignored".into(),
+        }],
+        birthdays: vec![Birthday {
+            date: Some(GoogleDate {
+                year: 0,
+                month: 5,
+                day: 1,
+            }),
+        }],
+        ..person("")
+    };
+    let found = found(&firm, &groups);
+    assert_eq!(found.title, "Critter Busters");
+    assert_eq!(found.contact.contact_type, Some(ContactType::Org));
+    assert_eq!((found.contact.org, found.contact.role), (None, None));
+    assert_eq!(found.contact.birthday, None);
+    assert!(found.birthday_without_year);
+
+    let given = Person {
+        names: vec![Name {
+            given_name: "Hilde".into(),
+            family_name: "Wagner".into(),
+            ..Name::default()
+        }],
+        ..person("")
+    };
+    assert_eq!(super::found(&given, &groups).title, "Hilde Wagner");
+    let nameless = Person {
+        email_addresses: vec![typed("x@example.com", "", "")],
+        ..person(" ")
+    };
+    assert_eq!(
+        super::found(&nameless, &groups).title,
+        "",
+        "left out by the page"
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_read_needs_a_connected_account_with_contacts_access() {
+    let email_only = "  scopes:\n    - email: read\n";
+    let mut h = with_google("contacts-no-access", email_only, &[]);
+    let sent = h.call("contacts_read", json!({ "account": CONNECTED }));
+    assert_eq!(
+        shown(&reply(&sent)["err"]["text"]),
+        "The account has no contacts access."
+    );
+    let sent = h.call("contacts_read", json!({ "account": DISCONNECTED }));
+    assert_eq!(
+        shown(&reply(&sent)["err"]["text"]),
+        "The account isn't connected."
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_people_api_switched_off_says_where_to_turn_it_on() {
+    let refused = |status: u16, reason: &str| Error::Http {
+        status,
+        reason: reason.into(),
+        msg: "People API has not been used in project 1".into(),
+    };
+    let said = |error: Error| refusal(&error).map(|t| shown(&serde_json::to_value(t).unwrap()));
+    let off = Some("Turn on the People API in your Google Cloud project.".to_string());
+    assert_eq!(said(refused(403, "SERVICE_DISABLED")), off);
+    assert_eq!(said(refused(403, "accessNotConfigured")), off);
+    let scope = said(refused(403, "ACCESS_TOKEN_SCOPE_INSUFFICIENT"));
+    assert_eq!(
+        scope.as_deref(),
+        Some("The account has no contacts access.")
+    );
+    assert_eq!(said(refused(500, "SERVICE_DISABLED")), None);
+    assert_eq!(said(Error::Expired), None, "said as every expired sign-in");
+}
+
+// ----------------------------------------------------------------------------
+fn import_args() -> Value {
+    json!({
+        "account": CONNECTED,
+        "circles": { "Family": "close", "Work": "known" },
+        "no_label": "known",
+        "create": [
+            {
+                "resource": "people/c7",
+                "etag": "%Eg7",
+                "title": "Hilde Wagner",
+                "contact": {
+                    "type": "person",
+                    "circle": "close",
+                    "called": "Tante Hilde",
+                    "email": [{ "value": "hilde@example.net", "label": "home" }]
+                },
+                "text": "Oma's sister"
+            },
+            {
+                "resource": "people/c8",
+                "title": "Springfield Vet Clinic",
+                "contact": { "type": "org", "circle": "known", "phone": ["+1-555-0160"] }
+            },
+            { "resource": "people/c9", "title": " ", "contact": {} }
+        ],
+        "merge": [
+            {
+                "id": INGRID,
+                "resource": "people/c1",
+                "etag": "%Eg1",
+                "add": {
+                    "type": "org",
+                    "circle": "other",
+                    "phone": [{ "value": "+49 40 555 0129", "label": "mobile" }],
+                    "email": ["Ingrid@Example.net"],
+                    "called": "Oma"
+                },
+                "text": "Google's note"
+            },
+            {
+                "id": GUS,
+                "resource": "people/c2",
+                "title": "Gus Pappas Jr.",
+                "add": { "birthday": "1970-04-01" },
+                "text": "Garage"
+            },
+            { "id": DOM, "resource": "people/c3", "add": { "role": "Plumber" } }
+        ]
+    })
+}
+
+// ----------------------------------------------------------------------------
+fn file_of(h: &Harness, title: &str) -> String {
+    let files = h.files();
+    let found = files.iter().find(|(path, text)| {
+        path.starts_with("Contacts") && text.contains(&format!("title: {title}\n"))
+    });
+    found
+        .map(|(_, text)| text.clone())
+        .unwrap_or_else(|| panic!("no {title} in {files:?}"))
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_import_makes_and_merges_contacts_as_one_step() {
+    let mut h = with_google("contacts-import", READ, &contacts());
+    h.call("set_me", json!({ "contact": INGRID }));
+    let sent = h.call("contacts_import", import_args());
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "created": 2, "merged": 3, "failed": ["people/c9"] })
+    );
+
+    let hilde = file_of(&h, "Hilde Wagner");
+    let expected = format!(
+        "remote:\n  account: {CONNECTED}\n  remote:\n  - resource-name: people/c7\n  \
+         - etag: '%Eg7'\n  by: '@{INGRID}'\n"
+    );
+    assert!(hilde.contains(&expected), "{hilde}");
+    assert!(hilde.contains("contact:\n  type: person\n  circle: close\n  called: Tante Hilde\n"));
+    assert!(hilde.ends_with("---\nOma's sister"), "{hilde}");
+    let vet = file_of(&h, "Springfield Vet Clinic");
+    assert!(
+        vet.contains("contact:\n  type: org\n  phone:\n  - +1-555-0160\n"),
+        "known isn't written: {vet}"
+    );
+
+    let ingrid = file_of(&h, "Ingrid Brenner");
+    assert!(
+        ingrid.contains("  by: Alex\n"),
+        "by whom it was stays: {ingrid}"
+    );
+    assert!(
+        ingrid.contains(&format!("remote:\n  account: {CONNECTED}\n")),
+        "{ingrid}"
+    );
+    assert!(!ingrid.contains("created:"), "{ingrid}");
+    assert!(
+        ingrid.contains(
+            "contact:\n  type: person\n  circle: close\n  called: Oma\n  \
+             email:\n  - ingrid@example.net\n  phone:\n  - value: +49 40 555 0129\n    label: mobile\n"
+        ),
+        "type and circle stay, the same email isn't added: {ingrid}"
+    );
+    assert!(
+        ingrid.ends_with("Lisa's grandmother.\n"),
+        "its text stays: {ingrid}"
+    );
+
+    let gus = file_of(&h, "Gus Pappas Jr.");
+    assert!(gus.contains("birthday: 1970-04-01\n"), "{gus}");
+    assert!(
+        gus.ends_with("---\nGarage"),
+        "an empty text takes the note: {gus}"
+    );
+    let dom = file_of(&h, "Dom Castellano");
+    assert!(
+        dom.contains(&format!("account: {OTHER_ACCOUNT}\n")),
+        "keeps its source: {dom}"
+    );
+    assert!(dom.contains("role: Plumber\n"), "{dom}");
+
+    let kept = h
+        .app
+        .google
+        .get(account())
+        .unwrap()
+        .file
+        .google
+        .contacts
+        .clone();
+    let kept = kept.unwrap();
+    assert_eq!(kept.circles.get("Family"), Some(&Circle::Close));
+    assert_eq!(kept.no_label, Some(Circle::Known));
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn one_undo_takes_the_import_back_the_link_to_google_staying() {
+    let mut h = with_google("contacts-import-undo", READ, &contacts());
+    let before = h.files();
+    h.call("contacts_import", import_args());
+    let after = h.files();
+    h.call("undo", json!({}));
+    let undone = h.files();
+    assert_eq!(
+        undone.keys().collect::<Vec<_>>(),
+        before.keys().collect::<Vec<_>>()
+    );
+    let ingrid = file_of(&h, "Ingrid Brenner");
+    assert!(
+        !ingrid.contains("called") && !ingrid.contains("phone"),
+        "{ingrid}"
+    );
+    assert!(
+        ingrid.contains("- resource-name: people/c1\n"),
+        "bookkeeping stays: {ingrid}"
+    );
+    let gus = file_of(&h, "Gus Pappas");
+    assert!(!gus.contains("birthday") && gus.ends_with("---\n"), "{gus}");
+    assert!(!file_of(&h, "Dom Castellano").contains("role"));
+    h.call("redo", json!({}));
+    assert_eq!(h.files(), after, "redone");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_contact_imported_before_is_found_and_not_made_twice() {
+    let mut h = with_google("contacts-import-again", READ, &contacts());
+    h.call("contacts_import", import_args());
+    let found = imported(&h.app, account());
+    let hilde = found.get("people/c7").copied().unwrap();
+    assert_eq!(
+        found.get("people/c1").map(Id::to_string).as_deref(),
+        Some(INGRID)
+    );
+    assert!(!found.contains_key("people/d1"), "another account's");
+
+    let again = json!({ "account": CONNECTED, "create": import_args()["create"] });
+    let sent = h.call("contacts_import", again);
+    assert_eq!(reply(&sent)["ok"]["created"], 0, "{sent:?}");
+    assert_eq!(imported(&h.app, account()).get("people/c7"), Some(&hilde));
+}

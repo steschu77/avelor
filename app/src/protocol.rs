@@ -143,6 +143,9 @@ enum Command {
     LoadGoogleClient,
     ListCalendars(OfAccount),
     SetCalendarSource(CalendarChoice),
+    // Google's contacts imported (`google::contacts`).
+    ContactsRead(OfAccount),
+    ContactsImport(google::contacts::ImportRequest),
     DisconnectAccount(OfAccount),
     RemoveAccount(OfAccount),
     // AI accounts (`ai`).
@@ -492,6 +495,8 @@ impl Command {
             "load_google_client" => Command::LoadGoogleClient,
             "list_calendars" => Command::ListCalendars(from_value(args)?),
             "set_calendar_source" => Command::SetCalendarSource(from_value(args)?),
+            "contacts_read" => Command::ContactsRead(from_value(args)?),
+            "contacts_import" => Command::ContactsImport(from_value(args)?),
             "disconnect_account" => Command::DisconnectAccount(from_value(args)?),
             "remove_account" => Command::RemoveAccount(from_value(args)?),
             "connect_ai" => Command::ConnectAi(from_value(args)?),
@@ -658,6 +663,8 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::SetCalendarSource(a) => {
             google::set_calendar_source(app, req, a.account, a.calendar, a.selected)
         }
+        Command::ContactsRead(a) => google::contacts::contacts_read(app, req, a.account),
+        Command::ContactsImport(a) => google::contacts::contacts_import(app, req, a),
         Command::DisconnectAccount(a) => accounts::disconnect_account(app, req, a.account),
         Command::RemoveAccount(a) => accounts::remove_account(app, req, a.account),
         Command::ConnectAi(a) => ai::connect_ai(app, req, a.account, a.provider, a.key, a.address),

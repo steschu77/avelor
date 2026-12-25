@@ -8,6 +8,7 @@ use serde_yaml_ng::Value;
 
 use crate::envelope::BankAccount;
 use crate::envelope::Calendar;
+use crate::envelope::Contact;
 use crate::envelope::Conversation;
 use crate::envelope::Email;
 use crate::envelope::Event;
@@ -517,6 +518,13 @@ impl Document {
     /// the role.
     pub(crate) fn set_calendar(&mut self, calendar: Option<Calendar>) {
         self.envelope_mut().roles.calendar = calendar;
+    }
+
+    // ------------------------------------------------------------------------
+    /// Set the entity's `contact` block (vault.md#contact); `None` drops
+    /// the role.
+    pub fn set_contact(&mut self, contact: Option<Contact>) {
+        self.envelope_mut().roles.contact = contact;
     }
 
     // ------------------------------------------------------------------------
