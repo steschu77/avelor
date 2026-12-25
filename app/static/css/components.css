@@ -640,6 +640,21 @@ mark {
   letter-spacing: 0.04em;
 }
 
+/* With its photo (model/photos.js), over its initials. */
+.face--photo {
+  position: relative;
+  overflow: hidden;
+  color: transparent;
+}
+
+.face__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 /* A clickable bordered item: account cards, connect rows, a day's tasks. */
 .tile {
   padding: 10px 12px;

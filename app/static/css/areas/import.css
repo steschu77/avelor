@@ -681,6 +681,10 @@
   color: var(--c-label);
 }
 
+.diff__same>.face {
+  opacity: 0.5;
+}
+
 .diff__kept {
   color: var(--c-ink);
 }

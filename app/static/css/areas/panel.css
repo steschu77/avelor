@@ -114,6 +114,37 @@
   height: var(--fs-doc-title);
 }
 
+/* A contact's face in its card's head, a button for its photo
+   (features/panel/contact-photo.js); marked while an image is dragged
+   over it. */
+.face-btn {
+  flex: none;
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-pill);
+  background: none;
+  cursor: pointer;
+}
+
+.face-btn--org {
+  border-radius: 0;
+}
+
+.face-btn:disabled {
+  cursor: default;
+}
+
+.face-btn:hover:not(:disabled)>.face {
+  filter: brightness(0.94);
+}
+
+.face-btn:focus-visible,
+.face-btn.is-drop-target {
+  outline: 2px solid var(--c-accent-line);
+  outline-offset: 2px;
+}
+
 .doc-head__title,
 .doc-head__sub {
   display: flex;

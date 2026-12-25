@@ -79,6 +79,31 @@ test('a match lists what Google adds and where it says otherwise; one the same a
   equal([maya.adds, maya.differs, dom.same], [[{ field: 'role', value: 'Teacher' }], [], true]);
 });
 
+test("Google's photo goes with a new contact and a match without one; a match with one keeps its own", () => {
+  vault(DOM, { ...GUS, contact: { ...GUS.contact, photo: 'Gus.jpg' } });
+  const url = id => `https://lh3.googleusercontent.com/${id}`;
+  const review = reviewOf(read(
+    google('people/c2', 'Dom Castellano', { email: ['dom@example.com'] }, { photo: url('dom') }),
+    google('people/c3', 'Gus Pappas', { phone: ['+1-555-0111'] }, { photo: url('gus') }),
+    google('people/c4', 'Hilde Wagner', {}, { photo: url('hilde') }),
+    google('people/c5', 'Kevin'),
+  ));
+  equal(review.matches.map(row => [row.doc.doc_id, row.adds, row.same]), [['dom', [{ field: 'photo' }], false], ['gus', [], true]]);
+  const choice = { circles: {}, ticked: () => true, circle: () => 'known', google: () => new Set() };
+  const sent = importOf('acc', review, [], choice);
+  equal(sent.create.map(item => [item.title, item.photo]), [['Hilde Wagner', url('hilde')], ['Kevin', undefined]]);
+  equal(sent.merge.map(item => [item.id, item.add, item.photo]), [['dom', {}, url('dom')], ['gus', {}, undefined]]);
+});
+
+test("of Google's twins, the one with a photo gives it", () => {
+  vault();
+  const review = reviewOf(read(
+    google('people/c1', 'Kim', { email: ['kim@example.com'] }),
+    google('people/c2', 'Kim K', { email: ['kim@example.com'] }, { photo: 'https://lh3.googleusercontent.com/kim' }),
+  ));
+  equal(review.news.map(row => row.person.photo), ['https://lh3.googleusercontent.com/kim']);
+});
+
 test("a new contact's circle is the closest of its labels', or the one without a label", () => {
   const circles = { Family: 'close', Work: 'other' };
   equal([

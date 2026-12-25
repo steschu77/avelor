@@ -123,10 +123,11 @@ export function takeMemberDrops(lensEl, onLeave) {
 // ----------------------------------------------------------------------------
 // A drop zone of the panel: an entity dropped on `containerEl` calls
 // `onDrop(doc_id)`; while one is dragged over it, its last card is
-// marked. A card dragged out of its thread (`MEMBER_DRAG`) is no drop.
+// marked. A card dragged out of its thread (`MEMBER_DRAG`) is no drop, nor
+// is one a target inside it took (a contact's face takes an image).
 export function attachDropZone(containerEl, onDrop) {
   dropTarget(containerEl, {
-    over: ev => (ev.dataTransfer.types.includes(MEMBER_DRAG)
+    over: ev => (ev.defaultPrevented || ev.dataTransfer.types.includes(MEMBER_DRAG)
       ? null : { el: containerEl.lastElementChild, cls: 'is-drop-after' }),
     drop: (_at, ev) => {
       const doc_id = ev.dataTransfer.getData('text/plain');

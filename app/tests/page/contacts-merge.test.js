@@ -46,6 +46,22 @@ test("the request takes what joins and the other's values picked, an organizatio
   equal([picked.title, picked.take.circle], ['Gus P', 'known']);
 });
 
+test("the other's photo joins a contact without one, and is picked where both have one", () => {
+  const photo = (doc, file) => ({ ...doc, contact: { ...doc.contact, photo: file } });
+  vault(GUS, photo(GUS_P, 'Gus P.jpg'), GARAGE);
+  let [gus, other] = [entities.get('gus'), entities.get('gusp')];
+  let review = mergeReviewOf(gus, other);
+  equal(review.adds.at(-1), { field: 'photo', value: other });
+  equal(mergeOf(gus, other, review, new Set()).photo, true);
+
+  vault(photo(GUS, 'Gus.jpg'), photo(GUS_P, 'Gus P.jpg'), GARAGE);
+  [gus, other] = [entities.get('gus'), entities.get('gusp')];
+  review = mergeReviewOf(gus, other);
+  equal(review.differs.at(-1), { field: 'photo', vault: gus, google: other });
+  equal([mergeOf(gus, other, review, new Set()).photo, mergeOf(gus, other, review, new Set(['photo'])).photo], [undefined, true]);
+  equal(mergeReviewOf(other, entities.get('gus')).adds.some(add => add.field === 'photo'), false);
+});
+
 test("a merged contact's id finds the kept contact, unless an entity of its own has it", () => {
   vault(contact('gus', 'Gus Pappas', { merged: ['gusp', 'vet'] }), contact('vet', 'Springfield Vet Clinic', { type: 'org' }));
   equal([entityById('gusp')?.doc_id, entityById('vet')?.doc_id, entityById('gone')], ['gus', 'vet', undefined]);

@@ -39,13 +39,19 @@ function likeness(other, emails, phones, title) {
 
 // What merging `other` into `doc` does: `adds` and `differs` as Import
 // contacts has them (`compared`: `vault` this contact's value, `google` the
-// other's), the circle among the differences; `projects` and `labels`, the
-// other's that `doc` lacks; `documents`, how many ID documents it has.
+// other's), the circle among the differences; the photo, the other's
+// joining where `doc` has none, a difference where both have one, its
+// values the contacts; `projects` and `labels`, the other's that `doc`
+// lacks; `documents`, how many ID documents it has.
 export function mergeReviewOf(doc, other) {
   const contact = { ...other.contact, org: orgName(other.contact?.org) };
   const { adds, differs } = compared(doc, { title: other.title, contact }, FIELDS);
   const [mine, theirs] = [circleOf(doc), circleOf(other)];
   if (mine !== theirs) differs.push({ field: 'circle', vault: mine, google: theirs });
+  if (other.contact?.photo) {
+    if (!doc.contact?.photo) adds.push({ field: 'photo', value: other });
+    else differs.push({ field: 'photo', vault: doc, google: other });
+  }
   return {
     adds,
     differs,
@@ -56,17 +62,20 @@ export function mergeReviewOf(doc, other) {
 }
 
 // `contacts_merge`'s request: `other` into `doc`, what the review adds and
-// the other's value of each field in `picked`.
+// the other's value of each field in `picked`; `photo` when its photo is
+// taken.
 export function mergeOf(doc, other, review, picked) {
   const take = {};
+  const request = { keep: doc.doc_id, other: other.doc_id, take };
   for (const { field, entry } of review.adds) {
-    if (entry === undefined) take[field] = valueOf(other, field);
+    if (field === 'photo') request.photo = true;
+    else if (entry === undefined) take[field] = valueOf(other, field);
     else take[field] = [...(take[field] ?? []), entry];
   }
-  const request = { keep: doc.doc_id, other: other.doc_id, take };
   for (const { field } of review.differs) {
     if (!picked.has(field)) continue;
     if (field === 'title') request.title = other.title;
+    else if (field === 'photo') request.photo = true;
     else take[field] = valueOf(other, field);
   }
   return request;

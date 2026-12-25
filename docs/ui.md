@@ -645,8 +645,24 @@ narrowing it, every contact shows.
 `ui/face.js`: a contact's initials, the
 first letters of its title's first and last words, on one of eight tints
 picked by its id, so the tint stays when the name changes; a person's
-round, an organization's square. The People lens and a contact's card
-head (`panel.md#cards`) show them.
+round, an organization's square. A contact with a photo
+(`vault.md#contact`) shows it over its initials once the host sent it
+(`model/photos.js`, `contact_photos`): the faces of a moment ask
+together, and a photo is kept until the host says it changed
+(`contact_photo`) or the contact names another file, the old one shown
+until the new one comes. The People lens, a contact's card head
+(`panel.md#cards`), an organization's people, Import contacts and Merge
+contacts show them.
+
+In a contact's card head the face is a button
+(`features/panel/contact-photo.js`): its menu has Choose a photo… (the
+system's file picker, `contact_photo_choose`) and, with a photo, Remove
+photo; an image dropped on it, or pasted while it has the focus, becomes
+the photo (`contact_photo_set`). Each is a step, and the status bar says
+it with Undo ("Changed the photo of Gus Pappas"). A contact that can't be
+written shows its face only. On Linux a dropped image never reaches the
+page, and a pasted one only from WebKitGTK 2.54.1 on
+(`architecture.md#platforms`): there a photo is chosen.
 
 #### Import contacts <a id="contacts-import"></a>
 
@@ -671,19 +687,21 @@ row on the Accounts page opens it too, and so does Go to.
   the account left them (`accounts.md#google-file`).
 - **Already in the vault**, each row ticked, with All and None: the
   vault's contact, its circle and what found it; what Google adds (an
-  email, a phone, an address, what they are called, work, a birthday);
+  email, a phone, an address, what they are called, work, a birthday,
+  its photo for a contact without one: + Photo);
   where it says otherwise (the name, the birthday, the work), Vault |
   Google, Vault pressed. One the same as the vault is last, unticked;
   one found by its name only is unticked.
 - **New from Google**, each row ticked, with All and None: the face, the
   name, what they are called, else the work, else Google's note; the
   first email and phone, the labels, and Close / Known / Other, set by
-  the labels until picked. A birthday without a year is said, not taken.
+  the labels until picked. A birthday without a year is said, not taken;
+  Google's photo comes along, downloaded on Import (`contacts_import`).
 - **Left out**: the contacts without a name, and those twice in Google,
   joined into a row above.
 - A part shows 20 rows, then Show N more.
-- **The foot**: Import 25, merge 7 (Ctrl+Enter), and that photos,
-  websites, messengers and relations stay in Google. Import writes the
+- **The foot**: Import 25, merge 7 (Ctrl+Enter), and that websites,
+  messengers and relations stay in Google. Import writes the
   ticked rows as one step and closes the page; the status bar says what
   was written ("Contacts from Google: 25 imported, 7 merged"), with Undo.
 - A failed read says why: without contacts access or a sign-in, with
@@ -705,10 +723,11 @@ card is shown.
 - **The review** (`model/contacts-merge.js`, with Import contacts'
   comparison): the two faces and names, this one staying, the other going
   to the trash, and Pick another. What joins: the other's emails, phones
-  and addresses this one lacks, the fields it lacks, its projects, labels
-  and ID documents, its text below this one's. Where both differ (the
-  name, what they are called, the work, the role, the birthday, the IBAN,
-  the circle): This | Other, This pressed. Then the line "Entries naming
+  and addresses this one lacks, the fields it lacks, its photo if this one
+  has none, its projects, labels and ID documents, its text below this
+  one's. Where both differ (the name, what they are called, the work, the
+  role, the birthday, the IBAN, the circle, the photo, as the two faces):
+  This | Other, This pressed. Then the line "Entries naming
   Gus P will show under Gus Pappas.": the other's id becomes an alias of
   this one (`vault.md#contact`).
 - **The foot**: Merge (Ctrl+Enter) writes it as one step and closes the

@@ -48,7 +48,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
 `createMessageController(doc, { selectable, thread, occurrence })`
 (`app/static/features/panel/panel.js`) builds a `.msg` card:
 
-- a header: icon (a contact's face, `ui.md#faces`), title, dirty dot, a pen that renames it
+- a header: icon (a contact's face, a button for its photo, `ui.md#faces`), title, dirty dot, a pen that renames it
   (`panel.md#titles`), a contact's type (Person or Organization), for an entity in
   several threads a line of them (`panel.md#thread-switch`), and last its
   actions (`#card-actions`); in a thread, the header is the card's drag
@@ -1059,7 +1059,9 @@ from the selection. The edits:
 
 Both drop targets of the card panels are wired through the same
 `attachDropZone(containerEl, onDrop)`; while dragging, the panel's last
-card is highlighted (`.is-drop-after`) as the drop target.
+card is highlighted (`.is-drop-after`) as the drop target. A drag a
+target inside the panel takes (an image on a contact's face,
+`ui.md#faces`) isn't theirs.
 
 ## A card's fields <a id="field-edits"></a>
 

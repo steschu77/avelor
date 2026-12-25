@@ -38,7 +38,6 @@ import {
 import { createThreadLocal, joinThreadLocal } from '../../model/structure.js';
 import { selectionWithout, setTitleLocal } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
-import { faceEl } from '../../ui/face.js';
 import { docIcon, fileIcon, iconEl } from '../../ui/icons.js';
 import { KIND_ICONS } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
@@ -52,6 +51,7 @@ import { openLink, openOriginal, panelMode, selectTransaction, selectDocument } 
 import { selectById } from '../selection.js';
 import { documentsIfCalendar, setDayListed } from '../selection.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
+import { photoButton, renderPhotoButton } from './contact-photo.js';
 import { taskTag } from './details.js';
 import { renderCardDetails } from './details.js';
 
@@ -461,7 +461,9 @@ function renderCardChat(controller) {
 }
 
 // A card's icon and title as its entity has them now (a document's icon
-// is its type's, a contact's its face, its type in words after the title); a day card's title is its occurrence's if Google gave it
+// is its type's, a contact's its face, a button for its photo:
+// features/panel/contact-photo.js; its type in words after the title); a
+// day card's title is its occurrence's if Google gave it
 // another. A title being renamed keeps what is typed; an empty one says
 // "Untitled", and what it is for while it is typed (css/areas/panel.css).
 // The pen is hidden for an entity the host can't write, and for an
@@ -476,11 +478,8 @@ function renderCardHead(controller) {
   controller.titleEl.dataset.empty = t('untitled');
   controller.titleEl.dataset.hint = titleHint(doc.kind);
   controller.iconEl.firstChild.setAttribute('href', docIcon(doc));
-  const face = doc.kind === 'contact' ? faceEl(doc) : null;
-  controller.faceEl?.remove();
-  controller.faceEl = face;
-  controller.iconEl.toggleAttribute('hidden', !!face);
-  if (face) controller.iconEl.before(face);
+  renderPhotoButton(controller.photoBtn, doc);
+  controller.iconEl.toggleAttribute('hidden', doc.kind === 'contact');
   controller.typeEl.textContent = doc.contact ? contactTypeName(doc) : '';
   controller.typeEl.hidden = !doc.contact;
   renderCardActions(controller, doc, ownTitle ?? doc.title);
@@ -932,6 +931,8 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   // The pen renames the entity in place (`renameEntity`), shown where
   // `renderCardHead` says so -- like the thread header's.
   const renameBtn = penButton(t('panel.rename'), () => renameEntity(doc_id, titleEl));
+  const photoBtn = photoButton(doc_id);
+  headTitle.appendChild(photoBtn);
   headTitle.appendChild(kindIconEl);
   headTitle.appendChild(titleEl);
   headTitle.appendChild(dirtyDot);
@@ -1020,7 +1021,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   const unsubscribeContent = bindDocContent(doc_id, editor, editorRoot, onShown);
 
   const controller = {
-    doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, titleEl, typeEl,
+    doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, photoBtn, titleEl, typeEl,
     detailsEl, chipsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
     blocks: [...headBlocks, ...detailBlocks, ...partBlocks],
   };

@@ -277,3 +277,25 @@ fn the_others_photo_goes_to_the_trash_with_it_and_comes_back_with_undo() {
         "Gus keeps having none"
     );
 }
+
+#[test]
+fn the_kept_contact_takes_the_others_photo_when_picked_in_the_same_step() {
+    let mut files = vault("");
+    files[0].1 = files[0]
+        .1
+        .replace("0111\n---", "0111\n  photo: Gus.jpg\n---");
+    files[1].1 = format!(
+        "---\nid: {GUS_P}\ntitle: Gus P\ncontact:\n  type: person\n  photo: Gus P.jpg\n---\n"
+    );
+    files.push(("Contacts/Gus.jpg", "mine".into()));
+    files.push(("Contacts/Gus P.jpg", "theirs".into()));
+    let mut h = Harness::with_vault("contacts-merge-take-photo", &files);
+    let mut request = args(json!({}));
+    request["photo"] = json!(true);
+    let sent = undoes(&mut h, "contacts_merge", request);
+    assert_eq!(reply(&sent)["ok"]["id"], GUS, "{sent:?}");
+    assert_eq!(file(&h, "Contacts/Gus.jpg"), "theirs");
+    assert!(file(&h, "Contacts/Gus.md").contains("  photo: Gus.jpg\n"));
+    assert!(!h.vault().join("Contacts/Gus P.jpg").exists());
+    assert!(shape(&sent).contains(&"contact_photo"), "{sent:?}");
+}

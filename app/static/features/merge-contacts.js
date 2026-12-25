@@ -27,7 +27,7 @@ const PICKS = [['this', t('contacts_merge.this')], ['other', t('contacts_merge.o
 const FIELD_NAMES = {
   title: t('contacts_merge.name'), called: t('contact.called'), org: t('contact.work'), role: t('contact.role'),
   birthday: t('contact.birthday'), iban: t('contact.iban'), circle: t('contact.circle'),
-  email: t('contact.email'), phone: t('contact.phone'), address: t('contact.address'),
+  email: t('contact.email'), phone: t('contact.phone'), address: t('contact.address'), photo: t('contact.photo'),
 };
 
 // The open page: { keep (the contact that stays), other (the one picked,
@@ -252,14 +252,23 @@ function shown(field, value) {
   return field === 'org' ? orgName(value) : value;
 }
 
+// A value of `field` in a span of `className`; a photo's, its contact's
+// face.
+function valueEl(className, field, value) {
+  if (field !== 'photo') return accEl('span', className, shown(field, value));
+  const el = accEl('span', className);
+  el.append(faceEl(value));
+  return el;
+}
+
 // What joins the contact that stays: the other's entries and fields it
 // lacks, its projects, labels and ID documents, its text.
 function joinsPart(review) {
   const section = part(t('contacts_merge.joins'));
   const diff = accEl('div', 'diff');
   for (const { field, entry, value } of review.adds) {
-    const text = entry === undefined ? shown(field, value) : entryText(entry);
-    diff.append(line(accEl('span', 'diff__add', text), accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
+    const add = entry === undefined ? valueEl('diff__add', field, value) : accEl('span', 'diff__add', entryText(entry));
+    diff.append(line(add, accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
   }
   const names = review.projects.map(id => projects.get(id)?.name).filter(Boolean);
   if (names.length) diff.append(line(accEl('span', 'diff__add', names.join(', ')), accEl('span', 'meta', t('contacts_merge.projects'))));
@@ -278,9 +287,9 @@ function differsPart(m, review) {
     const current = m.picked.has(field) ? 'other' : 'this';
     const seg = keyedSeg(accSeg(PICKS, current, value => pick(m, field, value)), PICKS, `cmerge-pick:${field}`);
     diff.append(line(`${FIELD_NAMES[field]}:`,
-      accEl('span', current === 'this' ? 'diff__kept' : 'diff__same', shown(field, vault)),
+      valueEl(current === 'this' ? 'diff__kept' : 'diff__same', field, vault),
       '\u00b7',
-      accEl('span', current === 'other' ? 'diff__kept' : 'diff__same', shown(field, google)),
+      valueEl(current === 'other' ? 'diff__kept' : 'diff__same', field, google),
       seg));
   }
   section.append(diff);

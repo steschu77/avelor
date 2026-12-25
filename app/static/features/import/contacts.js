@@ -30,6 +30,7 @@ const PICKS = [['vault', t('contacts_import.vault')], ['google', t('contacts_imp
 const FIELD_NAMES = {
   title: t('contacts_import.name'), called: t('contact.called'), org: t('contact.work'), role: t('contact.role'),
   birthday: t('contact.birthday'), email: t('contact.email'), phone: t('contact.phone'), address: t('contact.address'),
+  photo: t('contact.photo'),
 };
 const ACCESS = { read: t('access.read'), full: t('access.full') };
 const HOST_SIDE = ['unsupported', 'not_connected', 'not_found']; // fixed on the Accounts page
@@ -343,6 +344,10 @@ function matchRow(m, row) {
   const diff = accEl('span', 'diff');
   if (row.same) diff.append(line(accEl('span', 'diff__same', t('contacts_import.same'))));
   for (const { field, entry, value } of row.adds) {
+    if (field === 'photo') {
+      diff.append(line(accEl('span', 'diff__add', FIELD_NAMES.photo)));
+      continue;
+    }
     const text = entry === undefined ? shown(field, value) : entryText(entry);
     diff.append(line(accEl('span', 'diff__add', text), accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
   }

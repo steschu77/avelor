@@ -32,6 +32,9 @@ pub struct MergeRequest {
     /// type is ignored.
     #[serde(default)]
     take: Contact,
+    /// Whether the kept contact takes the other's photo.
+    #[serde(default)]
+    photo: bool,
 }
 
 // ----------------------------------------------------------------------------
@@ -67,14 +70,15 @@ impl Other {
 
 // ----------------------------------------------------------------------------
 /// Merge `other` into `keep` as one step: `keep` takes what it is sent and
-/// what `other` brings along ([`Other`]), then `other` goes to the trash.
-/// A conflict on `keep` writes nothing.
+/// what `other` brings along ([`Other`]), and its photo if `photo` says
+/// so, then `other` goes to the trash. A conflict on `keep` writes nothing.
 pub fn contacts_merge(app: &mut App, req: Req, request: MergeRequest) {
     let MergeRequest {
         keep,
         other,
         title,
         take,
+        photo,
     } = request;
     let result = match check(app.vault.index(), &keep, &other) {
         Ok(()) => {
@@ -82,7 +86,7 @@ pub fn contacts_merge(app: &mut App, req: Req, request: MergeRequest) {
                 .arg("other", named(app, &other, ""))
                 .arg("title", named(app, &keep, ""));
             app.step(&req, step, |index, changes| {
-                merge(index, changes, keep, other, title, take)
+                merge(index, changes, keep, other, title, take, photo)
             })
         }
         Err(e) => Err(e),
@@ -125,11 +129,23 @@ fn merge(
     other: Id,
     title: Option<String>,
     take: Contact,
+    photo: bool,
 ) -> Result<SaveOutcome> {
     let gone = Other::of(index.get(&other).ok_or(Error::NotFound)?);
+    let jpeg = match index.photo_path(&other).filter(|_| photo) {
+        Some(path) => Some(std::fs::read(path)?),
+        None => None,
+    };
     match index.edit(&keep, changes, |doc| join(doc, gone, title, take))? {
         SaveOutcome::Conflict(id) => Ok(SaveOutcome::Conflict(id)),
-        SaveOutcome::Saved | SaveOutcome::Unchanged => index.delete(&other, changes),
+        SaveOutcome::Saved | SaveOutcome::Unchanged => {
+            if let Some(jpeg) = jpeg
+                && let SaveOutcome::Conflict(id) = index.set_photo(&keep, Some(jpeg), changes)?
+            {
+                return Ok(SaveOutcome::Conflict(id));
+            }
+            index.delete(&other, changes)
+        }
     }
 }
 

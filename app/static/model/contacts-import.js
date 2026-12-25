@@ -86,6 +86,7 @@ function joined(group) {
     text: all.map(person => person.text).find(Boolean) ?? '',
     labels: [...new Set(all.flatMap(person => person.labels ?? []))],
     e164: Object.assign({}, ...all.map(person => person.e164)),
+    photo: all.map(person => person.photo).find(Boolean) ?? null,
     birthday_without_year: !contact.birthday && all.some(person => person.birthday_without_year),
   };
 }
@@ -144,7 +145,8 @@ export function compared(doc, person, fields = FIELDS) {
 // The review of `read`, `contacts_read`'s answer, against the vault:
 // - `matches`, Google's contacts already in the vault, by the vault's
 //   title, those the same as the vault last:
-//   `{ person, doc, by, key, adds, differs, same }`;
+//   `{ person, doc, by, key, adds, differs, same }`, Google's photo among
+//   the adds of a contact without one;
 // - `news`, the others, by title: `{ person }`;
 // - `nameless`, Google's contacts without a name;
 // - `twins`, the contacts above that were several in Google.
@@ -162,6 +164,7 @@ export function reviewOf(read) {
       continue;
     }
     const { adds, differs } = compared(match.doc, person);
+    if (person.photo && !match.doc.contact?.photo) adds.push({ field: 'photo' });
     matches.push({ person, ...match, adds, differs, same: !adds.length && !differs.length });
   }
   matches.sort((a, b) => a.same - b.same || compareText(a.doc.title, b.doc.title));
@@ -212,18 +215,21 @@ export function importOf(account, review, labels, choice) {
       title: person.title,
       contact: { ...person.contact, circle: choice.circle(row) },
       text: person.text,
+      ...(person.photo ? { photo: person.photo } : {}),
     };
   });
   const merge = review.matches.filter(choice.ticked).map(row => merged(row, choice.google(row)));
   return { account, circles, no_label: choice.noLabel ?? 'known', create, merge };
 }
 
-// What `row`, a match, sends: what Google adds, and its values for the
-// fields in `google`.
+// What `row`, a match, sends: what Google adds, its photo among it, and its
+// values for the fields in `google`.
 function merged(row, google) {
   const add = {};
+  let photo = {};
   for (const { field, entry, value } of row.adds) {
-    if (entry === undefined) add[field] = value;
+    if (field === 'photo') photo = { photo: row.person.photo };
+    else if (entry === undefined) add[field] = value;
     else (add[field] ??= []).push(entry);
   }
   let title;
@@ -233,5 +239,5 @@ function merged(row, google) {
     else add[field] = value;
   }
   const { person } = row;
-  return { id: row.doc.doc_id, resource: person.resource, etag: person.etag, ...(title ? { title } : {}), add, text: person.text };
+  return { id: row.doc.doc_id, resource: person.resource, etag: person.etag, ...(title ? { title } : {}), add, text: person.text, ...photo };
 }
