@@ -28,6 +28,12 @@ export function vaultSources() {
   ];
 }
 
+// Whether Import contacts reads `account` (accounts.md#contacts): a
+// connected Google account with contacts access.
+export function readsContacts(account) {
+  return account.kind === 'google' && account.status === 'connected' && (account.scope?.contacts ?? 'off') !== 'off';
+}
+
 // Sources: what a connected account feeds into the vault. Email follows the
 // granted access; calendars are the ones checked on the Accounts page
 // (`account.calendars`). `autoSync`: the host syncs it on its own.

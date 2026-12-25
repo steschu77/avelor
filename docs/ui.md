@@ -24,8 +24,8 @@ grips to resize them; the widths are remembered across restarts
 assistant beside the card (`assistant.md#conversations`). Opening a panel never
 moves the main view's layout. The expanded vault area hosts the
 pages: the Workspace pages (Accounts, Folders, Vault, Trash), Settings
-(`ui.md#settings`), About (`#about`), Fetch email, Import scans, New
-recurring payment (`panel.md#a-new-recurring`), Set the dates
+(`ui.md#settings`), About (`#about`), Fetch email, Import scans, Import
+contacts (`#contacts-import`), New recurring payment (`panel.md#a-new-recurring`), Set the dates
 (`#set-the-dates`) and New vault (`#the-welcome`). It is
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,
@@ -620,7 +620,8 @@ narrowing it, every contact shows.
   (`panel.md#contact-parts`).
 - **The head** counts the contacts shown, and names the project ("14
   contacts · in The Money Pit"); New contact makes a
-  person or an organization, picked from its menu (`panel.md#new-entries`).
+  person or an organization, picked from its menu (`panel.md#new-entries`);
+  Import opens Import contacts (`#contacts-import`).
 - **The bar**: a box that filters by name, what they are called or
   address, and the order
   within a circle, for the session: Name, Recent (the newest entry
@@ -636,8 +637,8 @@ narrowing it, every contact shows.
   newest's date.
 - A tile's or a row's click or Enter selects the contact, its card in
   the panel (`panel.md#contact-fields`); the selected one is marked.
-- **Empty**: without a contact, a line and New contact; with contacts but
-  none in the scope or the box, a note.
+- **Empty**: without a contact, a line, New contact and Import; with
+  contacts but none in the scope or the box, a note.
 
 #### Faces <a id="faces"></a>
 
@@ -646,6 +647,47 @@ first letters of its title's first and last words, on one of eight tints
 picked by its id, so the tint stays when the name changes; a person's
 round, an organization's square. The People lens and a contact's card
 head (`panel.md#cards`) show them.
+
+#### Import contacts <a id="contacts-import"></a>
+
+`features/import/contacts.js`, a page of the expanded vault area: a
+Google account's contacts, read once (`api.md#contacts`), reviewed
+against the vault's (`model/contacts-import.js`), written on Import.
+Import in the People lens opens it for the one Google account with
+contacts access, else offers a menu of them, else says to allow Contacts
+for one, with Open Accounts. Import contacts… under an account's Contacts
+row on the Accounts page opens it too, and so does Go to.
+
+- **Matching**, on exact keys only, in this order: the Google id an
+  earlier import kept (`resource-name`, `vault.md#remote`); an email,
+  trimmed, case ignored; a phone, its digits with a + for its country
+  code (+ or 00), also in Google's E.164 form (`phoneKey`). A key two of
+  the vault's contacts share finds neither. A same title alone is
+  offered, not ticked. Google's contacts sharing an email or a phone are
+  one row, the one imported before kept, the others' entries joined in.
+- **Google's labels**: each label the new contacts carry, and No label,
+  with how many and Close / Known / Other; a contact in two labels goes
+  to the closer circle. They start at Known, else as the last import of
+  the account left them (`accounts.md#google-file`).
+- **Already in the vault**, each row ticked, with All and None: the
+  vault's contact, its circle and what found it; what Google adds (an
+  email, a phone, an address, what they are called, work, a birthday);
+  where it says otherwise (the name, the birthday, the work), Vault |
+  Google, Vault pressed. One the same as the vault is last, unticked;
+  one found by its name only is unticked.
+- **New from Google**, each row ticked, with All and None: the face, the
+  name, what they are called, else the work, else Google's note; the
+  first email and phone, the labels, and Close / Known / Other, set by
+  the labels until picked. A birthday without a year is said, not taken.
+- **Left out**: the contacts without a name, and those twice in Google,
+  joined into a row above.
+- A part shows 20 rows, then Show N more.
+- **The foot**: Import 25, merge 7 (Ctrl+Enter), and that photos,
+  websites, messengers and relations stay in Google. Import writes the
+  ticked rows as one step and closes the page; the status bar says what
+  was written ("Contacts from Google: 25 imported, 7 merged"), with Undo.
+- A failed read says why: without contacts access or a sign-in, with
+  Open Accounts; else with Retry.
 
 ## Status bar <a id="status-bar"></a>
 
@@ -976,4 +1018,5 @@ the days as they were.
 | F7 | Drop on a row in Documents | an entity's row or a card's head dropped on a project's row → `joinProjectLocal`, on a thread's row → `joinThreadLocal` | `join_project` / `join_thread` → `entity` | its rows under the project or the thread; joined to a thread, it is shown there |
 | F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`); Clear; Today; a type toggle, Show all types, Types; a row → `selectDocument`; a card's head dropped on the lens → `leaveThreadLocal` | `set_prefs {prefs}` (`tl_hidden`, `tl_types_bar`); `leave_thread` | the feed kept to the weeks picked, or to all; scrolled to today; the types and the bar kept across restarts; the entity in the panel; the card out of its thread |
 | F2 | Calendar month and day | prev/next/today (`features/lenses/calendar.js`); day click → `selectDay`; event or task click → `selectDay(day, id)`; today's overdue count → `selectDay(today)`, `scrollToOverdue` | — | the day's events as cards, then its tasks due (today: also the overdue ones) as rows; the clicked one focused, a task opened into its card |
+| F10 | Import contacts | the People lens's Import (`pickContactsImport`), an account's Import contacts… or Go to → `openContactsImport` (`features/import/contacts.js`, op `contacts`); a label's circle, a row's tick, All, None, Vault \| Google, a new row's circle; Import or Ctrl+Enter → `importContacts` | `contacts_read {account}` → `ok {read, labels, people, circles, no_label}` → `reviewOf`; `contacts_import {account, circles, no_label, create, merge}` (one step) → `entity` per contact → `ok {created, merged, failed}` | the contacts in `Contacts/`, the page closed, the status bar with Undo |
 | F9 | Bank | the Bank tab; an account's tile → `selectFilter({selected_source})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`); Clear; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or + Bank account after the tiles → `addBankAccount` | — | the transactions in the scope and the cut, a project's through their links, kept to the weeks picked, or to all; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |

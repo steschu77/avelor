@@ -37,10 +37,20 @@ const nameKey = name => String(name ?? '').trim().toLowerCase() || null;
 const ibanKey = iban => String(iban ?? '').replace(/\s+/g, '').toUpperCase() || null;
 const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/;
 
-// The vault's contacts by id, address, IBAN and title; a key two contacts
-// share is kept as null, so it finds neither.
-function contactIndex() {
-  const index = { byId: new Map(), byAddress: new Map(), byIban: new Map(), byTitle: new Map() };
+// A phone number as its digits, with a + for one written with its country
+// code, by + or 00: "0049 40 555-0129" is "+49405550129".
+export function phoneKey(phone) {
+  const text = String(phone ?? '').trim();
+  const digits = text.replace(/\D/g, '');
+  if (!digits) return null;
+  if (text.startsWith('+')) return `+${digits}`;
+  return digits.startsWith('00') ? `+${digits.slice(2)}` : digits;
+}
+
+// The vault's contacts by id, address, phone, IBAN and title; a key two
+// contacts share is kept as null, so it finds neither.
+export function contactIndex() {
+  const index = { byId: new Map(), byAddress: new Map(), byPhone: new Map(), byIban: new Map(), byTitle: new Map() };
   const put = (map, key, doc) => {
     if (key) map.set(key, map.has(key) && map.get(key) !== doc ? null : doc);
   };
@@ -48,6 +58,7 @@ function contactIndex() {
     if (doc.kind !== 'contact') continue;
     index.byId.set(doc.doc_id, doc);
     for (const address of doc.contact?.email ?? []) put(index.byAddress, nameKey(entryText(address)), doc);
+    for (const phone of doc.contact?.phone ?? []) put(index.byPhone, phoneKey(entryText(phone)), doc);
     put(index.byIban, ibanKey(doc.contact?.iban), doc);
     put(index.byTitle, nameKey(doc.title), doc);
   }

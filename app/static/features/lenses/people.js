@@ -7,7 +7,8 @@
 // filters by name, what they are called or address, and a circle is in the order picked: by
 // name, the newest entry first, or the most entries first. A tile or a row
 // selects its contact, its card in the panel. The head counts the
-// contacts shown, and New contact makes a person or an organization.
+// contacts shown; New contact makes a person or an organization, Import
+// brings a Google account's contacts (features/import/contacts.js).
 
 import { $, accEl, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
@@ -18,6 +19,7 @@ import { idDocumentIcon, idDocumentType, nextExpiry } from '../../model/id-docum
 import { CIRCLES, circleOf, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
 import { store } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
+import { pickContactsImport } from '../import/contacts.js';
 import { KIND_ICONS, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg } from '../../ui/segmented.js';
@@ -28,6 +30,7 @@ import { invalidateLenses, registerLens } from './registry.js';
 const lensEl = $('lens-people');
 const countEl = $('people-count');
 const newEl = $('people-new');
+const importEl = $('people-import');
 
 // The order within a circle, for the session.
 let order = 'name';
@@ -47,16 +50,18 @@ box.spellcheck = false;
 box.addEventListener('input', () => invalidateLenses('people'));
 const listEl = accEl('div', 'people');
 
-// The head's count and New contact, while the lens is shown; without a
-// contact, New contact is the lens's own.
+// The head's count, New contact and Import, while the lens is shown;
+// without a contact, New contact and Import are the lens's own.
 let anyContact = false;
 function showHead() {
   const shown = store.getState().selected_lens === 'people';
   countEl.hidden = !shown;
   newEl.hidden = !shown || !anyContact;
+  importEl.hidden = newEl.hidden;
 }
 store.subscribe(state => state.selected_lens, showHead);
 newEl.addEventListener('click', () => pickNew(newEl));
+importEl.addEventListener('click', () => pickContactsImport(importEl));
 store.subscribe(state => state.me, () => invalidateLenses('people'));
 
 // A tile or a row selects its contact, by click, Enter or Space.
@@ -194,14 +199,20 @@ function pickNew(anchor) {
   showMenu(anchor, newTypeItems({}, 'contact'));
 }
 
-// No contact yet: a line and New contact.
+// No contact yet: a line, New contact and Import.
 function renderEmpty() {
   const empty = accEl('div', 'empty');
   const add = accEl('button', 'btn btn--primary', t('new.contact'));
   add.type = 'button';
   add.setAttribute('aria-haspopup', 'menu');
   add.addEventListener('click', () => pickNew(add));
-  empty.append(iconEl(KIND_ICONS.contact.icon, 'empty__icon'), accEl('span', 'empty__title', t('people.none')), add);
+  const bring = accEl('button', 'btn', t('contacts_import.button'));
+  bring.type = 'button';
+  bring.setAttribute('aria-haspopup', 'menu');
+  bring.addEventListener('click', () => pickContactsImport(bring));
+  const buttons = accEl('span', 'empty__actions');
+  buttons.append(add, bring);
+  empty.append(iconEl(KIND_ICONS.contact.icon, 'empty__icon'), accEl('span', 'empty__title', t('people.none')), buttons);
   return empty;
 }
 

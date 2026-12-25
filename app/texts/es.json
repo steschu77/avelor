@@ -647,8 +647,73 @@
   "contact_parts.people": "Personas",
   "contact_type.org": "Organización",
   "contact_type.person": "Persona",
+  "contacts_import.allow": "Permite Contactos en una cuenta de Google.",
+  "contacts_import.also": "personas, Google, libreta de direcciones",
   "contacts_import.api_off": "Activa la People API en tu proyecto de Google Cloud.",
+  "contacts_import.button": "Importar",
+  "contacts_import.by": "por {key}",
+  "contacts_import.by_google": "importado antes",
+  "contacts_import.by_name": "solo el mismo nombre",
+  "contacts_import.called": "llamado «{called}»",
+  "contacts_import.circle_note": "el círculo viene de las etiquetas; cámbialo aquí",
+  "contacts_import.done": "Contactos de Google: {parts}",
+  "contacts_import.done_created": {
+    "one": "{n} importado",
+    "other": "{n} importados"
+  },
+  "contacts_import.done_failed": {
+    "one": "{n} sin escribir",
+    "other": "{n} sin escribir"
+  },
+  "contacts_import.done_merged": {
+    "one": "{n} unido",
+    "other": "{n} unidos"
+  },
+  "contacts_import.from": "Importar contactos de {name}…",
+  "contacts_import.google": "Google",
+  "contacts_import.import_merge": "Importar {n}, unir {m}",
+  "contacts_import.import_n": "Importar {n}",
+  "contacts_import.in_google": "Google {value}",
+  "contacts_import.in_vault": "bóveda {value}",
+  "contacts_import.intro": {
+    "one": "{n} contacto leído el {date}. Nada se escribe hasta que importes, y nada vuelve a Google.",
+    "other": "{n} contactos leídos el {date}. Nada se escribe hasta que importes, y nada vuelve a Google."
+  },
+  "contacts_import.joined": {
+    "one": "{n} en Google, unido",
+    "other": "{n} en Google, unidos"
+  },
+  "contacts_import.labels": "Etiquetas de Google",
+  "contacts_import.labels_note": "adónde van los contactos nuevos de cada etiqueta · uno con dos etiquetas va al círculo más cercano",
+  "contacts_import.left": "Fuera",
+  "contacts_import.left_note": "nada de esto se escribe",
+  "contacts_import.matches": "Ya en la bóveda",
+  "contacts_import.matches_note": {
+    "one": "{n} encontrado",
+    "other": "{n} encontrados"
+  },
+  "contacts_import.merge_n": "Unir {n}",
+  "contacts_import.more": "Mostrar {n} más",
+  "contacts_import.name": "Nombre",
+  "contacts_import.nameless": "Sin nombre",
+  "contacts_import.news": "Nuevos de Google",
+  "contacts_import.news_note": {
+    "one": "{n} contacto",
+    "other": "{n} contactos"
+  },
   "contacts_import.no_access": "La cuenta no tiene acceso a los contactos.",
+  "contacts_import.no_label": "Sin etiqueta",
+  "contacts_import.no_year": "el cumpleaños en Google no tiene año",
+  "contacts_import.note": "Nota de Google: {text}",
+  "contacts_import.open": "Importar contactos…",
+  "contacts_import.reading": "Leyendo los contactos…",
+  "contacts_import.same": "igual que en la bóveda",
+  "contacts_import.stay": "Las fotos, los sitios web, los mensajeros y las relaciones se quedan en Google.",
+  "contacts_import.title": "Importar contactos",
+  "contacts_import.twins": "La misma persona dos veces en Google",
+  "contacts_import.twins_into": "{names}, unidos en {title}",
+  "contacts_import.vault": "Bóveda",
+  "contacts_import.vault_stays": "el valor de la bóveda se queda salvo que elijas el de Google",
   "context.open": "Abrir",
   "count.analysed": {
     "one": "{n} analizado",

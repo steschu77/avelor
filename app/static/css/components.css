@@ -752,6 +752,13 @@ mark {
   font-size: var(--fs-body);
 }
 
+.empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* Form rows: a grid of labels and fields, each field on a rule. --wrap is a
    field whose controls wrap onto more lines (the email date range). */
 .form-grid {
