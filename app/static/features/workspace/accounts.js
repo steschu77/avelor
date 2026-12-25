@@ -324,16 +324,33 @@ function renderAccessRows(account) {
   return rows;
 }
 
-// Import contacts..., which reads the account's contacts once
-// (features/import/contacts.js).
+// Import contacts..., which reads the account's contacts and shows what
+// waits (features/import/contacts.js), and their auto-sync: a check that
+// has the host read them daily (`set_contacts_sync`).
 function renderContactsImport(account) {
   const box = accEl('div', 'accounts__sub');
   const open = accEl('button', 'tool label accounts__import', t('contacts_import.open'));
   open.type = 'button';
   open.prepend(iconEl(IMPORT_ICON));
   open.addEventListener('click', () => openContactsImport(account));
-  box.append(open);
+  const on = !!accounts.get(account)?.contacts_auto_sync;
+  const auto = accEl('label', 'accounts__auto');
+  const check = accEl('button', 'check', on ? '\u2713' : '');
+  check.type = 'button';
+  check.setAttribute('aria-pressed', String(on));
+  titled(check, on ? t('accounts.stop_sync') : t('accounts.read_daily'));
+  check.addEventListener('click', () => setContactsSync(account, !on));
+  auto.append(check, accEl('span', 'label', t('accounts.auto_sync')));
+  box.append(open, auto);
   return box;
+}
+
+function setContactsSync(account, enabled) {
+  rpcCall('set_contacts_sync', { account, enabled }).catch(e => {
+    const message = accountErrorText(e, account);
+    if (message) accountError = { account, message };
+    scheduleRenderAccounts();
+  });
 }
 
 // Checkboxes for the account's calendars: checked ones show as sources in

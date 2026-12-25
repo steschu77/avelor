@@ -30,7 +30,9 @@ import { dropTarget } from '../ui/dropzone.js';
 import { selectFilter } from './selection.js';
 import { openNewProject } from './header.js';
 import { projectMenu, toggleStar } from './projects.js';
-import { accountSources, addSourceItems, syncCalendar, vaultSources } from './sources.js';
+import { accountSources, addSourceItems, lensOf, syncCalendar, vaultSources } from './sources.js';
+import { onWaiting, waitingOf } from '../model/contacts-sync.js';
+import { openContactsImport } from './import/contacts.js';
 import { canImport, importLabel, importWatch, openWatch, renameWatch } from './workspace/folders.js';
 import { openEmailFetch } from './import/email.js';
 import { revealVault, switchVault } from './workspace/vault.js';
@@ -49,6 +51,7 @@ const allSourcesEl = $('all-sources');
 // on the Vault page. Re-rendered at most once per frame, since every
 // `entity` event of a scan may change it.
 export const scheduleRenderSidebar = oncePerFrame(renderSidebar);
+onWaiting(scheduleRenderSidebar);
 
 // A sidebar row without its count and highlight, which `updateNavItem` sets.
 // `pen` ({ title, onClick }) becomes a pen right after the name; `menu()`,
@@ -198,7 +201,7 @@ function renderSidebar() {
 
   // A row click filters by the source; its menu gets new things from it
   // (`sourceMenu`). A source that syncs on its own says "auto" after its
-  // name.
+  // name; an account's contacts, how many wait to be reviewed.
   const sourceRows = vaultSources().map(source => {
     const { key, name, icon, watch, account } = source;
     const row = rowFor(`source:${key}`, name, () =>
@@ -213,6 +216,17 @@ function renderSidebar() {
         row.querySelector('.nav-item__name').after(auto);
       }
       auto.hidden = !source.autoSync;
+    }
+    if (source.kind === 'contacts') {
+      let waiting = row.querySelector('.nav-item__waiting');
+      if (!waiting) {
+        waiting = accEl('span', 'chip chip--label nav-item__waiting');
+        row.querySelector('.nav-item__auto').after(waiting);
+      }
+      const n = waitingOf(account);
+      waiting.hidden = !n;
+      waiting.textContent = n ? String(n) : '';
+      waiting.title = t('sidebar.contacts_waiting', { n });
     }
     return row;
   });
@@ -239,7 +253,12 @@ function selectProject(project_id) {
 
 function selectSource(key) {
   const current = store.getState().selected_source;
-  selectFilter({ selected_source: key === current ? null : key });
+  selectFilter(key === current ? { selected_source: null } : sourceFilter(key));
+}
+
+// The filter by the source `key`; an account's contacts show in People.
+function sourceFilter(key) {
+  return lensOf(key) === 'people' ? { selected_source: key, selected_lens: 'people' } : { selected_source: key };
 }
 
 // Rename a project in place; the host writes the new title (an empty one
@@ -361,8 +380,9 @@ function sourcePen({ watch }) {
 // The menu of the source `key`, as it is when it opens: first what gets new
 // things from it -- a watch's import (`importWatch`, dim while it can't,
 // `canImport`), an account's email or calendar sync (`syncSource`, a
-// calendar's dim while the vault is being read), with its auto-sync -- then its settings, the watch's pane under Folders or the
-// account's under Accounts.
+// calendar's dim while the vault is being read) or its Import contacts,
+// with its auto-sync -- then its settings, the watch's pane under Folders
+// or the account's under Accounts.
 function sourceMenu(key) {
   const source = vaultSources().find(s => s.key === key);
   if (!source) return [];
@@ -374,8 +394,11 @@ function sourceMenu(key) {
     ];
   }
   const waits = kind === 'calendar' && vaultIndexing();
+  const gets = kind === 'contacts'
+    ? { label: t('contacts_import.open'), run: () => openContactsImport(account) }
+    : { label: kind === 'email' ? t('sidebar.menu_fetch') : t('sidebar.menu_sync_now'), dim: waits, run: waits ? undefined : () => syncSource(source) };
   return [
-    { label: kind === 'email' ? t('sidebar.menu_fetch') : t('sidebar.menu_sync_now'), dim: waits, run: waits ? undefined : () => syncSource(source) },
+    gets,
     { label: t('accounts.auto_sync'), checked: autoSync, run: () => setAutoSync(source, !autoSync) },
     { label: t('sidebar.menu_settings'), run: () => runAction('accounts.open', account) },
   ];
@@ -384,10 +407,11 @@ function sourceMenu(key) {
 // Auto-sync on or off, as the account's pane switches it; a refusal is said
 // in the status bar.
 function setAutoSync(source, enabled) {
-  const call = source.kind === 'email'
-    ? rpcCall('set_email_sync', { account: source.account, enabled })
-    : rpcCall('set_calendar_sync', { account: source.account, calendar: source.calendar, enabled });
-  call.catch(e => {
+  const { kind, account, calendar } = source;
+  const [cmd, args] = kind === 'calendar'
+    ? ['set_calendar_sync', { account, calendar, enabled }]
+    : [kind === 'email' ? 'set_email_sync' : 'set_contacts_sync', { account, enabled }];
+  rpcCall(cmd, args).catch(e => {
     if (e.code !== 'cancelled') showError(e.message);
   });
 }
@@ -412,7 +436,7 @@ registerActions(() => [
   ...vaultSources().map(({ key, name, icon, also }) => ({
     id: `place.source.${key}`, place: 'source', title: name, icon, also,
     end: () => t('palette.source_n', { n: [...entities.values()].filter(doc => sourceKeyOf(doc) === key).length }),
-    run: () => selectFilter({ selected_source: key }),
+    run: () => selectFilter(sourceFilter(key)),
   })),
 ].map(place => ({ ...place, when: vaultOpen })));
 
@@ -424,7 +448,7 @@ function syncSource(source) {
   if (source.kind === 'calendar') return syncCalendar(source.account, source.calendar, source.name);
 }
 
-registerActions(() => [...accounts.values()].flatMap(accountSources).map(source => ({
+registerActions(() => [...accounts.values()].flatMap(accountSources).filter(source => source.kind !== 'contacts').map(source => ({
   id: `sync.${source.key}`, group: 'get', also: source.also,
   ...(source.kind === 'email'
     ? { title: t('sidebar.fetch_email_for', { name: source.name }), icon: IMPORT_ICON, page: true }

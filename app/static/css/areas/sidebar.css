@@ -272,6 +272,12 @@
   flex: none;
 }
 
+/* how many of an account's contacts wait to be reviewed, after "auto" */
+.nav-item__waiting {
+  flex: none;
+  padding: 0 6px;
+}
+
 /* a pill's menu, three dots in its count's place while the pill is hovered,
    has the focus or its menu is open; the count of a row without one stays */
 .nav-item__more {

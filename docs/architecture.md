@@ -678,7 +678,7 @@ nothing imports `app.js`.
 | `features/workspace/models.js` | the models features pick: the AI providers, `aiModelOf`, the picker (`aiModelPicker`), `aiMissingHint`; its way to the Accounts page is the `accounts.open` action |
 | `features/workspace/folders.js`, `features/workspace/accounts.js`, `features/workspace/client.js`, `features/workspace/trash.js` | Workspace pages: the folder watches with their types; the accounts, Google (a calendar's Work of, the user's own client) and AI; the trash |
 | `features/import/scans.js`, `features/import/email.js` | Import scans; Fetch email, and an account's email auto-sync |
-| `features/import/contacts.js`, `model/contacts-import.js` | Import contacts (`ui.md#contacts-import`): the page; Google's contacts matched with the vault's, joined, what each adds, and what Import sends |
+| `features/import/contacts.js`, `model/contacts-import.js`, `model/contacts-sync.js` | Import contacts (`ui.md#contacts-import`): the page; Google's contacts matched with the vault's, joined, what each adds and what waits, and what Import sends; each account's last read and how many of it wait (`waitingOf`) |
 | `features/merge-contacts.js`, `model/contacts-merge.js` | Merge contacts (`ui.md#contacts-merge`): the page; the contacts one may merge with, the likely first, the review of two, and what Merge sends |
 | `features/conflict.js`, `features/close.js` | the conflict dialog (`saving.md#the-dialog`); the page's side of closing the app (`saving.md#closing-the-app`) |
 | `features/jobs.js` | job cards from the `job` event, with Stop |

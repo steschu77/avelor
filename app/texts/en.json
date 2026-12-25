@@ -152,6 +152,7 @@
   "accounts.per_million": "Per 1M in / out",
   "accounts.per_month": "{amount} a month",
   "accounts.primary": "primary",
+  "accounts.read_daily": "Read the contacts daily",
   "accounts.read_only": "read-only",
   "accounts.read_only_title": "Google lets you only see this calendar: Avelor reads it and writes nothing back.",
   "accounts.reconnect": "Reconnect",
@@ -1994,6 +1995,10 @@
   "sidebar.auto": "auto",
   "sidebar.auto_title": "Syncs on its own",
   "sidebar.blueprints": "Blueprints",
+  "sidebar.contacts_waiting": {
+    "one": "{n} contact to review",
+    "other": "{n} contacts to review"
+  },
   "sidebar.created_here": "Created Here",
   "sidebar.email": "Email",
   "sidebar.fetch_also": "mail, Gmail, import",

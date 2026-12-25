@@ -152,6 +152,7 @@
   "accounts.per_million": "Je 1 Mio. ein / aus",
   "accounts.per_month": "{amount} im Monat",
   "accounts.primary": "Hauptkalender",
+  "accounts.read_daily": "Die Kontakte täglich lesen",
   "accounts.read_only": "schreibgeschützt",
   "accounts.read_only_title": "Google lässt dich diesen Kalender nur ansehen: Avelor liest ihn und schreibt nichts zurück.",
   "accounts.reconnect": "Neu verbinden",
@@ -1989,6 +1990,10 @@
   "sidebar.auto": "auto",
   "sidebar.auto_title": "Gleicht sich von selbst ab",
   "sidebar.blueprints": "Vorlagen",
+  "sidebar.contacts_waiting": {
+    "one": "{n} Kontakt zu prüfen",
+    "other": "{n} Kontakte zu prüfen"
+  },
   "sidebar.created_here": "Hier erstellt",
   "sidebar.email": "E-Mail",
   "sidebar.fetch_also": "Mail, Gmail, Import",

@@ -187,6 +187,13 @@ export function reviewOf(read) {
   return { matches, news, nameless, twins, gone, seen };
 }
 
+// How many rows of the review of `read` wait: new or changed in Google
+// since they were reviewed, or deleted in Google.
+export function waitingCount(read) {
+  const review = reviewOf(read);
+  return [...review.matches, ...review.news].filter(row => row.waits).length + review.gone.length;
+}
+
 // Whether a row of the review is ticked by default: one that waits, a
 // match found by more than its name or a new contact; never one deleted
 // in Google, which is kept unless ticked.

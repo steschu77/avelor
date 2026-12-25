@@ -8,7 +8,8 @@
 // name, the newest entry first, or the most entries first. A tile or a row
 // selects its contact, its card in the panel. The head counts the
 // contacts shown; New contact makes a person or an organization, Import
-// brings a Google account's contacts (features/import/contacts.js).
+// brings a Google account's contacts (features/import/contacts.js), with
+// how many wait to be reviewed (model/contacts-sync.js).
 
 import { $, accEl, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
@@ -17,9 +18,12 @@ import { t } from '../../core/text.js';
 import { NO_PROJECT, entities, me, projects } from '../../model/entities.js';
 import { idDocumentIcon, idDocumentType, nextExpiry } from '../../model/id-documents.js';
 import { CIRCLES, circleOf, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
+import { onWaiting, waitingOf } from '../../model/contacts-sync.js';
+import { accounts } from '../../model/entities.js';
 import { store } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { pickContactsImport } from '../import/contacts.js';
+import { readsContacts } from '../sources.js';
 import { KIND_ICONS, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg } from '../../ui/segmented.js';
@@ -62,6 +66,17 @@ function showHead() {
 store.subscribe(state => state.selected_lens, showHead);
 newEl.addEventListener('click', () => pickNew(newEl));
 importEl.addEventListener('click', () => pickContactsImport(importEl));
+
+const waitingEl = accEl('span', 'chip chip--label people__waiting');
+importEl.append(waitingEl);
+function showWaiting() {
+  const n = [...accounts.values()].filter(readsContacts).reduce((sum, account) => sum + waitingOf(account.id), 0);
+  waitingEl.hidden = !n;
+  waitingEl.textContent = n ? String(n) : '';
+  importEl.title = n ? t('sidebar.contacts_waiting', { n }) : '';
+}
+onWaiting(showWaiting);
+store.subscribe(state => state.accounts_rev, showWaiting);
 store.subscribe(state => state.me, () => invalidateLenses('people'));
 
 // A tile or a row selects its contact, by click, Enter or Space.
@@ -85,6 +100,7 @@ function renderPeopleLens() {
   const all = [...entities.values()].filter(doc => doc.kind === 'contact');
   anyContact = all.length > 0;
   showHead();
+  showWaiting();
   if (!all.length) {
     countEl.textContent = '';
     lensEl.replaceChildren(renderEmpty());

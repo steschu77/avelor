@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { keepAliases } from '../../static/model/entities.js';
-import { circleOfLabels, importOf, labelsOfNews, reviewOf, tickedFirst } from '../../static/model/contacts-import.js';
+import { circleOfLabels, importOf, labelsOfNews, reviewOf, tickedFirst, waitingCount } from '../../static/model/contacts-import.js';
 import { phoneKey } from '../../static/model/people.js';
 
 const contact = (id, title, fields = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields } });
@@ -161,6 +161,9 @@ test('a contact waits until its version was reviewed, and only with something fo
   const waiting = rows => rows.map(row => [row.person.title, row.waits, tickedFirst(row)]);
   equal(waiting(review.matches), [['Gus Pappas', true, true], ['Ingrid Brenner', false, false], ['Dom Castellano', false, false]]);
   equal(waiting(review.news), [['Hilde Wagner', false, false], ['Kev', true, true], ['Kevin', true, true]]);
+  const gone = [{ id: 'dom', title: 'Dom Castellano' }];
+  const [gus, ingrid] = review.matches.map(row => row.person);
+  equal(waitingCount({ ...read(gus, ingrid), gone }), 2, 'Gus, and Dom deleted in Google');
 });
 
 test('a contact deleted in Google is kept without its link unless ticked; one Google matches or merged away is not', () => {

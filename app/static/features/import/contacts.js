@@ -13,6 +13,7 @@ import { DATE_FORMAT, compareText, pageDate, parseDate } from '../../core/format
 import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { circleOfLabels, importOf, labelsOfNews, reviewOf, tickedFirst } from '../../model/contacts-import.js';
+import { keepRead, reviewed } from '../../model/contacts-sync.js';
 import { accounts } from '../../model/entities.js';
 import { CIRCLES, circleOf, entryText } from '../../model/people.js';
 import { store, vaultOpen } from '../../model/state.js';
@@ -83,6 +84,7 @@ function readContacts(m) {
     m.read = read;
     m.review = reviewOf(read);
     m.circles = { ...read.circles };
+    keepRead(m.account, read);
     m.noLabel = read.no_label ?? 'known';
     render();
   }, e => {
@@ -149,6 +151,7 @@ function importContacts() {
   render();
   const group = newGroup('contacts');
   rpcCall('contacts_import', request, { step: group }).then(done => {
+    reviewed(m.account);
     if (imp === m) closeVaultArea();
     informUndoable(doneText(done), group);
   }, e => {

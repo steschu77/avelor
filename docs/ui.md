@@ -142,7 +142,8 @@ the Vault page alone.
   (`features/projects.js`, `panel.md#projects`); a folder watch's Import
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Folders;
-  Email's Fetch email…, a calendar's Sync now, then Auto-sync, a check,
+  Email's Fetch email…, a calendar's Sync now, Contacts' Import
+  contacts…, then Auto-sync, a check,
   and Settings…, the account's pane under Accounts, which has Fetch
   email… and each calendar's Sync now beside their Auto-sync, as a watch's
   pane has its Import. A refused auto-sync
@@ -163,13 +164,18 @@ the Vault page alone.
   folder watch under its name, a statements watch under its account's
   (its account's statements, whichever watch imported them), with its
   import in its menu (`import.md#folder-watches`); per
-  connected Google account an Email source (unless its access is off), one
-  source per checked calendar. A source
+  connected Google account an Email source (unless its access is off), a
+  Contacts source (with contacts access, the contacts linked to the
+  account), one source per checked calendar. A source
   counts and filters the entities that came through it (`sourceKeyOf`),
   until its row goes (`features/sources.js`);
   its menu syncs it: a calendar right away (`calendar.md`), Email
-  opens Fetch email (`email.md`). While auto-sync
-  is on, "auto" follows its name (`.nav-item__auto`). The last row, "+
+  opens Fetch email (`email.md`), Contacts Import contacts
+  (`#contacts-import`). While auto-sync
+  is on, "auto" follows its name (`.nav-item__auto`); after it, Contacts
+  shows how many of Google's contacts wait to be reviewed, hidden at none
+  (`model/contacts-sync.js`, `accounts.md#contacts-sync`). Contacts
+  filters in People. The last row, "+
   Source", sets up another place things come from, a menu
   (`addSourceItems`): Email and calendar… (Accounts at Google's sign-in),
   Scans and photos… and PDFs… (Folders at a new watch of that kind), Bank
@@ -621,7 +627,8 @@ narrowing it, every contact shows.
 - **The head** counts the contacts shown, and names the project ("14
   contacts · in The Money Pit"); New contact makes a
   person or an organization, picked from its menu (`panel.md#new-entries`);
-  Import opens Import contacts (`#contacts-import`).
+  Import opens Import contacts (`#contacts-import`), with how many of
+  Google's contacts wait to be reviewed, all accounts' together.
 - **The bar**: a box that filters by name, what they are called or
   address, and the order
   within a circle, for the session: Name, Recent (the newest entry
@@ -675,7 +682,9 @@ and those deleted in Google.
 Import in the People lens opens it for the one Google account with
 contacts access, else offers a menu of them, else says to allow Contacts
 for one, with Open Accounts. Import contacts… under an account's Contacts
-row on the Accounts page opens it too, and so does Go to.
+row on the Accounts page and in its Contacts source's menu opens it too,
+and so does Go to. Its read and its import set the number Contacts and
+Import show.
 
 - **Matching**, on exact keys only, in this order: the Google id an
   earlier import kept (`resource-name`, `vault.md#remote`); an email,

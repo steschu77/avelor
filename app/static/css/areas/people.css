@@ -1,6 +1,11 @@
 /* The People lens (features/lenses/people.js). */
 
 /* where the lens is narrow, a row's address goes first */
+/* how many of Google's contacts wait to be reviewed, on Import */
+.people__waiting {
+  padding: 0 6px;
+}
+
 .people-lens {
   container-type: inline-size;
 }

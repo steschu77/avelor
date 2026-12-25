@@ -152,6 +152,7 @@
   "accounts.per_million": "Por 1 M entrada / salida",
   "accounts.per_month": "{amount} al mes",
   "accounts.primary": "principal",
+  "accounts.read_daily": "Leer los contactos a diario",
   "accounts.read_only": "solo lectura",
   "accounts.read_only_title": "Google solo te deja ver este calendario: Avelor lo lee y no escribe nada en él.",
   "accounts.reconnect": "Reconectar",
@@ -2064,6 +2065,10 @@
   "sidebar.auto": "auto",
   "sidebar.auto_title": "Se sincroniza solo",
   "sidebar.blueprints": "Plantillas",
+  "sidebar.contacts_waiting": {
+    "one": "{n} contacto por revisar",
+    "other": "{n} contactos por revisar"
+  },
   "sidebar.created_here": "Creados aquí",
   "sidebar.email": "Correo",
   "sidebar.fetch_also": "mail, Gmail, importar",

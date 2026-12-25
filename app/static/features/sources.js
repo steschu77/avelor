@@ -34,9 +34,9 @@ export function readsContacts(account) {
   return account.kind === 'google' && account.status === 'connected' && (account.scope?.contacts ?? 'off') !== 'off';
 }
 
-// Sources: what a connected account feeds into the vault. Email follows the
-// granted access; calendars are the ones checked on the Accounts page
-// (`account.calendars`). `autoSync`: the host syncs it on its own.
+// Sources: what a connected account feeds into the vault. Email and contacts
+// follow the granted access; calendars are the ones checked on the Accounts
+// page (`account.calendars`). `autoSync`: the host syncs it on its own.
 export function accountSources(account) {
   if (account.kind !== 'google' || account.status !== 'connected') return [];
   const { id, scope = {}, email = t('sidebar.email') } = account;
@@ -46,6 +46,13 @@ export function accountSources(account) {
       key: `${id}\nemail`, kind: 'email', account: id, name: email, icon: KIND_ICONS.email.icon,
       also: t('sidebar.fetch_also'),
       autoSync: !!account.fetch_email?.auto_sync?.enabled,
+    });
+  }
+  if (readsContacts(account)) {
+    sources.push({
+      key: `${id}\ncontacts`, kind: 'contacts', account: id, name: account.email ?? t('accounts.google_account'),
+      icon: KIND_ICONS.contact.icon, also: t('contacts_import.also'),
+      autoSync: !!account.contacts_auto_sync,
     });
   }
   if (scope.calendar && scope.calendar !== 'off') {
@@ -87,15 +94,19 @@ export function syncCalendar(account, calendar, name) {
 
 // The entries of the source `key` (a job's result, through the
 // `sources.show` action): the vault panel filtered to it, in the lens they
-// live in -- a bank account's in Bank, a calendar's in the Calendar, any
-// other's in Documents.
+// live in -- a bank account's in Bank, a calendar's in the Calendar, an
+// account's contacts in People, any other's in Documents.
 function showSource(key) {
-  const watch = watches.get(key.replace(/^watch:/, ''));
-  const lens = watch?.type === 'statements' ? 'bank' : key.includes('\ncalendar\n') ? 'calendar' : 'documents';
-  selectFilter({ selected_source: key, selected_lens: lens });
+  selectFilter({ selected_source: key, selected_lens: lensOf(key) });
 }
 registerAction({ id: 'sources.show', run: showSource });
 
+export function lensOf(key) {
+  const watch = watches.get(key.replace(/^watch:/, ''));
+  if (watch?.type === 'statements') return 'bank';
+  if (key.includes('\ncalendar\n')) return 'calendar';
+  return key.endsWith('\ncontacts') ? 'people' : 'documents';
+}
 // An account's source that has no row any more -- the account removed or
 // disconnected, its access or the calendar off -- is no filter either, as a
 // watch's isn't (model/events.js); its key holds a newline.
