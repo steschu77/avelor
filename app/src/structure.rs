@@ -121,7 +121,7 @@ pub fn create_thread(app: &mut App, req: Req, title: String, members: Vec<Id>) {
     let step = Text::new("undo.create_thread").arg("title", title.clone());
     let result = app.step(&req, step, |index, changes| {
         let outcome = index.create_thread(title, &members, changes);
-        created = changes.created;
+        created = changes.created.first().copied();
         outcome
     });
     answer(app, req, result, created);

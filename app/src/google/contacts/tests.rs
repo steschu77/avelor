@@ -319,6 +319,23 @@ fn an_import_makes_and_merges_contacts_as_one_step() {
         reply(&sent)["ok"],
         json!({ "created": 2, "merged": 3, "failed": ["people/c9"] })
     );
+    let mut shown: Vec<&str> = sent
+        .iter()
+        .filter(|m| m["ev"] == "entity")
+        .filter_map(|m| m["data"]["title"].as_str())
+        .collect();
+    shown.sort();
+    assert_eq!(
+        shown,
+        [
+            "Dom Castellano",
+            "Gus Pappas Jr.",
+            "Hilde Wagner",
+            "Ingrid Brenner",
+            "Springfield Vet Clinic"
+        ],
+        "the page learns of every contact made or merged"
+    );
 
     let hilde = file_of(&h, "Hilde Wagner");
     let expected = format!(

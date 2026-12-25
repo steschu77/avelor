@@ -21,9 +21,9 @@ pub struct Changes {
     /// Who the operation is by, given: a new entity's source names them
     /// (`Index::create`).
     pub by: Option<ContactRef>,
-    /// An entity new in the index: made in the app, written to its own new
-    /// file, or restored from the trash ([`Index::restore`]).
-    pub created: Option<Id>,
+    /// Entities new in the index: made in the app, each written to its own
+    /// new file, or restored from the trash ([`Index::restore`]).
+    pub created: Vec<Id>,
     /// Entities whose file was rewritten.
     pub saved: Vec<Id>,
     /// Entities whose file was moved to `.trash` and which left the index.

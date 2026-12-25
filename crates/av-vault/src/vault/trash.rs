@@ -264,7 +264,7 @@ impl Index {
         };
         self.out_of(&from, entry, original.as_ref())?;
         changes.wrote(FileStep::restored(id, target, trashed, state));
-        changes.created = Some(id);
+        changes.created.push(id);
         Ok(id)
     }
 
