@@ -135,7 +135,14 @@ fn keeps(ctx: &Ctx, filter: &Filter, tx: &Transaction) -> bool {
         && filter.to.is_none_or(|to| day.is_some_and(|d| d <= to));
     let party = match &filter.party {
         None => true,
-        Some(Party::Contact(id)) => tx.party() == Some(&ContactRef::Id(*id)),
+        Some(Party::Contact(id)) => match tx.party() {
+            // Either may name a contact merged into another (`contact.merged`).
+            Some(ContactRef::Id(party)) => {
+                let kept = |id| ctx.index.get(id).map(Document::id);
+                party == id || kept(party).is_some_and(|p| Some(p) == kept(id))
+            }
+            _ => false,
+        },
         Some(Party::Words(words)) => {
             let text = format!(
                 "{} {} {}",

@@ -183,6 +183,8 @@ pub struct Index {
     root: PathBuf,
     documents: Vec<Entry>,
     by_id: HashMap<Id, usize>,
+    /// Each contact merged into another (`contact.merged`), the kept one.
+    aliases: HashMap<Id, Id>,
 }
 
 // ----------------------------------------------------------------------------
@@ -190,6 +192,19 @@ impl Index {
     fn insert(&mut self, entry: Entry) {
         self.by_id.insert(entry.doc.id(), self.documents.len());
         self.documents.push(entry);
+        self.note_aliases(self.documents.len() - 1);
+    }
+
+    /// Take in the aliases of the entry at `i` afresh: those its contact
+    /// lists, and none it listed before.
+    fn note_aliases(&mut self, i: usize) {
+        let doc = &self.documents[i].doc;
+        let id = doc.id();
+        let merged = doc.roles().contact.as_ref().map(|c| c.merged.clone());
+        self.aliases.retain(|_, kept| *kept != id);
+        for alias in merged.unwrap_or_default() {
+            self.aliases.insert(alias, id);
+        }
     }
 
     /// Add an entry that didn't come from an indexing, e.g. an entity created
@@ -203,6 +218,7 @@ impl Index {
     /// changes: a file on disk stays, and comes back on the next indexing.
     pub(crate) fn remove(&mut self, id: &Id) -> Option<Entry> {
         let i = self.by_id.remove(id)?;
+        self.aliases.retain(|_, kept| kept != id);
         let entry = self.documents.swap_remove(i);
         // swap_remove moved the former last entry into slot `i`.
         if let Some(moved) = self.documents.get(i) {
@@ -250,7 +266,7 @@ impl Index {
         overwrite: bool,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
-        let before = self.get(id).map(Document::snapshot);
+        let before = self.exact(id).map(|e| e.doc.snapshot());
         let (outcome, _) = self.write_change(id, overwrite, |doc| doc.set_content(content))?;
         if outcome == SaveOutcome::Saved {
             self.keep_step(id, before, changes);
@@ -298,6 +314,8 @@ impl Index {
         self.by_id.remove(id);
         self.by_id.insert(fresh_id, i);
         self.documents[i] = fresh;
+        self.aliases.retain(|_, kept| kept != id);
+        self.note_aliases(i);
         Ok(Some(fresh_id))
     }
 
@@ -308,7 +326,7 @@ impl Index {
     /// which the change replaced, it is left alone for the user to decide.
     /// For a document without unsaved edits; those go through a save.
     pub fn refresh(&mut self, id: &Id) -> Result<Refresh> {
-        let Some(entry) = self.entry(id) else {
+        let Some(entry) = self.exact(id) else {
             return Err(Error::NotFound);
         };
         if entry.is_unsaved() || !entry.changed_on_disk()? {
@@ -329,8 +347,9 @@ impl Index {
         changes: &mut Changes,
         change: impl FnOnce(&mut Document),
     ) -> Result<SaveOutcome> {
-        let before = self.get(id).map(Document::snapshot);
-        let original = self.get(id).and_then(original_file).map(str::to_string);
+        let doc = self.exact(id).map(|e| &e.doc);
+        let before = doc.map(Document::snapshot);
+        let original = doc.and_then(original_file).map(str::to_string);
         let (outcome, body_changed) = self.write_change(id, false, change)?;
         if outcome == SaveOutcome::Saved {
             changes.saved.push(*id);
@@ -372,11 +391,12 @@ impl Index {
         if !matches!(saved, Ok(SaveOutcome::Saved)) {
             self.documents[i].doc.restore(before);
         }
+        self.note_aliases(i);
         Ok((saved?, body_changed))
     }
 
     fn check_writable(&self, id: &Id) -> Result<()> {
-        match self.entry(id) {
+        match self.exact(id) {
             Some(e) if e.is_writable() => Ok(()),
             Some(e) => Err(Error::NotWritable {
                 path: e.local.clone(),
@@ -389,7 +409,7 @@ impl Index {
     /// last read or written, so rewriting it would be a conflict.
     fn first_changed(&self, ids: &[Id]) -> Result<Option<Id>> {
         for id in ids {
-            let Some(entry) = self.entry(id) else {
+            let Some(entry) = self.exact(id) else {
                 return Err(Error::NotFound);
             };
             if entry.changed_on_disk()? {
@@ -442,7 +462,16 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
+    /// The entity `id`, else the contact it was merged into
+    /// (`contact.merged`), so a reference to a merged contact finds the kept
+    /// one.
     pub fn entry(&self, id: &Id) -> Option<&Entry> {
+        self.exact(id).or_else(|| self.exact(self.aliases.get(id)?))
+    }
+
+    /// The entity `id` itself, never the contact an alias names: for writes,
+    /// the trash and undo.
+    pub(crate) fn exact(&self, id: &Id) -> Option<&Entry> {
         self.by_id.get(id).and_then(|&i| self.documents.get(i))
     }
 

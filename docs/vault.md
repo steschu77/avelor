@@ -507,7 +507,10 @@ A contact is a markdown file with the following additional fields:
 * `email`, `phone`, `address`: a list each, an entry its text or, with a
   label, a map of `value` and `label`,
 * `birthday`: Date,
-* `iban`: string.
+* `iban`: string,
+* `merged`: [UUIDv7], the contacts merged into this one, and those merged
+  into them (`api.md#contacts`): an id of theirs finds this contact,
+  unless an entity of that id is in the vault.
 
 ```yaml
 contact:
@@ -954,8 +957,10 @@ Well-known properties (named in `av_vault::schema::remote`):
   sync covered,
 * `event-id`: an event's id in its Google calendar,
 * `resource-name`: a contact's id in the Google account (e.g.
-  `"people/c1234"`), so a later import finds it (`accounts.md#contacts`),
-* `etag`: the version of the Google event or contact last seen,
+  `"people/c1234"`), so a later import finds it (`accounts.md#contacts`);
+  a contact merged with another holds the other's too,
+* `etag`: the version of the Google event or contact last seen; a
+  contact's follows the `resource-name` it belongs to,
 * `snapshot`: a hash of the event's synced fields at the last sync; an
   event whose fields hash differently has been changed in the vault since,
 * `event-type`: Google's kind of the event, where it isn't a plain one:

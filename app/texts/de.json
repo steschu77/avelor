@@ -2178,6 +2178,7 @@
     "one": "{n} Kontakt aus Google importiert",
     "other": "{n} Kontakte aus Google importiert"
   },
+  "undo.contacts_merge": "{other} mit {title} zusammengeführt",
   "undo.create_entity": "{title} angelegt",
   "undo.create_project": "{title} angelegt",
   "undo.create_recurring_payment": "Dauerzahlung {title} angelegt",

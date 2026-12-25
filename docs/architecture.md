@@ -512,6 +512,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `new_entries.rs` | the new entities whose card is open (`saving.md#new-entries`): left untouched, one is taken back; its dispatch tests |
 | `undo.rs` | undo and redo (`saving.md#undo`): `History`, `App::step`, the commands `undo` and `redo`; their dispatch tests |
 | `config.rs` | `config.yaml` (`ConfigStore`: read through its getters, each setter writes the file) |
+| `contacts.rs` | two contacts made one (`contacts_merge`): the other's projects, labels, text and Google links joined, its id an alias (`contact.merged`) that `Index::entry` follows; the entries and fields a contact takes, shared with the contacts import |
 | `accounts.rs` | both kinds of account: the one pass over `.avelor/accounts/` on vault open, the events `accounts` / `account_removed`, `disconnect_account`, `remove_account`; their dispatch tests |
 | `google/accounts.rs`, `google/oauth.rs`, `google/contacts.rs`, `google.rs` | Google account files, scope levels, the `GoogleAccounts` sub-state; the OAuth client, the build's or the user's own (`google.client`); the contacts import (`contacts_read`, `contacts_import`, Google's contact as the vault's); the Google commands (connect, cancel, calendars, disconnect); `finish_sync`, the end of every sync of an account; the auto-syncs' schedule, `SYNC_EVERY` and `AutoSyncs` |
 | `config/files.rs` | the config-file helpers (`accounts.md#design`): `SecretFile`, `ConnectionStatus`, `write_yaml`, `load_config_files`, `free_stem` |

@@ -2183,6 +2183,7 @@
     "one": "Imported {n} contact from Google",
     "other": "Imported {n} contacts from Google"
   },
+  "undo.contacts_merge": "Merged {other} into {title}",
   "undo.create_entity": "Created {title}",
   "undo.create_project": "Created {title}",
   "undo.create_recurring_payment": "Created {title}",

@@ -293,12 +293,14 @@ Host module: `calendar.rs`. `calendar.md`.
 
 ### Contacts commands <a id="contacts"></a>
 
-Host module: `google/contacts.rs`. `accounts.md#contacts`.
+Host modules: `google/contacts.rs`, `contacts.rs` (`contacts_merge`).
+`accounts.md#contacts`.
 
 | Command | Args | Reply and pushes |
 |---|---|---|
 | `contacts_read` | `{ account }` | The account's contacts, read on a worker: `ok {read, labels, people, circles, no_label}`; `labels` the names of the user's labels that hold a contact; `people` each contact as `{resource, etag, title, contact, text, labels, e164, birthday_without_year, in_vault}`: Google's `resource` name and `etag`, the contact in the vault's shape (`accounts.md#contacts`; `title` empty without a name), Google's note as `text`, its labels' names, `e164` each phone's E.164 form by the phone as written, where Google could read it, whether Google holds a birthday without a year, and `in_vault`, the id of the contact an earlier import of the account wrote; `circles` and `no_label`, what the last import kept (`accounts.md#google-file`). Refused: `not_found`, `not_connected`, `unsupported` without contacts access ("The account has no contacts access.") or while the user's own client isn't given; a People API off in the Cloud project says so ("Turn on the People API in your Google Cloud project."); else Google's error. |
 | `contacts_import` | `{ account, circles, no_label, create: [{resource, etag, title, contact, text}], merge: [{id, resource, etag, title?, add, text}] }` | Write the picked contacts into `Contacts/` as one step to undo ("Imported 3 contacts from Google"): each of `create` a new contact, unless an earlier import of the account wrote it; each of `merge` into the vault's contact `id`, `add` holding the entries and fields it takes (`accounts.md#contacts`). Then `circles` and `no_label` are kept in the account file. Every contact written arrives as `entity`; `ok {created, merged, failed}`, `merged` counting the contacts it changed, `failed` the `resource` of each one not written: no title, no contact, changed outside the app. `not_found` for no such account. |
+| `contacts_merge` | `{ keep, other, title?, take }` | Merge the contact `other` into the contact `keep` as one step to undo ("Merged Gus P into Gus Pappas"). `keep` takes the entries of `take` it lacks and the fields `take` sets, its circle too (its type is ignored), and `title` if given; then the other's projects, labels and ID documents, its text below its own, and its Google links of the same account (`accounts.md#contacts`). `other` and the contacts merged into it become `keep`'s `merged` (`vault.md#contact`), and `other` goes to the trash. Pushes `entity` and `content` for `keep`, `entity_deleted` for `other`; answers as a structural edit (`#structure`), `ok {id}` the id of `keep`. Refused: the same contact twice (`invalid_argument`), another entity (`wrong_kind`), an id that is only an alias (`not_found`), an `other` that can't go to the trash (`not_writable`). |
 
 ### Chat commands <a id="chat"></a>
 

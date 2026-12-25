@@ -311,7 +311,7 @@ impl Index {
     ) -> Vec<(Id, Result<SaveOutcome>)> {
         ids.iter()
             .map(|id| {
-                let outcome = match self.get(id) {
+                let outcome = match self.exact(id).map(|e| &e.doc) {
                     None => Err(Error::NotFound),
                     Some(doc) if !change.fits(doc) || !self.reaches(change) => {
                         Err(Error::InvalidArgument {

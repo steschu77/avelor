@@ -44,12 +44,12 @@ impl Why {
 }
 
 // ----------------------------------------------------------------------------
-/// The user as a sender: their addresses and their contact. What they sent
-/// relates nothing.
+/// The user as a sender: their addresses, their contact and those merged
+/// into it. What they sent relates nothing.
 #[derive(Default)]
 pub struct Own {
     addresses: Vec<String>,
-    me: Option<ContactRef>,
+    me: Vec<ContactRef>,
 }
 
 impl Own {
@@ -62,12 +62,13 @@ impl Own {
             .filter_map(|account| account.email())
             .map(str::to_lowercase)
             .collect();
-        let me = me::by(app);
-        if let Some(ContactRef::Id(id)) = &me
+        let mut me: Vec<ContactRef> = me::by(app).into_iter().collect();
+        if let Some(ContactRef::Id(id)) = me.first()
             && let Some(entry) = app.vault.index().entry(id)
             && let Some(contact) = &entry.doc().roles().contact
         {
             addresses.extend(contact.email.iter().map(|a| a.value.to_lowercase()));
+            me.extend(contact.merged.iter().copied().map(ContactRef::Id));
         }
         Own { addresses, me }
     }
@@ -76,7 +77,7 @@ impl Own {
     fn is(&self, sender: &Sender) -> bool {
         match sender {
             Sender::Address(address) => self.addresses.contains(address),
-            Sender::Contact(contact) => self.me.as_ref() == Some(contact),
+            Sender::Contact(contact) => self.me.contains(contact),
         }
     }
 }
@@ -359,7 +360,7 @@ mod tests {
         // Mail from the user relates nothing by its sender.
         let own = Own {
             addresses: vec!["notices@example.com".to_string()],
-            me: None,
+            me: Vec::new(),
         };
         let found = related(index, item, &own);
         assert!(

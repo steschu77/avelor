@@ -68,6 +68,7 @@ impl Index {
         self.root = root.to_path_buf();
         self.documents.clear();
         self.by_id.clear();
+        self.aliases.clear();
     }
 
     /// Apply one `IndexEvent` produced by [`index_vault`]: the id of the entry

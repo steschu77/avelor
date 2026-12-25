@@ -12,6 +12,7 @@ use crate::envelope::Contact;
 use crate::envelope::Conversation;
 use crate::envelope::Email;
 use crate::envelope::Event;
+use crate::envelope::IdDocument;
 use crate::envelope::Message;
 use crate::envelope::Original;
 use crate::envelope::Project;
@@ -525,6 +526,13 @@ impl Document {
     /// the role.
     pub fn set_contact(&mut self, contact: Option<Contact>) {
         self.envelope_mut().roles.contact = contact;
+    }
+
+    // ------------------------------------------------------------------------
+    /// Set the contact's ID documents (vault.md#id-documents); `None` drops
+    /// them.
+    pub fn set_id_documents(&mut self, documents: Option<Vec<IdDocument>>) {
+        self.envelope_mut().roles.id_documents = documents;
     }
 
     // ------------------------------------------------------------------------

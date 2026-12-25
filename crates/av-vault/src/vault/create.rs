@@ -81,7 +81,7 @@ impl Index {
         if let Some(changed) = self.first_changed(members)? {
             return Ok(SaveOutcome::Conflict(changed));
         }
-        let folder = self.entry(first).and_then(|e| e.local.parent());
+        let folder = self.exact(first).and_then(|e| e.local.parent());
         let folder = folder.map(Path::to_path_buf).unwrap_or_default();
 
         let roles = Roles {
@@ -239,7 +239,7 @@ impl Index {
     /// says nothing ([`says_nothing`]) and that nothing links to.
     pub fn take_back(&mut self, made: &FileStep, changes: &mut Changes) -> Result<bool> {
         let id = made.id;
-        let Some(entry) = self.entry(&id) else {
+        let Some(entry) = self.exact(&id) else {
             return Ok(false);
         };
         let (held, gone) = made.transition(Op::Undo);
@@ -292,7 +292,7 @@ impl Index {
     /// else the one at `was`: an Undo puts back a name its file doesn't have
     /// yet. A rename that fails leaves the original where it is, in the log.
     pub(super) fn follow_original(&mut self, id: &Id, was: &str) {
-        let Some(entry) = self.entry(id) else {
+        let Some(entry) = self.exact(id) else {
             return;
         };
         let (Some(dir), Some(_)) = (entry.path.parent(), entry.doc.original()) else {
@@ -397,7 +397,7 @@ impl Index {
     /// Where `id`'s original is: its file next to the entity's
     /// ([`original_file`]); `None` without one.
     pub fn original_path(&self, id: &Id) -> Option<PathBuf> {
-        let entry = self.entry(id)?;
+        let entry = self.exact(id)?;
         Some(entry.path.with_file_name(original_file(&entry.doc)?))
     }
 }

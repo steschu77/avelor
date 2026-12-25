@@ -680,6 +680,9 @@ pub struct Contact {
     pub birthday: Option<DateTime>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iban: Option<String>,
+    /// The contacts merged into this one: their ids name it from then on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub merged: Vec<Id>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -1074,7 +1077,7 @@ impl Remote {
     // ------------------------------------------------------------------------
     /// The values of the property `key` (vault.md#remote: a list of
     /// `{key: value}` maps), in order.
-    pub(crate) fn values<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    pub fn values<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
         self.remote
             .iter()
             .filter_map(move |property| property.get(key)?.as_str())
@@ -1092,12 +1095,55 @@ impl Remote {
     /// Set the property `key` to `value`: the first `{key: …}` entry is
     /// replaced, or a new one appended.
     pub fn set(&mut self, key: &str, value: &str) {
-        let mut map = serde_yaml_ng::Mapping::new();
-        map.insert(key.into(), value.into());
-        let property = serde_yaml_ng::Value::Mapping(map);
+        let property = property(key, value);
         match self.remote.iter_mut().find(|p| p.get(key).is_some()) {
             Some(existing) => *existing = property,
             None => self.remote.push(property),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Each value of `key` with the value of `with` in its group: the
+    /// properties after it up to the next `key`, as a contact's `etag`
+    /// follows its `resource-name` (vault.md#remote).
+    pub fn groups<'a>(&'a self, key: &str, with: &str) -> Vec<(&'a str, Option<&'a str>)> {
+        let mut groups: Vec<(&str, Option<&str>)> = Vec::new();
+        for property in &self.remote {
+            if let Some(value) = property.get(key).and_then(|v| v.as_str()) {
+                groups.push((value, None));
+            } else if let (Some(group), Some(value)) = (
+                groups.last_mut(),
+                property.get(with).and_then(|v| v.as_str()),
+            ) {
+                group.1 = Some(value);
+            }
+        }
+        groups
+    }
+
+    // ------------------------------------------------------------------------
+    /// Set `with` to `to` in the group of `{key: value}` ([`Remote::groups`]),
+    /// a group appended if there is none; `None` drops `with` from it.
+    pub fn set_in_group(&mut self, key: &str, value: &str, with: &str, to: Option<&str>) {
+        let start = self
+            .remote
+            .iter()
+            .position(|p| p.get(key).and_then(|v| v.as_str()) == Some(value));
+        let start = start.unwrap_or_else(|| {
+            self.remote.push(property(key, value));
+            self.remote.len() - 1
+        });
+        let end = (start + 1..self.remote.len())
+            .find(|&i| self.remote[i].get(key).is_some())
+            .unwrap_or(self.remote.len());
+        let at = (start + 1..end).find(|&i| self.remote[i].get(with).is_some());
+        match (at, to) {
+            (Some(i), Some(to)) => self.remote[i] = property(with, to),
+            (Some(i), None) => {
+                self.remote.remove(i);
+            }
+            (None, Some(to)) => self.remote.insert(end, property(with, to)),
+            (None, None) => {}
         }
     }
 
@@ -1106,6 +1152,13 @@ impl Remote {
     pub fn remove(&mut self, key: &str) {
         self.remote.retain(|property| property.get(key).is_none());
     }
+}
+
+/// The remote property `{key: value}`.
+fn property(key: &str, value: &str) -> serde_yaml_ng::Value {
+    let mut map = serde_yaml_ng::Mapping::new();
+    map.insert(key.into(), value.into());
+    serde_yaml_ng::Value::Mapping(map)
 }
 
 // ----------------------------------------------------------------------------
@@ -1968,6 +2021,30 @@ contact:
         assert_eq!(remote.values("etag").count(), 1, "replaced, not appended");
         assert_eq!(remote.get("snapshot"), Some("00ff"));
         assert_eq!(remote.remote.len(), 4, "unknown properties are kept");
+    }
+
+    #[test]
+    fn a_property_belongs_to_the_group_of_the_key_before_it() {
+        let yaml = "remote:\n  remote: [{resource-name: a}, {etag: '1'}, {resource-name: b}]\n";
+        let Some(Source::Remote(mut remote)) = Envelope::parse(yaml).unwrap().source else {
+            panic!("no remote source");
+        };
+        let groups = |r: &Remote| {
+            let groups = r.groups("resource-name", "etag");
+            groups
+                .into_iter()
+                .map(|(k, v)| format!("{k}={}", v.unwrap_or("-")))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(groups(&remote), ["a=1", "b=-"]);
+
+        remote.set_in_group("resource-name", "b", "etag", Some("2"));
+        remote.set_in_group("resource-name", "a", "etag", Some("3"));
+        remote.set_in_group("resource-name", "c", "etag", Some("4"));
+        assert_eq!(groups(&remote), ["a=3", "b=2", "c=4"]);
+        remote.set_in_group("resource-name", "a", "etag", None);
+        assert_eq!(groups(&remote), ["a=-", "b=2", "c=4"]);
+        assert_eq!(remote.remote.len(), 5);
     }
 
     #[test]

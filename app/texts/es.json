@@ -2256,6 +2256,7 @@
     "one": "{n} contacto importado de Google",
     "other": "{n} contactos importados de Google"
   },
+  "undo.contacts_merge": "{other} fusionado con {title}",
   "undo.create_entity": "{title} creado",
   "undo.create_project": "{title} creado",
   "undo.create_recurring_payment": "Pago recurrente {title} creado",

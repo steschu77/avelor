@@ -17,6 +17,7 @@ mod catalog;
 mod chat;
 mod close;
 mod config;
+mod contacts;
 mod documents;
 mod email;
 mod google;

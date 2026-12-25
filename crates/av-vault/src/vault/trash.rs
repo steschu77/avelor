@@ -47,7 +47,7 @@ impl Index {
     /// written. Threads aren't deleted this way -- they dissolve when their
     /// members leave.
     pub fn delete(&mut self, id: &Id, changes: &mut Changes) -> Result<SaveOutcome> {
-        let Some(entry) = self.entry(id) else {
+        let Some(entry) = self.exact(id) else {
             return Err(Error::NotFound);
         };
         let kind = entry.doc.kind();
@@ -112,7 +112,7 @@ impl Index {
     /// ([`Index::restore`]). An already trashed file of the same name is
     /// kept: the new ones get a timestamp prefix.
     pub(crate) fn trash(&mut self, id: &Id, changes: &mut Changes) -> Result<()> {
-        let entry = self.entry(id).ok_or(Error::NotFound)?;
+        let entry = self.exact(id).ok_or(Error::NotFound)?;
         let (local, state) = (entry.local.clone(), FileState::of(&entry.doc));
         let trashed = self.move_to_trash(id, changes)?;
         changes.wrote(FileStep::trashed(*id, local, state, trashed));
@@ -121,7 +121,7 @@ impl Index {
 
     /// `trash`'s move: where the file went.
     pub(super) fn move_to_trash(&mut self, id: &Id, changes: &mut Changes) -> Result<InTrash> {
-        let Some(entry) = self.entry(id) else {
+        let Some(entry) = self.exact(id) else {
             return Err(Error::NotFound);
         };
         if entry.is_unsaved() {
@@ -242,7 +242,7 @@ impl Index {
         let entry = load(from.clone(), target.clone(), readonly, format)?;
         let id = entry.doc.id();
         if entry.doc.adopted()
-            && let Some(other) = self.entry(&id)
+            && let Some(other) = self.exact(&id)
         {
             return Err(Error::FileExists {
                 path: other.local.clone(),

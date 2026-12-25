@@ -453,3 +453,44 @@ fn a_contact_imported_before_is_found_and_not_made_twice() {
     assert_eq!(reply(&sent)["ok"]["created"], 0, "{sent:?}");
     assert_eq!(imported(&h.app, account()).get("people/c7"), Some(&hilde));
 }
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_merged_contact_is_found_by_each_link_the_one_it_came_from_first() {
+    let links = |links: &str| {
+        format!(
+            "remote:\n  account: {CONNECTED}\n  remote:\n{links}contact:\n  type: person\n---\n"
+        )
+    };
+    let files = [
+        (
+            "Contacts/Gus.md",
+            format!(
+                "---\nid: {GUS}\ntitle: Gus Pappas\n{}",
+                links("  - resource-name: people/g1\n  - etag: e1\n  - resource-name: people/g2\n")
+            ),
+        ),
+        (
+            "Contacts/Gus P.md",
+            format!(
+                "---\nid: {DOM}\ntitle: Gus P\n{}",
+                links("  - resource-name: people/g2\n")
+            ),
+        ),
+    ];
+    let h = with_google("contacts-import-links", READ, &files);
+    let found = imported(&h.app, account());
+    assert_eq!(found.get("people/g1"), Some(&Id::parse(GUS).unwrap()));
+    assert_eq!(
+        found.get("people/g2"),
+        Some(&Id::parse(DOM).unwrap()),
+        "an undone merge: the contact it came from"
+    );
+
+    let mut remote = Remote::default();
+    set_ids(&mut remote, "people/g1", Some("e1"));
+    set_ids(&mut remote, "people/g2", Some("e2"));
+    set_ids(&mut remote, "people/g1", Some("e3"));
+    let ids = remote.groups(RESOURCE_NAME, ETAG);
+    assert_eq!(ids, [("people/g1", Some("e3")), ("people/g2", Some("e2"))]);
+}

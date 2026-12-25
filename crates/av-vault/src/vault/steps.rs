@@ -272,7 +272,7 @@ impl Index {
         before: Option<(Option<Envelope>, String)>,
         changes: &mut Changes,
     ) {
-        let (Some(entry), Some(before)) = (self.entry(id), before) else {
+        let (Some(entry), Some(before)) = (self.exact(id), before) else {
             return;
         };
         let local = entry.local.clone();
@@ -320,7 +320,7 @@ impl Index {
     pub(super) fn holds(&self, file: &FileStep, place: &Place, target: &Place) -> Result<bool> {
         match place {
             Place::Vault(state) => {
-                let Some(entry) = self.entry(&file.id) else {
+                let Some(entry) = self.exact(&file.id) else {
                     return Ok(false);
                 };
                 let may = match target {
@@ -335,7 +335,7 @@ impl Index {
                 Ok(state.held_by(&entry.doc) && !entry.changed_on_disk()?)
             }
             Place::Trash(Some(trashed)) => Ok(self.in_trash(trashed)
-                && self.entry(&file.id).is_none()
+                && self.exact(&file.id).is_none()
                 && !self.root.join(&file.local).exists()
                 && self.original_free(trashed, &file.local)),
             Place::Trash(None) => Ok(false),
@@ -371,7 +371,7 @@ impl Index {
         };
         // The save may have renamed it, and a step being replayed is out of
         // the history, which follows renames.
-        if let Some(entry) = self.entry(&id) {
+        if let Some(entry) = self.exact(&id) {
             file.renamed(&entry.local);
         }
         moved

@@ -22,6 +22,7 @@ use av_vault::vault::SaveOutcome;
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
+use crate::contacts::join_contact;
 use crate::google::accounts::ContactsImport;
 use crate::google::refuse_account;
 use crate::protocol::Req;
@@ -150,17 +151,27 @@ fn refusal(error: &Error) -> Option<Text> {
 }
 
 // ----------------------------------------------------------------------------
-/// The contacts an earlier import of `account` wrote, by Google's id.
+/// The contacts an earlier import of `account` wrote, by Google's ids, a
+/// merged contact by each of its own. An undone merge leaves the other's
+/// link on the kept contact (an undo keeps the source block,
+/// `saving.md#undo`); the contact that has a link first wins.
 fn imported(app: &App, account: Id) -> HashMap<String, Id> {
     let index = app.vault.index();
     let contacts = index.all().iter().map(|e| e.doc());
     let contacts = contacts.filter(|doc| doc.kind() == DocumentType::Contact);
-    contacts
-        .filter_map(|doc| {
-            let resource = doc.remote_from(Some(&account))?.get(RESOURCE_NAME)?;
-            Some((resource.to_string(), doc.id()))
-        })
-        .collect()
+    let mut found: HashMap<String, (usize, Id)> = HashMap::new();
+    for doc in contacts {
+        let Some(remote) = doc.remote_from(Some(&account)) else {
+            continue;
+        };
+        for (at, resource) in remote.values(RESOURCE_NAME).enumerate() {
+            let held = found.entry(resource.to_string()).or_insert((at, doc.id()));
+            if at < held.0 {
+                *held = (at, doc.id());
+            }
+        }
+    }
+    found.into_iter().map(|(r, (_, id))| (r, id)).collect()
 }
 
 // ----------------------------------------------------------------------------
@@ -481,13 +492,7 @@ fn merge_into(doc: &mut Document, account: Id, merge: Merge) {
         ..
     } = merge;
     let mut contact = doc.roles().contact.clone().unwrap_or_default();
-    add_entries(&mut contact.email, add.email);
-    add_entries(&mut contact.phone, add.phone);
-    add_entries(&mut contact.address, add.address);
-    contact.called = add.called.or(contact.called);
-    contact.org = add.org.or(contact.org);
-    contact.role = add.role.or(contact.role);
-    contact.birthday = add.birthday.or(contact.birthday);
+    join_contact(&mut contact, add);
     doc.set_contact(Some(contact));
     if let Some(title) = title
         .map(|t| t.trim().to_string())
@@ -513,23 +518,12 @@ fn merge_into(doc: &mut Document, account: Id, merge: Merge) {
 }
 
 // ----------------------------------------------------------------------------
+/// Set `etag` as the version of the link `resource`, added if the contact
+/// lacks it; a contact merged with another holds several
+/// (vault.md#remote).
 fn set_ids(remote: &mut Remote, resource: &str, etag: Option<&str>) {
-    remote.set(RESOURCE_NAME, resource);
-    match etag.filter(|e| !e.is_empty()) {
-        Some(etag) => remote.set(ETAG, etag),
-        None => remote.remove(ETAG),
-    }
-}
-
-// ----------------------------------------------------------------------------
-/// Add the entries `list` lacks, by their text in any case.
-fn add_entries(list: &mut Vec<Labeled>, added: Vec<Labeled>) {
-    for entry in added {
-        let value = entry.value.trim().to_lowercase();
-        if !value.is_empty() && !list.iter().any(|e| e.value.trim().to_lowercase() == value) {
-            list.push(entry);
-        }
-    }
+    let etag = etag.filter(|e| !e.is_empty());
+    remote.set_in_group(RESOURCE_NAME, resource, ETAG, etag);
 }
 
 // ----------------------------------------------------------------------------

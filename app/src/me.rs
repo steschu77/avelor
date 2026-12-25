@@ -56,7 +56,10 @@ pub fn set_me(app: &mut App, req: Req, pick: Pick) {
 pub fn by(app: &App) -> Option<ContactRef> {
     let ids = app.config.me().iter().filter_map(|id| Id::parse(id).ok());
     let mut here = ids.filter(|id| is_contact(app, id));
-    here.next().map(ContactRef::Id)
+    // A contact merged into another names the kept one.
+    let id = here.next()?;
+    let index = app.vault.index();
+    Some(ContactRef::Id(index.get(&id).map_or(id, |doc| doc.id())))
 }
 
 // ----------------------------------------------------------------------------

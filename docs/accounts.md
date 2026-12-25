@@ -296,7 +296,11 @@ app (`created`), it becomes the account's (`remote`), keeping its `by`;
 from another source, it keeps that source. Undo takes back what the
 contacts hold, not the `remote` block (`saving.md#undo`). A contact an
 earlier import wrote is known by its `resource-name` and isn't made
-twice. The circles the user gave the labels are kept in the account file
+twice. A contact merged with another (`api.md#contacts`) takes the other's
+`resource-name` and `etag` of the same account, so an import finds it by
+either; a link of another account is dropped. An undone merge leaves the
+link on the kept contact, as undo does; the contact whose first link it
+is wins. The circles the user gave the labels are kept in the account file
 (`#google-file`).
 
 ## Your own Google client <a id="own-client"></a>
