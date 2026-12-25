@@ -17,6 +17,7 @@ pub mod remote {
     pub const ETAG: &str = "etag";
     pub const SNAPSHOT: &str = "snapshot";
     pub const EVENT_TYPE: &str = "event-type";
+    pub const RESOURCE_NAME: &str = "resource-name";
 }
 
 /// The folders the app writes entities into, relative to the vault's root

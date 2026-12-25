@@ -491,11 +491,12 @@ fn thread_vault() -> (PathBuf, Vec<Id>) {
     (root, ids)
 }
 
-/// Create a thread of `members`, which must succeed; its id.
+/// Create a thread of `members`, which must succeed; its id, the last of
+/// `changes.created`.
 fn new_thread(index: &mut Index, title: &str, members: &[Id], changes: &mut Changes) -> Id {
     let created = index.create_thread(title.into(), members, changes);
     assert_eq!(created.unwrap(), SaveOutcome::Saved);
-    changes.created.expect("created thread")
+    *changes.created.last().expect("created thread")
 }
 
 fn threads_of(index: &Index, id: &Id) -> Vec<Id> {
@@ -565,7 +566,7 @@ fn created_project_survives_reindexing() {
     let project = index
         .create_project("New project".into(), blueprint.clone(), &mut changes)
         .unwrap();
-    assert_eq!(changes.created, Some(project));
+    assert_eq!(changes.created, [project]);
     assert!(changes.saved.is_empty());
 
     let entry = index.entry(&project).unwrap();
@@ -596,7 +597,7 @@ fn created_project_survives_reindexing() {
 fn create_new(index: &mut Index, new: NewEntity) -> (Id, PathBuf, String) {
     let mut changes = Changes::default();
     let id = index.create_new(new, &mut changes).unwrap();
-    assert_eq!(changes.created, Some(id));
+    assert_eq!(changes.created, [id]);
     let entry = index.entry(&id).unwrap();
     let text = fs::read_to_string(&entry.path).unwrap();
     (id, entry.local.clone(), text)
@@ -905,7 +906,7 @@ fn new_refuses_other_types_and_unknown_references() {
             Err(Error::InvalidArgument { arg: got }) => assert_eq!(got, arg, "{title}"),
             other => panic!("{title}: {other:?}"),
         }
-        assert_eq!(changes.created, None, "{title}");
+        assert!(changes.created.is_empty(), "{title}");
     }
     let unknown = NewEntity {
         roles: roles("task: {}"),
@@ -997,7 +998,7 @@ fn thread_ops_refuse_non_threads_and_unknown_ids() {
     assert!(matches!(err, Err(Error::NotFound)));
     let err = index.create_thread("T".into(), &[ids[0], Id::generate()], &mut changes);
     assert!(matches!(err, Err(Error::NotFound)));
-    assert!(changes.created.is_none() && changes.saved.is_empty());
+    assert!(changes.created.is_empty() && changes.saved.is_empty());
     assert_eq!(
         fs::read_dir(root.join("Notes")).unwrap().count(),
         3,
@@ -1101,7 +1102,7 @@ fn deleting_a_project_takes_it_out_of_its_members_first() {
     assert_eq!(joined.unwrap(), SaveOutcome::Saved);
     let created = index.create_thread("T".into(), &ids[1..3], &mut changes);
     assert_eq!(created.unwrap(), SaveOutcome::Saved);
-    let thread = changes.created.unwrap();
+    let thread = changes.created[0];
     // a thread file written before threads lost their own projects
     let joined = index.join_project(&thread, &project, &mut changes);
     assert_eq!(joined.unwrap(), SaveOutcome::Saved);
@@ -1172,7 +1173,7 @@ fn a_deleted_entity_is_listed_in_the_trash_and_restored_as_it_was() {
     let mut changes = Changes::default();
     let id = index.restore(&trashed[0].local, &mut changes).unwrap();
     assert_eq!(id, ids[0]);
-    assert_eq!(changes.created, Some(ids[0]));
+    assert_eq!(changes.created, [ids[0]]);
     assert_eq!(
         fs::read_to_string(root.join("Notes/n0.md")).unwrap(),
         before
@@ -1243,7 +1244,7 @@ fn a_restore_is_refused_when_its_place_or_id_is_taken() {
     assert!(matches!(err, Err(Error::InvalidFileType)));
     let err = index.restore(Path::new("Notes/gone.md"), &mut changes);
     assert!(matches!(err, Err(Error::FileNotFound { .. })));
-    assert!(changes.created.is_none());
+    assert!(changes.created.is_empty());
 
     fs::remove_dir_all(&root).ok();
 }
@@ -1377,7 +1378,7 @@ fn a_document_is_written_with_its_original_and_trashed_with_it() {
     let id = index
         .create_with_original(doc, folder, "Rechnung_Oktober.PDF", pdf, &mut changes)
         .unwrap();
-    assert_eq!(changes.created, Some(id));
+    assert_eq!(changes.created, [id]);
 
     let entry = index.entry(&id).unwrap();
     let path = index.original_path(&id).unwrap();
@@ -2992,7 +2993,7 @@ fn a_changed_member_stops_the_whole_operation() {
     let mut changes = Changes::default();
     let created = index.create_thread("U".into(), &ids[1..3], &mut changes);
     assert_eq!(created.unwrap(), SaveOutcome::Conflict(ids[1]));
-    assert!(changes.created.is_none() && changes.saved.is_empty());
+    assert!(changes.created.is_empty() && changes.saved.is_empty());
     assert_eq!(fs::read_dir(root.join("Notes")).unwrap().count(), files);
 
     // Deleting the other member would dissolve it as well.

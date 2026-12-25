@@ -129,6 +129,10 @@ A Google account file also has:
       filter, apart from the one above and without dates; `since`, from when
       email is fetched: when it was switched on, then the start of the last
       complete run; `analysis` and `attachments`, its own, as above
+  * `contacts`: what Import contacts keeps (`#contacts`), written on each
+    import: `circles`, the circle each of Google's labels puts its
+    contacts in (`close`, `known`, `other`), by the label's name, and
+    `no-label`, the circle of contacts without a label
 
 
 ```yaml
@@ -177,6 +181,11 @@ google:
         enabled: true
         patterns: ['*.pdf']
         max-size: 25
+  contacts:
+    circles:
+      Familie: close
+      Arbeit: other
+    no-label: known
 last-sync: 2026-09-27T10:30:00Z
 ```
 
@@ -247,11 +256,48 @@ Access is chosen per service — `email` (Gmail), `calendar`, `contacts`,
 file (a service not listed is off), and `av_google::auth::ScopeAccess {
 None, ReadOnly, Full }` in the code. Full means read and write; for `email`
 it includes sending. Name and email address (identity) are always requested.
-Nothing reads or writes contacts or tasks: their level only says what
-Google grants. `tasks` has no row on the account's pane and is off for a
-new account.
+Contacts are read by Import contacts (`#contacts`), at Read or Full;
+nothing writes them, and nothing reads or writes tasks: their level only
+says what Google grants. `tasks` has no row on the account's pane and is
+off for a new account.
 There is no Write or Send level; vocabulary elsewhere
 maps onto these three.
+
+## Google's contacts <a id="contacts"></a>
+
+Import contacts reads a Google account's contacts once, with contacts
+access (`google/contacts.rs`, `api.md#contacts`): the contacts of the
+People API (`people/me/connections`) and the user's own labels (contact
+groups). Gmail's "Other contacts" aren't read. Nothing is written until
+the user imports, and nothing goes back to Google. A contact takes what a
+contact card holds (`vault.md#contact`):
+
+- the name: Google's display name, else the given and family names; a
+  contact without one is left out;
+- `called`: the first nickname; `org` and `role`: the first
+  organization's name and title. A contact with only an organization is
+  an organization (`type: org`);
+- emails, phones and addresses, each value once, labelled `home`, `work`
+  or `mobile` as Google has them, without a label for `other`, in
+  Google's own words for any other type; an address on one line, Google's
+  formatted text, else its parts;
+- the birthday, only with a year;
+- Google's note, as the text.
+
+Photos, websites, messengers, relations and other dates stay in Google.
+
+An import writes into `Contacts/` as one step to undo. A new contact's
+source is `remote` (`vault.md#remote`): the account, Google's
+`resource-name` and `etag`, and who imported it. A contact of the vault
+merged with one of Google's takes the emails, phones and addresses it
+lacks, the name, nickname, work and birthday the user took from Google,
+and the note, if its text is empty; its type and circle stay. Made in the
+app (`created`), it becomes the account's (`remote`), keeping its `by`;
+from another source, it keeps that source. Undo takes back what the
+contacts hold, not the `remote` block (`saving.md#undo`). A contact an
+earlier import wrote is known by its `resource-name` and isn't made
+twice. The circles the user gave the labels are kept in the account file
+(`#google-file`).
 
 ## Your own Google client <a id="own-client"></a>
 
@@ -264,8 +310,8 @@ who gave it:
 
 1. In the Google Cloud console, a new project.
 2. Under APIs & Services → Library, the Gmail API, the Google Calendar
-   API, the Google Tasks API and the People API, each enabled; the last
-   two are for tasks and contacts, which nothing uses (`#access-levels`).
+   API, the Google Tasks API and the People API, each enabled; the Tasks
+   API is for tasks, which nothing uses (`#access-levels`).
 3. Under Google Auth Platform:
    - Branding: the app's name (Avelor), and the user's email as its
      support and developer contact.

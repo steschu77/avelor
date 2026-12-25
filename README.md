@@ -30,7 +30,7 @@ It is a personal project, not a commercial product or a claim to have solved per
 
 ## What Leaves Your PC
 
-- **Google**, only for the accounts you add: their email, calendars, contacts, and tasks, as far as you allow each, through Google's APIs and your own OAuth client. Avelor reads no contacts or tasks, even where you allow it.
+- **Google**, only for the accounts you add: their email, calendars, and contacts, as far as you allow each, through Google's APIs and your own OAuth client. Contacts are only read; Avelor writes nothing back to them. It reads no tasks.
 - **AI providers**, only the ones you set up, and only what a conversation or an analysis sends them. A local Ollama model keeps it on your PC.
 - **Nothing else.** No telemetry, no crash reports, no update check. The app's page loads nothing from the web, not even the images an email links to.
 

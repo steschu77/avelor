@@ -60,7 +60,7 @@ impl Index {
     // entity's in-memory state, so the index always matches the disk.
 
     /// Create a new thread titled `title` with `members` as its members;
-    /// its id is `changes.created`. It has no projects of its own: its
+    /// its id is the first of `changes.created`. It has no projects of its own: its
     /// projects are its members' (vault.md#thread). The thread's file gets
     /// its generated name (`filename::generated_name`) in the first
     /// member's folder, and is never written over an existing file.
@@ -228,7 +228,7 @@ impl Index {
         let step = FileStep::created(local.clone(), &doc);
         let id = self.create_at(doc, local)?;
         changes.wrote(step);
-        changes.created = Some(id);
+        changes.created.push(id);
         Ok(id)
     }
 

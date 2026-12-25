@@ -25,6 +25,7 @@ use crate::sys;
 use crate::texts::{self, Text};
 
 pub(crate) mod accounts;
+pub(crate) mod contacts;
 pub(crate) mod oauth;
 
 // ----------------------------------------------------------------------------

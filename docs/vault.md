@@ -953,7 +953,9 @@ Well-known properties (named in `av_vault::schema::remote`):
   continues (Google's sync token), and the start of the window its first
   sync covered,
 * `event-id`: an event's id in its Google calendar,
-* `etag`: the version of the Google event last seen,
+* `resource-name`: a contact's id in the Google account (e.g.
+  `"people/c1234"`), so a later import finds it (`accounts.md#contacts`),
+* `etag`: the version of the Google event or contact last seen,
 * `snapshot`: a hash of the event's synced fields at the last sync; an
   event whose fields hash differently has been changed in the vault since,
 * `event-type`: Google's kind of the event, where it isn't a plain one:
