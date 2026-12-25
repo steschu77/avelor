@@ -406,7 +406,8 @@ pub fn contacts_import(app: &mut App, req: Req, request: ImportRequest) {
                     log::info!("Contact {resource}: changed outside, not merged");
                     done.failed.push(resource);
                 }
-                Ok(_) => done.merged += 1,
+                Ok(SaveOutcome::Saved) => done.merged += 1,
+                Ok(_) => {}
                 Err(e) => {
                     log::warn!("Contact {resource}: not merged ({e})");
                     done.failed.push(resource);

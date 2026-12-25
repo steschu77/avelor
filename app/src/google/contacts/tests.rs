@@ -434,6 +434,12 @@ fn one_undo_takes_the_import_back_the_link_to_google_staying() {
 fn a_contact_imported_before_is_found_and_not_made_twice() {
     let mut h = with_google("contacts-import-again", READ, &contacts());
     h.call("contacts_import", import_args());
+    let sent = h.call("contacts_import", import_args());
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "created": 0, "merged": 0, "failed": ["people/c9"] }),
+        "a merge that adds nothing isn't counted"
+    );
     let found = imported(&h.app, account());
     let hilde = found.get("people/c7").copied().unwrap();
     assert_eq!(
