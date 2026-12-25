@@ -651,6 +651,7 @@
   "contact_type.person": "Person",
   "contacts_import.allow": "Allow Contacts for a Google account.",
   "contacts_import.also": "people, Google, address book",
+  "contacts_import.and_trash": "{label}, move {n} to the trash",
   "contacts_import.api_off": "Turn on the People API in your Google Cloud project.",
   "contacts_import.auto_sync_failed": "Contacts auto-sync of {email} failed.",
   "contacts_import.button": "Import",
@@ -672,8 +673,23 @@
     "one": "{n} merged",
     "other": "{n} merged"
   },
+  "contacts_import.done_reviewed": "Contacts from Google reviewed",
+  "contacts_import.done_trashed": {
+    "one": "{n} moved to the trash",
+    "other": "{n} moved to the trash"
+  },
   "contacts_import.from": "Import contacts from {name}…",
+  "contacts_import.gone": "Deleted in Google",
+  "contacts_import.gone_note": {
+    "one": "{n} contact",
+    "other": "{n} contacts"
+  },
+  "contacts_import.gone_ticked": "a ticked one goes to the trash; the others stay, without their link to Google",
   "contacts_import.google": "Google",
+  "contacts_import.hide_earlier": {
+    "one": "Hide the {n} reviewed before",
+    "other": "Hide the {n} reviewed before"
+  },
   "contacts_import.import_merge": "Import {n}, merge {m}",
   "contacts_import.import_n": "Import {n}",
   "contacts_import.in_google": "Google {value}",
@@ -708,11 +724,19 @@
   "contacts_import.no_label": "No label",
   "contacts_import.no_year": "Google's birthday has no year",
   "contacts_import.note": "Google's note: {text}",
+  "contacts_import.nothing_new": "Nothing new in Google since the last import.",
   "contacts_import.open": "Import contacts…",
   "contacts_import.reading": "Reading the contacts…",
+  "contacts_import.reviewed": "Mark as reviewed",
   "contacts_import.same": "the same as the vault",
+  "contacts_import.show_earlier": {
+    "one": "Show the {n} reviewed before",
+    "other": "Show the {n} reviewed before"
+  },
   "contacts_import.stay": "Websites, messengers and relations stay in Google.",
   "contacts_import.title": "Import contacts",
+  "contacts_import.trash_n": "Move {n} to the trash",
+  "contacts_import.trash_one": "Move {title} to the trash",
   "contacts_import.twins": "The same person twice in Google",
   "contacts_import.twins_into": "{names}, merged into {title}",
   "contacts_import.vault": "Vault",

@@ -657,6 +657,7 @@
   "contact_type.person": "Persona",
   "contacts_import.allow": "Permite Contactos en una cuenta de Google.",
   "contacts_import.also": "personas, Google, libreta de direcciones",
+  "contacts_import.and_trash": "{label}, mover {n} a la papelera",
   "contacts_import.api_off": "Activa la People API en tu proyecto de Google Cloud.",
   "contacts_import.auto_sync_failed": "Falló la sincronización automática de los contactos de {email}.",
   "contacts_import.button": "Importar",
@@ -678,8 +679,23 @@
     "one": "{n} unido",
     "other": "{n} unidos"
   },
+  "contacts_import.done_reviewed": "Contactos de Google revisados",
+  "contacts_import.done_trashed": {
+    "one": "{n} movido a la papelera",
+    "other": "{n} movidos a la papelera"
+  },
   "contacts_import.from": "Importar contactos de {name}…",
+  "contacts_import.gone": "Eliminados en Google",
+  "contacts_import.gone_note": {
+    "one": "{n} contacto",
+    "other": "{n} contactos"
+  },
+  "contacts_import.gone_ticked": "los marcados van a la papelera; los demás se quedan, sin su vínculo con Google",
   "contacts_import.google": "Google",
+  "contacts_import.hide_earlier": {
+    "one": "Ocultar el {n} revisado antes",
+    "other": "Ocultar los {n} revisados antes"
+  },
   "contacts_import.import_merge": "Importar {n}, unir {m}",
   "contacts_import.import_n": "Importar {n}",
   "contacts_import.in_google": "Google {value}",
@@ -714,11 +730,19 @@
   "contacts_import.no_label": "Sin etiqueta",
   "contacts_import.no_year": "el cumpleaños en Google no tiene año",
   "contacts_import.note": "Nota de Google: {text}",
+  "contacts_import.nothing_new": "Nada nuevo en Google desde la última importación.",
   "contacts_import.open": "Importar contactos…",
   "contacts_import.reading": "Leyendo los contactos…",
+  "contacts_import.reviewed": "Marcar como revisado",
   "contacts_import.same": "igual que en la bóveda",
+  "contacts_import.show_earlier": {
+    "one": "Mostrar el {n} revisado antes",
+    "other": "Mostrar los {n} revisados antes"
+  },
   "contacts_import.stay": "Los sitios web, los mensajeros y las relaciones se quedan en Google.",
   "contacts_import.title": "Importar contactos",
+  "contacts_import.trash_n": "Mover {n} a la papelera",
+  "contacts_import.trash_one": "Mover {title} a la papelera",
   "contacts_import.twins": "La misma persona dos veces en Google",
   "contacts_import.twins_into": "{names}, unidos en {title}",
   "contacts_import.vault": "Bóveda",

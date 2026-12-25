@@ -667,8 +667,11 @@ page, and a pasted one only from WebKitGTK 2.54.1 on
 #### Import contacts <a id="contacts-import"></a>
 
 `features/import/contacts.js`, a page of the expanded vault area: a
-Google account's contacts, read once (`api.md#contacts`), reviewed
-against the vault's (`model/contacts-import.js`), written on Import.
+Google account's contacts, read when it opens (`api.md#contacts`),
+reviewed against the vault's (`model/contacts-import.js`), written on
+Import. It shows what waits: Google's contacts whose version wasn't
+reviewed and that have something for the vault (`accounts.md#contacts`),
+and those deleted in Google.
 Import in the People lens opens it for the one Google account with
 contacts access, else offers a menu of them, else says to allow Contacts
 for one, with Open Accounts. Import contacts… under an account's Contacts
@@ -681,7 +684,7 @@ row on the Accounts page opens it too, and so does Go to.
   the vault's contacts share finds neither. A same title alone is
   offered, not ticked. Google's contacts sharing an email or a phone are
   one row, the one imported before kept, the others' entries joined in.
-- **Google's labels**: each label the new contacts carry, and No label,
+- **Google's labels**: each label the new contacts shown carry, and No label,
   with how many and Close / Known / Other; a contact in two labels goes
   to the closer circle. They start at Known, else as the last import of
   the account left them (`accounts.md#google-file`).
@@ -690,20 +693,32 @@ row on the Accounts page opens it too, and so does Go to.
   email, a phone, an address, what they are called, work, a birthday,
   its photo for a contact without one: + Photo);
   where it says otherwise (the name, the birthday, the work), Vault |
-  Google, Vault pressed. One the same as the vault is last, unticked;
-  one found by its name only is unticked.
+  Google, Vault pressed. One found by its name only is unticked.
 - **New from Google**, each row ticked, with All and None: the face, the
   name, what they are called, else the work, else Google's note; the
   first email and phone, the labels, and Close / Known / Other, set by
   the labels until picked. A birthday without a year is said, not taken;
   Google's photo comes along, downloaded on Import (`contacts_import`).
+- **Deleted in Google**, each row unticked, with All and None: the
+  vault's contacts linked to the account whose contact Google deleted,
+  with their circle and how to reach them. A ticked one goes to the
+  trash; the others stay, without their link to Google. One a contact of
+  Google's matches isn't one of them.
+- Nothing waiting says "Nothing new in Google since the last import."
+- **Show the N reviewed before**, after the parts: the rest, unticked, in
+  Already in the vault and New from Google, those the same as the vault
+  last; Hide the N reviewed before puts them away again, and a hidden row
+  isn't written.
 - **Left out**: the contacts without a name, and those twice in Google,
   joined into a row above.
 - A part shows 20 rows, then Show N more.
-- **The foot**: Import 25, merge 7 (Ctrl+Enter), and that websites,
-  messengers and relations stay in Google. Import writes the
-  ticked rows as one step and closes the page; the status bar says what
-  was written ("Contacts from Google: 25 imported, 7 merged"), with Undo.
+- **The foot**: Import 25, merge 7, move 1 to the trash (Ctrl+Enter), or
+  Mark as reviewed with nothing ticked while something waits, and that
+  websites, messengers and relations stay in Google. Import writes the
+  ticked rows as one step and closes the page; every contact of the read
+  counts as reviewed, taken or not. The status bar says what was written
+  ("Contacts from Google: 25 imported, 7 merged, 1 moved to the trash"),
+  with Undo.
 - A failed read says why: without contacts access or a sign-in, with
   Open Accounts; else with Retry.
 

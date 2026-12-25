@@ -4,7 +4,9 @@
 // earlier import kept, an email, a phone (`phoneKey`, also in Google's
 // E.164 form); a key two of the vault's contacts share finds neither, and
 // a title alone is only offered. Google's contacts sharing an email or a
-// phone are one; those without a name are left out.
+// phone are one; those without a name are left out. A row waits while
+// Google's version of it wasn't reviewed (`seen`) and it has something for
+// the vault; the others were reviewed before (accounts.md#contacts).
 
 import { compareText } from '../core/format.js';
 import { CIRCLES, contactIndex, contactOf, entryText, phoneKey } from './people.js';
@@ -70,6 +72,7 @@ function joined(group) {
   const twins = group.filter(person => person !== base);
   if (!twins.length) return { ...base, twins };
   const all = [base, ...twins];
+  const seen = all.every(person => person.seen);
   const contact = { ...base.contact };
   for (const field of ENTRIES) {
     const entries = unique(field, all.flatMap(person => person.contact?.[field] ?? []));
@@ -88,6 +91,7 @@ function joined(group) {
     e164: Object.assign({}, ...all.map(person => person.e164)),
     photo: all.map(person => person.photo).find(Boolean) ?? null,
     birthday_without_year: !contact.birthday && all.some(person => person.birthday_without_year),
+    seen,
   };
 }
 
@@ -160,23 +164,35 @@ export function reviewOf(read) {
   for (const person of grouped(people).map(joined)) {
     const match = matchOf(person, index);
     if (!match) {
-      news.push({ person });
+      news.push({ person, waits: !person.seen });
       continue;
     }
     const { adds, differs } = compared(match.doc, person);
     if (person.photo && !match.doc.contact?.photo) adds.push({ field: 'photo' });
-    matches.push({ person, ...match, adds, differs, same: !adds.length && !differs.length });
+    const same = !adds.length && !differs.length;
+    matches.push({ person, ...match, adds, differs, same, waits: !person.seen && !same });
   }
   matches.sort((a, b) => a.same - b.same || compareText(a.doc.title, b.doc.title));
   news.sort((a, b) => compareText(a.person.title, b.person.title));
   const twins = [...matches, ...news].filter(row => row.person.twins.length).map(row => row.person);
-  return { matches, news, nameless, twins };
+  const matched = new Set(matches.map(row => row.doc.doc_id));
+  // Not one a contact of Google's matches, nor an alias: that names the
+  // contact it was merged into, whose links these aren't.
+  const gone = (read.gone ?? []).flatMap(({ id }) => {
+    const doc = index.byId.get(id);
+    return doc?.doc_id === id && !matched.has(id) ? [{ doc, gone: true }] : [];
+  });
+  gone.sort((a, b) => compareText(a.doc.title, b.doc.title));
+  const seen = Object.fromEntries(read.people.map(person => [person.resource, person.etag]));
+  return { matches, news, nameless, twins, gone, seen };
 }
 
-// Whether a row of the review is ticked by default: a match with something
-// to merge, found by more than its name; every new contact.
+// Whether a row of the review is ticked by default: one that waits, a
+// match found by more than its name or a new contact; never one deleted
+// in Google, which is kept unless ticked.
 export function tickedFirst(row) {
-  return row.doc ? !row.same && row.by !== 'name' : true;
+  if (row.gone || !row.waits) return false;
+  return row.doc ? row.by !== 'name' : true;
 }
 
 // The circle of a contact in `labels`: the closest of theirs in `circles`
@@ -202,9 +218,11 @@ export function labelsOfNews(review) {
 // What `contacts_import` sends for `review` of the account `account`, as
 // the user chose (`choice`):
 // - `circles` (by label) and `noLabel`, for all of `labels`, Google's;
-// - `ticked(row)`, whether a row is written;
+// - `ticked(row)`, whether a row is written; one deleted in Google goes to
+//   the trash, else loses its link;
 // - `circle(row)`, a new contact's circle;
 // - `google(row)`, the fields of a match whose value is Google's.
+// Every contact of the read counts as reviewed, taken or not.
 export function importOf(account, review, labels, choice) {
   const circles = Object.fromEntries(labels.map(label => [label, choice.circles[label] ?? 'known']));
   const create = review.news.filter(choice.ticked).map(row => {
@@ -219,7 +237,9 @@ export function importOf(account, review, labels, choice) {
     };
   });
   const merge = review.matches.filter(choice.ticked).map(row => merged(row, choice.google(row)));
-  return { account, circles, no_label: choice.noLabel ?? 'known', create, merge };
+  const trash = review.gone.filter(choice.ticked).map(row => row.doc.doc_id);
+  const unlink = review.gone.map(row => row.doc.doc_id).filter(id => !trash.includes(id));
+  return { account, circles, no_label: choice.noLabel ?? 'known', create, merge, seen: review.seen, unlink, trash };
 }
 
 // What `row`, a match, sends: what Google adds, its photo among it, and its

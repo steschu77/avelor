@@ -651,6 +651,7 @@
   "contact_type.person": "Person",
   "contacts_import.allow": "Erlaube Kontakte für ein Google-Konto.",
   "contacts_import.also": "Personen, Google, Adressbuch",
+  "contacts_import.and_trash": "{label}, {n} in den Papierkorb legen",
   "contacts_import.api_off": "Schalte die People API in deinem Google-Cloud-Projekt ein.",
   "contacts_import.auto_sync_failed": "Der Auto-Sync der Kontakte von {email} ist fehlgeschlagen.",
   "contacts_import.button": "Importieren",
@@ -672,8 +673,23 @@
     "one": "{n} zusammengeführt",
     "other": "{n} zusammengeführt"
   },
+  "contacts_import.done_reviewed": "Kontakte aus Google geprüft",
+  "contacts_import.done_trashed": {
+    "one": "{n} in den Papierkorb gelegt",
+    "other": "{n} in den Papierkorb gelegt"
+  },
   "contacts_import.from": "Kontakte aus {name} importieren …",
+  "contacts_import.gone": "In Google gelöscht",
+  "contacts_import.gone_note": {
+    "one": "{n} Kontakt",
+    "other": "{n} Kontakte"
+  },
+  "contacts_import.gone_ticked": "angehakte kommen in den Papierkorb, die anderen bleiben, ohne ihre Verbindung zu Google",
   "contacts_import.google": "Google",
+  "contacts_import.hide_earlier": {
+    "one": "{n} zuvor geprüften Kontakt ausblenden",
+    "other": "{n} zuvor geprüfte Kontakte ausblenden"
+  },
   "contacts_import.import_merge": "{n} importieren, {m} zusammenführen",
   "contacts_import.import_n": "{n} importieren",
   "contacts_import.in_google": "Google {value}",
@@ -708,11 +724,19 @@
   "contacts_import.no_label": "Ohne Label",
   "contacts_import.no_year": "Geburtstag in Google ohne Jahr",
   "contacts_import.note": "Notiz in Google: {text}",
+  "contacts_import.nothing_new": "Seit dem letzten Import nichts Neues in Google.",
   "contacts_import.open": "Kontakte importieren …",
   "contacts_import.reading": "Die Kontakte werden gelesen …",
+  "contacts_import.reviewed": "Als geprüft markieren",
   "contacts_import.same": "wie im Tresor",
+  "contacts_import.show_earlier": {
+    "one": "{n} zuvor geprüften Kontakt zeigen",
+    "other": "{n} zuvor geprüfte Kontakte zeigen"
+  },
   "contacts_import.stay": "Websites, Messenger und Beziehungen bleiben in Google.",
   "contacts_import.title": "Kontakte importieren",
+  "contacts_import.trash_n": "{n} in den Papierkorb legen",
+  "contacts_import.trash_one": "{title} in den Papierkorb legen",
   "contacts_import.twins": "Dieselbe Person doppelt in Google",
   "contacts_import.twins_into": "{names}, zusammengeführt in {title}",
   "contacts_import.vault": "Tresor",

@@ -1,5 +1,6 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
+import { keepAliases } from '../../static/model/entities.js';
 import { circleOfLabels, importOf, labelsOfNews, reviewOf, tickedFirst } from '../../static/model/contacts-import.js';
 import { phoneKey } from '../../static/model/people.js';
 
@@ -140,5 +141,35 @@ test("the import sends the ticked rows: the new with their circles, the merges w
       id: 'ingrid', resource: 'people/c1', etag: 'e-people/c1', title: 'Ingrid Brenner-Wagner',
       add: { phone: ['+49 170 1234'], called: 'Oma' }, text: 'Note',
     }],
+    seen: { 'people/c1': 'e-people/c1', 'people/c7': 'e-people/c7', 'people/c8': 'e-people/c8', 'people/c9': 'e-people/c9' },
+    unlink: [],
+    trash: [],
   });
+});
+
+test('a contact waits until its version was reviewed, and only with something for the vault', () => {
+  vault(INGRID, GUS, DOM);
+  const review = reviewOf(read(
+    google('people/c1', 'Ingrid Brenner', { email: ['ingrid@example.net'], called: 'Oma' }, { seen: true }),
+    google('people/c2', 'Gus Pappas', { phone: ['+1-555-0111'], called: 'Gus' }),
+    google('people/d1', 'Dom Castellano', { email: ['dom@example.com'] }),
+    google('people/c7', 'Hilde Wagner', {}, { seen: true }),
+    google('people/c8', 'Kevin'),
+    google('people/c9', 'Kev', { email: ['kev@example.com'] }, { seen: true }),
+    google('people/c10', 'Kevin K', { email: ['kev@example.com'] }),
+  ));
+  const waiting = rows => rows.map(row => [row.person.title, row.waits, tickedFirst(row)]);
+  equal(waiting(review.matches), [['Gus Pappas', true, true], ['Ingrid Brenner', false, false], ['Dom Castellano', false, false]]);
+  equal(waiting(review.news), [['Hilde Wagner', false, false], ['Kev', true, true], ['Kevin', true, true]]);
+});
+
+test('a contact deleted in Google is kept without its link unless ticked; one Google matches or merged away is not', () => {
+  vault(INGRID, GUS, DOM, contact('maya', 'Maya Yahnek', { email: ['maya@example.org'] }));
+  keepAliases('gus', { contact: { merged: ['gus-old'] } });
+  const gone = [{ id: 'dom', title: 'Dom Castellano' }, { id: 'ingrid', title: 'Ingrid Brenner' }, { id: 'maya', title: 'Maya Yahnek' }, { id: 'gus-old', title: 'Gus' }];
+  const review = reviewOf({ ...read(google('people/m2', 'Maya Y', { email: ['maya@example.org'] })), gone });
+  equal(review.gone.map(row => [row.doc.doc_id, tickedFirst(row)]), [['dom', false], ['ingrid', false]]);
+  const choice = { circles: {}, ticked: row => row.doc?.doc_id === 'ingrid', circle: () => 'known', google: () => new Set() };
+  const request = importOf('acc', review, [], choice);
+  equal([request.unlink, request.trash, request.merge.map(merge => merge.id)], [['dom'], ['ingrid'], []]);
 });
