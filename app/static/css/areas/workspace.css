@@ -407,6 +407,15 @@
   gap: 6px;
 }
 
+/* the contacts merged into others, and Tidy up */
+.vault__merged {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .vault__errors {
   margin-top: 8px;
   display: flex;

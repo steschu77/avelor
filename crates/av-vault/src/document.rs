@@ -1,7 +1,7 @@
 //! An entity: its envelope (`envelope.rs`) and its body, split from and
 //! composed into its file (vault.md#files).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use serde_yaml_ng::Value;
@@ -650,6 +650,25 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
+    /// Name the kept contact where the entity names one merged into it, by
+    /// `aliases` (the merged one's id, the kept one's): each string of its
+    /// envelope that is such an id, or holds one as an `id:` link or an `@`
+    /// mention, whether the app reads its key or not, and each such link and
+    /// mention in its text ([`rename_in_value`]). The aliases it named, also
+    /// where an envelope that doesn't read back stays as it was.
+    pub fn rename_refs(&mut self, aliases: &HashMap<Id, Id>) -> HashSet<Id> {
+        rename_refs(self.envelope.as_mut(), &mut self.content, aliases)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The aliases the entity names, as [`Document::rename_refs`] finds them,
+    /// leaving it as it is.
+    pub fn named_aliases(&self, aliases: &HashMap<Id, Id>) -> HashSet<Id> {
+        let mut envelope = self.envelope.clone();
+        rename_refs(envelope.as_mut(), &mut self.content.clone(), aliases)
+    }
+
+    // ------------------------------------------------------------------------
     /// Add the entity to `project`.
     pub fn join_project(&mut self, project: Id) {
         let projects = &mut self.envelope_mut().projects;
@@ -790,6 +809,86 @@ fn set_at(value: &mut Value, keys: &[&str], new: Value) -> Option<()> {
             }
         }
         _ => None,
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// [`Document::rename_refs`] on an envelope and a text.
+fn rename_refs(
+    envelope: Option<&mut Envelope>,
+    content: &mut String,
+    aliases: &HashMap<Id, Id>,
+) -> HashSet<Id> {
+    let aliases: Vec<Alias> = aliases
+        .iter()
+        .map(|(alias, kept)| (*alias, alias.to_string(), kept.to_string()))
+        .collect();
+    let mut named = HashSet::new();
+    if let Some(envelope) = envelope
+        && let Ok(mut value) = serde_yaml_ng::to_value(&*envelope)
+    {
+        let mut found = HashSet::new();
+        rename_in_value(&mut value, &aliases, &mut found);
+        if !found.is_empty()
+            && let Ok(after) = serde_yaml_ng::from_value(value)
+        {
+            *envelope = after;
+        }
+        named.extend(found);
+    }
+    rename_in_text(content, &aliases, &mut named);
+    named
+}
+
+/// An alias, as written, and the kept contact's id, as written.
+type Alias = (Id, String, String);
+
+// ----------------------------------------------------------------------------
+/// Each string in `value`, at any depth, that is an alias, the kept
+/// contact's id, and each `id:` link and `@` mention in the others; but for
+/// a contact's `merged`, which `contacts_tidy` trims itself.
+fn rename_in_value(value: &mut Value, aliases: &[Alias], named: &mut HashSet<Id>) {
+    match value {
+        Value::String(text) => match aliases.iter().find(|(_, old, _)| old == text) {
+            Some((alias, _, kept)) => {
+                *text = kept.clone();
+                named.insert(*alias);
+            }
+            None => rename_in_text(text, aliases, named),
+        },
+        Value::Sequence(values) => {
+            for value in values {
+                rename_in_value(value, aliases, named);
+            }
+        }
+        Value::Mapping(map) => {
+            for (_, value) in map
+                .iter_mut()
+                .filter(|(key, _)| key.as_str() != Some("merged"))
+            {
+                rename_in_value(value, aliases, named);
+            }
+        }
+        Value::Tagged(tagged) => rename_in_value(&mut tagged.value, aliases, named),
+        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Each `id:<alias>` and `@<alias>` in `text` the kept contact's: the whole
+/// id only, as it is written.
+fn rename_in_text(text: &mut String, aliases: &[Alias], named: &mut HashSet<Id>) {
+    for (alias, old, kept) in aliases {
+        if !text.contains(old.as_str()) {
+            continue;
+        }
+        for mark in ["id:", "@"] {
+            let marked = format!("{mark}{old}");
+            if text.contains(&marked) {
+                *text = text.replace(&marked, &format!("{mark}{kept}"));
+                named.insert(*alias);
+            }
+        }
     }
 }
 

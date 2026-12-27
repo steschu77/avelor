@@ -1,7 +1,9 @@
 use super::*;
+use av_vault::document::FileFormat;
 use av_vault::shared::ContactRef;
 use serde_json::{Value, json};
 
+use crate::config::load_config;
 use crate::testing::{Harness, reply, shape, trashed, undoes};
 
 const GUS: &str = "01a0e1cc-a24c-7490-82fe-e75669985d01";
@@ -298,4 +300,191 @@ fn the_kept_contact_takes_the_others_photo_when_picked_in_the_same_step() {
     assert!(file(&h, "Contacts/Gus.md").contains("  photo: Gus.jpg\n"));
     assert!(!h.vault().join("Contacts/Gus P.jpg").exists());
     assert!(shape(&sent).contains(&"contact_photo"), "{sent:?}");
+}
+
+// ----------------------------------------------------------------------------
+const TASK: &str = "01a0e1cc-a24c-7490-82fe-e75669985d10";
+
+/// The vault with entries naming Gustav, merged into Gus P before, in each
+/// way an entry names a contact.
+fn naming_gustav() -> Vec<(&'static str, String)> {
+    let mut files = vault(CREATED);
+    files.extend([
+        (
+            "Tasks/Call.md",
+            format!(
+                "---\nid: {TASK}\ntitle: Call\nlinked-to: {GUSTAV}\ncreated:\n  by: '@{GUSTAV}'\n\
+                 task:\n  assignee: '@{GUSTAV}'\n---\nAsk [Gustav](id:{GUSTAV}) or @{GUSTAV}.\n"
+            ),
+        ),
+        (
+            "Events/BBQ.md",
+            format!("---\ntitle: BBQ\nevent:\n  guests: ['@{GUSTAV}', Ana]\n---\n"),
+        ),
+        (
+            "Bank/December.md",
+            format!(
+                "---\ntitle: December\nstatement:\n  transactions:\n  - amount: -20\n    \
+                 sender: '@{GUSTAV}'\n    linked-to: {GUSTAV}\n---\n"
+            ),
+        ),
+        (
+            "Chats/Ask.md",
+            format!(
+                "---\ntitle: Ask\nconversation:\n  messages:\n  - sender: '@{GUSTAV}'\n    \
+                 content: About [Gustav](id:{GUSTAV})\n    read: [{GUSTAV}]\n---\n"
+            ),
+        ),
+    ]);
+    files
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn tidying_names_the_kept_contact_wherever_a_merged_one_was_named() {
+    let mut h = Harness::with_vault("contacts-tidy", &naming_gustav());
+    h.call("set_me", json!({ "contact": GUSTAV }));
+    let sent = h.call("contacts_tidy", json!({}));
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "rewritten": 4, "dropped": 1, "kept": 0 }),
+        "{sent:?}"
+    );
+    for (path, text) in h.files() {
+        assert!(!text.contains(GUSTAV), "{path:?}: {text}");
+    }
+    let call = file(&h, "Tasks/Call.md");
+    assert!(call.contains(&format!("linked-to: {GUS_P}\n")), "{call}");
+    assert!(call.contains(&format!("by: '@{GUS_P}'\n")), "{call}");
+    assert!(call.contains(&format!("assignee: '@{GUS_P}'\n")), "{call}");
+    assert!(
+        call.ends_with(&format!("Ask [Gustav](id:{GUS_P}) or @{GUS_P}.\n")),
+        "{call}"
+    );
+    let chat = file(&h, "Chats/Ask.md");
+    assert!(
+        chat.contains(&format!("content: About [Gustav](id:{GUS_P})")),
+        "{chat}"
+    );
+    assert!(!file(&h, "Contacts/Gus P.md").contains("merged"));
+    assert!(h.app.vault.index().aliases().is_empty());
+    assert_eq!(load_config(h.dir()).unwrap().me(), [GUS_P]);
+
+    let sent = h.call("contacts_tidy", json!({}));
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "rewritten": 0, "dropped": 0, "kept": 0 })
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn one_undo_puts_every_file_back_the_alias_too() {
+    let mut h = Harness::with_vault("contacts-tidy-undo", &naming_gustav());
+    // The first round leaves the files in the app's format, as an undo
+    // writes them, and the task's source naming Gus P, which no step
+    // covers (saving.md#undo); the second is undone to the byte.
+    h.call("contacts_tidy", json!({}));
+    h.call("undo", json!({}));
+    assert!(file(&h, "Tasks/Call.md").contains(&format!("by: '@{GUS_P}'")));
+    undoes(&mut h, "contacts_tidy", json!({}));
+    assert!(h.app.vault.index().aliases().is_empty(), "redone");
+    h.call("undo", json!({}));
+    let index = h.app.vault.index();
+    assert_eq!(index.aliases().get(&id(GUSTAV)), Some(&id(GUS_P)));
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_alias_named_by_an_entry_it_cant_write_is_kept() {
+    let mut files = vault(CREATED);
+    files.push((
+        "Tasks/Call.md",
+        format!("---\nid: {TASK}\ntitle: Call\ntask:\n  assignee: '@{GUSTAV}'\n---\n"),
+    ));
+    files.push(("Notes/Old.md", format!("See [Gustav](id:{GUSTAV}).\n")));
+    let mut h = Harness::with_vault("contacts-tidy-kept", &files);
+    let old = h.vault().join("Notes/Old.md");
+    let mut permissions = std::fs::metadata(&old).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&old, permissions).unwrap();
+    h.reopen();
+    let sent = h.call("contacts_tidy", json!({}));
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "rewritten": 1, "dropped": 0, "kept": 1 }),
+        "{sent:?}"
+    );
+    assert!(file(&h, "Tasks/Call.md").contains(&format!("assignee: '@{GUS_P}'")));
+    assert!(file(&h, "Contacts/Gus P.md").contains(&format!("merged: [{GUSTAV}]")));
+}
+
+// ----------------------------------------------------------------------------
+const TRIP: &str = "01a0e1cc-a24c-7490-82fe-e75669985d11";
+
+#[test]
+fn a_fact_and_a_key_the_app_keeps_unread_name_the_kept_contact_too() {
+    let mut files = vault(CREATED);
+    let trip = format!(
+        "---\nid: {TRIP}\ntitle: Trip\nproject:\n  blueprint: travel\n  facts:\n    \
+         home: Springfield\n    travelers: ['@{GUSTAV}', '@{GUS}']\n    \
+         note: With @{GUSTAV}, {GUSTAV}-ish\nholders: ['@{GUSTAV}']\nchecked-by: {GUSTAV}\n---\n"
+    );
+    files.push(("Projects/Trip.md", trip.clone()));
+    let mut h = Harness::with_vault("contacts-tidy-facts", &files);
+    let sent = h.call("contacts_tidy", json!({}));
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "rewritten": 1, "dropped": 1, "kept": 0 }),
+        "{sent:?}"
+    );
+    let expected = trip
+        .replace(&format!("@{GUSTAV}"), &format!("@{GUS_P}"))
+        .replace(&format!(": {GUSTAV}\n"), &format!(": {GUS_P}\n"));
+    assert!(expected.contains(&format!("{GUSTAV}-ish")));
+    let rewritten = file(&h, "Projects/Trip.md");
+    let read = |text: &str| {
+        Document::load(text.to_string(), FileFormat::Markdown)
+            .envelope()
+            .cloned()
+    };
+    assert_eq!(read(&rewritten), read(&expected), "{rewritten}");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_alias_that_is_an_entitys_id_again_is_only_dropped() {
+    let mut files = vault(CREATED);
+    files.push((
+        "Contacts/Gustav.md",
+        format!("---\nid: {GUSTAV}\ntitle: Gustav\ncontact:\n  type: person\n---\n"),
+    ));
+    files.push((
+        "Tasks/Call.md",
+        format!("---\nid: {TASK}\ntitle: Call\ntask:\n  assignee: '@{GUSTAV}'\n---\n"),
+    ));
+    let mut h = Harness::with_vault("contacts-tidy-own", &files);
+    let sent = h.call("contacts_tidy", json!({}));
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "rewritten": 0, "dropped": 1, "kept": 0 }),
+        "{sent:?}"
+    );
+    assert!(file(&h, "Tasks/Call.md").contains(&format!("assignee: '@{GUSTAV}'")));
+    assert!(!file(&h, "Contacts/Gus P.md").contains("merged"));
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_dry_run_says_what_it_would_do_and_writes_nothing() {
+    let mut h = Harness::with_vault("contacts-tidy-dry", &naming_gustav());
+    let before = h.files();
+    let sent = h.call("contacts_tidy", json!({ "dry": true }));
+    assert_eq!(
+        reply(&sent)["ok"],
+        json!({ "rewritten": 4, "dropped": 1, "kept": 0 }),
+        "{sent:?}"
+    );
+    assert_eq!(h.files(), before);
+    assert_eq!(h.app.vault.index().aliases().len(), 1);
 }

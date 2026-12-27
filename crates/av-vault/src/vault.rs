@@ -472,8 +472,13 @@ impl Index {
 
     /// The entity `id` itself, never the contact an alias names: for writes,
     /// the trash and undo.
-    pub(crate) fn exact(&self, id: &Id) -> Option<&Entry> {
+    pub fn exact(&self, id: &Id) -> Option<&Entry> {
         self.by_id.get(id).and_then(|&i| self.documents.get(i))
+    }
+
+    /// Each contact merged into another, by its id: the kept one's.
+    pub fn aliases(&self) -> &HashMap<Id, Id> {
+        &self.aliases
     }
 
     // ------------------------------------------------------------------------

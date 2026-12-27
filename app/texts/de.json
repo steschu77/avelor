@@ -772,6 +772,17 @@
   "contacts_merge.this": "Dieser",
   "contacts_merge.this_stays": "der Wert von diesem bleibt, wenn du nicht den des anderen wählst",
   "contacts_merge.title": "Kontakte zusammenführen",
+  "contacts_tidy.also": "Aliasse, alte IDs, zusammenführen, Kontakt",
+  "contacts_tidy.done": {
+    "one": "Aufgeräumt: {n} Eintrag nennt jetzt den behaltenen Kontakt.",
+    "other": "Aufgeräumt: {n} Einträge nennen jetzt die behaltenen Kontakte."
+  },
+  "contacts_tidy.done_none": "Aufgeräumt: Kein Eintrag nannte einen zusammengeführten Kontakt.",
+  "contacts_tidy.go": "Zusammengeführte Kontakte aufräumen",
+  "contacts_tidy.kept": {
+    "one": "{n} bleibt, genannt von einer Datei, die Avelor nicht schreiben kann.",
+    "other": "{n} bleiben, genannt von Dateien, die Avelor nicht schreiben kann."
+  },
   "context.open": "Öffnen",
   "count.analysed": "{n} analysiert",
   "count.conflicts": {
@@ -2249,6 +2260,7 @@
     "other": "{n} Kontakte aus Google importiert"
   },
   "undo.contacts_merge": "{other} mit {title} zusammengeführt",
+  "undo.contacts_tidy": "Zusammengeführte Kontakte aufgeräumt",
   "undo.create_entity": "{title} angelegt",
   "undo.create_project": "{title} angelegt",
   "undo.create_recurring_payment": "Dauerzahlung {title} angelegt",
@@ -2301,6 +2313,13 @@
   "vault.classification_note": "Was keine eigene hat: {means}. Die eigene eines Eintrags geht vor, die seiner Art, wo sie strenger ist.",
   "vault.first": "Öffne zuerst einen Tresor",
   "vault.indexing": "Indizierung · {files}",
+  "vault.merged": "Zusammengeführte Kontakte",
+  "vault.merged_named": {
+    "one": "{n} Eintrag nennt noch einen zusammengeführten Kontakt. Aufräumen lässt ihn den behaltenen nennen.",
+    "other": "{n} Einträge nennen noch zusammengeführte Kontakte. Aufräumen lässt sie die behaltenen nennen."
+  },
+  "vault.merged_none": "Kein Eintrag nennt mehr einen zusammengeführten Kontakt. Aufräumen gibt ihre alten IDs frei.",
+  "vault.merged_note": "Aufräumen ersetzt zusammengeführte Kontakte in allen Einträgen durch die behaltenen.",
   "vault.needs": "Dafür braucht es einen Tresor. Lege zuerst einen an oder öffne einen.",
   "vault.new_create": "Tresor anlegen",
   "vault.new_dots": "Neuer Tresor …",
@@ -2324,6 +2343,7 @@
   "vault.reveal_also": "Explorer",
   "vault.show_failed": "Der Ordner des Tresors konnte nicht angezeigt werden.",
   "vault.switch_also": "öffnen",
+  "vault.tidy": "Aufräumen",
   "vault.unreadable_files": "Dateien, die nicht gelesen werden konnten",
   "vault_op.accounts": "Konten einrichten",
   "vault_op.folders": "Ordner überwachen",

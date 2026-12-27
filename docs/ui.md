@@ -759,7 +759,8 @@ card is shown.
   role, the birthday, the IBAN, the circle, the photo, as the two faces):
   This | Other, This pressed. Then the line "Entries naming
   Gus P will show under Gus Pappas.": the other's id becomes an alias of
-  this one (`vault.md#contact`).
+  this one (`vault.md#contact`), until Tidy up on the Vault page, or in
+  Go to, has the entries name this one.
 - **The foot**: Merge (Ctrl+Enter) writes it as one step and closes the
   page; the status bar says it, with Undo. A contact gone meanwhile:
   without the one that stays the page closes, without the other it asks

@@ -778,6 +778,17 @@
   "contacts_merge.this": "Este",
   "contacts_merge.this_stays": "el valor de este se queda salvo que elijas el del otro",
   "contacts_merge.title": "Fusionar contactos",
+  "contacts_tidy.also": "alias, ids antiguos, fusionar, contacto",
+  "contacts_tidy.done": {
+    "one": "Ordenado: {n} entrada nombra ahora el contacto conservado.",
+    "other": "Ordenado: {n} entradas nombran ahora los contactos conservados."
+  },
+  "contacts_tidy.done_none": "Ordenado: ninguna entrada nombraba un contacto fusionado.",
+  "contacts_tidy.go": "Ordenar contactos fusionados",
+  "contacts_tidy.kept": {
+    "one": "{n} se queda: lo nombra un archivo que Avelor no puede escribir.",
+    "other": "{n} se quedan: los nombran archivos que Avelor no puede escribir."
+  },
   "context.open": "Abrir",
   "count.analysed": {
     "one": "{n} analizado",
@@ -2327,6 +2338,7 @@
     "other": "{n} contactos importados de Google"
   },
   "undo.contacts_merge": "{other} fusionado con {title}",
+  "undo.contacts_tidy": "Contactos fusionados ordenados",
   "undo.create_entity": "{title} creado",
   "undo.create_project": "{title} creado",
   "undo.create_recurring_payment": "Pago recurrente {title} creado",
@@ -2379,6 +2391,13 @@
   "vault.classification_note": "Lo que no tiene una propia: {means}. La propia de un elemento va primero, y la de su tipo donde es más estricta.",
   "vault.first": "Abre primero una bóveda",
   "vault.indexing": "Indexando · {files}",
+  "vault.merged": "Contactos fusionados",
+  "vault.merged_named": {
+    "one": "{n} entrada aún nombra un contacto fusionado. Ordenar hace que nombre el conservado.",
+    "other": "{n} entradas aún nombran contactos fusionados. Ordenar hace que nombren los conservados."
+  },
+  "vault.merged_none": "Ninguna entrada nombra ya un contacto fusionado. Ordenar libera sus ids antiguos.",
+  "vault.merged_note": "Ordenar sustituye en todas las entradas los contactos fusionados por los que se conservan.",
   "vault.needs": "Para esto hace falta una bóveda. Crea o abre una primero.",
   "vault.new_create": "Crear bóveda",
   "vault.new_dots": "Nueva bóveda…",
@@ -2402,6 +2421,7 @@
   "vault.reveal_also": "Explorador",
   "vault.show_failed": "No se pudo mostrar la carpeta de la bóveda.",
   "vault.switch_also": "abrir",
+  "vault.tidy": "Ordenar",
   "vault.unreadable_files": "Archivos que no se pudieron leer",
   "vault_op.accounts": "Configurar cuentas",
   "vault_op.folders": "Carpetas vigiladas",

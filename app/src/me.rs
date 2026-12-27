@@ -3,6 +3,8 @@
 //! `me`, at most one per vault. Ids are unique across vaults, so the one that
 //! is a contact of the open vault is its own.
 
+use std::collections::HashMap;
+
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
@@ -60,6 +62,24 @@ pub fn by(app: &App) -> Option<ContactRef> {
     let id = here.next()?;
     let index = app.vault.index();
     Some(ContactRef::Id(index.get(&id).map_or(id, |doc| doc.id())))
+}
+
+// ----------------------------------------------------------------------------
+/// `me` naming the kept contact where it named one merged into it, by
+/// `aliases` (`contacts_tidy`): the same person, by an id that stays.
+pub fn follow(app: &mut App, aliases: &HashMap<Id, Id>) {
+    let kept = |id: &String| Id::parse(id).ok().and_then(|id| aliases.get(&id).copied());
+    let me: Vec<String> = app
+        .config
+        .me()
+        .iter()
+        .map(|id| kept(id).map_or_else(|| id.clone(), |id| id.to_string()))
+        .collect();
+    if me != app.config.me()
+        && let Err(e) = app.config.set_me(me)
+    {
+        log::warn!("Who the user is not kept as the kept contact: {e}");
+    }
 }
 
 // ----------------------------------------------------------------------------

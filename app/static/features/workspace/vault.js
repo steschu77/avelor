@@ -1,4 +1,5 @@
-// Workspace -> Vault: the open vault, and the files its indexing couldn't read
+// Workspace -> Vault: the open vault, the contacts merged into others with
+// Tidy up (`contacts_tidy`), and the files its indexing couldn't read
 // (`vault_error`), rendered into the expanded vault area while its op is
 // "vault".
 // Also `switchVault` and `revealVault`, which the sidebar's vault menu
@@ -7,24 +8,33 @@
 import { accEl, oncePerFrame } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 
-import { rpcCall } from '../../core/rpc.js';
+import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
-import { vaultSettings } from '../../model/entities.js';
+import { aliases, vaultSettings } from '../../model/entities.js';
 import { showError } from '../../model/state.js';
 import { store, vaultOpen } from '../../model/state.js';
 import { accSeg } from '../../ui/segmented.js';
 import { CLASSIFICATIONS } from './models.js';
 import { trySave } from '../../model/documents.js';
+import { structureCall } from '../../model/structure.js';
 import { replaceVaultPage } from '../../ui/page.js';
-import { informActions } from '../../ui/statusbar.js';
+import { informActions, informUndoable } from '../../ui/statusbar.js';
 import { leaveEditModes } from '../header.js';
 import { vaultButtons } from '../welcome.js';
 
 const scheduleRenderVault = oncePerFrame(renderVault);
+let tidying = false; // while contacts_tidy runs
+// contacts_tidy's dry run, `{ key, reply }`, for the aliases and the vault's
+// state of `key`; null to ask again, as when the page opens
+let counted = null;
+let counting = false;
 
 function renderVault() {
   const state = store.getState();
-  if (state.vault_op !== 'vault') return;
+  if (state.vault_op !== 'vault') {
+    counted = null;
+    return;
+  }
   const page = accEl('div', 'page vault');
 
   if (!vaultOpen()) {
@@ -42,6 +52,7 @@ function renderVault() {
     accEl('div', 'mono truncate-start', state.vault_path),
     renderVaultActions(),
     renderVaultClassification());
+  if (aliases.size) page.append(renderMerged(state));
   if (state.vault_errors.length) page.append(renderVaultErrors(state.vault_errors));
   replaceVaultPage(page);
 }
@@ -84,6 +95,38 @@ function renderVaultClassification() {
   return part;
 }
 
+// The contacts merged into others, whose old ids still find the kept ones
+// (vault.md#contact), how many entries still name them, and Tidy up.
+function renderMerged(state) {
+  const key = [state.vault_state, ...[...aliases].map(pair => pair.join('>')).sort()].join();
+  if (counted?.key !== key) countNamed(key);
+  const reply = counted?.key === key ? counted.reply : null;
+  const part = accEl('div', 'vault__merged');
+  const head = accEl('div', 'label section-head', t('vault.merged'));
+  head.append(accEl('span', 'section-head__note', String(aliases.size)));
+  const tidy = accEl('button', 'btn', t('vault.tidy'));
+  tidy.type = 'button';
+  tidy.disabled = tidying;
+  tidy.addEventListener('click', tidyContacts);
+  part.append(head, accEl('div', 'meta', reply ? namedText(reply) : t('vault.merged_note')), tidy);
+  return part;
+}
+
+function countNamed(key) {
+  if (counting) return;
+  counting = true;
+  rpcCall('contacts_tidy', { dry: true }).then(reply => { counted = { key, reply }; },
+    () => { counted = { key, reply: null }; }).finally(() => {
+    counting = false;
+    scheduleRenderVault();
+  });
+}
+
+function namedText({ rewritten, kept }) {
+  const named = rewritten ? t('vault.merged_named', { n: rewritten }) : t('vault.merged_none');
+  return kept ? `${named} ${t('contacts_tidy.kept', { n: kept })}` : named;
+}
+
 // The files the indexing couldn't read, each with the reason.
 function renderVaultErrors(errors) {
   const part = accEl('div', 'vault__errors');
@@ -104,7 +147,7 @@ function renderVaultErrors(errors) {
 store.subscribe([
   state => state.vault_op, state => state.vault_state, state => state.vault_errors,
   state => state.files_total, state => state.vault_name, state => state.vault_path,
-  state => state.settings_rev,
+  state => state.settings_rev, state => state.entities_rev,
 ], () => scheduleRenderVault());
 
 // ----------------------------------------------------------------------------
@@ -149,6 +192,28 @@ function rebuildIndex() {
   rpcCall('rebuild_index').catch(e => showError(e.message));
 }
 
+// Every entry names the kept contact where it named a merged one, as one
+// step; unsaved edits are sent first, as for Rebuild index.
+function tidyContacts() {
+  if (tidying) return;
+  sendEdits();
+  tidying = true;
+  scheduleRenderVault();
+  const group = newGroup('contacts');
+  structureCall('contacts_tidy', {}, null, group).then(reply => {
+    if (!reply?.conflict) informUndoable(tidiedText(reply), group);
+  }, e => showError(e.message)).finally(() => {
+    tidying = false;
+    counted = null;
+    scheduleRenderVault();
+  });
+}
+
+function tidiedText({ rewritten, kept }) {
+  const done = rewritten ? t('contacts_tidy.done', { n: rewritten }) : t('contacts_tidy.done_none');
+  return kept ? `${done} ${t('contacts_tidy.kept', { n: kept })}` : done;
+}
+
 registerAction({
   id: 'vault.switch', group: 'vault', icon: '#i-library', also: t('vault.switch_also'),
   title: () => (vaultOpen() ? t('sidebar.switch_vault') : t('vault.open_dots')),
@@ -161,6 +226,10 @@ registerAction({
 registerAction({
   id: 'vault.rebuild', group: 'vault', title: t('vault.rebuild'), icon: '#i-arrow-sync', also: t('vault.rebuild_also'),
   when: vaultOpen, run: rebuildIndex,
+});
+registerAction({
+  id: 'contacts.tidy', group: 'vault', title: t('contacts_tidy.go'), icon: '#i-person', also: t('contacts_tidy.also'),
+  when: () => vaultOpen() && aliases.size > 0, run: tidyContacts,
 });
 
 // Show the open vault's folder in Explorer (the vault menu, the Vault

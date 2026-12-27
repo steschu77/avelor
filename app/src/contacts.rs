@@ -1,20 +1,24 @@
 //! Two contacts made one (`contacts_merge`). The other goes to the trash
 //! and its id becomes an alias of the kept contact (`contact.merged`,
-//! vault.md#contact), which the index's lookup follows. Their photos are
-//! `photos`'.
+//! vault.md#contact), which the index's lookup follows, until
+//! `contacts_tidy` names the kept contact wherever the alias was. Their
+//! photos are `photos`'.
 
-use serde::Deserialize;
+use std::collections::{HashMap, HashSet};
+
+use serde::{Deserialize, Serialize};
 
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::Document;
 use av_vault::envelope::{Contact, DocumentType, IdDocument, Labeled, Remote, Source};
 use av_vault::schema::remote::{ETAG, RESOURCE_NAME};
-use av_vault::vault::{Changes, Index, SaveOutcome};
+use av_vault::vault::{Changes, Entry, Index, SaveOutcome};
 
 use crate::app::App;
+use crate::me;
 use crate::protocol::Req;
-use crate::structure::{answer, named};
+use crate::structure::{Conflict, answer, named};
 use crate::texts::Text;
 
 pub mod photos;
@@ -251,6 +255,174 @@ fn join_entries(list: &mut Vec<Labeled>, added: Vec<Labeled>) {
         if !value.is_empty() && !list.iter().any(|e| e.value.trim().to_lowercase() == value) {
             list.push(entry);
         }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// What `contacts_tidy` did, or would do: the entries that name the kept
+/// contacts now, the aliases dropped, and those kept, still named by an
+/// entry it can't write; or the entry that changed outside the app, where
+/// it stopped.
+#[derive(Default, Serialize)]
+pub struct Tidied {
+    rewritten: usize,
+    dropped: usize,
+    kept: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    conflict: Option<Conflict>,
+}
+
+// ----------------------------------------------------------------------------
+/// `contacts_tidy`; with `dry`, what it would do, the vault left as it is.
+#[derive(Debug, Deserialize)]
+pub struct TidyRequest {
+    #[serde(default)]
+    dry: bool,
+}
+
+// ----------------------------------------------------------------------------
+/// `contacts_tidy`: every entry names the kept contact where it named one
+/// merged into it, and each alias no entry names any more leaves its
+/// contact's `merged`, as one step; `me` follows, outside it. An alias an
+/// unwritable entry names stays, as do those of a kept contact that can't
+/// be written. An alias that is an entity's id again (restored from the
+/// trash) is only dropped: what names it names that entity.
+pub fn contacts_tidy(app: &mut App, req: Req, request: TidyRequest) {
+    let Some(req) = app.once_indexed(req) else {
+        return;
+    };
+    let plan = Plan::of(app.vault.index());
+    if request.dry {
+        req.ok(plan.tidied());
+        return;
+    }
+    let step = Text::new("undo.contacts_tidy");
+    match app.step(&req, step, |index, changes| tidy(index, changes, &plan)) {
+        Ok((mut tidied, changed)) => {
+            tidied.conflict = changed.map(|id| Conflict::of(app, id));
+            me::follow(app, &plan.aliases);
+            req.ok(tidied);
+        }
+        Err(err) => answer(app, req, Err(err), None),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// What `contacts_tidy` finds: the aliases to rename, those that are an
+/// entity's id again, the writable entries that name an alias and which,
+/// and the aliases that stay.
+struct Plan {
+    aliases: HashMap<Id, Id>,
+    own: HashMap<Id, Id>,
+    naming: Vec<(Id, HashSet<Id>)>,
+    kept: HashSet<Id>,
+}
+
+impl Plan {
+    fn of(index: &Index) -> Plan {
+        let (own, aliases): (HashMap<Id, Id>, HashMap<Id, Id>) = index
+            .aliases()
+            .iter()
+            .map(|(alias, keep)| (*alias, *keep))
+            .partition(|(alias, _)| index.exact(alias).is_some());
+        let mut kept = HashSet::new();
+        let mut naming = Vec::new();
+        for entry in index.all() {
+            let named = entry.doc().named_aliases(&aliases);
+            if named.is_empty() {
+            } else if entry.is_writable() {
+                naming.push((entry.doc().id(), named));
+            } else {
+                kept.extend(named);
+            }
+        }
+        for (alias, keep) in aliases.iter().chain(&own) {
+            if !index.exact(keep).is_some_and(Entry::is_writable) {
+                kept.insert(*alias);
+            }
+        }
+        Plan {
+            aliases,
+            own,
+            naming,
+            kept,
+        }
+    }
+
+    /// The answer of a dry run.
+    fn tidied(&self) -> Tidied {
+        Tidied {
+            rewritten: self.naming.len(),
+            dropped: self.aliases.len() + self.own.len() - self.kept.len(),
+            kept: self.kept.len(),
+            conflict: None,
+        }
+    }
+
+    /// The writable contacts the aliases name.
+    fn keeping(&self, index: &Index) -> HashSet<Id> {
+        let keeps = self.aliases.values().chain(self.own.values());
+        keeps
+            .filter(|keep| index.exact(keep).is_some_and(Entry::is_writable))
+            .copied()
+            .collect()
+    }
+
+    /// The aliases of `keep` to drop, as none of `kept`.
+    fn gone(&self, keep: Id, kept: &HashSet<Id>) -> Vec<Id> {
+        let aliases = self.aliases.iter().chain(&self.own);
+        aliases
+            .filter(|&(alias, k)| *k == keep && !kept.contains(alias))
+            .map(|(alias, _)| *alias)
+            .collect()
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The step of `contacts_tidy`. Each entry is written once, a kept contact's
+/// references and its `merged` together, as an undo checks every file of a
+/// step against the state the step left it in. Those that only name an
+/// alias go first: one that stays as it was keeps what it names, and a
+/// conflict among them drops none.
+fn tidy(index: &mut Index, changes: &mut Changes, plan: &Plan) -> Result<(Tidied, Option<Id>)> {
+    let keeping = plan.keeping(index);
+    let mut kept = plan.kept.clone();
+    let mut tidied = Tidied::default();
+    for (id, named) in plan.naming.iter().filter(|(id, _)| !keeping.contains(id)) {
+        match index.edit(id, changes, |doc| {
+            doc.rename_refs(&plan.aliases);
+        })? {
+            SaveOutcome::Saved => tidied.rewritten += 1,
+            SaveOutcome::Unchanged => kept.extend(named),
+            SaveOutcome::Conflict(changed) => return Ok((tidied, Some(changed))),
+        }
+    }
+    for keep in keeping {
+        let gone = plan.gone(keep, &kept);
+        let mut renamed = false;
+        let outcome = index.edit(&keep, changes, |doc| {
+            renamed = !doc.rename_refs(&plan.aliases).is_empty();
+            drop_aliases(doc, &gone);
+        })?;
+        match outcome {
+            SaveOutcome::Saved => {
+                tidied.rewritten += usize::from(renamed);
+                tidied.dropped += gone.len();
+            }
+            SaveOutcome::Unchanged => {}
+            SaveOutcome::Conflict(changed) => return Ok((tidied, Some(changed))),
+        }
+    }
+    tidied.kept = kept.len();
+    Ok((tidied, None))
+}
+
+// ----------------------------------------------------------------------------
+/// `doc`'s contact without the aliases `gone`.
+fn drop_aliases(doc: &mut Document, gone: &[Id]) {
+    if let Some(mut contact) = doc.roles().contact.clone() {
+        contact.merged.retain(|alias| !gone.contains(alias));
+        doc.set_contact(Some(contact));
     }
 }
 

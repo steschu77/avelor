@@ -772,6 +772,17 @@
   "contacts_merge.this": "This",
   "contacts_merge.this_stays": "this one's value stays unless you pick the other's",
   "contacts_merge.title": "Merge contacts",
+  "contacts_tidy.also": "aliases, old ids, merge, contact",
+  "contacts_tidy.done": {
+    "one": "Tidied up: {n} entry names the kept contact now.",
+    "other": "Tidied up: {n} entries name the kept contacts now."
+  },
+  "contacts_tidy.done_none": "Tidied up: no entry named a merged contact.",
+  "contacts_tidy.go": "Tidy up merged contacts",
+  "contacts_tidy.kept": {
+    "one": "{n} stays, named by a file Avelor can’t write.",
+    "other": "{n} stay, named by files Avelor can’t write."
+  },
   "context.open": "Open",
   "count.analysed": "{n} analysed",
   "count.conflicts": {
@@ -2254,6 +2265,7 @@
     "other": "Imported {n} contacts from Google"
   },
   "undo.contacts_merge": "Merged {other} into {title}",
+  "undo.contacts_tidy": "Tidied up merged contacts",
   "undo.create_entity": "Created {title}",
   "undo.create_project": "Created {title}",
   "undo.create_recurring_payment": "Created {title}",
@@ -2306,6 +2318,13 @@
   "vault.classification_note": "What has none of its own: {means}. An entity's own goes first, and its type's where that is stricter.",
   "vault.first": "Open a vault first",
   "vault.indexing": "Indexing · {files}",
+  "vault.merged": "Merged contacts",
+  "vault.merged_named": {
+    "one": "{n} entry still names a merged contact. Tidy up has it name the kept one.",
+    "other": "{n} entries still name merged contacts. Tidy up has them name the kept ones."
+  },
+  "vault.merged_none": "No entry names a merged contact any more. Tidy up lets their old ids go.",
+  "vault.merged_note": "Tidy up replaces merged contacts with the kept ones in every entry.",
   "vault.needs": "This needs a vault. Make or open one first.",
   "vault.new_create": "Create vault",
   "vault.new_dots": "New vault…",
@@ -2329,6 +2348,7 @@
   "vault.reveal_also": "Explorer",
   "vault.show_failed": "Could not show the vault's folder.",
   "vault.switch_also": "open",
+  "vault.tidy": "Tidy up",
   "vault.unreadable_files": "Files that couldn't be read",
   "vault_op.accounts": "Account Setup",
   "vault_op.folders": "Watch Folders",

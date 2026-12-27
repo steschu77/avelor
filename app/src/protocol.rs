@@ -149,6 +149,7 @@ enum Command {
     ContactsImport(google::contacts::ImportRequest),
     // Two contacts made one, and contacts' photos (`contacts`).
     ContactsMerge(contacts::MergeRequest),
+    ContactsTidy(contacts::TidyRequest),
     ContactPhotos(Ids),
     ContactPhotoChoose(Target),
     ContactPhotoSet(contacts::photos::PhotoRequest),
@@ -506,6 +507,7 @@ impl Command {
             "contacts_read" => Command::ContactsRead(from_value(args)?),
             "contacts_import" => Command::ContactsImport(from_value(args)?),
             "contacts_merge" => Command::ContactsMerge(from_value(args)?),
+            "contacts_tidy" => Command::ContactsTidy(from_value(args)?),
             "contact_photos" => Command::ContactPhotos(from_value(args)?),
             "contact_photo_choose" => Command::ContactPhotoChoose(from_value(args)?),
             "contact_photo_set" => Command::ContactPhotoSet(from_value(args)?),
@@ -680,6 +682,7 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::ContactsRead(a) => google::contacts::contacts_read(app, req, a.account),
         Command::ContactsImport(a) => google::contacts::contacts_import(app, req, a),
         Command::ContactsMerge(a) => contacts::contacts_merge(app, req, a),
+        Command::ContactsTidy(a) => contacts::contacts_tidy(app, req, a),
         Command::ContactPhotos(a) => contacts::photos::contact_photos(app, req, a.ids),
         Command::ContactPhotoChoose(a) => contacts::photos::contact_photo_choose(app, req, a.id),
         Command::ContactPhotoSet(a) => contacts::photos::contact_photo_set(app, req, a),
