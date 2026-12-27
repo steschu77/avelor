@@ -3,7 +3,7 @@
 // the preferences; the vault area's and the panel's layout, which follow
 // `vault_expanded` and `panel_size`; the page items and the sidebar's
 // sections; the panel's close, open and expand buttons; F6 between the
-// areas.
+// areas; Tab going round.
 
 import { $ } from '../core/dom.js';
 import { setAria } from '../core/dom.js';
@@ -15,6 +15,7 @@ import { closeVaultArea, openVaultOp, registerVaultPage } from '../ui/page.js';
 
 const root = document.documentElement;
 const shell = document.querySelector(".shell");
+const topbar = document.querySelector(".topbar");
 const main = $("main");
 const panel = $("panel");
 const sidebar = $("sidebar");
@@ -37,6 +38,8 @@ let vaultMode = "normal";
 function applyVaultLayout() {
   /* the list keeps its width in both modes */
   root.style.setProperty("--w-vault-list", `${sidebarWidth}px`);
+  // what the expanded area covers takes neither the focus nor a click
+  for (const el of [topbar, main, panel]) el.toggleAttribute("inert", vaultMode === "expanded");
 
   if (vaultMode === "expanded") {
     sidebar.classList.add("is-expanded");
@@ -299,8 +302,8 @@ store.subscribe(state => state.panel_size, panel_size => {
 // what is current or selected there, else its first control.
 const AREA_STOPS = 'button:not(:disabled), input:not(:disabled), select, textarea, [tabindex="0"]';
 function focusArea(step) {
-  const areas = [document.querySelector('.topbar'), sidebar, main, panel]
-    .filter(el => el !== panel || store.getState().panel_size !== 'closed');
+  const areas = [topbar, sidebar, main, panel]
+    .filter(el => !el.hasAttribute('inert') && (el !== panel || store.getState().panel_size !== 'closed'));
   const at = areas.findIndex(el => el.contains(document.activeElement));
   const n = areas.length;
   const area = areas[at < 0 ? (step > 0 ? 0 : n - 1) : (at + step + n) % n];
@@ -316,4 +319,68 @@ registerAction({
 registerAction({
   id: 'layout.previous_area', group: 'go', title: t('layout.previous_area'), icon: '#i-arrow-right', also: t('layout.area_also'),
   shortcut: 'Shift+F6', run: () => focusArea(-1),
+});
+
+// Tab past the last control goes to the first, Shift+Tab before the first
+// to the last: beyond them the web view gives the focus away, and Shift+Tab
+// doesn't bring it back. Inert parts, closed dialogs, what is hidden (the
+// status bar fades out with its buttons) and a modal dialog's outside don't
+// count; a key the editor or a menu took is left alone. With nothing
+// focused (a control lost the focus as it was disabled or taken out) Tab
+// goes on from the control focused last, or from where the pointer was
+// pressed since.
+const TAB_STOPS = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable]:not([contenteditable="false"])';
+function tabCandidates() {
+  let root = document;
+  try {
+    root = document.querySelector('dialog:modal') ?? document;
+  } catch {
+    // no :modal in this engine
+  }
+  return [...root.querySelectorAll(TAB_STOPS)];
+}
+const tabbable = el => el.tabIndex >= 0 && !el.disabled && !el.closest('[inert], dialog:not([open])')
+  && el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
+function tabStop(last) {
+  const found = tabCandidates();
+  if (last) found.reverse();
+  return found.find(tabbable);
+}
+// The first control after `from`, or with `back` the last before it.
+function tabStopBeside(from, back) {
+  const side = back ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  const found = tabCandidates().filter(el => from.compareDocumentPosition(el) & side);
+  if (back) found.reverse();
+  return found.find(tabbable);
+}
+let tabFrom = null; // the control focused last, or what the pointer pressed since
+document.addEventListener('pointerdown', e => { tabFrom = e.target; }, true);
+document.addEventListener('focusin', e => {
+  // WebKit's own way back into the view (Tab past the last control with
+  // nothing focused) lands on the page's first control even when it is inert
+  if (e.target.closest?.('[inert]')) {
+    tabStop(false)?.focus();
+    return;
+  }
+  tabFrom = e.target;
+});
+document.addEventListener('keydown', e => {
+  // by its place: WebKitGTK names the key `Unidentified` with Shift
+  if (e.code !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+  const active = document.activeElement ?? document.body;
+  if (active === document.body) {
+    const next = (tabFrom?.isConnected && tabStopBeside(tabFrom, e.shiftKey)) || tabStop(e.shiftKey);
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+    return;
+  }
+  const edge = tabStop(!e.shiftKey);
+  if (!edge) return;
+  const past = e.shiftKey
+    ? edge === active || edge.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_PRECEDING
+    : edge === active || (edge.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING && !edge.contains(active));
+  if (!past) return;
+  e.preventDefault();
+  tabStop(e.shiftKey)?.focus();
 });

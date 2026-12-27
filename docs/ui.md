@@ -30,7 +30,9 @@ contacts (`#contacts-import`), New recurring payment (`panel.md#a-new-recurring`
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,
 every one of them), a click on a filter or a lens picked (its tab, Ctrl+1
-to Ctrl+7, Go to) closes it (`closeVaultArea`). Menus are popups
+to Ctrl+7, Go to) closes it (`closeVaultArea`). While it is expanded, what
+it covers (the lens tabs, the main view and the panel) is inert: Tab and
+F6 stay in the vault panel, Tab going round in it. Menus are popups
 (`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; an
 item may say on its right what it makes (`.menu__desc`, New project's
 blueprints), open a submenu beside it, marked with a triangle (a
@@ -858,6 +860,10 @@ What a key, a menu, a button or Go to starts is a registered action
 - **F6** and **Shift+F6** move between the areas: the lens tabs, the vault
   panel, the main view and the panel, onto what is current or selected
   there, else its first control.
+- **Tab** and **Shift+Tab** go round: past the last control to the first,
+  before the first to the last, as the web view would give the focus away
+  (`features/layout.js`). With nothing focused, as after a button that is
+  disabled while it works, they go on from the control focused last.
 - **Ctrl+1** to **Ctrl+7** show the lenses, in the tabs' order, closing
   the page in the expanded vault area.
 - A key the editor already handled (Ctrl+I as italic) is left alone.
