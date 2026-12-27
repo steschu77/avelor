@@ -30,6 +30,18 @@
   margin-left: 0;
 }
 
+/* a lens's buttons in the head (People's New contact and Import), set
+   apart from the count before them */
+.pane-head>.btn {
+  flex: none;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.pane-head>.docs-count+.btn {
+  margin-left: 8px;
+}
+
 /* Missing and Next beside the name while the details are folded */
 .project-checks {
   display: flex;

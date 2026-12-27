@@ -329,7 +329,7 @@ function renderAccessRows(account) {
 // has the host read them daily (`set_contacts_sync`).
 function renderContactsImport(account) {
   const box = accEl('div', 'accounts__sub');
-  const open = accEl('button', 'tool label accounts__import', t('contacts_import.open'));
+  const open = accEl('button', 'btn accounts__import', t('contacts_import.open'));
   open.type = 'button';
   open.prepend(iconEl(IMPORT_ICON));
   open.addEventListener('click', () => openContactsImport(account));
