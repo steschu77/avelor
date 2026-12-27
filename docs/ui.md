@@ -739,7 +739,8 @@ Import show.
   ticked rows as one step and closes the page; every contact of the read
   counts as reviewed, taken or not. The status bar says what was written
   ("Contacts from Google: 25 imported, 7 merged, 1 moved to the trash"),
-  with Undo.
+  with Undo, and Show, which opens People, when contacts came in and
+  another lens is shown.
 - A failed read says why: without contacts access or a sign-in, with
   Open Accounts; else with Retry.
 
@@ -812,7 +813,8 @@ of the others.
   step back alone (`undo` with its group, `saving.md#undo`): if another
   came after it, nothing is undone, and the bar says so; an entry deleted
   comes back shown where it lives (`documents.show_made`). A first link
-  or one removed shows on the card and is no message.
+  or one removed shows on the card and is no message. Import contacts'
+  message has Show before Undo, which opens People.
 - What needs a vault while none is open says so the same way, with New
   vault… and Open a vault… (`informActions`, `ui.md#the-welcome`).
 

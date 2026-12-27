@@ -25,6 +25,7 @@ import { showMenu } from '../../ui/menu.js';
 import { closeVaultArea, failedRetry, notice, openVaultOp, registerVaultPage, replaceVaultPage, setPageFocus } from '../../ui/page.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { informUndoable } from '../../ui/statusbar.js';
+import { selectLens } from '../selection.js';
 import { readsContacts } from '../sources.js';
 
 const OP = 'contacts';
@@ -179,13 +180,19 @@ function importContacts() {
   rpcCall('contacts_import', request, { step: group }).then(done => {
     reviewed(m.account);
     if (imp === m) closeVaultArea();
-    informUndoable(doneText(done), group);
+    informUndoable(doneText(done), group, { show: showsPeople(done) });
   }, e => {
     if (imp !== m) return;
     m.importing = false;
     m.importError = e.message;
     render();
   });
+}
+
+// The notice's Show: People, unless no contact came in or it is shown.
+function showsPeople({ created, merged }) {
+  if (!created && !merged) return null;
+  return store.getState().selected_lens === 'people' ? null : () => selectLens('people');
 }
 
 // "Contacts from Google: 25 imported, 7 merged, 1 moved to the trash".

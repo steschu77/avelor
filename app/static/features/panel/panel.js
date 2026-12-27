@@ -148,7 +148,7 @@ function deleteEntityLocal(doc_id, thread_id) {
   const title = entities.get(doc_id).title || t('untitled');
   const group = newGroup('delete');
   structureCall('delete_entity', { id: doc_id }, selectionWithout(doc_id, thread_id), group).then(() =>
-    informUndoable(t('undo.delete_entity', { title }), group, () => runAction('documents.show_made', doc_id)));
+    informUndoable(t('undo.delete_entity', { title }), group, { after: () => runAction('documents.show_made', doc_id) }));
 }
 
 // ----------------------------------------------------------------------------
