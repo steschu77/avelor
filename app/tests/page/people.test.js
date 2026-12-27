@@ -2,7 +2,8 @@ import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { NO_PROJECT, entities } from '../../static/model/entities.js';
 import { store } from '../../static/model/state.js';
-import { circleOf, contactInScope, contactOf, entriesOf, entriesOfContacts, entryText, peopleOf } from '../../static/model/people.js';
+import { wordsOf } from '../../static/core/match.js';
+import { circleOf, contactFits, contactInScope, contactOf, entriesOf, entriesOfContacts, entryText, peopleOf } from '../../static/model/people.js';
 
 const FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
 const contact = (id, title, fields = {}, more = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields }, ...more });
@@ -25,6 +26,13 @@ test('an address with a label finds its contact as one without', () => {
   vault(contact('carl', 'Carl', { email: ['carl@home.de', { value: 'carl@work.de', label: 'work' }] }));
   equal(['carl@home.de', 'Someone <carl@work.de>'].map(ref => contactOf(ref)?.doc_id), ['carl', 'carl']);
   equal(['carl@home.de', { value: 'carl@work.de', label: 'work' }, undefined].map(entryText), ['carl@home.de', 'carl@work.de', undefined]);
+});
+
+test('the words typed find a contact by name, what they are called, an email or a phone', () => {
+  const gus = { title: 'Gustav Pappas', contact: { called: 'Gus', email: [{ value: 'gus@pappas.example', label: 'work' }], phone: ['+1 555 0111'] } };
+  const fits = text => contactFits(wordsOf(text), gus);
+  equal(['pappas gus', 'GUS', 'pappas.example', '0111', 'G\u00fastav', '', 'gus ingrid'].map(fits), [true, true, true, true, true, true, false]);
+  equal(contactFits(wordsOf('ingrid'), { title: 'Ingrid' }), true);
 });
 
 test('in a mail the address decides, and a title two contacts share finds neither', () => {

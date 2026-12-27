@@ -679,6 +679,7 @@
     "one": "{n} moved to the trash",
     "other": "{n} moved to the trash"
   },
+  "contacts_import.filter": "Filter by name, email or phone",
   "contacts_import.from": "Import contacts from {name}…",
   "contacts_import.gone": "Deleted in Google",
   "contacts_import.gone_note": {
@@ -724,6 +725,7 @@
   "contacts_import.no_access": "The account has no contacts access.",
   "contacts_import.no_label": "No label",
   "contacts_import.no_year": "Google's birthday has no year",
+  "contacts_import.none_found": "No contact matches.",
   "contacts_import.note": "Google's note: {text}",
   "contacts_import.nothing_new": "Nothing new in Google since the last import.",
   "contacts_import.open": "Import contacts…",
@@ -1534,7 +1536,7 @@
     "other": "{n} contacts"
   },
   "people.expires": "{document} expires {day}",
-  "people.filter": "Filter by name or address",
+  "people.filter": "Filter by name, email or phone",
   "people.in_project": "in {name}",
   "people.me": "me",
   "people.none": "No contacts yet.",

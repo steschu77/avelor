@@ -685,6 +685,7 @@
     "one": "{n} movido a la papelera",
     "other": "{n} movidos a la papelera"
   },
+  "contacts_import.filter": "Filtrar por nombre, correo o teléfono",
   "contacts_import.from": "Importar contactos de {name}…",
   "contacts_import.gone": "Eliminados en Google",
   "contacts_import.gone_note": {
@@ -730,6 +731,7 @@
   "contacts_import.no_access": "La cuenta no tiene acceso a los contactos.",
   "contacts_import.no_label": "Sin etiqueta",
   "contacts_import.no_year": "el cumpleaños en Google no tiene año",
+  "contacts_import.none_found": "Ningún contacto coincide.",
   "contacts_import.note": "Nota de Google: {text}",
   "contacts_import.nothing_new": "Nada nuevo en Google desde la última importación.",
   "contacts_import.open": "Importar contactos…",
@@ -1604,7 +1606,7 @@
     "other": "{n} contactos"
   },
   "people.expires": "{document} caduca el {day}",
-  "people.filter": "Filtrar por nombre o dirección",
+  "people.filter": "Filtrar por nombre, correo o teléfono",
   "people.in_project": "en {name}",
   "people.me": "yo",
   "people.none": "Aún no hay contactos.",

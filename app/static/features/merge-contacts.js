@@ -8,12 +8,13 @@
 import { accEl } from '../core/dom.js';
 import { registerAction, shortcutText } from '../core/actions.js';
 import { DATE_FORMAT, parseDate } from '../core/format.js';
+import { wordsOf } from '../core/match.js';
 import { newGroup } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { orgName } from '../model/contacts-import.js';
 import { candidatesOf, mergeOf, mergeReviewOf } from '../model/contacts-merge.js';
 import { entities, projects } from '../model/entities.js';
-import { CIRCLES, circleOf, entryText } from '../model/people.js';
+import { CIRCLES, circleOf, contactFits, entryText } from '../model/people.js';
 import { store, vaultOpen } from '../model/state.js';
 import { structureCall } from '../model/structure.js';
 import { faceEl } from '../ui/face.js';
@@ -165,8 +166,8 @@ const circleName = circle => CIRCLES.find(([c]) => c === circle)?.[1] ?? circle;
 // the pick
 
 function pickOf(m, keep) {
-  const words = m.filter.trim().toLowerCase();
-  const rows = candidatesOf(keep).filter(row => row.doc.writable && (!words || matches(row.doc, words)));
+  const words = wordsOf(m.filter);
+  const rows = candidatesOf(keep).filter(row => row.doc.writable && contactFits(words, row.doc));
   const filter = accEl('input', 'form-input cmerge__filter');
   filter.type = 'search';
   filter.value = m.filter;
@@ -183,7 +184,7 @@ function pickOf(m, keep) {
   });
   const els = [accEl('div', 'page-text', t('contacts_merge.pick', { title: keep.title })), filter];
   if (!rows.length) {
-    els.push(accEl('div', 'page-text', words ? t('contacts_merge.none_found') : t('contacts_merge.none')));
+    els.push(accEl('div', 'page-text', words.length ? t('contacts_merge.none_found') : t('contacts_merge.none')));
     return els;
   }
   const list = accEl('div', 'cmerge__list');
@@ -197,11 +198,6 @@ function pickOf(m, keep) {
   }
   els.push(list);
   return els;
-}
-
-function matches(doc, words) {
-  const { email = [], phone = [] } = doc.contact ?? {};
-  return [doc.title, ...email.map(entryText), ...phone.map(entryText)].some(text => String(text ?? '').toLowerCase().includes(words));
 }
 
 function candidateRow(m, { doc, by, key }) {

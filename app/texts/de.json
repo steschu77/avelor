@@ -679,6 +679,7 @@
     "one": "{n} in den Papierkorb gelegt",
     "other": "{n} in den Papierkorb gelegt"
   },
+  "contacts_import.filter": "Nach Name, E-Mail oder Telefon filtern",
   "contacts_import.from": "Kontakte aus {name} importieren …",
   "contacts_import.gone": "In Google gelöscht",
   "contacts_import.gone_note": {
@@ -724,6 +725,7 @@
   "contacts_import.no_access": "Das Konto hat keinen Zugriff auf Kontakte.",
   "contacts_import.no_label": "Ohne Label",
   "contacts_import.no_year": "Geburtstag in Google ohne Jahr",
+  "contacts_import.none_found": "Kein Kontakt passt.",
   "contacts_import.note": "Notiz in Google: {text}",
   "contacts_import.nothing_new": "Seit dem letzten Import nichts Neues in Google.",
   "contacts_import.open": "Kontakte importieren …",
@@ -1529,7 +1531,7 @@
     "other": "{n} Kontakte"
   },
   "people.expires": "{document} läuft am {day} ab",
-  "people.filter": "Nach Name oder Adresse filtern",
+  "people.filter": "Nach Name, E-Mail oder Telefon filtern",
   "people.in_project": "in {name}",
   "people.me": "ich",
   "people.none": "Noch keine Kontakte.",

@@ -573,10 +573,16 @@
 }
 
 /* Import contacts (features/import/contacts.js): Google's labels and the
-   circles they give, the contacts already in the vault with what Google
-   adds, the new ones, what is left out, then Import */
+   circles they give, the filter, the contacts already in the vault with
+   what Google adds, the new ones, what is left out, then Import */
 .cimp__where {
   color: var(--c-ink-mute);
+}
+
+.cimp__filter {
+  display: block;
+  width: min(360px, 100%);
+  margin-top: 14px;
 }
 
 .cimp__part {

@@ -6,6 +6,7 @@
 // `contactOf` finds a ContactRef's contact by it.
 
 import { compareText, parseDate } from '../core/format.js';
+import { fit, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
 import { transactionInProject } from './bank.js';
 import { NO_PROJECT, addedBy, aliases, entities, matchesFilter, projectsOf } from './entities.js';
@@ -32,6 +33,16 @@ export function contactTypeName(doc) {
 // The text of `entry`, an email, a phone or an address of a contact: a text
 // alone or `{ value, label }` (vault.md#contact).
 export const entryText = entry => entry?.value ?? entry;
+
+// Whether the words typed (`wordsOf`, core/match.js) find a contact, the
+// vault's or one of Google's (model/contacts-import.js): in its name, what
+// they are called, an email or a phone. No words find every one.
+export function contactFits(words, { title, contact }) {
+  if (!words.length) return true;
+  const { called, email = [], phone = [] } = contact ?? {};
+  const also = [called, ...email.map(entryText), ...phone.map(entryText)].filter(Boolean).map(String);
+  return fit(words, prepare(title ?? '', also)) > 0;
+}
 
 const nameKey = name => String(name ?? '').trim().toLowerCase() || null;
 const ibanKey = iban => String(iban ?? '').replace(/\s+/g, '').toUpperCase() || null;

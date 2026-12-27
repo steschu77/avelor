@@ -1,7 +1,8 @@
 // Import contacts (ui.md#contacts-import, `contacts_read`,
 // `contacts_import`): a Google account's contacts, read when it opens,
 // reviewed against the vault's (model/contacts-import.js): what waits, the
-// reviewed before on request, and those deleted in Google; written on
+// reviewed before on request, and those deleted in Google, narrowed by a
+// filter that leaves what it hides ticked; written on
 // Import as one step to undo, rendered into the expanded vault area while
 // its op is "contacts". Opened from the People lens (Import), the Contacts row of an
 // account on the Accounts page, and Go to. Esc closes it, Ctrl+Enter
@@ -10,12 +11,13 @@
 import { accEl } from '../../core/dom.js';
 import { registerActions, runAction, shortcutText } from '../../core/actions.js';
 import { DATE_FORMAT, compareText, pageDate, parseDate } from '../../core/format.js';
+import { wordsOf } from '../../core/match.js';
 import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { circleOfLabels, importOf, labelsOfNews, reviewOf, tickedFirst } from '../../model/contacts-import.js';
 import { keepRead, reviewed } from '../../model/contacts-sync.js';
 import { accounts } from '../../model/entities.js';
-import { CIRCLES, circleOf, entryText } from '../../model/people.js';
+import { CIRCLES, circleOf, contactFits, entryText } from '../../model/people.js';
 import { store, vaultOpen } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
@@ -41,8 +43,11 @@ const HOST_SIDE = ['unsupported', 'not_connected', 'not_found']; // fixed on the
 // read), error, review, circles (by label), noLabel, ticks, google, circle
 // (each by a row's key: ticked or not, the fields whose value is Google's,
 // a new contact's own circle), shown (rows of each part), earlier (the
-// reviewed before shown), importing, importError }.
+// reviewed before shown), filter (the words typed), importing,
+// importError }.
 let imp = null;
+
+const firstRows = () => ({ matches: PAGE, news: PAGE, gone: PAGE });
 
 // ----------------------------------------------------------------------------
 // opening and closing
@@ -67,8 +72,8 @@ export function openContactsImport(account) {
   if (!accounts.has(account)) return;
   const m = {
     account, read: null, error: null, review: null, circles: {}, noLabel: 'known',
-    ticks: new Map(), google: new Map(), circle: new Map(), shown: { matches: PAGE, news: PAGE, gone: PAGE },
-    earlier: false, importing: false, importError: null,
+    ticks: new Map(), google: new Map(), circle: new Map(), shown: firstRows(),
+    earlier: false, filter: '', importing: false, importError: null,
   };
   imp = m;
   openVaultOp(OP, t('contacts_import.title'));
@@ -123,6 +128,9 @@ const isShown = (m, row) => row.gone || row.waits || m.earlier;
 const shownOf = (m, rows) => rows.filter(row => isShown(m, row));
 const earlierOf = m => [...m.review.matches, ...m.review.news].filter(row => !row.waits);
 const waits = m => m.review.gone.length > 0 || [...m.review.matches, ...m.review.news].some(row => row.waits);
+// Whether the filter's `words` find a row: Google's contact, or the
+// vault's it matches or that Google deleted.
+const found = (words, row) => (!row.gone && contactFits(words, row.person)) || (!!row.doc && contactFits(words, row.doc));
 const circleOfRow = (m, row) => m.circle.get(keyOf(row)) ?? circleOfLabels(row.person.labels, m.circles, m.noLabel);
 const picked = (m, row) => m.google.get(keyOf(row)) ?? new Set();
 
@@ -200,10 +208,16 @@ function pageOf(m) {
   const news = shownOf(m, m.review.news);
   const labels = labelsOfNews({ news });
   if (labels.length) page.append(labelsPart(m, labels));
+  const words = wordsOf(m.filter);
+  const [hits, newHits, goneHits] = [matches, news, m.review.gone].map(rows => rows.filter(row => found(words, row)));
   if (!matches.length && !news.length && !m.review.gone.length) page.append(accEl('div', 'page-text', t('contacts_import.nothing_new')));
-  if (matches.length) page.append(matchesPart(m, matches));
-  if (news.length) page.append(newsPart(m, news));
-  if (m.review.gone.length) page.append(gonePart(m));
+  else page.append(filterOf(m));
+  if (words.length && !hits.length && !newHits.length && !goneHits.length && (matches.length || news.length || m.review.gone.length)) {
+    page.append(accEl('div', 'page-text', t('contacts_import.none_found')));
+  }
+  if (hits.length) page.append(matchesPart(m, hits));
+  if (newHits.length) page.append(newsPart(m, newHits));
+  if (goneHits.length) page.append(gonePart(m, goneHits));
   const earlier = earlierOf(m).length;
   if (earlier) {
     const label = m.earlier ? t('contacts_import.hide_earlier', { n: earlier }) : t('contacts_import.show_earlier', { n: earlier });
@@ -218,6 +232,23 @@ function pageOf(m) {
   page.append(footOf(m));
   if (m.importError) page.append(notice('error', m.importError));
   return page;
+}
+
+// The filter over the parts' rows; each part starts again from the top.
+function filterOf(m) {
+  const box = accEl('input', 'input cimp__filter');
+  box.type = 'search';
+  box.value = m.filter;
+  box.placeholder = t('contacts_import.filter');
+  box.setAttribute('aria-label', t('contacts_import.filter'));
+  box.spellcheck = false;
+  box.dataset.focusKey = 'cimp-filter';
+  box.addEventListener('input', () => {
+    m.filter = box.value;
+    m.shown = firstRows();
+    render();
+  });
+  return box;
 }
 
 function errorOf(m) {
@@ -299,8 +330,7 @@ function newsPart(m, news) {
 
 // The vault's contacts whose contact Google deleted: a ticked one goes to
 // the trash, the others stay without their link to Google.
-function gonePart(m) {
-  const { gone } = m.review;
+function gonePart(m, gone) {
   const section = part(t('contacts_import.gone'), t('contacts_import.gone_note', { n: gone.length }));
   section.append(selectBar(m, gone, t('contacts_import.gone_ticked')));
   section.append(...shownRows(m, 'gone', gone, row => goneRow(m, row)));

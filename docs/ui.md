@@ -629,8 +629,9 @@ narrowing it, every contact shows.
   person or an organization, picked from its menu (`panel.md#new-entries`);
   Import opens Import contacts (`#contacts-import`), with how many of
   Google's contacts wait to be reviewed, all accounts' together.
-- **The bar**: a box that filters by name, what they are called or
-  address, and the order
+- **The bar**: a box that filters by name, what they are called, an
+  email or a phone, every word typed in any order, case and accents aside
+  (`contactFits`, `model/people.js`), and the order
   within a circle, for the session: Name, Recent (the newest entry
   first) or Most (the most entries first).
 - **The household** as tiles: the face, the name ("me" after the user's,
@@ -714,6 +715,11 @@ Import show.
   trash; the others stay, without their link to Google. One a contact of
   Google's matches isn't one of them.
 - Nothing waiting says "Nothing new in Google since the last import."
+- **The filter**, above the parts while there are rows: the rows whose
+  contact, Google's or the vault's, the words find, as People's box does;
+  each part starts again at its first 20, and "No contact matches." when
+  none does. A ticked row it hides stays ticked and is written; All and
+  None take the rows it shows. Google's labels still list every label.
 - **Show the N reviewed before**, after the parts: the rest, unticked, in
   Already in the vault and New from Google, those the same as the vault
   last; Hide the N reviewed before puts them away again, and a hidden row
@@ -740,7 +746,7 @@ contact merged into the one whose card is shown (`contacts_merge`,
 card is shown.
 
 - **The pick**: the other contacts of its type that can be written, with
-  a filter by name, email or phone; first those sharing an email or a
+  a filter as People's box (`contactFits`); first those sharing an email or a
   phone with it, then those of its name (an offer), then the others, each
   part by name; 20, then Show N more. Enter in the filter picks the
   first.

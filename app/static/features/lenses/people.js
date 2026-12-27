@@ -4,7 +4,8 @@
 // after the persons of their circle, each with how to reach them, its
 // entries in the scope and the newest's date. The scope is the vault
 // panel's filter, as `contactInScope` takes it for a contact; the box
-// filters by name, what they are called or address, and a circle is in the order picked: by
+// filters by name, what they are called, an email or a phone
+// (`contactFits`), and a circle is in the order picked: by
 // name, the newest entry first, or the most entries first. A tile or a row
 // selects its contact, its card in the panel. The head counts the
 // contacts shown; New contact makes a person or an organization, Import
@@ -13,11 +14,11 @@
 
 import { $, accEl, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
-import { fit, prepare, wordsOf } from '../../core/match.js';
+import { wordsOf } from '../../core/match.js';
 import { t } from '../../core/text.js';
 import { NO_PROJECT, entities, me, projects } from '../../model/entities.js';
 import { idDocumentIcon, idDocumentType, nextExpiry } from '../../model/id-documents.js';
-import { CIRCLES, circleOf, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
+import { CIRCLES, circleOf, contactFits, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
 import { onWaiting, waitingOf } from '../../model/contacts-sync.js';
 import { accounts } from '../../model/entities.js';
 import { store } from '../../model/state.js';
@@ -107,9 +108,7 @@ function renderPeopleLens() {
     return;
   }
   const words = wordsOf(box.value);
-  const alsoOf = ({ contact }) => [contact?.called, ...(contact?.email ?? []).map(entryText)].filter(Boolean);
-  const found = doc => !words.length || fit(words, prepare(doc.title ?? '', alsoOf(doc))) > 0;
-  const shown = all.filter(doc => contactInScope(doc, state) && found(doc));
+  const shown = all.filter(doc => contactInScope(doc, state) && contactFits(words, doc));
   const entries = entriesOfContacts(state);
   const project = state.selected_project === NO_PROJECT ? t('people.without_project')
     : state.selected_project ? t('people.in_project', { name: projects.get(state.selected_project)?.name || t('untitled') }) : null;
