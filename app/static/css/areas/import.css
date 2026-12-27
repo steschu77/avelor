@@ -579,10 +579,16 @@
   color: var(--c-ink-mute);
 }
 
-.cimp__filter {
-  display: block;
-  width: min(360px, 100%);
+.cimp__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 14px;
+}
+
+.cimp__filter {
+  width: min(360px, 100%);
 }
 
 .cimp__part {

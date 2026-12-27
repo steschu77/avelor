@@ -22,7 +22,7 @@ import { store, vaultOpen } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
-import { closeVaultArea, failedRetry, notice, openVaultOp, registerVaultPage, replaceVaultPage } from '../../ui/page.js';
+import { closeVaultArea, failedRetry, notice, openVaultOp, registerVaultPage, replaceVaultPage, setPageFocus } from '../../ui/page.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { informUndoable } from '../../ui/statusbar.js';
 import { readsContacts } from '../sources.js';
@@ -43,8 +43,8 @@ const HOST_SIDE = ['unsupported', 'not_connected', 'not_found']; // fixed on the
 // read), error, review, circles (by label), noLabel, ticks, google, circle
 // (each by a row's key: ticked or not, the fields whose value is Google's,
 // a new contact's own circle), shown (rows of each part), earlier (the
-// reviewed before shown), filter (the words typed), importing,
-// importError }.
+// reviewed before shown), filter (the words typed), kept (on Ticked, the
+// keys of the rows it shows; null on All), importing, importError }.
 let imp = null;
 
 const firstRows = () => ({ matches: PAGE, news: PAGE, gone: PAGE });
@@ -73,7 +73,7 @@ export function openContactsImport(account) {
   const m = {
     account, read: null, error: null, review: null, circles: {}, noLabel: 'known',
     ticks: new Map(), google: new Map(), circle: new Map(), shown: firstRows(),
-    earlier: false, filter: '', importing: false, importError: null,
+    earlier: false, filter: '', kept: null, importing: false, importError: null,
   };
   imp = m;
   openVaultOp(OP, t('contacts_import.title'));
@@ -139,6 +139,24 @@ function choiceOf(m) {
     circles: m.circles, noLabel: m.noLabel,
     ticked: row => isShown(m, row) && isTicked(m, row), circle: row => circleOfRow(m, row), google: row => picked(m, row),
   };
+}
+
+// The keys of the rows Import acts on. Ticked shows those it took when its
+// view was set (switched to, the words or the reviewed before changed,
+// Refresh), so a row unticked there stays until then.
+function tickedKeys(m) {
+  const { ticked } = choiceOf(m);
+  return new Set([...m.review.matches, ...m.review.news, ...m.review.gone].filter(ticked).map(keyOf));
+}
+
+function setView(m) {
+  if (m.kept) m.kept = tickedKeys(m);
+}
+
+function stale(m) {
+  if (!m.kept) return false;
+  const now = tickedKeys(m);
+  return now.size !== m.kept.size || [...now].some(key => !m.kept.has(key));
 }
 
 function pick(m, row, field, value) {
@@ -209,11 +227,12 @@ function pageOf(m) {
   const labels = labelsOfNews({ news });
   if (labels.length) page.append(labelsPart(m, labels));
   const words = wordsOf(m.filter);
-  const [hits, newHits, goneHits] = [matches, news, m.review.gone].map(rows => rows.filter(row => found(words, row)));
+  const fits = row => found(words, row) && (!m.kept || m.kept.has(keyOf(row)));
+  const [hits, newHits, goneHits] = [matches, news, m.review.gone].map(rows => rows.filter(fits));
   if (!matches.length && !news.length && !m.review.gone.length) page.append(accEl('div', 'page-text', t('contacts_import.nothing_new')));
   else page.append(filterOf(m));
-  if (words.length && !hits.length && !newHits.length && !goneHits.length && (matches.length || news.length || m.review.gone.length)) {
-    page.append(accEl('div', 'page-text', t('contacts_import.none_found')));
+  if ((words.length || m.kept) && !hits.length && !newHits.length && !goneHits.length && (matches.length || news.length || m.review.gone.length)) {
+    page.append(accEl('div', 'page-text', m.kept?.size === 0 ? t('contacts_import.none_ticked') : t('contacts_import.none_found')));
   }
   if (hits.length) page.append(matchesPart(m, hits));
   if (newHits.length) page.append(newsPart(m, newHits));
@@ -223,6 +242,7 @@ function pageOf(m) {
     const label = m.earlier ? t('contacts_import.hide_earlier', { n: earlier }) : t('contacts_import.show_earlier', { n: earlier });
     const toggle = button(label, () => {
       m.earlier = !m.earlier;
+      setView(m);
       render();
     }, 'tool label cimp__more');
     toggle.dataset.focusKey = 'cimp-earlier';
@@ -234,7 +254,8 @@ function pageOf(m) {
   return page;
 }
 
-// The filter over the parts' rows; each part starts again from the top.
+// The filter over the parts' rows and All or Ticked, each part starting
+// again from the top; Refresh while Ticked shows a row unticked since.
 function filterOf(m) {
   const box = accEl('input', 'input cimp__filter');
   box.type = 'search';
@@ -246,9 +267,27 @@ function filterOf(m) {
   box.addEventListener('input', () => {
     m.filter = box.value;
     m.shown = firstRows();
+    setView(m);
     render();
   });
-  return box;
+  const views = [['all', t('contacts_import.show_all')], ['ticked', t('contacts_import.show_ticked')]];
+  const seg = accSeg(views, m.kept ? 'ticked' : 'all', view => {
+    m.kept = view === 'ticked' ? tickedKeys(m) : null;
+    m.shown = firstRows();
+    render();
+  });
+  const bar = accEl('div', 'cimp__bar');
+  bar.append(box, keyedSeg(seg, views, 'cimp-view'));
+  if (stale(m)) {
+    const refresh = button(t('contacts_import.refresh'), () => {
+      m.kept = tickedKeys(m);
+      setPageFocus('cimp-view:ticked');
+      render();
+    });
+    refresh.dataset.focusKey = 'cimp-refresh';
+    bar.append(refresh);
+  }
+  return bar;
 }
 
 function errorOf(m) {

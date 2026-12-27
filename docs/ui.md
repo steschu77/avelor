@@ -720,6 +720,12 @@ Import show.
   each part starts again at its first 20, and "No contact matches." when
   none does. A ticked row it hides stays ticked and is written; All and
   None take the rows it shows. Google's labels still list every label.
+- **All · Ticked**, beside the filter: Ticked shows only the rows Import
+  acts on that the words find, as they were when it was set (switched to,
+  the words or the reviewed before changed, Refresh). A row unticked there
+  stays in place, and Refresh beside the switch shows the ticked ones
+  again, until that row is ticked again. With nothing ticked: "Nothing is
+  ticked."
 - **Show the N reviewed before**, after the parts: the rest, unticked, in
   Already in the vault and New from Google, those the same as the vault
   last; Hide the N reviewed before puts them away again, and a hidden row
