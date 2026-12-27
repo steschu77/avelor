@@ -629,6 +629,12 @@ function statementFields(doc, add) {
 // current amount (since when, and the earlier ones), how far a transaction may
 // vary and its category, each writing the whole role (`setRecurringPaymentLocal`);
 // else as text. Then its next occurrence after the statements.
+// The rule a recurring payment's schedule field gave last, by its id: the
+// schedule written keeps a week's days or the day of the month, so another
+// period and back would lose the other. Drawn while the schedule is still
+// the one it writes.
+const givenRules = new Map();
+
 function recurringPaymentFields(doc, add) {
     const { doc_id: id, 'recurring-payment': recurring } = doc;
     const account = entities.get(recurring.account);
@@ -665,10 +671,14 @@ function recurringPaymentFields(doc, add) {
 
         if (schedule) {
             const from = parseDate(recurring.from) ?? new Date();
-            add(t('props.schedule'), scheduleField(schedule, {
+            const given = givenRules.get(id);
+            add(t('props.schedule'), scheduleField(given && scheduleLine(given, from) === recurring.schedule[0] ? given : schedule, {
                 periods: PERIODS, from, key: 'schedule', bind: editField,
-                onChange: rule => write({ schedule: [scheduleLine(rule, from)] }),
-            }).field);
+                onChange: rule => {
+                    givenRules.set(id, rule);
+                    write({ schedule: [scheduleLine(rule, from)] });
+                },
+            }));
         } else {
             add(t('props.schedule'), scheduleText(recurring.schedule ?? []));
         }
@@ -713,7 +723,7 @@ const categoryList = accEl('datalist');
 categoryList.id = 'category-list';
 document.body.append(categoryList);
 
-export function offerCategories(input) {
+function offerCategories(input) {
     input.setAttribute('list', categoryList.id);
     input.addEventListener('focus', () => {
         const used = new Set(CATEGORIES);

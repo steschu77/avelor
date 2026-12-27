@@ -11,7 +11,6 @@ import { entities, projects, projectsInOrder } from '../../model/entities.js';
 import { TRANSACTION_TYPES, transactionName, transactionOf, ledger, linkProjects, pairCandidates, pairOf, partyRef } from '../../model/bank.js';
 import { amountOn, transactionDay, howOften, partyName, partyNames, recurringPaymentEnded, recurringPaymentsIn, recurringPaymentOf, similarNames } from '../../model/bank.js';
 import { pairTransferLocal, setTransactionLinkLocal, setTransactionRecurringPaymentLocal, unpairTransferLocal } from '../../model/structure.js';
-import { openNewRecurringPayment } from '../recurring-payment-new.js';
 import { armedButton } from '../../ui/confirm.js';
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
@@ -19,6 +18,7 @@ import { linkMenuChip, replacing } from '../linked.js';
 import { panelMode } from '../selection.js';
 import { contactChip, entityChip } from './details.js';
 import { linkChip, linkTarget, pairChip, projectChips } from './panel.js';
+import { newRecurringPayment } from './recurring-payment.js';
 
 const cardEl = $('transaction-card');
 
@@ -123,8 +123,8 @@ function renderRecurringPayment(statement, transaction) {
 
 // The "+" after the recurring payment: a menu of the account's recurring payments running on the
 // transaction's day (an ended one isn't offered), its party's first (the same
-// name, or a similar one, `similarNames`), then New recurring payment, the
-// form filled from the transaction (features/recurring-payment-new.js).
+// name, or a similar one, `similarNames`), then New recurring payment, made
+// from the transaction (`newRecurringPayment`).
 function addRecurringPaymentChip(statement, transaction, current, set) {
   const add = accEl('button', 'chip chip--action', '+');
   add.type = 'button';
@@ -149,7 +149,7 @@ function addRecurringPaymentChip(statement, transaction, current, set) {
     if (others.length) items.push({ head: entities.get(account)?.title || t('transaction.the_account') }, ...others.map(item));
     items.push({
       label: t('transaction.new_recurring'), icon: '#i-add', hint: t('transaction.from_this'), separator: items.length > 0,
-      run: () => openNewRecurringPayment(statement, transaction),
+      run: () => newRecurringPayment(statement, transaction),
     });
     showMenu(add, items);
   });

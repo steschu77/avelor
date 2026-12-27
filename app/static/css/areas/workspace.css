@@ -2,8 +2,7 @@
    (features/workspace/: accounts, folders, vault, trash) and Settings. The
    page itself and the list + detail page are components. */
 
-/* the form of an entity being made (New recurring payment's,
-   features/recurring-payment-new.js; Set the dates'), raised on the card
+/* the form of Set the dates (features/set-dates.js), raised on the card
    layer */
 .new__sheet {
   /* the form's inset, which its foot's rule spans */
@@ -27,41 +26,6 @@
 .new__kind>.icon {
   font-size: var(--fs-sub);
   color: var(--c-ink-mute);
-}
-
-.new__title-label {
-  margin-top: 18px;
-}
-
-.new__title {
-  margin-top: 6px;
-  width: 100%;
-  height: var(--h-new-title);
-  padding: 0 10px;
-  font: 500 var(--fs-doc-title)/1.2 var(--f-serif);
-}
-
-/* the folder the file goes to */
-.new__path {
-  margin-top: 8px;
-  color: var(--c-ink-mute);
-}
-
-.new__rows {
-  margin-top: 16px;
-}
-
-.new__rows .form-field>.seg {
-  margin-left: 0;
-}
-
-.new__date {
-  flex: none;
-  width: var(--w-new-date);
-}
-
-.new__body-head {
-  margin-top: 22px;
 }
 
 .new__error {
@@ -95,28 +59,6 @@
   align-items: center;
   gap: 8px;
   border-top: 1px solid var(--c-line);
-}
-
-/* New recurring payment (features/recurring-payment-new.js), the New sheet's: the
-   transactions it starts with, each with its check, those of a similar name
-   under them */
-.recurring-payment-ticks {
-  display: flex;
-  flex-direction: column;
-  margin-top: 6px;
-}
-
-.recurring-payment-ticks__head {
-  margin-top: 14px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.recurring-payment-tick {
-  --cols: 16px var(--w-bank-date) minmax(0, 1fr) var(--w-bank-amount);
-  min-height: 32px;
-  gap: 0 10px;
 }
 
 /* Accounts (Workspace -> Accounts, features/workspace/accounts.js): an

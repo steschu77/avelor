@@ -25,7 +25,7 @@ assistant beside the card (`assistant.md#conversations`). Opening a panel never
 moves the main view's layout. The expanded vault area hosts the
 pages: the Workspace pages (Accounts, Folders, Vault, Trash), Settings
 (`ui.md#settings`), About (`#about`), Fetch email, Import scans, Import
-contacts (`#contacts-import`), New recurring payment (`panel.md#a-new-recurring`), Set the dates
+contacts (`#contacts-import`), Set the dates
 (`#set-the-dates`) and New vault (`#the-welcome`). It is
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,

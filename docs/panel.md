@@ -543,8 +543,8 @@ renamed or deleted.
   recurring payments that run on the transaction's day (an ended one isn't
   offered), those of the transaction's party first (`partyNames`, the same
   name or a similar one, `similarNames`, `model/bank.js`), then New
-  recurring payment, the form filled from the transaction
-  (`panel.md#a-new-recurring`). A pick or × sends `set_transaction_recurring_payment`
+  recurring payment, made from the transaction (`#a-new-recurring`). A
+  pick or × sends `set_transaction_recurring_payment`
   (`setTransactionRecurringPaymentLocal`, `model/structure.js`).
 - The projects it is in through its link, else its recurring payment
   (`linkProjects`), without ×, and "through" what it links to.
@@ -560,7 +560,7 @@ renamed or deleted.
 ## A recurring payment's card <a id="a-recurring-card"></a>
 
 A recurring payment (`vault.md#recurring`) is an entity of its own: its
-card is an entity's (`#cards`), with two blocks of its own
+card is an entity's (`#cards`), with three blocks of its own
 (`features/panel/recurring-payment.js`) and its fields among the details
 (`recurringPaymentFields`, `features/panel/details.js`). The contract it comes from
 is its link, so the contract's card shows the recurring payment as an incoming link.
@@ -572,7 +572,9 @@ is its link, so the contract's card shows the recurring payment as an incoming l
   party typed in, the schedule as a period (Week, Month, Quarter, Half
   year, Year) and a week's days, any of them, or the day of the month
   (`scheduleField`, `features/panel/schedule-field.js`; a schedule another
-  app wrote, in words, `scheduleText`), From and Until, the current amount (since when,
+  app wrote, in words, `scheduleText`; another period and back keeps the
+  week's days and the day of the month while the schedule is the one the
+  field wrote), From and Until, the current amount (since when,
   and the earlier ones), Varies by and the category (the app's categories
   and those the vault's recurring payments use offered, `CATEGORIES`); each written as
   a task's fields are (`#field-edits`), the whole role through
@@ -582,7 +584,8 @@ is its link, so the contract's card shows the recurring payment as an incoming l
 - **The occurrences**, after the details, newest first, as far as the
   account's statements go (`occurrences`, by the import's rule,
   `import.md#statements`): each its day, its state and the transaction that
-  paid it (a chip that selects the transaction) -- paid; off, more than `vary`
+  paid it (a chip that selects the transaction, its × taking the
+  transaction out while its statement can be written) -- paid; off, more than `vary`
   off the amount on its day, with "−72.15 since November 2026: take it as
   the amount?" and Take it while the recurring payment can be written, which adds
   that amount from the occurrence's day on; missed, once the statements go
@@ -592,22 +595,33 @@ is its link, so the contract's card shows the recurring payment as an incoming l
   isn't missed yet is expected (`expectedIn`, `model/bank.js`): on the Bank
   lens's cash flow and tiles (`ui.md#bank`) and the dashboard's Payments
   card (`ui.md#dashboard`).
+- **Not in it**, after the occurrences, while the recurring payment can be
+  written and lists one: the account's transactions in no recurring
+  payment that go its way (out or in, by its amount today), its party's
+  first (`partyNames`), then under their names those of a similar name
+  (`similarNames`), newest first (`looseTransactions`, `model/bank.js`),
+  each with a "+", its day, name, memo and amount, its statement writable.
+  The "+" adds it (`set_transaction_recurring_payment`); one from before
+  From moves From to its day, and the first amount with it if that was from
+  From (`withFrom`), in the same step. Add those that fit, while one fits,
+  adds every one of its party the recurring payment would take as paid as
+  it is: near an occurrence nothing pays yet, from From to Until, within
+  Varies by of that day's amount (`fittingTransactions`, `occurrences`
+  with them joining). A similar name never fits, and it never moves From.
+  A transaction in it that doesn't fit stays: its occurrence says why
+  (off, extra).
 
 ## A new recurring payment <a id="a-new-recurring"></a>
 
-New recurring payment, in a transaction's Recurring payment menu, opens a form in the
-expanded vault area (`features/recurring-payment-new.js`),
-filled from the transaction: the title and party (the transaction's other side),
-the account, the schedule (monthly on the transaction's day), From, Until,
-the amount, Varies by, the category, Linked to (a chip with × and "+",
-the likeliest entities in the vault panel's filter and the search, as a
-transaction's link), the projects and labels, and the transactions it starts
-with: the account's transactions of the party that aren't in a recurring payment and go
-the same way, ticked, then those of a similar name (`similarNames`) with
-Tick all, each with its check, day, name, memo and amount. From
-follows the first transaction ticked until it is set. Create (or Ctrl+Enter)
-sends `create_recurring_payment`, then `set_transaction_recurring_payment` for the ticked
-transactions, and selects the new recurring payment; Cancel or Esc closes the form.
+New recurring payment, in a transaction's Recurring payment menu, makes one
+at once (`newRecurringPayment`, `features/panel/recurring-payment.js`):
+titled after the transaction's other side, that party, the account, monthly
+on the transaction's day, From that day and the transaction's amount, with
+the transaction in it. `create_recurring_payment`, then
+`set_transaction_recurring_payment`, are one step, so Ctrl+Z takes back
+both. Its card shows as a new entity's (`#new-entries`, `openNew`,
+`model/new-entry.js`); its title and transaction keep it from being taken
+back. What else may join it is its card's Not in it (`#a-recurring-card`).
 
 ## Labels <a id="labels"></a>
 
@@ -622,9 +636,7 @@ entity (`renderCardChips`, `features/panel/panel.js`).
   down move the highlight, Enter or a click picks, Esc closes.
 - A project picked joins it (`joinProjectLocal` → `join_project`), a label
   is added (`setLabelsLocal` → `set_labels`); a label chip's × removes it.
-- The filter is `showMenu`'s (`ui/menu.js`), its `filter` option. New
-  recurring payment has the same row and "+" (`draftChips`,
-  `features/recurring-payment-new.js`), which fill its form.
+- The filter is `showMenu`'s (`ui/menu.js`), its `filter` option.
 
 ## Titles <a id="titles"></a>
 
@@ -1384,8 +1396,8 @@ and save their bodies at once.
 | D14 | Type | the Type typed in, Enter or blur → `editEntityLocal(id, {type})` | `edit_entities` → `entity` | the card's icon and the rows' follow |
 | D15 | A transaction's link | a transaction's row in the Bank lens → `selectTransaction`; its card's "+" → a pick, or × → `setTransactionLinkLocal` | `set_transaction_link {id, transaction, to}` → `Index::set_transaction_link` → `entity` (the statement) | the card's link and projects, the lens's Linked to |
 | D16 | Not a transfer | a transfer's card → Not a transfer, twice (`armedButton`) → `unpairTransferLocal` | `unpair_transfer {id, transaction}` → `Index::unpair_transfer` → `entity` (both statements) | both halves in In and Out again |
-| D17 | A transaction's recurring payment | a transaction's card → its Recurring payment "+" → a recurring payment, or × → `setTransactionRecurringPaymentLocal` | `set_transaction_recurring_payment {transactions, to}` → `Index::set_transaction_recurring_payment` → `entity` (the statement) | the row's icon and chip, the recurring payment's occurrences follow |
-| D18 | New recurring payment | the Recurring payment menu's New recurring payment → `openNewRecurringPayment`; Create or Ctrl+Enter → `createRecurringPayment` | `create_recurring_payment` → `entity`, `ok {id}`; then `set_transaction_recurring_payment` → `entity` per statement | the recurring payment selected, its transactions in it |
+| D17 | A transaction's recurring payment | a transaction's card → its Recurring payment "+" → a recurring payment, or ×; a recurring payment's card → an occurrence's ×, Not in it's "+" or Add those that fit → `setTransactionRecurringPaymentLocal` | `set_transaction_recurring_payment {transactions, to}` → `Index::set_transaction_recurring_payment` → `entity` (the statement) | the row's icon and chip, the recurring payment's occurrences follow |
+| D18 | New recurring payment | the Recurring payment menu's New recurring payment → `newRecurringPayment` | `create_recurring_payment` → `entity`, `ok {id}`; then `set_transaction_recurring_payment` → `entity`, one step | its card shown as a new one (`openNew`), the transaction in it |
 | D19 | A recurring payment's fields | a recurring payment's card: a field typed in, Enter or blur; a period; Take it → `setRecurringPaymentLocal` | `set_recurring_payment {id, recurring_payment}` → `entity` | the card's sum, fields and occurrences follow |
 | D20 | A trip event's field | a Type, State or By button; a place, day, time or booking typed in, Enter or blur; a zone picked → `editEntityLocal(id, {event: {…}})` | `edit_entities` → `Index::edit_entities` (a new start also the entity's `date`; a recurring event's times refused) → `entity` | the card, the lenses' rows and icons follow; a synced event is pushed by its next sync |
 | D21 | An event's Work | an Off or Remote button, the × → `editEntityLocal(id, {event: {work}})` | `edit_entities` → `Index::edit_entities` → `entity` | the card follows; `work` stays the vault's, not Google's (`calendar.md`) |

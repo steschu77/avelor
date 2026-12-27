@@ -171,9 +171,8 @@ function linkedResults(target, query, {
 }
 
 // A "+" chip titled `title` whose menu offers what to link to
-// (`showLinkMenu`). A transaction's link (features/panel/transaction.js),
-// New recurring payment's (features/recurring-payment-new.js) and a
-// project's own (features/header.js).
+// (`showLinkMenu`). A transaction's link (features/panel/transaction.js) and
+// a project's own (features/header.js).
 export function linkMenuChip(title, pick) {
   const add = accEl('button', 'chip chip--action', '+');
   add.type = 'button';

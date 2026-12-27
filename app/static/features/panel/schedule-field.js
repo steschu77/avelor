@@ -1,58 +1,53 @@
 // A schedule as a field and in words (vault.md#event, vault.md#recurring):
 // the period, segmented, then a week's days or the day of the month
-// (`scheduleField`), a recurring payment's card's (features/panel/details.js)
-// and New recurring payment's (features/recurring-payment-new.js); an
+// (`scheduleField`), a recurring payment's card's (features/panel/details.js); an
 // event's, once or every day, week, month or year, and where it ends
 // (`eventScheduleField`, its card's, features/panel/details.js); a
 // schedule in words (`scheduleText`), the card's, the Timeline's and the
 // Recurring lens's.
 
-import { accEl, placeChildren } from '../../core/dom.js';
+import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, MONTH, WEEKDAY, addMonths, localDay } from '../../core/format.js';
 import { ordinal, t } from '../../core/text.js';
 import { EVENT_PERIODS, byDay, icalDate, isUnread, parseSchedule, ruleSupported, weekdayOf } from '../../model/schedule.js';
 import { fieldInput } from '../../ui/field.js';
 import { iconEl } from '../../ui/icons.js';
-import { accSeg, accSegMany, keyedSeg, setSeg } from '../../ui/segmented.js';
+import { accSeg, accSegMany, keyedSeg } from '../../ui/segmented.js';
 
 // ----------------------------------------------------------------------------
 // The schedule `rule` (`{period, days, day}`, as `periodOf` reads it) as a
 // field: `periods`' segmented control, then a week's days, any of them,
 // else the day of the month. A pick, or a day typed in (`bind(input,
-// write)`: `editField` on a card, its change in New), gives `onChange` the
+// write)`: `editField`), gives `onChange` the
 // rule it makes; another period starts on `from`'s weekday or day. `key`
-// finds the controls again once their block is drawn anew. `{ field,
-// fill(rule, from) }`: a page that keeps the field draws another rule into
-// it, the day typed in left alone while it has the focus.
+// finds the controls again once their block is drawn anew. Each builds on
+// the rule given last: a day typed, then another period picked before the
+// block is drawn again, keeps the day.
 export function scheduleField(rule, { periods, from, onChange, bind, key }) {
   const field = accEl('span', 'schedule-field');
-  let shown; // the rule and the start drawn
-  const days = () => shown.rule.days ?? [weekdayOf(shown.from)];
-  const day = () => shown.rule.day ?? shown.from.getDate();
-  const period = keyedSeg(accSeg(periods, rule.period,
-    next => onChange({ ...shown.rule, period: next, days: days(), day: day() })), periods, key);
-  const week = keyedSeg(accSegMany(WEEK, [], next => onChange({ ...shown.rule, days: next })), WEEK, `${key}:day`);
-  const onDay = accEl('span', 'meta', t('schedule.on_day'));
-  const input = fieldInput('number', `${key}:day`, '', 'form-input schedule-field__day');
-  input.min = '1';
-  input.max = '31';
-  bind(input, value => {
-    const n = Number(value);
-    if (n >= 1 && n <= 31) onChange({ ...shown.rule, day: n });
-  });
-  const fill = (next, start) => {
-    shown = { rule: next, from: start };
-    setSeg(period, next.period);
-    if (next.period === 'week') {
-      setSeg(week, days());
-      placeChildren(field, [period, week]);
-    } else {
-      if (document.activeElement !== input) input.value = String(day());
-      placeChildren(field, [period, onDay, input]);
-    }
+  let given = rule;
+  const change = next => {
+    given = next;
+    onChange(next);
   };
-  fill(rule, from);
-  return { field, fill };
+  const days = rule.days ?? [weekdayOf(from)];
+  const day = rule.day ?? from.getDate();
+  field.append(keyedSeg(accSeg(periods, rule.period, period => change({
+    ...given, period, days: given.days ?? [weekdayOf(from)], day: given.day ?? from.getDate(),
+  })), periods, key));
+  if (rule.period === 'week') {
+    field.append(keyedSeg(accSegMany(WEEK, days, next => change({ ...given, days: next })), WEEK, `${key}:day`));
+  } else {
+    const input = fieldInput('number', `${key}:day`, String(day), 'form-input schedule-field__day');
+    input.min = '1';
+    input.max = '31';
+    bind(input, value => {
+      const n = Number(value);
+      if (n >= 1 && n <= 31) change({ ...given, day: n });
+    });
+    field.append(accEl('span', 'meta', t('schedule.on_day')), input);
+  }
+  return field;
 }
 
 // An event's schedule `rule` (`eventRuleOf`, model/schedule.js) as a field:

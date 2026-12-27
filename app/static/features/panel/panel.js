@@ -178,8 +178,7 @@ function renderCardChips(doc_id, row) {
 // The projects `project_ids` as chips, each with an x that calls
 // `onRemove(project_id)` -- no x without it (an entity the host can't
 // write). Projects not in the vault are left out. `renameProjectChips`
-// keeps the names in the panel current. The card's, the thread's and New
-// recurring payment's (features/recurring-payment-new.js).
+// keeps the names in the panel current. The card's and the thread's.
 export function projectChips(project_ids, onRemove) {
   return project_ids.filter(project_id => projects.has(project_id)).map(project_id => {
     const chip = accEl('span', 'chip');
@@ -300,8 +299,8 @@ export function linksOf(id) {
 // links here; `pair`: a transfer's other half, `id` its account), its icon
 // and title -- `label` instead of the title, for a transaction -- which select
 // it (`onSelect` instead, a transaction's), and an x that calls `onRemove` (none
-// without it). The card's, a transaction's, the Bank lens's and New
-// recurring payment's (features/recurring-payment-new.js).
+// without it). The card's, a transaction's, a recurring payment's occurrences'
+// and the Bank lens's.
 export function linkChip(id, { incoming = false, pair = false, label = null, onSelect = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const title = label ?? (target?.title || t('untitled'));

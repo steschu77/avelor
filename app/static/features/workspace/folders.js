@@ -452,7 +452,7 @@ function renderWatchDetail() {
 
 // A grid of form rows; `row(label, ...content)` adds one and returns its
 // field.
-export function watchFormGrid() {
+function watchFormGrid() {
   const grid = accEl('div', 'form-grid');
   const row = (label, ...content) => {
     const field = accEl('div', 'form-field');

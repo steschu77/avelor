@@ -5,7 +5,7 @@
 // (`transactionName`) and its projects through its link (`linkProjects`); the
 // accounts and statements in the vault panel's filter (`bankScope`); the
 // recurring payments (vault.md#recurring), their transactions and occurrences,
-// and what they are expected to pay or bring (`expectedOf`) by the end of
+// the account's transactions in none of them that may join one, and what they are expected to pay or bring (`expectedOf`) by the end of
 // next month (`horizonOf`). The Bank lens (features/lenses/bank.js), a
 // transaction's card (features/panel/transaction.js), a recurring payment's card
 // (features/panel/recurring-payment.js), the dashboard's Payments card
@@ -307,6 +307,14 @@ export function withAmount(recurring, from, amount) {
   return { ...recurring, amounts: amountsOf({ amounts: [...kept, { ...amounts.find(ofDay), from, amount }] }) };
 }
 
+// The role `recurring` starting on `from` (yyyy-mm-dd), and its first amount
+// with it if that was from its old start.
+export function withFrom(recurring, from) {
+  const amounts = amountsOf(recurring);
+  if (amounts[0] && localDay(parseDate(amounts[0].from)) === localDay(parseDate(recurring.from))) amounts[0] = { ...amounts[0], from };
+  return { ...recurring, from, amounts };
+}
+
 // The recurring payment's amount on `day`: its last amount from that day or before,
 // else its first; null without any.
 export function amountOn(recurringPayment, day) {
@@ -352,7 +360,10 @@ function occurrenceDays(recurringPayment, before) {
 // - `missed`: none, and the statements go `PAY_DAYS` past it;
 // - `extra`: a transaction of the recurring payment that pays none, on its own day.
 // An occurrence the statements don't go far enough past is left out.
-export function occurrences(recurringPayment) {
+// `joining`: transactions reckoned as its own after those it has
+// (`{ statement, transaction, day }` each, oldest first), as Add those that fit
+// asks (`fittingTransactions`).
+export function occurrences(recurringPayment, joining = []) {
   const end = statementsEnd(recurringPayment['recurring-payment']?.account);
   if (!end) return [];
   const days = occurrenceDays(recurringPayment, addDays(end, AHEAD_DAYS));
@@ -363,7 +374,7 @@ export function occurrences(recurringPayment) {
   };
   const paid = new Map(); // index in `days` -> the transaction paying it
   const out = [];
-  for (const entry of transactionsOf(recurringPayment.id)) {
+  for (const entry of [...transactionsOf(recurringPayment.id), ...joining]) {
     const apart = i => Math.abs(daysBetween(days[i], entry.day));
     let best = -1;
     days.forEach((_, i) => {
@@ -385,6 +396,38 @@ export function occurrences(recurringPayment) {
     }
   });
   return out.sort((a, b) => b.day - a.day);
+}
+
+// The account's transactions in no recurring payment that go the way
+// `recurringPayment` goes (out or in, by its amount today): its party's
+// (`same`: a name of `partyNames`), then those of a similar name
+// (`similarNames`), newest first; `{ statement, transaction, day, name, same }`
+// each.
+export function looseTransactions(recurringPayment) {
+  const out = (amountOn(recurringPayment, dayStart(new Date())) ?? 0) < 0;
+  const names = partyNames(recurringPayment);
+  const found = [];
+  for (const statement of statementsOf(recurringPayment['recurring-payment']?.account)) {
+    for (const transaction of statement.statement.transactions ?? []) {
+      const day = transactionDay(transaction);
+      if (!day || transaction['recurring-payment'] || (transaction.amount < 0) !== out) continue;
+      const name = partyName(transaction);
+      const lower = name.trim().toLowerCase();
+      const same = !!lower && names.has(lower);
+      if (same || [...names].some(known => similarNames(lower, known))) found.push({ statement, transaction, day, name, same });
+    }
+  }
+  return found.sort((a, b) => b.same - a.same || b.day - a.day);
+}
+
+// Of the `loose` transactions (`looseTransactions`), those of its party the
+// recurring payment would take as paid as they are -- each near an occurrence
+// nothing pays yet, within `vary` of its amount -- oldest first. A similar
+// name never fits.
+export function fittingTransactions(recurringPayment, loose) {
+  const theirs = loose.filter(entry => entry.same).sort((a, b) => a.day - b.day);
+  const paid = new Set(occurrences(recurringPayment, theirs).filter(o => o.state === 'paid').map(o => o.transaction));
+  return theirs.filter(entry => paid.has(entry.transaction));
 }
 
 // The occurrences of `recurringPayment` no transaction pays yet (pending ones included),

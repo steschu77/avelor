@@ -338,9 +338,8 @@ mark {
   flex-basis: 100%;
 }
 
-/* a recurring payment's fields, on its card and in New recurring payment
-   (features/panel/details.js, features/recurring-payment-new.js): the schedule, its
-   period then its day; an amount typed in */
+/* a recurring payment's fields on its card (features/panel/details.js): the
+   schedule, its period then its day; an amount typed in */
 .schedule-field {
   display: flex;
   flex-wrap: wrap;

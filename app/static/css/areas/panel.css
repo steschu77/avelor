@@ -684,3 +684,18 @@
 .occurrence__offer>.tool {
   flex: none;
 }
+
+/* what may join it (Not in it), each with its "+", those of a similar name
+   under their names */
+.loose {
+  --cols: auto var(--w-bank-date) minmax(0, 1fr) auto;
+  min-height: 32px;
+  gap: 0 10px;
+}
+
+.loose__similar {
+  margin-top: 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}

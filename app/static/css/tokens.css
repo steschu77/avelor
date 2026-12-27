@@ -97,8 +97,6 @@
   --h-nav-row: 28px;
   --h-control: 24px;
   --h-control-sm: 22px;
-  /* the title input of an entity's form (New recurring payment's) */
-  --h-new-title: 40px;
   /* the dashboard: a day of the Week card, a column of the Tasks card */
   --h-week-day: 116px;
   --h-board-col: 96px;
@@ -127,8 +125,8 @@
   /* the Recurring view's columns: the schedule, a month's and a year's */
   --w-schedule: 220px;
   --w-recurring-payment-sum: 96px;
-  /* a recurring payment: an occurrence's state on its card, the schedule's
-     day and an amount typed in, there and in New recurring payment */
+  /* a recurring payment's card: an occurrence's state, the schedule's day
+     and an amount typed in */
   --w-occurrence-state: 52px;
   --w-schedule-day: 56px;
   --w-recurring-payment-amount: 96px;

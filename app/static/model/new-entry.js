@@ -78,6 +78,12 @@ export async function makeNew(kind, { beside = false, ...prefill } = {}) {
   }
 }
 
+// Show the entity `id`, made by a command of its own (New recurring payment,
+// features/panel/recurring-payment.js), as a new one.
+export function openNew(id) {
+  open(id, false);
+}
+
 // The panel opens for the card if it is closed, and an open vault page,
 // which covers it, closes.
 function open(id, beside) {

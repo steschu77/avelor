@@ -219,9 +219,9 @@ export function setBankAccountLocal(id, change) {
 
 // Write the recurring payment `id`'s role as `recurring` (vault.md#recurring);
 // the host pushes the entity back. Nothing is published, so a field keeps
-// the focus.
-export function setRecurringPaymentLocal(id, recurring) {
-  structureCall('set_recurring_payment', { id, recurring_payment: recurring });
+// the focus. `step`: the group it is one step with (`newGroup`).
+export function setRecurringPaymentLocal(id, recurring, step = undefined) {
+  structureCall('set_recurring_payment', { id, recurring_payment: recurring }, null, step);
 }
 
 // Write the project `id`'s block as `project` (vault.md#project): its facts,
