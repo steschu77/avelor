@@ -348,12 +348,12 @@ mark {
   gap: 6px 8px;
 }
 
-.schedule-field__day {
+.form-input.schedule-field__day {
   flex: none;
   width: var(--w-schedule-day);
 }
 
-.recurring-payment-amount {
+.form-input.recurring-payment-amount {
   flex: none;
   width: var(--w-recurring-payment-amount);
 }
