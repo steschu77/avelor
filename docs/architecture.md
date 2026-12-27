@@ -712,6 +712,11 @@ changes:
 - **Reconciled by key** (`placeChildren`): the lenses and the sidebar,
   long lists whose rows keep their hover, focus and drop state.
 
+An element kept across renders, such as People's filter box, is placed
+with `placeChildren`, never put back with `replaceChildren` or
+`insertBefore`: WebKit drops the focus of a node taken out of the page
+even for a moment, with no blur event.
+
 ### Page state <a id="page-state"></a>
 
 The store (`model/state.js`) holds selection and UI state, the documents

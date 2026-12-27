@@ -12,7 +12,7 @@
 // brings a Google account's contacts (features/import/contacts.js), with
 // how many wait to be reviewed (model/contacts-sync.js).
 
-import { $, accEl, pressable, setAria } from '../../core/dom.js';
+import { $, accEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 import { wordsOf } from '../../core/match.js';
 import { t } from '../../core/text.js';
@@ -114,11 +114,12 @@ function renderPeopleLens() {
     : state.selected_project ? t('people.in_project', { name: projects.get(state.selected_project)?.name || t('untitled') }) : null;
   countEl.textContent = [t('people.count', { n: shown.length }), project].filter(Boolean).join(' \u00b7 ');
 
-  bar.replaceChildren(box, orderSeg());
+  // Taken out of the page, if only for a moment, the box loses its focus.
+  placeChildren(bar, [box, orderSeg()]);
   const groups = CIRCLES.map(([circle, word, note]) => renderCircle(circle, word, note,
     shown.filter(doc => circleOf(doc) === circle), entries)).filter(Boolean);
   listEl.replaceChildren(...(groups.length ? groups : [accEl('p', 'note people__none', t('people.none_here'))]));
-  lensEl.replaceChildren(bar, listEl);
+  placeChildren(lensEl, [bar, listEl]);
   markSelected();
 }
 
