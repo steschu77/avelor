@@ -1,9 +1,10 @@
 // Undo and redo (saving.md#undo), by their keys or from Go to; the host
 // says what it did in the status bar (the `notice` event). Each is sent as
 // a structural edit (`structureCall`) and ends as one does, the selection
-// kept.
+// kept. In a field or an editor the keys are its own.
 
-import { registerAction } from '../core/actions.js';
+import { registerAction, shortcutOf } from '../core/actions.js';
+import { typing } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { store, vaultOpen } from '../model/state.js';
 import { structureCall } from '../model/structure.js';
@@ -25,4 +26,14 @@ registerAction({
   shortcut: ['Ctrl+Y', 'Ctrl+Shift+Z'], outsideFields: true,
   when: vaultOpen,
   run: () => replay('redo'),
+});
+
+// A field's or an editor's own undo and redo: WebKitGTK binds no key to
+// them, WebView2 does; run here, they work alike in both.
+const IN_FIELDS = { 'Ctrl+Z': 'undo', 'Ctrl+Y': 'redo', 'Ctrl+Shift+Z': 'redo' };
+document.addEventListener('keydown', e => {
+  const command = IN_FIELDS[shortcutOf(e)];
+  if (!command || e.defaultPrevented || e.isComposing || !typing()) return;
+  e.preventDefault();
+  document.execCommand(command);
 });

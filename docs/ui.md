@@ -851,7 +851,9 @@ What a key, a menu, a button or Go to starts is a registered action
 - **Ctrl+N** opens New's menu; without a vault it says it needs one
   (`ui.md#the-welcome`).
 - **Ctrl+Z** undoes the last edit, **Ctrl+Y** or **Ctrl+Shift+Z** does it
-  again, outside a field or an editor (`saving.md#undo`).
+  again, outside a field or an editor (`saving.md#undo`); in one, they undo
+  and redo its typing (`features/undo.js`, as WebKitGTK binds no key to
+  that).
 - **Ctrl+F** goes to the words box, unless an editor or a field has the
   focus; in the box, Esc empties it, then leaves it (`ui.md#words`).
 - **F2** renames what has the focus or is selected (`#the-pen`).
