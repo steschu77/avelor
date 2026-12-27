@@ -7,7 +7,7 @@
 // nothing, a line under the steps says it won't stay so. Once all are done
 // the card closes itself (`setupDone`, features/dashboard/dashboard.js).
 
-import { accEl } from '../../core/dom.js';
+import { accEl, placeChildren } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { entities, makeMe, me, vaultSettings } from '../../model/entities.js';
@@ -27,28 +27,27 @@ function holdsSomething() {
 }
 
 // The steps as the page is now: `{ done, title, tag?, note, action? }`,
-// `action()` the control of a step to do.
+// `action()` the control of a step to do, filled.
 function steps() {
   const { vault_path } = store.getState();
   const contact = entities.get(me());
-  const choice = vaultSettings().chat_model;
-  const chat = aiModelOf(choice);
+  const chat = aiModelOf(vaultSettings().chat_model);
   return [
     { done: vaultOpen(), title: t('setup.vault'), note: vault_path },
     {
       done: !!contact, title: t('setup.me'),
       note: contact ? t('setup.me_done', { name: contact.title }) : t('setup.me_note'),
-      action: nameAnswer,
+      action: () => nameRow,
     },
     {
       done: holdsSomething(), title: t('setup.in'),
       note: holdsSomething() ? t('setup.in_done') : t('setup.in_note'),
-      action: addSourceButton,
+      action: () => sourceButton,
     },
     {
       done: !chat.problem, title: t('setup.ai'), tag: t('setup.when_you_want'),
       note: chat.problem ? t('setup.ai_note') : t('setup.ai_done', { name: aiProvider(chat.account.kind).name, model: chat.model }),
-      action: () => aiButton(chat, choice),
+      action: aiAction,
     },
   ];
 }
@@ -59,32 +58,46 @@ export function setupDone() {
 }
 
 // The card's head (how many are done), its steps, and while the vault holds
-// nothing the line under them.
+// nothing the line under them; built once, so a control of a step keeps its
+// focus, and filled.
+const count = accEl('span', 'meta');
+const list = accEl('div', 'setup');
+const empty = accEl('p', 'note setup__empty', t('dash.empty_vault'));
+const stepEls = [];
+
 export function renderSetup() {
   const all = steps();
-  const count = accEl('span', 'meta', t('setup.count', { n: all.filter(step => step.done).length, total: all.length }));
-  const list = accEl('div', 'setup');
-  list.append(...all.map(stepEl));
-  const empty = holdsSomething() ? [] : [accEl('p', 'note setup__empty', t('dash.empty_vault'))];
-  return { head: [count], body: [list, ...empty] };
+  count.textContent = t('setup.count', { n: all.filter(step => step.done).length, total: all.length });
+  all.forEach((step, i) => fillStep(stepEls[i] ??= stepEl(step), step));
+  placeChildren(list, stepEls.map(step => step.el));
+  return { head: [count], body: [list, ...(holdsSomething() ? [] : [empty])] };
 }
 
-function stepEl({ done, title, tag, note, action }) {
-  const el = accEl('div', done ? 'setup__step setup__step--done' : 'setup__step');
+function stepEl({ title, tag }) {
+  const el = accEl('div');
   const mark = accEl('span', 'setup__mark');
   mark.setAttribute('role', 'img');
-  mark.setAttribute('aria-label', done ? t('setup.done') : t('setup.open'));
-  if (done) mark.append(iconEl('#i-checkmark'));
   const head = accEl('span', 'row-title', title);
   if (tag) head.append(' ', accEl('span', 'label', tag));
+  const note = accEl('span', 'note');
   const body = accEl('div', 'setup__body');
-  body.append(head, accEl('span', 'note', note));
+  body.append(head, note);
   el.append(mark, body);
-  if (!done && action) el.append(action());
-  return el;
+  return { el, mark, body, note, done: null };
 }
 
-// The name and Save, built once, so a redraw keeps what is typed.
+function fillStep(step, { done, note, action }) {
+  if (step.done !== done) {
+    step.done = done;
+    step.el.className = done ? 'setup__step setup__step--done' : 'setup__step';
+    step.mark.setAttribute('aria-label', done ? t('setup.done') : t('setup.open'));
+    step.mark.replaceChildren(...(done ? [iconEl('#i-checkmark')] : []));
+  }
+  step.note.textContent = note;
+  placeChildren(step.el, [step.mark, step.body, ...(!done && action ? [action()] : [])]);
+}
+
+// The name and Save.
 const nameInput = accEl('input', 'input');
 nameInput.placeholder = t('setup.your_name');
 nameInput.setAttribute('aria-label', t('setup.your_name'));
@@ -101,31 +114,32 @@ nameInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') saveName();
 });
 
-function nameAnswer() {
-  return nameRow;
-}
+const sourceButton = accEl('button', 'btn', t('setup.add_source'));
+sourceButton.type = 'button';
+sourceButton.setAttribute('aria-haspopup', 'menu');
+sourceButton.addEventListener('click', ev => {
+  ev.stopPropagation();
+  showMenu(sourceButton, addSourceItems());
+});
 
-function addSourceButton() {
-  const button = accEl('button', 'btn', t('setup.add_source'));
-  button.type = 'button';
-  button.setAttribute('aria-haspopup', 'menu');
-  button.addEventListener('click', ev => {
-    ev.stopPropagation();
-    showMenu(button, addSourceItems());
-  });
-  return button;
-}
-
-// A model picked here is the one conversations use.
-function aiButton(chat, choice) {
-  const fix = aiFix(chat, choice, picked => {
+// The fix of the model conversations use, as the vault has it now; a model
+// picked here is the one they use.
+function chatFix() {
+  const choice = vaultSettings().chat_model;
+  return aiFix(aiModelOf(choice), choice, picked => {
     rpcCall('set_vault_settings', { chat_model: picked }).catch(e => showError(e.message));
   });
-  const button = accEl('button', 'btn', fix.label);
-  button.type = 'button';
-  button.addEventListener('click', ev => {
-    if (fix.menu) ev.stopPropagation();
-    fix.run(button);
-  });
-  return button;
+}
+
+const aiButton = accEl('button', 'btn');
+aiButton.type = 'button';
+aiButton.addEventListener('click', ev => {
+  const fix = chatFix();
+  if (fix.menu) ev.stopPropagation();
+  fix.run(aiButton);
+});
+
+function aiAction() {
+  aiButton.textContent = chatFix().label;
+  return aiButton;
 }

@@ -1,6 +1,6 @@
 // Set the dates, a page of the vault area: ui.md#set-the-dates.
 
-import { accEl } from '../core/dom.js';
+import { accEl, placeChildren } from '../core/dom.js';
 import { DAY_MONTH, WEEKDAY, addDays, daysBetween, parseDate } from '../core/format.js';
 import { newGroup, rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
@@ -48,10 +48,26 @@ store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vaul
 registerVaultPage('set-dates', { close: closeVaultArea, submit: () => apply() });
 
 // ----------------------------------------------------------------------------
+// The page's elements, built for each opening (`of`, its state): the
+// proposal stays what it was when the page opened.
+const els = {};
+
 function render() {
   if (!setDates) return;
+  const opening = els.of !== setDates || !els.page.isConnected;
+  if (opening) build();
+  for (const part of els.parts) fillPart(part);
+  for (const row of rowsOf(setDates.proposal)) fillRow(row);
+  els.error.textContent = setDates.error ?? '';
+  fillFoot();
+  placeChildren(els.sheet, [...els.body, ...(setDates.error ? [els.error] : []), els.foot]);
+  if (opening) replaceVaultPage(els.page);
+}
+
+function build() {
   const { id, days, proposal } = setDates;
-  const sheet = accEl('section', 'new__sheet');
+  els.of = setDates;
+  els.sheet = accEl('section', 'new__sheet');
   const head = accEl('h2', 'pane-title new__kind');
   head.append(iconEl('#i-calendar'), t('set_dates.head'));
   const from = parseDate(days.from);
@@ -62,17 +78,18 @@ function render() {
   line.append(accEl('span', 'label', projects.get(id)?.name ?? t('set_dates.the_trip')), `${dayText(from)} \u2013 ${dayText(to)}`,
     accEl('span', 'meta', [t('trip.nights', { n: nights }), differs ? t('trip.sketch_said', { sketched: rangeText(sketched) }) : null]
       .filter(Boolean).join(' \u00b7 ')));
-  sheet.append(head, line);
+  els.body = [head, line];
+  els.parts = [];
+  els.rows = new Map();
   for (const [part, label, note] of PARTS) {
     const rows = proposal[part];
-    if (rows.length) sheet.append(...partEls(label, note, rows));
+    if (rows.length) els.body.push(...partEls(label, note, rows));
   }
-  if (!rowsOf(proposal).length) sheet.append(accEl('p', 'note', t('set_dates.no_stops')));
-  if (setDates.error) sheet.append(accEl('div', 'error-note new__error', setDates.error));
-  sheet.append(footEl());
-  const page = accEl('div', 'page');
-  page.append(sheet);
-  replaceVaultPage(page);
+  if (!rowsOf(proposal).length) els.body.push(accEl('p', 'note', t('set_dates.no_stops')));
+  els.error = accEl('div', 'error-note new__error');
+  els.foot = footEl();
+  els.page = accEl('div', 'page');
+  els.page.append(els.sheet);
 }
 
 function rangeText({ min, max, about }) {
@@ -81,59 +98,82 @@ function rangeText({ min, max, about }) {
 
 // A part's head (its rows ticked, a toggle for all of them) and its rows.
 function partEls(label, note, rows) {
-  const open = rows.filter(row => !setDates.made.has(row.key));
-  const ticked = rows.filter(row => setDates.ticked.has(row.key)).length;
+  const open = () => rows.filter(row => !setDates.made.has(row.key));
+  const all = () => open().every(row => setDates.ticked.has(row.key));
   const head = accEl('div', 'proposal-head');
-  const all = open.every(row => setDates.ticked.has(row.key));
-  const toggle = accEl('button', 'tool label', all ? t('email.select.none') : t('email.select.all'));
+  const toggle = accEl('button', 'tool label');
   toggle.type = 'button';
-  toggle.disabled = setDates.busy || !open.length;
   toggle.addEventListener('click', () => {
-    for (const row of open) {
-      if (all) setDates.ticked.delete(row.key);
+    const none = all();
+    for (const row of open()) {
+      if (none) setDates.ticked.delete(row.key);
       else setDates.ticked.add(row.key);
     }
     render();
   });
-  head.append(accEl('span', 'label', label), accEl('span', 'meta', `${t('count.of_total', { at: ticked, n: rows.length })} \u00b7 ${note}`), toggle);
+  const count = accEl('span', 'meta');
+  head.append(accEl('span', 'label', label), count, toggle);
+  els.parts.push({ rows, note, count, toggle, open, all });
   const list = accEl('ul', 'proposal');
   list.append(...rows.map(rowEl));
   return [head, list];
 }
 
+function fillPart({ rows, note, count, toggle, open, all }) {
+  const ticked = rows.filter(row => setDates.ticked.has(row.key)).length;
+  count.textContent = `${t('count.of_total', { at: ticked, n: rows.length })} \u00b7 ${note}`;
+  toggle.textContent = all() ? t('email.select.none') : t('email.select.all');
+  toggle.disabled = setDates.busy || !open().length;
+}
+
 function rowEl(row) {
   const last = row.event.type === 'stay' ? row.to : addDays(row.to, -1);
   const days = daysBetween(row.from, last) > 0 ? `${dayText(row.from)} \u2013 ${dayText(last)}` : dayText(row.from);
-  const made = setDates.made.has(row.key);
-  return proposalRow({
+  const item = proposalRow({
     key: `set-dates:${row.key}`, icon: docIcon({ kind: 'event', event: row.event }), title: row.title,
-    why: made ? t('set_dates.made') : row.why, end: [accEl('span', 'meta', days)],
-    ticked: setDates.ticked.has(row.key), disabled: setDates.busy || made,
+    why: ' ', end: [accEl('span', 'meta', days)], ticked: false,
     onTick: ticked => {
       if (ticked) setDates.ticked.add(row.key);
       else setDates.ticked.delete(row.key);
       render();
     },
   });
+  els.rows.set(row.key, { box: item.querySelector('input'), why: item.querySelector('.proposal__why') });
+  return item;
+}
+
+function fillRow(row) {
+  const made = setDates.made.has(row.key);
+  const { box, why } = els.rows.get(row.key);
+  box.checked = setDates.ticked.has(row.key);
+  box.disabled = setDates.busy || made;
+  why.textContent = made ? t('set_dates.made') : row.why ?? '';
+  why.hidden = !why.textContent;
 }
 
 // Apply, Cancel, and what Apply writes.
 function footEl() {
   const foot = accEl('div', 'new__foot');
-  const count = rowsOf(setDates.proposal).filter(row => setDates.ticked.has(row.key) && !setDates.made.has(row.key)).length;
-  const applyBtn = accEl('button', 'btn btn--primary', count ? t('proposal.apply_n', { n: count }) : t('proposal.apply'));
-  applyBtn.type = 'button';
-  applyBtn.disabled = setDates.busy;
-  applyBtn.addEventListener('click', () => apply());
+  els.apply = accEl('button', 'btn btn--primary');
+  els.apply.type = 'button';
+  els.apply.addEventListener('click', () => apply());
   const cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', closeVaultArea);
+  els.writes = accEl('span', 'meta');
+  foot.append(els.apply, cancel, els.writes);
+  return foot;
+}
+
+function fillFoot() {
+  const count = rowsOf(setDates.proposal).filter(row => setDates.ticked.has(row.key) && !setDates.made.has(row.key)).length;
+  els.apply.textContent = count ? t('proposal.apply_n', { n: count }) : t('proposal.apply');
+  els.apply.disabled = setDates.busy;
   const made = PARTS.map(([part, , , counted]) => {
     const n = setDates.proposal[part].filter(row => setDates.ticked.has(row.key) && !setDates.made.has(row.key)).length;
     return n ? counted(n) : null;
   }).filter(Boolean);
-  foot.append(applyBtn, cancel, accEl('span', 'meta', made.length ? t('set_dates.writes', { what: made.join(', ') }) : t('set_dates.writes_days')));
-  return foot;
+  els.writes.textContent = made.length ? t('set_dates.writes', { what: made.join(', ') }) : t('set_dates.writes_days');
 }
 
 // ----------------------------------------------------------------------------

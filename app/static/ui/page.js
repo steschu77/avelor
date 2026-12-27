@@ -3,7 +3,7 @@
 // place of the one shown, and the input focused before stays focused.
 
 import { $ } from '../core/dom.js';
-import { accEl } from '../core/dom.js';
+import { accEl, placeChildren } from '../core/dom.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
@@ -45,10 +45,11 @@ export function setPageFocus(key) {
   pageFocus = key;
 }
 
-// Show `page` in the vault area in place of the one shown. Pages are
-// rebuilt on every change, so the area stays scrolled where it was, and the
-// focused input keeps its focus and caret (found again by its
-// data-focus-key), unless `pageFocus` names another, which comes into view.
+// Show `page` in the vault area in place of the one shown: once as it
+// opens, or on every change for a page rebuilt whole, which stays scrolled
+// where it was, the focused input keeping its focus and caret (found again
+// by its data-focus-key), unless `pageFocus` names another, which comes
+// into view.
 export function replaceVaultPage(page) {
   const body = $('vault-area-body');
   const active = document.activeElement;
@@ -220,14 +221,16 @@ export function detailFooter(text, button) {
 // A page of parts (Settings, About): the parts one under the other, beside
 // a list that stays while they scroll. The list names each part with what
 // it is now, a press going to the part, and the pages where more is, a
-// press going there.
+// press going there. Built once when its page opens, then filled.
 
 // The page: the list's `title` and `text`, the parts' links, the `places`
-// ([name, where, open]) under `elsewhere`, and the `parts`
-// ({ id, title, scope, now, rows }).
-export function partsPage({ title, text, elsewhere, places, parts }) {
+// ([name, where, open]) under `elsewhere`, and a part for each of `ids`;
+// `fill(id, { title, scope, now, rows })` fills one, its `rows` elements
+// the page keeps.
+export function partsPage({ title, text, elsewhere, places, ids }) {
+  const parts = new Map(ids.map(id => [id, pagePart(id)]));
   const links = accEl('div', 'parts__links');
-  links.append(...parts.map(({ id, title, now }) => partLink(title, accEl('span', 'meta', now), () => showPart(id))));
+  links.append(...[...parts.values()].map(part => part.link));
   const others = accEl('div', 'parts__links');
   others.append(...places.map(([name, where, open]) => {
     const end = accEl('span', 'meta parts__place', where);
@@ -242,10 +245,10 @@ export function partsPage({ title, text, elsewhere, places, parts }) {
 
   const detail = detailPane();
   detail.classList.add('parts__detail');
-  detail.append(...parts.map(pagePart));
+  detail.append(...[...parts.values()].map(part => part.el));
   const page = listDetailPage(list, detail);
   page.classList.add('list-detail--parts');
-  return page;
+  return { page, fill: (id, content) => parts.get(id).fill(content) };
 }
 
 // A row of the list: its name, and at its end what it is now or where.
@@ -259,15 +262,27 @@ function partLink(name, end, open) {
   return row;
 }
 
-// A part: its `title`, what it holds for (`scope`), and its `rows`.
-function pagePart({ id, title, scope, rows }) {
-  const part = accEl('section', 'parts__part');
-  part.id = `part-${id}`;
-  part.setAttribute('aria-label', title);
-  const head = accEl('div', 'label section-head', title);
-  head.append(accEl('span', 'section-head__note', scope));
-  part.append(head, ...rows);
-  return part;
+// A part and its row of the list, filled with its `title`, what it holds
+// for (`scope`), what it is now (`now`) and its `rows`.
+function pagePart(id) {
+  const now = accEl('span', 'meta');
+  const link = partLink('', now, () => showPart(id));
+  const el = accEl('section', 'parts__part');
+  el.id = `part-${id}`;
+  const name = document.createTextNode('');
+  const scopeEl = accEl('span', 'section-head__note');
+  const head = accEl('div', 'label section-head');
+  head.append(name, scopeEl);
+  el.append(head);
+  const fill = ({ title, scope, now: nowText, rows }) => {
+    link.firstChild.textContent = link.firstChild.title = title;
+    now.textContent = nowText;
+    el.setAttribute('aria-label', title);
+    name.data = title;
+    scopeEl.textContent = scope;
+    placeChildren(el, [head, ...rows]);
+  };
+  return { link, el, fill };
 }
 
 // Go to the part `id`, its first control focused.
@@ -282,13 +297,19 @@ function showPart(id) {
 export function partRow(name, note, ...controls) {
   const row = accEl('div', 'part-row');
   const text = accEl('div', 'part-row__text');
-  const noteEl = accEl('span', 'note');
-  noteEl.append(...note);
-  text.append(accEl('span', 'part-row__name', name), noteEl);
-  const control = accEl('div', 'part-row__control');
-  control.append(...controls);
-  row.append(text, control);
+  text.append(accEl('span', 'part-row__name', name), accEl('span', 'note'));
+  row.append(text, accEl('div', 'part-row__control'));
+  fillPartRow(row, note, controls);
   return row;
+}
+
+// Fill the `partRow` a page keeps anew: its `note`, its `controls`, and
+// what shows `below` them.
+export function fillPartRow(row, note, controls, below = []) {
+  const [text, control] = row.children;
+  text.lastChild.replaceChildren(...note);
+  placeChildren(control, controls);
+  placeChildren(row, [text, control, ...below]);
 }
 
 // ----------------------------------------------------------------------------

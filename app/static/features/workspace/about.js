@@ -8,7 +8,9 @@ import { registerAction, runAction } from '../../core/actions.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { showError, store } from '../../model/state.js';
-import { closeVaultArea, openVaultOp, partRow, partsPage, registerVaultPage, replaceVaultPage } from '../../ui/page.js';
+import {
+  closeVaultArea, fillPartRow, openVaultOp, partRow, partsPage, registerVaultPage, replaceVaultPage,
+} from '../../ui/page.js';
 import { openLink } from '../selection.js';
 
 const REPOSITORY = 'https://github.com/steschu77/avelor';
@@ -16,14 +18,25 @@ const REPOSITORY = 'https://github.com/steschu77/avelor';
 const scheduleRenderAbout = oncePerFrame(renderAbout);
 
 let about = null; // the answer to `about`
+const els = {}; // the page's elements, built as it opens (`buildAbout`)
 
 function renderAbout() {
   if (store.getState().vault_op !== 'about' || !about) return;
-  replaceVaultPage(partsPage({
+  const opening = !els.parts?.page.isConnected;
+  if (opening) buildAbout();
+  fillLicense();
+  if (opening) replaceVaultPage(els.parts.page);
+}
+
+function buildAbout() {
+  els.parts = partsPage({
     title: t('about.name'), text: t('about.intro'), elsewhere: t('about.elsewhere'),
     places: [[t('settings.pc'), t('settings.name'), () => runAction('settings')]],
-    parts: [avelorPart(), privacyPart(), reportPart()],
-  }));
+    ids: ['avelor', 'privacy', 'report'],
+  });
+  els.parts.fill('avelor', avelorPart());
+  els.parts.fill('privacy', privacyPart());
+  els.parts.fill('report', reportPart());
 }
 
 function button(label, key, run) {
@@ -44,23 +57,28 @@ let licenseShown = false;
 function avelorPart() {
   const [name] = about.license.split('\n');
   const copyright = about.license.split('\n').find(line => line.startsWith('Copyright')) ?? '';
-  const toggle = button(licenseShown ? t('about.hide') : t('about.show'), 'license', () => {
+  els.toggle = button('', 'license', () => {
     licenseShown = !licenseShown;
     scheduleRenderAbout();
   });
-  toggle.setAttribute('aria-expanded', String(licenseShown));
-  const license = partRow(name, [t('about.license_note')], toggle);
-  if (licenseShown) license.append(accEl('pre', 'about__text', about.license.trim()));
+  els.license = partRow(name, [t('about.license_note')], els.toggle);
+  els.text = accEl('pre', 'about__text', about.license.trim());
   return {
-    id: 'avelor', title: 'Avelor', scope: '', now: about.version,
+    title: 'Avelor', scope: '', now: about.version,
     rows: [
       partRow(t('about.version', { version: about.version }), [copyright],
         button(t('about.source'), 'source', () => openLink(REPOSITORY))),
-      license,
+      els.license,
       partRow(t('about.licenses'), [t('about.licenses_note')],
         button(t('about.on_github'), 'notices', () => openLink(`${REPOSITORY}/blob/main/THIRD-PARTY-NOTICES.txt`))),
     ],
   };
+}
+
+function fillLicense() {
+  els.toggle.textContent = licenseShown ? t('about.hide') : t('about.show');
+  els.toggle.setAttribute('aria-expanded', String(licenseShown));
+  fillPartRow(els.license, [t('about.license_note')], [els.toggle], licenseShown ? [els.text] : []);
 }
 
 // ----------------------------------------------------------------------------
@@ -68,7 +86,7 @@ function avelorPart() {
 
 function privacyPart() {
   return {
-    id: 'privacy', title: t('about.privacy'), scope: '', now: '',
+    title: t('about.privacy'), scope: '', now: '',
     rows: [
       partRow(t('about.google'), [t('about.google_note')]),
       partRow(t('about.ai'), [t('about.ai_note')]),
@@ -85,7 +103,7 @@ function privacyPart() {
 function reportPart() {
   const log = accEl('span', 'mono about__path', about.log);
   return {
-    id: 'report', title: t('about.report'), scope: '', now: '',
+    title: t('about.report'), scope: '', now: '',
     rows: [
       partRow(t('about.issue'), [t('about.issue_note')],
         button(t('about.open_issue'), 'issue', () => openLink(`${REPOSITORY}/issues/new`))),

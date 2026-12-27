@@ -668,7 +668,7 @@ function recurringPaymentFields(doc, add) {
             add(t('props.schedule'), scheduleField(schedule, {
                 periods: PERIODS, from, key: 'schedule', bind: editField,
                 onChange: rule => write({ schedule: [scheduleLine(rule, from)] }),
-            }));
+            }).field);
         } else {
             add(t('props.schedule'), scheduleText(recurring.schedule ?? []));
         }

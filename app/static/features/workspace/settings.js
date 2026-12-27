@@ -11,9 +11,9 @@ import { newEventCalendar, pickNewEventCalendar } from '../../model/calendar.js'
 import { entities, makeMe, me, setMe } from '../../model/entities.js';
 import { showError, store, vaultIndexing, vaultOpen } from '../../model/state.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
-import { accSeg, keyedSeg } from '../../ui/segmented.js';
+import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
 import {
-  closeVaultArea, openVaultOp, partRow, partsPage, registerVaultPage, replaceVaultPage, setPageFocus,
+  closeVaultArea, fillPartRow, openVaultOp, partRow, partsPage, registerVaultPage, replaceVaultPage,
 } from '../../ui/page.js';
 import { contactMenu } from '../facts.js';
 import { calendarMenu } from '../panel/event-fields.js';
@@ -23,15 +23,49 @@ const SHORTCUT = 'Ctrl+,';
 
 const scheduleRenderSettings = oncePerFrame(renderSettings);
 
+const els = {}; // the page's elements, built as it opens (`buildSettings`)
+let focusNext = null; // the focus key of the control to focus once drawn (`openSettings`)
+
 // A page of parts (`partsPage`), each saying where its settings hold (`scope`)
 // and what it is set to now, as the list says it (`now`).
 function renderSettings() {
   const { vault_op, language } = store.getState();
   if (vault_op !== 'settings' || !language) return;
-  replaceVaultPage(partsPage({
+  const opening = !els.parts?.page.isConnected;
+  if (opening) buildSettings();
+  els.parts.fill('look', lookPart(language));
+  els.parts.fill('you', youPart());
+  els.parts.fill('pc', pcPart());
+  if (opening) replaceVaultPage(els.parts.page);
+  if (focusNext) els.parts.page.querySelector(`[data-focus-key="${focusNext}"]`)?.focus();
+  focusNext = null;
+}
+
+function buildSettings() {
+  els.parts = partsPage({
     title: t('settings.name'), text: t('settings.intro'), elsewhere: t('settings.elsewhere'), places: PLACES,
-    parts: [lookPart(language), youPart(), pcPart()],
-  }));
+    ids: ['look', 'you', 'pc'],
+  });
+  els.languageBox = settingBox('language', box => showMenu(box, languageItems(), { matchWidth: true }));
+  els.language = partRow(t('settings.language'), []);
+  els.address = null;
+  els.themeSeg = settingSeg(t('settings.theme'), 'theme', THEMES, pickedTheme(), setTheme);
+  els.theme = partRow(t('settings.theme'), [], els.themeSeg);
+
+  els.whoBox = settingBox('who', box => {
+    const id = me();
+    contactMenu(box, id && `@${id}`, ref => setMe(ref?.slice(1) ?? null), t('settings.who'), { make: makeMe });
+  });
+  els.who = partRow(t('settings.who'), [t('settings.who_note')], els.whoBox);
+  els.calendarBox = settingBox('calendar', box =>
+    calendarMenu(box, newEventCalendar(), pickNewEventCalendar, t('settings.calendar'), { writable: true }));
+  els.calendar = partRow(t('settings.calendar'), [t('settings.calendar_note')], els.calendarBox);
+  els.noVault = partRow(t('settings.who'), [t('settings.per_vault')], vaultButtons());
+
+  els.kept = null;
+  els.remove = button(t('settings.remove_dots'), 'remove', () => showRemoval(true), 'btn btn--danger-text');
+  els.removeRow = partRow(t('settings.remove'), [t('settings.remove_note')]);
+  els.removal = removalEl();
 }
 
 // What is set elsewhere: its name, the place, and how it opens.
@@ -48,9 +82,7 @@ const PLACES = [
 ];
 
 // ----------------------------------------------------------------------------
-// The controls of a row, `name` their setting's, found again by `key`. What
-// is the vault's waits until it is read (`busy`): until then it isn't known
-// which of the ids kept are its own.
+// The controls of a row, `name` their setting's, found again by `key`.
 function settingSeg(name, key, options, current, onPick) {
   const seg = keyedSeg(accSeg(options, current, onPick), options, key);
   seg.setAttribute('role', 'group');
@@ -58,11 +90,10 @@ function settingSeg(name, key, options, current, onPick) {
   return seg;
 }
 
-function settingBox(name, key, label, hint, open, busy = false) {
-  const box = dropBox(accEl('button'), label, hint);
-  box.disabled = busy;
+// A press on the box opens `open(box)`; `fillBox` says what it shows.
+function settingBox(key, open) {
+  const box = accEl('button');
   box.dataset.focusKey = key;
-  box.setAttribute('aria-label', `${name}: ${label}`);
   box.addEventListener('click', ev => {
     ev.stopPropagation();
     open(box);
@@ -70,18 +101,35 @@ function settingBox(name, key, label, hint, open, busy = false) {
   return box;
 }
 
+// What is the vault's waits until it is read (`busy`): until then it isn't
+// known which of the ids kept are its own.
+function fillBox(box, name, label, hint = '', busy = false) {
+  dropBox(box, label, hint);
+  box.disabled = busy;
+  box.setAttribute('aria-label', `${name}: ${label}`);
+}
+
+function button(label, key, run, className = 'btn') {
+  const el = accEl('button', className, label);
+  el.type = 'button';
+  el.dataset.focusKey = key;
+  el.addEventListener('click', run);
+  return el;
+}
+
 // ----------------------------------------------------------------------------
 // Look and language
 
 function lookPart(language) {
   return {
-    id: 'look', title: t('settings.look'), scope: t('settings.every'), now: `${languageName(language.run)} \u00b7 ${shownTheme()}`,
+    title: t('settings.look'), scope: t('settings.every'), now: `${languageName(language.run)} \u00b7 ${shownTheme()}`,
     rows: [languageRow(language), themeRow()],
   };
 }
 
 // The language and its form of address, both from the next start; what is
-// picked for it stands in the place of what the row does.
+// picked for it stands in the place of what the row does. The forms are the
+// language's: another's are another control.
 function languageRow({ picked, formal, run, run_formal, system, all }) {
   const name = t('settings.language');
   const id = picked ?? system;
@@ -93,21 +141,26 @@ function languageRow({ picked, formal, run, run_formal, system, all }) {
     note.splice(0, 1, accEl('span', 'settings__next', t('settings.next', { language })));
     if (form) note.push(` ${form.says}`);
   }
-  const controls = [];
-  if (form) {
+  if (form && els.addressOf !== id) {
     const options = forms.map((one, i) => [Boolean(i), one.name, { title: one.says }]);
-    controls.push(settingSeg(t('settings.address'), 'address', options, formal, value => setLanguage({ formal: value })));
+    els.address = settingSeg(t('settings.address'), 'address', options, formal, value => setLanguage({ formal: value }));
+    els.addressOf = id;
   }
-  const items = [
+  if (form) setSeg(els.address, formal);
+  fillBox(els.languageBox, name, picked ? languageName(id) : t('settings.system'), picked ? '' : languageName(id));
+  fillPartRow(els.language, note, form ? [els.address, els.languageBox] : [els.languageBox]);
+  return els.language;
+}
+
+function languageItems() {
+  const { picked, run, system, all } = store.getState().language;
+  return [
     { label: t('settings.system'), hint: languageName(system), checked: !picked, run: () => setLanguage({ picked: null }) },
     ...all.map((language, i) => ({
       label: languageName(language.id), desc: language.id === run ? '' : nameIn(locale, language.id), separator: i === 0,
       checked: picked === language.id, run: () => setLanguage({ picked: language.id }),
     })),
   ];
-  controls.push(settingBox(name, 'language', picked ? languageName(id) : t('settings.system'), picked ? '' : languageName(id),
-    box => showMenu(box, items, { matchWidth: true })));
-  return partRow(name, note, ...controls);
 }
 
 // A language by its own name, which some write small, and in another's words.
@@ -136,10 +189,10 @@ function shownTheme() {
 }
 
 function themeRow() {
-  const name = t('settings.theme');
   const picked = pickedTheme();
-  const note = THEME_NOTES[picked] ?? t('settings.theme_system', { theme: shownTheme() });
-  return partRow(name, [note], settingSeg(name, 'theme', THEMES, picked, setTheme));
+  setSeg(els.themeSeg, picked);
+  fillPartRow(els.theme, [THEME_NOTES[picked] ?? t('settings.theme_system', { theme: shownTheme() })], [els.themeSeg]);
+  return els.theme;
 }
 
 function setTheme(theme) {
@@ -160,39 +213,21 @@ function setLanguage(change) {
 }
 
 // ----------------------------------------------------------------------------
-// The user in the vault
+// The user in the vault: who the user is, a contact of the vault or a new
+// one by its name, and the calendar a new event starts with
+// (`newEntryArgs`, model/new-entry.js).
 
 function youPart() {
-  const open = vaultOpen();
+  if (!vaultOpen()) return { title: t('settings.you_none'), scope: '', now: '', rows: [els.noVault] };
+  const who = me();
+  const calendar = newEventCalendar();
+  fillBox(els.whoBox, t('settings.who'), who ? entities.get(who).title || t('untitled') : t('facts.nobody'), '', vaultIndexing());
+  fillBox(els.calendarBox, t('settings.calendar'), calendar ? entities.get(calendar).title || t('untitled') : t('watch.none'), '',
+    vaultIndexing());
   return {
-    id: 'you', title: open ? t('settings.you', { vault: store.getState().vault_name }) : t('settings.you_none'),
-    scope: open ? t('settings.this_vault') : '', now: entities.get(me())?.title ?? '',
-    rows: open ? [meRow(), calendarRow()] : [noVaultRow()],
+    title: t('settings.you', { vault: store.getState().vault_name }), scope: t('settings.this_vault'),
+    now: entities.get(who)?.title ?? '', rows: [els.who, els.calendar],
   };
-}
-
-
-// Who the user is: a contact of the vault, or a new one by its name.
-function meRow() {
-  const name = t('settings.who');
-  const id = me();
-  const label = id ? entities.get(id).title || t('untitled') : t('facts.nobody');
-  return partRow(name, [t('settings.who_note')], settingBox(name, 'who', label, '',
-    box => contactMenu(box, id && `@${id}`, ref => setMe(ref?.slice(1) ?? null), name, { make: makeMe }), vaultIndexing()));
-}
-
-
-// The calendar a new event starts with (`newEntryArgs`, model/new-entry.js).
-function calendarRow() {
-  const name = t('settings.calendar');
-  const id = newEventCalendar();
-  const label = id ? entities.get(id).title || t('untitled') : t('watch.none');
-  return partRow(name, [t('settings.calendar_note')], settingBox(name, 'calendar', label, '',
-    box => calendarMenu(box, id, pickNewEventCalendar, name, { writable: true }), vaultIndexing()));
-}
-
-function noVaultRow() {
-  return partRow(t('settings.who'), [t('settings.per_vault')], vaultButtons());
 }
 
 // ----------------------------------------------------------------------------
@@ -210,21 +245,25 @@ function countKept() {
   });
 }
 
+// What is kept is drawn from each answer.
 function pcPart() {
   const size = kept ? fileSize(kept.settings + kept.secrets + kept.catalog + kept.journal + kept.web + kept.log) : '';
+  if (kept && els.keptOf !== kept) {
+    els.kept = keptEl();
+    els.keptOf = kept;
+  }
+  fillGone();
+  fillPartRow(els.removeRow, [t('settings.remove_note')], removing ? [] : [els.remove], removing ? [els.removal] : []);
   return {
-    id: 'pc', title: t('settings.pc'), scope: kept ? t('settings.outside', { size }) : '', now: size,
-    rows: [...(kept ? [keptEl()] : []), removeRow()],
+    title: t('settings.pc'), scope: kept ? t('settings.outside', { size }) : '', now: size,
+    rows: [...(kept ? [els.kept] : []), els.removeRow],
   };
 }
 
 function keptEl() {
   const el = accEl('div', 'kept');
   const folder = accEl('div', 'kept__folder');
-  const show = accEl('button', 'btn', t('sidebar.show_in_folder'));
-  show.type = 'button';
-  show.dataset.focusKey = 'show-data';
-  show.addEventListener('click', () => rpcCall('reveal_data').catch(e => showError(e.message)));
+  const show = button(t('sidebar.show_in_folder'), 'show-data', () => rpcCall('reveal_data').catch(e => showError(e.message)));
   folder.append(accEl('span', 'mono truncate-start', kept.folder), show);
   el.append(folder);
   for (const [name, note, bytes] of [
@@ -255,52 +294,40 @@ function secretsText() {
 
 // The removal: its first click says what goes and what stays, its second
 // does it.
-function removeRow() {
-  const remove = accEl('button', 'btn btn--danger-text', t('settings.remove_dots'));
-  remove.type = 'button';
-  remove.dataset.focusKey = 'remove';
-  remove.addEventListener('click', () => showRemoval(true));
-  const row = partRow(t('settings.remove'), [t('settings.remove_note')], ...(removing ? [] : [remove]));
-  if (removing) row.append(removalEl());
-  return row;
-}
-
 function removalEl() {
   const el = accEl('div', 'removal prose');
   el.setAttribute('role', 'alertdialog');
   el.setAttribute('aria-label', t('settings.remove'));
-  const list = accEl('ul');
-  for (const text of [
+  els.gone = accEl('ul');
+  const go = button(t('settings.remove_quit'), 'remove-quit', () => rpcCall('remove_data').catch(e => showError(e.message)),
+    'btn btn--danger');
+  els.keep = button(t('field.cancel'), 'keep', () => showRemoval(false));
+  const foot = accEl('div', 'removal__foot');
+  foot.append(go, els.keep);
+  el.append(accEl('p', '', t('settings.gone')), els.gone, foot);
+  return el;
+}
+
+function fillGone() {
+  els.gone.replaceChildren(...[
     t('settings.gone.vaults'),
     ...(!kept || kept.google || kept.ai ? [t('settings.gone.secrets')] : []),
     ...(!kept || kept.google ? [t('settings.gone.google')] : []),
     t('settings.gone.start'),
-  ]) list.append(accEl('li', '', text));
-  const go = accEl('button', 'btn btn--danger', t('settings.remove_quit'));
-  go.type = 'button';
-  go.dataset.focusKey = 'remove-quit';
-  go.addEventListener('click', () => rpcCall('remove_data').catch(e => showError(e.message)));
-  const keep = accEl('button', 'btn', t('field.cancel'));
-  keep.type = 'button';
-  keep.dataset.focusKey = 'keep';
-  keep.addEventListener('click', () => showRemoval(false));
-  const foot = accEl('div', 'removal__foot');
-  foot.append(go, keep);
-  el.append(accEl('p', '', t('settings.gone')), list, foot);
-  return el;
+  ].map(text => accEl('li', '', text)));
 }
 
 function showRemoval(on) {
   removing = on;
-  setPageFocus(on ? 'keep' : 'remove');
   renderSettings();
+  (on ? els.keep : els.remove).focus();
 }
 
 // ----------------------------------------------------------------------------
 // Open the page, the focus on the control `key`, if given.
 function openSettings(key) {
   removing = false;
-  if (key) setPageFocus(key);
+  focusNext = key ?? null;
   openVaultOp('settings');
   scheduleRenderSettings();
   countKept();

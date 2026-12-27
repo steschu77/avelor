@@ -111,19 +111,16 @@ function renderForm(d) {
     accEl('span', 'meta', account?.['bank-account']?.number ?? ''));
   row(t('props.party'), newTextInput(d, 'party', t('rp_new.party_placeholder'), { onInput }), accEl('span', 'note', t('rp_new.party_note')));
 
-  const schedule = row(t('props.schedule'));
-  const renderEvery = () => {
-    schedule.replaceChildren(scheduleField(d.rule, {
-      periods: PERIODS, from: parseDate(d.from) ?? new Date(), key: 'recurring-payment:schedule',
-      bind: (input, set) => input.addEventListener('change', () => set(input.value)),
-      onChange: rule => {
-        d.rule = rule;
-        renderEvery();
-        renderFoot(d);
-      },
-    }));
-  };
-  renderEvery();
+  const every = scheduleField(d.rule, {
+    periods: PERIODS, from: parseDate(d.from) ?? new Date(), key: 'recurring-payment:schedule',
+    bind: (input, set) => input.addEventListener('change', () => set(input.value)),
+    onChange: rule => {
+      d.rule = rule;
+      every.fill(rule, parseDate(d.from) ?? new Date());
+      renderFoot(d);
+    },
+  });
+  row(t('props.schedule'), every.field);
 
   d.els.from = newDateInput(d.from, value => {
     d.from = value;

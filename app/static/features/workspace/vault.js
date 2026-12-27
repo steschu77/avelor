@@ -5,7 +5,7 @@
 // Also `switchVault` and `revealVault`, which the sidebar's vault menu
 // offers too.
 
-import { accEl, oncePerFrame } from '../../core/dom.js';
+import { accEl, oncePerFrame, placeChildren } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 
 import { newGroup, rpcCall } from '../../core/rpc.js';
@@ -13,7 +13,7 @@ import { t } from '../../core/text.js';
 import { aliases, vaultSettings } from '../../model/entities.js';
 import { showError } from '../../model/state.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { accSeg } from '../../ui/segmented.js';
+import { accSeg, setSeg } from '../../ui/segmented.js';
 import { CLASSIFICATIONS } from './models.js';
 import { trySave } from '../../model/documents.js';
 import { structureCall } from '../../model/structure.js';
@@ -29,32 +29,53 @@ let tidying = false; // while contacts_tidy runs
 let counted = null;
 let counting = false;
 
+// The page's elements, built as it opens and again as the vault opens or
+// closes (`buildVault`); `open`: whether they are an open vault's.
+const els = {};
+
 function renderVault() {
   const state = store.getState();
   if (state.vault_op !== 'vault') {
     counted = null;
     return;
   }
-  const page = accEl('div', 'page vault');
+  const open = vaultOpen();
+  const opening = !els.page?.isConnected || els.open !== open;
+  if (opening) buildVault(open);
+  if (open) fillVault(state);
+  if (opening) replaceVaultPage(els.page);
+}
 
-  if (!vaultOpen()) {
-    page.append(accEl('div', 'page-title', t('workspace.vault')),
+function buildVault(open) {
+  els.open = open;
+  els.page = accEl('div', 'page vault');
+  if (!open) {
+    els.page.append(accEl('div', 'page-title', t('workspace.vault')),
       accEl('div', 'page-text', t('vault.none_text')),
       vaultButtons());
-    replaceVaultPage(page);
     return;
   }
-
+  els.name = accEl('div', 'page-title');
+  els.summary = accEl('span', 'meta');
   const head = accEl('div', 'page-head');
-  head.append(accEl('div', 'page-title', state.vault_name),
-    accEl('span', 'meta', vaultSummary(state)));
-  page.append(head,
-    accEl('div', 'mono truncate-start', state.vault_path),
-    renderVaultActions(),
-    renderVaultClassification());
-  if (aliases.size) page.append(renderMerged(state));
-  if (state.vault_errors.length) page.append(renderVaultErrors(state.vault_errors));
-  replaceVaultPage(page);
+  head.append(els.name, els.summary);
+  els.path = accEl('div', 'mono truncate-start');
+  els.always = [head, els.path, vaultActions(), classificationPart()];
+  els.merged = mergedPart();
+  els.errors = accEl('div', 'vault__errors');
+  els.errorsOf = null;
+}
+
+function fillVault(state) {
+  els.name.textContent = state.vault_name;
+  els.summary.textContent = vaultSummary(state);
+  els.path.textContent = state.vault_path;
+  fillClassification();
+  if (aliases.size) fillMerged(state);
+  if (state.vault_errors !== els.errorsOf) fillErrors(state.vault_errors);
+  placeChildren(els.page, [
+    ...els.always, ...(aliases.size ? [els.merged] : []), ...(state.vault_errors.length ? [els.errors] : []),
+  ]);
 }
 
 // The file count, marked as indexing until the indexing is done.
@@ -64,7 +85,7 @@ function vaultSummary({ vault_state, files_total }) {
 }
 
 // The open vault's Show in folder, Rebuild index and Switch vault.
-function renderVaultActions() {
+function vaultActions() {
   const actions = accEl('div', 'vault__actions');
   const reveal = accEl('button', 'btn', t('sidebar.show_in_folder'));
   reveal.type = 'button';
@@ -82,34 +103,49 @@ function renderVaultActions() {
 
 // What reaches a model of what has no classification of its own
 // (vault.md#vault-config, `set_vault_settings`).
-function renderVaultClassification() {
+const classification = () => vaultSettings().classification ?? 'open';
+
+function classificationPart() {
   const part = accEl('div', 'vault__class');
   part.append(accEl('div', 'label section-head', t('vault.classification')));
-  const current = vaultSettings().classification ?? 'open';
   const options = CLASSIFICATIONS.map(([value, label, means]) => [value, label, { title: means }]);
-  const seg = accSeg(options, current, classification => {
-    rpcCall('set_vault_settings', { classification }).catch(e => showError(e.message));
+  els.classSeg = accSeg(options, classification(), picked => {
+    rpcCall('set_vault_settings', { classification: picked }).catch(e => showError(e.message));
   });
-  const means = CLASSIFICATIONS.find(([value]) => value === current)?.[2] ?? '';
-  part.append(seg, accEl('div', 'meta', t('vault.classification_note', { means })));
+  els.means = accEl('div', 'meta');
+  part.append(els.classSeg, els.means);
   return part;
+}
+
+function fillClassification() {
+  const current = classification();
+  setSeg(els.classSeg, current);
+  const means = CLASSIFICATIONS.find(([value]) => value === current)?.[2] ?? '';
+  els.means.textContent = t('vault.classification_note', { means });
 }
 
 // The contacts merged into others, whose old ids still find the kept ones
 // (vault.md#contact), how many entries still name them, and Tidy up.
-function renderMerged(state) {
+function mergedPart() {
+  const part = accEl('div', 'vault__merged');
+  els.mergedCount = accEl('span', 'section-head__note');
+  const head = accEl('div', 'label section-head', t('vault.merged'));
+  head.append(els.mergedCount);
+  els.named = accEl('div', 'meta');
+  els.tidy = accEl('button', 'btn', t('vault.tidy'));
+  els.tidy.type = 'button';
+  els.tidy.addEventListener('click', tidyContacts);
+  part.append(head, els.named, els.tidy);
+  return part;
+}
+
+function fillMerged(state) {
   const key = [state.vault_state, ...[...aliases].map(pair => pair.join('>')).sort()].join();
   if (counted?.key !== key) countNamed(key);
   const reply = counted?.key === key ? counted.reply : null;
-  const part = accEl('div', 'vault__merged');
-  const head = accEl('div', 'label section-head', t('vault.merged'));
-  head.append(accEl('span', 'section-head__note', String(aliases.size)));
-  const tidy = accEl('button', 'btn', t('vault.tidy'));
-  tidy.type = 'button';
-  tidy.disabled = tidying;
-  tidy.addEventListener('click', tidyContacts);
-  part.append(head, accEl('div', 'meta', reply ? namedText(reply) : t('vault.merged_note')), tidy);
-  return part;
+  els.mergedCount.textContent = String(aliases.size);
+  els.named.textContent = reply ? namedText(reply) : t('vault.merged_note');
+  els.tidy.disabled = tidying;
 }
 
 function countNamed(key) {
@@ -127,20 +163,19 @@ function namedText({ rewritten, kept }) {
   return kept ? `${named} ${t('contacts_tidy.kept', { n: kept })}` : named;
 }
 
-// The files the indexing couldn't read, each with the reason.
-function renderVaultErrors(errors) {
-  const part = accEl('div', 'vault__errors');
+// The files the indexing couldn't read, each with the reason, drawn from
+// each list of them.
+function fillErrors(errors) {
+  els.errorsOf = errors;
   const head = accEl('div', 'label section-head', t('vault.unreadable_files'));
   head.append(accEl('span', 'section-head__note', String(errors.length)));
-  part.append(head);
-  for (const { path, error } of errors) {
+  els.errors.replaceChildren(head, ...errors.map(({ path, error }) => {
     const row = accEl('div', 'list-row vault__file');
     const name = accEl('span', 'mono truncate-start', path);
     name.title = path;
     row.append(name, accEl('span', 'meta', error));
-    part.append(row);
-  }
-  return part;
+    return row;
+  }));
 }
 
 // Re-render while visible when the op or the vault changes.
