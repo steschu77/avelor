@@ -9,5 +9,7 @@ bank-account:
   number: 0042-7318-5539
   currency: USD
   balance: 0.0
-  holder: Alexander and Maya Yahnek
   bank: First Bank of Springfield
+  holders:
+  - '@01a07772-b000-713b-8a40-dae23a1e74cd'
+  - '@01a07772-b000-7d57-b88f-02fb1ddef317'

@@ -1,6 +1,6 @@
 """Bank accounts, monthly statements and recurring payments (story.md §5.7)."""
 
-from core import Ref
+from core import ContactLink, Ref
 
 ALEX = 'Alexander Yahnek'
 # Each account's statements watch (p9).
@@ -28,8 +28,9 @@ def build(f):
           fmt='yaml', id='01955b3b-ca80-7fef-afbe-46d15556d9a1')
     f.ent('bnk:housefund', 'Accounts', 'House fund', f.t('2023-01-02 09:00'), f.created(),
           {'bank-account': {'type': 'savings', 'number': '0042-7318-5539', 'currency': 'USD',
-                            'balance': 0.0, 'holder': 'Alexander and Maya Yahnek',
-                            'bank': 'First Bank of Springfield'}},
+                            'balance': 0.0,
+                            'bank': 'First Bank of Springfield',
+                            'holders': [ContactLink('cnt:alex'), ContactLink('cnt:maya')]}},
           fmt='yaml', projects=['prj:pit'])
 
     def statement(key, title, month, origin, account, rows, *, id=None):
@@ -74,7 +75,7 @@ def build(f):
 
     monthly = 'RRULE:FREQ=MONTHLY;BYMONTHDAY='
     recurring_payment('rcp:rent', 'Rent, Unit 4B', '2026-08-01', SHADY, monthly + '1', -1150.00,
-                      'housing', until='2026-10-31')
+                      'housing', until='2026-10-31', linked='doc:lease')
     recurring_payment('rcp:plant', 'Salary, Springfield Power Station', '2026-08-01', PLANT,
                       monthly + '1', 3120.00, 'income', until='2026-11-30')
     recurring_payment('rcp:power', POWER, '2026-08-15', POWER, monthly + '15', -60.00, 'utilities',

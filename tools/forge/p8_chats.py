@@ -138,7 +138,7 @@ def build(f):
          'corroded line tends to fail at the worst moment.'),
         ('q3', 'a2', 'me', '2026-11-03 07:10:00', 'Is the house haunted?'),
         ('a3', 'q3', claude, '2026-11-03 07:10:08',
-         'None of your documents mention a haunting. Finding 31 of the inspection reports '
+         'None of your documents mention a haunting. Finding 31 of [the inspection](id:{{doc:inspection}}) reports '
          '"unexplained noises in the attic at night" and recommends a wildlife specialist.\n\n'
          'Most likely raccoons.'),
         ('q4', 'a3', 'me', '2026-11-03 07:15:40', 'Make that a task.'),
@@ -199,7 +199,7 @@ def build(f):
          'living room.'),
         ('q3', 'a2', 'me', '2026-12-05 06:27:00', 'Snow. Oma walked to school in snow.'),
         ('a3', 'q3', claude, '2026-12-05 06:27:04',
-         "Uphill both ways, according to the family chat. The airport didn't."),
+         "Uphill both ways, according to [the family chat](id:{{cvn:yahnekhq}}). The airport didn't."),
     ], linked='eml:cancel1', projects=['prj:oma'], tags=['oma'])
 
     # -- C10 Diesel's pickup ------------------------------------------------------------------------

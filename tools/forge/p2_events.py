@@ -105,7 +105,7 @@ def build(f):
                      'Tom Bradley <tom@springfield-homes.example>',
                      'Escrow Office <escrow@springfield-title.example>',
                      'Alexander Yahnek <alex@example.com>'],
-          projects=['prj:pit'],
+          linked='doc:closing', projects=['prj:pit'],
           body='Bring: the ID (the new one!), the cashier\'s check, Maya, a pen that works.')
     event('evt:plumber', 'cal:personal', 'Brothers Plumbing (emergency)', '2026-10-16 07:30',
           '2026-10-16 09:00', location='1313 Mockingbird Lane, Springfield 12345',
@@ -194,7 +194,7 @@ def build(f):
           body='Noon for us, 7 pm for Oma. She will still say "Guten Morgen".')
     event('evt:critters', 'cal:family', 'Critter Busters: attic', '2026-11-12 08:00',
           '2026-11-12 09:00', location='1313 Mockingbird Lane, Springfield 12345',
-          threads=['thd:raccoon'], projects=['prj:pit'],
+          linked='doc:crittersinvoice', threads=['thd:raccoon'], projects=['prj:pit'],
           body='Ray from Critter Busters. Lisa wants to watch. Lisa is not allowed in the attic.')
     event('evt:omalands', 'cal:family', 'Oma lands', '2026-11-24 15:40', '2026-11-24 16:30',
           location='Springfield Regional Airport, arrivals', projects=['prj:oma'], tags=['oma'],
@@ -219,7 +219,7 @@ def build(f):
           body='Oma reads a story. Maya: "a short one, Mama".')
     event('evt:critters2', 'cal:family', 'Critter Busters: Herr Waschbär', '2026-12-15 08:00',
           '2026-12-15 09:00', location='1313 Mockingbird Lane, Springfield 12345',
-          threads=['thd:raccoon'], projects=['prj:pit'],
+          linked='doc:crittersinvoice2', threads=['thd:raccoon'], projects=['prj:pit'],
           body='Ray again. Oma wants to say goodbye to him. Him meaning the raccoon.')
     event('evt:heiligabend', 'cal:family', 'Heiligabend', '2026-12-24 18:00', '2026-12-24 21:00',
           projects=['prj:oma'], tags=['oma'], body="Presents, Oma's way. Candles: real.")

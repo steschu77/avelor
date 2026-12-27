@@ -13,10 +13,10 @@ Close on **Oct 15**, move on **Oct 31**, find out what finding 31 is.
 | Attic | raccoons | until Nov 12 |
 | Garage | the next car | Maya: "No." |
 
-- [x] Close on the house
+- [x] [Close on the house](id:{{doc:closing}})
 - [x] Move in
 - [ ] Unpack box 38 of 52
-- [ ] Fix the stair railing (finding 12)
+- [ ] Fix the stair railing ([finding 12](id:{{doc:inspection}}))
 
 > Finding 31: Unexplained noises in the attic at night. Recommend an evaluation by a wildlife specialist.
 >
@@ -43,10 +43,10 @@ ELEANOR = """Sell her to someone who deserves her.
 
 ## Before the sale
 
-- [x] Find the title (Shoebox Day, Sep 5)
-- [x] Ad on ClassicWheels
-- [x] Test drive
-- [x] Bill of sale, title transfer
+- [x] Find [the title](id:{{doc:title}}) (Shoebox Day, Sep 5)
+- [x] [Ad on ClassicWheels](id:{{web:ad}})
+- [x] [Test drive](id:{{evt:testdrive}})
+- [x] [Bill of sale](id:{{doc:billofsale}}), title transfer
 - [x] Cancel the insurance
 
 ## Rules
@@ -62,7 +62,7 @@ JOB = """Mission accepted. This project will not self-destruct.
 | --- | --- |
 | Fast Lane Auto | ghosted |
 | DreamJobz | scam ("we're like a family here") |
-| Cogsworth Classic Restoration | **hired**, started Dec 1 |
+| Cogsworth Classic Restoration | **[hired](id:{{doc:offer}})**, started Dec 1 |
 
 Carburetor clock, Fridays at four: 47, 47, 47. Christmas party: **45:58**.
 """
@@ -77,7 +77,7 @@ LISA = """pls don't read this dad
 
 ADULT = """Paperwork. The final boss.
 
-The ID card, the insurance, the change of address, and whatever the car warranty people want.
+The [ID card](id:{{thd:id}}), the [insurance](id:{{rec:insurance}}), the [change of address](id:{{lst:address}}), and whatever the car warranty people want.
 """
 
 EURO = """Paris, Prague, Hamburg (Oma). Lisa's verdict: "mid".
@@ -91,16 +91,16 @@ RESTO = """11 years, 4 states, 1 very patient wife.
 | 2017 | Engine rebuilt (the 289) |
 | 2019 | Highland Green paint |
 | 2021 | Interior, finally |
-| 2026 | Sold to Dom. Take care of her. |
+| 2026 | Sold to [Dom](id:{{cnt:dom}}). Take care of her. |
 """
 
-OMA = """Oma is coming for Thanksgiving. Then Oma is staying.
+OMA = """[Oma](id:{{cnt:oma}}) is coming for Thanksgiving. Then Oma is staying.
 
 | Flight | Date | What happened |
 | --- | --- | --- |
-| HF 228 | Nov 24 | landed. One suitcase didn't. |
-| HF 229 | Dec 5 | cancelled: snow in Hamburg |
-| HF 229 | Dec 17 | cancelled: strike |
+| HF 228 | Nov 24 | landed. [One suitcase](id:{{thd:suitcase}}) didn't. |
+| HF 229 | Dec 5 | [cancelled](id:{{eml:cancel1}}): snow in Hamburg |
+| HF 229 | Dec 17 | [cancelled](id:{{eml:cancel2}}): strike |
 | HF 229 | Jan 2 | Gus was right |
 
 Beagles 2, Oma 0.
@@ -115,7 +115,7 @@ Speedy Mart, behind the car wash, after dark.
 | Nov 15 | the air pump (out of order since 2014) |
 | Nov 18 | the ice machine |
 | Nov 21 | the car wash |
-| Dec 5 | Diesel's pickup: the 12-volt battery, 47 minutes |
+| Dec 5 | [Diesel's pickup](id:{{rec:pickup}}): the 12-volt battery, 47 minutes |
 | Dec 12 | an electric minivan at pump 4 |
 | Dec 27 | Rita's mother's scooter (don't tell anyone) |
 """

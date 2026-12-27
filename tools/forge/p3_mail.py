@@ -1,6 +1,7 @@
 """Mails fetched from the two Google accounts (story.md §5.2, §5.10)."""
 
 from core import Ref
+from pdf import pdf
 
 ALEX = 'Alexander Yahnek <alex@example.com>'
 MUSTANG = 'Alex Yahnek <mustang67@example.net>'
@@ -52,20 +53,33 @@ RELATIVES = [OMA.replace('Ingrid Brenner', 'Ingrid'), ALEX, MAYA,
 
 def build(f):
     def mail(key, account, title, when, frm, to, body, *, cc=(), bcc=(), threads=(),
-             projects=(), tags=(), starred=None, id=None, msgid=None):
+             projects=(), tags=(), starred=None, id=None, msgid=None, answers=None,
+             linked=None, files=()):
+        """answers: the mail it replies to, one written above; files: what is
+        attached, each as (its name, its bytes)."""
         date = f.t(when)
         domain = (frm.split('@')[1].rstrip('>') if '@' in frm else 'example.com')
-        props = [('message-id', msgid or f.message_id(key, date, domain)),
-                 ('gmail-id', f.gmail_id(key, date))]
+        msgid = msgid or f.message_id(key, date, domain)
+        props = [('message-id', msgid), ('gmail-id', f.gmail_id(key, date))]
         roles = {'email': {'from': frm, 'to': list(to)}}
         if cc:
             roles['email']['cc'] = list(cc)
         if bcc:
             roles['email']['bcc'] = list(bcc)
+        above = replied[answers] if answers else []
+        if above:
+            roles['email']['in-reply-to'] = above[-1]
+            roles['email']['references'] = above
+        replied[key] = above + [msgid]
         if threads:
             roles['message'] = {'threads': [Ref(t) for t in threads]}
-        return f.ent(key, 'Email', title, date, f.remote(account, *props), roles, body,
-                     projects=projects, tags=tags, starred=starred, id=id)
+        f.ent(key, 'Email', title, date, f.remote(account, *props), roles, body,
+              projects=projects, tags=tags, starred=starred, id=id, linked=linked)
+        for name, data in files:
+            f.ent(f'{key}/{name}', 'Attachments', name.rsplit('.', 1)[0], date,
+                  f.remote(account, *props), {'document': {}}, linked=key, original=(name, data))
+
+    replied = {}  # by mail, the message ids of its replies' `references`
 
     a, m = 'acc:alex', 'acc:mustang'
 
@@ -84,7 +98,7 @@ def build(f):
          'suitable date and time.\n\nPlease bring your current ID card and a current biometric '
          'passport photo.\n\nRegards,  \nRegistration Office Springfield',
          threads=['thd:id'], projects=['prj:adult'], tags=['authority'],
-         id='01a0c342-0940-7ad5-b11e-91446123a44c',
+         id='01a0c342-0940-7ad5-b11e-91446123a44c', answers='eml:idrequest',
          msgid='<20260921091800.a44c@springfield.example>')
     mail('eml:booked', a, 'Appointment booked', '2026-09-21 09:29',
          'Springfield Booking System <booking@springfield.example>', [ALEX],
@@ -129,6 +143,7 @@ def build(f):
              projects=['prj:eleanor'], tags=['eleanor'])
     mail('eml:iknow', m, "Re: $500 and my cousin's jet ski?", '2026-09-17 23:59', MUSTANG,
          ['JetSkiDave <reply-4471@classicwheels.example>'], 'I know what I have.',
+         answers='eml:lowball2',
          projects=['prj:eleanor'], tags=['eleanor'])
     for key, when, subject in [
             ('eml:warranty1', '2026-09-18 10:00', "FINAL NOTICE: Your vehicle's extended warranty"),
@@ -164,11 +179,12 @@ def build(f):
          'alive for eleven years with parts from four states and one very patient wife.\n\n'
          'I\'d like to do that for your customers. My résumé is attached.\n\nAlexander Yahnek  \n'
          '+1-555-0167\n\nAttached: alexander-yahnek-resume.pdf',
+         files=[('alexander-yahnek-resume.pdf', pdf(RESUME))],
          threads=['thd:cogs'], projects=['prj:job'])
     mail('eml:autoreply', a, 'Thanks for your application!', '2026-10-01 21:40',
          'Cogsworth Classic Restoration <jobs@cogsworth-restoration.example>', [ALEX],
          'Thanks for your application! Rita reads every one herself, usually on Sundays, '
-         'usually with coffee.\n\nCogsworth Classic Restoration  \nWe restore time.',
+         'usually with coffee.\n\nCogsworth Classic Restoration  \nWe restore time.', answers='eml:apply',
          threads=['thd:cogs'], projects=['prj:job'])
     mail('eml:dreamjobz', a, 'Exciting opportunity!!! 🚀', '2026-10-02 08:13',
          'Brad (Talent Ninja) <brad@dreamjobz.example>', [ALEX],
@@ -179,7 +195,7 @@ def build(f):
     mail('eml:invite', a, 'Interview invitation', '2026-10-06 10:02', RITA, [ALEX],
          'Hi Alexander,\n\nLiked your letter. Short ones are rare.\n\nCome by on Tuesday, '
          'October 13, at 2 pm. There is a skills test: you rebuild a four-barrel carburetor '
-         'while I watch. Bring your own 7/16 wrench.\n\nRita',
+         'while I watch. Bring your own 7/16 wrench.\n\nRita', answers='eml:apply',
          threads=['thd:cogs'], projects=['prj:job'])
     mail('eml:skills', a, 'Skills test', '2026-10-13 18:30', RITA, [ALEX],
          '47 minutes. My record is 46.\n\nYou\'ll hear from me next week.\n\nRita',
@@ -203,7 +219,7 @@ def build(f):
          'Pivot! Movers <bookings@pivot-movers.example>', [ALEX],
          'Hi Alexander,\n\nYour move is booked: Saturday, October 31. Your crew arrives at 08:00.'
          '\n\nCrew: 3 movers, 1 truck. Crew lead: Ross.\n\nDeposit received: $250.00\n\n'
-         'Pivot! Movers  \nWe get it around the corner.',
+         'Pivot! Movers  \nWe get it around the corner.', linked='doc:quote',
          threads=['thd:couch'], projects=['prj:pit'])
     mail('eml:claim', a, 'Damage claim: sofa', '2026-11-02 21:10', ALEX, [PIVOT],
          'Hello,\n\nOn Saturday your crew moved our sofa up the stairs at 1313 Mockingbird Lane. '
@@ -214,12 +230,12 @@ def build(f):
     mail('eml:pivotreply', a, 'Re: Damage claim: sofa', '2026-11-05 11:30', PIVOT, [ALEX],
          'Dear Mr. Yahnek,\n\nThank you for your message. Our crew reports that the sofa was '
          'already "like that".\n\nAlso, the crew yelled "pivot" as per our training.\n\nWe have '
-         'closed your claim.\n\nPivot! Movers, Customer Care',
+         'closed your claim.\n\nPivot! Movers, Customer Care', answers='eml:claim',
          threads=['thd:couch'], projects=['prj:pit'], tags=['waiting'])
     mail('eml:exhibit', a, 'Re: Re: Damage claim: sofa', '2026-11-06 08:45', ALEX, [PIVOT],
          'Hello,\n\nExhibit A: the sofa on October 30, in one piece (photo 1).\n\nExhibit B: '
          'the sofa on October 31, in two pieces (photo 2).\n\nPlease reopen the claim.\n\n'
-         'Alexander Yahnek\n\nAttached: exhibit-a.jpg, exhibit-b.jpg',
+         'Alexander Yahnek\n\nAttached: exhibit-a.jpg, exhibit-b.jpg', answers='eml:pivotreply',
          threads=['thd:couch'], projects=['prj:pit'], tags=['waiting'])
 
     # -- Deposit, raccoons ---------------------------------------------------------------
@@ -243,7 +259,7 @@ def build(f):
          'Cousine ist das passiert!!!\n\nGanz liebe Grüße an alle,  \nEure Ingrid 🌻',
          tags=['oma'])
     mail('eml:omapls', a, 'Re: FW: FW: FW: WICHTIG!!! Wenn du das nicht an 10 Leute schickst…',
-         '2026-10-18 07:30', LISA, RELATIVES, 'oma pls',
+         '2026-10-18 07:30', LISA, RELATIVES, 'oma pls', answers='eml:chain',
          tags=['oma'])
     mail('eml:lebkuchen', a, 'Lebkuchen für Lisa', '2026-11-01 09:20', OMA,
          [ALEX, MAYA, LISA],
@@ -251,6 +267,7 @@ def build(f):
          'Diesmal abgetippt, weil Alex meine Schrift nicht lesen kann (der Computer konnte '
          'es!).\n\nIch lande am 24. November um 15:40. Holt mich mit dem großen Auto ab.\n\n'
          'Eure Oma\n\nAttached: Lebkuchen-Rezept.pdf',
+         files=[('Lebkuchen-Rezept.pdf', pdf(REZEPT))],
          starred=True, tags=['oma'])
     mail('eml:slips', a, 'Field trip Oct 29: permission slips due Tuesday', '2026-10-19 17:10',
          KEATING, [ALEX, MAYA],
@@ -297,22 +314,23 @@ def build(f):
          FERNBAHN, [ALEX],
          'Your ticket\n\n- Thu 15.07.2027, Hamburg Hbf 09:46 → Berlin Hbf 11:31, FB 1025\n'
          '- 2 adults, 1 child, car 7, seats 61–63\n\n'
-         'Show this mail or the attached ticket on the train.\n\nFernbahn. Gute Fahrt!', **trip)
+         'Show this mail or the attached ticket on the train.\n\nFernbahn. Gute Fahrt!',
+         files=[('Fahrkarte-FB1025.pdf', pdf(TICKET))], **trip)
     mail('eml:hf228change', a, 'Flugzeitenänderung: HF 228 am 18.07.2027', '2026-12-18 07:52',
          HANSE, [ALEX],
          'Dear passenger,\n\ndue to a schedule change, your flight HF 228 Berlin → Springfield '
          'on 18.07.2027 now departs at 13:40 instead of 11:25 and arrives at 16:25.\n\n'
-         'Booking X7K2PL. No action is needed.\n\nHanseflug', **trip)
+         'Booking X7K2PL. No action is needed.\n\nHanseflug', linked='evt:hf228', **trip)
 
     # -- Acts IV and V: the couch, the deposit, the plant ------------------------------------
     mail('eml:couchfollow', a, 'Re: Re: Re: Damage claim: sofa', '2026-11-20 09:00', ALEX,
          [PIVOT],
          'Hello,\n\nFollowing up on my claim of November 2. The couch is still two couches.\n\n'
-         'Alexander Yahnek', threads=['thd:couch'], projects=['prj:pit'])
+         'Alexander Yahnek', answers='eml:exhibit', threads=['thd:couch'], projects=['prj:pit'])
     mail('eml:pivotross', a, 'Re: Re: Re: Damage claim: sofa', '2026-11-23 14:00', PIVOT, [ALEX],
          'Dear Mr. Yahnek,\n\nWe have reopened your claim. Ross will come by on Wednesday, '
          'December 2, at 5:30 pm. Ross says he knows exactly what to do.\n\nPivot! Movers, '
-         'Customer Care', threads=['thd:couch'], projects=['prj:pit'])
+         'Customer Care', answers='eml:couchfollow', threads=['thd:couch'], projects=['prj:pit'])
     mail('eml:pivotresolved', a, 'Claim resolved: your sofa', '2026-12-02 19:10', PIVOT, [ALEX],
          'Dear Mr. Yahnek,\n\nRoss reports that your sofa is now a sectional. Sectionals are '
          'very popular this year.\n\nNo charge. We have closed your claim.\n\nPivot! Movers, '
@@ -322,7 +340,7 @@ def build(f):
          SHADY, [ALEX],
          'Dear Mr. Yahnek,\n\nAfter review, we have refunded the remaining $375.00 to your '
          'account today.\n\nPlease note that light bulbs remain the tenant\'s responsibility.\n\n'
-         'Regards,  \nMrs. Petrillo, Property Manager',
+         'Regards,  \nMrs. Petrillo, Property Manager', answers='eml:dispute',
          threads=['thd:deposit'], projects=['prj:pit', 'prj:adult'])
     mail('eml:stapler', a, 'About that stapler', '2026-12-04 10:30', BILL, [ALEX],
          'Alex,\n\nYeahhh... I\'m gonna need you to go ahead and bring back that red stapler. '
@@ -410,6 +428,46 @@ def build(f):
          'bald ab. Rufen Sie noch heute 1-555-0100 an.\n\nDies ist Ihre letzte Mahnung.',
          tags=['sus'])
 
+
+RESUME = """ALEXANDER YAHNEK
+alex@example.com, +1-555-0167
+
+WORK
+2015 - today   Springfield Power Station, motor pool: mechanic
+               Forklifts, golf carts, anything with a battery or a leak
+
+OF MY OWN
+2015 - 2026    1967 Ford Mustang Fastback, from a rusted shell
+               Engine 2017, paint 2019, interior 2021
+
+SKILLS
+Carburetors, by ear. Own wrenches.
+"""
+
+REZEPT = """OMAS LEBKUCHEN
+
+500 g Honig
+250 g Zucker
+1 kg Mehl
+2 Eier
+Lebkuchengewürz, viel
+
+Honig und Zucker erwärmen, den Rest unterrühren, über Nacht ruhen lassen.
+Bei 180 °C 15 Minuten backen. Nicht zu dunkel, Alex!
+"""
+
+TICKET = """FERNBAHN
+Fahrkarte / Ticket
+
+FB 1025
+Do 15.07.2027   Hamburg Hbf  09:46
+                Berlin Hbf   11:31
+
+2 Erwachsene, 1 Kind
+Wagen 7, Plätze 61-63
+
+Gute Fahrt!
+"""
 
 REBOOKED = """Sehr geehrter Herr Yahnek,
 

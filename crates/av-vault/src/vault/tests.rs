@@ -3141,7 +3141,7 @@ fn the_forged_recurring_payments_hold_their_transactions() {
         found,
         [
             ("Mortgage".to_string(), 0, true),
-            ("Rent, Unit 4B".to_string(), 3, false),
+            ("Rent, Unit 4B".to_string(), 3, true),
             ("Salary, Cogsworth".to_string(), 0, true),
             ("Salary, Springfield Power Station".to_string(), 4, false),
             ("Springfield Power & Light".to_string(), 4, false),

@@ -12,7 +12,7 @@ import yaml
 UTC = dt.timezone.utc
 ROLE_ORDER = ['project', 'thread', 'calendar', 'bank-account', 'document', 'message',
               'statement', 'recurring-payment', 'event', 'task', 'contact', 'id-documents',
-              'record', 'list', 'email', 'conversation']
+              'record', 'list', 'email', 'conversation', 'bill']
 TYPE_RULES = [('project', 'prj'), ('calendar', 'cal'), ('thread', 'thd'),
               ('bank-account', 'bnk'), ('contact', 'cnt'), ('event', 'evt'), ('task', 'tsk'),
               ('list', 'lst'), ('email', 'eml'), ('conversation', 'cvn'),
@@ -94,8 +94,13 @@ class Ref:
         self.key = key
 
 
-class ContactLink(Ref):
-    """A ContactRef to a contact of the vault: its id as `@<id>`."""
+class ItemLink(Ref):
+    """A reference in a field that may hold a text too, as `@<id>`: a record's
+    to any item, its key saying what it is."""
+
+
+class ContactLink(ItemLink):
+    """A ContactRef to a contact of the vault."""
 
 
 class Forge:
@@ -163,7 +168,8 @@ class Forge:
     # -- entities ------------------------------------------------------------
     def ent(self, key, folder, title, date, source, roles, body=None, fmt='md',
             projects=(), tags=(), linked=None, starred=None, archived=None, rename=None,
-            extra=None, id=None, id_at=None, filename=None, **opts):
+            extra=None, id=None, id_at=None, filename=None, original=None, **opts):
+        """original: the file a document stands for, as (its name, its bytes)."""
         eid = self.fixed_id(key, id) if id else self.new_id(key, id_at or self.id_time(date))
         fields = {'id': eid}
         if title is not None:
@@ -193,7 +199,8 @@ class Forge:
         if unknown:
             raise ValueError(f'{key}: unknown roles {unknown}')
         self.entities.append(dict(key=key, folder=folder, fields=fields, body=body,
-                                  fmt=fmt, roles=roles, filename=filename, opts=opts))
+                                  fmt=fmt, roles=roles, filename=filename,
+                                  original=original, opts=opts))
         return eid
 
     def raw_file(self, path, text, **opts):
@@ -204,12 +211,14 @@ class Forge:
         if isinstance(value, Ref):
             if value.key not in self.ids:
                 raise KeyError(f'unresolved reference {value.key}')
-            prefix = '@' if isinstance(value, ContactLink) else ''
+            prefix = '@' if isinstance(value, ItemLink) else ''
             return prefix + self.ids[value.key]
         if isinstance(value, dict):
             return {k: self.resolve(v) for k, v in value.items()}
         if isinstance(value, (list, tuple)):
             return [self.resolve(v) for v in value]
+        if isinstance(value, str):
+            return self.resolve_text(value)
         return value
 
     def filename(self, e):
@@ -225,7 +234,7 @@ class Forge:
     def render(self, e):
         text = dump(self.resolve(e['fields']))
         if e['fmt'] == 'md':
-            body = e['body'] or ''
+            body = self.resolve_text(e['body'] or '')
             if body and not body.endswith('\n'):
                 body += '\n'
             return f'---\n{text}---\n{body}'
@@ -235,14 +244,21 @@ class Forge:
         """(relative path, text, opts) for every file."""
         out = []
         for e in self.entities:
-            path = f"{e['folder']}/{self.filename(e)}" if e['folder'] else self.filename(e)
-            out.append((path, self.render(e), e['opts']))
+            folder = f"{e['folder']}/" if e['folder'] else ''
+            name = self.filename(e)
+            if e['original']:
+                came_as, data = e['original']
+                file = name.rsplit('.', 1)[0] + '.' + came_as.rsplit('.', 1)[1].lower()
+                e['fields']['document']['original'] = {
+                    'file': file, 'name': came_as, 'size': len(data)}
+                out.append((folder + file, data, {}))
+            out.append((folder + name, self.render(e), e['opts']))
         for path, text, opts in self.raw:
             out.append((path, self.resolve_text(text), opts))
         return out
 
     def resolve_text(self, text):
-        """Raw files may name ids as {{key}}."""
+        """A text may name an id as {{key}}, as the `id:` links in it do."""
         return re.sub(r'\{\{([^}]+)\}\}', lambda m: self.ids[m.group(1)], text)
 
     # -- common shapes -------------------------------------------------------

@@ -1,13 +1,15 @@
 """Scans from the Shoebox and Downloads watches, and the two existing
 letters (story.md §5.10)."""
 
-from core import Ref
+from core import ContactLink, Ref
+from pdf import pdf
 
 
 def build(f):
     def scan(key, watch, origin, title, when, genre, body, *, threads=(), sender=None,
-             author=None, linked=None, projects=(), tags=(), id=None, readonly=False,
-             document=True):
+             recipient=None, author=None, linked=None, projects=(), tags=(), id=None,
+             readonly=False, document=True, bill=None, **kw):
+        """bill: what it asks for, as (amount, number or None, due day or None)."""
         roles = {}
         if document:
             doc = {}
@@ -16,15 +18,24 @@ def build(f):
             if author:
                 doc['author'] = author
             roles['document'] = doc
-        if threads or sender:
+        if threads or sender or recipient:
             msg = {}
             if threads:
                 msg['threads'] = [Ref(t) for t in threads]
             if sender:
                 msg['sender'] = sender
+            if recipient:
+                msg['recipient'] = recipient
             roles['message'] = msg
+        if bill:
+            amount, number, due = bill
+            roles['bill'] = {**({'number': number} if number else {}), 'amount': amount,
+                             **({'due': f.d(due)} if due else {})}
         return f.ent(key, 'Scans', title, f.t(when), f.scan(watch, origin), roles, body,
-                     projects=projects, tags=tags, linked=linked, id=id, readonly=readonly)
+                     projects=projects, tags=tags, linked=linked, id=id, readonly=readonly, **kw)
+
+    alex, shady, critters = (ContactLink(f'cnt:{c}') for c in ('alex', 'shady', 'critters'))
+    pivot, plumbing = ContactLink('cnt:pivot'), ContactLink('cnt:plumbing')
 
     sb, dl = 'watch:shoebox', 'watch:downloads'
 
@@ -41,10 +52,10 @@ def build(f):
     # -- Shoebox Day, Sep 5 -------------------------------------------------------
     scan('msg:lease', sb, ['IMG_0412.jpg', 'IMG_0413.jpg', 'IMG_0414.jpg'],
          'Lease termination confirmation', '2026-08-28 09:00', 'letter', LEASE,
-         threads=['thd:deposit'], sender='Shady Pines Properties',
+         threads=['thd:deposit'], sender=shady, recipient=alex, linked='doc:lease',
          projects=['prj:pit', 'prj:adult'])
     scan('doc:title', sb, ['IMG_0420.jpg'], 'Certificate of Title — 1967 Ford Mustang',
-         '2015-06-20 10:00', 'certificate', TITLE, projects=['prj:eleanor', 'prj:resto'],
+         '2015-06-20 10:00', 'certificate', TITLE, linked='rec:eleanor', projects=['prj:eleanor', 'prj:resto'],
          tags=['eleanor'])
     scan('doc:coupon', sb, ['IMG_0421.jpg'], 'Two large pizzas for $9.99', '2009-03-01 12:00',
          'coupon', 'TWO LARGE PIZZAS FOR $9.99\n\nAny toppings. Pickup only.\n\n'
@@ -58,7 +69,8 @@ def build(f):
          '| 6 glazed | $7.20 |\n| Coffee, large | $2.40 |\n| **Total** | **$9.60** |\n\n'
          'Thank you! Dough-n\'t be a stranger.', tags=['receipt'])
     scan('doc:omaletter', sb, ['IMG_0440.jpg', 'IMG_0441.jpg'], 'Liebe Familie',
-         '2026-08-20 16:00', 'letter', OMA_LETTER, author='Ingrid Brenner', tags=['oma'])
+         '2026-08-20 16:00', 'letter', OMA_LETTER, author='Ingrid Brenner',
+         sender=ContactLink('cnt:oma'), tags=['oma'])
     scan('doc:fortune', sb, ['IMG_0450.jpg'], 'What you seek is in a box', '2026-09-05 13:40',
          'note', 'What you seek is in a box.\n\nLucky numbers: 19, 67, 289')
     scan('doc:important', sb, ['IMG_0457.jpg'], 'IMPORTANT??', '2026-09-05 13:52', 'note',
@@ -76,17 +88,24 @@ def build(f):
          tags=['school'])
     scan('doc:billofsale', sb, ['IMG_0533.jpg', 'IMG_0534.jpg'],
          'Bill of sale — 1967 Ford Mustang Fastback', '2026-10-10 14:30', 'contract',
-         BILL_OF_SALE, threads=['thd:dom'], projects=['prj:eleanor', 'prj:pit'],
+         BILL_OF_SALE, linked='rec:eleanor', threads=['thd:dom'], projects=['prj:eleanor', 'prj:pit'],
          tags=['eleanor'])
     scan('msg:depositstatement', sb, ['IMG_0611.jpg'], 'Security deposit statement',
          '2026-11-09 11:00', 'statement', DEPOSIT, threads=['thd:deposit'],
-         sender='Shady Pines Properties', projects=['prj:pit', 'prj:adult'], tags=['waiting'])
+         sender=shady, recipient=alex, linked='doc:lease', projects=['prj:pit', 'prj:adult'],
+         tags=['waiting'])
+    # What the deposit was paid for, photographed for the dispute.
+    scan('doc:lease', sb, ['IMG_0612.jpg', 'IMG_0613.jpg'], 'Lease — Shady Pines, Unit 4B',
+         '2025-02-20 16:00', 'contract', LEASE_1 + '\n' + LEASE_2, sender=shady, recipient=alex,
+         projects=['prj:adult'], original=('IMG_0612.pdf', pdf(LEASE_1, LEASE_2)),
+         id_at=f.t('2026-11-10 15:30'))
     scan('doc:crittersinvoice', sb, ['IMG_0640.jpg'], 'Invoice — Critter Busters',
          '2026-11-12 09:10', 'bill',
          'CRITTER BUSTERS  \nInvoice 2026-1112\n\n| Service | Amount |\n| --- | --- |\n'
          '| Attic inspection | $45.00 |\n| Humane removal, 2 raccoons | $120.00 |\n'
          '| **Total** | **$165.00** |\n\n2 raccoons relocated. 0 ghosts found. Ghost removal '
          'not included.\n\nPaid by card. Thank you!',
+         sender=critters, bill=(165.0, '2026-1112', None), linked='rec:house',
          threads=['thd:raccoon'], projects=['prj:pit'], tags=['bill', 'paid'])
 
     # -- Acts IV and V -----------------------------------------------------------------
@@ -111,6 +130,7 @@ def build(f):
          'SHADY PINES PROPERTIES  \n400 Pine Street, Springfield 12345\n\n| Service | Amount |\n'
          '| --- | --- |\n| Storage of one (1) suitcase, Nov 28–30, including labor | $75.00 |\n'
          '| **Total** | **$75.00** |\n\nPaid by card. — Mrs. Petrillo',
+         sender=shady, recipient=alex, bill=(75.0, None, None),
          threads=['thd:suitcase', 'thd:deposit'], projects=['prj:oma', 'prj:pit'],
          tags=['bill', 'paid'])
     scan('doc:fridgenote', sb, ['IMG_0760.jpg'], 'Alex, der Waschbär ist wieder da',
@@ -123,59 +143,73 @@ def build(f):
          'CRITTER BUSTERS  \nInvoice 2026-1215\n\n| Service | Amount |\n| --- | --- |\n'
          '| Humane removal, 1 raccoon | $95.00 |\n| **Total** | **$95.00** |\n\n1 raccoon '
          'relocated. It had Lebkuchen. Please don\'t feed the raccoons.\n\nPaid by card. '
-         'Thank you!', threads=['thd:raccoon'], projects=['prj:pit'], tags=['bill', 'paid'])
+         'Thank you!', sender=critters, bill=(95.0, '2026-1215', None), linked='rec:house',
+         threads=['thd:raccoon'], projects=['prj:pit'], tags=['bill', 'paid'])
+    # For her renewal, and for the trip: masked, as the contact's own ID documents are.
+    scan('doc:mayapass', sb, ['IMG_0710.jpg', 'IMG_0711.jpg'], 'Passport — Maya Yahnek',
+         '2026-11-28 10:20', 'passport', MAYA_PASS, linked='cnt:maya', projects=['prj:summer'],
+         tags=['travel'], original=('IMG_0710.pdf', pdf(MAYA_PASS, 'Signature of bearer: M. Yahnek')),
+         extra={'classification': 'masked'})
 
     # -- Downloads (PDF watch) -------------------------------------------------------
     scan('doc:inspection', dl, ['home_inspection_report.pdf'],
          'Home inspection report — 1313 Mockingbird Lane', '2026-08-20 16:30', 'report',
-         INSPECTION, projects=['prj:pit'])
+         INSPECTION, linked='rec:house', projects=['prj:pit'])
     scan('doc:preapproval', dl, ['mortgage_preapproval.pdf'], 'Mortgage pre-approval',
          '2026-08-25 11:00', 'letter',
          'FIRST BANK OF SPRINGFIELD\n\nDear Mr. and Mrs. Yahnek,\n\nBased on the information you '
          'provided, you are pre-approved for a mortgage of up to $250,000.\n\nThis '
          'pre-approval is valid for 90 days.\n\nFirst Bank of Springfield, Mortgage Team',
-         projects=['prj:pit'])
+         sender='First Bank of Springfield', recipient=alex, projects=['prj:pit'])
     scan('doc:quote', dl, ['pivot_movers_quote.pdf'], 'Moving quote — Pivot! Movers',
          '2026-10-08 10:00', 'quote',
          'PIVOT! MOVERS  \nWe get it around the corner.\n\nQuote for Alexander Yahnek, '
          'Saturday, October 31\n\nFrom: Shady Pines Apartments, Unit 4B  \nTo: 1313 Mockingbird '
          'Lane\n\nIncludes: 3 movers, 1 truck, unlimited pivoting.\n\nTotal: $1,390.00 '
          '(deposit $250.00, due on booking)',
-         threads=['thd:couch'], projects=['prj:pit'])
+         sender=pivot, recipient=alex, threads=['thd:couch'], projects=['prj:pit'])
     scan('doc:plumbing', dl, ['brothers_plumbing_invoice.pdf'], 'Invoice — Brothers Plumbing',
          '2026-10-16 09:05', 'bill',
-         'BROTHERS PLUMBING  \nYour leak is in another castle.\n\n| Service | Amount |\n'
+         'BROTHERS PLUMBING  \nYour leak is in another castle.\n\nInvoice BP-2210, payable by '
+         'October 30\n\n| Service | Amount |\n'
          '| --- | --- |\n| Emergency call-out, 7:30 am | $150.00 |\n| Burst pipe under the '
          'kitchen sink | $230.00 |\n| **Total** | **$380.00** |\n\nThank you for choosing '
-         'the Brothers!', projects=['prj:pit'], tags=['bill', 'paid'])
+         'the Brothers!', sender=plumbing, recipient=alex, linked='rec:house',
+         bill=(380.0, 'BP-2210', '2026-10-30'), projects=['prj:pit'], tags=['bill', 'paid'])
     scan('doc:closing', dl, ['closing_disclosure_SIGNED.pdf'], 'Closing disclosure (signed)',
-         '2026-10-15 11:30', 'contract', CLOSING, projects=['prj:pit'], readonly=True)
+         '2026-10-15 11:30', 'contract', CLOSING, linked='rec:house', projects=['prj:pit'],
+         readonly=True)
     scan('doc:offer', dl, ['cogsworth_offer_letter.pdf'], 'Offer letter — Restoration Mechanic',
-         '2026-10-20 09:12', 'letter', OFFER, threads=['thd:cogs'], projects=['prj:job'])
+         '2026-10-20 09:12', 'letter', OFFER, sender=ContactLink('cnt:rita'),
+         recipient=alex, threads=['thd:cogs'], projects=['prj:job'])
     scan('doc:adoption', dl, ['shelter_adoption_contract.pdf'], 'Adoption contract — Pickles',
          '2026-10-24 11:40', 'contract',
          'SPRINGFIELD ANIMAL SHELTER\n\nAdoption contract\n\n| | |\n| --- | --- |\n'
          '| Name | Pickles |\n| Breed | Beagle mix |\n| Age | about 2 years |\n'
          '| Microchip | 985141000012345 |\n| Adoption fee | $150.00 |\n\nAdopter: Alexander '
          'Yahnek. The adopter promises walks, vet visits, and no more than a reasonable '
-         'number of treats.', projects=['prj:lisa'], tags=['pickles'])
+         'number of treats.', linked='rec:pickles', projects=['prj:lisa'], tags=['pickles'])
     scan('doc:vetinvoice', dl, ['vet_invoice_2026-10-28.pdf'], 'Invoice — Springfield Vet Clinic',
          '2026-10-28 18:05', 'bill',
-         'SPRINGFIELD VET CLINIC\n\nPatient: Pickles (dog, beagle mix)\n\n| Service | Amount |\n'
-         '| --- | --- |\n| First checkup | $65.00 |\n| Heartworm test | $30.00 |\n'
+         'SPRINGFIELD VET CLINIC\n\nInvoice 4471-1\n\nPatient: Pickles (dog, beagle mix)\n\n'
+         '| Service | Amount |\n| --- | --- |\n| First checkup | $65.00 |\n| Heartworm test | $30.00 |\n'
          '| **Total** | **$95.00** |\n\nNotes: healthy, slightly overweight. Fewer treats.',
+         sender='Springfield Vet Clinic', recipient=alex, linked='rec:pickles',
+         bill=(95.0, '4471-1', None),
          projects=['prj:lisa'], tags=['bill', 'paid', 'pickles'])
     scan('doc:pivotfinal', dl, ['pivot_movers_final_invoice.pdf'], 'Invoice — Pivot! Movers',
          '2026-10-31 15:30', 'bill',
-         'PIVOT! MOVERS\n\nFinal invoice, Saturday, October 31\n\nTotal $1,390.00, deposit '
+         'PIVOT! MOVERS\n\nFinal invoice 1031-7, Saturday, October 31\n\nTotal $1,390.00, deposit '
          '$250.00 paid, due today: $1,140.00\n\nThank you for moving with Pivot!',
+         sender=pivot, recipient=alex, linked='doc:quote', bill=(1140.0, '1031-7', '2026-10-31'),
          projects=['prj:pit'], tags=['bill', 'paid'])
     scan('doc:vetinvoice2', dl, ['vet_invoice_2026-12-07.pdf'], 'Invoice — Springfield Vet Clinic',
          '2026-12-07 18:10', 'bill',
-         'SPRINGFIELD VET CLINIC\n\nPatient: Pickles (dog, beagle mix)\n\n| Service | Amount |\n'
-         '| --- | --- |\n| Emergency visit: chocolate (from a boot) | $95.00 |\n'
+         'SPRINGFIELD VET CLINIC\n\nInvoice 4471-2\n\nPatient: Pickles (dog, beagle mix)\n\n'
+         '| Service | Amount |\n| --- | --- |\n| Emergency visit: chocolate (from a boot) | $95.00 |\n'
          '| Treatment | $50.00 |\n| **Total** | **$145.00** |\n\nNotes: fine. No more chocolate '
-         'in boots.', projects=['prj:lisa'], tags=['bill', 'paid', 'pickles'])
+         'in boots.', sender='Springfield Vet Clinic', recipient=alex, linked='rec:pickles',
+         bill=(145.0, '4471-2', None), projects=['prj:lisa'], tags=['bill', 'paid', 'pickles'])
 
 
 PIR = """HANSEFLUG — PROPERTY IRREGULARITY REPORT
@@ -236,6 +270,38 @@ Please note: nail holes, light bulbs and general cleanliness are inspected caref
 
 Regards,
 Mrs. Petrillo, Property Manager
+"""
+
+LEASE_1 = """SHADY PINES PROPERTIES
+400 Pine Street, Springfield 12345
+
+LEASE
+
+Unit 4B, from March 1, 2025
+
+Tenants: Alexander Yahnek, Maya Yahnek
+
+1. Rent: $1,150.00 a month, due on the 1st.
+2. Security deposit: $1,150.00, returned within 14 days of the inspection.
+"""
+
+LEASE_2 = """3. Notice: 60 days, in writing.
+4. Nail holes and light bulbs are looked at with great care.
+
+Signed February 20, 2025
+
+A. Yahnek, M. Yahnek
+Mrs. Petrillo, Property Manager
+"""
+
+MAYA_PASS = """PASSPORT
+
+Name: Maya Yahnek
+Date of birth: June 2, 1993
+Passport no.: C7M2R5Q1T
+Issued: September 3, 2017
+Expires: September 2, 2027
+Authority: Springfield Passport Agency
 """
 
 TITLE = """CERTIFICATE OF TITLE — MOTOR VEHICLE

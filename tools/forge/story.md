@@ -281,7 +281,8 @@ Remembered mail filters (`fetch-email.filter`):
 - alex@example.com: labels `House`, `Eleanor`, `Oma` (any); from
   `pivot-movers.example`, `shadypines.example`,
   `cogsworth-restoration.example`, `hanseflug.example`; since `week`;
-  auto-update on; `last-fetch` 2027-01-01T21:05 (story time).
+  auto-update on; attachments on, PDFs only; `last-fetch` 2027-01-01T21:05
+  (story time).
 - mustang67: words `Mustang`; from `classicwheels.example`; since `custom`,
   after 2026-09-15.
 
@@ -318,10 +319,11 @@ Files in the folders:
 - **Shoebox**: the 13 photos of Shoebox Day (§5.10), `IMG_0502.jpg` (the
   permission slip, Oct 19), `IMG_0533.jpg` and `IMG_0534.jpg` (the bill of
   sale, Oct 10), `IMG_0611.jpg` (the deposit statement, Nov 9),
-  `IMG_0640.jpg` (Critter Busters' invoice, Nov 12), and the photos of
+  `IMG_0612.jpg` and `IMG_0613.jpg` (the lease, Nov 10), `IMG_0640.jpg` (Critter Busters' invoice, Nov 12), and the photos of
   Acts IV and V: `IMG_0652.jpg` (the air pump's sign, Nov 15),
   `IMG_0671.jpg` (Oma's baggage form, Nov 24), `IMG_0688.jpg` (the air
   fryer's receipt, Nov 27), `IMG_0702.jpg` (the farewell card, Nov 27),
+  `IMG_0710.jpg` and `IMG_0711.jpg` (Maya's passport, Nov 28),
   `IMG_0731.jpg` (the storage invoice, Nov 30), `IMG_0760.jpg` (Oma's
   fridge note, Dec 10), `IMG_0772.jpg` (Critter Busters' second invoice,
   Dec 15).
@@ -374,7 +376,7 @@ Members are listed in date order. `msg` = a letter or document with the
 **T1 — ID Card Renewal** (Adulting; existing): the letter (scan, Aug 27) ·
 task "Renew ID card" · Alex's email (Sep 21 09:15) · the office's reply ·
 "Appointment booked" · the appointment (event, Sep 24) · "ID Card Pickup"
-(scan, Oct 2). Linked: two transactions (photo booth, fee), conversation C1.
+(scan, Oct 2). Linked: two transactions (photo booth, fee), conversation C1, the ID card on Alex's contact.
 
 **T2 — Eleanor — Dom** (Operation Eleanor):
 
@@ -428,10 +430,10 @@ and bring back that red stapler" (Dec 4).
 
 | Date | Member | Type, source |
 |---|---|---|
-| Aug 28 | Lease termination confirmation (3 pages, Shoebox Day) | doc, scan |
+| Aug 28 | Lease termination confirmation (3 pages, Shoebox Day), linked to the lease (§5.10) | doc, scan |
 | Oct 31 | Moving day (also in T5) | evt, Family |
 | Nov 2 10:00 | Move-out inspection, Unit 4B | evt, Personal |
-| Nov 9 | Security deposit statement: −$300 nail holes, −$75 light bulb | doc, scan |
+| Nov 9 | Security deposit statement: −$300 nail holes, −$75 light bulb; linked to the lease | doc, scan |
 | Nov 9 | "Normal wear and tear: what landlords can't charge for" | doc, web (`springfield-tenants.example`) |
 | Nov 10 | Reply: security deposit deductions (saved from C6) | doc, ai |
 | Nov 10 | "Security deposit: deductions disputed" (cc Maya, bcc Springfield Tenants' Union) | eml, remote |
@@ -563,7 +565,7 @@ new, 3 updated, 0 pushed, 1 conflict, 0 failed".
 | Renew ID card (existing) | done | Alex | Sep 20 | the renewal letter | Adulting |
 | Find Eleanor's title | done | Alex | Sep 10 | Shoebox Day's title scan | Operation Eleanor |
 | Sell Eleanor before closing | done | Alex | Oct 14 | bill of sale | Operation Eleanor, The Money Pit |
-| Cancel Eleanor's insurance | done | Alex | Oct 14 | | Operation Eleanor |
+| Cancel Eleanor's insurance | done | Alex | Oct 14 | Eleanor's record | Operation Eleanor |
 | Sign the field-trip permission slip | done (a day late) | Alex | Oct 20 | the slip's scan | Lisa vs. 8th Grade |
 | Hand in the resignation | done | Alex | Oct 23 | resignation letter | Mission: Employable |
 | Call pest control about the attic (raccoons, NOT ghosts) | done | Alex | Nov 12 | inspection report | The Money Pit |
@@ -584,9 +586,9 @@ new, 3 updated, 0 pushed, 1 conflict, 0 failed".
 | Apply for Lisa's first passport | todo | Maya | 2027-03-15 | | Summer with Oma 2027 |
 | Renew Maya's passport | todo | Maya | 2027-04-01 | | Summer with Oma 2027 |
 | Book the train Hamburg → Berlin | todo | Alex | 2027-06-01 | the held train | Summer with Oma 2027 |
-| Register for the Reichstag dome | done | Alex | Dec 15 | | Summer with Oma 2027 |
+| Register for the Reichstag dome | done | Alex | Dec 15 | the visit | Summer with Oma 2027 |
 
-The body of "Unpack boxes" is a checklist: kitchen ✓, Lisa's room ✓ ("did
+A done task says when it was (`done`). The body of "Unpack boxes" is a checklist: kitchen ✓, Lisa's room ✓ ("did
 it myself, no cap"), living room ✓, "box 51 of 52", box 52 (labelled
 "IMPORTANT??"), garage ("for the next car" — Maya: "no").
 
@@ -603,25 +605,31 @@ fields:
   usual sample IBAN), a body with her flight times: HF 228 in, HF 229 home
   (her birthday), three times.
 - Lisa: `birthday: 2012-11-07`; Maya: `birthday: 1993-06-02`.
+- `called`, the name the chats of §5.9 use, on everyone in them but Herr
+  Petersen, who is no contact: Alex, Maya, Lisa, Oma, Dom, Gus, Diesel.
 - The household's ID documents, an `id-documents` list on each contact
   (`masked` by their type): Alex his ID card (`L01X00T47`, issued 2026-10-05
-  by the Registration Office Springfield, expires 2036-10-04), his
+  by the Registration Office Springfield, expires 2036-10-04; linked to
+  "Renew ID card" and the pickup letter), his
   passport (`C4X9K2L7P`, to 2031-04-30, biometric) and his driving
   licence (class C, Motor Vehicle Office, to 2029-03-14); Maya her
-  passport (`C7M2R5Q1T`, expires 2027-09-02), linked to "Renew Maya's
-  passport"; Lisa none yet ("Apply for Lisa's first passport").
+  passport (`C7M2R5Q1T`, expires 2027-09-02), linked to its scan and to
+  "Renew Maya's passport"; Lisa none yet ("Apply for Lisa's first passport").
 - Dom: the body notes "paid in full, cried a little (Alex, not Dom)".
 - Diesel (`Earl "Diesel" Mahoney`, made in the app on Nov 15): "Owns Speedy
   Mart. Drives electric. You didn't hear it from me."
 
 ### 5.6 Records and lists
 
+A field in *italics* names an item of the vault, by its id (§5.13).
+
 | Entity | Type | Fields |
 |---|---|---|
-| Eleanor — 1967 Ford Mustang Fastback | `rec` | make, model, year 1967, color "Highland Green", VIN `7F02C112358`, plate `ELNR 67`, sold-to Dom Castellano, sold 2026-10-10, price 48,500 |
-| Pickles | `rec` | species dog, breed "Beagle mix (mostly snack)", microchip `985141000012345` (registered 2026-11-18, Found Paws), adopted 2026-10-24. **Broken** (§5.11) |
-| Home insurance — 1313 Mockingbird Lane | `rec` | insurer Steady Hands Insurance, policy `SH-1313-0031`, note "raccoons: not covered; candles on trees: not covered" |
-| Diesel's pickup | `rec` | owner Earl Mahoney, electric, parked behind the car wash, charged from the slushie machine's outlet, 12-volt battery replaced 2026-12-05 (47 minutes) |
+| Eleanor — 1967 Ford Mustang Fastback | `rec` | make, model, year 1967, color "Highland Green", VIN `7F02C112358`, plate `ELNR 67`, sold-to *Dom Castellano*, sold 2026-10-10, price 48,500 |
+| Pickles | `rec` | species dog, breed "Beagle mix (mostly snack)", microchip `985141000012345` (registered 2026-11-18, Found Paws), owner *Alex*, adopted 2026-10-24. **Broken** (§5.11) |
+| Home insurance — 1313 Mockingbird Lane | `rec` | insurer Steady Hands Insurance, insured *the house*, holders *Alex* and *Maya*, policy `SH-1313-0031`, note "raccoons: not covered; candles on trees: not covered" |
+| 1313 Mockingbird Lane | `rec` | the address, built 1924, 3 bedrooms, 1.5 baths, owners *Alex* and *Maya*, bought 2026-10-15 for 289,000, mortgage *the recurring payment*, note "with character" |
+| Diesel's pickup | `rec` | owner *Diesel*, electric, parked behind the car wash, charged from the slushie machine's outlet, 12-volt battery replaced 2026-12-05 (47 minutes) |
 | Change of address | `lst` | First Bank of Springfield · Power Station HR · Cogsworth HR · Motor Vehicle Office · Steady Hands Insurance · Springfield Middle School · Springfield Vet Clinic · Oma (she'll write to the old address anyway) · the car warranty people (no) |
 | Moving day survival kit | `lst` | coffee · donuts (3 dozen) · toilet paper · chargers · Pickles' leash · the box cutter · the box the box cutter is in (labelled!) |
 | Things in the shoebox that are not Eleanor's title | `lst` | a pizza coupon (2009) · a fortune cookie slip · a parking ticket (2014, paid?) · Lisa's first tooth · the warranty card of a toaster we no longer own · the shoebox's own receipt |
@@ -648,6 +656,8 @@ $1,945.24.
 | `statement_2026-11.csv` | Salary +3,120.00 · Speedy Mart −9.99 · Ingrid Brenner "Für Lisa 🎂" +100.00 · Slice of Heaven Pizza −48.60 · Springfield Power & Light (new house) −72.15 · Critter Busters −165.00 (invoice) · GameVault −19.99 ("it was a skin, Dad") · Shady Pines deposit refund +775.00 (linked to the deposit statement) · Speedy Mart −4.98 (two coffees, before the air pump) · Found Paws −19.95 (the microchip) · Shady Pines +375.00 (the rest, linked to their mail) · Springfield Grocers −64.80 (the turkey) · Airport parking −12.00 · Big Dough Donuts −28.80 (the last day) · StreamFlix −15.99 · Shady Pines −75.00 (the suitcase, linked to the invoice) · Hanseflug −3,075.00 (July's flights, linked to the confirmation) · Miniaturbahn Speicherstadt −73.00 (three tickets, linked to the visit) | +684.75 |
 | `housefund_2026-10.csv` | Transfer from checking +25,300.00 · Down payment −45,000.00 to Springfield Title & Escrow (linked to the closing disclosure) | −19,700.00 |
 
+The House fund is Alex's and Maya's (`holders`, §5.13).
+
 The October transfer is a pair (`import.md#statements`): its halves name
 each other (`transfer`), the checking half the House fund's number as its
 `iban`.
@@ -658,7 +668,7 @@ Recurring payments of the checking account (`rcp`, in `Accounts/`, source
 
 | Recurring payment | Schedule and amount | Bookings | Shows |
 |---|---|---|---|
-| Rent, Unit 4B | monthly on the 1st, −1,150.00, until Oct 31 (housing) | Aug–Oct | an ended recurring payment; the later Shady Pines refunds and the storage stay out |
+| Rent, Unit 4B | monthly on the 1st, −1,150.00, until Oct 31 (housing) | Aug–Oct | linked to the lease; an ended recurring payment; the later Shady Pines refunds and the storage stay out |
 | Salary, Springfield Power Station | monthly on the 1st, +3,120.00, until Nov 30 (income) | Aug–Nov | Nov 2 pays Nov 1; December's final pay joins nothing |
 | Springfield Power & Light | monthly on the 15th, −60.00, varying by 5.00 (utilities) | Aug–Nov | November's −72.15 (the new house) is off; December's −131.06 joins at the import, off too |
 | Salary, Cogsworth | on the 15th and the last day, +1,872.46, from Dec 15 (income), linked to the offer letter | none at day 0 | December's two salaries join at the import |
@@ -892,6 +902,29 @@ tag `sus`).
 calendar sync. A filter on `bill` + `paid` lists the plumber, the movers,
 Critter Busters and the vet.
 
+**What hangs on what** (`linked-to`): the title, the bill of sale and the ad
+on Eleanor's record; the listing, the inspection, the closing disclosure and
+the repairs' invoices on the house's; the adoption contract and the vet's
+invoices on Pickles'; Pivot!'s booking and final invoice on their quote; the
+rent, the end of the lease and the deposit statement on the **lease** of
+Unit 4B (from March 1, 2025; $1,150.00 a month, as much again as the
+deposit), which Alex photographs on Nov 10 for the dispute.
+
+**Letters and bills** name who sent them and whom they are to (`sender`,
+`recipient`): the contact where there is one, else the name (the vet, the
+bank).
+
+**Originals** (`document.original`), PDFs the forge writes (`pdf.py`): Alex's
+résumé, Oma's Lebkuchen recipe and the train ticket, each an attachment of
+its mail in `Attachments/`; the lease and Maya's passport, photographed on
+Nov 28 for the renewal (`classification: masked`), beside their scans. Alex's
+Fetch email keeps only PDFs, so the photos the mails name (the couch,
+Eleanor) aren't there.
+
+**Links in texts** (`id:`): in most projects' readmes, on contacts
+(Oma's daughter, Dom's Eleanor, what Diesel drives), in tasks, the
+inspection summary and two of the AI's replies.
+
 ### 5.11 Edge cases
 
 The cases marked *overlay* break the rules of `vault.md` on purpose. They
@@ -928,10 +961,10 @@ Close on **Oct 15**, move on **Oct 31**, find out what finding 31 is.
 | Attic | raccoons | until Nov 12 |
 | Garage | the next car | Maya: "No." |
 
-- [x] Close on the house
+- [x] [Close on the house](id:…the closing disclosure)
 - [x] Move in
 - [ ] Unpack box 38 of 52
-- [ ] Fix the stair railing (finding 12)
+- [ ] Fix the stair railing ([finding 12](id:…the inspection))
 
 > Finding 31: Unexplained noises in the attic at night. Recommend an
 > evaluation by a wildlife specialist.
@@ -955,6 +988,30 @@ def deposit_back(tx, vault):
 
 Lisa's version of Nov 1, in the history, replaces everything above the
 checklist with `# LISA GETS THE BIG ROOM. NON-NEGOTIABLE. no cap 🔒`.
+
+### 5.13 Fields the app keeps without reading them
+
+These go beyond the fields of `vault.md`'s roles. The app keeps a key it
+doesn't know and writes it back as it was, so each is a key of its own,
+never another shape of a known one: a `holder` that were a list would break
+its file.
+
+| Key | On | Holds |
+|---|---|---|
+| `bill` | a document that asks for money, a block of its own | `number` and `due` if the bill has them, `amount`, what is to pay, positive. Whether it is paid isn't written: the transactions linked to it say so |
+| `holders` | a bank account of several, in place of `holder`; a record | a list of ContactRefs |
+| `in-reply-to`, `references` | an email's block | the Message-ID of the mail it answers, and of those before it, the oldest first, as in its headers |
+| any key of a record | a record | `"@<id>"`, an item of any type; the key says what it is to the record |
+
+Seven bills: the plumber's (380.00, due Oct 30) and Pivot!'s (1,140.00, due
+Oct 31) are paid, as are Critter Busters' first, the vet's first and the
+storage. No transaction pays the two of December (the vet's 145.00, Critter
+Busters' 95.00) until the December statement is imported, though their label
+says `paid`.
+
+Replies: the Registration Office's, "I know what I have.", Cogsworth's two,
+the four of the couch claim after the first, Shady Pines' refund, and
+Lisa's "oma pls".
 
 ## 6. Feature coverage
 
@@ -1020,6 +1077,7 @@ built yet have their data too, so they can be shown as soon as they are.
 | | spend and limit | $10 limit on Anthropic; Shoebox Day's OCR cost $0.21 on Gemini |
 | | thinking models; pulling Ollama models | `qwen3` in C7, pulled from the Ollama pane the night before |
 | Email | every filter field | §4.1; `sent` finds "I know what I have" |
+| | attachments with their files | Alex's résumé, the Lebkuchen recipe, the train ticket |
 | | query preview, matches, already in the vault | refetching the Pivot! mails |
 | | replace bodies after a second click | the "She's home." mail |
 | | fetch, job progress | the Jan 1 fetch |
@@ -1081,7 +1139,7 @@ Notes on the data:
 - The signed closing disclosure is read-only on disk; clear the attribute
   before deleting the folder by hand.
 - The files in the watch folders (§4.3) are not generated: no photos, PDFs,
-  CSVs or chat logs. The exception is the December statement, the test
+  CSVs or chat logs (the originals of §5.10 are in the vault). The exception is the December statement, the test
   data for the statement import: the JSON is written by hand, the CSV
   copies the layout and the quirks of a real comdirect export (Windows-1252,
   purposes cut into 35-character lines, open card payments without a

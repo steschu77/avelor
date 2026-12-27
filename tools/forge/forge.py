@@ -14,7 +14,8 @@ in. Needs Python 3 and PyYAML.
 The content is split by kind: p1 structure (projects, threads, calendars),
 p2 events, p3 mail, p4 scans, p5 other documents, p6 tasks, contacts,
 records and lists, p7 money, p8 conversations, p9 configuration and the
-second vault; core.py holds ids, dates, filenames and the YAML layout.
+second vault; core.py holds ids, dates, filenames and the YAML layout,
+pdf.py writes the files some documents stand for.
 """
 
 import argparse
@@ -57,6 +58,8 @@ def is_edge(path):
 
 def check(path, text):
     """Every file must parse, except the two broken on purpose."""
+    if isinstance(text, bytes):
+        return True
     try:
         if path.endswith('.yaml'):
             yaml.safe_load(text)
@@ -84,8 +87,8 @@ def write(root, files):
     for rel, text, opts in files:
         path = os.path.join(root, *rel.split('/'))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w', encoding='utf-8', newline='') as out:
-            out.write(text)
+        with open(path, 'wb') as out:
+            out.write(text if isinstance(text, bytes) else text.encode('utf-8'))
         if opts.get('readonly'):
             os.chmod(path, stat.S_IREAD)
 
@@ -101,6 +104,8 @@ THREAD, CONVERSATION = 'ID Card Renewal', 'Preparing the ID card appointment'
 
 def meta(path, text):
     """A file's YAML: a .yaml file's, a markdown file's front matter."""
+    if isinstance(text, bytes):
+        return {}
     if path.endswith('.yaml'):
         return yaml.safe_load(text) or {}
     if text.startswith('---'):

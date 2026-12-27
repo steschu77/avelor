@@ -51,6 +51,8 @@ def build(f):
                                        'from': ['pivot-movers.example', 'shadypines.example',
                                                 'cogsworth-restoration.example', 'hanseflug.example'],
                                        'since': 'week', 'after': t('2026-12-25 00:00')},
+                            'attachments': {'enabled': True, 'patterns': ['*.pdf'],
+                                            'max-size': 10},
                             'auto-update': True, 'last-fetch': t('2027-01-01 21:05')}},
            last_sync=t('2027-01-01 21:10'))
     google('mustang67@example.net', 'acc:mustang', [('email', 'read')], [],

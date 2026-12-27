@@ -1175,10 +1175,12 @@ its story in `tools/forge/story.md`) shows the model in use:
 | `Projects/…64a2.prj.md` | project | `project`, `created` | a trip (`blueprint: travel`): its dates set, the travelers as contacts, a payment to make |
 | `Projects/…d70b.prj.md` | project | `project`, `created` | a trip sketched: the window, the length, the stops |
 | `Calendar/Family/…4481.evt.md` | event | `event`, `remote` | a flight: `type`, `by`, `booking`, its arrival in its own zone |
+| `Attachments/…c7c2.doc.md` | document | `document`, `remote` | an attachment: its `original` beside it, `linked-to` its email |
 | `Calendar/…d6f1.cal.yaml` | calendar | `calendar`, `remote` | a work calendar (`work-of`) |
 
 These are the ID card thread's entities, then the trips'; the whole vault
-has every type.
+has every type. It also has fields the app keeps without reading them, a
+bill's amount among them (`tools/forge/story.md`, 5.13).
 
 ## Flows <a id="flows"></a>
 
