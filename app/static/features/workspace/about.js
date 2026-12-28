@@ -1,32 +1,29 @@
 // About (ui.md#about): Avelor's version and licenses, what leaves this PC,
-// and how to report a problem. Its page, rendered into the expanded vault
-// area while its op is "about", from what `about` answers (about.rs), asked
-// once.
+// and how to report a problem. Its page, a view of the vault area
+// (`registerView`), from what `about` answers (about.rs), asked once.
 
-import { accEl, oncePerFrame } from '../../core/dom.js';
+import { accEl } from '../../core/dom.js';
 import { registerAction, runAction } from '../../core/actions.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
-import { showError, store } from '../../model/state.js';
+import { showError } from '../../model/state.js';
 import {
-  closeVaultArea, fillPartRow, openVaultOp, partRow, partsPage, registerVaultPage, replaceVaultPage,
+  closeVaultArea, fillPartRow, openVaultOp, partRow, partsPage, registerVaultPage, registerView,
 } from '../../ui/page.js';
 import { openLink } from '../selection.js';
 
 const REPOSITORY = 'https://github.com/steschu77/avelor';
 
-const scheduleRenderAbout = oncePerFrame(renderAbout);
-
 let about = null; // the answer to `about`
-const els = {}; // the page's elements, built as it opens (`buildAbout`)
+const els = {}; // the page's elements
 
-function renderAbout() {
-  if (store.getState().vault_op !== 'about' || !about) return;
-  const opening = !els.parts?.page.isConnected;
-  if (opening) buildAbout();
-  fillLicense();
-  if (opening) replaceVaultPage(els.parts.page);
-}
+const render = registerView({
+  id: 'about',
+  follows: [],
+  ready: () => !!about,
+  build: buildAbout,
+  fill: fillLicense,
+});
 
 function buildAbout() {
   els.parts = partsPage({
@@ -37,6 +34,7 @@ function buildAbout() {
   els.parts.fill('avelor', avelorPart());
   els.parts.fill('privacy', privacyPart());
   els.parts.fill('report', reportPart());
+  return els.parts.page;
 }
 
 function button(label, key, run) {
@@ -59,7 +57,7 @@ function avelorPart() {
   const copyright = about.license.split('\n').find(line => line.startsWith('Copyright')) ?? '';
   els.toggle = button('', 'license', () => {
     licenseShown = !licenseShown;
-    scheduleRenderAbout();
+    render();
   });
   els.license = partRow(name, [t('about.license_note')], els.toggle);
   els.text = accEl('pre', 'about__text', about.license.trim());
@@ -119,18 +117,14 @@ function reportPart() {
 function openAbout() {
   licenseShown = false;
   openVaultOp('about');
-  if (about) {
-    scheduleRenderAbout();
-    return;
-  }
+  if (about) return;
   rpcCall('about').then(answer => {
     about = answer;
-    scheduleRenderAbout();
+    render();
   }).catch(e => showError(e.message));
 }
 
 registerVaultPage('about', { close: closeVaultArea, ofVault: false });
-store.subscribe([state => state.vault_op], () => scheduleRenderAbout());
 
 registerAction({
   id: 'about', group: 'go', title: t('about.name'), icon: '#i-info', also: t('about.also'),

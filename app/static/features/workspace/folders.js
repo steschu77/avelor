@@ -12,13 +12,12 @@
 // follows `watches_rev` (app.js).
 
 import { accEl, keyedList, placeChildren } from '../../core/dom.js';
-import { oncePerFrame } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerAction, registerActions, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { showError, store, vaultIndexing } from '../../model/state.js';
+import { showError, vaultIndexing } from '../../model/state.js';
 import { entities, parseContact, watches } from '../../model/entities.js';
 import { ACCOUNT_TYPES, ledger, statementsOf } from '../../model/bank.js';
 import { setBankAccountLocal, structureCall } from '../../model/structure.js';
@@ -27,8 +26,8 @@ import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { IMPORT_ICON, KIND_ICONS } from '../../ui/icons.js';
 import {
-  addTile, detailFooter, detailHead, detailPane, draftKind, fillItemCard, fillStat, itemCard, listDetailPage,
-  listSection, markCurrent, notice, openVaultOp, pageList, replaceVaultPage, sentDrafts, statCell, stats,
+  addTile, detailFooter, detailHead, detailPane, draftKind, fillItemCard, fillStat, focusOnPage, itemCard, listDetailPage,
+  listSection, markCurrent, notice, openVaultOp, pageList, registerView, sentDrafts, statCell, stats,
 } from '../../ui/page.js';
 import {
   fieldEditKey, fieldEdits, fillPatternField, fillPenField, patternField, penField,
@@ -215,7 +214,7 @@ function watchErrorText(e) {
 // settings then.
 function watchSetCall(watch, change, shown = {}) {
   return watchDrafts.send(watch, shown, () => rpcCall('set_watch', { watch, ...change }))
-    .finally(scheduleRenderFolders);
+    .finally(render);
 }
 
 // Show a new watch's pane, its folder ready for input; a new bank
@@ -227,7 +226,7 @@ function watchStartDraft(type) {
   watchError = null;
   accountDraft = newAccountDraft();
   focusDraft = true;
-  scheduleRenderFolders();
+  render();
 }
 
 // The Folders page with a new watch's pane, of `type`: "+ Source"'s
@@ -250,7 +249,6 @@ export function openWatch(id) {
   selectedWatch = id;
   watchError = null;
   openVaultOp('folders');
-  scheduleRenderFolders();
 }
 
 // Check and store `folder` for `watch` (an id, or 'new:<type>', which
@@ -275,8 +273,8 @@ function watchSaveFolder(watch, folder) {
   saved.then(() => fieldEdits.delete(key), e => {
     if (!fieldEdits.has(key)) return;
     fieldEdits.set(key, { ...fieldEdits.get(key), checking: false, error: watchErrorText(e) });
-  }).finally(scheduleRenderFolders);
-  scheduleRenderFolders();
+  }).finally(render);
+  render();
 }
 
 // A watch's new name from its pill (features/sidebar.js), its folder's
@@ -294,7 +292,7 @@ function watchSet(watch, change, onError = null) {
     if (onError) onError(e);
     else watchError = { watch, message: watchErrorText(e) };
   });
-  scheduleRenderFolders();
+  render();
 }
 
 // Browse: the folder picked is checked and stored.
@@ -308,7 +306,7 @@ function watchBrowse(watch) {
 function watchRemove(watch) {
   rpcCall('remove_watch', { watch }).catch(e => {
     watchError = { watch, message: watchErrorText(e) };
-  }).finally(scheduleRenderFolders);
+  }).finally(render);
 }
 
 // The vault's bank accounts no watch imports into.
@@ -355,8 +353,8 @@ function addAccount() {
     if (accountDraft === d) accountDraft = newAccountDraft();
   }, e => {
     Object.assign(d, { saving: false, [e.code === 'file_not_found' ? 'folderError' : 'error']: e.message });
-  }).finally(scheduleRenderFolders);
-  scheduleRenderFolders();
+  }).finally(render);
+  render();
 }
 
 // ----------------------------------------------------------------------------
@@ -364,38 +362,39 @@ function addAccount() {
 // or closes; its cards are kept by watch id, and the detail pane is built
 // for the item selected and filled while it stays
 
-const scheduleRenderFolders = oncePerFrame(renderFolders);
-
-// The page's elements; `open`: whether they are an open vault's; `detail`:
-// the pane shown, `{ key, el, fill, first }` (`watchDetail`).
+// The page's elements; `detail`: the pane shown, `{ key, el, fill, first }`
+// (`watchDetail`).
 const els = {};
 // A new pane's first field takes the focus once the pane is built
 // (`watchStartDraft`).
 let focusDraft = false;
 
-function renderFolders() {
-  const state = store.getState();
-  if (state.vault_op !== 'folders') return;
-  const open = !!state.vault_path;
-  const opening = !els.page?.isConnected || els.open !== open;
-  if (opening) buildFolders(open);
-  if (open) {
+// It follows the vault, the watches, the AI accounts (the reading step's
+// model) and the entities (a statements watch's account).
+const render = registerView({
+  id: 'folders',
+  follows: [state => state.vault_path, state => state.watches_rev, state => state.accounts_rev, state => state.entities_rev,
+    state => state.vault_state],
+  shape: state => !!state.vault_path,
+  build: buildFolders,
+  fill: (_state, open) => {
+    if (!open) return;
     fillWatchList();
     fillWatchDetail();
-  }
-  if (opening) replaceVaultPage(els.page);
-  if (focusDraft && open) els.detail.first?.()?.focus();
-  focusDraft = false;
-}
+  },
+  placed: open => {
+    if (focusDraft && open) focusOnPage(els.detail.first?.());
+    focusDraft = false;
+  },
+});
 
 function buildFolders(open) {
-  els.open = open;
   els.list = pageList(t('vault_op.folders'), t('watch.intro'));
   els.detail = null;
   if (!open) {
     els.list.append(accEl('div', 'page-text', t('watch.no_vault')), vaultButtons());
     els.page = listDetailPage(els.list, detailPane());
-    return;
+    return els.page;
   }
   els.listTop = [...els.list.children];
   els.cards = keyedList(watch => watch.id, watchCard);
@@ -405,6 +404,7 @@ function buildFolders(open) {
   els.addWatch = renderWatchAdd();
   els.addAccount = renderAccountAdd();
   els.page = listDetailPage(els.list, detailPane());
+  return els.page;
 }
 
 function fillWatchList() {
@@ -428,7 +428,7 @@ function watchCard({ id, type }) {
     icon: watchType(type).icon,
     onSelect: () => {
       selectedWatch = id;
-      scheduleRenderFolders();
+      render();
     },
   });
   return { el, fill: watch => fillWatchCard(el, watch) };
@@ -543,7 +543,7 @@ function watchFolder(id) {
       editTitle: t('watch.change_folder'),
       after: [browse],
       onSave: folder => watchSaveFolder(id, folder),
-      rerender: scheduleRenderFolders,
+      rerender: render,
     });
     browse.disabled = !!fieldEdits.get(field.key)?.checking;
   };
@@ -616,7 +616,7 @@ function newAccountPane(type) {
   const pickedRows = [row(t('props.bank'), bank), row(t('props.number'), number), row(t('props.type'), kind)];
   const types = accSeg(ACCOUNT_TYPES, null, value => {
     accountDraft.type = value;
-    scheduleRenderFolders();
+    render();
   });
   const newRows = [
     row(t('docs.name'), input('title', t('watch.name_placeholder'))),
@@ -639,7 +639,7 @@ function newAccountPane(type) {
     rpcCall('pick_folder', { title: t('watch.pick_statements_title') }).then(({ path }) => {
       if (!path) return;
       Object.assign(d, { folder: path, folderError: null });
-      scheduleRenderFolders();
+      render();
     });
   });
   folder.append(browse);
@@ -693,7 +693,7 @@ function renderAccountPick() {
   pick.addEventListener('click', () => {
     const choose = account => () => {
       Object.assign(accountDraft, { account, error: null });
-      scheduleRenderFolders();
+      render();
     };
     const items = [{ label: t('watch.new_account'), hint: '', run: choose(null) }, ...freeAccounts().map(doc => ({
       label: doc.title || t('untitled'),
@@ -774,7 +774,7 @@ function watchNamePart(id) {
       fieldEdits.delete(field.key);
       watchSet(id, { name: value });
     },
-    rerender: scheduleRenderFolders,
+    rerender: render,
   });
   return { els: [field.wrap, field.note], fill };
 }
@@ -817,9 +817,9 @@ function accountNamePart(id, accountId) {
     onSave: title => {
       fieldEdits.delete(field.key);
       structureCall('set_title', { id: accountId, title });
-      scheduleRenderFolders();
+      render();
     },
-    rerender: scheduleRenderFolders,
+    rerender: render,
   });
   return { els: [field.wrap, field.note], fill };
 }
@@ -863,9 +863,9 @@ function accountPart(id, accountId) {
         onSave: next => {
           fieldEdits.delete(pen.key);
           setBankAccountLocal(accountId, { [field]: next });
-          scheduleRenderFolders();
+          render();
         },
-        rerender: scheduleRenderFolders,
+        rerender: render,
       });
     });
     return [pen.wrap, pen.note];
@@ -1082,11 +1082,3 @@ function watchCollect(id) {
     return options;
   };
 }
-
-// Re-render while visible when the op, the vault, the watches, the AI
-// accounts (the reading step's model), or the entities (a statements
-// watch's account) change.
-store.subscribe(
-  [state => state.vault_op, state => state.vault_path, state => state.watches_rev, state => state.accounts_rev,
-    state => state.entities_rev, state => state.vault_state],
-  () => scheduleRenderFolders());

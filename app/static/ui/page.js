@@ -92,17 +92,22 @@ export function openVaultOp(op, title) {
 // - `follows`: selectors of the state, a change of which fills it;
 // - `shape(state)`: what it is built for, built again when that changes;
 // - `build(shape)` gives the page's element, `fill(state, shape)` fills it;
-// - `opened()`: it comes into view, before it is filled.
+// - `opened()`: it comes into view, before it is filled;
+// - `ready(state)`: false while there is nothing to draw yet;
+// - `placed(shape)`: it was filled and is in the page, to focus a control
+//   asked for.
 // It fills from `openVaultOp`, not as `vault_expanded` changes: then the
 // area may not be laid out yet (features/layout.js).
 const views = new Map(); // op -> { show }
 
-export function registerView({ id, follows, shape = () => null, build, fill, opened = () => {} }) {
+export function registerView({
+  id, follows, shape = () => null, build, fill, opened = () => {}, ready = () => true, placed = () => {},
+}) {
   let page = null;
   let builtFor = null;
   const draw = () => {
     const state = store.getState();
-    if (state.vault_op !== id || !state.vault_expanded) return;
+    if (state.vault_op !== id || !state.vault_expanded || !ready(state)) return;
     const now = shape(state);
     const opening = !page?.isConnected || now !== builtFor;
     if (opening) {
@@ -111,6 +116,7 @@ export function registerView({ id, follows, shape = () => null, build, fill, ope
     }
     fill(state, now);
     if (opening) replaceVaultPage(page);
+    placed(now);
   };
   const render = oncePerFrame(draw);
   const show = already => {
@@ -121,6 +127,17 @@ export function registerView({ id, follows, shape = () => null, build, fill, ope
   views.set(id, { show });
   store.subscribe(follows, () => render());
   return render;
+}
+
+// Focus `el` on a page of the vault area. While the area slides open it is
+// too narrow to scroll in: `el` comes into view once it has its width.
+export function focusOnPage(el) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  const slides = document.querySelector('.shell').getAnimations?.() ?? [];
+  Promise.allSettled(slides.map(slide => slide.finished)).then(() => {
+    if (document.activeElement === el) el.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 export function closeVaultArea() {

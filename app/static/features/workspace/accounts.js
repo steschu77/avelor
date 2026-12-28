@@ -10,7 +10,7 @@
 // (`workOf`); the user's own Google client, in a build without one,
 // is client.js's. The sidebar follows `accounts_rev` (app.js).
 
-import { accEl, keyedList, oncePerFrame, placeChildren } from '../../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
@@ -28,9 +28,9 @@ import { dropBox, showMenu } from '../../ui/menu.js';
 import { armedButton } from '../../ui/confirm.js';
 import {
   addTile, detailFooter, detailHead, detailPane, draftKind, failedRetry, fillItemCard, fillStat, itemCard,
-  listDetailPage, listSection, markCurrent, notice, pageList, replaceVaultPage, sentDrafts, stat, statCell, stats,
+  listDetailPage, listSection, markCurrent, notice, pageList, sentDrafts, stat, statCell, stats,
 } from '../../ui/page.js';
-import { openVaultOp } from '../../ui/page.js';
+import { focusOnPage, openVaultOp, registerView } from '../../ui/page.js';
 import { fieldEditKey, fieldEdits, fillPenField, penField } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { AI_PROVIDERS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd } from './models.js';
@@ -144,14 +144,14 @@ function connectGoogle(account) {
     if (pendingConnect === connect) pendingConnect = null;
     accountDrafts.delete('new');
     selectedAccount = id;
-    scheduleRenderAccounts();
+    render();
   }, e => {
     if (pendingConnect === connect) pendingConnect = null;
     const message = accountErrorText(e, account);
     if (message) accountError = { account, message };
-    scheduleRenderAccounts();
+    render();
   });
-  scheduleRenderAccounts();
+  render();
 }
 
 function cancelConnect() {
@@ -164,7 +164,7 @@ function accountOp(cmd, id) {
   const settled = e => {
     const message = e && accountErrorText(e, id);
     accountError = message ? { account: id, message } : null;
-    scheduleRenderAccounts();
+    render();
   };
   rpcCall(cmd, { account: id }).then(() => settled(null), settled);
 }
@@ -180,11 +180,11 @@ function requestCalendars(account) {
   accountCalendars.set(account, 'loading');
   rpcCall('list_calendars', { account }).then(({ calendars }) => {
     accountCalendars.set(account, calendars);
-    scheduleRenderAccounts();
+    render();
   }, e => {
     const message = accountErrorText(e, account) ?? t('accounts.calendars_cancelled');
     accountCalendars.set(account, { error: t('accounts.calendars_failed', { error: message }) });
-    scheduleRenderAccounts();
+    render();
   });
 }
 
@@ -199,9 +199,9 @@ function setCalendarSource(account, calendar, checked) {
     calendarToggles.delete(toggle);
     const message = accountErrorText(e, account);
     if (message) accountError = { account, message };
-    scheduleRenderAccounts();
+    render();
   });
-  scheduleRenderAccounts();
+  render();
 }
 
 // Switch a checked calendar's auto-sync; the pane follows the account.
@@ -209,7 +209,7 @@ function setCalendarSync(account, calendar, enabled) {
   rpcCall('set_calendar_sync', { account, calendar, enabled }).catch(e => {
     const message = accountErrorText(e, account);
     if (message) accountError = { account, message };
-    scheduleRenderAccounts();
+    render();
   });
 }
 
@@ -222,7 +222,7 @@ function accountLevels(account) {
 
 function setAccountLevel(account, service, level) {
   accountDrafts.set(account, { ...accountLevels(account), [service]: level });
-  scheduleRenderAccounts();
+  render();
 }
 
 // ----------------------------------------------------------------------------
@@ -230,10 +230,8 @@ function setAccountLevel(account, service, level) {
 // or closes; its cards are kept by account id, and the detail pane is built
 // for the account selected and filled while it stays
 
-const scheduleRenderAccounts = oncePerFrame(renderAccounts);
-
-// The page's elements; `open`: whether they are an open vault's; `detail`:
-// the pane shown, `{ key, el, fill, first }` (`accountDetail`).
+// The page's elements; `detail`: the pane shown, `{ key, el, fill, first }`
+// (`accountDetail`).
 const els = {};
 // A new pane's first field takes the focus once the pane is built
 // (`aiStartDraft`).
@@ -247,29 +245,34 @@ function accountAccessSummary(scope) {
   return parts.length ? parts.join(' \u00b7 ') : t('access.none');
 }
 
-function renderAccounts() {
-  const state = store.getState();
-  if (state.vault_op !== 'accounts') return;
-  const open = !!state.vault_path;
-  const opening = !els.page?.isConnected || els.open !== open;
-  if (opening) buildAccounts(open);
-  if (open) {
+// It follows the vault, the accounts, the entities, and what picked a model
+// (the watches, the vault's settings: "Used by").
+const render = registerView({
+  id: 'accounts',
+  follows: [
+    state => state.vault_path, state => state.accounts_rev, state => state.entities_rev, state => state.watches_rev,
+    state => state.settings_rev, state => state.vault_state,
+  ],
+  shape: state => !!state.vault_path,
+  build: buildAccounts,
+  fill: (_state, open) => {
+    if (!open) return;
     fillAccountList();
     fillAccountDetail();
-  }
-  if (opening) replaceVaultPage(els.page);
-  if (focusDraft && open) els.detail.first?.()?.focus();
-  focusDraft = false;
-}
+  },
+  placed: open => {
+    if (focusDraft && open) focusOnPage(els.detail.first?.());
+    focusDraft = false;
+  },
+});
 
 function buildAccounts(open) {
-  els.open = open;
   els.list = pageList(t('workspace.accounts'), t('accounts.intro'));
   els.detail = null;
   if (!open) {
     els.list.append(accEl('div', 'page-text', t('accounts.no_vault')), vaultButtons());
     els.page = listDetailPage(els.list, detailPane());
-    return;
+    return els.page;
   }
   els.listTop = [...els.list.children];
   els.cards = keyedList(account => account.id, accountCard);
@@ -281,11 +284,12 @@ function buildAccounts(open) {
     hint: t('accounts.sign_in_hint'),
     onClick: () => {
       selectedAccount = 'new';
-      scheduleRenderAccounts();
+      render();
     },
   });
   els.addAi = renderAiConnect();
   els.page = listDetailPage(els.list, detailPane());
+  return els.page;
 }
 
 // The cards: the Google accounts', then the AI providers'.
@@ -308,7 +312,7 @@ function accountCard({ id }) {
   const el = itemCard({
     onSelect: () => {
       selectedAccount = id;
-      scheduleRenderAccounts();
+      render();
     },
   });
   return { el, fill: account => (isAiAccount(account) ? fillAiCard : fillGoogleCard)(el, account) };
@@ -368,7 +372,7 @@ function accessRows(account) {
       setSeg(seg, levels[key] ?? 'off', pendingConnect !== null);
       nodes.push(row);
       if (key === 'email' && connected && (granted.scope?.email ?? 'off') !== 'off') {
-        nodes.push(fillEmailSync(granted, scheduleRenderAccounts));
+        nodes.push(fillEmailSync(granted, render));
       }
       if (key === 'calendar' && connected && granted.scope?.calendar !== 'off') {
         calendars ??= calendarSources(account);
@@ -422,7 +426,7 @@ function setContactsSync(account, enabled) {
   rpcCall('set_contacts_sync', { account, enabled }).catch(e => {
     const message = accountErrorText(e, account);
     if (message) accountError = { account, message };
-    scheduleRenderAccounts();
+    render();
   });
 }
 
@@ -578,7 +582,7 @@ function connectPane() {
     accEl('div', 'pane-title', t('accounts.google_account')),
     accEl('div', 'page-text', t('accounts.connect_google_text')),
   ];
-  const client = googleClientPart(scheduleRenderAccounts);
+  const client = googleClientPart(render);
   const access = accessRows('new');
   const actions = accEl('div', 'accounts__actions');
   const signIn = accEl('button', 'btn btn--primary', t('accounts.sign_in_google'));
@@ -622,7 +626,7 @@ function googlePane(id) {
   const accountId = statCell(t('accounts.account_id'));
   fillStat(accountId, `${id.slice(0, 8)}\u2026${id.slice(-4)}`, t('accounts.in_remote_blocks'));
   const facts = stats(lastSync.el, since.el, inVault.el, accountId.el);
-  const client = googleClientPart(scheduleRenderAccounts);
+  const client = googleClientPart(render);
   const access = accessRows(id);
   const apply = notice('info', t('accounts.reconnect_to_apply'));
   const disconnected = notice('info', t('accounts.disconnected_note'));
@@ -667,15 +671,6 @@ function googlePane(id) {
   };
   return { el, fill };
 }
-
-// Re-render while visible when the op, the vault, the accounts, the
-// entities, or what picked a model (the watches, the vault's settings:
-// "Used by") change.
-store.subscribe([
-  state => state.vault_op, state => state.vault_path, state => state.accounts_rev,
-  state => state.entities_rev, state => state.watches_rev, state => state.settings_rev,
-  state => state.vault_state,
-], () => scheduleRenderAccounts());
 
 // ----------------------------------------------------------------------------
 // AI providers (accounts.md#accounts-page)
@@ -769,7 +764,6 @@ function openAccountsPage(account) {
     selectedAccount = account;
   }
   openVaultOp('accounts');
-  scheduleRenderAccounts();
 }
 registerAction({ id: 'accounts.open', title: t('accounts.open'), run: openAccountsPage });
 
@@ -782,7 +776,7 @@ function aiStartDraft(kind) {
   for (const field of ['key', 'address']) fieldEdits.delete(fieldEditKey(draft, field));
   selectedAccount = draft;
   focusDraft = true;
-  scheduleRenderAccounts();
+  render();
 }
 
 // Check and store a key or address (`field`) of `account` (an id, or
@@ -807,7 +801,7 @@ function aiConnect(account, field, value) {
       for (const other of ['key', 'address']) fieldEdits.delete(fieldEditKey(account, other));
       if (selectedAccount === account) selectedAccount = id;
     }
-    scheduleRenderAccounts();
+    render();
   }, e => {
     if (e.code === 'superseded') return; // the newer check owns the field
     if (aiConnecting === connect) aiConnecting = null;
@@ -816,9 +810,9 @@ function aiConnect(account, field, value) {
       failed.checking = false;
       failed.error = aiErrorText(e, account);
     }
-    scheduleRenderAccounts();
+    render();
   });
-  scheduleRenderAccounts();
+  render();
 }
 
 // Ask for the models: for the list (`models`), or for Test (`test`). For a
@@ -832,19 +826,19 @@ function aiRequestModels(account, op = 'models') {
       const count = models.length;
       aiTests.set(account, { ok: true, message: t('accounts.works', { n: count }) });
     }
-    scheduleRenderAccounts();
+    render();
   }, e => {
     const message = aiErrorText(e, account) ?? t('accounts.models_cancelled');
     if (op === 'test') aiTests.set(account, { ok: false, message });
     else aiModels.set(account, { error: message });
-    scheduleRenderAccounts();
+    render();
   });
 }
 
 // List the models again (Refresh, Retry, Test).
 function aiListModels(account, op = 'models') {
   aiRequestModels(account, op);
-  scheduleRenderAccounts();
+  render();
 }
 
 // The draft shows what was sent until the last call for the account has
@@ -854,11 +848,11 @@ function aiSetSettings(account, change) {
   const settled = e => {
     const message = e && aiErrorText(e, account);
     accountError = message ? { account, message } : null;
-    scheduleRenderAccounts();
+    render();
   };
   aiSettingsDrafts.send(account, change, () => rpcCall('set_ai_settings', { account, ...change }))
     .then(() => settled(null), settled);
-  scheduleRenderAccounts();
+  render();
 }
 
 // The account's settings, with what was sent but isn't confirmed yet.
@@ -984,7 +978,7 @@ function aiKeyStat(id, kind) {
         ? t('accounts.key_to_connect')
         : account?.variable ? t('accounts.kept_env', { variable: account.variable }) : KEY_KEPT,
     onSave: key => aiConnect(id, 'key', key),
-    rerender: scheduleRenderAccounts,
+    rerender: render,
   });
   return { el: stat(t('accounts.key'), field.wrap, field.note), field, fill };
 }
@@ -1021,7 +1015,7 @@ function aiAddressStat(id, kind) {
     editTitle: t('accounts.change_address'),
     hint: t('accounts.where_answers', { name: provider.name }),
     onSave: address => aiConnect(id, 'address', address),
-    rerender: scheduleRenderAccounts,
+    rerender: render,
   });
   return { el: stat(t('accounts.address'), field.wrap, field.note), field, fill };
 }
@@ -1043,13 +1037,13 @@ function aiSpendStat(id) {
         const amount = value === '' ? null : Number(value.replace(',', '.').replace(/^\$/, ''));
         if (amount !== null && !(amount > 0)) {
           fieldEdits.set(field.key, { value, error: t('accounts.limit_invalid') });
-          scheduleRenderAccounts();
+          render();
           return;
         }
         fieldEdits.delete(field.key);
         aiSetSettings(id, { spend_limit: amount });
       },
-      rerender: scheduleRenderAccounts,
+      rerender: render,
     });
   };
   return { el: stat(t('accounts.spend_limit'), field.wrap, field.note), fill };
@@ -1175,7 +1169,7 @@ function aiUseForConversations(account, model) {
   if (!aiSettings(account).offered.includes(model)) aiToggleOffered(account, model, true);
   rpcCall('set_vault_settings', { chat_model: { account, model } }).catch(e => {
     accountError = { account, message: e.message };
-    scheduleRenderAccounts();
+    render();
   });
 }
 

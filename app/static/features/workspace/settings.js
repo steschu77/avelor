@@ -1,8 +1,8 @@
 // Settings (ui.md#settings): how Avelor works for the user on this PC. Its
-// page, rendered into the expanded vault area while its op is "settings",
-// and the Help and settings menu at the vault panel's foot.
+// page, a view of the vault area (`registerView`), and the Help and settings
+// menu at the vault panel's foot.
 
-import { $, accEl, oncePerFrame, setAria } from '../../core/dom.js';
+import { $, accEl, setAria } from '../../core/dom.js';
 import { registerAction, runAction, shortcutText } from '../../core/actions.js';
 import { fileSize } from '../../core/format.js';
 import { rpcCall } from '../../core/rpc.js';
@@ -13,7 +13,7 @@ import { showError, store, vaultIndexing, vaultOpen } from '../../model/state.js
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
 import {
-  closeVaultArea, fillPartRow, openVaultOp, partRow, partsPage, registerVaultPage, replaceVaultPage,
+  closeVaultArea, fillPartRow, focusOnPage, openVaultOp, partRow, partsPage, registerVaultPage, registerView,
 } from '../../ui/page.js';
 import { contactMenu } from '../facts.js';
 import { calendarMenu } from '../panel/event-fields.js';
@@ -21,25 +21,29 @@ import { vaultButtons } from '../welcome.js';
 
 const SHORTCUT = 'Ctrl+,';
 
-const scheduleRenderSettings = oncePerFrame(renderSettings);
-
-const els = {}; // the page's elements, built as it opens (`buildSettings`)
-let focusNext = null; // the focus key of the control to focus once drawn (`openSettings`)
+const els = {}; // the page's elements
+let focusNext = null; // the focus key of the control to focus once drawn
 
 // A page of parts (`partsPage`), each saying where its settings hold (`scope`)
 // and what it is set to now, as the list says it (`now`).
-function renderSettings() {
-  const { vault_op, language } = store.getState();
-  if (vault_op !== 'settings' || !language) return;
-  const opening = !els.parts?.page.isConnected;
-  if (opening) buildSettings();
-  els.parts.fill('look', lookPart(language));
-  els.parts.fill('you', youPart());
-  els.parts.fill('pc', pcPart());
-  if (opening) replaceVaultPage(els.parts.page);
-  if (focusNext) els.parts.page.querySelector(`[data-focus-key="${focusNext}"]`)?.focus();
-  focusNext = null;
-}
+const render = registerView({
+  id: 'settings',
+  follows: [
+    state => state.language, state => state.vault_state, state => state.vault_name, state => state.entities_rev,
+    state => state.prefs, state => state.me,
+  ],
+  ready: state => !!state.language,
+  build: buildSettings,
+  fill: ({ language }) => {
+    els.parts.fill('look', lookPart(language));
+    els.parts.fill('you', youPart());
+    els.parts.fill('pc', pcPart());
+  },
+  placed: () => {
+    if (focusNext) focusOnPage(els.parts.page.querySelector(`[data-focus-key="${focusNext}"]`));
+    focusNext = null;
+  },
+});
 
 function buildSettings() {
   els.parts = partsPage({
@@ -48,7 +52,7 @@ function buildSettings() {
   });
   els.languageBox = settingBox('language', box => showMenu(box, languageItems(), { matchWidth: true }));
   els.language = partRow(t('settings.language'), []);
-  els.address = null;
+  els.address = els.addressOf = null;
   els.themeSeg = settingSeg(t('settings.theme'), 'theme', THEMES, pickedTheme(), setTheme);
   els.theme = partRow(t('settings.theme'), [], els.themeSeg);
 
@@ -62,10 +66,11 @@ function buildSettings() {
   els.calendar = partRow(t('settings.calendar'), [t('settings.calendar_note')], els.calendarBox);
   els.noVault = partRow(t('settings.who'), [t('settings.per_vault')], vaultButtons());
 
-  els.kept = null;
+  els.kept = els.keptOf = null;
   els.remove = button(t('settings.remove_dots'), 'remove', () => showRemoval(true), 'btn btn--danger-text');
   els.removeRow = partRow(t('settings.remove'), [t('settings.remove_note')]);
   els.removal = removalEl();
+  return els.parts.page;
 }
 
 // What is set elsewhere: its name, the place, and how it opens.
@@ -199,11 +204,11 @@ function setTheme(theme) {
   rpcCall('set_theme', { theme }).then(() => {
     if (theme === 'system') delete root.dataset.theme;
     else root.dataset.theme = theme;
-    scheduleRenderSettings();
+    render();
   }).catch(e => showError(e.message));
 }
 
-systemDark.addEventListener('change', () => scheduleRenderSettings());
+systemDark.addEventListener('change', () => render());
 
 function setLanguage(change) {
   const language = { ...store.getState().language, ...change };
@@ -239,7 +244,7 @@ let removing = false; // whether what a removal does is shown, to confirm it
 function countKept() {
   rpcCall('kept', {}, { channel: 'kept' }).then(answer => {
     kept = answer;
-    scheduleRenderSettings();
+    render();
   }).catch(e => {
     if (e.code !== 'superseded') showError(e.message);
   });
@@ -319,8 +324,8 @@ function fillGone() {
 
 function showRemoval(on) {
   removing = on;
-  renderSettings();
-  (on ? els.keep : els.remove).focus();
+  focusNext = on ? 'keep' : 'remove';
+  render();
 }
 
 // ----------------------------------------------------------------------------
@@ -329,16 +334,11 @@ function openSettings(key) {
   removing = false;
   focusNext = key ?? null;
   openVaultOp('settings');
-  scheduleRenderSettings();
   countKept();
 }
 
 // Esc takes a removal back first.
 registerVaultPage('settings', { close: () => (removing ? showRemoval(false) : closeVaultArea()), ofVault: false });
-store.subscribe([
-  state => state.vault_op, state => state.language, state => state.vault_state, state => state.vault_name,
-  state => state.entities_rev, state => state.prefs, state => state.me,
-], () => scheduleRenderSettings());
 
 registerAction({
   id: 'settings', group: 'go', title: t('settings.name'), icon: '#i-settings', also: t('settings.also'),

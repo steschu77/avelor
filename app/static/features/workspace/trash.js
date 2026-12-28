@@ -1,50 +1,67 @@
 // Workspace -> Trash: the files a delete moved to the vault's `.trash`
-// (vault.md#trash), rendered into the expanded vault area while its
-// op is "trash". Each can be restored -- it comes back where it was, and is
-// made ready where it lives under the page -- or deleted for good; Empty trash deletes them all. The list
-// is asked for (`list_trash`) when the page opens, after each of its own
-// commands, and when an entity leaves the vault while it is shown, or one
-// it lists comes back (an undone delete). A failure shows in the host's
-// words.
+// (vault.md#trash), a view of the vault area (`registerView`). Each can be
+// restored -- it comes back where it was, and is made ready where it lives
+// under the page -- or deleted for good; Empty trash deletes them all. The
+// list is asked for (`list_trash`) when the page opens, after each of its own
+// commands, and when an entity leaves the vault while it is shown, or one it
+// lists comes back (an undone delete). A failure shows in the host's words.
 
 import { runAction } from '../../core/actions.js';
-import { accEl, keyedList, oncePerFrame, placeChildren } from '../../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { DATE_FORMAT, parseDate } from '../../core/format.js';
 import { t, textOf } from '../../core/text.js';
-import { showError, store } from '../../model/state.js';
+import { showError } from '../../model/state.js';
 import { entities } from '../../model/entities.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
 import { armedButton } from '../../ui/confirm.js';
-import { replaceVaultPage } from '../../ui/page.js';
+import { registerView } from '../../ui/page.js';
 import { selectById } from '../selection.js';
 
 let trashItems = null; // the last `list_trash` answer, null before it
+let trashVaultPath = null; // the vault it is of
+let stale = true; // whether the list is asked for with the next fill
 
-const scheduleLoadTrash = oncePerFrame(loadTrash);
+// List the trash again, once the page is shown.
+function refresh() {
+  stale = true;
+  render();
+}
 
 function loadTrash() {
-  if (store.getState().vault_op !== 'trash') return;
+  stale = false;
   rpcCall('list_trash', {}, { channel: 'trash' }).then(({ items }) => {
     trashItems = items;
-    renderTrash();
+    render();
   }, e => {
     if (e.code !== 'superseded') showError(t('trash.read_failed', { error: e.message }));
   });
 }
 
-const els = {}; // the page's elements, built as it opens (`buildTrash`)
+const els = {}; // the page's elements
 
-function renderTrash() {
-  if (store.getState().vault_op !== 'trash') return;
-  const opening = !els.page?.isConnected;
-  if (opening) buildTrash();
+// What was listed before shows until the answer, unless it was another
+// vault's.
+const render = registerView({
+  id: 'trash',
+  follows: [state => state.vault_path],
+  build: buildTrash,
+  fill: fillTrash,
+  opened: () => { stale = true; },
+});
+
+function fillTrash({ vault_path }) {
+  if (vault_path !== trashVaultPath) {
+    trashVaultPath = vault_path;
+    trashItems = null;
+    stale = true;
+  }
+  if (stale) loadTrash();
   const items = trashItems ?? [];
   els.count.textContent = trashItems ? t('count.files', { n: items.length }) : '';
   placeChildren(els.head, [els.title, ...(trashItems ? [els.count] : []), ...(items.length ? [els.empty] : [])]);
   placeChildren(els.list, els.rows(items));
   placeChildren(els.page, [els.head, ...(trashItems && !items.length ? [els.none] : []), ...(items.length ? [els.list] : [])]);
-  if (opening) replaceVaultPage(els.page);
 }
 
 function buildTrash() {
@@ -61,6 +78,7 @@ function buildTrash() {
   armedButton(els.empty, t('trash.empty_again'), emptyTrash);
   els.none = accEl('div', 'page-text', t('trash.is_empty'));
   els.list = accEl('div', 'trash__list');
+  return els.page;
 }
 
 // One file: its icon, title, folder and date (or what is wrong with it),
@@ -104,44 +122,30 @@ function restoreTrashed(item) {
   rpcCall('restore_entity', { path: item.path }).then(({ id }) => {
     if (entities.has(id)) runAction('documents.show_made', id, { behind: true });
     else selectById(id);
-    loadTrash();
+    refresh();
   }, e => {
     showError(e.message);
-    loadTrash();
+    refresh();
   });
 }
 
 function deleteTrashed(item) {
-  rpcCall('delete_trashed', { path: item.path }).then(loadTrash, e => {
+  rpcCall('delete_trashed', { path: item.path }).then(refresh, e => {
     showError(e.message);
-    loadTrash();
+    refresh();
   });
 }
 
 function emptyTrash() {
-  rpcCall('empty_trash').then(loadTrash, e => {
+  rpcCall('empty_trash').then(refresh, e => {
     showError(e.message);
-    loadTrash();
+    refresh();
   });
 }
 
-// Opening the page lists the trash again; what was listed before shows
-// meanwhile, unless it was another vault's.
-let trashVaultPath = null;
-store.subscribe([state => state.vault_op, state => state.vault_expanded, state => state.vault_path],
-  ([vault_op, vault_expanded, vault_path]) => {
-    if (vault_path !== trashVaultPath) {
-      trashVaultPath = vault_path;
-      trashItems = null;
-    }
-    if (vault_op !== 'trash' || !vault_expanded) return;
-    renderTrash();
-    loadTrash();
-  });
-
 // A delete elsewhere (or a dissolved thread) adds to the trash; an undone
 // delete takes from it.
-rpcOn('entity_deleted', scheduleLoadTrash);
+rpcOn('entity_deleted', refresh);
 rpcOn('entity', ({ id }) => {
-  if (trashItems?.some(item => item.id === id)) scheduleLoadTrash();
+  if (trashItems?.some(item => item.id === id)) refresh();
 });
