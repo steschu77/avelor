@@ -27,8 +27,8 @@ import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { IMPORT_ICON, KIND_ICONS } from '../../ui/icons.js';
 import {
-  addTile, detailFooter, detailHead, detailPane, draftKind, fillItemCard, itemCard, listDetailPage, listSection,
-  notice, openVaultOp, pageList, replaceVaultPage, sentDrafts, stat, stats,
+  addTile, detailFooter, detailHead, detailPane, draftKind, fillItemCard, fillStat, itemCard, listDetailPage,
+  listSection, markCurrent, notice, openVaultOp, pageList, replaceVaultPage, sentDrafts, statCell, stats,
 } from '../../ui/page.js';
 import {
   fieldEditKey, fieldEdits, fillPatternField, fillPenField, patternField, penField,
@@ -405,11 +405,6 @@ function buildFolders(open) {
   els.addWatch = renderWatchAdd();
   els.addAccount = renderAccountAdd();
   els.page = listDetailPage(els.list, detailPane());
-}
-
-function markCurrent(el, current) {
-  if (current) el.setAttribute('aria-current', 'true');
-  else el.removeAttribute('aria-current');
 }
 
 function fillWatchList() {
@@ -838,30 +833,20 @@ function accountNamePart(id, accountId) {
 // What the account holds: its balance and what is pending, its transactions,
 // and its newest statement.
 function accountStats(accountId) {
-  const cell = label => {
-    const value = accEl('span', 'subtitle');
-    const note = accEl('span', 'meta');
-    return { el: stat(label, value, note), value, note };
-  };
-  const show = (part, value, note) => {
-    part.value.textContent = value;
-    part.note.textContent = note ?? '';
-    part.note.hidden = !note;
-  };
-  const balance = cell(t('props.balance'));
-  const transactions = cell(t('props.transactions'));
-  const newest = cell(t('watch.newest_statement'));
+  const balance = statCell(t('props.balance'));
+  const transactions = statCell(t('props.transactions'));
+  const newest = statCell(t('watch.newest_statement'));
   const fill = account => {
     const fields = account['bank-account'] ?? {};
     const statements = statementsOf(accountId);
     const book = ledger(account);
     const pending = book.pending.length;
     const last = statements.reduce((a, b) => (a && a.date >= b.date ? a : b), null);
-    show(balance, book.balance != null ? money(book.balance, fields.currency) : '\u2014',
+    fillStat(balance, book.balance != null ? money(book.balance, fields.currency) : '\u2014',
       pending ? t('watch.transactions_pending', { n: pending }) : null);
-    show(transactions, String(book.entries.length),
+    fillStat(transactions, String(book.entries.length),
       statements.length ? t('watch.from_statements', { n: statements.length }) : t('watch.none_imported'));
-    show(newest, last?.title || t('watch.none'), last?.source?.import?.origin ?? null);
+    fillStat(newest, last?.title || t('watch.none'), last?.source?.import?.origin ?? null);
   };
   return { el: stats(balance.el, transactions.el, newest.el), fill };
 }

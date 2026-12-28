@@ -9,7 +9,6 @@ import { titled } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { parseContact } from '../model/entities.js';
 import { iconEl } from './icons.js';
-import { setPageFocus } from './page.js';
 
 // The pen (ui.md#the-pen): it edits the text next to it, a name or a
 // content, and nothing else, and looks the same everywhere; `title` says
@@ -185,97 +184,13 @@ export function fieldEditKey(owner, field) {
 // empty (the text without a saved value), required, checked, value (the
 // input's start), placeholder, type, mono, textClass (of the saved text),
 // editTitle (the pen's title), byClick (a name: a click on it edits it
-// too, ui.md#the-pen), onSave(value), rerender (the page's scheduler) }.
-export function renderEditField(owner, field, opts) {
-  const key = fieldEditKey(owner, field);
-  const state = fieldEdits.get(key);
-  const wrap = accEl('span', 'edit-field');
-  if (!state && (opts.saved != null || !opts.required)) {
-    const textClass = opts.textClass ?? (opts.mono ? 'edit-field__text mono' : 'subtitle');
-    const start = () => {
-      fieldEdits.set(key, { value: opts.value ?? '' });
-      setPageFocus(key);
-      opts.rerender();
-    };
-    const text = accEl('span', textClass, opts.saved ?? opts.empty ?? '');
-    if (opts.byClick) {
-      text.classList.add('renamable');
-      text.addEventListener('click', start);
-    }
-    wrap.append(text, penButton(opts.editTitle ?? t('field.edit'), start));
-    return [wrap, null];
-  }
-
-  const input = accEl('input', opts.mono ? 'input input--mono edit-field__input' : 'input edit-field__input');
-  input.type = opts.type ?? 'text';
-  input.value = state?.value ?? opts.value ?? '';
-  input.placeholder = opts.placeholder ?? '';
-  input.spellcheck = false;
-  input.autocomplete = 'off';
-  input.dataset.focusKey = key;
-  input.disabled = !!state?.checking;
-
-  const save = accEl('button', 'btn btn--primary', t('field.save'));
-  save.type = 'button';
-  const cancelable = opts.saved != null || !opts.required;
-  const canSave = () => !state?.checking && (input.value.trim() !== '' || !opts.required);
-  save.disabled = !canSave();
-  const submit = () => {
-    if (canSave()) opts.onSave(input.value.trim());
-  };
-  const cancel = () => {
-    fieldEdits.delete(key);
-    opts.rerender();
-  };
-  const done = () => {
-    if (input.value.trim() === String(opts.value ?? '').trim() || !canSave()) cancel();
-    else submit();
-  };
-  input.addEventListener('input', () => {
-    const current = fieldEdits.get(key);
-    fieldEdits.set(key, { ...current, value: input.value, error: current?.error ?? null });
-    save.disabled = !canSave();
-  });
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (opts.checked) submit();
-      else done();
-    } else if (e.key === 'Escape' && cancelable) {
-      e.preventDefault();
-      cancel();
-    }
-  });
-  wrap.classList.add('edit-field--edit');
-  wrap.append(input);
-  // a redraw that takes the input off the page is no leaving it
-  if (!opts.checked) input.addEventListener('blur', () => {
-    if (input.isConnected && fieldEdits.has(key)) done();
-  });
-  else {
-    save.addEventListener('click', submit);
-    wrap.append(save);
-  }
-  if (opts.checked && cancelable && !state?.checking) {
-    const close = accEl('button', 'btn btn--ghost', '\u00d7');
-    close.type = 'button';
-    titled(close, t('field.cancel'));
-    close.addEventListener('click', cancel);
-    wrap.append(close);
-  }
-
-  let note = null;
-  if (state?.checking) note = accEl('span', 'meta', t('field.checking'));
-  else if (state?.error) note = accEl('span', 'error-note', state.error);
-  return [wrap, note];
-}
-
-// The same field kept by its page part: `penField` builds it, `fillPenField`
-// fills it on every render with `opts` as above, and `after` (elements kept
-// at its end: the folder's Browse) and `hint`. Its input is made when an
-// edit starts and kept until it ends, so what is typed, its caret and its
-// undo stay. Its note (`f.note`, placed by the caller) says it is being
-// checked, the error, or `hint`; hidden with none of them.
+// too, ui.md#the-pen), onSave(value), rerender (the page's scheduler),
+// after (elements kept at its end: the folder's Browse), hint }.
+// `penField` builds it for its page part, `fillPenField` fills it on every
+// render: its input is made when an edit starts and kept until it ends, so
+// what is typed, its caret and its undo stay. Its note (`f.note`, placed by
+// the caller) says it is being checked, the error, or `hint`; hidden with
+// none of them.
 export function penField(owner, field) {
   return {
     key: fieldEditKey(owner, field), opts: null, checking: false,

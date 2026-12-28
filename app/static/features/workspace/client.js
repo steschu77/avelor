@@ -6,11 +6,10 @@
 // id and its secret's ends, with Replace. `google_client` (`ready`, and its
 // event) is 'built-in', the own client, or null while there is none.
 
-import { accEl } from '../../core/dom.js';
+import { accEl, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { store } from '../../model/state.js';
-import { fieldInput } from '../../ui/field.js';
 import { notice } from '../../ui/page.js';
 import { openLink } from '../selection.js';
 
@@ -53,56 +52,69 @@ function keepClient(call, args, rerender) {
   rerender();
 }
 
-export function renderGoogleClient(rerender) {
-  const client = store.getState().google_client;
-  const box = accEl('div', 'accounts__sub');
+// The box of the client, kept by its pane: `fill()` shows the kept client,
+// or the form, whose inputs stay while it is open.
+export function googleClientPart(rerender) {
+  const el = accEl('div', 'accounts__sub');
   const head = accEl('div', 'accounts__client');
   const guide = accEl('button', 'btn btn--ghost accounts__guide', t('accounts.client.guide'));
   guide.type = 'button';
   guide.addEventListener('click', () => openLink(GUIDE));
   head.append(accEl('span', 'subtitle', t('accounts.client.head')), guide);
-  box.append(head, accEl('div', 'page-text', t('accounts.client.text')));
-  if (client && !draft) {
-    box.append(renderKeptClient(client, rerender));
-  } else {
-    box.append(...renderClientForm(client, rerender));
-  }
-  return box;
+  const text = accEl('div', 'page-text', t('accounts.client.text'));
+  const kept = clientRow(rerender);
+  let form = null; // the form of `draft`, while it is open
+  const fill = () => {
+    const client = store.getState().google_client;
+    if (client && !draft) {
+      form = null;
+      kept.fill(client);
+      placeChildren(el, [head, text, kept.el]);
+      return;
+    }
+    draft ??= { id: '', secret: '', checking: false, error: null };
+    if (form?.draft !== draft) form = clientForm(draft, rerender);
+    placeChildren(el, [head, text, ...form.fill(client)]);
+  };
+  return { el, fill };
 }
 
-function renderKeptClient(client, rerender) {
-  const row = accEl('div', 'accounts__client');
-  row.append(accEl('span', 'label', t('accounts.client.id')), accEl('span', 'mono accounts__client-id', client.id),
-    accEl('span', 'meta', t('accounts.client.secret_ends', { secret: client.secret })));
+function clientRow(rerender) {
+  const el = accEl('div', 'accounts__client');
+  const id = accEl('span', 'mono accounts__client-id');
+  const secret = accEl('span', 'meta');
   const replace = accEl('button', 'btn', t('accounts.client.replace'));
   replace.type = 'button';
   replace.addEventListener('click', () => {
     draft = { id: '', secret: '', checking: false, error: null };
     rerender();
   });
-  row.append(replace);
-  return row;
+  el.append(accEl('span', 'label', t('accounts.client.id')), id, secret, replace);
+  const fill = client => {
+    id.textContent = client.id;
+    secret.textContent = t('accounts.client.secret_ends', { secret: client.secret });
+  };
+  return { el, fill };
 }
 
 // The id and the secret, Save, and Google's file; Cancel while replacing.
-function renderClientForm(client, rerender) {
-  draft ??= { id: '', secret: '', checking: false, error: null };
-  const form = draft;
+// `fill(client)` gives what to show.
+function clientForm(form, rerender) {
   const canSave = () => !form.checking && form.id.trim() !== '' && form.secret.trim() !== '';
   const save = accEl('button', 'btn btn--primary', t('field.save'));
   save.type = 'button';
-  save.disabled = !canSave();
   const submit = () => {
     if (canSave()) keepClient('set_google_client', { id: form.id, secret: form.secret }, rerender);
   };
   save.addEventListener('click', submit);
 
   const field = (name, type, label, placeholder) => {
-    const input = fieldInput(type, `google-client\n${name}`, form[name], 'input input--mono edit-field__input');
+    const input = accEl('input', 'input input--mono edit-field__input');
+    input.type = type;
+    input.value = form[name];
     input.placeholder = placeholder;
     input.spellcheck = false;
     input.autocomplete = 'off';
-    input.disabled = form.checking;
     input.addEventListener('input', () => {
       form[name] = input.value;
       save.disabled = !canSave();
@@ -114,33 +126,35 @@ function renderClientForm(client, rerender) {
     });
     const row = accEl('label', 'accounts__client');
     row.append(accEl('span', 'label', label), input);
-    return row;
+    return { row, input };
   };
+  const id = field('id', 'text', t('accounts.client.id'), '\u2026.apps.googleusercontent.com');
+  const secret = field('secret', 'password', t('accounts.client.secret'), 'GOCSPX-\u2026');
 
   const load = accEl('button', 'btn', t('accounts.client.load'));
   load.type = 'button';
-  load.disabled = form.checking;
   load.addEventListener('click', () => keepClient('load_google_client', {}, rerender));
+  const cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => {
+    draft = null;
+    rerender();
+  });
   const actions = accEl('div', 'accounts__actions');
-  actions.append(save, load);
-  if (client) {
-    const cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
-    cancel.type = 'button';
-    cancel.disabled = form.checking;
-    cancel.addEventListener('click', () => {
-      draft = null;
-      rerender();
-    });
-    actions.append(cancel);
-  }
+  const checking = accEl('span', 'meta', t('accounts.client.checking'));
+  const error = accEl('div', 'error-note');
+  const replacing = notice('hint', t('accounts.client.replace_note'));
 
-  const parts = [
-    field('id', 'text', t('accounts.client.id'), '\u2026.apps.googleusercontent.com'),
-    field('secret', 'password', t('accounts.client.secret'), 'GOCSPX-\u2026'),
-    actions,
-  ];
-  if (form.checking) parts.push(accEl('span', 'meta', t('accounts.client.checking')));
-  else if (form.error) parts.push(accEl('div', 'error-note', form.error));
-  if (client) parts.push(notice('hint', t('accounts.client.replace_note')));
-  return parts;
+  const fill = client => {
+    id.input.disabled = form.checking;
+    secret.input.disabled = form.checking;
+    save.disabled = !canSave();
+    load.disabled = form.checking;
+    cancel.disabled = form.checking;
+    placeChildren(actions, [save, load, ...(client ? [cancel] : [])]);
+    error.textContent = form.error ?? '';
+    return [id.row, secret.row, actions, ...(form.checking ? [checking] : form.error ? [error] : []),
+      ...(client ? [replacing] : [])];
+  };
+  return { draft: form, fill };
 }

@@ -37,25 +37,15 @@ registerAction({
 });
 
 // ----------------------------------------------------------------------------
-let pageFocus = null; // data-focus-key of the input to focus after the next render (see replaceVaultPage)
-
-// Focus the input whose data-focus-key is `key` once the page is replaced
-// next, instead of the one focused now.
-export function setPageFocus(key) {
-  pageFocus = key;
-}
-
 // Show `page` in the vault area in place of the one shown: once as it
 // opens, or on every change for a page rebuilt whole, which stays scrolled
 // where it was, the focused input keeping its focus and caret (found again
-// by its data-focus-key), unless `pageFocus` names another, which comes
-// into view.
+// by its data-focus-key).
 export function replaceVaultPage(page) {
   const body = $('vault-area-body');
   const active = document.activeElement;
-  const focusKey = pageFocus ?? (body.contains(active) ? active.dataset.focusKey : undefined);
-  const caret = !pageFocus && focusKey ? [active.selectionStart, active.selectionEnd] : null;
-  pageFocus = null;
+  const focusKey = body.contains(active) ? active.dataset.focusKey : undefined;
+  const caret = focusKey ? [active.selectionStart, active.selectionEnd] : null;
   const top = body.scrollTop;
 
   body.replaceChildren(page);
@@ -64,7 +54,7 @@ export function replaceVaultPage(page) {
   const input = focusKey && [...body.querySelectorAll('[data-focus-key]')]
     .find(el => el.dataset.focusKey === focusKey);
   if (input && !input.disabled) {
-    input.focus({ preventScroll: !!caret });
+    input.focus({ preventScroll: true });
     if (caret?.[0] != null) input.setSelectionRange(...caret);
   }
 }
@@ -156,8 +146,13 @@ export function fillItemCard(card, { kind, status, title, sub, cut = false, curr
   titleEl.textContent = title;
   subEl.textContent = sub;
   subEl.className = cut ? 'meta item-card__cut' : 'meta';
-  if (current) card.setAttribute('aria-current', 'true');
-  else card.removeAttribute('aria-current');
+  markCurrent(card, current);
+}
+
+// Mark a card or a tile that a page keeps as the item shown, or not.
+export function markCurrent(el, current) {
+  if (current) el.setAttribute('aria-current', 'true');
+  else el.removeAttribute('aria-current');
 }
 
 // A tile that adds an item: `label`, then `hint` at its right (a menu's
@@ -201,6 +196,20 @@ export function stat(label, value, note) {
   cell.append(typeof value === 'string' ? accEl('span', 'subtitle', value) : value);
   if (note) cell.append(typeof note === 'string' ? accEl('span', 'meta', note) : note);
   return cell;
+}
+
+// A fact of text kept by its page: `fillStat` writes its value and its
+// note, which is hidden while there is none.
+export function statCell(label) {
+  const value = accEl('span', 'subtitle');
+  const note = accEl('span', 'meta');
+  return { el: stat(label, value, note), value, note };
+}
+
+export function fillStat(cell, value, note = null) {
+  cell.value.textContent = value;
+  cell.note.textContent = note ?? '';
+  cell.note.hidden = !note;
 }
 
 // A notice in the detail: news ('info'), what failed ('error') or a hint

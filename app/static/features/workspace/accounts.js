@@ -7,10 +7,10 @@
 // A model picker's way here is the `accounts.open` action
 // (`openAccountsPage`). The Email row's auto-sync is Fetch email's
 // (`renderEmailSync`); a synced calendar's Work of is its vault entity's
-// (`renderWorkOf`); the user's own Google client, in a build without one,
+// (`workOf`); the user's own Google client, in a build without one,
 // is client.js's. The sidebar follows `accounts_rev` (app.js).
 
-import { accEl, oncePerFrame } from '../../core/dom.js';
+import { accEl, oncePerFrame, placeChildren } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
@@ -27,19 +27,19 @@ import { IMPORT_ICON, iconEl, kindName } from '../../ui/icons.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { armedButton } from '../../ui/confirm.js';
 import {
-  addTile, detailFooter, detailHead, detailPane, draftKind, failedRetry, fillItemCard, itemCard, listDetailPage,
-  listSection, notice, pageList, replaceVaultPage, sentDrafts, setPageFocus, stat, stats,
+  addTile, detailFooter, detailHead, detailPane, draftKind, failedRetry, fillItemCard, fillStat, itemCard,
+  listDetailPage, listSection, markCurrent, notice, pageList, replaceVaultPage, sentDrafts, stat, statCell, stats,
 } from '../../ui/page.js';
 import { openVaultOp } from '../../ui/page.js';
-import { fieldEditKey, fieldEdits, renderEditField } from '../../ui/field.js';
-import { accSeg } from '../../ui/segmented.js';
+import { fieldEditKey, fieldEdits, fillPenField, keepingFocus, penField } from '../../ui/field.js';
+import { accSeg, setSeg } from '../../ui/segmented.js';
 import { AI_PROVIDERS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd } from './models.js';
 import { aiLimitReached } from './models.js';
 import { isAiAccount } from './models.js';
 import { WATCH_READ_STEP, watchType } from './folders.js';
 import { renderEmailSync } from '../import/email.js';
 import { openContactsImport } from '../import/contacts.js';
-import { hasGoogleClient, ownGoogleClient, renderGoogleClient } from './client.js';
+import { googleClientPart, hasGoogleClient, ownGoogleClient } from './client.js';
 import { contactMenu } from '../facts.js';
 import { readsContacts, syncCalendar } from '../sources.js';
 import { vaultButtons } from '../welcome.js';
@@ -226,9 +226,18 @@ function setAccountLevel(account, service, level) {
 }
 
 // ----------------------------------------------------------------------------
-// rendering
+// rendering: the page is built as it opens, and again as the vault opens
+// or closes; its cards are kept by account id, and the detail pane is built
+// for the account selected and filled while it stays
 
 const scheduleRenderAccounts = oncePerFrame(renderAccounts);
+
+// The page's elements; `open`: whether they are an open vault's; `detail`:
+// the pane shown, `{ key, el, fill, first }` (`accountDetail`).
+const els = {};
+// A new pane's first field takes the focus once the pane is built
+// (`aiStartDraft`).
+let focusDraft = false;
 
 // "Email read \u00b7 Calendar full", or "No access".
 function accountAccessSummary(scope) {
@@ -239,113 +248,182 @@ function accountAccessSummary(scope) {
 }
 
 function renderAccounts() {
-  if (store.getState().vault_op !== 'accounts') return;
-  replaceVaultPage(listDetailPage(renderAccountList(), renderAccountDetail()));
+  const state = store.getState();
+  if (state.vault_op !== 'accounts') return;
+  const open = !!state.vault_path;
+  const opening = !els.page?.isConnected || els.open !== open;
+  if (opening) buildAccounts(open);
+  if (open) {
+    fillAccountList();
+    fillAccountDetail();
+  }
+  if (opening) replaceVaultPage(els.page);
+  if (focusDraft && open) els.detail.first?.()?.focus();
+  focusDraft = false;
 }
 
-// The selected account's pane, a new AI account's, or the Google connect;
-// nothing without a vault to keep an account in.
-function renderAccountDetail() {
-  if (!store.getState().vault_path) return detailPane();
-  const kind = draftKind(selectedAccount);
-  if (kind) return renderAiPane(null, kind);
-  const account = accounts.get(selectedAccount);
-  if (!account) return renderConnectPane();
-  return isAiAccount(account) ? renderAiPane(account) : renderAccountPane(account);
-}
-
-function renderAccountList() {
-  const list = pageList(t('workspace.accounts'), t('accounts.intro'));
-  if (!store.getState().vault_path) {
-    list.append(accEl('div', 'page-text', t('accounts.no_vault')), vaultButtons());
-    return list;
+function buildAccounts(open) {
+  els.open = open;
+  els.list = pageList(t('workspace.accounts'), t('accounts.intro'));
+  els.detail = null;
+  if (!open) {
+    els.list.append(accEl('div', 'page-text', t('accounts.no_vault')), vaultButtons());
+    els.page = listDetailPage(els.list, detailPane());
+    return;
   }
-
-  const google = [...accounts.values()].filter(account => !isAiAccount(account));
-  if (google.length) list.append(listSection(t('sidebar.sources')));
-  for (const account of google) {
-    const card = itemCard({
-      onSelect: () => {
-        selectedAccount = account.id;
-        scheduleRenderAccounts();
-      },
-    });
-    fillItemCard(card, {
-      kind: 'Google',
-      status: ACCOUNT_STATUS_LABELS[account.status] ?? account.status,
-      title: account.email ?? t('accounts.unknown_account'),
-      sub: accountAccessSummary(account.scope),
-      current: account.id === selectedAccount,
-    });
-    list.append(card);
-  }
-
-  const ai = [...accounts.values()].filter(isAiAccount);
-  if (ai.length) list.append(listSection(t('accounts.ai_providers')));
-  for (const account of ai) list.append(renderAiCard(account));
-
-  list.append(listSection(t('accounts.connect')));
-  list.append(addTile({
+  els.listTop = [...els.list.children];
+  els.cards = new Map();
+  els.googleHead = listSection(t('sidebar.sources'));
+  els.aiHead = listSection(t('accounts.ai_providers'));
+  els.connectHead = listSection(t('accounts.connect'));
+  els.addGoogle = addTile({
     label: t('accounts.google_account'),
     hint: t('accounts.sign_in_hint'),
-    current: selectedAccount === 'new',
     onClick: () => {
       selectedAccount = 'new';
       scheduleRenderAccounts();
     },
-  }));
-  list.append(renderAiConnect());
-  return list;
+  });
+  els.addAi = renderAiConnect();
+  els.page = listDetailPage(els.list, detailPane());
 }
 
-// Off / Read / Full per service; `account` is an id or 'new'.
-function renderAccessRows(account) {
-  const levels = accountLevels(account);
-  const rows = accEl('div', 'accounts__access');
-  for (const { key, name, product } of ACCOUNT_SERVICES) {
+// The cards: the Google accounts', then the AI providers'.
+function fillAccountList() {
+  for (const id of els.cards.keys()) {
+    if (!accounts.has(id)) els.cards.delete(id);
+  }
+  const cards = part => part.map(account => {
+    let card = els.cards.get(account.id);
+    if (!card) {
+      card = itemCard({
+        onSelect: () => {
+          selectedAccount = account.id;
+          scheduleRenderAccounts();
+        },
+      });
+      els.cards.set(account.id, card);
+    }
+    if (isAiAccount(account)) fillAiCard(card, account);
+    else fillGoogleCard(card, account);
+    return card;
+  });
+  const all = [...accounts.values()];
+  const google = cards(all.filter(account => !isAiAccount(account)));
+  const ai = cards(all.filter(isAiAccount));
+  markCurrent(els.addGoogle, selectedAccount === 'new');
+  markCurrent(els.addAi, !!draftKind(selectedAccount));
+  placeChildren(els.list, [
+    ...els.listTop,
+    ...(google.length ? [els.googleHead, ...google] : []),
+    ...(ai.length ? [els.aiHead, ...ai] : []),
+    els.connectHead, els.addGoogle, els.addAi,
+  ]);
+}
+
+function fillGoogleCard(card, account) {
+  fillItemCard(card, {
+    kind: 'Google',
+    status: ACCOUNT_STATUS_LABELS[account.status] ?? account.status,
+    title: account.email ?? t('accounts.unknown_account'),
+    sub: accountAccessSummary(account.scope),
+    current: account.id === selectedAccount,
+  });
+}
+
+// The selected account's pane, a new AI account's, or the Google connect.
+function fillAccountDetail() {
+  const kind = draftKind(selectedAccount);
+  const account = accounts.get(selectedAccount);
+  const key = kind || account ? selectedAccount : 'new';
+  if (els.detail?.key !== key) {
+    els.detail = { key, ...accountDetail(kind, account) };
+    placeChildren(els.page, [els.list, els.detail.el]);
+  }
+  els.detail.fill();
+}
+
+function accountDetail(kind, account) {
+  if (kind) return aiPane(selectedAccount, kind);
+  if (!account) return connectPane();
+  return isAiAccount(account) ? aiPane(account.id, account.kind) : googlePane(account.id);
+}
+
+// Off / Read / Full per service; `account` is an id or 'new'. Under a
+// connected account's rows: its email's auto-sync (features/import/email.js),
+// its calendars, each of which can become a source, and its contacts'
+// import.
+function accessRows(account) {
+  const el = accEl('div', 'accounts__access');
+  const rows = ACCOUNT_SERVICES.map(({ key, name, product }) => {
     const row = accEl('div', 'accounts__access-row');
     const label = accEl('div', 'accounts__service');
     label.append(accEl('span', 'subtitle', name), accEl('span', 'label', product));
-    const seg = accSeg(ACCOUNT_LEVELS.map(level => [level, ACCOUNT_LEVEL_NAMES[level]]), levels[key] ?? 'off',
-      level => setAccountLevel(account, key, level), pendingConnect !== null);
+    const seg = accSeg(ACCOUNT_LEVELS.map(level => [level, ACCOUNT_LEVEL_NAMES[level]]), 'off',
+      level => setAccountLevel(account, key, level));
     row.append(label, seg);
-    rows.append(row);
-
-    // A connected account's email can sync on its own
-    // (features/import/email.js), and its calendars can each become a
-    // source.
+    return { key, row, seg };
+  });
+  let calendars = null;
+  let contacts = null;
+  const fill = () => {
+    const levels = accountLevels(account);
     const granted = accounts.get(account);
     const connected = granted?.status === 'connected';
-    if (key === 'email' && connected && (granted.scope?.email ?? 'off') !== 'off') {
-      rows.append(renderEmailSync(granted, scheduleRenderAccounts));
+    const nodes = [];
+    for (const { key, row, seg } of rows) {
+      setSeg(seg, levels[key] ?? 'off', pendingConnect !== null);
+      nodes.push(row);
+      if (key === 'email' && connected && (granted.scope?.email ?? 'off') !== 'off') {
+        nodes.push(renderEmailSync(granted, scheduleRenderAccounts));
+      }
+      if (key === 'calendar' && connected && granted.scope?.calendar !== 'off') {
+        calendars ??= calendarSources(account);
+        calendars.fill();
+        nodes.push(calendars.el);
+      }
+      if (key === 'contacts' && readsContacts(granted ?? {})) {
+        contacts ??= contactsImport(account);
+        contacts.fill();
+        nodes.push(contacts.el);
+      }
     }
-    if (key === 'calendar' && connected && granted.scope?.calendar !== 'off') {
-      rows.append(renderCalendarSources(account));
-    }
-    if (key === 'contacts' && readsContacts(granted ?? {})) rows.append(renderContactsImport(account));
-  }
-  return rows;
+    // the auto-sync's box is made anew: what had the focus in it gets it back
+    keepingFocus(el, () => placeChildren(el, nodes));
+  };
+  return { el, fill };
+}
+
+// A check that has the host sync on its own: on, it says how to stop;
+// off, `start`.
+function fillSyncCheck(check, on, start) {
+  check.textContent = on ? '\u2713' : '';
+  check.setAttribute('aria-pressed', String(on));
+  titled(check, on ? t('accounts.stop_sync') : start);
+}
+
+function syncCheck(onClick) {
+  const auto = accEl('label', 'accounts__auto');
+  const check = accEl('button', 'check');
+  check.type = 'button';
+  check.addEventListener('click', onClick);
+  auto.append(check, accEl('span', 'label', t('accounts.auto_sync')));
+  return { el: auto, check };
 }
 
 // Import contacts..., which reads the account's contacts and shows what
 // waits (features/import/contacts.js), and their auto-sync: a check that
 // has the host read them daily (`set_contacts_sync`).
-function renderContactsImport(account) {
-  const box = accEl('div', 'accounts__sub');
+function contactsImport(account) {
+  const el = accEl('div', 'accounts__sub');
   const open = accEl('button', 'btn accounts__import', t('contacts_import.open'));
   open.type = 'button';
   open.prepend(iconEl(IMPORT_ICON));
   open.addEventListener('click', () => openContactsImport(account));
-  const on = !!accounts.get(account)?.contacts_auto_sync;
-  const auto = accEl('label', 'accounts__auto');
-  const check = accEl('button', 'check', on ? '\u2713' : '');
-  check.type = 'button';
-  check.setAttribute('aria-pressed', String(on));
-  titled(check, on ? t('accounts.stop_sync') : t('accounts.read_daily'));
-  check.addEventListener('click', () => setContactsSync(account, !on));
-  auto.append(check, accEl('span', 'label', t('accounts.auto_sync')));
-  box.append(open, auto);
-  return box;
+  const auto = syncCheck(() => setContactsSync(account, !accounts.get(account)?.contacts_auto_sync));
+  el.append(open, auto.el);
+  const fill = () => fillSyncCheck(auto.check, !!accounts.get(account)?.contacts_auto_sync, t('accounts.read_daily'));
+  return { el, fill };
 }
 
 function setContactsSync(account, enabled) {
@@ -356,142 +434,184 @@ function setContactsSync(account, enabled) {
   });
 }
 
-// Checkboxes for the account's calendars: checked ones show as sources in
-// the sidebar, each with its Work of, its auto-sync and Sync now
-// (`syncCalendar`). Loaded once per
-// account (and again after a reconnect), once there is a Google client to
-// ask with.
-function renderCalendarSources(account) {
-  const list = accEl('div', 'accounts__sub');
-  list.append(accEl('span', 'label', t('accounts.calendars_shown')));
-  if (!hasGoogleClient()) {
-    list.append(accEl('span', 'page-text', t('accounts.calendars_need_client')));
-    return list;
-  }
-  let calendars = accountCalendars.get(account);
-  if (calendars === undefined) {
-    requestCalendars(account);
-    calendars = 'loading';
-  }
-  if (calendars === 'loading') {
-    list.append(accEl('span', 'page-text', t('accounts.loading_calendars')));
-    return list;
-  }
-  if (calendars.error) {
-    list.append(failedRetry(calendars.error, () => requestCalendars(account)));
-    return list;
-  }
-
-  // Checked calendars Google no longer lists stay, so they can be unchecked.
-  const checked = accounts.get(account)?.calendars ?? [];
-  const missing = checked.filter(c => !calendars.some(listed => listed.id === c.id));
-  for (const calendar of [...calendars, ...missing]) {
-    const toggle = `${account}\n${calendar.id}`;
-    const source = checked.find(c => c.id === calendar.id);
-    const row = accEl('div', 'accounts__calendar');
-    const pick = accEl('label', 'accounts__pick');
-    const box = accEl('input');
-    box.type = 'checkbox';
-    box.checked = calendarToggles.get(toggle) ?? !!source;
-    box.disabled = calendarToggles.has(toggle);
-    box.addEventListener('change', () => setCalendarSource(account, calendar, box.checked));
-    const swatch = accEl('span', 'accounts__swatch');
-    if (calendar.color) swatch.style.background = calendar.color;
-    pick.append(box, swatch, accEl('span', '', calendar.name));
-    if (calendar.primary) pick.append(accEl('span', 'label', t('accounts.primary')));
-    if (missing.includes(calendar)) pick.append(accEl('span', 'label', t('accounts.not_on_google')));
-    if (!['owner', 'writer', undefined, null].includes(calendar.access ?? source?.access)) {
-      const only = accEl('span', 'label', t('accounts.read_only'));
-      only.title = t('accounts.read_only_title');
-      pick.append(only);
-    }
-    row.append(pick);
-    if (source && !calendarToggles.has(toggle)) {
-      const entity = calendarEntityOf(account, source.id);
-      if (entity) row.append(renderWorkOf(entity));
-      const now = accEl('button', 'btn', t('sidebar.menu_sync_now'));
-      now.type = 'button';
-      now.disabled = vaultIndexing();
-      if (now.disabled) now.title = t('vault.being_read');
-      now.addEventListener('click', () => syncCalendar(account, source.id, source.name));
-      row.append(renderCalendarSync(account, source), now);
-    }
-    list.append(row);
-  }
-  if (!calendars.length && !missing.length) {
-    list.append(accEl('span', 'page-text', t('accounts.no_calendars')));
-  }
-  return list;
+// What failed, with Retry (`failedRetry`), kept: `fill(message)` words it.
+function keptFailedRetry(retry) {
+  const text = document.createTextNode('');
+  const el = failedRetry(text, retry);
+  return { el, fill: message => { text.data = message; } };
 }
 
-// A checked calendar's auto-sync: a check that has the host sync it every
-// 15 minutes (`set_calendar_sync`).
-function renderCalendarSync(account, source) {
-  const on = !!source.auto_sync;
-  const auto = accEl('label', 'accounts__auto');
-  const check = accEl('button', 'check', on ? '\u2713' : '');
-  check.type = 'button';
-  check.setAttribute('aria-pressed', String(on));
-  titled(check, on ? t('accounts.stop_sync') : t('accounts.sync_every'));
-  check.addEventListener('click', () => setCalendarSync(account, source.id, !on));
-  auto.append(check, accEl('span', 'label', t('accounts.auto_sync')));
-  return auto;
+// Checkboxes for the account's calendars: checked ones show as sources in
+// the sidebar, each with its Work of, its auto-sync and Sync now
+// (`syncCalendar`). Loaded once per account (and again after a reconnect),
+// once there is a Google client to ask with; a row is kept by calendar id.
+function calendarSources(account) {
+  const el = accEl('div', 'accounts__sub');
+  const label = accEl('span', 'label', t('accounts.calendars_shown'));
+  const needsClient = accEl('span', 'page-text', t('accounts.calendars_need_client'));
+  const loading = accEl('span', 'page-text', t('accounts.loading_calendars'));
+  const failed = keptFailedRetry(() => requestCalendars(account));
+  const none = accEl('span', 'page-text', t('accounts.no_calendars'));
+  const rows = new Map();
+  const listed = calendars => {
+    // Checked calendars Google no longer lists stay, so they can be unchecked.
+    const checked = accounts.get(account)?.calendars ?? [];
+    const missing = checked.filter(c => !calendars.some(other => other.id === c.id));
+    const all = [...calendars, ...missing];
+    for (const id of rows.keys()) {
+      if (!all.some(calendar => calendar.id === id)) rows.delete(id);
+    }
+    const nodes = all.map(calendar => {
+      let row = rows.get(calendar.id);
+      if (!row) {
+        row = calendarRow(account);
+        rows.set(calendar.id, row);
+      }
+      row.fill(calendar, checked.find(c => c.id === calendar.id), missing.includes(calendar));
+      return row.el;
+    });
+    return nodes.length ? nodes : [none];
+  };
+  const fill = () => {
+    let calendars = hasGoogleClient() ? accountCalendars.get(account) : null;
+    if (calendars === undefined) {
+      requestCalendars(account);
+      calendars = 'loading';
+    }
+    if (calendars?.error) failed.fill(calendars.error);
+    const shown = calendars === null ? [needsClient]
+      : calendars === 'loading' ? [loading]
+        : calendars.error ? [failed.el]
+          : listed(calendars);
+    placeChildren(el, [label, ...shown]);
+  };
+  return { el, fill };
+}
+
+// A calendar's row: its check, its swatch and name and what it is; checked,
+// its Work of, its auto-sync and Sync now. Its controls act on the calendar
+// it was last filled with.
+function calendarRow(account) {
+  const el = accEl('div', 'accounts__calendar');
+  const pick = accEl('label', 'accounts__pick');
+  const box = accEl('input');
+  box.type = 'checkbox';
+  const swatch = accEl('span', 'accounts__swatch');
+  const name = accEl('span');
+  const primary = accEl('span', 'label', t('accounts.primary'));
+  const gone = accEl('span', 'label', t('accounts.not_on_google'));
+  const readOnly = accEl('span', 'label', t('accounts.read_only'));
+  readOnly.title = t('accounts.read_only_title');
+  const work = workOf();
+  let shown = null; // { calendar, source }
+  box.addEventListener('change', () => setCalendarSource(account, shown.calendar, box.checked));
+  const auto = syncCheck(() => setCalendarSync(account, shown.source.id, !shown.source.auto_sync));
+  const now = accEl('button', 'btn', t('sidebar.menu_sync_now'));
+  now.type = 'button';
+  now.addEventListener('click', () => syncCalendar(account, shown.source.id, shown.source.name));
+
+  const fill = (calendar, source, missing) => {
+    shown = { calendar, source };
+    const toggle = `${account}\n${calendar.id}`;
+    box.checked = calendarToggles.get(toggle) ?? !!source;
+    box.disabled = calendarToggles.has(toggle);
+    swatch.style.background = calendar.color ?? '';
+    name.textContent = calendar.name;
+    const writes = ['owner', 'writer', undefined, null].includes(calendar.access ?? source?.access);
+    placeChildren(pick, [box, swatch, name, ...(calendar.primary ? [primary] : []), ...(missing ? [gone] : []),
+      ...(writes ? [] : [readOnly])]);
+    const synced = !!source && !calendarToggles.has(toggle);
+    const entity = synced ? calendarEntityOf(account, source.id) : null;
+    if (entity) work.fill(entity);
+    if (synced) {
+      fillSyncCheck(auto.check, !!source.auto_sync, t('accounts.sync_every'));
+      now.disabled = vaultIndexing();
+      if (now.disabled) now.title = t('vault.being_read');
+      else now.removeAttribute('title');
+    }
+    placeChildren(el, [pick, ...(entity ? [work.el] : []), ...(synced ? [auto.el, now] : [])]);
+  };
+  return { el, fill };
 }
 
 // A synced calendar's Work of: whose work calendar it is, its events then
 // telling their days off and remote days (`work-of`, vault.md#calendar). A
 // menu of the vault's contacts writes it to the vault's calendar entity
-// (`edit_entities`), whose push redraws the page.
-function renderWorkOf(calendar) {
-  const owner = calendar.calendar?.['work-of'] ?? null;
-  const name = owner ? parseContact(owner).name : t('accounts.nobody');
-  const work = accEl('span', 'accounts__work');
-  work.append(accEl('span', 'label', t('accounts.work_of')));
-  if (!calendar.writable) {
-    work.append(accEl('span', '', name));
-    return work;
-  }
-  const button = accEl('button', 'tool', name);
+// (`edit_entities`), whose push fills the page again.
+function workOf() {
+  const el = accEl('span', 'accounts__work');
+  const label = accEl('span', 'label', t('accounts.work_of'));
+  const name = accEl('span');
+  const button = accEl('button', 'tool');
   button.type = 'button';
   button.title = t('accounts.work_of_title');
-  button.addEventListener('click', () => contactMenu(button, owner, ref => {
-    if (ref !== owner) editEntityLocal(calendar.doc_id, { calendar: { 'work-of': ref } });
-  }, t('accounts.work_of')));
-  work.append(button);
-  return work;
+  let calendar = null;
+  button.addEventListener('click', () => {
+    const owner = calendar.calendar?.['work-of'] ?? null;
+    contactMenu(button, owner, ref => {
+      if (ref !== owner) editEntityLocal(calendar.doc_id, { calendar: { 'work-of': ref } });
+    }, t('accounts.work_of'));
+  });
+  const fill = entity => {
+    calendar = entity;
+    const owner = entity.calendar?.['work-of'] ?? null;
+    const text = owner ? parseContact(owner).name : t('accounts.nobody');
+    name.textContent = text;
+    button.textContent = text;
+    placeChildren(el, [label, entity.writable ? button : name]);
+  };
+  return { el, fill };
 }
 
-// "Continue in your browser..." with Cancel, or the last error, if any.
-function renderConnectState(account) {
-  if (pendingConnect?.account === account) {
-    const cancel = accEl('button', 'btn', t('field.cancel'));
-    cancel.type = 'button';
-    cancel.addEventListener('click', cancelConnect);
-    return notice('info', accEl('span', '', t('accounts.continue_in_browser')), cancel);
-  }
-  if (accountError && accountError.account === account) return notice('error', accountError.message);
-  return null;
+// "Continue in your browser..." with Cancel, or the last error, if any:
+// what to show for `account`.
+function connectState(account) {
+  const cancel = accEl('button', 'btn', t('field.cancel'));
+  cancel.type = 'button';
+  cancel.addEventListener('click', cancelConnect);
+  const browser = notice('info', accEl('span', '', t('accounts.continue_in_browser')), cancel);
+  const error = notice('error');
+  return () => {
+    if (pendingConnect?.account === account) return [browser];
+    if (accountError?.account !== account) return [];
+    error.textContent = accountError.message;
+    return [error];
+  };
 }
 
-function renderConnectPane() {
-  const pane = detailPane();
-  pane.append(detailHead(t('accounts.connect_google_head')),
+// Disconnect... or Remove... (`op`), armed by its first click; a new one
+// for another op. Its text is filled by the pane.
+function accountFooter(id, op, label, armed) {
+  const button = accEl('button', 'btn btn--ghost', label);
+  button.type = 'button';
+  armedButton(button, armed, () => accountOp(op, id));
+  const el = detailFooter('', button);
+  return { op, el, button, text: el.firstElementChild };
+}
+
+function connectPane() {
+  const el = detailPane();
+  const top = [
+    detailHead(t('accounts.connect_google_head')),
     accEl('div', 'pane-title', t('accounts.google_account')),
-    accEl('div', 'page-text', t('accounts.connect_google_text')));
-  if (ownGoogleClient()) pane.append(renderGoogleClient(scheduleRenderAccounts));
-  pane.append(renderAccessRows('new'));
-
+    accEl('div', 'page-text', t('accounts.connect_google_text')),
+  ];
+  const client = googleClientPart(scheduleRenderAccounts);
+  const access = accessRows('new');
   const actions = accEl('div', 'accounts__actions');
   const signIn = accEl('button', 'btn btn--primary', t('accounts.sign_in_google'));
   signIn.type = 'button';
-  signIn.disabled = pendingConnect !== null || !hasGoogleClient();
   signIn.addEventListener('click', () => connectGoogle('new'));
   actions.append(signIn);
-  pane.append(actions);
-
-  const state = renderConnectState('new');
-  if (state) pane.append(state);
-  return pane;
+  const state = connectState('new');
+  const fill = () => {
+    const own = ownGoogleClient();
+    if (own) client.fill();
+    access.fill();
+    signIn.disabled = pendingConnect !== null || !hasGoogleClient();
+    placeChildren(el, [...top, ...(own ? [client.el] : []), access.el, actions, ...state()]);
+  };
+  return { el, fill };
 }
 
 // Entities that arrived from `id`, by kind: [total, "12 email \u00b7 3 event"].
@@ -506,54 +626,64 @@ function accountEntityCounts(id) {
   return [total, detail];
 }
 
-function renderAccountPane(account) {
-  const pane = detailPane();
-  const connected = account.status === 'connected';
-
-  const reconnect = accEl('button', 'btn', connected ? t('accounts.reconnect') : t('accounts.connect'));
+function googlePane(id) {
+  const el = detailPane();
+  const reconnect = accEl('button', 'btn');
   reconnect.type = 'button';
-  reconnect.disabled = pendingConnect !== null || !hasGoogleClient();
-  reconnect.addEventListener('click', () => connectGoogle(account.id));
-  const heading = connected
-    ? t('accounts.head_connected', { date: pageDate(account.connected) })
-    : t('accounts.head_status', { status: ACCOUNT_STATUS_LABELS[account.status] ?? account.status });
-  pane.append(detailHead(heading, { button: reconnect }),
-    accEl('div', 'pane-title', account.email ?? t('accounts.unknown_account')));
+  reconnect.addEventListener('click', () => connectGoogle(id));
+  const head = detailHead('', { button: reconnect });
+  const label = head.querySelector('.label');
+  const title = accEl('div', 'pane-title');
+  const lastSync = statCell(t('accounts.last_sync'));
+  const since = statCell(t('accounts.connected_since'));
+  const inVault = statCell(t('accounts.in_vault'));
+  const accountId = statCell(t('accounts.account_id'));
+  fillStat(accountId, `${id.slice(0, 8)}\u2026${id.slice(-4)}`, t('accounts.in_remote_blocks'));
+  const facts = stats(lastSync.el, since.el, inVault.el, accountId.el);
+  const client = googleClientPart(scheduleRenderAccounts);
+  const access = accessRows(id);
+  const apply = notice('info', t('accounts.reconnect_to_apply'));
+  const disconnected = notice('info', t('accounts.disconnected_note'));
+  const signInMissing = notice('error', t('accounts.sign_in_missing'));
+  const state = connectState(id);
+  let footer = null;
 
-  const [total, detail] = accountEntityCounts(account.id);
-  pane.append(stats(
-    stat(t('accounts.last_sync'), pageDate(account.last_sync, true)),
-    stat(t('accounts.connected_since'), account.connected ? pageDate(account.connected) : t('accounts.unknown')),
-    stat(t('accounts.in_vault'), t('count.entities', { n: total }), detail),
-    stat(t('accounts.account_id'), `${account.id.slice(0, 8)}\u2026${account.id.slice(-4)}`, t('accounts.in_remote_blocks')),
-  ));
-  if (ownGoogleClient()) pane.append(renderGoogleClient(scheduleRenderAccounts));
-  pane.append(renderAccessRows(account.id));
+  const fill = () => {
+    const account = accounts.get(id);
+    const connected = account.status === 'connected';
+    reconnect.textContent = connected ? t('accounts.reconnect') : t('accounts.connect');
+    reconnect.disabled = pendingConnect !== null || !hasGoogleClient();
+    label.textContent = connected
+      ? t('accounts.head_connected', { date: pageDate(account.connected) })
+      : t('accounts.head_status', { status: ACCOUNT_STATUS_LABELS[account.status] ?? account.status });
+    title.textContent = account.email ?? t('accounts.unknown_account');
+    fillStat(lastSync, pageDate(account.last_sync, true));
+    fillStat(since, account.connected ? pageDate(account.connected) : t('accounts.unknown'));
+    const [total, detail] = accountEntityCounts(id);
+    fillStat(inVault, t('count.entities', { n: total }), detail);
+    const own = ownGoogleClient();
+    if (own) client.fill();
+    access.fill();
 
-  // An edit only takes effect with the next consent.
-  const draft = accountDrafts.get(account.id);
-  if (connected && draft && ACCOUNT_SERVICES.some(({ key }) => (draft[key] ?? 'off') !== (account.scope?.[key] ?? 'off'))) {
-    pane.append(notice('info', t('accounts.reconnect_to_apply')));
-  }
-  if (account.status === 'disconnected') {
-    pane.append(notice('info', t('accounts.disconnected_note')));
-  } else if (account.status === 'reconnect') {
-    pane.append(notice('error', t('accounts.sign_in_missing')));
-  }
-  const state = renderConnectState(account.id);
-  if (state) pane.append(state);
+    // An edit only takes effect with the next consent.
+    const draft = accountDrafts.get(id);
+    const edited = connected && draft
+      && ACCOUNT_SERVICES.some(({ key }) => (draft[key] ?? 'off') !== (account.scope?.[key] ?? 'off'));
+    const status = { disconnected: [disconnected], reconnect: [signInMissing] }[account.status] ?? [];
 
-  // Connected accounts disconnect; the others can be removed for good.
-  const [text, op, label, armed] = connected
-    ? [t('accounts.disconnect_google_note'), 'disconnect_account', t('accounts.disconnect_dots'), t('accounts.disconnect_again')]
-    : [t('accounts.remove_google_note'), 'remove_account', t('accounts.remove_dots'), t('accounts.remove_again')];
-  const button = accEl('button', 'btn btn--ghost', label);
-  button.type = 'button';
-  button.disabled = pendingConnect !== null;
-  armedButton(button, armed, () => accountOp(op, account.id),
-    `${op} ${account.id}`);
-  pane.append(detailFooter(text, button));
-  return pane;
+    // Connected accounts disconnect; the others can be removed for good.
+    const op = connected ? 'disconnect_account' : 'remove_account';
+    if (footer?.op !== op) {
+      footer = connected
+        ? accountFooter(id, op, t('accounts.disconnect_dots'), t('accounts.disconnect_again'))
+        : accountFooter(id, op, t('accounts.remove_dots'), t('accounts.remove_again'));
+      footer.text.textContent = connected ? t('accounts.disconnect_google_note') : t('accounts.remove_google_note');
+    }
+    footer.button.disabled = pendingConnect !== null;
+    placeChildren(el, [head, title, facts, ...(own ? [client.el] : []), access.el, ...(edited ? [apply] : []),
+      ...status, ...state(), footer.el]);
+  };
+  return { el, fill };
 }
 
 // Re-render while visible when the op, the vault, the accounts, the
@@ -669,7 +799,7 @@ function aiStartDraft(kind) {
   const draft = `new:${kind}`;
   for (const field of ['key', 'address']) fieldEdits.delete(fieldEditKey(draft, field));
   selectedAccount = draft;
-  setPageFocus(fieldEditKey(draft, aiProvider(kind).local ? 'address' : 'key'));
+  focusDraft = true;
   scheduleRenderAccounts();
 }
 
@@ -703,7 +833,6 @@ function aiConnect(account, field, value) {
     if (failed) {
       failed.checking = false;
       failed.error = aiErrorText(e, account);
-      setPageFocus(key);
     }
     scheduleRenderAccounts();
   });
@@ -798,8 +927,9 @@ function aiOfferedText(count) {
 // ----------------------------------------------------------------------------
 // the list: cards and the AI provider menu
 
-function renderAiCard(account) {
-  // A local server's status is checked as soon as its card shows.
+// An AI account's card; a local server's status is checked as soon as its
+// card shows.
+function fillAiCard(card, account) {
   if (aiProvider(account.kind).local && !aiModels.has(account.id)) aiRequestModels(account.id);
   const provider = aiProvider(account.kind);
   const status = aiModels.get(account.id) === 'loading' && account.status === 'unknown'
@@ -812,12 +942,6 @@ function renderAiCard(account) {
     : account.key
       ? `${key} \u00b7 ${offered} \u00b7 ${t('accounts.spent_this_month', { amount: aiCost(account.spent?.cost) })}`
       : `${t('accounts.no_key')} \u00b7 ${offered}`;
-  const card = itemCard({
-    onSelect: () => {
-      selectedAccount = account.id;
-      scheduleRenderAccounts();
-    },
-  });
   fillItemCard(card, {
     kind: provider.name,
     status,
@@ -825,7 +949,6 @@ function renderAiCard(account) {
     sub: meta,
     current: account.id === selectedAccount,
   });
-  return card;
 }
 
 // "AI provider": a menu of the providers; choosing one opens its new pane.
@@ -833,7 +956,6 @@ function renderAiConnect() {
   return addTile({
     label: t('accounts.ai_provider'),
     hint: '\u25be',
-    current: !!draftKind(selectedAccount),
     onClick: tile => {
       const items = AI_PROVIDERS.map((provider, i) => ({
         label: provider.name,
@@ -847,7 +969,8 @@ function renderAiConnect() {
 }
 
 // ----------------------------------------------------------------------------
-// the pane
+// the pane: built for an account, or for a new one (`id` 'new:<kind>'), and
+// filled while it shows
 
 // How the key is kept (accounts.md#secrets): DPAPI on Windows, on Linux a
 // file only the user can read.
@@ -862,9 +985,10 @@ function aiEnvKey(kind) {
 
 // The key of a key provider, checked before it is stored, or the one its
 // environment variable holds, which is never stored.
-function renderAiKeyStat(id, kind, account) {
+function aiKeyStat(id, kind) {
   const provider = aiProvider(kind);
-  const [field, note] = renderEditField(id, 'key', {
+  const field = penField(id, 'key');
+  const fill = account => fillPenField(field, {
     saved: account?.key ?? null,
     required: true,
     checked: true,
@@ -872,34 +996,40 @@ function renderAiKeyStat(id, kind, account) {
     mono: true,
     placeholder: provider.placeholder,
     editTitle: t('accounts.replace_key'),
+    hint: account?.status === 'reconnect'
+      ? t('accounts.key_unreadable', { name: provider.name, variable: aiEnvKey(kind)?.variable })
+      : account?.status === 'disconnected'
+        ? t('accounts.key_to_connect')
+        : account?.variable ? t('accounts.kept_env', { variable: account.variable }) : KEY_KEPT,
     onSave: key => aiConnect(id, 'key', key),
     rerender: scheduleRenderAccounts,
   });
-  const hint = account?.status === 'reconnect'
-    ? t('accounts.key_unreadable', { name: provider.name, variable: aiEnvKey(kind)?.variable })
-    : account?.status === 'disconnected'
-      ? t('accounts.key_to_connect')
-      : account?.variable ? t('accounts.kept_env', { variable: account.variable }) : KEY_KEPT;
-  return stat(t('accounts.key'), field, note ?? hint);
+  return { el: stat(t('accounts.key'), field.wrap, field.note), field, fill };
 }
 
 // A new or disconnected account's way to its environment variable's key:
 // sent without a key, the host takes the variable's and checks it as it
 // checks a typed one, the key field showing the check.
-function renderAiEnvKey(id, kind) {
-  const { variable, key } = aiEnvKey(kind);
-  const button = accEl('button', 'btn', t('accounts.use_env_key', { variable }));
+function aiEnvKeyNotice(id, kind) {
+  const text = accEl('span', '');
+  const button = accEl('button', 'btn');
   button.type = 'button';
-  button.disabled = !!fieldEdits.get(fieldEditKey(id, 'key'))?.checking;
   button.addEventListener('click', () => aiConnect(id, 'key', undefined));
-  const name = aiProvider(kind).name;
-  return notice('hint', accEl('span', '', t('accounts.env_key_note', { variable, key, name })), button);
+  const el = notice('hint', text, button);
+  const fill = () => {
+    const { variable, key } = aiEnvKey(kind);
+    text.textContent = t('accounts.env_key_note', { variable, key, name: aiProvider(kind).name });
+    button.textContent = t('accounts.use_env_key', { variable });
+    button.disabled = !!fieldEdits.get(fieldEditKey(id, 'key'))?.checking;
+  };
+  return { el, fill };
 }
 
 // Ollama's address, checked before it is stored.
-function renderAiAddressStat(id, kind, account) {
+function aiAddressStat(id, kind) {
   const provider = aiProvider(kind);
-  const [field, note] = renderEditField(id, 'address', {
+  const field = penField(id, 'address');
+  const fill = account => fillPenField(field, {
     saved: account ? aiHost(account.address) : null,
     required: true,
     checked: true,
@@ -907,38 +1037,40 @@ function renderAiAddressStat(id, kind, account) {
     value: account?.address ?? provider.address,
     placeholder: provider.address,
     editTitle: t('accounts.change_address'),
+    hint: t('accounts.where_answers', { name: provider.name }),
     onSave: address => aiConnect(id, 'address', address),
     rerender: scheduleRenderAccounts,
   });
-  return stat(t('accounts.address'), field, note ?? t('accounts.where_answers', { name: provider.name }));
+  return { el: stat(t('accounts.address'), field.wrap, field.note), field, fill };
 }
 
-function renderAiSpendStat(account) {
-  const limit = aiSettings(account.id).spend_limit;
-  const [field, note] = renderEditField(account.id, 'spend_limit', {
-    saved: limit == null ? null : t('accounts.per_month', { amount: aiUsd(limit) }),
-    empty: t('accounts.no_limit'),
-    value: limit == null ? '' : String(limit),
-    placeholder: t('accounts.limit_placeholder'),
-    editTitle: t('accounts.change_limit'),
-    onSave: value => {
-      const amount = value === '' ? null : Number(value.replace(',', '.').replace(/^\$/, ''));
-      if (amount !== null && !(amount > 0)) {
-        const key = fieldEditKey(account.id, 'spend_limit');
-        fieldEdits.set(key, { value, error: t('accounts.limit_invalid') });
-        setPageFocus(key);
-        scheduleRenderAccounts();
-        return;
-      }
-      fieldEdits.delete(fieldEditKey(account.id, 'spend_limit'));
-      aiSetSettings(account.id, { spend_limit: amount });
-    },
-    rerender: scheduleRenderAccounts,
-  });
-  const hint = aiLimitReached(account)
-    ? t('accounts.limit_reached')
-    : t('accounts.limit_stops');
-  return stat(t('accounts.spend_limit'), field, note ?? hint);
+// The spend limit; one that isn't a positive amount stays in its input with
+// what is wrong.
+function aiSpendStat(id) {
+  const field = penField(id, 'spend_limit');
+  const fill = account => {
+    const limit = aiSettings(id).spend_limit;
+    fillPenField(field, {
+      saved: limit == null ? null : t('accounts.per_month', { amount: aiUsd(limit) }),
+      empty: t('accounts.no_limit'),
+      value: limit == null ? '' : String(limit),
+      placeholder: t('accounts.limit_placeholder'),
+      editTitle: t('accounts.change_limit'),
+      hint: aiLimitReached(account) ? t('accounts.limit_reached') : t('accounts.limit_stops'),
+      onSave: value => {
+        const amount = value === '' ? null : Number(value.replace(',', '.').replace(/^\$/, ''));
+        if (amount !== null && !(amount > 0)) {
+          fieldEdits.set(field.key, { value, error: t('accounts.limit_invalid') });
+          scheduleRenderAccounts();
+          return;
+        }
+        fieldEdits.delete(field.key);
+        aiSetSettings(id, { spend_limit: amount });
+      },
+      rerender: scheduleRenderAccounts,
+    });
+  };
+  return { el: stat(t('accounts.spend_limit'), field.wrap, field.note), fill };
 }
 
 // The context lengths an Ollama account's menu offers, in tokens, the
@@ -952,83 +1084,106 @@ function aiContextText(length) {
   return length % 1024 ? t('accounts.context_tokens', { n: length }) : `${length / 1024}k`;
 }
 
-function renderAiContextStat(account) {
-  const current = aiSettings(account.id).context_length;
-  const items = [...AI_CONTEXT_LENGTHS, 'ollama'].map((length, i) => ({
-    label: aiContextText(length),
-    hint: i === 0 ? t('accounts.context_default') : '',
-    checked: length === current,
-    separator: length === 'ollama',
-    run: () => aiSetSettings(account.id, { context_length: length }),
-  }));
-  const box = dropBox(accEl('button'), aiContextText(current));
-  box.dataset.focusKey = `${account.id}\ncontext_length`;
-  box.setAttribute('aria-label', `${t('accounts.context')}: ${aiContextText(current)}`);
+function aiContextStat(id) {
+  const box = accEl('button');
   box.addEventListener('click', ev => {
     ev.stopPropagation();
+    const current = aiSettings(id).context_length;
+    const items = [...AI_CONTEXT_LENGTHS, 'ollama'].map((length, i) => ({
+      label: aiContextText(length),
+      hint: i === 0 ? t('accounts.context_default') : '',
+      checked: length === current,
+      separator: length === 'ollama',
+      run: () => aiSetSettings(id, { context_length: length }),
+    }));
     showMenu(box, items, { matchWidth: true });
   });
-  return stat(t('accounts.context'), box, current === 'ollama' ? t('accounts.context_ollama_note') : t('accounts.context_note'));
+  const note = accEl('span', 'meta');
+  const fill = () => {
+    const current = aiSettings(id).context_length;
+    dropBox(box, aiContextText(current));
+    box.setAttribute('aria-label', `${t('accounts.context')}: ${aiContextText(current)}`);
+    note.textContent = current === 'ollama' ? t('accounts.context_ollama_note') : t('accounts.context_note');
+  };
+  return { el: stat(t('accounts.context'), box, note), fill };
 }
 
-function renderAiStats(id, kind, account) {
+// The facts under the title: a key provider's key, what was spent and its
+// limit; a local server's address, status, models offered and context
+// length; then the account's id. `first`: the field a new pane focuses.
+function aiStats(id, kind) {
   const provider = aiProvider(kind);
-  const accountId = account
-    ? stat(t('accounts.account_id'), accEl('span', 'edit-field__text mono mono--small',
-      `${account.id.slice(0, 8)}\u2026${account.id.slice(-4)}`))
-    : stat(t('accounts.account_id'), '\u2014', t('accounts.given_on_connect'));
+  const isNew = !!draftKind(id);
+  const accountId = isNew
+    ? stat(t('accounts.account_id'), '\u2014', t('accounts.given_on_connect'))
+    : stat(t('accounts.account_id'), accEl('span', 'edit-field__text mono mono--small', `${id.slice(0, 8)}\u2026${id.slice(-4)}`));
 
   if (!provider.local) {
-    const spent = account?.spent;
-    return stats(
-      renderAiKeyStat(id, kind, account),
-      account
-        ? stat(t('accounts.this_month'), aiCost(spent?.cost), aiSpentNote(spent))
-        : stat(t('accounts.this_month'), '\u2014'),
-      account ? renderAiSpendStat(account) : stat(t('accounts.spend_limit'), '\u2014'),
-      accountId);
+    const key = aiKeyStat(id, kind);
+    const month = statCell(t('accounts.this_month'));
+    const spend = isNew ? null : aiSpendStat(id);
+    return {
+      el: stats(key.el, month.el, spend?.el ?? stat(t('accounts.spend_limit'), '\u2014'), accountId),
+      first: () => key.field.input,
+      fill: account => {
+        key.fill(account);
+        if (account) fillStat(month, aiCost(account.spent?.cost), aiSpentNote(account.spent));
+        else fillStat(month, '\u2014');
+        spend?.fill(account);
+      },
+    };
   }
 
-  const list = account ? aiModels.get(account.id) : undefined;
-  let status = '\u2014';
-  let statusNote = null;
-  if (account) {
-    if (list === 'loading' && account.status === 'unknown') status = t('accounts.checking');
-    else if (account.status === 'running') status = t('accounts.running');
-    else if (account.status === 'not running') status = t('accounts.not_running');
-    if (account.status === 'running' && Array.isArray(list)) {
-      statusNote = t('accounts.models_here', { n: list.length });
-    } else if (account.status === 'not running') {
-      statusNote = t('accounts.start_then_test', { name: provider.name });
-    }
-  }
-  const offered = account ? aiSettings(account.id).offered.length : null;
-  return stats(
-    renderAiAddressStat(id, kind, account),
-    stat(t('props.status'), status, statusNote),
-    stat(t('accounts.offered'), offered == null ? '\u2014'
-      : Array.isArray(list) ? t('count.of_total', { at: offered, n: list.length }) : String(offered), t('accounts.in_pickers')),
-    account ? renderAiContextStat(account) : stat(t('accounts.context'), '\u2014'),
-    accountId);
+  const address = aiAddressStat(id, kind);
+  const status = statCell(t('props.status'));
+  const offered = statCell(t('accounts.offered'));
+  const context = isNew ? null : aiContextStat(id);
+  return {
+    el: stats(address.el, status.el, offered.el, context?.el ?? stat(t('accounts.context'), '\u2014'), accountId),
+    first: () => address.field.input,
+    fill: account => {
+      address.fill(account);
+      const list = account ? aiModels.get(id) : undefined;
+      let state = '\u2014';
+      let note = null;
+      if (account) {
+        if (list === 'loading' && account.status === 'unknown') state = t('accounts.checking');
+        else if (account.status === 'running') state = t('accounts.running');
+        else if (account.status === 'not running') state = t('accounts.not_running');
+        if (account.status === 'running' && Array.isArray(list)) {
+          note = t('accounts.models_here', { n: list.length });
+        } else if (account.status === 'not running') {
+          note = t('accounts.start_then_test', { name: provider.name });
+        }
+      }
+      fillStat(status, state, note);
+      const count = account ? aiSettings(id).offered.length : null;
+      fillStat(offered, count == null ? '\u2014'
+        : Array.isArray(list) ? t('count.of_total', { at: count, n: list.length }) : String(count), t('accounts.in_pickers'));
+      context?.fill();
+    },
+  };
 }
 
 // While conversations have no model that works, one pick of the account's
 // listed models, with their prices, for them: ticked and picked at once
 // (`aiUseForConversations`).
-function renderForConversations(account) {
-  const row = accEl('div', 'ai-conversations');
-  const list = aiModels.get(account.id);
+function aiForConversations(id) {
+  const el = accEl('div', 'ai-conversations');
   const pick = accEl('button', 'btn btn--primary', t('models.pick'));
   pick.type = 'button';
-  pick.disabled = !Array.isArray(list) || !list.length;
   pick.addEventListener('click', ev => {
     ev.stopPropagation();
-    showMenu(pick, list.map(model => ({
-      label: model.id, hint: aiPrice(model.price), run: () => aiUseForConversations(account.id, model.id),
+    showMenu(pick, aiModels.get(id).map(model => ({
+      label: model.id, hint: aiPrice(model.price), run: () => aiUseForConversations(id, model.id),
     })), { matchWidth: false });
   });
-  row.append(accEl('span', 'label', t('accounts.for_conversations')), pick);
-  return row;
+  el.append(accEl('span', 'label', t('accounts.for_conversations')), pick);
+  const fill = () => {
+    const list = aiModels.get(id);
+    pick.disabled = !Array.isArray(list) || !list.length;
+  };
+  return { el, fill };
 }
 
 // Conversations answered by `model` of `account`: ticked first, where it
@@ -1043,159 +1198,186 @@ function aiUseForConversations(account, model) {
 }
 
 // The model list: tick to offer a model in the features' pickers; what
-// picked it is shown, not chosen, here.
-function renderAiModels(account) {
-  const provider = aiProvider(account.kind);
-  const section = accEl('div', 'ai-models');
+// picked it is shown, not chosen, here. A row is kept by model id.
+function aiModelsPart(id, kind) {
+  const provider = aiProvider(kind);
+  const el = accEl('div', 'ai-models');
   const head = accEl('div', 'ai-models__head');
-  head.append(
-    accEl('span', 'subtitle ai-models__title', t('accounts.models_head')),
-    accEl('span', 'page-text', t('accounts.ticked_note')));
-  const canList = provider.local || !!account.key;
-  if (canList) {
-    const refresh = accEl('button', 'btn btn--ghost', t('accounts.refresh_list'));
-    refresh.type = 'button';
-    refresh.disabled = aiModels.get(account.id) === 'loading';
-    refresh.addEventListener('click', () => aiListModels(account.id));
-    head.append(refresh);
-  }
-  section.append(head);
-
-  if (!canList) {
-    section.append(accEl('div', 'page-text', t('accounts.key_to_list')));
-    return section;
-  }
-  let list = aiModels.get(account.id);
-  if (list === undefined) {
-    // Once per account and session, like the calendars.
-    aiRequestModels(account.id);
-    list = 'loading';
-  }
-  if (list === 'loading') {
-    section.append(accEl('div', 'page-text', t('accounts.loading_models')));
-    return section;
-  }
-  if (list.error) {
-    section.append(failedRetry(list.error, () => aiListModels(account.id)));
-    return section;
-  }
-
-  // The provider's order, ticked or not, so a tick moves nothing; the
-  // ticked models it no longer lists after them, so they can be unticked.
-  const { offered } = aiSettings(account.id);
-  const gone = offered.filter(id => !list.some(model => model.id === id))
-    .map(id => ({ id, name: id, missing: true }));
-
+  const title = accEl('span', 'subtitle ai-models__title', t('accounts.models_head'));
+  const ticked = accEl('span', 'page-text', t('accounts.ticked_note'));
+  const refresh = accEl('button', 'btn btn--ghost', t('accounts.refresh_list'));
+  refresh.type = 'button';
+  refresh.addEventListener('click', () => aiListModels(id));
+  const keyFirst = accEl('div', 'page-text', t('accounts.key_to_list'));
+  const loading = accEl('div', 'page-text', t('accounts.loading_models'));
+  const failed = keptFailedRetry(() => aiListModels(id));
   const columns = accEl('div', 'list-row ai-models__row ai-models__row--head label');
   columns.append(accEl('span'), accEl('span', '', t('accounts.model')), accEl('span', '', t('accounts.per_million')),
     accEl('span', '', t('accounts.used_by')));
-  section.append(columns);
-  for (const model of [...list, ...gone]) {
-    section.append(renderAiModelRow(account, model, offered.includes(model.id)));
-  }
-  if (!list.length && !gone.length) {
-    section.append(accEl('div', 'page-text', provider.local
-      ? t('accounts.no_local_models')
-      : t('accounts.no_key_models')));
-  }
-  return section;
+  const none = accEl('div', 'page-text', provider.local ? t('accounts.no_local_models') : t('accounts.no_key_models'));
+  const rows = new Map();
+
+  // The provider's order, ticked or not, so a tick moves nothing; the
+  // ticked models it no longer lists after them, so they can be unticked.
+  const listed = list => {
+    const { offered } = aiSettings(id);
+    const gone = offered.filter(model => !list.some(other => other.id === model))
+      .map(model => ({ id: model, name: model, missing: true }));
+    const all = [...list, ...gone];
+    for (const model of rows.keys()) {
+      if (!all.some(other => other.id === model)) rows.delete(model);
+    }
+    const nodes = all.map(model => {
+      let row = rows.get(model.id);
+      if (!row) {
+        row = aiModelRow(id, model.id);
+        rows.set(model.id, row);
+      }
+      row.fill(model, offered.includes(model.id));
+      return row.el;
+    });
+    return [columns, ...nodes, ...(all.length ? [] : [none])];
+  };
+
+  const fill = account => {
+    const canList = provider.local || !!account.key;
+    let list = canList ? aiModels.get(id) : null;
+    if (list === undefined) {
+      // Once per account and session, like the calendars.
+      aiRequestModels(id);
+      list = 'loading';
+    }
+    refresh.disabled = list === 'loading';
+    placeChildren(head, [title, ticked, ...(canList ? [refresh] : [])]);
+    if (list?.error) failed.fill(list.error);
+    const shown = list === null ? [keyFirst]
+      : list === 'loading' ? [loading]
+        : list.error ? [failed.el]
+          : listed(list);
+    placeChildren(el, [head, ...shown]);
+  };
+  return { el, fill };
 }
 
-function renderAiModelRow(account, model, ticked) {
-  const row = accEl('div', 'list-row ai-models__row');
-  if (!ticked) row.classList.add('ai-models__row--off');
-  if (model.missing) row.classList.add('ai-models__row--gone');
-
-  const check = accEl('button', 'check', ticked ? '\u2713' : '');
+function aiModelRow(account, modelId) {
+  const el = accEl('div', 'list-row ai-models__row');
+  const check = accEl('button', 'check');
   check.type = 'button';
-  check.dataset.focusKey = `ai-model:${account.id}:${model.id}`;
-  check.setAttribute('aria-pressed', String(ticked));
-  titled(check, ticked ? t('accounts.stop_offering') : t('accounts.offer'));
-  check.addEventListener('click', () => aiToggleOffered(account.id, model.id, !ticked));
-
-  const name = accEl('span', 'mono ai-models__id', model.id);
-  if (model.name && model.name !== model.id) name.title = model.name;
-  const price = accEl('span', 'mono mono--small ai-models__price', model.missing ? '\u2014' : aiPrice(model.price));
-
-  // Who picked the model, as information; picked where it is used. An
-  // unticked model still names them: they are refused until they pick
-  // another.
+  check.addEventListener('click', () => aiToggleOffered(account, modelId, !aiSettings(account).offered.includes(modelId)));
+  const name = accEl('span', 'mono ai-models__id', modelId);
+  const price = accEl('span', 'mono mono--small ai-models__price');
   const uses = accEl('span', 'ai-models__uses');
-  const users = aiUsersOf(account.id, model.id);
-  for (const user of users) uses.append(accEl('span', 'chip', user));
-  if (!ticked) uses.append(accEl('span', 'note', users.length ? t('accounts.not_offered') : t('accounts.hidden_from_pickers')));
-  else if (!users.length) uses.append(accEl('span', 'note', '\u2014'));
-  if (model.missing) uses.append(accEl('span', 'note', t('accounts.no_longer_listed')));
-  row.append(check, name, price, uses);
-  return row;
+  el.append(check, name, price, uses);
+
+  const fill = (model, ticked) => {
+    el.classList.toggle('ai-models__row--off', !ticked);
+    el.classList.toggle('ai-models__row--gone', !!model.missing);
+    check.textContent = ticked ? '\u2713' : '';
+    check.setAttribute('aria-pressed', String(ticked));
+    titled(check, ticked ? t('accounts.stop_offering') : t('accounts.offer'));
+    if (model.name && model.name !== model.id) name.title = model.name;
+    else name.removeAttribute('title');
+    price.textContent = model.missing ? '\u2014' : aiPrice(model.price);
+
+    // Who picked the model, as information; picked where it is used. An
+    // unticked model still names them: they are refused until they pick
+    // another.
+    const users = aiUsersOf(account, modelId);
+    uses.replaceChildren(...users.map(user => accEl('span', 'chip', user)));
+    if (!ticked) uses.append(accEl('span', 'note', users.length ? t('accounts.not_offered') : t('accounts.hidden_from_pickers')));
+    else if (!users.length) uses.append(accEl('span', 'note', '\u2014'));
+    if (model.missing) uses.append(accEl('span', 'note', t('accounts.no_longer_listed')));
+  };
+  return { el, fill };
 }
 
-// An AI account's pane (`account`), or a new one's (`account` null, of
-// provider `newKind`).
-function renderAiPane(account, newKind) {
-  const kind = account?.kind ?? newKind;
+// An AI account's pane, or a new one's (`id` 'new:<kind>', until its key or
+// address checks out).
+function aiPane(id, kind) {
   const provider = aiProvider(kind);
-  const id = account?.id ?? `new:${kind}`;
-  const pane = detailPane();
-
-  let label = t('accounts.connect_ai_head', { name: provider.name });
-  if (account?.status === 'connected') {
-    label = t('accounts.ai_head_connected', { name: provider.name, date: pageDate(account.connected) });
-  } else if (account) {
-    const status = AI_STATUS_LABELS[account.status] ?? account.status;
-    label = status ? t('accounts.ai_head_status', { name: provider.name, status }) : t('accounts.ai_head', { name: provider.name });
-  }
-  let testButton = null;
-  if (account && (provider.local || account.key)) {
-    testButton = accEl('button', 'btn', aiTests.get(id) === 'testing' ? t('accounts.testing') : t('accounts.test'));
-    testButton.type = 'button';
-    testButton.disabled = aiTests.get(id) === 'testing';
-    testButton.addEventListener('click', () => aiListModels(id, 'test'));
-  }
-  pane.append(detailHead(label, { button: testButton }),
-    accEl('div', 'pane-title', aiTitle(kind, account)));
-
-  if (!account) {
-    pane.append(accEl('div', 'page-text', provider.local
+  const isNew = !!draftKind(id);
+  const el = detailPane();
+  const test = accEl('button', 'btn');
+  test.type = 'button';
+  test.addEventListener('click', () => aiListModels(id, 'test'));
+  const head = detailHead('');
+  const label = head.querySelector('.label');
+  const title = accEl('div', 'pane-title');
+  const intro = isNew
+    ? [accEl('div', 'page-text', provider.local
       ? t('accounts.address_checked', { name: provider.name })
-      : ON_WINDOWS ? t('accounts.key_checked_windows', { name: provider.name }) : t('accounts.key_checked_file', { name: provider.name })));
-  }
-  pane.append(renderAiStats(id, kind, account));
-  if (!provider.local && !account?.key && aiEnvKey(kind)?.key) pane.append(renderAiEnvKey(id, kind));
-
-  const test = aiTests.get(id);
-  if (test && test !== 'testing') {
-    pane.append(notice(test.ok ? 'info' : 'error', test.message));
-  }
-  if (accountError && accountError.account === id) {
-    pane.append(notice('error', accountError.message));
-  }
-
-  if (!account) {
-    pane.append(accEl('div', 'page-text', provider.local
-      ? t('accounts.listed_after_address')
-      : t('accounts.listed_after_key')));
-    return pane;
-  }
-  if (aiModelOf(vaultSettings().chat_model).problem) pane.append(renderForConversations(account));
-  pane.append(renderAiModels(account));
-
+      : ON_WINDOWS ? t('accounts.key_checked_windows', { name: provider.name }) : t('accounts.key_checked_file', { name: provider.name }))]
+    : [];
+  const facts = aiStats(id, kind);
+  const envKey = provider.local ? null : aiEnvKeyNotice(id, kind);
+  const tested = notice('info');
+  const testFailed = notice('error');
+  const error = notice('error');
+  const listedAfter = accEl('div', 'page-text', provider.local
+    ? t('accounts.listed_after_address')
+    : t('accounts.listed_after_key'));
+  const conversations = isNew ? null : aiForConversations(id);
+  const models = isNew ? null : aiModelsPart(id, kind);
   // What leaves this PC, in words: nothing for an Ollama here.
+  const sendsText = accEl('span', '');
   const sends = accEl('div', 'ai-sends');
-  sends.append(accEl('span', 'label', t('accounts.sends')),
-    accEl('span', '', aiRunsHere(account) ? t('accounts.local_sends') : t('accounts.sends_item')));
-  pane.append(sends);
+  sends.append(accEl('span', 'label', t('accounts.sends')), sendsText);
+  let footer = null;
 
-  // A key is disconnected (forgotten) first; the account is then removed.
-  const disconnectNote = account.variable
-    ? t('accounts.disconnect_env_note', { variable: account.variable })
-    : t('accounts.disconnect_ai_note');
-  const [text, op, opLabel, armed] = !provider.local && account.key
-    ? [disconnectNote, 'disconnect_account', t('accounts.disconnect_dots'), t('accounts.disconnect_again')]
-    : [t('accounts.remove_ai_note'), 'remove_account', t('accounts.remove_dots'), t('accounts.remove_again')];
-  const button = accEl('button', 'btn btn--ghost', opLabel);
-  button.type = 'button';
-  armedButton(button, armed, () => accountOp(op, id), `${op} ${id}`);
-  pane.append(detailFooter(text, button));
-  return pane;
+  const fill = () => {
+    const account = accounts.get(id) ?? null;
+    let text = t('accounts.connect_ai_head', { name: provider.name });
+    if (account?.status === 'connected') {
+      text = t('accounts.ai_head_connected', { name: provider.name, date: pageDate(account.connected) });
+    } else if (account) {
+      const status = AI_STATUS_LABELS[account.status] ?? account.status;
+      text = status ? t('accounts.ai_head_status', { name: provider.name, status }) : t('accounts.ai_head', { name: provider.name });
+    }
+    label.textContent = text;
+    const testing = aiTests.get(id) === 'testing';
+    test.textContent = testing ? t('accounts.testing') : t('accounts.test');
+    test.disabled = testing;
+    placeChildren(head, [label, ...(account && (provider.local || account.key) ? [test] : [])]);
+    title.textContent = aiTitle(kind, account);
+    facts.fill(account);
+
+    const nodes = [head, title, ...intro, facts.el];
+    if (envKey && !account?.key && aiEnvKey(kind)?.key) {
+      envKey.fill();
+      nodes.push(envKey.el);
+    }
+    const result = aiTests.get(id);
+    if (result && result !== 'testing') {
+      const shown = result.ok ? tested : testFailed;
+      shown.textContent = result.message;
+      nodes.push(shown);
+    }
+    if (accountError?.account === id) {
+      error.textContent = accountError.message;
+      nodes.push(error);
+    }
+    if (!account) {
+      placeChildren(el, [...nodes, listedAfter]);
+      return;
+    }
+    if (aiModelOf(vaultSettings().chat_model).problem) {
+      conversations.fill();
+      nodes.push(conversations.el);
+    }
+    models.fill(account);
+    sendsText.textContent = aiRunsHere(account) ? t('accounts.local_sends') : t('accounts.sends_item');
+
+    // A key is disconnected (forgotten) first; the account is then removed.
+    const disconnect = !provider.local && !!account.key;
+    const op = disconnect ? 'disconnect_account' : 'remove_account';
+    if (footer?.op !== op) {
+      footer = disconnect
+        ? accountFooter(id, op, t('accounts.disconnect_dots'), t('accounts.disconnect_again'))
+        : accountFooter(id, op, t('accounts.remove_dots'), t('accounts.remove_again'));
+    }
+    footer.text.textContent = !disconnect ? t('accounts.remove_ai_note')
+      : account.variable ? t('accounts.disconnect_env_note', { variable: account.variable }) : t('accounts.disconnect_ai_note');
+    placeChildren(el, [...nodes, models.el, sends, footer.el]);
+  };
+  return { el, fill, first: facts.first };
 }
