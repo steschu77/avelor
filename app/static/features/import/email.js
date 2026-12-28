@@ -604,7 +604,9 @@ function buildEmailDate(form) {
       form.onChange();
     });
     els.rangeInputs[key] = input;
-    els.range.append(accEl('span', 'label', name), input);
+    const end = accEl('span', 'email__end');
+    end.append(accEl('span', 'label', name), input);
+    els.range.append(end);
   }
   els.range.append(accEl('span', 'meta', t('email.both_optional')));
 }
