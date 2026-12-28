@@ -13,7 +13,10 @@ body {
   overflow: hidden;
 }
 
+/* clipped, not hidden: hidden, a scrollIntoView under an open vault page
+   scrolls the whole view towards what lies outside the window */
 body {
+  overflow: clip;
   position: relative;
   background: var(--c-paper);
   color: var(--c-ink);
