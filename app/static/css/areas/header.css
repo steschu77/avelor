@@ -148,6 +148,10 @@
   gap: 4px;
 }
 
+.bp__add-fact {
+  display: flex;
+}
+
 /* + Fact's name and value, typed in (features/facts.js) */
 .bp__new-fact {
   display: flex;

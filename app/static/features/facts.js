@@ -73,6 +73,7 @@ const blockOf = (id, project) => projects.get(id)?.project ?? project;
 // drops it. A name the project has a fact of already isn't written: the
 // fact is edited by its own pencil.
 export function newFactEl({ id, project }) {
+  const el = accEl('div', 'bp__add-fact');
   const add = accEl('button', 'tool label', t('facts.add'));
   add.type = 'button';
   add.dataset.focusKey = 'fact-new';
@@ -105,7 +106,8 @@ export function newFactEl({ id, project }) {
       });
     }
   });
-  return add;
+  el.append(add);
+  return el;
 }
 
 // ----------------------------------------------------------------------------

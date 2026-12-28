@@ -43,7 +43,7 @@ import { KIND_ICONS } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { informUndoable } from '../../ui/statusbar.js';
 import { createEditorToolbar } from '../../ui/toolbar.js';
-import { editTextInPlace, heldWhileTyping, keepingFocus, penButton } from '../../ui/field.js';
+import { drawRows, editTextInPlace, penButton } from '../../ui/field.js';
 import {
   MEMBER_DRAG, attachDropZone, endDragPreview, startDragPreview,
 } from '../../ui/dropzone.js';
@@ -155,11 +155,11 @@ function deleteEntityLocal(doc_id, thread_id) {
 // Fill `row` with the projects and labels of the card `doc_id`, as
 // `projectChips` and `labelChips`, then the "+" that adds either
 // (`addChip`); hidden for an entity in no project and without labels that
-// can't get any. While one of them is pressed, that waits
-// (`heldWhileTyping`).
+// can't get any. One that is pressed stays until its click has run
+// (`drawRows`).
 function renderCardChips(doc_id, row) {
   const doc = entities.get(doc_id);
-  if (!doc || heldWhileTyping(row, () => renderCardChips(doc_id, row))) return;
+  if (!doc) return;
   const { projects: projectIds = [], labels = [], writable } = doc;
   const chips = [
     ...projectChips(projectIds, writable ? project_id => leaveProjectLocal(doc_id, project_id) : null),
@@ -171,7 +171,7 @@ function renderCardChips(doc_id, row) {
       onAddLabel: label => setLabelsLocal(doc_id, [...labels, label]),
     }));
   }
-  row.replaceChildren(...chips);
+  drawRows(row, chips.map(chip => [`${chip.dataset.project ?? ''}\n${chip.textContent}`, chip]), () => renderCardChips(doc_id, row));
   row.hidden = !chips.length;
 }
 
@@ -400,11 +400,11 @@ function renderCardAttachments(doc_id, block) {
 // features/panel/recurring-payment.js): `place` is `head` (after the head), `details`
 // (after the details) or `parts` (before the editing toolbar and the notes: a
 // contact's ID documents, features/panel/id-documents.js), `className` the
-// block's; `render(doc, redraw)` gives its nodes, or null on a card it has
-// nothing for, which hides it, `redraw()` drawing it again. Drawn with the
-// card, and again with its chips; as the details, that waits while one of
-// its inputs has the focus (`heldWhileTyping`), and a field or button that
-// had the focus gets it back (`keepingFocus`).
+// block's; `render(doc, redraw)` gives its rows, or null on a card it has
+// nothing for, which hides it, `redraw()` drawing it again. A row is an
+// element, or `[key, element]` where it may be typed in, so it is known
+// again when its place changes. Drawn with the card, and again with its
+// chips, as the details but for the row that is typed in (`drawRows`).
 const cardBlocks = [];
 
 export function registerCardBlock(place, className, render) {
@@ -414,12 +414,9 @@ export function registerCardBlock(place, className, render) {
 // The block `el` filled for `doc` by `render`, or hidden.
 function fillCardBlock(el, render, doc) {
   const redraw = () => fillCardBlock(el, render, entities.get(doc?.doc_id) ?? doc);
-  if (heldWhileTyping(el, redraw)) return;
-  keepingFocus(el, () => {
-    const nodes = render(doc, redraw);
-    el.hidden = !nodes;
-    el.replaceChildren(...(nodes ?? []));
-  });
+  const rows = render(doc, redraw);
+  el.hidden = !rows;
+  drawRows(el, (rows ?? []).map((row, i) => (Array.isArray(row) ? row : [i, row])), redraw);
 }
 
 // The card's elements of the blocks at `place`, filled for `doc`.

@@ -21,7 +21,7 @@ import { checksOf, factsOf, hasBlueprint, membersOf } from '../model/blueprint.j
 import { setProjectLocal } from '../model/structure.js';
 import { zoneName } from '../model/trip.js';
 import { whenOf } from '../model/when.js';
-import { heldWhileTyping } from '../ui/field.js';
+import { drawRows } from '../ui/field.js';
 import { KIND_ICONS, docIcon, iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { toolButton } from '../ui/toolbar.js';
@@ -56,18 +56,21 @@ export function showBlueprint(id, list = null) {
   render();
 }
 
-// Drawn anew on every change, but not while a fact is typed in or a press
-// on the blueprint is under way (`heldWhileTyping`).
+// The facts' line, kept: its facts are rows of their own.
+const factsEl = accEl('div', 'bp__facts');
+
+// Drawn anew on every change, but for the fact or part that is typed in or
+// pressed (`drawRows`).
 const render = oncePerFrame(() => {
-  if (heldWhileTyping(bpEl, render)) return;
   const project = shownId ? projects.get(shownId) : null;
   bpEl.hidden = !project || !hasBlueprint(project.project);
   if (bpEl.hidden) {
-    bpEl.replaceChildren();
+    drawRows(factsEl, [], render);
+    drawRows(bpEl, [], render);
     toList = false;
     return;
   }
-  bpEl.replaceChildren(...renderBlueprint(project));
+  drawRows(bpEl, renderBlueprint(project), render);
   if (toList) foldEl.scrollTop += bpEl.querySelector('.bp__tabs').getBoundingClientRect().top - foldEl.getBoundingClientRect().top;
   toList = false;
 });
@@ -78,10 +81,10 @@ function renderBlueprint({ id, project, writable }) {
   const result = checksOf(id, project);
   const budget = result.progress.budget;
   const ctx = { id, project, writable };
-  const facts = accEl('div', 'bp__facts');
-  facts.append(...factsOf(project).map(fact =>
-    factEl(fact, ctx, fact.name === 'budget' && budget ? t('bp.spent', { amount: amountText(budget.spent) }) : null)));
-  if (writable) facts.append(newFactEl(ctx));
+  const facts = factsOf(project).map(fact => [`${id}\n${fact.name}`,
+    factEl(fact, ctx, fact.name === 'budget' && budget ? t('bp.spent', { amount: amountText(budget.spent) }) : null)]);
+  if (writable) facts.push([`${id}\n`, newFactEl(ctx)]);
+  drawRows(factsEl, facts, render);
 
   const when = whenOf(project);
   if (when && openedFor !== id) openList = 'when';
@@ -114,11 +117,11 @@ function renderBlueprint({ id, project, writable }) {
   }
   tabs.append(accEl('span', 'meta bp__progress', progressText(result.progress)));
 
-  const parts = [facts, ...routeEls(ctx, render), tabs];
+  const parts = [['facts', factsEl], ['route', ...routeEls(ctx, render)], ['tabs', tabs]];
   if (openList) {
     const list = accEl('div', 'bp__list');
     list.append(...lists[openList][2]());
-    parts.push(list);
+    parts.push(['list', list]);
   }
   return parts;
 }

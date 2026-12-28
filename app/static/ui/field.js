@@ -1,8 +1,8 @@
 // Editing in place: the pen, a title where it shows (its `onEditEnd` also
 // ends the sidebar's renames, features/sidebar.js), the Workspace pages'
 // editable fields with the edits under way (`fieldEdits`) and their list of
-// patterns, and redraws that keep what is typed and the focus
-// (`heldWhileTyping`, `keepingFocus`).
+// patterns, and blocks of rows drawn anew that keep what is typed and the
+// focus (`drawRows`).
 
 import { accEl, placeChildren } from '../core/dom.js';
 import { titled } from '../core/dom.js';
@@ -110,59 +110,84 @@ export function contactField(key, ref, placeholder, write) {
 }
 
 // ----------------------------------------------------------------------------
-// A block of fields drawn anew on every change (a card's details and its
-// parts, a project's blueprint): while one of its inputs has the focus,
-// that waits until the block is left, so what is typed stays; while a
-// press on it is under way, until its click has run, so the pressed button
-// isn't replaced before it (the host's answer to a field written as the
-// button took the focus). A radio or a checkbox is no typing.
-const heldRenders = new WeakMap(); // block -> its latest render
-const watchedBlocks = new WeakSet(); // the blocks listening for that
-const pressedBlocks = new WeakSet();
+// A block of rows drawn anew on every change (a card's details and its
+// parts, its chips, a project's blueprint), but for the row one types in or
+// presses: that one stays in the page until it is left, so what is typed,
+// the caret and the button pressed stay (the host's answer to a field
+// written comes as the next one has the focus). Its other inputs take the
+// values the host changed. A radio or a checkbox is no typing.
+const drawnBlocks = new WeakMap(); // block -> { rows: Map key -> nodes, pressed, redraw }
+const drawnValues = new WeakMap(); // input -> the value it was last drawn with
 
-function busy(block) {
-  if (pressedBlocks.has(block)) return true;
-  const el = document.activeElement;
-  return block.contains(el) && el.tagName === 'INPUT' && el.type !== 'radio' && el.type !== 'checkbox';
+const isTyped = el => el.tagName === 'INPUT' && el.type !== 'radio' && el.type !== 'checkbox';
+const inputsOf = nodes => nodes.flatMap(node => [node, ...node.querySelectorAll('input')]).filter(isTyped);
+
+// Draw `block` as `rows`, each `[key, ...elements]`; `redraw()` draws it
+// again once a row that stayed is left. A field or button of a new row that
+// had the focus gets it back, found by its focus key (`fieldInput`).
+export function drawRows(block, rows, redraw) {
+  const drawn = drawnBlocks.get(block) ?? watched(block);
+  const next = new Map(rows.map(([key, ...nodes]) => [String(key), nodes]));
+  const active = block.contains(document.activeElement) ? document.activeElement : null;
+  let before = null; // the last row passed that is in the new drawing too
+  let focusKey = active?.dataset.focusKey;
+  drawn.redraw = null;
+  for (const input of inputsOf([...next.values()].flat())) drawnValues.set(input, input.value);
+  for (const [key, nodes] of drawn.rows) {
+    const holds = el => el && nodes.some(node => node.contains(el));
+    if ((active && isTyped(active) && holds(active)) || holds(drawn.pressed)) {
+      drawn.redraw = redraw;
+      if (holds(active)) focusKey = undefined;
+      if (next.has(key)) {
+        takeValues(nodes, next.get(key), active);
+        next.set(key, nodes);
+      } else {
+        insertAfter(next, before, key, nodes);
+      }
+    }
+    if (next.has(key)) before = key;
+  }
+  drawn.rows = next;
+  placeChildren(block, [...next.values()].flat());
+  const again = focusKey && [...block.querySelectorAll('[data-focus-key]')].find(el => el.dataset.focusKey === focusKey);
+  again?.focus({ preventScroll: true });
 }
 
-// Hold `render` of `block` while it is typed in or pressed; whether it did.
-export function heldWhileTyping(block, render) {
-  watch(block);
-  if (!busy(block)) return false;
-  heldRenders.set(block, render);
-  return true;
+// The inputs of the row that stays take the values of the new one's, but
+// the one with the focus, and one the host changed nothing of.
+function takeValues(kept, fresh, active) {
+  const values = new Map(inputsOf(fresh).map(input => [input.dataset.focusKey, input.value]));
+  for (const input of inputsOf(kept)) {
+    const value = values.get(input.dataset.focusKey);
+    if (input === active || value === undefined || value === drawnValues.get(input)) continue;
+    input.value = value;
+    drawnValues.set(input, value);
+  }
 }
 
-function watch(block) {
-  if (watchedBlocks.has(block)) return;
-  watchedBlocks.add(block);
+// Put `key` into the map `rows` after the key `before`, first without one.
+function insertAfter(rows, before, key, nodes) {
+  const entries = [...rows];
+  entries.splice(entries.findIndex(([other]) => other === before) + 1, 0, [key, nodes]);
+  rows.clear();
+  for (const [other, value] of entries) rows.set(other, value);
+}
+
+function watched(block) {
+  const drawn = { rows: new Map(), pressed: null, redraw: null };
+  drawnBlocks.set(block, drawn);
   // where the focus went, and whether a click followed the mouseup, is
   // known only after the event
-  const release = () => setTimeout(() => {
-    const held = heldRenders.get(block);
-    if (!held || busy(block)) return;
-    heldRenders.delete(block);
-    held();
-  });
-  block.addEventListener('mousedown', () => {
-    pressedBlocks.add(block);
+  const release = () => setTimeout(() => drawn.redraw?.());
+  block.addEventListener('mousedown', e => {
+    drawn.pressed = e.target;
     document.addEventListener('mouseup', () => {
-      pressedBlocks.delete(block);
+      drawn.pressed = null;
       release();
     }, { capture: true, once: true });
   });
   block.addEventListener('focusout', release);
-}
-
-// Draw `block` anew with `draw()`: the field or button of it that had the
-// focus gets it back, found by its focus key (`fieldInput`).
-export function keepingFocus(block, draw) {
-  const el = document.activeElement;
-  const key = block.contains(el) ? el.dataset.focusKey : undefined;
-  draw();
-  const again = key && [...block.querySelectorAll('[data-focus-key]')].find(other => other.dataset.focusKey === key);
-  again?.focus({ preventScroll: true });
+  return drawn;
 }
 
 // ----------------------------------------------------------------------------

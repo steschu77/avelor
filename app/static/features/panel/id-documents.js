@@ -83,7 +83,7 @@ function idDocumentEls(doc, item, key, trips, redraw) {
   }
   if (trips.length) main.append(gapEl(trips));
   row.append(iconEl(trips.length ? '#i-warning' : idDocumentIcon(item.type)), main, endEl(item, trips[0]));
-  if (!doc.writable) return [row];
+  if (!doc.writable) return [[key, row]];
   row.title = open ? t('id_documents.close_fields') : t('id_documents.edit_fields');
   pressable(row).dataset.focusKey = `id-document:${key}`;
   row.addEventListener('click', e => {
@@ -91,7 +91,7 @@ function idDocumentEls(doc, item, key, trips, redraw) {
     editing = open ? null : { contact: doc.doc_id, key };
     redraw();
   });
-  return open ? [row, formEl(doc, item, key, redraw)] : [row];
+  return open ? [[key, row], [`${key}\nfields`, formEl(doc, item, key, redraw)]] : [[key, row]];
 }
 
 // The number, and Copy, which puts it on the clipboard and says so.

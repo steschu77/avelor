@@ -108,7 +108,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
   after the details, or before the editing toolbar and the notes, a part of
   the card under a head of its own; each filled for the card's entity,
   hidden on a card it has nothing for, and refreshed with the chips, as
-  the details (`#field-edits`) not while one of its fields is typed in (a
+  the details (`#field-edits`) but for the row that is typed in (a
   recurring payment's sum and occurrences, `features/panel/recurring-payment.js`; a
   contact's ID documents, `panel.md#id-documents`);
 - its project and label chips on one line, with the "+" menu that adds
@@ -1163,13 +1163,15 @@ Esc puts back what it held (`editField`, `ui/field.js`). A date input's
 change fires for every digit typed, so it isn't what writes. Each edit of
 a task, a type, an event's Work or a trip event is one `edit_entities`
 for the one entity (`editEntityLocal`, `model/structure.js`). It
-publishes no selection, nor do the labels, the link, a document's projects and a recurring payment's fields, so the cards aren't rebuilt: they follow the entity's push (`refreshCardChips`). While one of
-the block's fields has the focus, that refresh waits until the block is
-left, so what is typed stays, and while a press on the block is under
-way, until its click has run, so the button isn't replaced before it
-(`heldWhileTyping`); a field or button that had the focus gets it back
-(`keepingFocus`). The project's blueprint is drawn anew the same way
-(`#blueprint`).
+publishes no selection, nor do the labels, the link, a document's projects and a recurring payment's fields, so the cards aren't rebuilt: they follow the entity's push (`refreshCardChips`). That draws every row of a block anew but the one
+that is typed in, which stays until it is left, so what is typed and the
+caret stay, or pressed, until its click has run (`drawRows`,
+`ui/field.js`). The other inputs of a row that stays take what the host
+changed: a new start's end shows its day while one is at the end's time. A
+button that had the focus gets it back. The project's blueprint is drawn
+the same way, a row per fact (`#blueprint`). What a field writes starts
+from the entity as the host last pushed it, not as it was when the field
+was drawn.
 An entity the host skipped because its file changed outside the app opens
 the conflict dialog (`saving.md#the-dialog`); any other skip is reported
 in the status bar.

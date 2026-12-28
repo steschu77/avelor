@@ -52,7 +52,7 @@ function partEl(title, note, ...rows) {
 }
 
 // `row` with its name found again once the part is drawn anew
-// (`keepingFocus`, ui/field.js).
+// (`drawRows`, ui/field.js).
 function refocused(row, part, id) {
   row.querySelector('.linked__name').dataset.focusKey = `contact-${part}:${id}`;
   return row;

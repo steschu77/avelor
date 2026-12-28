@@ -22,7 +22,7 @@ import {
 } from '../../model/bank.js';
 import { editEntityLocal, setBankAccountLocal, setFieldsLocal, setRecurringPaymentLocal } from '../../model/structure.js';
 import { LOCAL_ZONE, isTripEvent } from '../../model/trip.js';
-import { contactField, editField, fieldInput, heldWhileTyping, keepingFocus } from '../../ui/field.js';
+import { contactField, editField, drawRows, fieldInput } from '../../ui/field.js';
 import { fileIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
@@ -72,19 +72,18 @@ export function dueTag(text) {
 // empty they are behind + Field, a menu of their names (`OPTIONAL`), and
 // one picked there shows, empty too, until the panel shows another entry.
 //
-// Drawn again on every entity change: while one of its fields has the focus,
-// that waits until the block is left, so what is typed stays (as a title
-// being renamed, `heldWhileTyping`, ui/field.js); a field or button that
-// had the focus gets it back (`keepingFocus`).
+// Drawn again on every entity change, but for the row that is typed in,
+// which stays until it is left (`drawRows`, ui/field.js).
 export function renderCardDetails(row, doc, occurrence = null) {
     const latest = () => entities.get(doc?.doc_id) ?? doc;
-    if (heldWhileTyping(row, () => renderCardDetails(row, latest(), occurrence))) return;
-    const parts = [];
+    const rows = [];
+    const labels = new Map(); // how many rows a label has: a record's own field may be called as another row
     const add = (label, ...content) => {
         const dt = accEl('dt', 'label', label);
         const dd = accEl('dd');
         dd.append(...content);
-        parts.push(dt, dd);
+        labels.set(label, (labels.get(label) ?? 0) + 1);
+        rows.push([`${label}\n${labels.get(label)}`, dt, dd]);
         return dt;
     };
     if (doc?.event && doc.date) eventFields(doc, add, occurrence);
@@ -116,10 +115,8 @@ export function renderCardDetails(row, doc, occurrence = null) {
     if (empty.length) add('', addFieldButton(row, doc, empty, occurrence));
     const by = addedBy(doc);
     if (by) add(t('props.added_by'), known(by) ? contactChip(by) : t('contact.unknown'));
-    keepingFocus(row, () => {
-        row.replaceChildren(...parts);
-        row.hidden = !parts.length;
-    });
+    drawRows(row, rows, () => renderCardDetails(row, latest(), occurrence));
+    row.hidden = !rows.length;
 }
 
 // ----------------------------------------------------------------------------

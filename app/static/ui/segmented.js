@@ -46,7 +46,7 @@ export function setSeg(seg, current, disabled = undefined) {
 // ----------------------------------------------------------------------------
 // The segmented control `seg` of `options` (as `accSeg` took them), its
 // buttons named `<key>:<value>`: found again once their block is drawn anew
-// (`keepingFocus`, ui/field.js), and by Settings' palette entries.
+// (`drawRows`, ui/field.js), and by Settings' palette entries.
 export function keyedSeg(seg, options, key) {
   [...seg.children].forEach((option, i) => { option.dataset.focusKey = `${key}:${options[i][0]}`; });
   return seg;
