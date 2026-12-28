@@ -134,24 +134,35 @@ export function listSection(label) {
   return accEl('div', 'label list-detail__section', label);
 }
 
-// An item of the list: its kind (after its `icon`, if any) and `status`,
-// its `title`, and a line about it (`sub`, cut to one line if `cut`);
-// marked while `current`, `onSelect` on a click.
-export function itemCard({ icon, kind, status, title, sub, cut = false, current, onSelect }) {
+// An item of the list, its `icon` (if any) before its kind, `onSelect` on a
+// click; `fillItemCard` fills it.
+export function itemCard({ icon, onSelect }) {
   const card = accEl('button', 'tile item-card');
   card.type = 'button';
-  if (current) card.setAttribute('aria-current', 'true');
   const head = accEl('div', 'label item-card__head');
   if (icon) head.append(iconEl(icon));
-  head.append(accEl('span', 'item-card__kind', kind), accEl('span', 'item-card__status', status));
-  card.append(head, accEl('div', 'item-card__title', title),
-    accEl('div', cut ? 'meta item-card__cut' : 'meta', sub));
+  head.append(accEl('span', 'item-card__kind'), accEl('span', 'item-card__status'));
+  card.append(head, accEl('div', 'item-card__title'), accEl('div', 'meta'));
   card.addEventListener('click', onSelect);
   return card;
 }
 
+// Fill an `itemCard`: its kind and `status`, its `title`, and a line about
+// it (`sub`, cut to one line if `cut`); marked while `current`.
+export function fillItemCard(card, { kind, status, title, sub, cut = false, current }) {
+  const [head, titleEl, subEl] = card.children;
+  head.querySelector('.item-card__kind').textContent = kind;
+  head.querySelector('.item-card__status').textContent = status;
+  titleEl.textContent = title;
+  subEl.textContent = sub;
+  subEl.className = cut ? 'meta item-card__cut' : 'meta';
+  if (current) card.setAttribute('aria-current', 'true');
+  else card.removeAttribute('aria-current');
+}
+
 // A tile that adds an item: `label`, then `hint` at its right (a menu's
 // caret); `onClick(tile)` on a click, with the tile to anchor a menu to.
+// A page that keeps it sets `aria-current` itself.
 export function addTile({ label, hint, current, onClick }) {
   const tile = accEl('button', 'tile add-tile');
   tile.type = 'button';

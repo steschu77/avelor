@@ -4,7 +4,7 @@
 // patterns, and redraws that keep what is typed and the focus
 // (`heldWhileTyping`, `keepingFocus`).
 
-import { accEl } from '../core/dom.js';
+import { accEl, placeChildren } from '../core/dom.js';
 import { titled } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { parseContact } from '../model/entities.js';
@@ -270,6 +270,136 @@ export function renderEditField(owner, field, opts) {
   return [wrap, note];
 }
 
+// The same field kept by its page part: `penField` builds it, `fillPenField`
+// fills it on every render with `opts` as above, and `after` (elements kept
+// at its end: the folder's Browse) and `hint`. Its input is made when an
+// edit starts and kept until it ends, so what is typed, its caret and its
+// undo stay. Its note (`f.note`, placed by the caller) says it is being
+// checked, the error, or `hint`; hidden with none of them.
+export function penField(owner, field) {
+  return {
+    key: fieldEditKey(owner, field), opts: null, checking: false,
+    wrap: accEl('span', 'edit-field'), note: accEl('span', 'meta'),
+    text: null, pen: null, input: null, save: null, close: null,
+  };
+}
+
+export function fillPenField(f, opts) {
+  f.opts = opts;
+  const state = fieldEdits.get(f.key);
+  if (!state && (opts.saved != null || !opts.required)) showPenText(f);
+  else showPenInput(f, state);
+  const checking = !!state?.checking;
+  const error = !checking && state?.error;
+  f.note.textContent = checking ? t('field.checking') : error || (opts.hint ?? '');
+  f.note.hidden = !f.note.textContent;
+  f.note.classList.toggle('error-note', !!error);
+  f.note.classList.toggle('meta', !error);
+  // a check that failed gives the input back its focus, which it lost while
+  // it was disabled
+  if (f.checking && !checking && error) f.input?.focus();
+  f.checking = checking;
+}
+
+// The saved text and its pen; the input of an edit that ended goes, its
+// focus to the pen.
+function showPenText(f) {
+  const { opts } = f;
+  if (!f.text) {
+    f.text = accEl('span');
+    const start = () => {
+      fieldEdits.set(f.key, { value: f.opts.value ?? '' });
+      fillPenField(f, f.opts);
+      f.input.focus();
+      f.opts.rerender();
+    };
+    if (opts.byClick) {
+      f.text.classList.add('renamable');
+      f.text.addEventListener('click', start);
+    }
+    f.pen = penButton(opts.editTitle ?? t('field.edit'), start);
+  }
+  f.text.className = opts.textClass ?? (opts.mono ? 'edit-field__text mono' : 'subtitle');
+  if (opts.byClick) f.text.classList.add('renamable');
+  f.text.textContent = opts.saved ?? opts.empty ?? '';
+  const focused = f.input && f.input === document.activeElement;
+  f.input = null;
+  f.wrap.classList.remove('edit-field--edit');
+  placeChildren(f.wrap, [f.text, f.pen, ...(opts.after ?? [])]);
+  if (focused) f.pen.focus({ preventScroll: true });
+}
+
+// The input of an edit, made as it starts; Save and the x of a field the
+// host checks.
+function showPenInput(f, state) {
+  const { opts } = f;
+  if (!f.input) makePenInput(f);
+  const checking = !!state?.checking;
+  const value = state?.value ?? opts.value ?? '';
+  if (f.input !== document.activeElement && f.input.value !== value) f.input.value = value;
+  f.input.placeholder = opts.placeholder ?? '';
+  f.input.disabled = checking;
+  f.save.disabled = !penCanSave(f);
+  const cancelable = opts.saved != null || !opts.required;
+  f.wrap.classList.add('edit-field--edit');
+  placeChildren(f.wrap, [f.input, ...(opts.checked ? [f.save] : []),
+    ...(opts.checked && cancelable && !checking ? [f.close] : []), ...(opts.after ?? [])]);
+}
+
+function penCanSave(f) {
+  return !fieldEdits.get(f.key)?.checking && (f.input.value.trim() !== '' || !f.opts.required);
+}
+
+function makePenInput(f) {
+  const { opts, key } = f;
+  const input = accEl('input', opts.mono ? 'input input--mono edit-field__input' : 'input edit-field__input');
+  input.type = opts.type ?? 'text';
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  f.input = input;
+  f.save = accEl('button', 'btn btn--primary', t('field.save'));
+  f.save.type = 'button';
+  f.close = accEl('button', 'btn btn--ghost', '\u00d7');
+  f.close.type = 'button';
+  titled(f.close, t('field.cancel'));
+
+  const cancelable = () => f.opts.saved != null || !f.opts.required;
+  const submit = () => {
+    if (penCanSave(f)) f.opts.onSave(input.value.trim());
+  };
+  const cancel = () => {
+    fieldEdits.delete(key);
+    fillPenField(f, f.opts);
+    f.opts.rerender();
+  };
+  const done = () => {
+    if (input.value.trim() === String(f.opts.value ?? '').trim() || !penCanSave(f)) cancel();
+    else submit();
+  };
+  input.addEventListener('input', () => {
+    const current = fieldEdits.get(key);
+    fieldEdits.set(key, { ...current, value: input.value, error: current?.error ?? null });
+    f.save.disabled = !penCanSave(f);
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (f.opts.checked) submit();
+      else done();
+    } else if (e.key === 'Escape' && cancelable()) {
+      e.preventDefault();
+      cancel();
+    }
+  });
+  // an input taken off the page (its pane built for another item) is no
+  // leaving it; nor is a field the host checks
+  input.addEventListener('blur', () => {
+    if (!f.opts.checked && input === f.input && input.isConnected && fieldEdits.has(key)) done();
+  });
+  f.save.addEventListener('click', submit);
+  f.close.addEventListener('click', cancel);
+}
+
 // ----------------------------------------------------------------------------
 // File name patterns (`*.pdf`) of `owner`: a chip per pattern (click to
 // remove it), then an input that adds what is typed on Enter (several
@@ -303,4 +433,48 @@ export function renderPatternField(owner, patterns, onChange, rerender) {
     else rerender();
   });
   return [...chips, input];
+}
+
+// The same list kept in `field` (a form row's field, which holds nothing
+// else): `patternField` builds it, `fillPatternField` places a chip per
+// pattern, kept by pattern, before the input, which stays. Enter adds to
+// the patterns filled last and empties the input.
+export function patternField(field, owner, onChange) {
+  const f = { field, key: fieldEditKey(owner, 'pattern'), onChange, patterns: [], chips: new Map() };
+  const input = accEl('input', 'form-input mono mono--small');
+  input.type = 'text';
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.value = fieldEdits.get(f.key)?.value ?? '';
+  input.addEventListener('input', () => fieldEdits.set(f.key, { value: input.value }));
+  input.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const added = input.value.split(/[,;]/).map(p => p.trim()).filter(p => p && !f.patterns.includes(p));
+    fieldEdits.delete(f.key);
+    input.value = '';
+    if (added.length) f.onChange([...f.patterns, ...new Set(added)]);
+  });
+  f.input = input;
+  return f;
+}
+
+export function fillPatternField(f, patterns) {
+  f.patterns = patterns;
+  for (const pattern of f.chips.keys()) {
+    if (!patterns.includes(pattern)) f.chips.delete(pattern);
+  }
+  const chips = patterns.map(pattern => {
+    let chip = f.chips.get(pattern);
+    if (!chip) {
+      chip = accEl('button', 'chip chip--action chip--mono', `${pattern} \u00d7`);
+      chip.type = 'button';
+      chip.title = t('field.remove_pattern', { pattern });
+      chip.addEventListener('click', () => f.onChange(f.patterns.filter(p => p !== pattern)));
+      f.chips.set(pattern, chip);
+    }
+    return chip;
+  });
+  f.input.placeholder = patterns.length ? t('field.add') : t('field.add_pattern');
+  placeChildren(f.field, [...chips, f.input]);
 }

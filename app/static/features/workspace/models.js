@@ -119,16 +119,23 @@ export function aiFix(setup, choice, onPick) {
 export const AI_ANALYSIS_OFF = { level: 'off', model: null };
 
 // The picker of `choice` (`aiModelPicker`, calling `onPick`, as a `box`
-// with its `focusKey`) and, when the pick wouldn't work, why, for `feature`
-// (`aiMissingHint`): `{ picker, hint }`, `hint` null without one. Beside a
-// box the hint is red, a plain "pick a model" too; beside a tool there is
-// none for a plain "pick a model", which the tool says itself.
-export function aiPickerWithHint(choice, onPick, feature, { box = false, focusKey } = {}) {
-  const picker = aiModelPicker(choice, onPick, { box, focusKey });
+// with its `focusKey`, filling `button` if the page keeps one) and, when
+// the pick wouldn't work, why, for `feature` (`aiMissingHint`):
+// `{ picker, hint }`, `hint` null without one, or the `hint` passed (the
+// one shown) while it says the same. Beside a box the hint is red, a plain
+// "pick a model" too; beside a tool there is none for a plain "pick a
+// model", which the tool says itself.
+const hintSays = new WeakMap(); // a hint -> what it says, as `aiPickerWithHint` compares it
+
+export function aiPickerWithHint(choice, onPick, feature, { box = false, focusKey, button, hint: shown = null } = {}) {
+  const picker = aiModelPicker(choice, onPick, { box, focusKey, button });
   const ai = aiModelOf(choice);
   const plainPick = ai.problem === 'pick' && aiAnyOffered();
   if (!ai.problem || (plainPick && !box)) return { picker, hint: null };
+  const says = [ai.problem, ai.account?.id ?? '', ai.model ?? '', aiAnyOffered()].join('\n');
+  if (shown && hintSays.get(shown) === says) return { picker, hint: shown };
   const hint = notice('hint', ...aiMissingHint(ai, feature));
+  hintSays.set(hint, says);
   if (box) hint.classList.add('ai-missing');
   return { picker, hint };
 }

@@ -27,7 +27,7 @@ import { IMPORT_ICON, iconEl, kindName } from '../../ui/icons.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { armedButton } from '../../ui/confirm.js';
 import {
-  addTile, detailFooter, detailHead, detailPane, draftKind, failedRetry, itemCard, listDetailPage,
+  addTile, detailFooter, detailHead, detailPane, draftKind, failedRetry, fillItemCard, itemCard, listDetailPage,
   listSection, notice, pageList, replaceVaultPage, sentDrafts, setPageFocus, stat, stats,
 } from '../../ui/page.js';
 import { openVaultOp } from '../../ui/page.js';
@@ -264,17 +264,20 @@ function renderAccountList() {
   const google = [...accounts.values()].filter(account => !isAiAccount(account));
   if (google.length) list.append(listSection(t('sidebar.sources')));
   for (const account of google) {
-    list.append(itemCard({
+    const card = itemCard({
+      onSelect: () => {
+        selectedAccount = account.id;
+        scheduleRenderAccounts();
+      },
+    });
+    fillItemCard(card, {
       kind: 'Google',
       status: ACCOUNT_STATUS_LABELS[account.status] ?? account.status,
       title: account.email ?? t('accounts.unknown_account'),
       sub: accountAccessSummary(account.scope),
       current: account.id === selectedAccount,
-      onSelect: () => {
-        selectedAccount = account.id;
-        scheduleRenderAccounts();
-      },
-    }));
+    });
+    list.append(card);
   }
 
   const ai = [...accounts.values()].filter(isAiAccount);
@@ -809,17 +812,20 @@ function renderAiCard(account) {
     : account.key
       ? `${key} \u00b7 ${offered} \u00b7 ${t('accounts.spent_this_month', { amount: aiCost(account.spent?.cost) })}`
       : `${t('accounts.no_key')} \u00b7 ${offered}`;
-  return itemCard({
-    kind: provider.name,
-    status,
-    title: aiTitle(account.kind, account),
-    sub: meta,
-    current: account.id === selectedAccount,
+  const card = itemCard({
     onSelect: () => {
       selectedAccount = account.id;
       scheduleRenderAccounts();
     },
   });
+  fillItemCard(card, {
+    kind: provider.name,
+    status,
+    title: aiTitle(account.kind, account),
+    sub: meta,
+    current: account.id === selectedAccount,
+  });
+  return card;
 }
 
 // "AI provider": a menu of the providers; choosing one opens its new pane.

@@ -33,9 +33,14 @@ export function accSeg(options, current, onPick, disabled = false) {
   return seg;
 }
 
-// Press the option of `seg` (an `accSeg`) whose value is `current`.
-export function setSeg(seg, current) {
-  segValues.get(seg).forEach((value, i) => seg.children[i].setAttribute('aria-pressed', String(value === current)));
+// Press the option of `seg` (an `accSeg`) whose value is `current`; with
+// `disabled`, enable or disable all its options.
+export function setSeg(seg, current, disabled = undefined) {
+  segValues.get(seg).forEach((value, i) => {
+    const option = seg.children[i];
+    option.setAttribute('aria-pressed', String(value === current));
+    if (disabled !== undefined) option.disabled = disabled;
+  });
 }
 
 // ----------------------------------------------------------------------------
