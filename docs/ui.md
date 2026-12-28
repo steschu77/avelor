@@ -864,7 +864,9 @@ What a key, a menu, a button or Go to starts is a registered action
   there, else its first control.
 - **Tab** and **Shift+Tab** go round: past the last control to the first,
   before the first to the last, as the web view would give the focus away
-  (`features/layout.js`). With nothing focused, as after a button that is
+  (`features/layout.js`). The closed panel and the panel's context column
+  while it isn't open, both past the window's edge, are inert
+  (`applyInert`). With nothing focused, as after a button that is
   disabled while it works, they go on from the control focused last.
 - **Ctrl+1** to **Ctrl+7** show the lenses, in the tabs' order, closing
   the page in the expanded vault area.

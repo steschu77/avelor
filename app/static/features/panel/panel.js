@@ -633,8 +633,12 @@ function renderNewCard(doc) {
     if (e.key === 'Enter' && controller.editor.isEditable()) setTimeout(() => controller.editor.focus({ preventScroll: true }));
   });
   reportEditing();
-  // the panel may still be opening, and a plain focus would scroll to it
-  renameEntity(doc_id, controller.titleEl, { preventScroll: true });
+  // The panel may still be opening: a plain focus would scroll to it, and it
+  // is inert until every subscriber has heard of the change (`applyInert`,
+  // features/layout.js).
+  queueMicrotask(() => {
+    if (msgControllers.get(doc_id) === controller) renameEntity(doc_id, controller.titleEl, { preventScroll: true });
+  });
 }
 
 // The new entity's card goes: what is typed in it is saved first, and then

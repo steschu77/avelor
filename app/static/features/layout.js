@@ -20,6 +20,7 @@ const main = $("main");
 const panel = $("panel");
 const sidebar = $("sidebar");
 const sidebarDivider = $("sidebar-divider");
+const panelContext = panel.querySelector(".panel__context");
 const panelDivider = $("panel-divider");
 const contextDivider = $("context-divider");
 const btnClose = $("doc-close-btn");
@@ -38,8 +39,7 @@ let vaultMode = "normal";
 function applyVaultLayout() {
   /* the list keeps its width in both modes */
   root.style.setProperty("--w-vault-list", `${sidebarWidth}px`);
-  // what the expanded area covers takes neither the focus nor a click
-  for (const el of [topbar, main, panel]) el.toggleAttribute("inert", vaultMode === "expanded");
+  applyInert();
 
   if (vaultMode === "expanded") {
     sidebar.classList.add("is-expanded");
@@ -51,8 +51,20 @@ function applyVaultLayout() {
   }
 }
 
+// What the expanded vault area covers, the closed panel and the panel's
+// context column while it isn't open take neither the focus nor a click: the
+// last two are still there, past the window's edge.
+function applyInert() {
+  const { panel_size } = store.getState();
+  const covered = vaultMode === "expanded";
+  for (const el of [topbar, main]) el.toggleAttribute("inert", covered);
+  panel.toggleAttribute("inert", covered || panel_size === "closed");
+  panelContext.toggleAttribute("inert", panel_size !== "expanded" && panel_size !== "chat");
+}
+
 function applyPanelLayout() {
   const { panel_size } = store.getState();
+  applyInert();
   panel.classList.toggle("is-expanded", panel_size === "expanded");
   panel.classList.toggle("is-chat", panel_size === "chat");
   if (panel_size === "closed") {
