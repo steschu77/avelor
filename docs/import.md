@@ -158,10 +158,11 @@ for a PDF watch (`features/import/scans.js`), in the expanded vault area,
 its steps numbered as Fetch email's sections are: 1 · Files, 2 · Read the
 text, 3 · Check and 4 · Import, the last two once something is read:
 
-- **Files** lists the watch's files that aren't read yet and
-  aren't in the vault: the files in its folder (and subfolders, if the
-  watch says so) whose names match one of its patterns (`*` and `?`, in
-  any case), with their date and size. A file's date is when it was made:
+- **Files** lists the watch's files that aren't in the vault: the files
+  in its folder (and subfolders, if the watch says so) whose names match
+  one of its patterns (`*` and `?`, in any case), with their date and
+  size. A file read stays in the list, with what it read to, until it is
+  imported, so the documents under it hold still while files are read. A file's date is when it was made:
   its creation time, or its modified time if that is earlier (a copied
   file keeps its modified time). The section counts the files already in
   the vault and says when the folder was listed; the folder can be listed
@@ -207,8 +208,8 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   document before, its last page to the document after; Split makes a
   document of every page. Each document's title is proposed from its first
   page's text (its first heading, else its first line), and can be edited
-  in place: a click into it, or its pen right after it (`ui.md#the-pen`).
-  Read reads a document's pages again. A PDF watch's documents are a PDF
+  in place: a click into it, or its pen right after it (`ui.md#the-pen`);
+  Enter leaves it. Read reads a document's pages again. A PDF watch's documents are a PDF
   each, not arranged: no dragging, arrows or Split.
 - **Import** (per document, or Import all for the ticked ones, also
   Ctrl+Enter) writes each document to `Scans/` in the vault: a `document`

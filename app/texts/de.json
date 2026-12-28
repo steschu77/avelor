@@ -1718,7 +1718,7 @@
   "save.settings": "Die Einstellungen konnten nicht gespeichert werden.",
   "save.vault_settings": "Die Einstellungen des Tresors konnten nicht gespeichert werden.",
   "save.watch": "Die Ordnerüberwachung konnte nicht gespeichert werden.",
-  "scans.all_read": "Jede Datei hier ist gelesen oder im Tresor.",
+  "scans.all_in_vault": "Jede Datei hier ist im Tresor.",
   "scans.analysis_blocked": "Die Analyse ist an: Wähle im Bereich der Überwachung ein Modell, das dafür funktioniert, oder schalte sie aus.",
   "scans.blurb_single": "Jedes Bild ist ein eigenes Dokument; zieh Seiten zusammen, um sie zu verbinden. Nur die Dateien, die du liest, werden zur OCR gesendet.",
   "scans.blurb_together": "Bilder, die innerhalb von zwei Minuten aufgenommen wurden, sind die Seiten eines Dokuments. Nur die Dateien, die du liest, werden zur OCR gesendet.",

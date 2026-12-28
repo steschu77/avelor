@@ -1793,7 +1793,7 @@
   "save.settings": "No se pudo guardar la configuración.",
   "save.vault_settings": "No se pudo guardar la configuración de la bóveda.",
   "save.watch": "No se pudo guardar la carpeta vigilada.",
-  "scans.all_read": "Todos los archivos de aquí están leídos o en la bóveda.",
+  "scans.all_in_vault": "Todos los archivos de aquí están en la bóveda.",
   "scans.analysis_blocked": "El análisis está activado: elige en el panel de la vigilancia un modelo que funcione para él o desactívalo.",
   "scans.blurb_single": "Cada imagen es un documento propio; arrastra páginas juntas para unirlas. Solo los archivos que lees se envían al OCR.",
   "scans.blurb_together": "Las imágenes tomadas con menos de dos minutos de diferencia son las páginas de un documento. Solo los archivos que lees se envían al OCR.",

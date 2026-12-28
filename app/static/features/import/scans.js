@@ -197,6 +197,13 @@ function scanBusy(f) {
   return f?.status === 'queued' || f?.status === 'reading';
 }
 
+// The files Files lists, by when they were taken: those not in the vault,
+// read or not -- a read leaves the list as it was, so the documents under
+// it hold still --, and with `showInVault` those in the vault.
+function scanListed() {
+  return [...scan.files.values()].filter(f => !f.in_vault || scan.showInVault).sort(scanByTaken);
+}
+
 // The files to read, by when they were taken: those not read and not in the
 // vault, and with `showInVault` those in the vault not read again.
 function scanUnread() {
@@ -228,9 +235,9 @@ function scanReadBlocked() {
   return (!!scanSetup().problem && !scanType()?.read.optional) || scanAnalysisBlocked();
 }
 
-// The file shown large: the one chosen, else the first of `unread`.
-function scanCurrent(unread = scanUnread()) {
-  return unread.find(f => f.file === scan.current) ?? unread[0];
+// The file shown large: the one chosen, else the first of `listed`.
+function scanCurrent(listed = scanListed()) {
+  return listed.find(f => f.file === scan.current) ?? listed[0];
 }
 
 function scanByTaken(a, b) {
@@ -555,7 +562,8 @@ function fillScanHead(watch) {
 }
 
 // Its steps, numbered as Fetch email's sections are. Files, the first: the
-// files not read yet, each with a Read button, or where its read stands.
+// files not in the vault, each with a Read button, where its read stands,
+// or what it read to.
 function buildScanFiles() {
   const f = els.files = {};
   f.part = accEl('section', 'scans__part');
@@ -599,9 +607,9 @@ function buildScanFiles() {
 function fillScanFiles() {
   const f = els.files;
   const files = [...scan.files.values()];
-  const unread = scanUnread();
+  const listed = scanListed();
   const inVault = files.filter(file => file.in_vault).length;
-  const fresh = unread.filter(file => !file.in_vault).length;
+  const fresh = scanUnread().filter(file => !file.in_vault).length;
   // The files kept from before stay shown while the list waits.
   f.note.textContent = vaultIndexing() ? t('scans.waiting')
     : !scan.listed ? t('scans.listing')
@@ -617,19 +625,19 @@ function fillScanFiles() {
   f.listError.textContent = scan.listError ?? '';
 
   let body = [];
-  if (unread.length) {
+  if (listed.length) {
     const blocked = scanReadBlocked();
-    const current = scanCurrent(unread);
+    const current = scanCurrent(listed);
     f.columnDate.textContent = scanType().page.date;
-    placeChildren(f.list, [f.columns, ...unread.flatMap(file => scanFileRow(file, blocked, file === current))]);
+    placeChildren(f.list, [f.columns, ...listed.flatMap(file => scanFileRow(file, blocked, file === current))]);
     fillScanFigure(current);
     body = [f.box];
   } else if (scan.listed) {
-    f.empty.textContent = files.length ? t('scans.all_read') : t('scans.none_match');
+    f.empty.textContent = files.length ? t('scans.all_in_vault') : t('scans.none_match');
     body = [f.empty];
   }
-  const listed = new Set(unread.map(file => file.file));
-  for (const file of fileRows.keys()) if (!listed.has(file)) fileRows.delete(file);
+  const shown = new Set(listed.map(file => file.file));
+  for (const file of fileRows.keys()) if (!shown.has(file)) fileRows.delete(file);
   placeChildren(f.part, [f.head, ...(scan.listError ? [f.listError] : []), ...body]);
   return f.part;
 }
@@ -713,8 +721,8 @@ function scanHint(ai, open) {
   return r.hint;
 }
 
-// A file not read yet: its name, when it was taken, its size, and Read or
-// where its read stands; its error under it.
+// A file of Files: its name, when it was taken, its size, and Read, where
+// its read stands, or what it read to; its error under it.
 function scanFileRow(f, blocked, current) {
   let kept = fileRows.get(f.file);
   if (!kept) {
@@ -742,15 +750,18 @@ function scanFileRow(f, blocked, current) {
   kept.date.textContent = pageDate(f.taken, true);
   kept.size.textContent = fileSize(f.size);
   const busy = scanBusy(f);
+  const ready = !busy && scanReady(f);
   if (busy) {
     kept.status.textContent = f.status === 'reading' ? t('scans.reading_words', { n: f.words }) : t('scans.queued');
+  } else if (ready) {
+    kept.status.textContent = scanWords(f);
   } else {
     kept.read.title = f.in_vault
       ? t('scans.read_again_in_vault')
       : f.status === 'failed' ? t('scans.read_again') : t('watch.label.read');
     kept.read.disabled = blocked;
   }
-  placeChildren(kept.row, [kept.name, kept.date, kept.size, busy ? kept.status : kept.read]);
+  placeChildren(kept.row, [kept.name, kept.date, kept.size, busy || ready ? kept.status : kept.read]);
   kept.error.textContent = f.error ?? '';
   return f.error ? [kept.row, kept.error] : [kept.row];
 }
@@ -876,6 +887,13 @@ function buildScanDoc(doc, arranges) {
   title.addEventListener('input', () => {
     doc.title = title.value;
     doc.edited = true;
+  });
+  // Enter leaves it, as the other pen fields (ui.md#the-pen); Ctrl+Enter
+  // imports
+  title.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.isComposing) return;
+    e.preventDefault();
+    title.blur();
   });
   // its pen right after it (ui.md#the-pen), as a click into it does
   titleLine.append(title, penButton(t('scans.proposed_title'), () => {
