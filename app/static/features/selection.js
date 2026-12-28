@@ -9,11 +9,11 @@ import { t } from '../core/text.js';
 import { isLink } from '../editor/links.js';
 import { savePrefs, store } from '../model/state.js';
 import { showError } from '../model/state.js';
-import { entities, isLensConversation, threadOf, threads } from '../model/entities.js';
+import { entities, isLensConversation, threads } from '../model/entities.js';
 import { transactionById } from '../model/bank.js';
 import { projectScope, projects } from '../model/entities.js';
 import { calendarDayOf } from '../model/calendar.js';
-import { dayShows } from '../model/selection.js';
+import { dayShows, setSelection } from '../model/selection.js';
 import { closeVaultArea } from '../ui/page.js';
 
 // Set the vault panel's filter to `patch`: a filter row's click closes
@@ -43,29 +43,16 @@ export function selectDocument(doc_id, thread_id = null) {
 // Selects an entity as `selectDocument` does, such a conversation in the
 // lens shown: in Documents, where it was asked for, and on start.
 export function selectInLens(doc_id, thread_id = null) {
-  const selection = selectionOf(doc_id, thread_id);
   const { selected_lens, selected_new } = store.getState();
+  const also = {};
   if (selected_lens === 'calendar' && selected_new !== doc_id && !dayShows(doc_id)) {
     const day = calendarDayOf(entities.get(doc_id));
     if (day) return selectDay(day, doc_id);
-    selection.selected_lens = 'documents';
+    also.selected_lens = 'documents';
   }
   openPanel();
-  store.setState(selection);
-}
-
-// The selection of the entity `selected_entity`, see `selectDocument`; a
-// transaction selected before isn't any more. The leg shown stays if the
-// entity is one of its parts, unless it is asked for in a thread. A new
-// entity's card (`selected_new`) is left for any other.
-function selectionOf(selected_entity, thread_id = null) {
-  const { selected_thread: shown, selected_leg: leg, selected_new: made } = store.getState();
-  const current = thread_id ?? shown;
-  const threadsOfDoc = entities.get(selected_entity)?.threads ?? [];
-  const selected_thread = threadsOfDoc.includes(current) ? current : (threadOf(selected_entity) ?? null);
-  const selected_leg = !thread_id && leg?.includes(selected_entity) ? leg : null;
-  const selected_new = made === selected_entity ? made : null;
-  return { selected_entity, selected_thread, selected_transaction: null, selected_leg, selected_new };
+  const named = thread_id && entities.get(doc_id)?.threads?.includes(thread_id);
+  setSelection({ selected_entity: doc_id, ...(named && { selected_thread: thread_id }) }, also);
 }
 
 // Selects the transaction `transaction` of the statement `statement`: the panel
@@ -73,7 +60,7 @@ function selectionOf(selected_entity, thread_id = null) {
 // statement's file, not an entity (vault.md#statement).
 export function selectTransaction(statement, transaction) {
   openPanel();
-  store.setState({ selected_entity: statement, selected_thread: null, selected_transaction: transaction, selected_new: null });
+  setSelection({ selected_entity: statement, selected_thread: null, selected_transaction: transaction });
 }
 
 // Selects a trip's leg, the events `ids` that are its parts
@@ -83,7 +70,7 @@ export function selectTransaction(statement, transaction) {
 export function selectLeg(ids) {
   if (store.getState().selected_lens === 'calendar') return selectDocument(ids[0]);
   openPanel();
-  store.setState({ ...selectionOf(ids[0]), selected_leg: ids });
+  setSelection({ selected_entity: ids[0], selected_leg: ids });
 }
 
 // Selects the day `selected_day` in the calendar; with `doc_id` also that
@@ -91,7 +78,7 @@ export function selectLeg(ids) {
 // scrolls to it, features/lenses/calendar.js).
 export function selectDay(selected_day, doc_id = null) {
   openPanel();
-  store.setState({ selected_day, selected_new: null, ...(doc_id && selectionOf(doc_id)) });
+  setSelection({ selected_day, ...(doc_id ? { selected_entity: doc_id } : { selected_new: null }) });
 }
 
 // Mark what shows the selected entity in `containerEl` -- its elements
@@ -169,7 +156,7 @@ export function selectById(id) {
     selectDocument(id);
   } else if (threads.has(id)) {
     openPanel();
-    store.setState({ ...documentsIfCalendar(), selected_entity: null, selected_thread: id, selected_transaction: null, selected_new: null });
+    setSelection({ selected_entity: null, selected_thread: id }, documentsIfCalendar());
   } else if (projects.has(id)) {
     selectFilter({ selected_project: id });
   } else if (transaction) {

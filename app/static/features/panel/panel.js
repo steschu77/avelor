@@ -31,7 +31,7 @@ import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/d
 import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
 import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
-import { panelMode, setDayListed } from '../../model/selection.js';
+import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
 import { structureCall } from '../../model/structure.js';
 import {
   joinProjectLocal, leaveProjectLocal, setLinkLocal, setLabelsLocal,
@@ -535,9 +535,7 @@ function threadChip(doc_id, thread_id) {
 // for that thread, with the card focused and scrolled to -- in the
 // Documents lens, if the calendar showed it in its day.
 function switchThread(doc_id, thread_id) {
-  store.setState({
-    ...documentsIfCalendar(), selected_entity: doc_id, selected_thread: thread_id, selected_transaction: null, selected_leg: null,
-  });
+  setSelection({ selected_entity: doc_id, selected_thread: thread_id }, documentsIfCalendar());
 }
 
 // ----------------------------------------------------------------------------
@@ -670,7 +668,7 @@ export async function leaveNewCard() {
   endTyping(selected_new);
   setMessageEditMode(selected_new, false);
   await reportEditing(selected_new);
-  if (store.getState().selected_new === selected_new) store.setState({ selected_new: null });
+  if (store.getState().selected_new === selected_new) setSelection({ selected_new: null });
 }
 
 // ----------------------------------------------------------------------------

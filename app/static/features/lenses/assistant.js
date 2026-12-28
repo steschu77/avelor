@@ -10,6 +10,7 @@ import { $ } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { assistantConversations, entities, isLensConversation, projectScope } from '../../model/entities.js';
+import { setSelection } from '../../model/selection.js';
 import { store } from '../../model/state.js';
 import { createChat } from '../assistant/chat.js';
 import { selectLens, showItsLens } from '../selection.js';
@@ -51,7 +52,7 @@ function switched(id) {
   picked = true;
   const { selected_entity } = store.getState();
   if (selected_entity !== id && isLensConversation(entities.get(selected_entity))) {
-    store.setState({ selected_entity: id, selected_thread: null });
+    setSelection({ selected_entity: id, selected_thread: null });
   }
 }
 

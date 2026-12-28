@@ -10,6 +10,7 @@ import { serializeMarkdown } from '../editor/markdown.js';
 import { projectCalendar } from './blueprint.js';
 import { calendarDayOf, newEventCalendar, writableCalendar } from './calendar.js';
 import { entities, projectScope } from './entities.js';
+import { SELECTION, setSelection } from './selection.js';
 import { showError, store } from './state.js';
 import { LOCAL_ZONE } from './trip.js';
 
@@ -59,8 +60,6 @@ function rolesOf(kind, scope, { day, event, type = 'person' }) {
 let making = false; // New was picked and the host hasn't answered yet
 let before = null; // the selection the new entity's card took the place of
 
-const SELECTION = ['selected_entity', 'selected_thread', 'selected_transaction', 'selected_leg', 'selected_day'];
-
 // Make a new `kind` with `prefill` (`newEntryArgs`) and show its card,
 // selected; with `beside` (+ Task, features/new.js) over the entry shown,
 // which stays selected, so what is beside it stays about it, and shows again
@@ -92,12 +91,11 @@ function open(id, beside) {
   const again = state.selected_new && state.selected_new === state.selected_entity;
   if (!beside && !again) before = Object.fromEntries(SELECTION.map(key => [key, state[key]]));
   const day = state.selected_lens === 'calendar' && calendarDayOf(entities.get(id));
-  store.setState({
-    selected_new: id, vault_expanded: false,
-    ...(!beside && { selected_entity: id, selected_thread: null, selected_transaction: null, selected_leg: null }),
+  setSelection({
+    selected_new: id,
+    ...(!beside && { selected_entity: id, selected_thread: null }),
     ...(!beside && day && { selected_day: day }),
-    ...(state.panel_size === 'closed' && { panel_size: 'normal' }),
-  });
+  }, { vault_expanded: false, ...(state.panel_size === 'closed' && { panel_size: 'normal' }) });
 }
 
 // `id` left the vault (`entity_deleted`, model/events.js): if it is the new
@@ -105,5 +103,5 @@ function open(id, beside) {
 export function forgetNew(id) {
   const { selected_new, selected_entity } = store.getState();
   if (selected_new !== id) return;
-  store.setState({ ...(selected_entity === id && before), selected_new: null });
+  setSelection({ ...(selected_entity === id && before), selected_new: null });
 }

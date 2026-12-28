@@ -15,6 +15,7 @@ import { MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, everyMidnight, mon
 import { store } from '../../model/state.js';
 import { isPlanned } from '../../model/trip.js';
 import { eventsBetween, eventsOnDay, getDueTasks, getEvents } from '../../model/calendar.js';
+import { setSelection } from '../../model/selection.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
 import { markSelection, selectDay } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
@@ -63,7 +64,7 @@ export function initCalendarLens() {
 function onMidnight() {
     const { selected_day } = store.getState();
     const today = dayStart(new Date());
-    if (selected_day && sameDay(selected_day, addDays(today, -1))) store.setState({ selected_day: today });
+    if (selected_day && sameDay(selected_day, addDays(today, -1))) setSelection({ selected_day: today });
     invalidateLenses('calendar');
 }
 

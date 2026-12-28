@@ -1,11 +1,48 @@
-// What is selected (panel.md#panel-state): which view the panel shows for it,
-// and the selection published once a structural edit ended, minus what no
-// longer exists (`commitExistingSelection`). The page's side of it, which
-// opens the panel and picks the lens, is features/selection.js.
+// What is selected (panel.md#panel-state): the one writer of its keys in the
+// store (`setSelection`), which view the panel shows for it, and the
+// selection published once a structural edit ended, minus what no longer
+// exists (`commitExistingSelection`). The page's side of it, which opens the
+// panel and picks the lens, is features/selection.js.
 
 import { transactionOf } from './bank.js';
-import { entities, threads } from './entities.js';
+import { entities, threadOf, threads } from './entities.js';
 import { store } from './state.js';
+
+// The store's keys of the selection.
+export const SELECTION = [
+  'selected_entity', 'selected_thread', 'selected_transaction', 'selected_leg', 'selected_day', 'selected_new',
+];
+
+// ----------------------------------------------------------------------------
+// The selection once `patch` is selected in `state`: each key of the patch as
+// it is given. One that names an entity or a thread selects something else, so
+// the keys it leaves out follow:
+// - the thread shown stays if the entity is in it (an entity may be in
+//   several), else it is the entity's first one, or none;
+// - no transaction;
+// - the leg stays for one of its parts, unless a thread or a transaction is
+//   asked for;
+// - a new entity's card is left for anything but its entity.
+// The day stays unless it is named.
+function selectionAfter(state, patch) {
+  const next = Object.fromEntries(SELECTION.map(key => [key, state[key]]));
+  if (!('selected_entity' in patch || 'selected_thread' in patch)) return { ...next, ...patch };
+  const { selected_entity } = { ...next, ...patch };
+  const inShown = entities.get(selected_entity)?.threads?.includes(next.selected_thread);
+  const keepsLeg = !patch.selected_thread && !patch.selected_transaction && next.selected_leg?.includes(selected_entity);
+  if (!inShown) next.selected_thread = threadOf(selected_entity) ?? null;
+  next.selected_transaction = null;
+  if (!keepsLeg) next.selected_leg = null;
+  if (next.selected_new !== selected_entity) next.selected_new = null;
+  return { ...next, ...patch };
+}
+
+// Select `patch` (`selectionAfter`), with `also`, what else of the store
+// changes with it (the lens, the panel's size): one change, so nothing is
+// rendered in between.
+export function setSelection(patch, also = {}) {
+  store.setState({ ...selectionAfter(store.getState(), patch), ...also });
+}
 
 // ----------------------------------------------------------------------------
 // Which panel shows what, from the store alone: panel.md#panel-state.
@@ -62,11 +99,15 @@ export function dayShows(doc_id) {
 // selection and bumps `threads_rev`, so `renderPanel` rebuilds the cards
 // even when neither selection changed (e.g. a member was added), and the
 // table shows the threads as they are now (app.js).
+// The same entity and thread leave the rest as it is; a new entity's card is
+// left only for a thread shown now, as the edit may be of what it covers.
 function commitThreadChange({ selected_entity, selected_thread }) {
   const state = store.getState();
-  // a thread shown now, in place of a new entity's card
+  const { selected_new } = state;
   const opened = selected_thread && selected_thread !== state.selected_thread;
-  store.setState({ selected_entity, selected_thread, threads_rev: state.threads_rev + 1, ...(opened && { selected_new: null }) });
+  const changed = selected_entity !== state.selected_entity || selected_thread !== state.selected_thread;
+  const patch = changed ? { selected_entity, selected_thread, selected_new: opened ? null : selected_new } : {};
+  setSelection(patch, { threads_rev: state.threads_rev + 1 });
 }
 
 // ----------------------------------------------------------------------------

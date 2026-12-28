@@ -29,7 +29,7 @@ sequenceDiagram
 
     U->>T: click
     T->>A: selectDocument(doc_id)
-    A->>S: setState({ selected_entity, selected_thread })
+    A->>S: setSelection({ selected_entity }) -- its thread follows
     S->>L: renderPanel(state) -- the one panel subscriber
     L->>L: panelMode(state) -- 'thread': set panels' hidden first
     L->>L: renderThread(selected_thread, selected_entity) -- only if thread or threads_rev changed
@@ -200,15 +200,21 @@ These store keys decide what the panel shows:
   (`selectTransaction`; any other selection clears it),
 - `selected_leg` — the parts of a trip's leg it's shown with, or `null`
   (`selectLeg`, a click on the leg, `#route`; it stays while one of its
-  parts is selected, unless in a thread),
+  parts is selected, unless a thread or a transaction is asked for),
+- `selected_day` — the day the calendar's panel shows,
 - `selected_new` — the new entity whose card is open (`#new-entries`), or
   `null` (any other selection leaves the card),
 - `threads_rev` — bumped by every thread/membership change, so the cards
   are rebuilt even when neither selection changes (e.g. a member was
   added).
 
+`setSelection(patch)` (`model/selection.js`) alone writes the selection's
+keys: it is given what is selected, and what goes with it follows, as said
+above (`selectionAfter`). A patch of only the day or the new entity leaves
+the rest.
+
 `features/panel/panel.js` registers one subscriber over all of them (plus
-`selected_lens` and, for the day view, `selected_day`), and it calls
+`selected_lens`), and it calls
 `renderPanel(state)` — the only code that renders the panel.
 `panelMode(state)` (`model/selection.js`) decides:
 
