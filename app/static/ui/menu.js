@@ -11,6 +11,7 @@ import { t } from '../core/text.js';
 
 let openMenu = null;
 let openMenuAnchor = null;
+let openMenuHome = []; // what the anchor was in, from the inside out
 let openMenuFocus = null; // what has the focus in the open menu: it, or its filter
 let openSub = null; // { menu, entry, focus, highlightFirst }: the submenu open beside `entry`
 let armedItem = null; // { el, restore, timer }: the item asking once more
@@ -36,6 +37,16 @@ function closeSub(focusMenu = false) {
   if (focused || focusMenu) openMenuFocus?.focus({ preventScroll: true });
 }
 
+// The anchor, or the button drawn in its place while the menu was open (the
+// host's answer to the field left for it draws its row anew, `drawRows`),
+// found by its focus key.
+function anchorNow() {
+  const key = openMenuAnchor?.dataset.focusKey;
+  if (!key || openMenuAnchor.isConnected) return openMenuAnchor;
+  const home = openMenuHome.find(el => el.isConnected);
+  return [...home?.querySelectorAll('[data-focus-key]') ?? []].find(el => el.dataset.focusKey === key);
+}
+
 // The focus in the menu (it, its submenu or its filter) goes back to the
 // anchor.
 function closeMenu() {
@@ -44,10 +55,11 @@ function closeMenu() {
     closeSub();
     disarmItem();
     openMenu.remove();
-    if (focused) openMenuAnchor?.focus();
+    if (focused) anchorNow()?.focus();
     openMenuAnchor?.removeAttribute('aria-expanded');
     openMenu = null;
     openMenuAnchor = null;
+    openMenuHome = [];
     openMenuFocus = null;
   }
 }
@@ -101,6 +113,8 @@ export function showMenu(anchor, items, options = {}) {
   focus.focus({ preventScroll: true });
   openMenu = menu;
   openMenuAnchor = anchor;
+  openMenuHome = [];
+  for (let el = anchor.parentElement; el; el = el.parentElement) openMenuHome.push(el);
   openMenuFocus = focus;
   anchor.setAttribute('aria-expanded', 'true');
 }

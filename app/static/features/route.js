@@ -289,13 +289,13 @@ function editLine({ id }, route, pick) {
     const btn = toolButton(MEANS.find(([value]) => value === by)?.[1] ?? String(by), t('route.another_journey'), () => showMenu(btn, [
       ...meansItems(by, value => setMeans(leg.means.map((w, j) => (j === i ? value : w)))),
       { label: t('id_documents.remove'), separator: true, run: () => setMeans(leg.means.filter((_, j) => j !== i)) },
-    ], { head: t('props.by') }));
+    ], { head: t('props.by') }), '', `leg:${index}:${i}`);
     btn.prepend(iconEl(MEANS_ICONS[by] ?? '#i-calendar'));
     line.append(btn);
   });
   const add = toolButton(leg.means.length ? t('route.via_button') : t('route.add_journey'),
     leg.means.length ? t('route.via_title') : t('route.add_journey_title'),
-    () => showMenu(add, meansItems(null, value => setMeans([...leg.means, value])), { head: t('props.by') }));
+    () => showMenu(add, meansItems(null, value => setMeans([...leg.means, value])), { head: t('props.by') }), '', `leg:${index}:add`);
   add.prepend(iconEl('#i-add'));
   line.append(add);
   if (!back) {

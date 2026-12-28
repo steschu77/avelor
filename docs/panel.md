@@ -1168,7 +1168,8 @@ that is typed in, which stays until it is left, so what is typed and the
 caret stay, or pressed, until its click has run (`drawRows`,
 `ui/field.js`). The other inputs of a row that stays take what the host
 changed: a new start's end shows its day while one is at the end's time. A
-button that had the focus gets it back. The project's blueprint is drawn
+button that had the focus gets it back, and so does one whose menu was
+open meanwhile, once the menu closes (`ui/menu.js`). The project's blueprint is drawn
 the same way, a row per fact (`#blueprint`). What a field writes starts
 from the entity as the host last pushed it, not as it was when the field
 was drawn.

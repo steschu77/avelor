@@ -50,6 +50,7 @@ export function factEl(fact, { id, project, writable }, meta = null) {
     value.replaceChildren(...valueParts(fact, project), ...(meta ? [accEl('span', 'meta', meta)] : []));
     if (!writable || picked) return;
     const pen = penButton(t('facts.change', { label: fact.label }), () => edit(fact, value, pen, save, show));
+    pen.dataset.focusKey = `fact:${fact.name}`;
     value.append(pen);
   };
   if (writable && picked) {

@@ -60,7 +60,7 @@ export function whenEls(ctx, when, render) {
     head.append(change);
     if (when.from) {
       const add = toolButton(t('when.lane'), t('when.lane_title'),
-        btn => addLaneMenu(btn, ctx, when, edit));
+        btn => addLaneMenu(btn, ctx, when, edit), '', 'lane-add');
       add.prepend(iconEl('#i-add'));
       head.append(add);
     }
@@ -118,6 +118,7 @@ function gridEl(ctx, when, fit, choose, edit) {
     if (opens) {
       name.type = 'button';
       name.dataset.lane = lane.key;
+      name.dataset.focusKey = `lane:${lane.key}`;
       name.addEventListener('click', () => (ctx.writable ? laneMenu(name, ctx, lane, edit) : selectDocument(lane.source.doc_id)));
     }
     const line = accEl('span', 'when__lane');
@@ -167,6 +168,7 @@ function spanEl(ctx, lane, span, row, col, edit) {
     pressable(el).addEventListener('click', () => selectDocument(span.doc.doc_id));
   } else if (span.index !== undefined && ctx.writable) {
     el.classList.add('is-open');
+    el.dataset.focusKey = `span:${lane.key}:${span.index}`;
     pressable(el).addEventListener('click', () => spanMenu(el, ctx, lane, span, edit));
   }
   return el;

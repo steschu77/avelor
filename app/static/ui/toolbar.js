@@ -24,11 +24,12 @@ export function createEditorToolbar() {
 
 // A tool button labelled `label`, `title` its tooltip (none if empty),
 // `icon` an icon before the label: `run(btn)` on a click.
-export function toolButton(label, title, run, icon = '') {
+export function toolButton(label, title, run, icon = '', key = null) {
   const btn = accEl('button', 'tool label', label);
   btn.type = 'button';
   if (title) btn.title = title;
   if (icon) btn.prepend(iconEl(icon));
+  if (key) btn.dataset.focusKey = key;
   btn.addEventListener('click', () => run(btn));
   return btn;
 }

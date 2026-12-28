@@ -192,7 +192,7 @@ function documentRows(ctx, missing) {
     for (const pick of picks) {
       action.append(linkChip(pick, { onRemove: writable ? () => unpick(index, pick) : null }));
     }
-    if (writable) action.append(toolButton(t('bp.find'), t('bp.find_title', { name }), btn => findDocument(btn, ctx, index)));
+    if (writable) action.append(toolButton(t('bp.find'), t('bp.find_title', { name }), btn => findDocument(btn, ctx, index), '', `find:${index}`));
     const met = picks.length > 0 && !gaps.has(index);
     return itemEl(met ? '#i-checkmark' : WARNING, name, howToKnow(expected), { gap: !met, action });
   });
@@ -206,7 +206,7 @@ function gapRow(gap, ctx) {
     const name = expected.name || t('bp.document');
     const how = howToKnow(expected);
     const action = ctx.writable
-      ? toolButton(t('bp.find'), t('bp.find_title', { name }), btn => findDocument(btn, ctx, index))
+      ? toolButton(t('bp.find'), t('bp.find_title', { name }), btn => findDocument(btn, ctx, index), '', `gap-find:${index}`)
       : null;
     return itemEl(WARNING, stale ? t('bp.too_old', { name }) : t('bp.none_yet', { name }), how,
       { gap: true, rule: t('types.documents'), action });

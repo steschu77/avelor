@@ -235,6 +235,7 @@ const STAR_ICON = '#i-star-filled';
 export function addChip(has, { onJoin = null, onAddLabel }) {
   const add = accEl('button', 'chip chip--action', '+');
   add.type = 'button';
+  add.dataset.focusKey = 'chip-add';
   titled(add, onJoin ? t('panel.add_project_label') : t('panel.add_label'));
   add.addEventListener('click', () => {
     const projectItems = !onJoin ? [] : projectsInOrder()
