@@ -10,9 +10,10 @@ import { isLink } from '../editor/links.js';
 import { savePrefs, store } from '../model/state.js';
 import { showError } from '../model/state.js';
 import { entities, isLensConversation, threadOf, threads } from '../model/entities.js';
-import { transactionById, transactionOf } from '../model/bank.js';
+import { transactionById } from '../model/bank.js';
 import { projectScope, projects } from '../model/entities.js';
 import { calendarDayOf } from '../model/calendar.js';
+import { dayShows } from '../model/selection.js';
 import { closeVaultArea } from '../ui/page.js';
 
 // Set the vault panel's filter to `patch`: a filter row's click closes
@@ -220,54 +221,4 @@ function openPanel() {
 // Show the panel at full width, with its context column.
 export function expandPanel() {
   store.setState({ panel_size: 'expanded' });
-}
-
-// ----------------------------------------------------------------------------
-// Which panel shows what, from the store alone: panel.md#panel-state.
-export function panelMode({ selected_new, selected_lens, selected_entity, selected_thread, selected_transaction, selected_leg }) {
-  if (selected_new && entities.has(selected_new)) {
-    return 'new';
-  }
-  if (selected_lens === 'calendar') {
-    return 'day';
-  }
-  if (selected_transaction && transactionOf(entities.get(selected_entity), selected_transaction)) {
-    return 'transaction';
-  }
-  if (selected_leg?.includes(selected_entity) && entities.has(selected_entity)) {
-    return 'leg';
-  }
-  if (selected_thread && threads.has(selected_thread)
-    && (!selected_entity || entities.get(selected_entity)?.threads?.includes(selected_thread))) {
-    return 'thread';
-  }
-  if (selected_entity && entities.has(selected_entity)) {
-    return 'document';
-  }
-  return 'none';
-}
-
-// The mode of what is selected: a new entity's card made beside an entry
-// covers it without replacing it, so the context column and the assistant
-// stay about it.
-export function coveredMode(state) {
-  const { selected_new, selected_entity } = state;
-  if (selected_new && selected_new === selected_entity) return entities.has(selected_new) ? 'document' : 'none';
-  return panelMode({ ...state, selected_new: null });
-}
-
-// ----------------------------------------------------------------------------
-// The entities the panel's day view lists, as the panel last rendered the
-// day (`setDayListed`, features/panel/panel.js).
-let dayListed = [];
-
-export function setDayListed(ids) {
-  dayListed = ids;
-}
-
-// Whether the day view lists `doc_id` (as a card or a task's row): what
-// the calendar's panel can select in place (`selectDocument`) and the
-// context column's tabs are about (features/context.js).
-export function dayShows(doc_id) {
-  return dayListed.includes(doc_id);
 }

@@ -11,7 +11,7 @@ import { registerAction, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store, vaultOpen } from '../../model/state.js';
 import { entities, isAiConversation, isLensConversation } from '../../model/entities.js';
-import { coveredMode, dayShows } from '../selection.js';
+import { coveredMode, dayShows } from '../../model/selection.js';
 import { registerContextTab, selectContextTab } from '../context.js';
 import { createChat } from './chat.js';
 

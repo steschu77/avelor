@@ -9,7 +9,7 @@ import { titled } from '../core/dom.js';
 import { RpcError, rpcCall, rpcOn } from '../core/rpc.js';
 import { runAction } from '../core/actions.js';
 import { t, textOf } from '../core/text.js';
-import { commitExistingSelection } from '../model/entities.js';
+import { commitExistingSelection } from '../model/selection.js';
 import { showError, store } from '../model/state.js';
 import { setNotice } from '../model/state.js';
 

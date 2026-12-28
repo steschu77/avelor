@@ -2,9 +2,7 @@
 // Maps of the entities, projects, threads, accounts and folder watches,
 // and the vault's own settings, written only from the host's events
 // (model/events.js); the selectors over them
-// (a thread's members in thread order, the conversations with an AI); and the
-// selection, published minus what no longer exists
-// (`commitExistingSelection`).
+// (a thread's members in thread order, the conversations with an AI).
 
 import { showError, store } from './state.js';
 import { rpcCall } from '../core/rpc.js';
@@ -121,27 +119,6 @@ export function matchesFilter(doc, {
 // A thread is in the filter while one of its members is.
 export function threadMatchesFilter(thread_id, state = store.getState()) {
   return threadMembers(thread_id).some(doc => matchesFilter(doc, state));
-}
-
-// ----------------------------------------------------------------------------
-// The one exit of every thread-membership change: publishes the new
-// selection and bumps `threads_rev`, so `renderPanel` rebuilds the cards
-// even when neither selection changed (e.g. a member was added), and the
-// table shows the threads as they are now (app.js).
-function commitThreadChange({ selected_entity, selected_thread }) {
-  const state = store.getState();
-  // a thread shown now, in place of a new entity's card
-  const opened = selected_thread && selected_thread !== state.selected_thread;
-  store.setState({ selected_entity, selected_thread, threads_rev: state.threads_rev + 1, ...(opened && { selected_new: null }) });
-}
-
-// ----------------------------------------------------------------------------
-// Publish `selection`, minus anything that no longer exists.
-export function commitExistingSelection({ selected_entity, selected_thread }) {
-  commitThreadChange({
-    selected_entity: entities.has(selected_entity) ? selected_entity : null,
-    selected_thread: threads.has(selected_thread) ? selected_thread : null,
-  });
 }
 
 // ----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 // The structural edits (panel.md#saving-structure, api.md#structure):
 // threads, projects, titles, labels, links, a type and a task's fields,
 // deletes and reloads, each a host round trip that ends in a published
-// selection (`commitExistingSelection`, model/entities.js); joining and
+// selection (`commitExistingSelection`, model/selection.js); joining and
 // leaving threads and projects, labels, links and the entity edits as
 // requests of their own (`joinThreadLocal`, ..., `editEntityLocal`).
 // The panel's drops and buttons (features/panel/panel.js), the table, the
@@ -12,7 +12,7 @@ import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { store } from './state.js';
 import { showError } from './state.js';
-import { commitExistingSelection } from './entities.js';
+import { commitExistingSelection } from './selection.js';
 import { entities } from './entities.js';
 import { threadMembers, threads } from './entities.js';
 import { showConflict } from './documents.js';

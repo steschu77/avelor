@@ -31,6 +31,7 @@ import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/d
 import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
 import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
+import { panelMode, setDayListed } from '../../model/selection.js';
 import { structureCall } from '../../model/structure.js';
 import {
   joinProjectLocal, leaveProjectLocal, setLinkLocal, setLabelsLocal,
@@ -47,9 +48,9 @@ import { drawRows, editTextInPlace, penButton } from '../../ui/field.js';
 import {
   MEMBER_DRAG, attachDropZone, endDragPreview, startDragPreview,
 } from '../../ui/dropzone.js';
-import { openLink, openOriginal, panelMode, selectTransaction, selectDocument } from '../selection.js';
+import { openLink, openOriginal, selectTransaction, selectDocument } from '../selection.js';
 import { selectById } from '../selection.js';
-import { documentsIfCalendar, setDayListed } from '../selection.js';
+import { documentsIfCalendar } from '../selection.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
 import { photoButton, renderPhotoButton } from './contact-photo.js';
 import { taskTag } from './details.js';

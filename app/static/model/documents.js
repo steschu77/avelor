@@ -12,7 +12,7 @@ import { createCache } from '../core/cache.js';
 import { serializeMarkdown } from '../editor/markdown.js';
 import { store } from './state.js';
 import { showError } from './state.js';
-import { commitExistingSelection } from './entities.js';
+import { commitExistingSelection } from './selection.js';
 
 const docContent = createCache();
 

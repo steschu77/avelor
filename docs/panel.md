@@ -210,7 +210,7 @@ These store keys decide what the panel shows:
 `features/panel/panel.js` registers one subscriber over all of them (plus
 `selected_lens` and, for the day view, `selected_day`), and it calls
 `renderPanel(state)` — the only code that renders the panel.
-`panelMode(state)` decides:
+`panelMode(state)` (`model/selection.js`) decides:
 
 | Mode | When | Shows |
 |---|---|---|

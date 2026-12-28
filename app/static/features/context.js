@@ -9,10 +9,10 @@ import { runAction } from '../core/actions.js';
 import { $, accEl } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { entities, isLensConversation } from '../model/entities.js';
+import { coveredMode, dayShows } from '../model/selection.js';
 import { store } from '../model/state.js';
 import { tabStrip, tieTab } from '../ui/tab-strip.js';
-import { coveredMode, expandPanel, selectDocument } from './selection.js';
-import { dayShows } from './selection.js';
+import { expandPanel, selectDocument } from './selection.js';
 
 const contextTabsEl = $('context-tabs');
 const contextTabs = []; // { id, title, el, show, button }, in the strip's order
