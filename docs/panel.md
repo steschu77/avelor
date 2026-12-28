@@ -39,8 +39,8 @@ sequenceDiagram
 
 What the panel shows is state, not a sequence of render calls: the store
 holds `selected_entity`, `selected_thread`, `selected_transaction`,
-`selected_leg`, `selected_new`, `selected_day` and `cards_rev`, and
-`renderPanel` derives everything else from them and the lens
+`selected_leg`, `selected_new`, `selected_day`, `selected_rev` and
+`cards_rev`, and `renderPanel` derives everything else from them and the lens
 (`panel.md#panel-state`).
 
 ## Cards <a id="cards"></a>
@@ -204,6 +204,8 @@ These store keys decide what the panel shows:
 - `selected_day` — the day the calendar's panel shows,
 - `selected_new` — the new entity whose card is open (`#new-entries`), or
   `null` (any other selection leaves the card),
+- `selected_rev` — an entity was selected, the selected one again too: its
+  card comes into view (`#selection`),
 - `cards_rev` — the cards are built anew: bumped at the end of every
   structural edit, a failed one too, even when neither selection changes
   (e.g. a member was added).
@@ -283,12 +285,16 @@ one in view":
   `[aria-selected="true"]` — no new visual language. It is not preserved
   across a rebuild; `renderThread` re-applies it for `selected_entity`.
 - **Scrolling.** `scrollIntoView(doc_id)` (`{ block: 'center', behavior:
-  'instant' }`) runs only when the thread's cards are rebuilt. Selecting
-  another member of the thread already shown — a different row in the
-  same thread, or clicking a card directly — only calls
-  `focusMessage`: switching focus within an open thread never tears down
-  and rebuilds every card's editor, and never fights the user's own
-  scroll position.
+  'instant' }`, a card taller than the panel to its top) runs when the
+  thread's cards are rebuilt. The cards' texts arrive after that: while one
+  does, the selected card stays where it stands (`keepSelectedInPlace`). Selecting
+  another member of the thread already shown only calls `focusMessage`,
+  which never tears down and rebuilds every card's editor. But the
+  selected card is always in view: selected from anywhere else (a link, a
+  row, Go to), the selected one again too (`selected_rev`), it is scrolled
+  to as far as needed, one taller than the panel to its top
+  (`bringIntoView`). A card clicked itself stays where it is, so the text
+  under the pointer doesn't move.
 
 Clicking a card (anywhere except one of its own buttons —
 `ev.target.closest('button')`) calls `selectDocument(doc_id)`, so

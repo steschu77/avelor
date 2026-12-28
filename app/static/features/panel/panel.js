@@ -66,6 +66,8 @@ let renderedLeg = []; // the parts of the leg shown, in their order on the route
 let renderedNew = null; // the new entity whose card covers the rest, or null
 let renderedRev = -1; // the `cards_rev` the current cards were built for
 let focusedDocId = null; // the card currently marked aria-selected
+let renderedSelectedRev = 0; // the `selected_rev` whose card was brought into view
+let clickedCard = null; // the entity whose card is being clicked: it stays where it is
 
 const threadIconEl = $('thread-icon');
 const threadPathEl = $('thread-path');
@@ -457,6 +459,11 @@ function renderPanel(selected) {
     }
   }
   if (focused) focusAgain(focused);
+  if (state.selected_rev !== renderedSelectedRev) {
+    renderedSelectedRev = state.selected_rev;
+    const several = mode === 'thread' || mode === 'leg' || mode === 'day';
+    if (several && state.selected_entity !== clickedCard) bringIntoView(state.selected_entity);
+  }
 }
 
 // What of a card has the focus, by its focus key (`fieldInput`, ui/field.js),
@@ -762,9 +769,35 @@ function focusMessage(doc_id) {
 }
 
 // ----------------------------------------------------------------------------
+// Scrolls `doc_id`'s card to the middle of its list, one taller than that to
+// its top.
 export function scrollIntoView(doc_id) {
   const card = msgControllers.get(doc_id)?.card;
-  card?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  card?.scrollIntoView({ block: isTall(card) ? 'start' : 'center', behavior: 'instant' });
+}
+
+function isTall(card) {
+  return card.offsetHeight > card.parentElement.clientHeight;
+}
+
+// Scrolls only as far as `doc_id`'s card needs to be in view, one taller
+// than its list to its top.
+function bringIntoView(doc_id) {
+  const card = msgControllers.get(doc_id)?.card;
+  if (!card) return;
+  card.scrollIntoView({ block: isTall(card) ? 'start' : 'nearest', behavior: 'instant' });
+}
+
+// Runs `change`, which may change the height of `card`, the selected card
+// staying where it stands: the texts of the cards above it arrive after it
+// was scrolled to. The list's own scroll anchoring, which WebKit lacks, is off.
+function keepSelectedInPlace(card, change) {
+  const selected = msgControllers.get(focusedDocId)?.card;
+  const list = card.parentElement;
+  if (!selected || selected === card || selected.parentElement !== list) return change();
+  const top = selected.getBoundingClientRect().top;
+  change();
+  list.scrollTop += selected.getBoundingClientRect().top - top;
 }
 
 // ----------------------------------------------------------------------------
@@ -887,7 +920,8 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   contentPen.hidden = !getMeta(doc_id)?.editable || googleLocked(getMeta(doc_id));
   editor.setTickable(!contentPen.hidden);
 
-  const unsubscribeContent = bindDocContent(doc_id, editor, editorRoot, onShown);
+  const shown = { setHTML: html => keepSelectedInPlace(card, () => editor.setHTML(html)) };
+  const unsubscribeContent = bindDocContent(doc_id, shown, editorRoot, onShown);
 
   const controller = {
     doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, photoBtn, titleEl, typeEl,
@@ -907,7 +941,9 @@ function createMessageController(msg, { selectable = false, thread = false, occu
     pressable(card);
     card.addEventListener('click', ev => {
       if (ev.target.closest('button, input')) return;
+      clickedCard = doc_id;
       selectDocument(doc_id);
+      clickedCard = null;
     });
   }
 
@@ -972,7 +1008,7 @@ export function leaveCardEditMode() {
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
   state => state.selected_thread, state => state.selected_transaction, state => state.selected_leg,
-  state => state.selected_new, state => state.cards_rev,
+  state => state.selected_new, state => state.selected_rev, state => state.cards_rev,
 ], (_values, state) => renderPanel(state));
 
 // The cards' heads, event details, chips, links, attachments and threads

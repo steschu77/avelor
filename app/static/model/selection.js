@@ -41,7 +41,9 @@ function selectionAfter(state, patch) {
 // changes with it (the lens, the panel's size): one change, so nothing is
 // rendered in between.
 export function setSelection(patch, also = {}) {
-  store.setState({ ...selectionAfter(store.getState(), patch), ...also });
+  const state = store.getState();
+  const selected_rev = state.selected_rev + (patch.selected_entity ? 1 : 0);
+  store.setState({ ...selectionAfter(state, patch), selected_rev, ...also });
 }
 
 // ----------------------------------------------------------------------------

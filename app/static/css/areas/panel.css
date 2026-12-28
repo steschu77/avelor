@@ -535,6 +535,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none; /* keepSelectedInPlace (panel.js) does it, in every engine */
   display: flex;
   flex-direction: column;
   gap: var(--p-pane);

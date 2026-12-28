@@ -62,6 +62,7 @@ export const store = createStore({
   words: '',
   word_filter: null,
   selected_entity: null,
+  selected_rev: 0, // bumped whenever an entity is selected, the selected one too (`setSelection`)
   // the new entity whose card the panel shows until it is left
   // (model/new-entry.js), whatever else is selected
   selected_new: null,

@@ -117,6 +117,18 @@ test('the day or a new card alone leaves the rest', () => {
   equal(store.getState().selected_day, day);
 });
 
+test('an entity selected again is told, an edit that changes nothing is not', () => {
+  shown();
+  const rev = () => store.getState().selected_rev;
+  const at = rev();
+  setSelection({ selected_entity: 'letter' });
+  setSelection({ selected_entity: 'letter' });
+  equal(rev(), at + 2);
+  setSelection({ selected_new: 'note' });
+  commitExistingSelection(store.getState());
+  equal(rev(), at + 2);
+});
+
 // What an edit's end leaves selected, `to` being what it selects.
 function ended(from, to) {
   store.setState({ ...NOTHING, ...from });
