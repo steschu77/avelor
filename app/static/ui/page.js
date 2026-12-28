@@ -1,6 +1,6 @@
 // The pages of the expanded vault area (ui.md#layout). A page registers what Esc and
 // Ctrl+Enter do on it (ui.md#keys-and-actions); `replaceVaultPage` shows it in
-// place of the one shown, and the input focused before stays focused.
+// place of the one shown as it opens, and a change fills the page in place.
 
 import { $ } from '../core/dom.js';
 import { accEl, placeChildren } from '../core/dom.js';
@@ -37,26 +37,14 @@ registerAction({
 });
 
 // ----------------------------------------------------------------------------
-// Show `page` in the vault area in place of the one shown: once as it
-// opens, or on every change for a page rebuilt whole, which stays scrolled
-// where it was, the focused input keeping its focus and caret (found again
-// by its data-focus-key).
+// Show `page` in the vault area in place of the one shown, as it opens;
+// the area stays scrolled where it was (a page built again as a vault opens
+// or closes).
 export function replaceVaultPage(page) {
   const body = $('vault-area-body');
-  const active = document.activeElement;
-  const focusKey = body.contains(active) ? active.dataset.focusKey : undefined;
-  const caret = focusKey ? [active.selectionStart, active.selectionEnd] : null;
   const top = body.scrollTop;
-
   body.replaceChildren(page);
   body.scrollTop = top; // WebKit goes to the top if the page has container queries
-
-  const input = focusKey && [...body.querySelectorAll('[data-focus-key]')]
-    .find(el => el.dataset.focusKey === focusKey);
-  if (input && !input.disabled) {
-    input.focus({ preventScroll: true });
-    if (caret?.[0] != null) input.setSelectionRange(...caret);
-  }
 }
 
 // The kind of a new item's pane ('new:openai' for an AI account, 'new:images'

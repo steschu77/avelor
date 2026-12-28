@@ -118,8 +118,8 @@ export function aiFix(setup, choice, onPick) {
 // the model kept while it is off).
 export const AI_ANALYSIS_OFF = { level: 'off', model: null };
 
-// The picker of `choice` (`aiModelPicker`, calling `onPick`, as a `box`
-// with its `focusKey`, filling `button` if the page keeps one) and, when
+// The picker of `choice` (`aiModelPicker`, calling `onPick`, as a `box`,
+// filling `button` if the page keeps one) and, when
 // the pick wouldn't work, why, for `feature` (`aiMissingHint`):
 // `{ picker, hint }`, `hint` null without one, or the `hint` passed (the
 // one shown) while it says the same. Beside a box the hint is red, a plain
@@ -127,8 +127,8 @@ export const AI_ANALYSIS_OFF = { level: 'off', model: null };
 // model", which the tool says itself.
 const hintSays = new WeakMap(); // a hint -> what it says, as `aiPickerWithHint` compares it
 
-export function aiPickerWithHint(choice, onPick, feature, { box = false, focusKey, button, hint: shown = null } = {}) {
-  const picker = aiModelPicker(choice, onPick, { box, focusKey, button });
+export function aiPickerWithHint(choice, onPick, feature, { box = false, button, hint: shown = null } = {}) {
+  const picker = aiModelPicker(choice, onPick, { box, button });
   const ai = aiModelOf(choice);
   const plainPick = ai.problem === 'pick' && aiAnyOffered();
   if (!ai.problem || (plainPick && !box)) return { picker, hint: null };
@@ -145,9 +145,8 @@ export function aiPickerWithHint(choice, onPick, feature, { box = false, focusKe
 // a problem (`aiModelOf`); as a `box`, a drop-down box of a form's row. A
 // click opens the menu of the models every AI account offers, by account;
 // picking one calls `onPick({ account, model })`. Fills `button` (one the
-// page keeps, as the assistant's head does), or a new one; `focusKey` finds
-// it again when the page draws it anew (`keepingFocus`).
-export function aiModelPicker(choice, onPick, { button = accEl('button'), box = false, focusKey } = {}) {
+// page keeps), or a new one.
+export function aiModelPicker(choice, onPick, { button = accEl('button'), box = false } = {}) {
   const ai = aiModelOf(choice);
   const name = choice?.model ?? t('models.pick');
   if (box) {
@@ -158,7 +157,6 @@ export function aiModelPicker(choice, onPick, { button = accEl('button'), box = 
     button.setAttribute('aria-haspopup', 'menu');
     button.replaceChildren(accEl('span', 'ai-pick__name', name), accEl('span', '', '\u2304'));
   }
-  if (focusKey) button.dataset.focusKey = focusKey;
   if (ai.problem) button.setAttribute('aria-invalid', 'true');
   else button.removeAttribute('aria-invalid');
   button.title = ai.account ? t('models.change', { name: aiTitle(ai.account.kind, ai.account) }) : t('models.pick');

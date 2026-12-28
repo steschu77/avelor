@@ -728,7 +728,6 @@ function scanFileRow(f, blocked, current) {
   if (!kept) {
     const { file } = f;
     const row = pressable(accEl('div', 'list-row scans__file'));
-    row.dataset.focusKey = `scan-file:${file}`;
     row.addEventListener('click', () => {
       scan.current = file;
       scheduleRenderScans();
@@ -839,7 +838,7 @@ function fillScanImport() {
     const run = () => scanImport(scan.docs.filter(doc => doc.checked));
     if (replacing.length) {
       i.button.classList.add('btn--danger');
-      armedButton(i.button, t('scans.replace_again', { n: replacing.length }), run, `scan_import ${armedFor}`);
+      armedButton(i.button, t('scans.replace_again', { n: replacing.length }), run);
     } else {
       i.button.addEventListener('click', run);
     }
@@ -883,7 +882,6 @@ function buildScanDoc(doc, arranges) {
   const title = k.title = accEl('input', 'import__title');
   title.title = t('scans.proposed_title');
   title.spellcheck = false;
-  title.dataset.focusKey = `scan-title-${doc.key}`;
   title.addEventListener('input', () => {
     doc.title = title.value;
     doc.edited = true;
@@ -947,7 +945,7 @@ function fillScanDoc(k, doc, index, arranges) {
     k.importOne = scanButton(IMPORT_ICON, t('watch.import'), '', false, replaces ? null : () => scanImport([doc]));
     if (replaces) {
       k.importOne.classList.add('btn--danger');
-      armedButton(k.importOne, t('scans.replace_one_again'), () => scanImport([doc]), `scan_import ${doc.key}`);
+      armedButton(k.importOne, t('scans.replace_one_again'), () => scanImport([doc]));
     }
   }
   if (!k.importOne.hasAttribute('data-armed')) {
@@ -973,7 +971,6 @@ function scanPageRow(doc, index, file, i, arranges) {
   if (!k || k.arranges !== arranges) {
     k = { arranges };
     k.row = pressable(accEl('div', 'list-row import__page'));
-    k.row.dataset.focusKey = `scan-page:${file}`;
     k.row.addEventListener('click', () => {
       const of = scanDocOf(file).doc;
       if (!of) return;

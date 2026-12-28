@@ -429,7 +429,7 @@ accounts with a detail pane.
 - The page widgets the Workspace pages share are `ui/`'s (`ui/page.js`,
   `ui/field.js`, `ui/segmented.js`); the model picker every feature uses
   is `features/workspace/models.js` (`accounts.md#model-choice`). A
-  field shows its text with its pen (`renderEditField`, `ui.md#the-pen`);
+  field shows its text with its pen (`penField`, `ui.md#the-pen`);
   edited, Enter or leaving it saves what changed, as a card's field does,
   and Esc cancels, but for one the host checks first: a key, an address,
   a watch's folder (`import.md#the-folders-page`), which waits for its

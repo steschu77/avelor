@@ -2,10 +2,11 @@
 // (`data-armed`, filled red; `armedText` as its label, or as its title on
 // an icon button), a second one runs `run`. It disarms after 3 s, when the
 // pointer leaves it, or once it has run; while aria-disabled it does
-// nothing. One button is armed at a time, page-wide. A page rebuilt on
-// every change names the button by `key`: the one rebuilt with the armed
-// button's key comes back armed. The card's delete, the trash's, the
-// Workspace pages' Disconnect and Remove, Fetch email replacing bodies, a
+// nothing. One button is armed at a time, page-wide. A block drawn anew on
+// a change (the panel's) names the button by `key`: the one drawn again
+// with the armed button's key comes back armed; a page that keeps its
+// button needs none. The card's delete, the trash's, the Workspace pages'
+// Disconnect and Remove, Fetch email and Import scans replacing text, a
 // transaction's Not a transfer.
 
 let armed = null; // { key, button, restore, timer } of the armed button

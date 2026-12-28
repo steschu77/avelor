@@ -23,7 +23,7 @@ import { faceEl } from '../../ui/face.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { closeVaultArea, failedRetry, notice, openVaultOp, registerVaultPage, replaceVaultPage } from '../../ui/page.js';
-import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
+import { accSeg, setSeg } from '../../ui/segmented.js';
 import { informUndoable } from '../../ui/statusbar.js';
 import { selectLens } from '../selection.js';
 import { readsContacts } from '../sources.js';
@@ -251,7 +251,6 @@ function build(m) {
     setView(imp);
     render();
   }, 'tool label cimp__more');
-  els.earlier.dataset.focusKey = 'cimp-earlier';
   buildFoot();
   els.importError = notice('error');
 }
@@ -307,7 +306,6 @@ function buildBar() {
   box.placeholder = t('contacts_import.filter');
   box.setAttribute('aria-label', t('contacts_import.filter'));
   box.spellcheck = false;
-  box.dataset.focusKey = 'cimp-filter';
   box.addEventListener('input', () => {
     imp.filter = box.value;
     imp.shown = firstRows();
@@ -315,17 +313,16 @@ function buildBar() {
     render();
   });
   const views = [['all', t('contacts_import.show_all')], ['ticked', t('contacts_import.show_ticked')]];
-  els.view = keyedSeg(accSeg(views, 'all', view => {
+  els.view = accSeg(views, 'all', view => {
     imp.kept = view === 'ticked' ? tickedKeys(imp) : null;
     imp.shown = firstRows();
     render();
-  }), views, 'cimp-view');
+  });
   els.refresh = button(t('contacts_import.refresh'), () => {
     imp.kept = tickedKeys(imp);
     render();
     els.view.children[1].focus();
   });
-  els.refresh.dataset.focusKey = 'cimp-refresh';
   els.bar = accEl('div', 'cimp__bar');
 }
 
@@ -389,11 +386,11 @@ function fillLabels(m, labels) {
     const key = label ?? '';
     let kept = rows.get(key);
     if (!kept) {
-      const seg = keyedSeg(accSeg(CHOICES, 'known', circle => {
+      const seg = accSeg(CHOICES, 'known', circle => {
         if (label === null) imp.noLabel = circle;
         else imp.circles[label] = circle;
         render();
-      }), CHOICES, `cimp-label:${key}`);
+      });
       const count = accEl('span', 'meta');
       const row = accEl('div', 'list-row cimp-map');
       row.append(accEl('span', 'cimp-map__name', label ?? t('contacts_import.no_label')), count, seg);
@@ -447,7 +444,6 @@ function buildFoot() {
   els.goLabel = accEl('span', '');
   els.go = button('', importContacts, 'btn btn--primary');
   els.go.append(iconEl(IMPORT_ICON), els.goLabel);
-  els.go.dataset.focusKey = 'cimp-import';
   els.foot = accEl('div', 'cimp__foot');
   els.foot.append(els.go, accEl('span', 'meta', shortcutText('Ctrl+Enter')), accEl('span', 'note cimp__stay', t('contacts_import.stay')));
 }
@@ -490,7 +486,6 @@ function tickOf(row) {
     render();
   }, 'check');
   box.setAttribute('aria-label', row.gone ? t('contacts_import.trash_one', { title: row.doc.title }) : row.person.title);
-  box.dataset.focusKey = `cimp-tick:${keyOf(row)}`;
   return box;
 }
 
@@ -519,7 +514,7 @@ function matchRow(kept) {
     diff.append(line(accEl('span', 'diff__add', text), accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
   }
   for (const { field, vault, google } of row.differs) {
-    const seg = keyedSeg(accSeg(PICKS, 'vault', value => pick(imp, row, field, value)), PICKS, `cimp-pick:${keyOf(row)}:${field}`);
+    const seg = accSeg(PICKS, 'vault', value => pick(imp, row, field, value));
     const inVault = accEl('span', '', t('contacts_import.in_vault', { value: shown(field, vault) }));
     const inGoogle = accEl('span', '', t('contacts_import.in_google', { value: shown(field, google) }));
     diff.append(line(`${FIELD_NAMES[field]}:`, inVault, '\u00b7', inGoogle, seg));
@@ -571,10 +566,10 @@ function newRow(kept) {
     ? accEl('span', 'chip cimp-row__labels', person.labels.join(', '))
     : accEl('span', 'meta', t('contacts_import.no_label'));
   labels.title = person.labels.join(', ');
-  const seg = keyedSeg(accSeg(CHOICES, 'known', circle => {
+  const seg = accSeg(CHOICES, 'known', circle => {
     imp.circle.set(keyOf(row), circle);
     render();
-  }), CHOICES, `cimp-circle:${keyOf(row)}`);
+  });
   kept.fills.push(m => setSeg(seg, circleOfRow(m, row)));
   const el = accEl('div', 'list-row cimp-row');
   const face = faceEl({ title: person.title, doc_id: person.resource, contact: person.contact });

@@ -20,7 +20,7 @@ import { store, vaultOpen } from '../model/state.js';
 import { structureCall } from '../model/structure.js';
 import { faceEl } from '../ui/face.js';
 import { closeVaultArea, notice, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
-import { accSeg, keyedSeg, setSeg } from '../ui/segmented.js';
+import { accSeg, setSeg } from '../ui/segmented.js';
 import { informUndoable } from '../ui/statusbar.js';
 
 const OP = 'merge';
@@ -161,7 +161,6 @@ function build(m) {
   filter.type = 'search';
   filter.placeholder = t('contacts_merge.filter');
   filter.setAttribute('aria-label', t('contacts_merge.filter'));
-  filter.dataset.focusKey = 'cmerge-filter';
   filter.addEventListener('input', () => {
     merge.filter = filter.value;
     merge.shown = PAGE;
@@ -229,7 +228,6 @@ function candidateRow({ doc, by, key }) {
   if (kept?.of === of) return kept.row;
   const row = kept?.row ?? button('', () => pickOther(merge, doc.doc_id), 'list-row cmerge-row');
   row.replaceChildren(faceEl(doc), who(doc, meta));
-  row.dataset.focusKey = `cmerge-pick:${doc.doc_id}`;
   candidates.set(doc.doc_id, { row, of });
   return row;
 }
@@ -245,7 +243,6 @@ function buildReview(m) {
   r.differs = part(t('contacts_merge.differs'), t('contacts_merge.this_stays'));
   r.refs = accEl('div', 'page-text cmerge__refs');
   r.go = button(t('contacts_merge.merge'), mergeContacts, 'btn btn--primary');
-  r.go.dataset.focusKey = 'cmerge-go';
   r.foot = accEl('div', 'cmerge__foot');
   r.foot.append(r.go, accEl('span', 'meta', shortcutText('Ctrl+Enter')));
   r.error = notice('error');
@@ -327,7 +324,7 @@ function joinLines(review) {
 function differsLine(m, r, { field, vault, google }) {
   let kept = r.lines.get(field);
   if (!kept) {
-    const seg = keyedSeg(accSeg(PICKS, 'this', value => pick(merge, field, value)), PICKS, `cmerge-pick:${field}`);
+    const seg = accSeg(PICKS, 'this', value => pick(merge, field, value));
     const values = [accEl('span'), accEl('span')];
     kept = { line: line(`${FIELD_NAMES[field]}:`, values[0], '\u00b7', values[1], seg), seg, values, of: null };
     r.lines.set(field, kept);

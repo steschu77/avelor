@@ -96,7 +96,7 @@ changes. It stands right after a name: a project's, a watch's and a bank
 account's on its pill (while the pill is hovered or has the focus,
 `#vault-panel`), a project's in the vault header, a card's and the
 thread's title, a fact's text or amount (`panel.md#blueprint`), a
-Workspace page's field (`renderEditField`), a title before an import
+Workspace page's field (`penField`), a title before an import
 (`import.md#import-scans`); and at the end of a content's first line: the
 project's description, a card's content (edit mode while pressed,
 `panel.md#cards`), a message of the user's in a chat

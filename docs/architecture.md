@@ -663,7 +663,7 @@ nothing imports `app.js`.
 | `model/blueprint.js` | the shipped blueprints from the page's blueprints block (`BLUEPRINTS`, `blueprintOf`), and the block a new project of one starts with (`newProjectBlock`); a project's facts as its header shows them (`factsOf`, `withFact`), its entries (`membersOf`), what it has spent (`spentIn`), and what its checks find: the gaps, the next steps, how far it is (`checksOf`) |
 | `model/structure.js`, `model/events.js`, `model/new-entry.js` | the structural requests (`structureCall`, the panel's `joinThreadLocal`, …, `setProjectLocal`, `editEntityLocal`, `setTitleLocal`, `reloadEntity`); New's entities, made at once and what each starts with (`makeNew`, `openNew`, `forgetNew`, `panel.md#new-entries`); the host's events into the model (`entity`, `entity_deleted`, `content`, the accounts and watches, `vault`, `vault_settings`, `activated`; `forgetVault`), the only writer of the Maps |
 | `ui/icons.js`, `ui/menu.js`, `ui/confirm.js`, `ui/toolbar.js` | the icons (`KIND_ICONS`, an entity's by its kind, type or part of a trip: `docIcon`, `iconEl`) and a kind in words (`kindName`); the popup menu (`showMenu`) with its Esc, and a drop-down box that opens one (`dropBox`); the two-click confirm (`armedButton`: one armed button page-wide, which a page rebuilt on every change names by a key); the editors' toolbar, and a tool button with a label and an icon (`toolButton`) |
-| `ui/page.js`, `ui/field.js`, `ui/segmented.js`, `ui/text-list.js`, `ui/clipboard.js` | the vault area (`openVaultOp`, `closeVaultArea`) and its pages: their Esc and Ctrl+Enter (`registerVaultPage`), `replaceVaultPage`, which keeps the focus; the parts of a list + detail page (`listDetailPage`, `pageList`, `itemCard`, `addTile`, `detailPane`, `detailHead`, `stats`, `notice`, `failedRetry`, `detailFooter`), a page of parts beside a list that stays (`partsPage`, `partRow`, `fillPartRow`) and the changes a page shows until the host has them (`sentDrafts`); editing in place (`editTextInPlace`), a card's fields (`fieldInput`, `editField`, a contact typed in: `contactField`), its blocks drawn anew but not while typed in or pressed (`heldWhileTyping`, `keepingFocus`), and the Workspace pages' editable field (`renderEditField`); the segmented control (`accSeg`, pressed in place by `setSeg`; `accSegMany`), its options words or icons; a list of texts as a field (`textListField`); a text on the clipboard and the Copy beside it (`copyText`, `copyButton`) |
+| `ui/page.js`, `ui/field.js`, `ui/segmented.js`, `ui/text-list.js`, `ui/clipboard.js` | the vault area (`openVaultOp`, `closeVaultArea`) and its pages: their Esc and Ctrl+Enter (`registerVaultPage`), `replaceVaultPage`, which shows one as it opens; the parts of a list + detail page (`listDetailPage`, `pageList`, `itemCard` filled by `fillItemCard`, `markCurrent`, `addTile`, `detailPane`, `detailHead`, `stats`, `statCell` filled by `fillStat`, `notice`, `failedRetry`, `detailFooter`), a page of parts beside a list that stays (`partsPage`, `partRow`, `fillPartRow`) and the changes a page shows until the host has them (`sentDrafts`); editing in place (`editTextInPlace`), a card's fields (`fieldInput`, `editField`, a contact typed in: `contactField`), its blocks drawn anew but not while typed in or pressed (`heldWhileTyping`, `keepingFocus`), the Workspace pages' editable field (`penField`, `fillPenField`) and file patterns (`patternField`, `fillPatternField`); the segmented control (`accSeg`, pressed in place by `setSeg`; `accSegMany`), its options words or icons; a list of texts as a field (`textListField`); a text on the clipboard and the Copy beside it (`copyText`, `copyButton`) |
 | `ui/face.js`, `model/photos.js` | a contact's face (`faceEl`, `ui.md#faces`), its photo when it has one; the photos asked of the host and kept (`photoOf`) |
 | `ui/proposal.js` | a proposal's row (`proposalRow`): its box, its icon, its title and why, what stands at its end; Set the dates' and the assistant's |
 | `ui/marks.js` | the words of the vault panel's filter marked (`ui.md#words`): `termsRegex`, `markedNodes`, `excerptNodes` |
@@ -704,16 +704,17 @@ nothing imports `app.js`.
 A page is drawn in one of three ways, by what it must keep while it
 changes:
 
-- **Rebuilt whole**, scrolled where it was and the focused input found
-  again by its `data-focus-key` (`replaceVaultPage`): Folders and
-  Accounts.
-- **Built once and patched**: the panel, Fetch email and the other pages
-  of the vault area, whose editors, scroll position and inputs must
-  survive a change. Such a page builds its elements when it opens, shows
-  them once with `replaceVaultPage`, and a render fills them: texts,
-  states and the pressed option in place, a list's rows kept by key.
+- **Built once and patched**: the panel and the pages of the vault area,
+  whose editors, inputs, armed buttons and scroll position must survive
+  a change. Such a page builds its elements when it opens, shows them
+  once with `replaceVaultPage`, and a render fills them: texts, states
+  and the pressed option in place, a list's rows kept by key.
 - **Reconciled by key** (`placeChildren`): the lenses and the sidebar,
   long lists whose rows keep their hover, focus and drop state.
+- **Drawn anew while not typed in**: the panel's blocks and the project's
+  blueprint, held while one of their fields has the focus
+  (`heldWhileTyping`), the field or button that had it found again by
+  its focus key (`keepingFocus`, `panel.md#field-edits`).
 
 An element kept across renders, such as People's filter box, is placed
 with `placeChildren`, never put back with `replaceChildren` or
@@ -819,9 +820,9 @@ Conventions the page keeps:
   shown on hover shows on its row's `:focus-within` too, never
   `visibility: hidden` alone, which takes it out of the Tab order. The
   focus shows as `base.css`'s ring; a rule that sets `outline: none`
-  shows it another way (an input's border). A row a render replaces
-  keeps its focus by a focus key (`keepingFocus`, a page's
-  `data-focus-key`).
+  shows it another way (an input's border). A block the panel draws
+  anew gives the focus back by a focus key (`keepingFocus`,
+  `data-focus-key`); a page keeps its elements, and so their focus.
 - **Names**: a control that shows a glyph (an x, a +, an arrow, a check
   mark) or an icon alone is named by its tooltip's words: `titled` in a
   script, `data-t-title` with `data-t-aria-label` in the markup, an icon

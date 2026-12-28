@@ -778,6 +778,9 @@ mark {
 .form-grid {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr);
+  /* WebKitGTK keeps auto rows as tall as the narrow vault area made them
+     while it widens; min-content rows follow the width */
+  grid-auto-rows: min-content;
   gap: 0 16px;
   align-items: center;
 }
