@@ -234,7 +234,9 @@ scroll call runs against it — scrolling inside a hidden ancestor is a
 silent no-op with no layout box to scroll against. It is idempotent: it
 remembers what it built (`renderedThreadId`, `renderedDocId`,
 `renderedLeg`, `renderedRev`) and only rebuilds cards when the shown
-thread, leg or standalone entity, or `cards_rev`, changed.
+thread, leg or standalone entity, or `cards_rev`, changed. A card's button
+that had the focus gets it back on the entity's new card, by its focus key
+(`focusAgain`), if it is still there.
 
 The new entity's card is the exception: it is built once over the view it
 covers, whose cards stay, and torn down when it is left (`renderNewCard`,

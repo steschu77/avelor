@@ -405,6 +405,7 @@ function aboutConversation(state) {
 function renderPanel(selected) {
   const state = aboutConversation(selected);
   const mode = panelMode(state);
+  const focused = focusedButton();
   if (renderedNew && (mode !== 'new' || renderedNew !== state.selected_new)) dropNewCard();
   panelNewViewEl.hidden = mode !== 'new';
   panelDayViewEl.hidden = mode !== 'day';
@@ -455,6 +456,25 @@ function renderPanel(selected) {
       renderEmpty();
     }
   }
+  if (focused) focusAgain(focused);
+}
+
+// What of a card has the focus, by its focus key (`fieldInput`, ui/field.js),
+// or null: cards built anew (an undo, a member added) take it with them.
+function focusedButton() {
+  const el = document.activeElement;
+  const focusKey = el?.dataset.focusKey;
+  const shown = focusKey && [...msgControllers].find(([, { card }]) => card.contains(el));
+  return shown ? { el, focusKey, doc_id: shown[0] } : null;
+}
+
+// Its successor on the same entity's card gets the focus, if there is one
+// and nothing else took it.
+function focusAgain({ el, focusKey, doc_id }) {
+  if (el.isConnected || document.activeElement !== document.body) return;
+  const card = msgControllers.get(doc_id)?.card;
+  const again = card && [...card.querySelectorAll('[data-focus-key]')].find(one => one.dataset.focusKey === focusKey);
+  again?.focus({ preventScroll: true });
 }
 
 // ----------------------------------------------------------------------------
