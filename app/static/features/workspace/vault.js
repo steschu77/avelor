@@ -1,11 +1,10 @@
 // Workspace -> Vault: the open vault, the contacts merged into others with
 // Tidy up (`contacts_tidy`), and the files its indexing couldn't read
-// (`vault_error`), rendered into the expanded vault area while its op is
-// "vault".
+// (`vault_error`), a view of the vault area (`registerView`).
 // Also `switchVault` and `revealVault`, which the sidebar's vault menu
 // offers too.
 
-import { accEl, oncePerFrame, placeChildren } from '../../core/dom.js';
+import { accEl, placeChildren } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 
 import { newGroup, rpcCall } from '../../core/rpc.js';
@@ -17,43 +16,41 @@ import { accSeg, setSeg } from '../../ui/segmented.js';
 import { CLASSIFICATIONS } from './models.js';
 import { trySave } from '../../model/documents.js';
 import { structureCall } from '../../model/structure.js';
-import { replaceVaultPage } from '../../ui/page.js';
+import { registerView } from '../../ui/page.js';
 import { informActions, informUndoable } from '../../ui/statusbar.js';
 import { leaveEditModes } from '../header.js';
 import { vaultButtons } from '../welcome.js';
 
-const scheduleRenderVault = oncePerFrame(renderVault);
 let tidying = false; // while contacts_tidy runs
 // contacts_tidy's dry run, `{ key, reply }`, for the aliases and the vault's
 // state of `key`; null to ask again, as when the page opens
 let counted = null;
 let counting = false;
 
-// The page's elements, built as it opens and again as the vault opens or
-// closes (`buildVault`); `open`: whether they are an open vault's.
-const els = {};
+const els = {}; // the page's elements
 
-function renderVault() {
-  const state = store.getState();
-  if (state.vault_op !== 'vault') {
-    counted = null;
-    return;
-  }
-  const open = vaultOpen();
-  const opening = !els.page?.isConnected || els.open !== open;
-  if (opening) buildVault(open);
-  if (open) fillVault(state);
-  if (opening) replaceVaultPage(els.page);
-}
+// The page of an open vault, or of none.
+const render = registerView({
+  id: 'vault',
+  follows: [
+    state => state.vault_state, state => state.vault_errors, state => state.files_total, state => state.vault_name,
+    state => state.vault_path, state => state.settings_rev, state => state.entities_rev,
+  ],
+  shape: vaultOpen,
+  build: buildVault,
+  fill: (state, open) => {
+    if (open) fillVault(state);
+  },
+  opened: () => { counted = null; },
+});
 
 function buildVault(open) {
-  els.open = open;
   els.page = accEl('div', 'page vault');
   if (!open) {
     els.page.append(accEl('div', 'page-title', t('workspace.vault')),
       accEl('div', 'page-text', t('vault.none_text')),
       vaultButtons());
-    return;
+    return els.page;
   }
   els.name = accEl('div', 'page-title');
   els.summary = accEl('span', 'meta');
@@ -64,6 +61,7 @@ function buildVault(open) {
   els.merged = mergedPart();
   els.errors = accEl('div', 'vault__errors');
   els.errorsOf = null;
+  return els.page;
 }
 
 function fillVault(state) {
@@ -154,7 +152,7 @@ function countNamed(key) {
   rpcCall('contacts_tidy', { dry: true }).then(reply => { counted = { key, reply }; },
     () => { counted = { key, reply: null }; }).finally(() => {
     counting = false;
-    scheduleRenderVault();
+    render();
   });
 }
 
@@ -177,13 +175,6 @@ function fillErrors(errors) {
     return row;
   }));
 }
-
-// Re-render while visible when the op or the vault changes.
-store.subscribe([
-  state => state.vault_op, state => state.vault_state, state => state.vault_errors,
-  state => state.files_total, state => state.vault_name, state => state.vault_path,
-  state => state.settings_rev, state => state.entities_rev,
-], () => scheduleRenderVault());
 
 // ----------------------------------------------------------------------------
 // Before the vault opens again (a switch, Rebuild index), every editor
@@ -233,14 +224,14 @@ function tidyContacts() {
   if (tidying) return;
   sendEdits();
   tidying = true;
-  scheduleRenderVault();
+  render();
   const group = newGroup('contacts');
   structureCall('contacts_tidy', {}, null, group).then(reply => {
     if (!reply?.conflict) informUndoable(tidiedText(reply), group);
   }, e => showError(e.message)).finally(() => {
     tidying = false;
     counted = null;
-    scheduleRenderVault();
+    render();
   });
 }
 

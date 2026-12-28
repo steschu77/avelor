@@ -3,7 +3,7 @@
 // place of the one shown as it opens, and a change fills the page in place.
 
 import { $ } from '../core/dom.js';
-import { accEl, placeChildren } from '../core/dom.js';
+import { accEl, oncePerFrame, placeChildren } from '../core/dom.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
@@ -72,15 +72,55 @@ const vaultOpTitles = {
 const vaultAreaTitle = $("vault-area-title");
 
 // Selecting an op titles the vault area and expands it; each op renders its
-// own body. Ops without a sidebar entry (Fetch email, Import scans) pass
-// their title.
+// own body, a view (`registerView`) at once. Ops without a sidebar entry
+// (Fetch email, Import scans) pass their title.
 export function openVaultOp(op, title) {
+  const { vault_op, vault_expanded } = store.getState();
   vaultAreaTitle.textContent = title ?? vaultOpTitles[op];
-  if (store.getState().vault_op !== op) {
+  if (vault_op !== op) {
     $("vault-area-body").replaceChildren();
     store.setState({ vault_op: op });
   }
   store.setState({ vault_expanded: true });
+  views.get(op)?.show(vault_op === op && vault_expanded);
+}
+
+// A page of the vault area built once and filled while it is shown; closed,
+// it does nothing, and is filled again as it opens. Returns what asks for a
+// fill in the next frame, for what isn't in the store.
+// - `id`: its op;
+// - `follows`: selectors of the state, a change of which fills it;
+// - `shape(state)`: what it is built for, built again when that changes;
+// - `build(shape)` gives the page's element, `fill(state, shape)` fills it;
+// - `opened()`: it comes into view, before it is filled.
+// It fills from `openVaultOp`, not as `vault_expanded` changes: then the
+// area may not be laid out yet (features/layout.js).
+const views = new Map(); // op -> { show }
+
+export function registerView({ id, follows, shape = () => null, build, fill, opened = () => {} }) {
+  let page = null;
+  let builtFor = null;
+  const draw = () => {
+    const state = store.getState();
+    if (state.vault_op !== id || !state.vault_expanded) return;
+    const now = shape(state);
+    const opening = !page?.isConnected || now !== builtFor;
+    if (opening) {
+      page = build(now);
+      builtFor = now;
+    }
+    fill(state, now);
+    if (opening) replaceVaultPage(page);
+  };
+  const render = oncePerFrame(draw);
+  const show = already => {
+    if (!already) opened();
+    render.cancel();
+    draw();
+  };
+  views.set(id, { show });
+  store.subscribe(follows, () => render());
+  return render;
 }
 
 export function closeVaultArea() {
