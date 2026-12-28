@@ -17,6 +17,10 @@ import { editField, fieldInput } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 
+// The event `doc` as the host last pushed it: a field outlives the write of
+// the one before it, and what it writes starts from there.
+export const latest = doc => entities.get(doc.doc_id) ?? doc;
+
 // ----------------------------------------------------------------------------
 // A plain event's rows -- not a trip's -- while it can be changed: All day
 // (`allDayCheck`), on a line of its own; when it starts and ends, each end's
@@ -33,15 +37,16 @@ export function plainEventFields(doc, add, edit) {
 // All day, a check: checked makes the event its first day only, unchecked a
 // timed one from 9:00 to 10:00 on that day, in its zone.
 function allDayCheck(doc, edit) {
-  const zone = zoneOf(doc.event, 'start');
   const check = accEl('button', 'check', doc.all_day ? '\u2713' : '');
   check.type = 'button';
   check.setAttribute('aria-pressed', String(doc.all_day));
   check.dataset.focusKey = 'start:all-day';
   titled(check, t('event.all_day'));
   check.addEventListener('click', () => {
-    const day = doc.all_day ? localDay(doc.date) : zonedTime(doc.date, zone).day;
-    edit(startChange(doc, day, doc.all_day ? '09:00' : '', zone));
+    const now = latest(doc);
+    const zone = zoneOf(now.event, 'start');
+    const day = now.all_day ? localDay(now.date) : zonedTime(now.date, zone).day;
+    edit(startChange(now, day, now.all_day ? '09:00' : '', zone));
   });
   return check;
 }
@@ -97,7 +102,7 @@ export function timeFields(doc, end, edit) {
   const time = fieldInput('time', `${end}:time`, at.time, 'form-input props__time');
   const write = () => {
     if (!day.value) return;
-    const change = end === 'start' ? startChange(doc, day.value, time.value, zone) : endChange(doc, day.value, time.value, zone);
+    const change = end === 'start' ? startChange(latest(doc), day.value, time.value, zone) : endChange(latest(doc), day.value, time.value, zone);
     if (change) edit(change);
   };
   editField(day, write);
@@ -107,7 +112,7 @@ export function timeFields(doc, end, edit) {
   if (!doc.all_day) {
     const issue = zoneIssuesOf(doc)[end];
     parts.push(zoneButton(`${end}:zone`, zone, next => {
-      if (next !== zone) edit(zoneChange(doc, end, next));
+      if (next !== zone) edit(zoneChange(latest(doc), end, next));
     }, issue ? issueText(issue) : null));
     if (end === 'end' && doc.end) parts.push(accEl('span', 'meta', durationText(doc.end - doc.date)));
   }

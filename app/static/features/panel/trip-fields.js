@@ -23,7 +23,7 @@ import {
 import { editField, fieldInput } from '../../ui/field.js';
 import { MEANS_ICONS } from '../../ui/icons.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
-import { timeFields, whenIn, whereField, zoneChange, zoneOf } from './event-fields.js';
+import { latest, timeFields, whenIn, whereField, zoneChange, zoneOf } from './event-fields.js';
 
 
 // ----------------------------------------------------------------------------
@@ -37,7 +37,7 @@ export function tripFields(doc, add) {
   const edit = change => editEntityLocal(id, { event: change });
   // a place named moves its end into the place's zone, but where Google
   // keeps the times
-  const move = (end, place) => (locked ? {} : placeMove(doc, end, place));
+  const move = (end, place) => (locked ? {} : placeMove(latest(doc), end, place));
   const times = end => (locked ? [whenIn(doc, end)] : timeFields(doc, end, edit));
   add(t('props.type'), eventTypeField(event, edit));
   const state = isPlanned(event) ? 'tentative' : 'confirmed';
@@ -116,7 +116,9 @@ function nightFields(doc, edit) {
   const nights = doc.end ? daysBetween(doc.date, doc.end) : 0;
   editField(from, value => {
     if (!value) return;
-    const end = localDay(addDays(parseDate(value), Math.max(1, nights)));
+    const now = latest(doc);
+    const kept = now.end ? daysBetween(now.date, now.end) : 0;
+    const end = localDay(addDays(parseDate(value), Math.max(1, kept)));
     edit({ start: value, end, tz: null, 'end-tz': null });
   });
   editField(until, value => { if (value) edit({ end: value }); });

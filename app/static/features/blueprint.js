@@ -177,14 +177,10 @@ function howToKnow(expected) {
 function documentRows(ctx, missing) {
   const { id, project, writable } = ctx;
   const gaps = new Set(missing.filter(gap => gap.rule === 'documents').map(gap => gap.index));
-  const unpick = (index, pick) => setProjectLocal(id, {
-    ...project,
-    documents: project.documents.map((expected, i) => {
-      if (i !== index) return expected;
-      const next = { ...expected, by: (expected.by ?? []).filter(other => other !== pick) };
-      if (!next.by.length) delete next.by;
-      return next;
-    }),
+  const unpick = (index, pick) => writeExpected(id, index, expected => {
+    const next = { ...expected, by: (expected.by ?? []).filter(other => other !== pick) };
+    if (!next.by.length) delete next.by;
+    return next;
   });
   return project.documents.map((expected, index) => {
     const name = expected.name || t('bp.document');
@@ -302,6 +298,14 @@ function paymentText(payment) {
   return payment.amount != null ? `${name}, ${amountText(payment.amount)}` : name;
 }
 
+// Write the expected document `index` of the project `id` as
+// `change(expected)` makes it, from its block as the host last pushed it.
+function writeExpected(id, index, change) {
+  const project = projects.get(id)?.project;
+  if (!project?.documents) return;
+  setProjectLocal(id, { ...project, documents: project.documents.map((expected, i) => (i === index ? change(expected) : expected)) });
+}
+
 // Find: the project's entries to pick the one that meets the expected
 // document `index`; the pick is written into its `by`.
 function findDocument(anchor, { id, project }, index) {
@@ -312,10 +316,7 @@ function findDocument(anchor, { id, project }, index) {
   const items = members.map(doc => ({
     label: doc.title || t('untitled'), icon: docIcon(doc),
     desc: doc.date ? DATE_FORMAT.format(doc.date) : '',
-    run: () => setProjectLocal(id, {
-      ...project,
-      documents: project.documents.map((d, i) => (i === index ? { ...d, by: [...(d.by ?? []), doc.doc_id] } : d)),
-    }),
+    run: () => writeExpected(id, index, d => ({ ...d, by: [...(d.by ?? []), doc.doc_id] })),
   }));
   showMenu(anchor, items.length ? items : [{ label: t('bp.no_entries'), dim: true }],
     { head: t('bp.meets', { name: expected.name || t('bp.document') }), filter: { placeholder: t('bp.filter_entries') } });

@@ -12,7 +12,7 @@ import { accEl, pressable } from '../core/dom.js';
 import { DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR } from '../core/format.js';
 import { amountText, compareText, dayStart, daysBetween, parseAmount, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
-import { entities, parseContact } from '../model/entities.js';
+import { entities, parseContact, projects } from '../model/entities.js';
 import { factsOf, withFact } from '../model/blueprint.js';
 import { idDocumentType, idDocumentState, idDocumentsOf } from '../model/id-documents.js';
 import { setProjectLocal } from '../model/structure.js';
@@ -33,14 +33,17 @@ const PICKED = new Set(['contacts', 'calendar', 'choice', 'date', 'days']);
 // booked). A text or an amount is changed by its pen, a pick or a date by
 // a click on its value, a chip's name in it still opening what it names.
 // Read-only while the host can't write the project.
+// A write starts from the block as the host last pushed it (`blockOf`): a
+// fact being edited outlives the write of the one before it.
 export function factEl(fact, { id, project, writable }, meta = null) {
   const el = accEl('div', 'bp__fact');
   const value = accEl('span', 'bp__value');
   el.append(accEl('span', 'label', fact.label), value);
   const save = next => {
     if (JSON.stringify(next ?? null) === JSON.stringify(fact.value ?? null)) return;
-    if (fact.type === 'days' && project.sketch && parseDate(next?.to) > parseDate(next?.from)) return openSetDates(id, next);
-    setProjectLocal(id, withFact(project, fact.name, next));
+    const block = blockOf(id, project);
+    if (fact.type === 'days' && block.sketch && parseDate(next?.to) > parseDate(next?.from)) return openSetDates(id, next);
+    setProjectLocal(id, withFact(block, fact.name, next));
   };
   const picked = PICKED.has(fact.type);
   const show = () => {
@@ -62,6 +65,8 @@ export function factEl(fact, { id, project, writable }, meta = null) {
   return el;
 }
 
+const blockOf = (id, project) => projects.get(id)?.project ?? project;
+
 // "+ Fact" after the project `id`'s facts: a fact the blueprint doesn't
 // name, its name and its value typed in, as a record's + Field
 // (features/panel/details.js); Enter writes it as text (`withFact`), Esc
@@ -80,8 +85,9 @@ export function newFactEl({ id, project }) {
     line.append(name, value);
     add.replaceWith(line);
     name.focus();
-    const known = new Set(factsOf(project).map(fact => fact.name));
     const done = write => {
+      const block = blockOf(id, project);
+      const known = new Set(factsOf(block).map(fact => fact.name));
       const key = name.value.trim();
       if (write && known.has(key)) {
         name.setAttribute('aria-invalid', 'true');
@@ -89,7 +95,7 @@ export function newFactEl({ id, project }) {
         return;
       }
       line.replaceWith(add);
-      if (write && key && value.value.trim()) setProjectLocal(id, withFact(project, key, value.value.trim()));
+      if (write && key && value.value.trim()) setProjectLocal(id, withFact(block, key, value.value.trim()));
     };
     for (const input of [name, value]) {
       input.addEventListener('keydown', e => {
