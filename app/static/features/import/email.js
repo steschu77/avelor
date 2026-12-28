@@ -7,14 +7,14 @@
 // and turn on its analysis, with the model it runs with. On the page, Esc
 // closes it and Ctrl+Enter fetches (`registerVaultPage`).
 //
-// The filter form is built once per opening and never re-rendered on Fetch
-// email, so its inputs keep focus while typing; only its chips and the matches
-// pane are. Filter edits are debounced: in Auto-update mode each settled edit
+// The page is built once per opening and filled on a change, so its inputs
+// keep their focus while typing; the matches' rows are kept by id, and so is
+// the auto-sync's view by account. Filter edits are debounced: in Auto-update mode each settled edit
 // searches again (`email_search`), in Manual mode it only flags the list as
 // stale until Update. A fetch runs as a job; the page follows its `job` events
 // to read the matches again.
 
-import { $, accEl, oncePerFrame } from '../../core/dom.js';
+import { $, accEl, oncePerFrame, placeChildren } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -29,8 +29,8 @@ import { armedButton } from '../../ui/confirm.js';
 import {
   closeVaultArea, openVaultOp, registerVaultPage,
 } from '../../ui/page.js';
-import { keepingFocus, renderPatternField } from '../../ui/field.js';
-import { accSeg } from '../../ui/segmented.js';
+import { fillPatternField, patternField } from '../../ui/field.js';
+import { accSeg, setSeg } from '../../ui/segmented.js';
 import { iconEl } from '../../ui/icons.js';
 import {
   AI_ANALYSIS_OFF, aiModelOf, aiPickerWithHint,
@@ -95,7 +95,7 @@ export function openEmailFetch(account_id) {
   // The filter form edits `email.filter` and `email.custom` in place.
   email.form = {
     account: account_id, filter: email.filter, custom: email.custom, text: {},
-    withDate: true, focusKey: 'email', onChange: emailFilterChanged, els: {},
+    withDate: true, onChange: emailFilterChanged, els: {},
   };
   emailLabelCache.delete(account_id); // its labels as they are now
   emailLabels(account_id);
@@ -124,7 +124,7 @@ store.subscribe(state => state.accounts_rev, () => {
   if (!email) return;
   if (!accounts.has(email.account)) return closeEmailPage();
   renderEmailSubtitle();
-  renderEmailDate(email.form);
+  fillEmailDate(email.form);
   renderEmailAttachmentsSection();
   renderEmailAnalysisSection();
   scheduleRenderEmailMatches();
@@ -352,7 +352,7 @@ function emailCanFetch() {
 }
 
 // Fetch the selection; replacing bodies takes a second click on Fetch
-// (`renderEmailFooter`). The account remembers the filter the list was read
+// (`fillEmailFooter`). The account remembers the filter the list was read
 // with.
 function emailFetch() {
   if (!email || !emailCanFetch()) return;
@@ -401,11 +401,32 @@ function renderEmailPage() {
   filter.append(renderEmailFilterForm(email.form));
   form.append(section, filter);
 
-  els.attachments = accEl('div');
-  els.analysis = accEl('div');
-  form.append(els.attachments, els.analysis);
+  // the attachments and the analysis, each changed in `email` and filled
+  els.attachments = emailAttachmentsPart('email-fetch', attachments => {
+    email.attachments = attachments;
+    renderEmailAttachmentsSection();
+    scheduleRenderEmailMatches();
+  });
+  const attachmentsHead = accEl('div', 'section-head', t('email.section.attachments'));
+  attachmentsHead.append(els.attachments.seg);
+  const attachments = accEl('div');
+  attachments.append(attachmentsHead, els.attachments.body);
+
+  els.analysis = emailAnalysisPart(analysis => {
+    email.analysis = analysis;
+    renderEmailAnalysisSection();
+    scheduleRenderEmailMatches();
+  }, true);
+  const analysisHead = accEl('div', 'section-head', t('email.section.analysis'));
+  analysisHead.append(els.analysis.seg);
+  const analysisGrid = accEl('div', 'form-grid');
+  analysisGrid.append(...els.analysis.model);
+  const analysis = accEl('div');
+  analysis.append(analysisHead, analysisGrid, els.analysis.body);
+  form.append(attachments, analysis);
 
   els.matches = accEl('div', 'email__matches');
+  buildEmailMatches();
   grid.append(form, els.matches);
   page.append(grid);
   $('vault-area-body').replaceChildren(page);
@@ -430,11 +451,9 @@ function renderEmailSubtitle() {
 //
 // `form`: { account (whose labels the "+" menu offers), filter (edited in
 // place), custom ({ from, to } of a custom date range), text (the text
-// inputs as typed, by key, so a rebuilt form shows them as they were),
-// withDate (the Date row), focusKey (prefix of the inputs'
-// data-focus-key), onChange (called after every edit), els (filled in
-// here) }. The rows' chips and the date re-render in place, so the inputs
-// keep focus while typing.
+// inputs as typed, by key, so a form built again shows them as they were),
+// withDate (the Date row), onChange (called after every edit), els (filled
+// in here) }. Built once; its labels and its date are filled again in place.
 
 function renderEmailFilterForm(form) {
   const els = form.els;
@@ -466,7 +485,6 @@ function renderEmailFilterForm(form) {
     input.type = 'text';
     input.placeholder = placeholder;
     input.spellcheck = false;
-    input.dataset.focusKey = `${form.focusKey}-${key}`;
     input.value = form.text[key] ?? (list ? form.filter[key].join(', ') : form.filter[key]);
     input.addEventListener('input', () => {
       form.text[key] = input.value;
@@ -484,105 +502,122 @@ function renderEmailFilterForm(form) {
   if (form.withDate) els.date = row(t('docs.date'), accEl('div', 'form-field form-field--wrap'));
   box.append(rows);
 
-  renderEmailLabels(form);
-  renderEmailDate(form);
+  buildEmailLabels(form);
+  fillEmailLabels(form);
+  if (form.withDate) {
+    buildEmailDate(form);
+    fillEmailDate(form);
+  }
   return box;
 }
 
-// Label chips (click to remove), "+" for the account's labels, any/all.
-function renderEmailLabels(form) {
-  const field = form.els.labels;
-  field.replaceChildren();
-  const { labels } = form.filter;
-  for (const name of labels) {
-    const chip = accEl('button', 'chip chip--action', `${name} \u00d7`);
-    chip.type = 'button';
-    chip.title = t('id_documents.remove');
-    chip.addEventListener('click', () => {
-      form.filter.labels = labels.filter(l => l !== name);
-      renderEmailLabels(form);
-      form.onChange();
-    });
-    field.append(chip);
-  }
-  const add = accEl('button', 'email__add', labels.length ? '+' : t('email.add_label'));
-  add.type = 'button';
-  titled(add, t('email.add_label_title'));
-  add.addEventListener('click', ev => {
+// Label chips (click to remove), kept by label, "+" for the account's
+// labels, any/all.
+function buildEmailLabels(form) {
+  const els = form.els;
+  els.chips = new Map();
+  els.add = accEl('button', 'email__add');
+  els.add.type = 'button';
+  titled(els.add, t('email.add_label_title'));
+  els.add.addEventListener('click', ev => {
     ev.stopPropagation();
     const known = emailLabels(form.account);
     const items = known.labels === null
       ? [{ label: known.error ? t('email.labels_unavailable', { error: known.error }) : t('email.loading_labels'), dim: true }]
-      : known.labels.filter(l => !labels.includes(l.name)).map(l => ({
+      : known.labels.filter(l => !form.filter.labels.includes(l.name)).map(l => ({
         label: l.name,
         run: () => {
           form.filter.labels = [...form.filter.labels, l.name];
-          renderEmailLabels(form);
+          fillEmailLabels(form);
           form.onChange();
         },
       }));
-    showMenu(add, items.length ? items : [{ label: t('email.no_more_labels'), dim: true }]);
+    showMenu(els.add, items.length ? items : [{ label: t('email.no_more_labels'), dim: true }]);
   });
-  field.append(add);
-
-  if (labels.length > 1) {
-    field.append(accSeg([[false, t('email.any_of')], [true, t('email.all_of')]], !!form.filter.every, every => {
-      form.filter.every = every;
-      renderEmailLabels(form);
-      form.onChange();
-    }));
-  }
+  els.every = accSeg([[false, t('email.any_of')], [true, t('email.all_of')]], false, every => {
+    form.filter.every = every;
+    fillEmailLabels(form);
+    form.onChange();
+  });
 }
 
-// The date preset menu, and the range inputs of a custom range; nothing
-// without the Date row.
-function renderEmailDate(form) {
-  const field = form.els.date;
-  if (!field) return;
-  field.replaceChildren();
+function fillEmailLabels(form) {
+  const els = form.els;
+  const { labels } = form.filter;
+  for (const name of els.chips.keys()) {
+    if (!labels.includes(name)) els.chips.delete(name);
+  }
+  const chips = labels.map(name => {
+    let chip = els.chips.get(name);
+    if (!chip) {
+      chip = accEl('button', 'chip chip--action', `${name} \u00d7`);
+      chip.type = 'button';
+      chip.title = t('id_documents.remove');
+      chip.addEventListener('click', () => {
+        form.filter.labels = form.filter.labels.filter(l => l !== name);
+        fillEmailLabels(form);
+        form.onChange();
+      });
+      els.chips.set(name, chip);
+    }
+    return chip;
+  });
+  els.add.textContent = labels.length ? '+' : t('email.add_label');
+  setSeg(els.every, !!form.filter.every);
+  placeChildren(els.labels, [...chips, els.add, ...(labels.length > 1 ? [els.every] : [])]);
+}
+
+// The date preset menu, and the range inputs of a custom range.
+function buildEmailDate(form) {
+  const els = form.els;
   const hint = key => {
     const [after] = key === 'custom' ? [] : emailDateBounds(key, form.account, form.custom);
     return after ? shortMonthDate(after) : '';
   };
-  const lastFetch = accounts.get(form.account)?.fetch_email?.last_fetch;
-
-  const [, name] = EMAIL_DATE_PRESETS.find(([key]) => key === (form.filter.since ?? null)) ?? EMAIL_DATE_PRESETS[0];
-  const button = dropBox(accEl('button'), name, hint(form.filter.since));
-  button.addEventListener('click', ev => {
+  els.dateHint = hint;
+  els.since = accEl('button');
+  els.since.addEventListener('click', ev => {
     ev.stopPropagation();
-    showMenu(button, EMAIL_DATE_PRESETS.map(([key, label]) => {
-      const date = hint(key);
+    const lastFetch = accounts.get(form.account)?.fetch_email?.last_fetch;
+    showMenu(els.since, EMAIL_DATE_PRESETS.map(([key, label]) => {
       const unavailable = key === 'last' && !lastFetch;
       return {
         label,
-        hint: date,
+        hint: hint(key),
         checked: key === (form.filter.since ?? null),
         dim: unavailable,
         run: unavailable ? undefined : () => {
           form.filter.since = key;
-          renderEmailDate(form);
+          fillEmailDate(form);
           form.onChange();
         },
       };
     }));
   });
-  field.append(button);
-
-  if (form.filter.since === 'custom') {
-    const range = accEl('span', 'email__range');
-    for (const [key, name] of [['from', t('props.from')], ['to', t('email.to')]]) {
-      const input = accEl('input', 'input');
-      input.type = 'date';
-      input.value = form.custom[key];
-      input.addEventListener('change', () => {
-        form.custom[key] = input.value;
-        form.onChange();
-      });
-      range.append(accEl('span', 'label', name), input);
-    }
-    range.append(accEl('span', 'meta', t('email.both_optional')));
-    field.append(range);
+  els.range = accEl('span', 'email__range');
+  els.rangeInputs = {};
+  for (const [key, name] of [['from', t('props.from')], ['to', t('email.to')]]) {
+    const input = accEl('input', 'input');
+    input.type = 'date';
+    input.addEventListener('change', () => {
+      form.custom[key] = input.value;
+      form.onChange();
+    });
+    els.rangeInputs[key] = input;
+    els.range.append(accEl('span', 'label', name), input);
   }
+  els.range.append(accEl('span', 'meta', t('email.both_optional')));
+}
+
+function fillEmailDate(form) {
+  const els = form.els;
+  const [, name] = EMAIL_DATE_PRESETS.find(([key]) => key === (form.filter.since ?? null)) ?? EMAIL_DATE_PRESETS[0];
+  dropBox(els.since, name, els.dateHint(form.filter.since));
+  const custom = form.filter.since === 'custom';
+  for (const [key, input] of Object.entries(els.rangeInputs)) {
+    if (input !== document.activeElement) input.value = form.custom[key];
+  }
+  placeChildren(els.date, [els.since, ...(custom ? [els.range] : [])]);
 }
 
 // ----------------------------------------------------------------------------
@@ -596,41 +631,71 @@ const emailSyncForms = new Map(); // account id -> the form of its auto-sync fil
 // A vault opened: its accounts' forms start from what they keep.
 rpcOn('accounts', () => emailSyncForms.clear());
 
-// The Email row's auto-sync: a check, and while it is on, the filter form of
-// what it fetches; `rerender`: the Accounts page's scheduler, for a
-// refused change's note (`emailSetSync`). Beside it Fetch email..., the
-// Fetch email page (`openEmailFetch`).
-export function renderEmailSync(account, rerender) {
-  const sync = account.fetch_email?.auto_sync;
-  const on = !!sync?.enabled;
+// The Email row's auto-sync, kept with its form: a check, and while it is
+// on, the filter form of what it fetches, its attachments and its analysis;
+// `rerender`: the Accounts page's scheduler, for a refused change's note
+// (`emailSetSync`). Beside it Fetch email..., the Fetch email page
+// (`openEmailFetch`). Filled, and returned for the pane to place.
+export function fillEmailSync(account, rerender) {
   const form = emailSyncForm(account);
   form.rerender = rerender;
-  const box = accEl('div', 'accounts__sub');
+  form.view ??= emailSyncView(form);
+  form.view.fill(account);
+  return form.view.el;
+}
+
+function emailSyncView(form) {
+  const el = accEl('div', 'accounts__sub');
   const head = accEl('div', 'accounts__sync');
-  const check = accEl('button', 'check', on ? '\u2713' : '');
+  const enabled = () => !!accounts.get(form.account)?.fetch_email?.auto_sync?.enabled;
+  const check = accEl('button', 'check');
   check.type = 'button';
-  check.setAttribute('aria-pressed', String(on));
-  titled(check, on ? t('accounts.stop_sync') : t('email.sync_title'));
-  check.addEventListener('click', () => emailSetSync(account.id, { enabled: !on }));
+  check.addEventListener('click', () => emailSetSync(form.account, { enabled: !enabled() }));
+  const note = accEl('span', 'note');
   const fetch = accEl('button', 'btn push', t('sidebar.menu_fetch'));
   fetch.type = 'button';
-  fetch.addEventListener('click', () => openEmailFetch(account.id));
-  head.append(check, accEl('span', 'subtitle', t('accounts.auto_sync')), accEl('span', 'note', on
-    ? t('email.sync_on', { date: pageDate(sync.since, true) })
-    : t('email.sync_off')), fetch);
-  box.append(head);
-  if (on) {
-    box.append(renderEmailFilterForm(form));
-    box.append(renderEmailSyncAttachments(form, { ...EMAIL_ATTACHMENTS_OFF, ...sync.attachments }));
-    box.append(renderEmailSyncAnalysis(form, { ...AI_ANALYSIS_OFF, ...sync.analysis }));
-  }
-  if (form.error) box.append(accEl('div', 'error-note', form.error));
+  fetch.addEventListener('click', () => openEmailFetch(form.account));
+  head.append(check, accEl('span', 'subtitle', t('accounts.auto_sync')), note, fetch);
+  const filter = renderEmailFilterForm(form);
+
+  // the attachments and the analysis, under the filter; saved at once
+  const attachments = emailAttachmentsPart(form.owner, next => emailSetSync(form.account, { attachments: next }));
+  const attachmentsBox = emailSyncRows([t('email.attachments'), attachments.seg], [], attachments.body);
+  const analysis = emailAnalysisPart(next => emailSetSync(form.account, { analysis: next }));
+  const analysisBox = emailSyncRows([t('watch.step.analysis'), analysis.seg], analysis.model, analysis.body);
+  const error = accEl('div', 'error-note');
+
+  const fill = account => {
+    const sync = account.fetch_email?.auto_sync;
+    const on = !!sync?.enabled;
+    check.textContent = on ? '\u2713' : '';
+    check.setAttribute('aria-pressed', String(on));
+    titled(check, on ? t('accounts.stop_sync') : t('email.sync_title'));
+    note.textContent = on ? t('email.sync_on', { date: pageDate(sync.since, true) }) : t('email.sync_off');
+    if (on) {
+      attachments.fill({ ...EMAIL_ATTACHMENTS_OFF, ...sync.attachments });
+      analysis.fill({ ...AI_ANALYSIS_OFF, ...sync.analysis });
+    }
+    error.textContent = form.error ?? '';
+    placeChildren(el, [head, ...(on ? [filter, attachmentsBox, analysisBox] : []), ...(form.error ? [error] : [])]);
+  };
+  return { el, fill };
+}
+
+// An auto-sync's part: a grid of its seg's row (`[label, seg]`) and the
+// rows `more`, then `body`.
+function emailSyncRows([label, seg], more, body) {
+  const grid = accEl('div', 'form-grid');
+  const field = accEl('div', 'form-field');
+  field.append(seg);
+  grid.append(accEl('span', 'label', label), field, ...more);
+  const box = accEl('div', 'email__filter');
+  box.append(grid, body);
   return box;
 }
 
 // The form of `account`'s auto-sync filter: made once from the filter it
-// keeps, then edited here, so a re-render of the pane keeps what is typed.
-// An edit is saved once typing pauses.
+// keeps, then edited here. An edit is saved once typing pauses.
 function emailSyncForm(account) {
   let form = emailSyncForms.get(account.id);
   if (form) return form;
@@ -641,10 +706,11 @@ function emailSyncForm(account) {
     custom: { from: '', to: '' },
     text: {},
     withDate: false,
-    focusKey: `email-sync-${account.id}`,
+    owner: `email-sync-${account.id}`,
     timer: null,
     error: null,
     els: {},
+    view: null,
   };
   form.onChange = () => {
     clearTimeout(form.timer);
@@ -684,60 +750,66 @@ const EMAIL_ATTACHMENTS_OFF = {
 };
 const EMAIL_ATTACHMENT_SIZES = [[5, '5 MB'], [10, '10 MB'], [25, '25 MB']];
 
-// `attachments` ({ enabled, patterns, 'max-size', read, models }) as a seg,
-// Off or On, and a body: while on, the file types (`renderPatternField`, of
-// `owner`), the size they are saved up to, and whether they are read
-// (`renderEmailReading`). `onChange` gets the attachments as changed;
-// `rerender` (the page's scheduler) runs for an edit that changes nothing.
-function renderEmailAttachments(owner, attachments, onChange, rerender) {
-  const seg = accSeg([[false, t('watch.off')], [true, t('watch.on')]], attachments.enabled,
-    enabled => onChange({ ...attachments, enabled }));
+// The text of a part: `hint` (kept while it says the same), else `text`.
+function hintOrText(el, hint, text) {
+  if (!hint) el.textContent = text;
+  else if (el.childNodes.length !== 1 || el.firstChild !== hint) el.replaceChildren(hint);
+}
+
+// The attachments ({ enabled, patterns, 'max-size', read, models }) as a
+// seg, Off or On, and a body: while on, the file types (`patternField`, of
+// `owner`), the size they are saved up to, and whether they are read, with
+// the model that reads them and the sentence of what it reads with that
+// model while the pick works, else what keeps it from working
+// (`aiPickerWithHint`). `fill(attachments)` shows them; a control changes
+// what was filled last and gives it to `onChange`.
+function emailAttachmentsPart(owner, onChange) {
+  let shown = EMAIL_ATTACHMENTS_OFF;
+  const change = more => onChange({ ...shown, ...more });
+  const offOn = [[false, t('watch.off')], [true, t('watch.on')]];
+  const seg = accSeg(offOn, false, enabled => change({ enabled }));
   const body = accEl('div');
-  if (!attachments.enabled) {
-    body.append(accEl('div', 'page-text email__text', t('email.attachments_off')));
-    return { seg, body };
-  }
-  const types = accEl('div', 'form-field');
-  types.append(...renderPatternField(owner, attachments.patterns,
-    patterns => onChange({ ...attachments, patterns }), rerender));
-  const size = accEl('div', 'form-field');
-  size.append(accSeg(EMAIL_ATTACHMENT_SIZES, attachments['max-size'],
-    max => onChange({ ...attachments, 'max-size': max })));
-  const read = accEl('div', 'form-field');
-  read.append(accSeg([[false, t('watch.off')], [true, t('watch.on')]], !!attachments.read,
-    on => onChange({ ...attachments, read: on })));
+  const off = accEl('div', 'page-text email__text', t('email.attachments_off'));
   const grid = accEl('div', 'form-grid');
-  grid.append(accEl('span', 'label', t('watch.file_types')), types, accEl('span', 'label', t('email.up_to')), size,
-    accEl('span', 'label', t('watch.label.read')), read);
-  body.append(grid, accEl('div', 'page-text email__text', t('email.attachments_on')));
-  if (attachments.read) {
-    const { model, text } = renderEmailReading(owner, attachments, onChange);
-    grid.append(...model);
-    body.append(text);
-  }
-  return { seg, body };
-}
+  const row = (label, content) => {
+    const field = accEl('div', 'form-field');
+    if (content) field.append(content);
+    grid.append(accEl('span', 'label', label), field);
+    return field;
+  };
+  const types = patternField(row(t('watch.file_types')), owner, patterns => change({ patterns }));
+  const size = accSeg(EMAIL_ATTACHMENT_SIZES, 10, max => change({ 'max-size': max }));
+  row(t('email.up_to'), size);
+  const read = accSeg(offOn, false, on => change({ read: on }));
+  row(t('watch.label.read'), read);
+  const model = accEl('button');
+  const modelField = row(t('accounts.model'), model);
+  const on = accEl('div', 'page-text email__text', t('email.attachments_on'));
+  const reads = accEl('div', 'page-text email__text');
+  let hint = null;
 
-// While the attachments are read: the row of the model that reads them
-// (`emailModelRow`, its box's focus key after `owner`), and the sentence of
-// what it reads with that model while the pick works, else what keeps it
-// from working (`aiPickerWithHint`).
-function renderEmailReading(owner, attachments, onChange) {
-  const pick = attachments.models?.[WATCH_READ_STEP] ?? null;
-  const { picker, hint } = aiPickerWithHint(pick,
-    model => onChange({ ...attachments, models: { ...attachments.models, [WATCH_READ_STEP]: model } }),
-    t('feature.reading_attachments'), { box: true, focusKey: `${owner}-reading-model` });
-  const text = accEl('div', 'page-text email__text');
-  text.append(hint ?? t('email.reads_with', { model: pick.model }));
-  return { model: emailModelRow(picker), text };
-}
-
-// The row of a model's box (`aiModelPicker`) in a form grid: its label and
-// its field.
-function emailModelRow(picker) {
-  const field = accEl('div', 'form-field');
-  field.append(picker);
-  return [accEl('span', 'label', t('accounts.model')), field];
+  const fill = attachments => {
+    shown = attachments;
+    setSeg(seg, attachments.enabled);
+    if (!attachments.enabled) {
+      placeChildren(body, [off]);
+      return;
+    }
+    fillPatternField(types, attachments.patterns);
+    setSeg(size, attachments['max-size']);
+    setSeg(read, !!attachments.read);
+    modelField.hidden = !attachments.read;
+    modelField.previousElementSibling.hidden = !attachments.read;
+    if (attachments.read) {
+      const pick = attachments.models?.[WATCH_READ_STEP] ?? null;
+      ({ hint } = aiPickerWithHint(pick,
+        picked => change({ models: { ...shown.models, [WATCH_READ_STEP]: picked } }),
+        t('feature.reading_attachments'), { box: true, button: model, hint }));
+      hintOrText(reads, hint, t('email.reads_with', { model: pick?.model }));
+    }
+    placeChildren(body, [grid, on, ...(attachments.read ? [reads] : [])]);
+  };
+  return { seg, body, fill };
 }
 
 // Whether `attachments` are saved and read, but the reading's pick wouldn't
@@ -747,58 +819,50 @@ function emailReadingBlocked(attachments) {
     && !!aiModelOf(attachments.models?.[WATCH_READ_STEP] ?? null).problem;
 }
 
-// Fetch email's second section, Attachments: built again on its changes, the
-// focus kept in its file types' input.
+// Fetch email's second section, Attachments.
 function renderEmailAttachmentsSection() {
-  const block = email.els.attachments;
-  const { seg, body } = renderEmailAttachments('email-fetch', email.attachments, attachments => {
-    email.attachments = attachments;
-    renderEmailAttachmentsSection();
-    scheduleRenderEmailMatches();
-  }, renderEmailAttachmentsSection);
-  const head = accEl('div', 'section-head', t('email.section.attachments'));
-  head.append(seg);
-  keepingFocus(block, () => block.replaceChildren(head, body));
-}
-
-// The auto-sync's attachments, under its filter; saved at once.
-function renderEmailSyncAttachments(form, attachments) {
-  const save = next => emailSetSync(form.account, { attachments: next });
-  const { seg, body } = renderEmailAttachments(form.focusKey, attachments, save, () => form.rerender());
-  const grid = accEl('div', 'form-grid');
-  const field = accEl('div', 'form-field');
-  field.append(seg);
-  grid.append(accEl('span', 'label', t('email.attachments')), field);
-  const box = accEl('div', 'email__filter');
-  box.append(grid, body);
-  return box;
+  email.els.attachments.fill(email.attachments);
 }
 
 // ----------------------------------------------------------------------------
 // the analysis of new email (email.md#analysis), of Fetch email and of an
 // account's auto-sync: a level, and the model it runs with
 
-// `analysis` ({ level, model }) as a seg of its levels, the row of its
-// model while it is on (`emailModelRow`, its box's focus key after
-// `owner`; none while off), and a body: the sentence of what it sends to
-// that model while the pick works (Fetch email's, which `replaces`
-// bodies, saying what goes of a replaced one), else what keeps it from
-// working (`aiPickerWithHint`). `onChange` gets the analysis as changed.
-function renderEmailAnalysis(owner, analysis, onChange, replaces = false) {
-  const seg = accSeg([['off', t('watch.off')], ['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]], analysis.level,
-    level => onChange({ ...analysis, level }));
+// The analysis ({ level, model }) as a seg of its levels, the row of its
+// model (`model`: its label and field, hidden while it is off), and a body:
+// the sentence of what it sends to that model while the pick works (Fetch
+// email's, which `replaces` bodies, saying what goes of a replaced one),
+// else what keeps it from working (`aiPickerWithHint`). `fill(analysis)`
+// shows it; a control changes what was filled last and gives it to
+// `onChange`.
+function emailAnalysisPart(onChange, replaces = false) {
+  let shown = AI_ANALYSIS_OFF;
+  const seg = accSeg([['off', t('watch.off')], ['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]], 'off',
+    level => onChange({ ...shown, level }));
+  const button = accEl('button');
+  const label = accEl('span', 'label', t('accounts.model'));
+  const field = accEl('div', 'form-field');
+  field.append(button);
   const body = accEl('div', 'page-text email__text');
-  if (analysis.level === 'off') {
-    body.append(t('email.analysis_off'));
-    return { seg, model: [], body };
-  }
-  const { picker, hint } = aiPickerWithHint(analysis.model, model => onChange({ ...analysis, model }),
-    t('feature.email_analysis'), { box: true, focusKey: `${owner}-analysis-model` });
-  const model = analysis.model?.model;
-  body.append(hint ?? (analysis.level === 'medium'
-    ? t('email.analysis_medium', { model }) : t('email.analysis_lite', { model })));
-  if (!hint && replaces) body.append(' ', t('email.analysis_refill'));
-  return { seg, model: emailModelRow(picker), body };
+  let hint = null;
+
+  const fill = analysis => {
+    shown = analysis;
+    setSeg(seg, analysis.level);
+    const off = analysis.level === 'off';
+    label.hidden = off;
+    field.hidden = off;
+    if (off) {
+      body.textContent = t('email.analysis_off');
+      return;
+    }
+    ({ hint } = aiPickerWithHint(analysis.model, model => onChange({ ...shown, model }),
+      t('feature.email_analysis'), { box: true, button, hint }));
+    const model = analysis.model?.model;
+    const text = analysis.level === 'medium' ? t('email.analysis_medium', { model }) : t('email.analysis_lite', { model });
+    hintOrText(body, hint, replaces ? `${text} ${t('email.analysis_refill')}` : text);
+  };
+  return { seg, model: [label, field], body, fill };
 }
 
 // Whether `analysis` is on but its pick wouldn't work (the host refuses a
@@ -807,148 +871,151 @@ function emailAnalysisBlocked(analysis) {
   return analysis.level !== 'off' && !!aiModelOf(analysis.model).problem;
 }
 
-// Fetch email's third section, Analysis: built again on its changes, and
-// when the accounts change (the pick's problems), the focus kept on its
-// model's box.
+// Fetch email's third section, Analysis: filled on its changes, and when
+// the accounts change (the pick's problems).
 function renderEmailAnalysisSection() {
-  const block = email.els.analysis;
-  const { seg, model, body } = renderEmailAnalysis('email-fetch', email.analysis, analysis => {
-    email.analysis = analysis;
-    renderEmailAnalysisSection();
-    scheduleRenderEmailMatches();
-  }, true);
-  const head = accEl('div', 'section-head', t('email.section.analysis'));
-  head.append(seg);
-  const grid = accEl('div', 'form-grid');
-  grid.append(...model);
-  keepingFocus(block, () => block.replaceChildren(head, grid, body));
-}
-
-// The auto-sync's analysis, under its filter; saved at once.
-function renderEmailSyncAnalysis(form, analysis) {
-  const { seg, model, body } = renderEmailAnalysis(form.focusKey, analysis,
-    next => emailSetSync(form.account, { analysis: next }));
-  const grid = accEl('div', 'form-grid');
-  const field = accEl('div', 'form-field');
-  field.append(seg);
-  grid.append(accEl('span', 'label', t('watch.step.analysis')), field, ...model);
-  const box = accEl('div', 'email__filter');
-  box.append(grid, body);
-  return box;
+  email.els.analysis.fill(email.analysis);
 }
 
 // ----------------------------------------------------------------------------
-// rendering: the matches pane
+// rendering: the matches pane, built with the page and filled on a change;
+// its rows are kept by match id
 
 const scheduleRenderEmailMatches = oncePerFrame(() => {
   if (email?.els.matches) renderEmailMatches();
 });
 
-function renderEmailMatches() {
-  const box = accEl('div', 'email__box');
+function buildEmailMatches() {
+  const els = email.els;
+  els.box = accEl('div', 'email__box');
 
-  const head = accEl('div', 'section-head', t('email.matches'));
-  head.append(accSeg([[true, t('email.auto_update')], [false, t('email.manual')]], email.auto, auto => {
+  els.matchesHead = accEl('div', 'section-head', t('email.matches'));
+  els.auto = accSeg([[true, t('email.auto_update')], [false, t('email.manual')]], email.auto, auto => {
     email.auto = auto;
     if (auto && emailIsStale()) emailSearch();
     scheduleRenderEmailMatches();
-  }));
-  if (!email.auto) {
-    const refresh = accEl('button', 'icon-btn');
-    refresh.append(iconEl('#i-arrow-sync'));
-    refresh.type = 'button';
-    refresh.title = t('email.update_matches');
-    refresh.disabled = email.searching;
-    refresh.addEventListener('click', emailSearch);
-    head.append(refresh);
-  }
-  box.append(head);
+  });
+  els.refresh = accEl('button', 'icon-btn');
+  els.refresh.append(iconEl('#i-arrow-sync'));
+  els.refresh.type = 'button';
+  els.refresh.title = t('email.update_matches');
+  els.refresh.addEventListener('click', emailSearch);
+  els.matchesHead.append(els.auto, els.refresh);
 
-  if (!email.auto && emailIsStale()) {
-    const stale = accEl('div', 'email__stale', t('email.stale'));
-    const update = accEl('button', 'btn btn--primary', t('email.update'));
-    update.type = 'button';
-    update.addEventListener('click', emailSearch);
-    stale.append(update);
-    box.append(stale);
+  els.stale = accEl('div', 'email__stale', t('email.stale'));
+  const update = accEl('button', 'btn btn--primary', t('email.update'));
+  update.type = 'button';
+  update.addEventListener('click', emailSearch);
+  els.stale.append(update);
+  els.matchesError = accEl('div', 'error-note');
+  els.empty = accEl('div', 'page-text email__empty');
+
+  els.count = accEl('div', 'email__count');
+  els.countTotal = accEl('span', 'subtitle');
+  els.countParts = accEl('span', 'meta');
+  els.countState = accEl('span', 'meta push');
+  els.count.append(els.countTotal, els.countParts, els.countState);
+  els.truncated = accEl('div', 'note email__note');
+
+  els.select = accEl('div', 'select-bar');
+  for (const [which, name] of [['new', t('email.select.new')], ['all', t('email.select.all')], ['none', t('email.select.none')]]) {
+    const button = accEl('button', '', name);
+    button.type = 'button';
+    button.addEventListener('click', () => emailSelect(which));
+    els.select.append(button);
   }
-  if (email.error) box.append(accEl('div', 'error-note', email.error));
+  els.select.append(accEl('span', 'select-bar__note', t('email.select_note')));
+
+  els.list = accEl('div', 'email__list');
+  els.rows = new Map();
+  els.noMatches = accEl('div', 'page-text email__empty', t('email.no_matches'));
+  buildEmailPager();
+  buildEmailFooter();
+  els.matches.append(els.box, els.footer);
+}
+
+function renderEmailMatches() {
+  const els = email.els;
+  setSeg(els.auto, email.auto);
+  els.refresh.hidden = email.auto;
+  els.refresh.disabled = email.searching;
+  els.matchesError.textContent = email.error ?? '';
+  const nodes = [els.matchesHead, ...(!email.auto && emailIsStale() ? [els.stale] : []),
+    ...(email.error ? [els.matchesError] : [])];
 
   const matches = email.matches;
   if (matches === null) {
     const reading = vaultIndexing() ? t('email.waiting') : t('email.reading_matches');
-    box.append(accEl('div', 'page-text email__empty', email.searching ? reading : t('email.press_update')));
-    drawEmailMatches(box);
-    return;
+    els.empty.textContent = email.searching ? reading : t('email.press_update');
+    nodes.push(els.empty);
+  } else {
+    const inVault = matches.filter(m => m.in_vault).length;
+    els.count.classList.toggle('email__count--busy', email.searching);
+    els.countTotal.textContent = email.truncated
+      ? t('email.matches_more', { n: matches.length }) : t('email.matches_n', { n: matches.length });
+    els.countParts.textContent = [t('email.in_vault_n', { n: inVault }), t('count.new', { n: matches.length - inVault }),
+      t('email.selected_n', { n: email.selected.size })].join(' \u00b7 ');
+    els.countState.textContent = email.searching ? t('email.reading') : email.auto ? t('email.updates_as_you_edit') : '';
+    els.truncated.textContent = t('email.truncated', { n: matches.length });
+    fillEmailRows(matches);
+    nodes.push(els.count, ...(email.truncated ? [els.truncated] : []), els.select, els.list);
+    if (matches.length > EMAIL_PAGE_SIZE) {
+      fillEmailPager();
+      nodes.push(els.pager);
+    }
   }
-
-  const inVault = matches.filter(m => m.in_vault).length;
-  const count = accEl('div', 'email__count');
-  if (email.searching) count.classList.add('email__count--busy');
-  count.append(
-    accEl('span', 'subtitle', email.truncated ? t('email.matches_more', { n: matches.length }) : t('email.matches_n', { n: matches.length })),
-    accEl('span', 'meta', [t('email.in_vault_n', { n: inVault }), t('count.new', { n: matches.length - inVault }),
-      t('email.selected_n', { n: email.selected.size })].join(' \u00b7 ')),
-    accEl('span', 'meta push', email.searching ? t('email.reading') : email.auto ? t('email.updates_as_you_edit') : ''));
-  box.append(count);
-  if (email.truncated) {
-    box.append(accEl('div', 'note email__note', t('email.truncated', { n: matches.length })));
-  }
-
-  const select = accEl('div', 'select-bar');
-  for (const [which, name] of [['new', t('email.select.new')], ['all', t('email.select.all')], ['none', t('email.select.none')]]) {
-    const button = accEl('button', '', name);
-    button.type = 'button';
-    button.dataset.focusKey = `email-select:${which}`;
-    button.addEventListener('click', () => emailSelect(which));
-    select.append(button);
-  }
-  select.append(accEl('span', 'select-bar__note', t('email.select_note')));
-  box.append(select);
-
-  const list = accEl('div', 'email__list');
-  const start = email.page * EMAIL_PAGE_SIZE;
-  for (const match of matches.slice(start, start + EMAIL_PAGE_SIZE)) {
-    list.append(renderEmailRow(match));
-  }
-  if (!matches.length) list.append(accEl('div', 'page-text email__empty', t('email.no_matches')));
-  box.append(list);
-
-  if (matches.length > EMAIL_PAGE_SIZE) box.append(renderEmailPager());
-  drawEmailMatches(box);
-}
-
-// The matches pane drawn anew as `box` and the footer: a tick keeps the
-// list where it was scrolled to and the focus where it was; another page
-// or new matches start at the top.
-function drawEmailMatches(box) {
-  const pane = email.els.matches;
-  const top = email.fromTop ? 0 : pane.querySelector('.email__list')?.scrollTop ?? 0;
+  placeChildren(els.box, nodes);
+  fillEmailFooter();
+  // another page or new matches start at the top; a tick keeps the list
+  // where it was scrolled to
+  if (email.fromTop) els.list.scrollTop = 0;
   email.fromTop = false;
-  keepingFocus(pane, () => pane.replaceChildren(box, renderEmailFooter()));
-  const list = pane.querySelector('.email__list');
-  if (list) list.scrollTop = top;
 }
 
-function renderEmailRow(match) {
-  const header = email.headers.get(match.id);
-  const selected = email.selected.has(match.id);
-  const row = pressable(accEl('div', 'list-row email__row'));
-  row.dataset.focusKey = `email-row:${match.id}`;
-  if (!header) row.classList.add('email__row--loading');
-  if (selected && match.in_vault) row.classList.add('email__row--replace');
+// The rows of the page shown.
+function fillEmailRows(matches) {
+  const els = email.els;
+  const start = email.page * EMAIL_PAGE_SIZE;
+  const shown = matches.slice(start, start + EMAIL_PAGE_SIZE);
+  const ids = new Set(shown.map(match => match.id));
+  for (const id of els.rows.keys()) {
+    if (!ids.has(id)) els.rows.delete(id);
+  }
+  const rows = shown.map(match => {
+    let row = els.rows.get(match.id);
+    if (!row) {
+      row = emailRow(match.id);
+      els.rows.set(match.id, row);
+    }
+    row.fill(match);
+    return row.el;
+  });
+  placeChildren(els.list, rows.length ? rows : [els.noMatches]);
+}
 
-  const box = accEl('span', 'check', selected ? '\u2713' : '');
-  box.setAttribute('aria-checked', String(selected));
-  const subject = accEl('span', 'row-title', header ? (header.subject || t('email.no_subject')) : '\u2026');
-  const date = accEl('span', 'meta email__date-cell', header ? shortMonthDate(new Date(header.date)) : '');
-  const from = accEl('span', 'meta email__from', header ? emailSender(header.from) : '');
-  const status = accEl('span', 'label email__status',
-    match.in_vault ? (selected ? t('email.status.replace') : t('email.status.in_vault')) : t('email.status.new'));
-  row.append(box, subject, date, from, status);
-  row.title = header?.from ?? '';
-  row.addEventListener('click', () => emailToggle(match.id));
-  return row;
+function emailRow(id) {
+  const el = pressable(accEl('div', 'list-row email__row'));
+  const box = accEl('span', 'check');
+  const subject = accEl('span', 'row-title');
+  const date = accEl('span', 'meta email__date-cell');
+  const from = accEl('span', 'meta email__from');
+  const status = accEl('span', 'label email__status');
+  el.append(box, subject, date, from, status);
+  el.addEventListener('click', () => emailToggle(id));
+  const fill = match => {
+    const header = email.headers.get(id);
+    const selected = email.selected.has(id);
+    el.classList.toggle('email__row--loading', !header);
+    el.classList.toggle('email__row--replace', selected && match.in_vault);
+    box.textContent = selected ? '\u2713' : '';
+    box.setAttribute('aria-checked', String(selected));
+    subject.textContent = header ? (header.subject || t('email.no_subject')) : '\u2026';
+    date.textContent = header ? shortMonthDate(new Date(header.date)) : '';
+    from.textContent = header ? emailSender(header.from) : '';
+    status.textContent = match.in_vault ? (selected ? t('email.status.replace') : t('email.status.in_vault')) : t('email.status.new');
+    el.title = header?.from ?? '';
+  };
+  return { el, fill };
 }
 
 // "Hausverwaltung Krause" of `"Hausverwaltung Krause" <info@\u2026>`, else the address.
@@ -957,63 +1024,78 @@ function emailSender(from) {
   return name || from.replace(/[<>]/g, '').trim();
 }
 
-function renderEmailPager() {
-  const pager = accEl('div', 'meta email__pager');
-  const pages = emailPageCount();
-  const start = email.page * EMAIL_PAGE_SIZE;
-  const end = Math.min(start + EMAIL_PAGE_SIZE, email.matches.length);
-  const step = (label, title, page, disabled) => {
+function buildEmailPager() {
+  const els = email.els;
+  els.pager = accEl('div', 'meta email__pager');
+  const step = (label, title, by) => {
     const button = accEl('button', 'btn', label);
     button.type = 'button';
     titled(button, title);
-    button.disabled = disabled || email.searching;
-    button.addEventListener('click', () => emailShowPage(page));
+    button.addEventListener('click', () => emailShowPage(email.page + by));
     return button;
   };
-  pager.append(
-    step('\u2039', t('email.previous_page'), email.page - 1, email.page === 0),
-    accEl('span', '', t('email.page_of', { from: start + 1, to: end, n: email.matches.length })),
-    step('\u203a', t('email.next_page'), email.page + 1, email.page >= pages - 1));
-  return pager;
+  els.previous = step('\u2039', t('email.previous_page'), -1);
+  els.pageOf = accEl('span', '');
+  els.next = step('\u203a', t('email.next_page'), 1);
+  els.pager.append(els.previous, els.pageOf, els.next);
 }
 
-function renderEmailFooter() {
-  const footer = accEl('div', 'email__footer');
+function fillEmailPager() {
+  const els = email.els;
+  const start = email.page * EMAIL_PAGE_SIZE;
+  const end = Math.min(start + EMAIL_PAGE_SIZE, email.matches.length);
+  els.previous.disabled = email.page === 0 || email.searching;
+  els.next.disabled = email.page >= emailPageCount() - 1 || email.searching;
+  els.pageOf.textContent = t('email.page_of', { from: start + 1, to: end, n: email.matches.length });
+}
+
+function buildEmailFooter() {
+  const els = email.els;
+  els.footer = accEl('div', 'email__footer');
+  els.fetch = null;
+  els.fetchFor = null;
+  els.cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
+  els.cancel.type = 'button';
+  els.cancel.title = shortcutText('Escape');
+  els.cancel.addEventListener('click', closeEmailPage);
+  els.replacing = accEl('div', 'note email__warning');
+  els.readingBlocked = accEl('div', 'note email__warning', t('email.reading_blocked'));
+  els.analysisBlocked = accEl('div', 'note email__warning', t('email.analysis_blocked'));
+  els.fetchError = accEl('div', 'error-note');
+}
+
+function fillEmailFooter() {
+  const els = email.els;
   const n = email.selected.size;
   const replace = emailReplacing().map(m => m.id);
   const replacing = replace.length;
-  const label = email.fetching ? t('email.starting')
-    : email.attachments.enabled ? t('email.fetch_with_attachments', { n }) : t('email.fetch_n', { n });
-  const fetch = accEl('button', 'btn btn--primary', label);
-  fetch.type = 'button';
-  fetch.title = shortcutText('Ctrl+Enter');
-  fetch.disabled = !emailCanFetch();
+  const canFetch = emailCanFetch();
   // Replacing bodies takes a second click; another selection to replace
-  // asks again (the key). Red only while it can run.
-  if (replacing && !fetch.disabled) {
-    fetch.classList.add('btn--danger');
-    armedButton(fetch, t('email.replace_again', { n: replacing }), emailFetch,
-      `email_fetch ${replace.join(' ')}`);
-  } else {
-    fetch.addEventListener('click', emailFetch);
+  // asks again, on a button made for it. Red only while it can run.
+  const armedFor = replacing && canFetch ? replace.join(' ') : '';
+  if (!els.fetch || els.fetchFor !== armedFor) {
+    els.fetchFor = armedFor;
+    els.fetch = accEl('button', 'btn btn--primary');
+    els.fetch.type = 'button';
+    els.fetch.title = shortcutText('Ctrl+Enter');
+    if (armedFor) {
+      els.fetch.classList.add('btn--danger');
+      armedButton(els.fetch, t('email.replace_again', { n: replacing }), emailFetch);
+    } else {
+      els.fetch.addEventListener('click', emailFetch);
+    }
   }
-  email.els.fetch = fetch;
-
-  const cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
-  cancel.type = 'button';
-  cancel.title = shortcutText('Escape');
-  cancel.addEventListener('click', closeEmailPage);
-  footer.append(fetch, cancel);
-
-  if (replacing) {
-    footer.append(accEl('div', 'note email__warning', t('email.replacing', { n: replacing })));
+  // an armed button says so until it is pressed again or left
+  if (!els.fetch.hasAttribute('data-armed')) {
+    els.fetch.textContent = email.fetching ? t('email.starting')
+      : email.attachments.enabled ? t('email.fetch_with_attachments', { n }) : t('email.fetch_n', { n });
   }
-  if (emailReadingBlocked(email.attachments)) {
-    footer.append(accEl('div', 'note email__warning', t('email.reading_blocked')));
-  }
-  if (emailAnalysisBlocked(email.analysis)) {
-    footer.append(accEl('div', 'note email__warning', t('email.analysis_blocked')));
-  }
-  if (email.fetchError) footer.append(accEl('div', 'error-note', email.fetchError));
-  return footer;
+  els.fetch.disabled = !canFetch;
+  els.replacing.textContent = t('email.replacing', { n: replacing });
+  els.fetchError.textContent = email.fetchError ?? '';
+  placeChildren(els.footer, [els.fetch, els.cancel,
+    ...(replacing ? [els.replacing] : []),
+    ...(emailReadingBlocked(email.attachments) ? [els.readingBlocked] : []),
+    ...(emailAnalysisBlocked(email.analysis) ? [els.analysisBlocked] : []),
+    ...(email.fetchError ? [els.fetchError] : [])]);
 }

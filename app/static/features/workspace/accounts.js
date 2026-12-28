@@ -6,7 +6,7 @@
 // input until the host has checked it; then it shows as text with its pen.
 // A model picker's way here is the `accounts.open` action
 // (`openAccountsPage`). The Email row's auto-sync is Fetch email's
-// (`renderEmailSync`); a synced calendar's Work of is its vault entity's
+// (`fillEmailSync`); a synced calendar's Work of is its vault entity's
 // (`workOf`); the user's own Google client, in a build without one,
 // is client.js's. The sidebar follows `accounts_rev` (app.js).
 
@@ -31,13 +31,13 @@ import {
   listDetailPage, listSection, markCurrent, notice, pageList, replaceVaultPage, sentDrafts, stat, statCell, stats,
 } from '../../ui/page.js';
 import { openVaultOp } from '../../ui/page.js';
-import { fieldEditKey, fieldEdits, fillPenField, keepingFocus, penField } from '../../ui/field.js';
+import { fieldEditKey, fieldEdits, fillPenField, penField } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { AI_PROVIDERS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd } from './models.js';
 import { aiLimitReached } from './models.js';
 import { isAiAccount } from './models.js';
 import { WATCH_READ_STEP, watchType } from './folders.js';
-import { renderEmailSync } from '../import/email.js';
+import { fillEmailSync } from '../import/email.js';
 import { openContactsImport } from '../import/contacts.js';
 import { googleClientPart, hasGoogleClient, ownGoogleClient } from './client.js';
 import { contactMenu } from '../facts.js';
@@ -375,7 +375,7 @@ function accessRows(account) {
       setSeg(seg, levels[key] ?? 'off', pendingConnect !== null);
       nodes.push(row);
       if (key === 'email' && connected && (granted.scope?.email ?? 'off') !== 'off') {
-        nodes.push(renderEmailSync(granted, scheduleRenderAccounts));
+        nodes.push(fillEmailSync(granted, scheduleRenderAccounts));
       }
       if (key === 'calendar' && connected && granted.scope?.calendar !== 'off') {
         calendars ??= calendarSources(account);
@@ -388,8 +388,7 @@ function accessRows(account) {
         nodes.push(contacts.el);
       }
     }
-    // the auto-sync's box is made anew: what had the focus in it gets it back
-    keepingFocus(el, () => placeChildren(el, nodes));
+    placeChildren(el, nodes);
   };
   return { el, fill };
 }

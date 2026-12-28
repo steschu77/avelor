@@ -318,42 +318,12 @@ function makePenInput(f) {
 // ----------------------------------------------------------------------------
 // File name patterns (`*.pdf`) of `owner`: a chip per pattern (click to
 // remove it), then an input that adds what is typed on Enter (several
-// separated by commas). `onChange(patterns)` gets the list as changed;
-// `rerender` (the page's scheduler) runs for an Enter that adds nothing. A
-// watch's file types, and the attachments an email filter saves.
-export function renderPatternField(owner, patterns, onChange, rerender) {
-  const chips = patterns.map(pattern => {
-    const chip = accEl('button', 'chip chip--action chip--mono', `${pattern} \u00d7`);
-    chip.type = 'button';
-    chip.title = t('field.remove_pattern', { pattern });
-    chip.addEventListener('click', () => onChange(patterns.filter(p => p !== pattern)));
-    return chip;
-  });
-
-  const key = fieldEditKey(owner, 'pattern');
-  const input = accEl('input', 'form-input mono mono--small');
-  input.type = 'text';
-  input.placeholder = patterns.length ? t('field.add') : t('field.add_pattern');
-  input.spellcheck = false;
-  input.autocomplete = 'off';
-  input.dataset.focusKey = key;
-  input.value = fieldEdits.get(key)?.value ?? '';
-  input.addEventListener('input', () => fieldEdits.set(key, { value: input.value }));
-  input.addEventListener('keydown', e => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const added = input.value.split(/[,;]/).map(p => p.trim()).filter(p => p && !patterns.includes(p));
-    fieldEdits.delete(key);
-    if (added.length) onChange([...patterns, ...new Set(added)]);
-    else rerender();
-  });
-  return [...chips, input];
-}
-
-// The same list kept in `field` (a form row's field, which holds nothing
-// else): `patternField` builds it, `fillPatternField` places a chip per
-// pattern, kept by pattern, before the input, which stays. Enter adds to
-// the patterns filled last and empties the input.
+// separated by commas). `onChange(patterns)` gets the list as changed. A
+// watch's file types, and the attachments an email filter saves. Kept in
+// `field` (a form row's field, which holds nothing else): `patternField`
+// builds it, `fillPatternField` places a chip per pattern, kept by pattern,
+// before the input, which stays. Enter adds to the patterns filled last and
+// empties the input.
 export function patternField(field, owner, onChange) {
   const f = { field, key: fieldEditKey(owner, 'pattern'), onChange, patterns: [], chips: new Map() };
   const input = accEl('input', 'form-input mono mono--small');
