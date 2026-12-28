@@ -27,7 +27,7 @@ import { isDirty, savesInFlight, startReload, trySave } from './documents.js';
 // `select(id)` is the selection afterwards, `id` the answer's (a new thread
 // or project, the id a reloaded file has now); after a failure or a
 // conflict the selection stays. Each is applied minus anything that no
-// longer exists; publishing it rebuilds the panel's cards (`threads_rev`).
+// longer exists; publishing it rebuilds the panel's cards (`cards_rev`).
 // Without `select`, nothing is published: an entity's own fields, which the
 // cards follow from its push (features/panel/panel.js's `refreshCardChips`),
 // so a field keeps the focus. A conflict (a file changed outside the app,

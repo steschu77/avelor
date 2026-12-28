@@ -43,7 +43,7 @@ const scheduleLinkedLists = oncePerFrame(() => {
   if (shownContextTab() === 'linked') renderLinkedLists();
 });
 store.subscribe([
-  state => state.entities_rev, state => state.threads_rev, state => state.selected_project,
+  state => state.entities_rev, state => state.cards_rev, state => state.selected_project,
   state => state.selected_source, state => state.selected_labels, state => state.word_filter,
 ], scheduleLinkedLists);
 

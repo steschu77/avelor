@@ -210,5 +210,5 @@ function addLinkChip(statement, transaction) {
 
 store.subscribe([
   state => state.selected_lens, state => state.selected_entity, state => state.selected_transaction,
-  state => state.entities_rev, state => state.projects_rev, state => state.threads_rev,
+  state => state.entities_rev, state => state.projects_rev, state => state.cards_rev,
 ], (_values, state) => renderTransactionCard(state));

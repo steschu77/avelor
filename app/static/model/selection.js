@@ -96,7 +96,7 @@ export function dayShows(doc_id) {
 
 // ----------------------------------------------------------------------------
 // The one exit of every thread-membership change: publishes the new
-// selection and bumps `threads_rev`, so `renderPanel` rebuilds the cards
+// selection and bumps `cards_rev`, so `renderPanel` rebuilds the cards
 // even when neither selection changed (e.g. a member was added), and the
 // table shows the threads as they are now (app.js).
 // The same entity and thread leave the rest as it is; a new entity's card is
@@ -107,7 +107,7 @@ function commitThreadChange({ selected_entity, selected_thread }) {
   const opened = selected_thread && selected_thread !== state.selected_thread;
   const changed = selected_entity !== state.selected_entity || selected_thread !== state.selected_thread;
   const patch = changed ? { selected_entity, selected_thread, selected_new: opened ? null : selected_new } : {};
-  setSelection(patch, { threads_rev: state.threads_rev + 1 });
+  setSelection(patch, { cards_rev: state.cards_rev + 1 });
 }
 
 // ----------------------------------------------------------------------------

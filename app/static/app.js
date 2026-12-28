@@ -78,7 +78,7 @@ store.subscribe(state => state.entities_rev, () => {
 });
 store.subscribe([state => state.projects_rev, state => state.accounts_rev, state => state.watches_rev],
   () => scheduleRenderSidebar());
-store.subscribe([state => state.threads_rev, state => state.projects_rev],
+store.subscribe([state => state.cards_rev, state => state.projects_rev],
   () => invalidateLenses('documents', 'timeline', 'bank', 'people'));
 store.subscribe(state => state.watches_rev, () => invalidateLenses('bank'));
 

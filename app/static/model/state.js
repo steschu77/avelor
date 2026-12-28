@@ -37,10 +37,12 @@ export const store = createStore({
   // the page's preferences, strings by key: the host fills them into the
   // page (#prefs, page.rs); `savePrefs` changes them; always replaced
   prefs: JSON.parse($('prefs')?.textContent || '{}'),
-  // *_rev: bumped on every change on projects, threads, accounts, folder watches, entities,
+  // the panel's cards are built anew: bumped at the end of every structural
+  // edit, failed ones too (model/selection.js)
+  cards_rev: 0,
+  // *_rev: bumped on every change on projects, accounts, folder watches, entities,
   // the vault's settings, and on every body an editor saved
   projects_rev: 0,
-  threads_rev: 0,
   accounts_rev: 0,
   watches_rev: 0,
   entities_rev: 0,

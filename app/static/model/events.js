@@ -195,10 +195,10 @@ function forgetVault() {
   projects.clear();
   threads.clear();
 
-  const { projects_rev, threads_rev, entities_rev } = store.getState();
+  const { projects_rev, cards_rev, entities_rev } = store.getState();
   setSelection({ selected_entity: null, selected_thread: null }, {
     selected_project: null, selected_source: null, selected_labels: [], ...NO_WORDS,
-    projects_rev: projects_rev + 1, threads_rev: threads_rev + 1, entities_rev: entities_rev + 1,
+    projects_rev: projects_rev + 1, cards_rev: cards_rev + 1, entities_rev: entities_rev + 1,
   });
 }
 

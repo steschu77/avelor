@@ -67,7 +67,7 @@ let renderedDayIds = []; // the entities it lists (cards and rows), in order
 const dayRows = new Map(); // doc_id -> the row of a task it lists, not opened
 let renderedLeg = []; // the parts of the leg shown, in their order on the route
 let renderedNew = null; // the new entity whose card covers the rest, or null
-let renderedRev = -1; // the `threads_rev` the current cards were built for
+let renderedRev = -1; // the `cards_rev` the current cards were built for
 let focusedDocId = null; // the card currently marked aria-selected
 
 const threadIconEl = $('thread-icon');
@@ -565,17 +565,17 @@ function renderPanel(selected) {
   panelLegViewEl.hidden = mode !== 'leg';
   panelDocViewEl.hidden = mode === 'day' || mode === 'thread' || mode === 'transaction' || mode === 'leg' || mode === 'new';
 
-  const stale = state.threads_rev !== renderedRev;
+  const stale = state.cards_rev !== renderedRev;
 
   if (mode === 'new') {
     if (!renderedNew) renderNewCard(entities.get(state.selected_new));
   } else if (mode === 'day') {
     const day = state.selected_day ?? dayStart(new Date());
     if (renderedDay?.getTime() !== day.getTime()) {
-      renderedRev = state.threads_rev;
+      renderedRev = state.cards_rev;
       renderDay(day);
     } else if (stale) {
-      renderedRev = state.threads_rev;
+      renderedRev = state.cards_rev;
       refreshDay();
     } else if (dayRows.has(state.selected_entity)) {
       refreshDay(); // a task's row selected: it opens into its card
@@ -584,26 +584,26 @@ function renderPanel(selected) {
     }
   } else if (mode === 'leg') {
     if (stale || state.selected_leg.join() !== renderedLeg.join()) {
-      renderedRev = state.threads_rev;
+      renderedRev = state.cards_rev;
       renderLeg(state.selected_leg, state.selected_entity);
     } else if (state.selected_entity !== focusedDocId) {
       focusMessage(state.selected_entity);
     }
   } else if (mode === 'thread') {
     if (stale || state.selected_thread !== renderedThreadId) {
-      renderedRev = state.threads_rev;
+      renderedRev = state.cards_rev;
       renderThread(state.selected_thread, state.selected_entity);
     } else if (state.selected_entity !== focusedDocId) {
       focusMessage(state.selected_entity);
     }
   } else if (mode === 'document') {
     if (stale || state.selected_entity !== renderedDocId) {
-      renderedRev = state.threads_rev;
+      renderedRev = state.cards_rev;
       renderDocument(entities.get(state.selected_entity));
     }
   } else if (mode === 'none') {
     if (renderedDocId || renderedThreadId || renderedLeg.length || !docContentEl.querySelector('.empty')) {
-      renderedRev = state.threads_rev;
+      renderedRev = state.cards_rev;
       renderEmpty();
     }
   }
@@ -1104,7 +1104,7 @@ export function leaveCardEditMode() {
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
   state => state.selected_thread, state => state.selected_transaction, state => state.selected_leg,
-  state => state.selected_new, state => state.threads_rev,
+  state => state.selected_new, state => state.cards_rev,
 ], (_values, state) => renderPanel(state));
 
 // The cards' heads, event details, chips, links, attachments and threads

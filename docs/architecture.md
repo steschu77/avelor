@@ -737,7 +737,7 @@ keeps what is pressed, and `setSeg` presses another.
 
 The store (`model/state.js`) holds selection and UI state, the documents
 with unsaved edits, the conflicts and the notices, plus revision counters
-(`projects_rev`, `threads_rev`, `accounts_rev`, …). The domain data lives
+(`projects_rev`, `cards_rev`, `accounts_rev`, …). The domain data lives
 in Maps outside it (`entities`, `projects`, `threads`, `accounts`,
 `watches`, in `model/entities.js`), changed in place; `aliases` follows
 `entities` (`keepAliases`). Only the host's

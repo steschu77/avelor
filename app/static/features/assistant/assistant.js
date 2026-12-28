@@ -69,7 +69,7 @@ registerAction({
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
   state => state.selected_thread, state => state.selected_transaction, state => state.selected_leg,
-  state => state.selected_new, state => state.threads_rev,
+  state => state.selected_new, state => state.cards_rev,
 ], (_values, state) => assistantShow(state));
 
 // An AI conversation about an entity or a thread, selected in a lens, on the dashboard

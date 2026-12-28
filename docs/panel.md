@@ -32,14 +32,14 @@ sequenceDiagram
     A->>S: setSelection({ selected_entity }) -- its thread follows
     S->>L: renderPanel(state) -- the one panel subscriber
     L->>L: panelMode(state) -- 'thread': set panels' hidden first
-    L->>L: renderThread(selected_thread, selected_entity) -- only if thread or threads_rev changed
+    L->>L: renderThread(selected_thread, selected_entity) -- only if thread or cards_rev changed
     L->>L: threadMembers() -- filter entities, sort by date, then id
     L->>L: one createMessageController() per member, focus + scroll
 ```
 
 What the panel shows is state, not a sequence of render calls: the store
 holds `selected_entity`, `selected_thread`, `selected_transaction`,
-`selected_leg`, `selected_new`, `selected_day` and `threads_rev`, and
+`selected_leg`, `selected_new`, `selected_day` and `cards_rev`, and
 `renderPanel` derives everything else from them and the lens
 (`panel.md#panel-state`).
 
@@ -204,9 +204,9 @@ These store keys decide what the panel shows:
 - `selected_day` — the day the calendar's panel shows,
 - `selected_new` — the new entity whose card is open (`#new-entries`), or
   `null` (any other selection leaves the card),
-- `threads_rev` — bumped by every thread/membership change, so the cards
-  are rebuilt even when neither selection changes (e.g. a member was
-  added).
+- `cards_rev` — the cards are built anew: bumped at the end of every
+  structural edit, a failed one too, even when neither selection changes
+  (e.g. a member was added).
 
 `setSelection(patch)` (`model/selection.js`) alone writes the selection's
 keys: it is given what is selected, and what goes with it follows, as said
@@ -234,7 +234,7 @@ scroll call runs against it — scrolling inside a hidden ancestor is a
 silent no-op with no layout box to scroll against. It is idempotent: it
 remembers what it built (`renderedThreadId`, `renderedDocId`,
 `renderedLeg`, `renderedRev`) and only rebuilds cards when the shown
-thread, leg or standalone entity, or `threads_rev`, changed.
+thread, leg or standalone entity, or `cards_rev`, changed.
 
 The new entity's card is the exception: it is built once over the view it
 covers, whose cards stay, and torn down when it is left (`renderNewCard`,
@@ -431,7 +431,7 @@ on at midnight. Its head's New event makes an event on that day
   stays keeps its editor and its place in the DOM and takes its
   occurrence's head and details, a new one is built, one gone is torn down
   (an edit in it saved first). `renderPanel` rebuilds the day only for
-  another day; a `threads_rev` bump re-keys it (`refreshDay`), as the
+  another day; a `cards_rev` bump re-keys it (`refreshDay`), as the
   calendar lens's render does once per frame after entity and filter
   changes.
 - A click on an event or a task in the month grid selects its day and the
@@ -1011,7 +1011,7 @@ Membership is edited, and entities deleted, by the host, never on the page
 (`api.md#structure`) sent through `structureCall(cmd, args,
 select)`; once it is answered, `select(id)` (the answer's `id`) is applied
 through **`commitThreadChange({ selected_entity, selected_thread })`**,
-which publishes it with a bumped `threads_rev`; `renderPanel` takes it
+which publishes it with a bumped `cards_rev`; `renderPanel` takes it
 from there. By then the host's pushes have already updated `entities` and
 `threads` to what is on disk. After a failure the current selection is
 kept. Either way, an entity or thread that no longer exists is dropped

@@ -91,7 +91,7 @@ store.subscribe(contextTarget, () => {
 const scheduleTaskList = oncePerFrame(() => {
   if (shownContextTab() === 'task') renderTaskList();
 });
-store.subscribe([state => state.entities_rev, state => state.threads_rev], scheduleTaskList);
+store.subscribe([state => state.entities_rev, state => state.cards_rev], scheduleTaskList);
 
 // Show the tasks of what the panel shows; the same target's part stays as
 // it is (and keeps the focus), only its list is built again. `focus`:
