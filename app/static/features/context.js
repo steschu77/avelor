@@ -10,12 +10,16 @@ import { $, accEl } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { entities, isLensConversation } from '../model/entities.js';
 import { store } from '../model/state.js';
+import { tabStrip, tieTab } from '../ui/tab-strip.js';
 import { coveredMode, expandPanel, selectDocument } from './selection.js';
 import { dayShows } from './selection.js';
 
 const contextTabsEl = $('context-tabs');
 const contextTabs = []; // { id, title, el, show, button }, in the strip's order
 let contextTab = null; // the id of the tab shown
+
+// An arrow shows its tab at once, the focus staying on the strip.
+const markTab = tabStrip(contextTabsEl, button => selectContextTab(contextTabs.find(tab => tab.button === button).id));
 
 export function shownContextTab() {
   return contextTab;
@@ -29,12 +33,11 @@ export function shownContextTab() {
 export function registerContextTab(tab) {
   const button = accEl('button');
   button.type = 'button';
-  button.setAttribute('role', 'tab');
   button.textContent = tab.title;
   button.addEventListener('click', () => selectContextTab(tab.id, true));
   contextTabs.push({ ...tab, button });
   contextTabsEl.append(button);
-  tab.el.setAttribute('role', 'tabpanel');
+  tieTab(button, tab.el);
   selectContextTab(contextTab ?? tab.id);
 }
 
@@ -54,7 +57,7 @@ export function selectContextTab(id, focus = false) {
   contextTab = id;
   for (const tab of contextTabs) {
     const shown = tab.id === id;
-    tab.button.setAttribute('aria-selected', String(shown));
+    if (shown) markTab(tab.button);
     tab.el.hidden = !shown;
     if (shown) tab.show?.(focus);
   }

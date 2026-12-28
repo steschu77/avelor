@@ -7,9 +7,18 @@ import { oncePerFrame } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { savePrefs, store } from '../../model/state.js';
+import { tabStrip, tieTab } from '../../ui/tab-strip.js';
 import { selectLens } from '../selection.js';
 
 const lensViewEls = {}; // lens id -> its element in the main view
+
+// The tabs: an arrow only moves the focus. The Assistant's lens takes
+// the focus once shown, which would end the way there, so Enter or Space shows
+// it.
+const tabsEl = document.querySelector('.topbar .tabs');
+const tabEls = new Map([...tabsEl.children].map(tabEl => [tabEl.dataset.lens, tabEl]));
+const markTab = tabStrip(tabsEl);
+markTab(tabEls.get(store.getState().selected_lens));
 
 // The lenses showing entities render at most once per frame, and only the
 // visible one: `invalidateLenses` marks the named lenses (all by default)
@@ -22,6 +31,7 @@ const staleLenses = new Set();
 // `render()`: the render of a lens that shows entities.
 export function registerLens(id, el, render) {
   lensViewEls[id] = el;
+  tieTab(tabEls.get(id), el);
   if (render) lensRenders[id] = render;
   el.hidden = id !== store.getState().selected_lens;
 }
@@ -38,10 +48,7 @@ export function invalidateLenses(...lenses) {
 
 store.subscribe(state => state.selected_lens,
   selected_lens => {
-    for (const tabEl of document.querySelectorAll('.tabs > [data-lens]')) {
-      tabEl.setAttribute('aria-selected', String(tabEl.dataset.lens === selected_lens));
-    }
-
+    markTab(tabEls.get(selected_lens));
     for (const [lens, el] of Object.entries(lensViewEls)) {
       el.hidden = lens !== selected_lens;
     }
@@ -59,13 +66,11 @@ export function restoreLens() {
   });
 }
 
-for (const tabEl of document.querySelectorAll('.tabs > [data-lens]')) {
-  tabEl.addEventListener('click', () => selectLens(tabEl.dataset.lens));
-}
+for (const [lens, tabEl] of tabEls) tabEl.addEventListener('click', () => selectLens(lens));
 
 // Ctrl+1, Ctrl+2, ... show the lenses in the tabs' order.
-[...document.querySelectorAll('.tabs > [data-lens]')].forEach((tabEl, i) => registerAction({
-  id: `lens.${tabEl.dataset.lens}`, group: 'go', title: tabEl.textContent, icon: '#i-arrow-right',
+[...tabEls].forEach(([lens, tabEl], i) => registerAction({
+  id: `lens.${lens}`, group: 'go', title: tabEl.textContent, icon: '#i-arrow-right',
   place: 'lens', end: () => t('palette.lens'), shortcut: `Ctrl+${i + 1}`,
-  run: () => selectLens(tabEl.dataset.lens),
+  run: () => selectLens(lens),
 }));

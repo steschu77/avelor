@@ -877,7 +877,12 @@ goes from one to the next, a row or a day included, and **Enter** or
 **Space** presses it, as a click would. A control shown on hover shows
 while its row has the focus too. In a menu **Up** and **Down** move the
 highlight and **Enter** runs it, **Right** opens a submenu and **Left**
-goes back; a focused grip moves with **Left** and **Right**. A pill's
+goes back; a focused grip moves with **Left** and **Right**. The lens tabs
+and the context column's are one stop for Tab each (`ui/tab-strip.js`):
+**Left** and **Right** go from tab to tab, round at the ends, **Home** and
+**End** to the first and the last. An arrow shows the context column's tab
+at once; of the lens tabs it only moves the focus, and Enter or Space shows
+the lens, as the Assistant lens takes the focus once it is shown. A pill's
 menu, a card's and the project header's open by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
 table or code, and goes on elsewhere (`editor.md#keys`); Esc leaves edit
 mode, back on its pen. Left to the mouse: the Dashboard's cards reordered, a scan's pages in any

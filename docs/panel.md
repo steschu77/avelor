@@ -450,7 +450,8 @@ on at midnight. Its head's New event makes an event on that day
 The context column of the expanded or half-open panel has tabs about what
 the panel shows (`features/context.js`: `registerContextTab`,
 `selectContextTab`).
-A tab picked by its button focuses its first field. A task made for an
+A tab clicked focuses its first field; one reached by an arrow key shows
+with the focus staying on the strip (`ui.md#keys-and-actions`). A task made for an
 entry covers it without replacing the selection: the tabs stay about the
 entry under its card (`#new-entries`, `coveredMode`,
 `features/selection.js`).

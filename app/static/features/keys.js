@@ -51,6 +51,8 @@ export const KEY_GROUPS = [
     keys: [
       key(t('keys.in_menu'), ['Up', 'Down']),
       key(t('keys.submenu'), ['Right', 'Left']),
+      key(t('keys.tabs'), ['Left', 'Right']),
+      key(t('keys.first_last_tab'), ['Home', 'End']),
       key(t('keys.divider'), ['Left', 'Right']),
     ],
   },
