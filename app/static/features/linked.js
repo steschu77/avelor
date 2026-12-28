@@ -3,8 +3,8 @@
 // links to and those that link to it -- and a search over the titles in
 // the vault panel's filter to link it to another. The card's Link button
 // opens it (`openLinkedTab`). A target's part is built once, so the search
-// keeps its focus and its text; the lists are built again as the entities
-// or the filter change. Links are written with `setLinkLocal`.
+// keeps its focus and its text; the lists are drawn anew as the entities
+// or the filter change (`drawRows`). Links are written with `setLinkLocal`.
 
 import { registerAction } from '../core/actions.js';
 import { $, accEl, oncePerFrame } from '../core/dom.js';
@@ -18,6 +18,7 @@ import {
 } from '../model/entities.js';
 import { linksOf } from '../model/links.js';
 import { setLinkLocal } from '../model/structure.js';
+import { drawRows } from '../ui/field.js';
 import { informUndoable } from '../ui/statusbar.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
@@ -54,7 +55,7 @@ function linkedWritable(id) {
 }
 
 // Show the links of what the panel shows; the same target's part stays as
-// it is (and keeps the focus), only its lists are built again. `focus`:
+// it is (and keeps the focus), only its lists are drawn anew. `focus`:
 // the search takes it.
 function renderLinkedTab(focus = false) {
   const target = contextTarget(store.getState());
@@ -110,15 +111,16 @@ function renderLinkedLists() {
   const unlink = id => (linkedWritable(id) ? () => setLinkLocal(id, null) : null);
   const none = () => accEl('div', 'meta linked__none', t('linked.none'));
 
-  linkedShown.els.to.replaceChildren(to ? linkedRow(to, { onRemove: unlink(target) }) : none());
+  const keyed = (key, id, options) => [key, linkedRow(id, { key, ...options })];
   const rows = [
-    ...from.map(id => linkedRow(id, { onRemove: unlink(id) })),
-    ...items.map(item => linkedRow(item.doc_id, {
+    ...from.map(id => keyed(id, id, { onRemove: unlink(id) })),
+    ...items.map((item, i) => keyed(`${item.doc_id}:${item.transaction ?? `at-${i}`}`, item.doc_id, {
       label: item.title || null,
       onPick: item.transaction ? () => selectTransaction(item.doc_id, item.transaction) : null,
     })),
   ];
-  linkedShown.els.from.replaceChildren(...(rows.length ? rows : [none()]));
+  drawRows(linkedShown.els.to, [to ? keyed(to, to, { onRemove: unlink(target) }) : ['', none()]], renderLinkedLists);
+  drawRows(linkedShown.els.from, rows.length ? rows : [['', none()]], renderLinkedLists);
   renderLinkedResults();
 }
 
@@ -126,11 +128,12 @@ function renderLinkedLists() {
 function renderLinkedResults() {
   const { target, query, els } = linkedShown;
   if (!els.results) return;
-  const rows = linkedResults(target, query).map(id => linkedRow(id, {
+  const rows = linkedResults(target, query).map(id => [id, linkedRow(id, {
+    key: id,
     title: t('linked.link_this'),
     onPick: () => relink(target, id),
-  }));
-  els.results.replaceChildren(...(rows.length ? rows : [accEl('div', 'meta linked__none', t('linked.no_match'))]));
+  })]);
+  drawRows(els.results, rows.length ? rows : [['', accEl('div', 'meta linked__none', t('linked.no_match'))]], renderLinkedResults);
 }
 
 // Link `target` to `to` (`setLinkLocal`), the Linked tab's pick.
@@ -178,6 +181,7 @@ function linkedResults(target, query, {
 export function linkMenuChip(title, pick) {
   const add = accEl('button', 'chip chip--action', '+');
   add.type = 'button';
+  add.dataset.focusKey = 'link-add';
   titled(add, title);
   add.addEventListener('click', () => showLinkMenu(add, pick));
   return add;
@@ -207,13 +211,15 @@ registerAction({ id: 'linked.pick', run: showLinkMenu });
 // One row: the icon, the title -- `label` instead, for a transaction --
 // and the date of `id`, `meta` in its place (the Tasks tab's,
 // features/new.js). A click on the title selects it, or runs `onPick`
-// (titled `title`); an x calls `onRemove` (none without it).
-export function linkedRow(id, { label = null, title = t('linked.show_it'), meta = null, onPick = null, onRemove = null } = {}) {
+// (titled `title`); an x calls `onRemove` (none without it). `key`, one of
+// its own among the rows beside it, makes the focus keys (`drawRows`).
+export function linkedRow(id, { key = null, label = null, title = t('linked.show_it'), meta = null, onPick = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const row = accEl('div', 'list-row linked__row');
   const name = accEl('button', 'row-title linked__name', label ?? (target?.title || t('untitled')));
   name.type = 'button';
   name.title = title;
+  if (key) name.dataset.focusKey = key;
   name.addEventListener('click', onPick ?? (() => selectById(id)));
   const date = meta ?? accEl('span', 'meta', target?.date ? DATE_FORMAT.format(target.date) : '');
   row.append(iconEl(target?.icon ?? '', 'linked__icon'), name, date);
@@ -222,6 +228,7 @@ export function linkedRow(id, { label = null, title = t('linked.show_it'), meta 
     remove.type = 'button';
     remove.append(iconEl('#i-dismiss'));
     remove.title = t('panel.unlink');
+    if (key) remove.dataset.focusKey = `${key}:remove`;
     remove.addEventListener('click', onRemove);
     row.append(remove);
   }

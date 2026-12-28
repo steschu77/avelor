@@ -170,7 +170,7 @@ function renderCardChips(doc_id, row) {
     }));
   }
   drawRows(row, chips.map(chip => [`${chip.dataset.project ?? ''}\n${chip.textContent}`, chip]), () => renderCardChips(doc_id, row));
-  row.hidden = !chips.length;
+  row.hidden = !row.children.length;
 }
 
 // A project was renamed: its chips in the panel take the new name, without
@@ -187,29 +187,26 @@ function renameProjectChips() {
 // it links to, then those linking to it -- but the conversations about it, which
 // the Conversation tab lists, and its attachments, which have a block of
 // their own (`renderCardAttachments`). An x where the entity holding the
-// link can be written; none on a transaction, whose chip selects it. The row is
-// hidden while empty.
+// link can be written; none on a transaction, whose chip selects it. Drawn as
+// the chips above; the row is hidden while empty.
 function renderCardLinks(doc_id, row) {
   const { to, from, items } = linksOf(doc_id);
   const writable = id => (entities.get(id) ?? threads.get(id))?.writable;
-  const chips = [];
-  if (to) {
-    chips.push(linkChip(to, { onRemove: writable(doc_id) ? () => setLinkLocal(doc_id, null) : null }));
-  }
+  const rows = [];
+  const add = (key, id, options) => rows.push([key, linkChip(id, { key, ...options })]);
+  if (to) add(`to:${to}`, to, { onRemove: writable(doc_id) ? () => setLinkLocal(doc_id, null) : null });
   for (const id of from) {
     const doc = entities.get(id);
     if (isAiConversation(doc) || doc?.document?.original) continue;
-    chips.push(linkChip(id, { incoming: true, onRemove: writable(id) ? () => setLinkLocal(id, null) : null }));
+    add(`from:${id}`, id, { incoming: true, onRemove: writable(id) ? () => setLinkLocal(id, null) : null });
   }
-  for (const item of items) {
-    chips.push(linkChip(item.doc_id, {
-      incoming: true,
-      label: item.title || linkTarget(item.doc_id)?.title,
-      onSelect: item.transaction ? () => selectTransaction(item.doc_id, item.transaction) : null,
-    }));
-  }
-  row.replaceChildren(...chips);
-  row.hidden = !chips.length;
+  items.forEach((item, i) => add(`item:${item.doc_id}:${item.transaction ?? `at-${i}`}`, item.doc_id, {
+    incoming: true,
+    label: item.title || linkTarget(item.doc_id)?.title,
+    onSelect: item.transaction ? () => selectTransaction(item.doc_id, item.transaction) : null,
+  }));
+  drawRows(row, rows, () => renderCardLinks(doc_id, row));
+  row.hidden = !row.children.length;
 }
 
 // Fill `block` with the attachments of the card `doc_id`: the documents
@@ -217,7 +214,7 @@ function renderCardLinks(doc_id, row) {
 // an email's attachments), a row each with its type's icon, its title, which
 // selects it, its size (and "encrypted" for an encrypted PDF), and Open; a
 // double-click on the row opens it too
-// (`openOriginal`). The block is hidden while there are none.
+// (`openOriginal`). Drawn as the links; the block is hidden while there are none.
 function renderCardAttachments(doc_id, block) {
   const rows = [];
   for (const id of linksOf(doc_id).from) {
@@ -229,10 +226,12 @@ function renderCardAttachments(doc_id, block) {
     row.title = t('panel.double_click_open', { name });
     const title = accEl('button', 'chip__name row-title', doc.title || name);
     title.type = 'button';
+    title.dataset.focusKey = `attachment:${id}`;
     title.addEventListener('click', () => selectById(id));
     const open = accEl('button', 'icon-btn icon-btn--quiet');
     open.type = 'button';
     open.title = t('file.open');
+    open.dataset.focusKey = `attachment:${id}:open`;
     open.append(iconEl('#i-open'));
     open.addEventListener('click', () => openOriginal(id));
     const facts = [original.size != null ? fileSize(original.size) : '', original.encrypted ? t('file.encrypted') : ''];
@@ -241,10 +240,10 @@ function renderCardAttachments(doc_id, block) {
     row.addEventListener('dblclick', e => {
       if (!e.target.closest('button')) openOriginal(id);
     });
-    rows.push(row);
+    rows.push([id, row]);
   }
-  block.replaceChildren(...rows);
-  block.hidden = !rows.length;
+  drawRows(block, rows, () => renderCardAttachments(doc_id, block));
+  block.hidden = !block.children.length;
 }
 
 // The blocks other modules add to every card (a recurring payment's,

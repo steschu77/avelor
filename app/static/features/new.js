@@ -14,6 +14,7 @@ import { linksOf } from '../model/links.js';
 import { makeNew } from '../model/new-entry.js';
 import { entities, projectsFor } from '../model/entities.js';
 import { docIcon } from '../ui/icons.js';
+import { drawRows } from '../ui/field.js';
 import { showMenu } from '../ui/menu.js';
 import { contextTarget, registerContextTab, shownContextTab } from './context.js';
 import { byDoneDesc, byDue, taskWhen } from './dashboard/cards.js';
@@ -94,7 +95,7 @@ const scheduleTaskList = oncePerFrame(() => {
 store.subscribe([state => state.entities_rev, state => state.cards_rev], scheduleTaskList);
 
 // Show the tasks of what the panel shows; the same target's part stays as
-// it is (and keeps the focus), only its list is built again. `focus`:
+// it is (and keeps the focus), only its list is drawn anew. `focus`:
 // + Task takes it.
 function renderTaskTab(focus = false) {
   const target = contextTarget(store.getState());
@@ -120,7 +121,8 @@ function buildTaskTab(target) {
 
 // The tasks that link to the target shown, as the board orders them: the
 // open ones by due date, then the done ones, the last done first. A row
-// selects its task.
+// selects its task; one that is pressed stays until its click has run
+// (`drawRows`).
 function renderTaskList() {
   const target = tasksShown?.target;
   if (!target) return;
@@ -128,11 +130,11 @@ function renderTaskList() {
   const done = doc => doc.task.status === 'done';
   const today = dayStart(new Date());
   const rows = [...tasks.filter(doc => !done(doc)).sort(byDue), ...tasks.filter(done).sort(byDoneDesc)].map(doc => {
-    const row = linkedRow(doc.doc_id, { meta: taskWhen(doc, done(doc), today) ?? accEl('span', 'meta') });
+    const row = linkedRow(doc.doc_id, { key: doc.doc_id, meta: taskWhen(doc, done(doc), today) ?? accEl('span', 'meta') });
     row.classList.toggle('linked__row--done', done(doc));
-    return row;
+    return [doc.doc_id, row];
   });
-  tasksShown.els.list.replaceChildren(...(rows.length ? rows : [accEl('div', 'meta linked__none', t('task.none'))]));
+  drawRows(tasksShown.els.list, rows.length ? rows : [['', accEl('div', 'meta linked__none', t('task.none'))]], renderTaskList);
 }
 
 // A new task for `target` ('' for nothing shown): linked to it, in its

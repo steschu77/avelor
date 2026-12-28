@@ -11,10 +11,12 @@ import { KIND_ICONS, docIcon, iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { selectById, selectTransaction } from './selection.js';
 
-// The x at a chip's end: `title` says what it takes away, `run` does it.
-export function chipRemove(title, run) {
+// The x at a chip's end: `title` says what it takes away, `run` does it;
+// `key` is its focus key, for a chip `drawRows` draws.
+export function chipRemove(title, run, key = null) {
   const remove = titled(accEl('button', 'chip__remove', '\u00d7'), title);
   remove.type = 'button';
+  if (key) remove.dataset.focusKey = key;
   remove.addEventListener('click', run);
   return remove;
 }
@@ -30,7 +32,7 @@ export function projectChips(project_ids, onRemove) {
     chip.dataset.project = project_id;
     const name = accEl('span', '', projects.get(project_id).name);
     chip.append(name);
-    if (onRemove) chip.append(chipRemove(t('panel.remove_project'), () => onRemove(project_id)));
+    if (onRemove) chip.append(chipRemove(t('panel.remove_project'), () => onRemove(project_id), `project-remove:${project_id}`));
     return chip;
   });
 }
@@ -41,7 +43,7 @@ export function projectChips(project_ids, onRemove) {
 export function labelChips(labels, onChange, removeTitle = label => t('panel.remove_label', { label })) {
   return labels.map(label => {
     const chip = accEl('span', 'chip chip--label', label);
-    if (onChange) chip.append(chipRemove(removeTitle(label), () => onChange(labels.filter(t => t !== label))));
+    if (onChange) chip.append(chipRemove(removeTitle(label), () => onChange(labels.filter(t => t !== label)), `label-remove:${label}`));
     return chip;
   });
 }
@@ -94,8 +96,9 @@ export function linkTarget(id) {
 // links here; `pair`: a transfer's other half, `id` its account), its icon
 // and title -- `label` instead of the title, for a transaction -- which select
 // it (`onSelect` instead, a transaction's), and an x that calls `onRemove` (none
-// without it).
-export function linkChip(id, { incoming = false, pair = false, label = null, onSelect = null, onRemove = null } = {}) {
+// without it). `key`, one of its own among the chips beside it, makes the
+// focus keys: `id` alone doesn't, several transactions name one statement.
+export function linkChip(id, { incoming = false, pair = false, label = null, key = null, onSelect = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const title = label ?? (target?.title || t('untitled'));
   const chip = accEl('span', 'chip chip--link');
@@ -103,10 +106,11 @@ export function linkChip(id, { incoming = false, pair = false, label = null, onS
     : incoming ? t('panel.linked_from', { title }) : t('panel.links_to', { title });
   const name = accEl('button', 'chip__name', title);
   name.type = 'button';
+  if (key) name.dataset.focusKey = key;
   name.addEventListener('click', onSelect ?? (() => selectById(id)));
   const icon = iconEl(target?.icon ?? '');
   chip.append(pair ? '\u21c4' : incoming ? '\u2190' : '\u2192', icon, name);
-  if (onRemove) chip.append(chipRemove(t('panel.unlink'), onRemove));
+  if (onRemove) chip.append(chipRemove(t('panel.unlink'), onRemove, key && `${key}:remove`));
   return chip;
 }
 

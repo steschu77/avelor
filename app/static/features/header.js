@@ -25,7 +25,7 @@ import { setLabelsLocal, setLinkLocal, setProjectLocal, structureCall } from '..
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
-import { editTextInPlace } from '../ui/field.js';
+import { drawRows, editTextInPlace } from '../ui/field.js';
 import { openLink } from './selection.js';
 import { selectFilter, selectLens } from './selection.js';
 import { showBlueprint } from './blueprint.js';
@@ -54,32 +54,37 @@ store.subscribe(
   });
 
 // The filter's chips after the name, the "+" and Clear filters:
-// ui.md#vault-panel. Whether any label is in use is looked at once per
-// frame, not once per entity of an indexing.
+// ui.md#vault-panel. A chip that is pressed stays until its click has run
+// (`drawRows`). Whether any label is in use is looked at once per frame, not
+// once per entity of an indexing.
 const labelFilterEl = $('label-filter');
 const labelAddBtn = $('label-add-btn');
 const clearFiltersBtn = $('clear-filters-btn');
 store.subscribe(
   [state => state.selected_labels, state => state.word_filter, state => state.selected_source,
     state => state.watches_rev, state => state.accounts_rev],
-  ([selected_labels, word_filter, selected_source]) => {
-    const chips = [
-      ...(word_filter ? [wordsChip(word_filter.text)] : []),
-      ...sourceChips(selected_source),
-      ...labelChips(selected_labels,
-        next => selectFilter({ selected_labels: next }),
-        label => t('header.stop_label', { label })),
-    ];
-    labelFilterEl.replaceChildren(...chips);
-    clearFiltersBtn.hidden = chips.length < 2;
-  });
+  renderFilterChips);
 clearFiltersBtn.addEventListener('click', () => selectFilter({ selected_source: null, selected_labels: [], ...NO_WORDS }));
+
+function renderFilterChips() {
+  const { selected_labels, word_filter, selected_source } = store.getState();
+  const labels = labelChips(selected_labels,
+    next => selectFilter({ selected_labels: next }),
+    label => t('header.stop_label', { label }));
+  const rows = [
+    ...(word_filter ? [['words', wordsChip(word_filter.text)]] : []),
+    ...sourceChips(selected_source).map(chip => ['source', chip]),
+    ...labels.map((chip, i) => [`label:${selected_labels[i]}`, chip]),
+  ];
+  drawRows(labelFilterEl, rows, renderFilterChips);
+  clearFiltersBtn.hidden = rows.length < 2;
+}
 
 // The words' chip: the words searched, and an x that empties the box.
 function wordsChip(text) {
   const chip = accEl('span', 'chip chip--words');
   chip.title = t('header.every_word');
-  const remove = chipRemove(t('header.clear_filter'), () => selectFilter({ ...NO_WORDS }));
+  const remove = chipRemove(t('header.clear_filter'), () => selectFilter({ ...NO_WORDS }), 'words-remove');
   chip.append(iconEl('#i-search'), accEl('span', '', text.trim()), remove);
   return chip;
 }
@@ -90,7 +95,7 @@ function sourceChips(selected_source) {
   const source = selected_source && vaultSources().find(s => s.key === selected_source);
   if (!source) return [];
   const chip = accEl('span', 'chip chip--source');
-  const remove = chipRemove(t('header.stop_source', { source: source.name }), () => selectFilter({ selected_source: null }));
+  const remove = chipRemove(t('header.stop_source', { source: source.name }), () => selectFilter({ selected_source: null }), 'source-remove');
   chip.append(iconEl(source.icon), accEl('span', '', source.name), remove);
   return [chip];
 }
@@ -160,7 +165,7 @@ function updateProjectDesc() {
   projectFoldBtn.setAttribute('aria-expanded', String(shown));
   scheduleFolded();
   const writable = Boolean(projects.get(descProjectId)?.writable);
-  renderProjectProps(shown);
+  renderProjectProps();
   const empty = !projectDescEditor.isEditable() && serializeMarkdown(projectDescEl).trim() === '';
   projectAboutEl.hidden = !shown || empty;
   projectDescBtn.hidden = !writable;
@@ -174,21 +179,22 @@ function updateProjectDesc() {
 // only, `addChip`), its link as a chip with an x, or "+" that picks one
 // (`linkMenuChip`, offering entities beyond the project itself), while the
 // host can write the project (`set_labels`, `set_link`). The label chips
-// after the name are the filter's.
+// after the name are the filter's. Drawn as those (`drawRows`).
 const projectPropsEl = $('project-props');
 
-function renderProjectProps(shown) {
-  const project = shown ? projects.get(descProjectId) : null;
-  const chips = [];
+function renderProjectProps() {
+  const project = projectUnfolded() ? projects.get(descProjectId) : null;
+  const rows = [];
   if (project) {
     const { id, labels, linked_to: to, writable } = project;
-    chips.push(...labelChips(labels, writable ? next => setLabelsLocal(id, next) : null));
-    if (writable) chips.push(addChip({ projects: [], labels }, { onAddLabel: label => setLabelsLocal(id, [...labels, label]) }));
-    if (to) chips.push(linkChip(to, { onRemove: writable ? () => setLinkLocal(id, null) : null }));
-    else if (writable) chips.push(linkMenuChip(t('header.link_to'), linkPick(id)));
+    rows.push(...labelChips(labels, writable ? next => setLabelsLocal(id, next) : null)
+      .map((chip, i) => [`${id}:label:${labels[i]}`, chip]));
+    if (writable) rows.push([`${id}:add`, addChip({ projects: [], labels }, { onAddLabel: label => setLabelsLocal(id, [...labels, label]) })]);
+    if (to) rows.push([`${id}:to:${to}`, linkChip(to, { key: `to:${to}`, onRemove: writable ? () => setLinkLocal(id, null) : null })]);
+    else if (writable) rows.push([`${id}:link`, linkMenuChip(t('header.link_to'), linkPick(id))]);
   }
-  projectPropsEl.replaceChildren(...chips);
-  projectPropsEl.hidden = !chips.length;
+  drawRows(projectPropsEl, rows, renderProjectProps);
+  projectPropsEl.hidden = !projectPropsEl.children.length;
 }
 
 function setProjectDescEditMode(on) {
@@ -239,20 +245,22 @@ projectFoldBtn.addEventListener('click', () => foldProjectDetails(!projectUnfold
 // with a value as their rows say them. Looked at once per frame.
 const projectChecksEl = $('project-checks');
 const projectSummaryEl = $('project-summary');
-const scheduleFolded = oncePerFrame(() => {
+const scheduleFolded = oncePerFrame(renderFolded);
+
+function renderFolded() {
   const project = projects.get(descProjectId);
   const folded = Boolean(project) && !projectUnfolded();
-  const chips = [];
+  const rows = [];
   if (folded && hasBlueprint(project.project)) {
     const { missing, next } = checksOf(project.id, project.project);
-    if (missing.length) chips.push(checkChip(t('bp.missing'), missing.length, 'missing'));
-    if (next.length) chips.push(checkChip(t('props.next'), next.length, 'next'));
+    if (missing.length) rows.push(['missing', checkChip(t('bp.missing'), missing.length, 'missing')]);
+    if (next.length) rows.push(['next', checkChip(t('props.next'), next.length, 'next')]);
   }
-  projectChecksEl.replaceChildren(...chips);
-  projectChecksEl.hidden = !chips.length;
+  drawRows(projectChecksEl, rows, renderFolded);
+  projectChecksEl.hidden = !projectChecksEl.children.length;
   const summary = folded ? projectSummary(project) : '';
   projectSummaryEl.textContent = summary ? `\u00b7 ${summary}` : '';
-});
+}
 // The details follow the project, its members and the preferences, once per
 // frame, not once per entity of an indexing.
 const scheduleProjectDesc = oncePerFrame(updateProjectDesc);
@@ -261,6 +269,7 @@ store.subscribe([state => state.projects_rev, state => state.entities_rev, state
 function checkChip(label, n, list) {
   const chip = accEl('button', 'tool label', label);
   chip.type = 'button';
+  chip.dataset.focusKey = list;
   chip.append(accEl('span', 'meta', String(n)));
   chip.addEventListener('click', () => {
     foldProjectDetails(true);

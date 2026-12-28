@@ -490,7 +490,8 @@ other side is derived (`linksOf`, `model/links.js`).
   its attachments, which have their own block (`panel.md#cards`). A
   click selects the other entity, × removes the link (on an entity the app
   can't write, there is none). The chips are refreshed on `entities_rev`
-  without rebuilding the card.
+  without rebuilding the card; the one pressed or focused stays usable, as
+  do the card's other chips and its attachments (`drawRows`, `ui/field.js`).
 - The card's Link (`openLinkedTab`, `features/context.js`) selects
   the card, expands the panel and opens the Linked tab with its search
   focused:
