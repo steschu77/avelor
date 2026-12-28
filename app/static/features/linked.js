@@ -24,7 +24,8 @@ import { selectTransaction, selectById } from './selection.js';
 import {
   contextTarget, registerContextTab, shownContextTab,
 } from './context.js';
-import { linkTarget, linksOf } from './panel/panel.js';
+import { linkTarget } from './chips.js';
+import { linksOf } from './panel/panel.js';
 
 const LINKED_RESULTS = 20; // the search shows at most this many
 

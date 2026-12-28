@@ -17,9 +17,9 @@ import { isPlanned } from '../../model/trip.js';
 import { eventsBetween, eventsOnDay, getDueTasks, getEvents } from '../../model/calendar.js';
 import { setSelection } from '../../model/selection.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
+import { dueTag, taskTag } from '../chips.js';
 import { markSelection, selectDay } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
-import { dueTag, taskTag } from '../panel/details.js';
 import { markUnread } from '../panel/schedule-field.js';
 import { refreshDay, scrollIntoView, scrollToOverdue } from '../panel/panel.js';
 
@@ -148,7 +148,7 @@ function monthCell(d, { events, tasks, overdue }, inMonth, isToday, isSelected) 
             selectDay(d);
             scrollToOverdue();
         });
-        countEl.appendChild(dueTag(t('cal.overdue_n', { n: overdue }), true));
+        countEl.appendChild(dueTag(t('cal.overdue_n', { n: overdue })));
         cell.appendChild(countEl);
     }
 

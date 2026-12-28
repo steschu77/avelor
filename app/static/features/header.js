@@ -29,11 +29,11 @@ import { editTextInPlace } from '../ui/field.js';
 import { openLink } from './selection.js';
 import { selectFilter, selectLens } from './selection.js';
 import { showBlueprint } from './blueprint.js';
+import { addChip, chipRemove, labelChips, linkChip } from './chips.js';
 import { BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, hasBlueprint, withBlueprint } from '../model/blueprint.js';
 import { tripLine } from '../model/trip.js';
 import { factText } from './facts.js';
 import { leaveCardEditMode, renameSelected } from './panel/panel.js';
-import { addChip, labelChips, linkChip } from './panel/panel.js';
 import { linkMenuChip, showLinkMenu } from './linked.js';
 import { vaultSources } from './sources.js';
 import { projectMenu } from './projects.js';
@@ -79,10 +79,7 @@ clearFiltersBtn.addEventListener('click', () => selectFilter({ selected_source: 
 function wordsChip(text) {
   const chip = accEl('span', 'chip chip--words');
   chip.title = t('header.every_word');
-  const remove = accEl('button', 'chip__remove', '\u00d7');
-  remove.type = 'button';
-  titled(remove, t('header.clear_filter'));
-  remove.addEventListener('click', () => selectFilter({ ...NO_WORDS }));
+  const remove = chipRemove(t('header.clear_filter'), () => selectFilter({ ...NO_WORDS }));
   chip.append(iconEl('#i-search'), accEl('span', '', text.trim()), remove);
   return chip;
 }
@@ -93,10 +90,7 @@ function sourceChips(selected_source) {
   const source = selected_source && vaultSources().find(s => s.key === selected_source);
   if (!source) return [];
   const chip = accEl('span', 'chip chip--source');
-  const remove = accEl('button', 'chip__remove', '\u00d7');
-  remove.type = 'button';
-  titled(remove, t('header.stop_source', { source: source.name }));
-  remove.addEventListener('click', () => selectFilter({ selected_source: null }));
+  const remove = chipRemove(t('header.stop_source', { source: source.name }), () => selectFilter({ selected_source: null }));
   chip.append(iconEl(source.icon), accEl('span', '', source.name), remove);
   return [chip];
 }

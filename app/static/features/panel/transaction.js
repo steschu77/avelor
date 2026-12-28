@@ -15,9 +15,8 @@ import { pairTransferLocal, setTransactionLinkLocal, setTransactionRecurringPaym
 import { armedButton } from '../../ui/confirm.js';
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
+import { contactChip, entityChip, linkChip, linkTarget, pairChip, projectChips } from '../chips.js';
 import { linkMenuChip, replacing } from '../linked.js';
-import { contactChip, entityChip } from './details.js';
-import { linkChip, linkTarget, pairChip, projectChips } from './panel.js';
 import { newRecurringPayment } from './recurring-payment.js';
 
 const cardEl = $('transaction-card');

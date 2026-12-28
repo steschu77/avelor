@@ -28,7 +28,7 @@ import { editEntityLocal } from '../../model/structure.js';
 import {
   entities, isAiConversation, matchesFilter, projectNames,
 } from '../../model/entities.js';
-import { eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue } from '../../model/calendar.js';
+import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue } from '../../model/calendar.js';
 import {
   amountOn, bankScope, transactionInProject, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
   recurringPaymentsIn, recurringPaymentInProject, recurringPaymentOf,
@@ -37,7 +37,6 @@ import { KIND_ICONS, transactionIcon, docIcon, iconEl } from '../../ui/icons.js'
 import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
 import { showMenu } from '../../ui/menu.js';
 import { selectTransaction, selectDocument } from '../selection.js';
-import { TASK_STATUSES } from '../panel/details.js';
 import { markUnread } from '../panel/schedule-field.js';
 import { renderSetup, setupDone } from './setup.js';
 

@@ -5,15 +5,13 @@
 // document's type, a trip event's fields (features/panel/trip-fields.js),
 // a work calendar's event's Work and a record's own fields editable where
 // the host can write them (`edit_entities`),
-// a recurring payment's too (`set_recurring_payment`), and a task's tag
-// (`taskTag`), which the day view's task rows and the calendar's grid show
-// too.
+// a recurring payment's too (`set_recurring_payment`).
 
 import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, amountText, fileSize, money, parseAmount, parseDate } from '../../core/format.js';
 import { TIME_FORMAT, isoInstant, localDay, relativeDay } from '../../core/format.js';
 import { addedBy, entities, parseContact } from '../../model/entities.js';
-import { googleKept, googleLocked, googleType, isOverdue } from '../../model/calendar.js';
+import { TASK_STATUSES, googleKept, googleLocked, googleType, isOverdue } from '../../model/calendar.js';
 import { addDays, sameDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { PERIODS, eventRuleOf, eventScheduleLines, scheduleLine, periodOf } from '../../model/schedule.js';
@@ -27,27 +25,14 @@ import { fileIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { textListField } from '../../ui/text-list.js';
-import { openOriginal, selectById } from '../selection.js';
+import { contactChip, dueTag, entityChip } from '../chips.js';
+import { openOriginal } from '../selection.js';
 import { classificationOf } from './classification.js';
 import { contactFields } from './contact-fields.js';
 import { calendarMenu, plainEventFields, statusField } from './event-fields.js';
 import { store } from '../../model/state.js';
 import { eventScheduleField, eventScheduleText, scheduleField, scheduleText } from './schedule-field.js';
 import { eventTypeField, meetsField, tripFields } from './trip-fields.js';
-
-// ----------------------------------------------------------------------------
-// A task's tag: the warning icon, filled when the task is overdue -- the
-// only emphasis the grid uses.
-export function taskTag(doc) {
-    const overdue = isOverdue(doc);
-    return iconEl(overdue ? '#i-warning-filled' : '#i-warning', 'cal__event-icon');
-}
-
-// ----------------------------------------------------------------------------
-export function dueTag(text) {
-    const tag = accEl('span', 'cal__event-icon', text);
-    return tag;
-}
 
 // ----------------------------------------------------------------------------
 // What a card shows of its entity (features/panel/panel.js): `row`, a
@@ -755,14 +740,6 @@ function originalField(doc) {
 }
 
 // ----------------------------------------------------------------------------
-// A task's statuses, as the vault keeps them and in words.
-export const TASK_STATUSES = [
-    ['todo', t('task.todo')], ['in-progress', t('task.in_progress')],
-    ['waiting', t('task.waiting')], ['done', t('task.done')],
-];
-
-
-// ----------------------------------------------------------------------------
 // When `ev` is: all day, its date or "date - date" (`end` is the day after
 // the last); else "date, 10:00 - 11:00", or with both dates across days.
 function whenText(ev) {
@@ -786,26 +763,4 @@ function movedText(exception, allDay) {
     if (!start || start.getTime() === original.getTime()) return '';
     const from = !allDay && sameDay(start, original) ? TIME_FORMAT.format(original) : DATE_FORMAT.format(original);
     return ` \u00b7 ${t('event.moved_from', { from })}`;
-}
-
-// ----------------------------------------------------------------------------
-// A contact as a chip by its name: the vault's selects it on a click, an
-// email is the tooltip. The card's and a transaction's (features/panel/transaction.js).
-export function contactChip(ref) {
-    const { id, name, email } = parseContact(ref);
-    if (id) return entityChip(id, name);
-    const chip = accEl('span', 'chip', name);
-    if (email) chip.title = email;
-    return chip;
-}
-
-// ----------------------------------------------------------------------------
-// The entity `id` as a chip titled `title`; a click selects it.
-export function entityChip(id, title) {
-    const chip = accEl('span', 'chip');
-    const name = accEl('button', 'chip__name', title);
-    name.type = 'button';
-    name.addEventListener('click', () => selectById(id));
-    chip.append(name);
-    return chip;
 }

@@ -6,6 +6,7 @@
 // features/selection.js).
 
 import { addDays, compareText, dayStart, parseDate, sameDay } from '../core/format.js';
+import { t } from '../core/text.js';
 import { entities, matchesFilter } from './entities.js';
 import { dayKey, scheduleStarts } from './schedule.js';
 import { savePrefs, store } from './state.js';
@@ -93,6 +94,13 @@ export function getDueTasks() {
         .filter(doc => dueInCalendar(doc))
         .sort((a, b) => a.due - b.due || compareText(a.title ?? '', b.title ?? ''));
 }
+
+// ----------------------------------------------------------------------------
+// A task's statuses, as the vault keeps them and in words.
+export const TASK_STATUSES = [
+    ['todo', t('task.todo')], ['in-progress', t('task.in_progress')],
+    ['waiting', t('task.waiting')], ['done', t('task.done')],
+];
 
 // ----------------------------------------------------------------------------
 // Whether the task `doc` is overdue: open, and due on a day before today (a

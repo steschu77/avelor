@@ -38,9 +38,9 @@ import { pairOf, recurringPaymentOf, transactionById, transactionName } from '..
 import { iconEl, transactionIcon } from '../../ui/icons.js';
 import { penButton } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
+import { linkChip, linkTarget } from '../chips.js';
 import { openLink, selectTransaction } from '../selection.js';
 import { createdNote } from '../context.js';
-import { linkChip, linkTarget } from '../panel/panel.js';
 import {
   aiAnyOffered, aiFix, aiModelOf, aiModelPicker, aiProvider,
 } from '../workspace/models.js';

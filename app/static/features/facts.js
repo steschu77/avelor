@@ -20,8 +20,8 @@ import { daysText, tripEndOf } from '../model/trip.js';
 import { fieldInput, nameFields, penButton } from '../ui/field.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
+import { contactChip, entityChip } from './chips.js';
 import { openSetDates } from './set-dates.js';
-import { contactChip, entityChip } from './panel/details.js';
 import { calendarMenu } from './panel/event-fields.js';
 
 // The facts that are picked or dates: changed by a click on their value,

@@ -23,8 +23,9 @@ import { openNew } from '../../model/new-entry.js';
 import { scheduleLine } from '../../model/schedule.js';
 import { showError } from '../../model/state.js';
 import { setRecurringPaymentLocal, setTransactionRecurringPaymentLocal } from '../../model/structure.js';
+import { linkChip } from '../chips.js';
 import { selectTransaction } from '../selection.js';
-import { linkChip, registerCardBlock } from './panel.js';
+import { registerCardBlock } from './panel.js';
 
 const STATES = { paid: t('occurrence.paid'), off: t('occurrence.off'), missed: t('occurrence.missed'), extra: t('occurrence.extra') };
 const STATE_COUNTS = {

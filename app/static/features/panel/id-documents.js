@@ -12,7 +12,6 @@
 
 import { accEl } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
 import { DATE_FORMAT, parseDate, relativeDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { registerAction } from '../../core/actions.js';
@@ -26,6 +25,7 @@ import { editField, fieldInput } from '../../ui/field.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { toolButton } from '../../ui/toolbar.js';
+import { chipRemove } from '../chips.js';
 import { selectById } from '../selection.js';
 import { registerCardBlock } from './panel.js';
 
@@ -148,14 +148,10 @@ function linkEl(doc, item, key, id) {
   name.addEventListener('click', () => selectById(id));
   chip.append('\u2192', iconEl(target ? docIcon(target) : ''), name);
   if (doc.writable) {
-    const remove = accEl('button', 'chip__remove', '\u00d7');
-    remove.type = 'button';
-    titled(remove, t('id_documents.unlink'));
-    remove.addEventListener('click', () => {
+    chip.append(chipRemove(t('id_documents.unlink'), () => {
       const rest = linksOf(item).filter(other => other !== id);
       setFieldsLocal(doc.doc_id, { [pathOf(key, 'linked-to')]: rest.length ? rest : null });
-    });
-    chip.append(remove);
+    }));
   }
   return chip;
 }

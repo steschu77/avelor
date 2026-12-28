@@ -13,16 +13,13 @@ import { newGroup } from '../../core/rpc.js';
 import { $, accEl, oncePerFrame } from '../../core/dom.js';
 import { placeChildren } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
-import { compareText } from '../../core/format.js';
-import { parseDate } from '../../core/format.js';
 import { DAY_LONG_MONTH_YEAR, WEEKDAY_LONG, dayStart, relativeDay } from '../../core/format.js';
 import { fileSize } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { store } from '../../model/state.js';
 import { entities, knownThreads, threadMembers, threads } from '../../model/entities.js';
-import { projects, projectsInOrder, threadProjects } from '../../model/entities.js';
+import { projects, threadProjects } from '../../model/entities.js';
 import { entityById, getMeta } from '../../model/entities.js';
 import { assistantConversations, isAiConversation, parseContact } from '../../model/entities.js';
 import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js';
@@ -41,7 +38,6 @@ import { selectionWithout, setTitleLocal } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
 import { docIcon, fileIcon, iconEl } from '../../ui/icons.js';
 import { KIND_ICONS } from '../../ui/icons.js';
-import { showMenu } from '../../ui/menu.js';
 import { informUndoable } from '../../ui/statusbar.js';
 import { createEditorToolbar } from '../../ui/toolbar.js';
 import { drawRows, editTextInPlace, penButton } from '../../ui/field.js';
@@ -51,9 +47,9 @@ import {
 import { openLink, openOriginal, selectTransaction, selectDocument } from '../selection.js';
 import { selectById } from '../selection.js';
 import { documentsIfCalendar } from '../selection.js';
+import { addChip, labelChips, linkChip, linkTarget, projectChips, taskTag } from '../chips.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
 import { photoButton, renderPhotoButton } from './contact-photo.js';
-import { taskTag } from './details.js';
 import { renderCardDetails } from './details.js';
 
 export const msgControllers = new Map(); // doc_id -> controller
@@ -176,27 +172,6 @@ function renderCardChips(doc_id, row) {
   row.hidden = !chips.length;
 }
 
-// The projects `project_ids` as chips, each with an x that calls
-// `onRemove(project_id)` -- no x without it (an entity the host can't
-// write). Projects not in the vault are left out. `renameProjectChips`
-// keeps the names in the panel current. The card's and the thread's.
-export function projectChips(project_ids, onRemove) {
-  return project_ids.filter(project_id => projects.has(project_id)).map(project_id => {
-    const chip = accEl('span', 'chip');
-    chip.dataset.project = project_id;
-    const name = accEl('span', '', projects.get(project_id).name);
-    chip.append(name);
-    if (onRemove) {
-      const remove = accEl('button', 'chip__remove', '\u00d7');
-      remove.type = 'button';
-      titled(remove, t('panel.remove_project'));
-      remove.addEventListener('click', () => onRemove(project_id));
-      chip.append(remove);
-    }
-    return chip;
-  });
-}
-
 // A project was renamed: its chips in the panel take the new name, without
 // rebuilding the cards (and their editors).
 function renameProjectChips() {
@@ -207,73 +182,10 @@ function renameProjectChips() {
 }
 
 // ----------------------------------------------------------------------------
-// Labels as chips, each with an x that calls `onChange(labels)` with
-// the label removed -- no x without it; `removeTitle(label)` titles the x.
-// The card's and the lens header's (the active label filter,
-// features/header.js).
-export function labelChips(labels, onChange, removeTitle = label => t('panel.remove_label', { label })) {
-  return labels.map(label => {
-    const chip = accEl('span', 'chip chip--label', label);
-    if (onChange) {
-      const remove = accEl('button', 'chip__remove', '\u00d7');
-      remove.type = 'button';
-      titled(remove, removeTitle(label));
-      remove.addEventListener('click', () => onChange(labels.filter(t => t !== label)));
-      chip.append(remove);
-    }
-    return chip;
-  });
-}
-
-const STAR_ICON = '#i-star-filled';
-
-// The "+" chip after a row of project and label chips. It opens a menu with
-// a filter: the active projects, starred first (none without `onJoin`), and
-// the labels in use -- but those in `has` ({ projects, labels }) -- and "New
-// label" for a text that names none. A pick calls `onJoin(project_id)` or
-// `onAddLabel(label)`. The card's, New recurring payment's and a project's
-// own labels' (features/header.js).
-export function addChip(has, { onJoin = null, onAddLabel }) {
-  const add = accEl('button', 'chip chip--action', '+');
-  add.type = 'button';
-  add.dataset.focusKey = 'chip-add';
-  titled(add, onJoin ? t('panel.add_project_label') : t('panel.add_label'));
-  add.addEventListener('click', () => {
-    const projectItems = !onJoin ? [] : projectsInOrder()
-      .filter(p => !p.archived && !has.projects.includes(p.id))
-      .map(p => ({ label: p.name, icon: p.starred ? STAR_ICON : '', run: () => onJoin(p.id) }));
-    const used = new Set();
-    for (const doc of entities.values()) for (const label of doc.labels ?? []) used.add(label);
-    const labelItems = [...used].filter(label => !has.labels.includes(label)).sort(compareText)
-      .map(label => ({ label: label, run: () => onAddLabel(label) }));
-    const known = new Set([...used, ...has.labels].map(label => label.toLowerCase()));
-    const newLabel = text => known.has(text.toLowerCase())
-      ? []
-      : [{ label: t('panel.new_label', { label: text }), run: () => onAddLabel(text) }];
-    const projectHead = onJoin ? [{ head: t('sidebar.projects') }, ...projectItems] : [];
-    showMenu(add, [...projectHead, { head: t('panel.labels') }, ...labelItems],
-      { filter: { placeholder: t('panel.filter_or_label'), extra: newLabel } });
-  });
-  return add;
-}
-
-// ----------------------------------------------------------------------------
 // Links (vault.md#metadata): an entity's one
 // `linked-to`, and the other side, derived -- the entities and threads
 // whose `linked-to` names it, and the transactions that do. Shown on
 // the card (`renderCardLinks`) and in the Linked tab (features/linked.js).
-
-// The entity, thread or project `id` as a link shows it: its title and
-// icon; null if it isn't in the vault.
-export function linkTarget(id) {
-  const doc = entityById(id);
-  if (doc) return { title: doc.title, icon: docIcon(doc), date: doc.date };
-  const thread = threads.get(id);
-  if (thread) return { title: thread.title, icon: KIND_ICONS.thread.icon, date: parseDate(thread.date) };
-  const project = projects.get(id);
-  if (project) return { title: project.name, icon: KIND_ICONS.project.icon, date: undefined };
-  return null;
-}
 
 // The links of `id`: `to`, the one it links to (null if none, or not in the
 // vault); `from`, the ids of the entities and threads that link to it,
@@ -295,43 +207,6 @@ export function linksOf(id) {
   const time = id => entities.get(id)?.date?.getTime() ?? 0;
   from.sort((a, b) => time(b) - time(a));
   return { to, from, items };
-}
-
-// A link to `id` as a chip: an arrow for its direction (`incoming`: `id`
-// links here; `pair`: a transfer's other half, `id` its account), its icon
-// and title -- `label` instead of the title, for a transaction -- which select
-// it (`onSelect` instead, a transaction's), and an x that calls `onRemove` (none
-// without it). The card's, a transaction's, a recurring payment's occurrences'
-// and the Bank lens's.
-export function linkChip(id, { incoming = false, pair = false, label = null, onSelect = null, onRemove = null } = {}) {
-  const target = linkTarget(id);
-  const title = label ?? (target?.title || t('untitled'));
-  const chip = accEl('span', 'chip chip--link');
-  chip.title = pair ? t('panel.transfer_half')
-    : incoming ? t('panel.linked_from', { title }) : t('panel.links_to', { title });
-  const name = accEl('button', 'chip__name', title);
-  name.type = 'button';
-  name.addEventListener('click', onSelect ?? (() => selectById(id)));
-  const icon = iconEl(target?.icon ?? '');
-  chip.append(pair ? '\u21c4' : incoming ? '\u2190' : '\u2192', icon, name);
-  if (onRemove) {
-    const remove = accEl('button', 'chip__remove', '\u00d7');
-    remove.type = 'button';
-    titled(remove, t('panel.unlink'));
-    remove.addEventListener('click', onRemove);
-    chip.append(remove);
-  }
-  return chip;
-}
-
-// The other half of a transfer, `pair` (`pairOf`, model/bank.js), as a chip
-// of its account that selects that half. The Bank lens's and a transaction's.
-export function pairChip(pair) {
-  return linkChip(pair.account?.id ?? null, {
-    pair: true,
-    label: pair.account?.title || t('untitled'),
-    onSelect: () => selectTransaction(pair.statement.doc_id, pair.transaction.id),
-  });
 }
 
 // Fill `row` with the links of the card `doc_id`, as `linkChip`s: the one

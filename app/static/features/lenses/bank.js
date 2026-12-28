@@ -34,7 +34,7 @@ import {
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { addTile, stat, stats } from '../../ui/page.js';
 import { accSeg } from '../../ui/segmented.js';
-import { linkChip, linkTarget, pairChip } from '../panel/panel.js';
+import { linkChip, linkTarget, pairChip } from '../chips.js';
 import { selectTransaction, selectDocument, selectFilter } from '../selection.js';
 import { addBankAccount } from '../workspace/folders.js';
 import { recurringOf, renderRecurring } from './recurring.js';
