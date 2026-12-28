@@ -143,6 +143,7 @@ let unbindProjectDesc = null;
 const projectDescToolbar = createEditorToolbar();
 projectDescEl.before(projectDescToolbar);
 const projectDescEditor = createEditor(projectDescEl, {
+  name: t('editor.text'),
   toolbar: projectDescToolbar,
   onEscape: () => {
     setProjectDescEditMode(false);

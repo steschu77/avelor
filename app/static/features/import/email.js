@@ -29,7 +29,7 @@ import { armedButton } from '../../ui/confirm.js';
 import {
   closeVaultArea, openVaultOp, registerVaultPage,
 } from '../../ui/page.js';
-import { fillPatternField, patternField } from '../../ui/field.js';
+import { fillPatternField, nameFields, patternField } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { iconEl } from '../../ui/icons.js';
 import {
@@ -484,6 +484,7 @@ function renderEmailFilterForm(form) {
     const input = accEl('input', 'form-input');
     input.type = 'text';
     input.placeholder = placeholder;
+    nameFields(name, [input]);
     input.spellcheck = false;
     input.value = form.text[key] ?? (list ? form.filter[key].join(', ') : form.filter[key]);
     input.addEventListener('input', () => {
@@ -593,6 +594,7 @@ function buildEmailDate(form) {
   for (const [key, name] of [['from', t('props.from')], ['to', t('email.to')]]) {
     const input = accEl('input', 'input');
     input.type = 'date';
+    nameFields(name, [input]);
     input.addEventListener('change', () => {
       form.custom[key] = input.value;
       form.onChange();
@@ -773,7 +775,7 @@ function emailAttachmentsPart(owner, onChange) {
     grid.append(accEl('span', 'label', label), field);
     return field;
   };
-  const types = patternField(row(t('watch.file_types')), owner, patterns => change({ patterns }));
+  const types = patternField(row(t('watch.file_types')), t('watch.file_types'), owner, patterns => change({ patterns }));
   const size = accSeg(t('email.up_to'), EMAIL_ATTACHMENT_SIZES, 10, max => change({ 'max-size': max }));
   row(t('email.up_to'), size);
   const read = accSeg(t('watch.label.read'), offOn, false, on => change({ read: on }));
@@ -992,7 +994,7 @@ function emailRow(id) {
     el.classList.toggle('email__row--loading', !header);
     el.classList.toggle('email__row--replace', selected && match.in_vault);
     box.textContent = selected ? '\u2713' : '';
-    box.setAttribute('aria-checked', String(selected));
+    el.setAttribute('aria-pressed', String(selected));
     subject.textContent = header ? (header.subject || t('email.no_subject')) : '\u2026';
     date.textContent = header ? shortMonthDate(new Date(header.date)) : '';
     from.textContent = header ? emailSender(header.from) : '';

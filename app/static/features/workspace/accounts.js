@@ -963,7 +963,7 @@ function aiEnvKey(kind) {
 // environment variable holds, which is never stored.
 function aiKeyStat(id, kind) {
   const provider = aiProvider(kind);
-  const field = penField(id, 'key');
+  const field = penField(id, 'key', t('accounts.key'));
   const fill = account => fillPenField(field, {
     saved: account?.key ?? null,
     required: true,
@@ -1004,7 +1004,7 @@ function aiEnvKeyNotice(id, kind) {
 // Ollama's address, checked before it is stored.
 function aiAddressStat(id, kind) {
   const provider = aiProvider(kind);
-  const field = penField(id, 'address');
+  const field = penField(id, 'address', t('accounts.address'));
   const fill = account => fillPenField(field, {
     saved: account ? aiHost(account.address) : null,
     required: true,
@@ -1023,7 +1023,7 @@ function aiAddressStat(id, kind) {
 // The spend limit; one that isn't a positive amount stays in its input with
 // what is wrong.
 function aiSpendStat(id) {
-  const field = penField(id, 'spend_limit');
+  const field = penField(id, 'spend_limit', t('accounts.spend_limit'));
   const fill = account => {
     const limit = aiSettings(id).spend_limit;
     fillPenField(field, {

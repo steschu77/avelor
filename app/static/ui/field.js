@@ -59,9 +59,11 @@ export function editTextInPlace(el, current, commit, focus = undefined) {
   if (dragged) dragged.draggable = false;
   el.textContent = text;
   el.setAttribute('contenteditable', 'plaintext-only');
+  el.setAttribute('role', 'textbox');
+  el.setAttribute('aria-label', t('docs.name'));
   onEditEnd(el, save => {
     const title = el.textContent.replace(/\s+/g, ' ').trim();
-    el.removeAttribute('contenteditable');
+    for (const name of ['contenteditable', 'role', 'aria-label']) el.removeAttribute(name);
     if (dragged) dragged.draggable = true;
     el.textContent = current();
     if (save && title !== text) commit(title);
@@ -96,6 +98,17 @@ export function editField(input, write) {
     });
   };
   input.addEventListener('focus', arm);
+}
+
+// Name the inputs in `content` that have no name yet by `label`, what stands
+// beside them: a placeholder is no name, it goes once something is typed. A
+// time beside its day says so.
+export function nameFields(label, content) {
+  if (!label) return;
+  for (const input of inputsOf(content.filter(node => node instanceof Element))) {
+    if (input.hasAttribute('aria-label') || input.closest('label')) continue;
+    input.setAttribute('aria-label', input.type === 'time' ? t('field.time_of', { name: label }) : label);
+  }
 }
 
 // A contact typed in (a ContactRef, vault.md#shared-types), `key` its
@@ -211,14 +224,14 @@ export function fieldEditKey(owner, field) {
 // editTitle (the pen's title), byClick (a name: a click on it edits it
 // too, ui.md#the-pen), onSave(value), rerender (the page's scheduler),
 // after (elements kept at its end: the folder's Browse), hint }.
-// `penField` builds it for its page part, `fillPenField` fills it on every
+// `penField` builds it for its page part, `name` its input's name, `fillPenField` fills it on every
 // render: its input is made when an edit starts and kept until it ends, so
 // what is typed, its caret and its undo stay. Its note (`f.note`, placed by
 // the caller) says it is being checked, the error, or `hint`; hidden with
 // none of them.
-export function penField(owner, field) {
+export function penField(owner, field, name) {
   return {
-    key: fieldEditKey(owner, field), opts: null, checking: false,
+    name, key: fieldEditKey(owner, field), opts: null, checking: false,
     wrap: accEl('span', 'edit-field'), note: accEl('span', 'meta'),
     text: null, pen: null, input: null, save: null, close: null,
   };
@@ -294,6 +307,7 @@ function makePenInput(f) {
   const { opts, key } = f;
   const input = accEl('input', opts.mono ? 'input input--mono edit-field__input' : 'input edit-field__input');
   input.type = opts.type ?? 'text';
+  input.setAttribute('aria-label', f.name);
   input.spellcheck = false;
   input.autocomplete = 'off';
   f.input = input;
@@ -345,14 +359,15 @@ function makePenInput(f) {
 // remove it), then an input that adds what is typed on Enter (several
 // separated by commas). `onChange(patterns)` gets the list as changed. A
 // watch's file types, and the attachments an email filter saves. Kept in
-// `field` (a form row's field, which holds nothing else): `patternField`
-// builds it, `fillPatternField` places a chip per pattern, kept by pattern,
+// `field` (a form row's field, which holds nothing else), the input named
+// `name`: `patternField` builds it, `fillPatternField` places a chip per pattern, kept by pattern,
 // before the input, which stays. Enter adds to the patterns filled last and
 // empties the input.
-export function patternField(field, owner, onChange) {
+export function patternField(field, name, owner, onChange) {
   const f = { field, key: fieldEditKey(owner, 'pattern'), onChange, patterns: [], chips: keyedList(pattern => pattern, pattern => patternChip(f, pattern)) };
   const input = accEl('input', 'form-input mono mono--small');
   input.type = 'text';
+  input.setAttribute('aria-label', name);
   input.spellcheck = false;
   input.autocomplete = 'off';
   input.value = fieldEdits.get(f.key)?.value ?? '';

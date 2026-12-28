@@ -16,7 +16,7 @@ import { CIRCLES, circleOf, contactOf, entryText } from '../../model/people.js';
 import { setFieldsLocal } from '../../model/structure.js';
 import { copyButton } from '../../ui/clipboard.js';
 import { faceEl } from '../../ui/face.js';
-import { contactField, editField, fieldInput } from '../../ui/field.js';
+import { contactField, editField, fieldInput, nameFields } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { labelWord, textListField } from '../../ui/text-list.js';
@@ -96,11 +96,11 @@ function entryInWords(entry) {
 
 // The detail `key` to edit: `write(value)`, null removing it.
 function detailField(contact, key, write) {
-  const { list, focus } = DETAILS[key];
+  const { label, list, focus } = DETAILS[key];
   if (key === 'work') return workField(contact, write);
   if (list) {
     const values = contact[key]?.length ? contact[key] : [''];
-    return [textListField(values, `contact-${key}`, all => write(all.length ? all : null), { type: list, labels: LABELS, copy: true })];
+    return [textListField(label, values, `contact-${key}`, all => write(all.length ? all : null), { type: list, labels: LABELS, copy: true })];
   }
   if (key === 'birthday') {
     const birthday = fieldInput('date', focus, contact.birthday ? localDay(parseDate(contact.birthday)) : '', 'form-input props__date');
@@ -126,6 +126,8 @@ function workField(contact, write) {
   const orgInput = contactField('contact-org', contact.org, t('contact_type.org'), ref => write(ref, 'org'));
   const roleInput = fieldInput('text', 'contact-role', contact.role ?? '', 'form-input');
   roleInput.placeholder = t('contact.role');
+  nameFields(orgInput.placeholder, [orgInput]);
+  nameFields(roleInput.placeholder, [roleInput]);
   editField(roleInput, value => write(value.trim() || null, 'role'));
   const field = accEl('span', 'work-field');
   field.append(...(org ? [orgButton(org)] : []), orgInput, roleInput);

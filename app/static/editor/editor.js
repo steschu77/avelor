@@ -37,7 +37,7 @@ function commandOf(e) {
 let defaultParagraphSeparatorSet = false;
 
 export function createEditor(editor, {
-  toolbar = null, onChange = null, onEscape = null, onSubmit = null, onLinkClick = null, onTick = null,
+  toolbar = null, onChange = null, onEscape = null, onSubmit = null, onLinkClick = null, onTick = null, name = '',
 } = {}) {
   const cmdButtons = toolbar ? toolbar.querySelectorAll('button[data-cmd]') : [];
   const blockButtons = toolbar ? toolbar.querySelectorAll('button[data-block]') : [];
@@ -577,6 +577,12 @@ export function createEditor(editor, {
 
   function setEditable(flag, focus = true) {
     editor.setAttribute('contenteditable', flag ? 'true' : 'false');
+    // a text box only while edited: as one, its links and lists aren't read
+    const box = { role: 'textbox', 'aria-multiline': 'true', 'aria-label': name };
+    for (const [key, value] of Object.entries(box)) {
+      if (flag) editor.setAttribute(key, value);
+      else editor.removeAttribute(key);
+    }
     if (toolbar) toolbar.hidden = !flag;
     updateBoxes();
     if (flag) {

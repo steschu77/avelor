@@ -838,7 +838,11 @@ Conventions the page keeps:
   script, `data-t-title` with `data-t-aria-label` in the markup, an icon
   alone by its `data-t-title`. The areas are labelled landmarks, and a
   new notice is read out (`ui.md#status-bar`). A segmented control is a
-  group, its name the first thing `accSeg` takes. What slides or fades
+  group, its name the first thing `accSeg` takes.
+  A field is named by the label beside it, given where the row is made
+  (`nameFields`) or as the field is (`penField`, `patternField`,
+  `textListField`), never by its placeholder, which goes once something is
+  typed; a text or a title is a named text box while it is edited. What slides or fades
   stops when the system asks for less motion (`base.css`).
 - **The trade-off**: a control is made reachable, named and visible
   where that is small (a button, an attribute, a rule, a token); where

@@ -17,7 +17,7 @@ import { factsOf, withFact } from '../model/blueprint.js';
 import { idDocumentType, idDocumentState, idDocumentsOf } from '../model/id-documents.js';
 import { setProjectLocal } from '../model/structure.js';
 import { daysText, tripEndOf } from '../model/trip.js';
-import { fieldInput, penButton } from '../ui/field.js';
+import { fieldInput, nameFields, penButton } from '../ui/field.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { openSetDates } from './set-dates.js';
@@ -81,8 +81,10 @@ export function newFactEl({ id, project }) {
   add.addEventListener('click', () => {
     const name = fieldInput('text', 'fact-new:name', '', 'form-input');
     name.placeholder = t('facts.name');
+    nameFields(name.placeholder, [name]);
     const value = fieldInput('text', 'fact-new:value', '', 'form-input');
     value.placeholder = t('facts.value');
+    nameFields(value.placeholder, [value]);
     const line = accEl('span', 'bp__new-fact');
     line.append(name, value);
     add.replaceWith(line);

@@ -30,7 +30,7 @@ import {
   listSection, markCurrent, notice, openVaultOp, pageList, registerView, sentDrafts, statCell, stats,
 } from '../../ui/page.js';
 import {
-  fieldEditKey, fieldEdits, fillPatternField, fillPenField, patternField, penField,
+  fieldEditKey, fieldEdits, fillPatternField, fillPenField, nameFields, patternField, penField,
 } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { AI_ANALYSIS_OFF, aiPickerWithHint } from './models.js';
@@ -508,6 +508,7 @@ function watchFormGrid() {
   const grid = accEl('div', 'form-grid');
   const row = (label, ...content) => {
     const field = accEl('div', 'form-field');
+    nameFields(label, content);
     field.append(...content);
     grid.append(accEl('span', 'label', label), field);
     return field;
@@ -526,7 +527,7 @@ function showRow(field, shown) {
 // note (being checked, or the error) on a line of its own. `fill(saved,
 // { value, placeholder })`: the input starts with `value`.
 function watchFolder(id) {
-  const field = penField(id, 'folder');
+  const field = penField(id, 'folder', t('watch.folder'));
   field.wrap.classList.add('watch__folder');
   field.note.classList.add('watch__note');
   const browse = accEl('button', 'btn', t('watch.browse'));
@@ -762,7 +763,7 @@ function watchPane(watch) {
 
 // A watch's name, its folder's while it has none.
 function watchNamePart(id) {
-  const field = penField(id, 'name');
+  const field = penField(id, 'name', t('docs.name'));
   const fill = settings => fillPenField(field, {
     saved: settings.name,
     value: settings.name,
@@ -806,7 +807,7 @@ function statementsParts(id, accountId) {
 
 // The account's name, the watch's too: renamed with `set_title`.
 function accountNamePart(id, accountId) {
-  const field = penField(id, 'account');
+  const field = penField(id, 'account', t('docs.name'));
   const fill = account => fillPenField(field, {
     saved: account.title || null,
     value: account.title,
@@ -849,8 +850,8 @@ function accountStats(accountId) {
 // (`set_bank_account`), currency and file as they are.
 function accountPart(id, accountId) {
   const edits = [];
-  const edit = (field, title, mono = false, shown = fields => fields[field]) => {
-    const pen = penField(id, field);
+  const edit = (name, field, title, mono = false, shown = fields => fields[field]) => {
+    const pen = penField(id, field, name);
     pen.wrap.classList.add('watch__folder');
     edits.push(fields => {
       const value = shown(fields);
@@ -874,14 +875,14 @@ function accountPart(id, accountId) {
   const head = accEl('div', 'section-head', t('props.account'));
   head.append(accEl('span', 'section-head__note', t('watch.name_is_source')));
   const [grid, row] = watchFormGrid();
-  row(t('props.bank'), ...edit('bank', t('watch.change_bank')));
-  row(t('props.number'), ...edit('number', t('watch.change_number'), true),
+  row(t('props.bank'), ...edit(t('props.bank'), 'bank', t('watch.change_bank')));
+  row(t('props.number'), ...edit(t('props.number'), 'number', t('watch.change_number'), true),
     accEl('span', 'note watch__note', t('watch.number_note')));
   const type = accSeg(t('props.type'), ACCOUNT_TYPES, null, value => setBankAccountLocal(accountId, { type: value }));
   row(t('props.type'), type);
   const currency = accEl('span');
   row(t('watch.currency'), currency);
-  row(t('props.holder'), ...edit('holder', t('watch.change_holder'), false,
+  row(t('props.holder'), ...edit(t('props.holder'), 'holder', t('watch.change_holder'), false,
     fields => (fields.holder ? parseContact(fields.holder).name : null)));
   const path = accEl('span', 'meta truncate-start');
   row(t('accounts.in_vault'), path);
@@ -935,7 +936,7 @@ function watchFolderPart(id) {
   const sub = accSeg(t('watch.subfolders'), [[true, t('watch.include')], [false, t('watch.ignore')]], null,
     subfolders => watchSet(id, { subfolders }));
   row(t('watch.subfolders'), subNote, sub);
-  const patterns = patternField(row(t('watch.file_types')), id, value => watchSet(id, { patterns: value }));
+  const patterns = patternField(row(t('watch.file_types')), t('watch.file_types'), id, value => watchSet(id, { patterns: value }));
   const sourceNote = accEl('span', 'note');
   const source = accSeg(t('watch.source'), [[true, t('watch.on')], [false, t('watch.off')]], null, enabled => watchSet(id, { enabled }));
   row(t('watch.source'), sourceNote, source);

@@ -421,6 +421,7 @@ mark {
 }
 
 .check[aria-checked="true"],
+.email__row[aria-pressed="true"] .check,
 .check[aria-pressed="true"] {
   color: var(--c-ink);
 }

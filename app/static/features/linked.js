@@ -82,6 +82,7 @@ function buildLinkedTab(target) {
     els.search = accEl('input', 'input linked__search');
     els.search.type = 'search';
     els.search.placeholder = t('linked.search');
+    els.search.setAttribute('aria-label', t('linked.search'));
     els.search.addEventListener('input', () => {
       linkedShown.query = els.search.value;
       renderLinkedResults();

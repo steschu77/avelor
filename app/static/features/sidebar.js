@@ -118,6 +118,7 @@ function editSidebarName(row, name, commit) {
   const nameEl = row.querySelector('.nav-item__name');
   const input = accEl('input', 'nav-item__edit');
   input.value = name;
+  input.setAttribute('aria-label', t('docs.name'));
   nameEl.replaceWith(input);
   row.classList.add('nav-item--editing');
   sidebarEditing = true;

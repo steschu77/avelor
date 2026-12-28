@@ -1003,6 +1003,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   card.appendChild(contentEl);
 
   const editor = createEditor(editorRoot, {
+    name: t('editor.text'),
     toolbar: editorToolbar,
     // the focus back on the pen it came from, not the page's start
     onEscape: () => {

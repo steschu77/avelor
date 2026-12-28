@@ -29,11 +29,11 @@ function valueOf({ text, label, own = {} }) {
   return Object.keys(entry).length > 1 ? entry : entry.value;
 }
 
-// `values` as such a field; `key` finds its inputs again once their block
+// `values` as such a field, each input named `name`; `key` finds its inputs again once their block
 // is drawn anew (`${key}:${index}`), `type` and `placeholder` are each
 // input's; `labels`, `[label, its word]` each, are those offered; `copy`:
 // with Copy.
-export function textListField(values, key, write, { type = 'text', placeholder = '', labels = null, copy = false } = {}) {
+export function textListField(name, values, key, write, { type = 'text', placeholder = '', labels = null, copy = false } = {}) {
   const field = accEl('span', 'text-list');
   const rows = values.map(rowOf);
   const commit = () => write(rows.filter(({ text }) => text.trim()).map(valueOf));
@@ -55,6 +55,7 @@ export function textListField(values, key, write, { type = 'text', placeholder =
     const input = accEl('input', 'form-input');
     input.type = type;
     input.placeholder = placeholder;
+    input.setAttribute('aria-label', name);
     input.value = row.text;
     input.dataset.focusKey = `${key}:${i}`;
     input.addEventListener('change', () => {

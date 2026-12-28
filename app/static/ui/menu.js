@@ -252,6 +252,7 @@ function buildMenu(items, options, sub) {
     filter.type = 'text';
     const { placeholder = '', extra } = options.filter;
     filter.placeholder = placeholder;
+    filter.setAttribute('aria-label', placeholder);
     const matching = () => {
       const text = filter.value.trim();
       const needle = text.toLowerCase();

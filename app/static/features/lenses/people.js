@@ -51,6 +51,7 @@ const bar = accEl('div', 'filter-bar people-bar');
 const box = accEl('input', 'input people-bar__box');
 box.type = 'search';
 box.placeholder = t('people.filter');
+box.setAttribute('aria-label', t('people.filter'));
 box.spellcheck = false;
 box.addEventListener('input', () => invalidateLenses('people'));
 const listEl = accEl('div', 'people');

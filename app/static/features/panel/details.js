@@ -22,7 +22,7 @@ import {
 } from '../../model/bank.js';
 import { editEntityLocal, setBankAccountLocal, setFieldsLocal, setRecurringPaymentLocal } from '../../model/structure.js';
 import { LOCAL_ZONE, isTripEvent } from '../../model/trip.js';
-import { contactField, editField, drawRows, fieldInput } from '../../ui/field.js';
+import { contactField, editField, drawRows, fieldInput, nameFields } from '../../ui/field.js';
 import { fileIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
@@ -81,6 +81,7 @@ export function renderCardDetails(row, doc, occurrence = null) {
     const add = (label, ...content) => {
         const dt = accEl('dt', 'label', label);
         const dd = accEl('dd');
+        nameFields(label, content);
         dd.append(...content);
         labels.set(label, (labels.get(label) ?? 0) + 1);
         rows.push([`${label}\n${labels.get(label)}`, dt, dd]);
@@ -538,8 +539,10 @@ function newRecordField(doc) {
     add.addEventListener('click', () => {
         const name = fieldInput('text', 'field-new:name', '', 'form-input');
         name.placeholder = t('record.field_name');
+        nameFields(name.placeholder, [name]);
         const value = fieldInput('text', 'field-new:value', '', 'form-input');
         value.placeholder = t('record.field_value');
+        nameFields(value.placeholder, [value]);
         const line = accEl('span', 'props__new-field');
         line.append(name, value);
         add.replaceWith(line);
@@ -576,7 +579,7 @@ function listFields(doc, add) {
         return;
     }
     const write = values => setFieldsLocal(doc.doc_id, { 'list.items': values.length ? values : null });
-    add(t('list.items'), textListField(items, 'list-item', write, { placeholder: t('list.item') }));
+    add(t('list.items'), textListField(t('list.item'), items, 'list-item', write, { placeholder: t('list.item') }));
 }
 
 // ----------------------------------------------------------------------------

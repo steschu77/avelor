@@ -10,7 +10,7 @@ import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, MONTH, WEEKDAY, addMonths, localDay } from '../../core/format.js';
 import { ordinal, t } from '../../core/text.js';
 import { EVENT_PERIODS, byDay, icalDate, isUnread, parseSchedule, ruleSupported, weekdayOf } from '../../model/schedule.js';
-import { fieldInput } from '../../ui/field.js';
+import { fieldInput, nameFields } from '../../ui/field.js';
 import { iconEl } from '../../ui/icons.js';
 import { accSeg, accSegMany, keyedSeg } from '../../ui/segmented.js';
 
@@ -39,6 +39,7 @@ export function scheduleField(rule, { periods, from, onChange, bind, key }) {
     field.append(keyedSeg(accSegMany(t('schedule.days'), WEEK, days, next => change({ ...given, days: next })), WEEK, `${key}:day`));
   } else {
     const input = fieldInput('number', `${key}:day`, String(day), 'form-input schedule-field__day');
+    nameFields(t('schedule.on_day'), [input]);
     input.min = '1';
     input.max = '31';
     bind(input, value => {
@@ -75,10 +76,12 @@ export function eventScheduleField(rule, { from, onChange, bind, key }) {
   })), ENDS, `${key}:end`));
   if (end === 'until') {
     const until = fieldInput('date', `${key}:until`, rule.until, 'form-input props__date');
+    nameFields(t('schedule.until_day'), [until]);
     bind(until, value => { if (value) onChange({ ...rule, until: value }); });
     field.append(until);
   } else if (end === 'count') {
     const count = fieldInput('number', `${key}:count`, String(rule.count), 'form-input schedule-field__day');
+    nameFields(t('schedule.count'), [count]);
     count.min = '1';
     bind(count, value => {
       const n = Number(value);

@@ -20,7 +20,7 @@ import { editEntityLocal } from '../../model/structure.js';
 import {
   EVENT_TYPES, STATES, TRIP_TYPES, MEANS, byNights, isPlanned, nightsText, placeZone, routeSpot, tripPlaces,
 } from '../../model/trip.js';
-import { editField, fieldInput } from '../../ui/field.js';
+import { editField, fieldInput, nameFields } from '../../ui/field.js';
 import { MEANS_ICONS } from '../../ui/icons.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 import { latest, timeFields, whenIn, whereField, zoneChange, zoneOf } from './event-fields.js';
@@ -113,6 +113,8 @@ function placeMove(doc, end, place) {
 function nightFields(doc, edit) {
   const from = fieldInput('date', 'nights:from', localDay(doc.date), 'form-input props__date');
   const until = fieldInput('date', 'nights:until', doc.end ? localDay(doc.end) : '', 'form-input props__date');
+  nameFields(t('props.from'), [from]);
+  nameFields(t('props.until'), [until]);
   const nights = doc.end ? daysBetween(doc.date, doc.end) : 0;
   editField(from, value => {
     if (!value) return;

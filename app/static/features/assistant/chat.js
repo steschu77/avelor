@@ -660,6 +660,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     el.append(label, said, actions);
 
     const editor = createEditor(body, {
+      name: t('panel.edit_message'),
       onEscape: () => assistantEndEdit(),
       onSubmit: () => assistantResend(),
       onChange: () => updateAssistantButtons(),
@@ -794,6 +795,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   // setup
 
   const assistantInput = createEditor(assistantInputEl, {
+    name: t('chat.ask_anything'),
     onSubmit: () => assistantSendInput(),
     onChange: () => updateAssistantButtons(),
   });
