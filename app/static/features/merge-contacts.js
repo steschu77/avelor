@@ -3,9 +3,10 @@
 // area while its op is "merge". First the other is picked, the likely ones
 // first; then the review (model/contacts-merge.js): what joins, and where
 // the two differ This | Other, This pressed. Opened from the card's menu
-// and Go to. Esc closes it, Ctrl+Enter merges (`registerVaultPage`).
+// and Go to. Esc closes it, Ctrl+Enter merges (`registerVaultPage`). Built
+// as it opens, the review as a contact is picked, then filled on a change.
 
-import { accEl } from '../core/dom.js';
+import { accEl, placeChildren } from '../core/dom.js';
 import { registerAction, shortcutText } from '../core/actions.js';
 import { DATE_FORMAT, parseDate } from '../core/format.js';
 import { wordsOf } from '../core/match.js';
@@ -18,8 +19,8 @@ import { CIRCLES, circleOf, contactFits, entryText } from '../model/people.js';
 import { store, vaultOpen } from '../model/state.js';
 import { structureCall } from '../model/structure.js';
 import { faceEl } from '../ui/face.js';
-import { closeVaultArea, notice, openVaultOp, registerVaultPage, replaceVaultPage, setPageFocus } from '../ui/page.js';
-import { accSeg, keyedSeg } from '../ui/segmented.js';
+import { closeVaultArea, notice, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
+import { accSeg, keyedSeg, setSeg } from '../ui/segmented.js';
 import { informUndoable } from '../ui/statusbar.js';
 
 const OP = 'merge';
@@ -43,8 +44,8 @@ function openMergeContacts(id) {
   if (entities.get(id)?.kind !== 'contact') return;
   merge = { keep: id, other: null, filter: '', shown: PAGE, picked: new Set(), merging: false, error: null };
   openVaultOp(OP, t('contacts_merge.title'));
-  setPageFocus('cmerge-filter');
   render();
+  els.filter.focus();
 }
 
 store.subscribe(state => state.vault_op, vault_op => {
@@ -83,14 +84,14 @@ function pickOther(m, id) {
   m.other = id;
   m.picked = new Set();
   m.error = null;
-  setPageFocus('cmerge-go');
   render();
+  els.review?.go.focus();
 }
 
 function pickAgain(m) {
   m.other = null;
-  setPageFocus('cmerge-filter');
   render();
+  els.filter.focus();
 }
 
 function pick(m, field, value) {
@@ -112,38 +113,70 @@ function mergeContacts() {
   render();
   const group = newGroup('merge');
   structureCall('contacts_merge', request, null, group).then(reply => {
-    if (reply?.conflict) {
-      m.merging = false;
-      setPageFocus('cmerge-go');
-      return render();
-    }
+    if (reply?.conflict) return takeBack(m, null);
     if (merge === m) closeVaultArea();
     informUndoable(done, group);
-  }, e => {
-    if (merge !== m) return;
-    m.merging = false;
-    m.error = e.message;
-    setPageFocus('cmerge-go');
-    render();
-  });
+  }, e => takeBack(m, e.message));
+}
+
+function takeBack(m, error) {
+  if (merge !== m) return;
+  m.merging = false;
+  m.error = error;
+  render();
+  els.review?.go.focus();
 }
 
 // ----------------------------------------------------------------------------
-// rendering, the whole page on every change
+// rendering: the page built for each opening (`of`, its state), the review
+// for each contact picked; a change fills them, the rows kept by contact and
+// the differing fields by field
+
+const els = {};
+const candidates = new Map(); // a contact's id -> { row, of: what it shows, as JSON }
 
 function render() {
-  if (merge) replaceVaultPage(pageOf(merge));
-}
-
-function pageOf(m) {
+  const m = merge;
+  if (!m) return;
+  const opening = els.of !== m || !els.page.isConnected;
+  if (opening) build(m);
   const keep = entities.get(m.keep);
   const other = m.other && entities.get(m.other);
-  const page = accEl('div', 'page cmerge');
-  const head = accEl('div', 'page-head');
-  head.append(accEl('span', 'page-title', t('contacts_merge.title')), accEl('span', 'meta', keep?.title ?? ''));
-  page.append(head);
-  if (keep) page.append(...(other ? reviewOf(m, keep, other) : pickOf(m, keep)));
-  return page;
+  els.keepName.textContent = keep?.title ?? '';
+  const body = !keep ? [] : other ? fillReview(m, keep, other) : fillPick(m, keep);
+  placeChildren(els.page, [els.head, ...body]);
+  if (opening) replaceVaultPage(els.page);
+}
+
+function build(m) {
+  els.of = m;
+  els.review = null;
+  candidates.clear();
+  els.page = accEl('div', 'page cmerge');
+  els.head = accEl('div', 'page-head');
+  els.keepName = accEl('span', 'meta');
+  els.head.append(accEl('span', 'page-title', t('contacts_merge.title')), els.keepName);
+  els.pickText = accEl('div', 'page-text');
+  const filter = els.filter = accEl('input', 'form-input cmerge__filter');
+  filter.type = 'search';
+  filter.placeholder = t('contacts_merge.filter');
+  filter.setAttribute('aria-label', t('contacts_merge.filter'));
+  filter.dataset.focusKey = 'cmerge-filter';
+  filter.addEventListener('input', () => {
+    merge.filter = filter.value;
+    merge.shown = PAGE;
+    render();
+  });
+  filter.addEventListener('keydown', e => {
+    const first = e.key === 'Enter' && !e.ctrlKey && candidateRows(merge)[0];
+    if (first) pickOther(merge, first.doc.doc_id);
+  });
+  els.none = accEl('div', 'page-text');
+  els.list = accEl('div', 'cmerge__list');
+  els.more = button('', () => {
+    merge.shown += PAGE;
+    render();
+  }, 'tool label cmerge__more');
 }
 
 function button(label, run, className = 'btn') {
@@ -165,75 +198,91 @@ const circleName = circle => CIRCLES.find(([c]) => c === circle)?.[1] ?? circle;
 // ----------------------------------------------------------------------------
 // the pick
 
-function pickOf(m, keep) {
+function candidateRows(m) {
   const words = wordsOf(m.filter);
-  const rows = candidatesOf(keep).filter(row => row.doc.writable && contactFits(words, row.doc));
-  const filter = accEl('input', 'form-input cmerge__filter');
-  filter.type = 'search';
-  filter.value = m.filter;
-  filter.placeholder = t('contacts_merge.filter');
-  filter.setAttribute('aria-label', t('contacts_merge.filter'));
-  filter.dataset.focusKey = 'cmerge-filter';
-  filter.addEventListener('input', () => {
-    m.filter = filter.value;
-    m.shown = PAGE;
-    render();
-  });
-  filter.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.ctrlKey && rows.length) pickOther(m, rows[0].doc.doc_id);
-  });
-  const els = [accEl('div', 'page-text', t('contacts_merge.pick', { title: keep.title })), filter];
-  if (!rows.length) {
-    els.push(accEl('div', 'page-text', words.length ? t('contacts_merge.none_found') : t('contacts_merge.none')));
-    return els;
-  }
-  const list = accEl('div', 'cmerge__list');
-  list.append(...rows.slice(0, m.shown).map(row => candidateRow(m, row)));
-  const more = rows.length - m.shown;
-  if (more > 0) {
-    list.append(button(t('contacts_merge.more', { n: more }), () => {
-      m.shown += PAGE;
-      render();
-    }, 'tool label cmerge__more'));
-  }
-  els.push(list);
-  return els;
+  return candidatesOf(entities.get(m.keep)).filter(row => row.doc.writable && contactFits(words, row.doc));
 }
 
-function candidateRow(m, { doc, by, key }) {
+function fillPick(m, keep) {
+  const rows = candidateRows(m);
+  els.pickText.textContent = t('contacts_merge.pick', { title: keep.title });
+  if (!rows.length) {
+    els.none.textContent = wordsOf(m.filter).length ? t('contacts_merge.none_found') : t('contacts_merge.none');
+    return [els.pickText, els.filter, els.none];
+  }
+  const shown = rows.slice(0, m.shown);
+  const more = rows.length - m.shown;
+  els.more.textContent = t('contacts_merge.more', { n: more });
+  placeChildren(els.list, [...shown.map(candidateRow), ...(more > 0 ? [els.more] : [])]);
+  const listed = new Set(shown.map(row => row.doc.doc_id));
+  for (const id of candidates.keys()) if (!listed.has(id)) candidates.delete(id);
+  return [els.pickText, els.filter, els.list];
+}
+
+// A contact that may be the other, refilled in place when what it shows
+// changed, so a focused row stays focused.
+function candidateRow({ doc, by, key }) {
   const found = by === 'name' ? t('contacts_merge.by_name') : by ? t('contacts_merge.by', { key }) : null;
-  const row = button('', () => pickOther(m, doc.doc_id), 'list-row cmerge-row');
-  row.append(faceEl(doc), who(doc, [circleName(circleOf(doc)), found].filter(Boolean).join(' \u00b7 ')));
+  const meta = [circleName(circleOf(doc)), found].filter(Boolean).join(' \u00b7 ');
+  const of = JSON.stringify([doc, meta]);
+  const kept = candidates.get(doc.doc_id);
+  if (kept?.of === of) return kept.row;
+  const row = kept?.row ?? button('', () => pickOther(merge, doc.doc_id), 'list-row cmerge-row');
+  row.replaceChildren(faceEl(doc), who(doc, meta));
   row.dataset.focusKey = `cmerge-pick:${doc.doc_id}`;
+  candidates.set(doc.doc_id, { row, of });
   return row;
 }
 
 // ----------------------------------------------------------------------------
 // the review
 
-function reviewOf(m, keep, other) {
+function buildReview(m) {
+  const r = els.review = { other: m.other, of: null, lines: new Map() };
+  r.pair = accEl('div', 'cmerge__pair');
+  r.again = button(t('contacts_merge.another'), () => pickAgain(merge), 'tool label cmerge__again');
+  r.joins = part(t('contacts_merge.joins'));
+  r.differs = part(t('contacts_merge.differs'), t('contacts_merge.this_stays'));
+  r.refs = accEl('div', 'page-text cmerge__refs');
+  r.go = button(t('contacts_merge.merge'), mergeContacts, 'btn btn--primary');
+  r.go.dataset.focusKey = 'cmerge-go';
+  r.foot = accEl('div', 'cmerge__foot');
+  r.foot.append(r.go, accEl('span', 'meta', shortcutText('Ctrl+Enter')));
+  r.error = notice('error');
+}
+
+function fillReview(m, keep, other) {
+  if (els.review?.other !== m.other) buildReview(m);
+  const r = els.review;
   const review = mergeReviewOf(keep, other);
-  const pair = accEl('div', 'cmerge__pair');
-  const side = (doc, note) => {
-    const el = accEl('div', 'cmerge__side');
-    el.append(faceEl(doc), who(doc, note));
-    return el;
-  };
-  pair.append(side(keep, t('contacts_merge.stays')), side(other, t('contacts_merge.goes')),
-    button(t('contacts_merge.another'), () => pickAgain(m), 'tool label cmerge__again'));
-  const els = [pair, joinsPart(review), differsPart(m, review)];
-  els.push(accEl('div', 'page-text cmerge__refs', t('contacts_merge.refs', { other: other.title, title: keep.title })));
-  els.push(footOf(m));
-  if (m.error) els.push(notice('error', m.error));
-  return els.filter(Boolean);
+  const of = JSON.stringify([keep, other]);
+  if (r.of !== of) {
+    r.of = of;
+    const side = (doc, note) => {
+      const el = accEl('div', 'cmerge__side');
+      el.append(faceEl(doc), who(doc, note));
+      return el;
+    };
+    placeChildren(r.pair, [side(keep, t('contacts_merge.stays')), side(other, t('contacts_merge.goes')), r.again]);
+    r.joins.diff.replaceChildren(...joinLines(review));
+    r.refs.textContent = t('contacts_merge.refs', { other: other.title, title: keep.title });
+  }
+  placeChildren(r.differs.diff, review.differs.map(differ => differsLine(m, r, differ)));
+  const differing = new Set(review.differs.map(({ field }) => field));
+  for (const field of r.lines.keys()) if (!differing.has(field)) r.lines.delete(field);
+  r.go.disabled = m.merging;
+  r.error.textContent = m.error ?? '';
+  return [r.pair, r.joins.section, ...(review.differs.length ? [r.differs.section] : []), r.refs, r.foot,
+    ...(m.error ? [r.error] : [])];
 }
 
 function part(title, note) {
   const section = accEl('section', 'cmerge__part');
   const head = accEl('div', 'section-head', title);
   if (note) head.append(accEl('span', 'section-head__note', note));
-  section.append(head);
-  return section;
+  const diff = accEl('div', 'diff');
+  section.append(head, diff);
+  return { section, diff };
 }
 
 function line(...parts) {
@@ -259,44 +308,40 @@ function valueEl(className, field, value) {
 
 // What joins the contact that stays: the other's entries and fields it
 // lacks, its projects, labels and ID documents, its text.
-function joinsPart(review) {
-  const section = part(t('contacts_merge.joins'));
-  const diff = accEl('div', 'diff');
-  for (const { field, entry, value } of review.adds) {
+function joinLines(review) {
+  const lines = review.adds.map(({ field, entry, value }) => {
     const add = entry === undefined ? valueEl('diff__add', field, value) : accEl('span', 'diff__add', entryText(entry));
-    diff.append(line(add, accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
-  }
+    return line(add, accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field]));
+  });
   const names = review.projects.map(id => projects.get(id)?.name).filter(Boolean);
-  if (names.length) diff.append(line(accEl('span', 'diff__add', names.join(', ')), accEl('span', 'meta', t('contacts_merge.projects'))));
-  if (review.labels.length) diff.append(line(accEl('span', 'diff__add', review.labels.join(', ')), accEl('span', 'meta', t('contacts_merge.labels'))));
-  if (review.documents) diff.append(line(accEl('span', 'diff__add', t('contacts_merge.documents', { n: review.documents }))));
-  diff.append(line(accEl('span', 'diff__same', t('contacts_merge.text'))));
-  section.append(diff);
-  return section;
+  if (names.length) lines.push(line(accEl('span', 'diff__add', names.join(', ')), accEl('span', 'meta', t('contacts_merge.projects'))));
+  if (review.labels.length) lines.push(line(accEl('span', 'diff__add', review.labels.join(', ')), accEl('span', 'meta', t('contacts_merge.labels'))));
+  if (review.documents) lines.push(line(accEl('span', 'diff__add', t('contacts_merge.documents', { n: review.documents }))));
+  lines.push(line(accEl('span', 'diff__same', t('contacts_merge.text'))));
+  return lines;
 }
 
-function differsPart(m, review) {
-  if (!review.differs.length) return null;
-  const section = part(t('contacts_merge.differs'), t('contacts_merge.this_stays'));
-  const diff = accEl('div', 'diff');
-  for (const { field, vault, google } of review.differs) {
-    const current = m.picked.has(field) ? 'other' : 'this';
-    const seg = keyedSeg(accSeg(PICKS, current, value => pick(m, field, value)), PICKS, `cmerge-pick:${field}`);
-    diff.append(line(`${FIELD_NAMES[field]}:`,
-      valueEl(current === 'this' ? 'diff__kept' : 'diff__same', field, vault),
-      '\u00b7',
-      valueEl(current === 'other' ? 'diff__kept' : 'diff__same', field, google),
-      seg));
+// Where the two differ in `field`: its values, the kept one marked, and
+// This | Other, kept while the field differs; its values refilled when they
+// change.
+function differsLine(m, r, { field, vault, google }) {
+  let kept = r.lines.get(field);
+  if (!kept) {
+    const seg = keyedSeg(accSeg(PICKS, 'this', value => pick(merge, field, value)), PICKS, `cmerge-pick:${field}`);
+    const values = [accEl('span'), accEl('span')];
+    kept = { line: line(`${FIELD_NAMES[field]}:`, values[0], '\u00b7', values[1], seg), seg, values, of: null };
+    r.lines.set(field, kept);
   }
-  section.append(diff);
-  return section;
-}
-
-function footOf(m) {
-  const go = button(t('contacts_merge.merge'), mergeContacts, 'btn btn--primary');
-  go.disabled = m.merging;
-  go.dataset.focusKey = 'cmerge-go';
-  const foot = accEl('div', 'cmerge__foot');
-  foot.append(go, accEl('span', 'meta', shortcutText('Ctrl+Enter')));
-  return foot;
+  const of = JSON.stringify([vault, google]);
+  if (kept.of !== of) {
+    kept.of = of;
+    const values = [valueEl('', field, vault), valueEl('', field, google)];
+    kept.values.forEach((el, i) => el.replaceWith(values[i]));
+    kept.values = values;
+  }
+  const current = m.picked.has(field) ? 'other' : 'this';
+  kept.values[0].className = current === 'this' ? 'diff__kept' : 'diff__same';
+  kept.values[1].className = current === 'other' ? 'diff__kept' : 'diff__same';
+  setSeg(kept.seg, current);
+  return kept.line;
 }

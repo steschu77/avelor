@@ -6,9 +6,9 @@
 // Import as one step to undo, rendered into the expanded vault area while
 // its op is "contacts". Opened from the People lens (Import), the Contacts row of an
 // account on the Accounts page, and Go to. Esc closes it, Ctrl+Enter
-// imports (`registerVaultPage`).
+// imports (`registerVaultPage`). Built as it opens, then filled on a change.
 
-import { accEl } from '../../core/dom.js';
+import { accEl, placeChildren } from '../../core/dom.js';
 import { registerActions, runAction, shortcutText } from '../../core/actions.js';
 import { DATE_FORMAT, compareText, pageDate, parseDate } from '../../core/format.js';
 import { wordsOf } from '../../core/match.js';
@@ -22,8 +22,8 @@ import { store, vaultOpen } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
-import { closeVaultArea, failedRetry, notice, openVaultOp, registerVaultPage, replaceVaultPage, setPageFocus } from '../../ui/page.js';
-import { accSeg, keyedSeg } from '../../ui/segmented.js';
+import { closeVaultArea, failedRetry, notice, openVaultOp, registerVaultPage, replaceVaultPage } from '../../ui/page.js';
+import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
 import { informUndoable } from '../../ui/statusbar.js';
 import { selectLens } from '../selection.js';
 import { readsContacts } from '../sources.js';
@@ -207,99 +207,132 @@ function doneText({ created, merged, trashed, failed }) {
 }
 
 // ----------------------------------------------------------------------------
-// rendering, the whole page on every change
+// rendering: the page built for each opening (`of`, its state); a change
+// fills it, a part's rows kept by key while the read stays, their ticks and
+// picks pressed in place
+
+const els = {};
 
 function render() {
-  if (imp) replaceVaultPage(pageOf(imp));
-}
-
-function pageOf(m) {
-  const page = accEl('div', 'page cimp');
+  const m = imp;
+  if (!m) return;
+  const opening = els.of !== m || !els.page.isConnected;
+  if (opening) build(m);
   const account = accounts.get(m.account);
   const where = [account?.email ?? t('accounts.google_account'), 'Google Contacts', ACCESS[account?.scope?.contacts]];
-  const head = accEl('div', 'page-head');
-  head.append(accEl('span', 'page-title', t('contacts_import.title')), accEl('span', 'meta cimp__where', where.filter(Boolean).join(' \u00b7 ')));
-  page.append(head);
-  if (m.error) {
-    page.append(errorOf(m));
-    return page;
-  }
-  if (!m.read) {
-    page.append(accEl('div', 'page-text', t('contacts_import.reading')));
-    return page;
-  }
-  page.append(accEl('div', 'page-text', t('contacts_import.intro', { n: m.read.people.length, date: pageDate(m.read.read, true) })));
+  els.where.textContent = where.filter(Boolean).join(' \u00b7 ');
+  placeChildren(els.page, [els.head, ...(m.error ? [errorEl(m)] : m.read ? fillRead(m) : [els.reading])]);
+  if (opening) replaceVaultPage(els.page);
+}
+
+function build(m) {
+  els.of = m;
+  els.error = null;
+  els.errorOf = null;
+  els.left = null;
+  els.leftOf = null;
+  els.page = accEl('div', 'page cimp');
+  els.head = accEl('div', 'page-head');
+  els.where = accEl('span', 'meta cimp__where');
+  els.head.append(accEl('span', 'page-title', t('contacts_import.title')), els.where);
+  els.reading = accEl('div', 'page-text', t('contacts_import.reading'));
+  els.intro = accEl('div', 'page-text');
+  els.labels = { ...part(t('contacts_import.labels'), t('contacts_import.labels_note')), rows: new Map() };
+  els.nothing = accEl('div', 'page-text', t('contacts_import.nothing_new'));
+  buildBar();
+  els.noneFound = accEl('div', 'page-text');
+  els.parts = {
+    matches: rowsPart('matches', t('contacts_import.matches'), t('contacts_import.vault_stays'), matchRow),
+    news: rowsPart('news', t('contacts_import.news'), t('contacts_import.circle_note'), newRow),
+    gone: rowsPart('gone', t('contacts_import.gone'), t('contacts_import.gone_ticked'), goneRow),
+  };
+  els.earlier = button('', () => {
+    imp.earlier = !imp.earlier;
+    setView(imp);
+    render();
+  }, 'tool label cimp__more');
+  els.earlier.dataset.focusKey = 'cimp-earlier';
+  buildFoot();
+  els.importError = notice('error');
+}
+
+function fillRead(m) {
+  els.intro.textContent = t('contacts_import.intro', { n: m.read.people.length, date: pageDate(m.read.read, true) });
+  const out = [els.intro];
   const matches = shownOf(m, m.review.matches);
   const news = shownOf(m, m.review.news);
   const labels = labelsOfNews({ news });
-  if (labels.length) page.append(labelsPart(m, labels));
+  if (labels.length) out.push(fillLabels(m, labels));
   const words = wordsOf(m.filter);
   const fits = row => found(words, row) && (!m.kept || m.kept.has(keyOf(row)));
   const [hits, newHits, goneHits] = [matches, news, m.review.gone].map(rows => rows.filter(fits));
-  if (!matches.length && !news.length && !m.review.gone.length) page.append(accEl('div', 'page-text', t('contacts_import.nothing_new')));
-  else page.append(filterOf(m));
-  if ((words.length || m.kept) && !hits.length && !newHits.length && !goneHits.length && (matches.length || news.length || m.review.gone.length)) {
-    page.append(accEl('div', 'page-text', m.kept?.size === 0 ? t('contacts_import.none_ticked') : t('contacts_import.none_found')));
+  const any = matches.length || news.length || m.review.gone.length;
+  out.push(any ? fillBar(m) : els.nothing);
+  if ((words.length || m.kept) && !hits.length && !newHits.length && !goneHits.length && any) {
+    els.noneFound.textContent = m.kept?.size === 0 ? t('contacts_import.none_ticked') : t('contacts_import.none_found');
+    out.push(els.noneFound);
   }
-  if (hits.length) page.append(matchesPart(m, hits));
-  if (newHits.length) page.append(newsPart(m, newHits));
-  if (goneHits.length) page.append(gonePart(m, goneHits));
+  const { parts } = els;
+  if (hits.length) out.push(fillPart(m, parts.matches, hits, t('contacts_import.matches_note', { n: hits.length })));
+  if (newHits.length) out.push(fillPart(m, parts.news, newHits, t('contacts_import.news_note', { n: newHits.length })));
+  if (goneHits.length) out.push(fillPart(m, parts.gone, goneHits, t('contacts_import.gone_note', { n: goneHits.length })));
   const earlier = earlierOf(m).length;
   if (earlier) {
-    const label = m.earlier ? t('contacts_import.hide_earlier', { n: earlier }) : t('contacts_import.show_earlier', { n: earlier });
-    const toggle = button(label, () => {
-      m.earlier = !m.earlier;
-      setView(m);
-      render();
-    }, 'tool label cimp__more');
-    toggle.dataset.focusKey = 'cimp-earlier';
-    page.append(toggle);
+    els.earlier.textContent = m.earlier ? t('contacts_import.hide_earlier', { n: earlier }) : t('contacts_import.show_earlier', { n: earlier });
+    out.push(els.earlier);
   }
-  if (m.review.nameless.length || m.review.twins.length) page.append(leftPart(m));
-  page.append(footOf(m));
-  if (m.importError) page.append(notice('error', m.importError));
-  return page;
+  if (m.review.nameless.length || m.review.twins.length) out.push(leftOf(m));
+  out.push(fillFoot(m));
+  els.importError.textContent = m.importError ?? '';
+  if (m.importError) out.push(els.importError);
+  return out;
+}
+
+// What failed reading, made again when the error is another.
+function errorEl(m) {
+  if (els.errorOf !== m.error) {
+    els.errorOf = m.error;
+    els.error = HOST_SIDE.includes(m.error.code)
+      ? notice('error', m.error.message, button(t('accounts.open'), () => runAction('accounts.open', m.account)))
+      : failedRetry(m.error.message, () => readContacts(m));
+  }
+  return els.error;
 }
 
 // The filter over the parts' rows and All or Ticked, each part starting
 // again from the top; Refresh while Ticked shows a row unticked since.
-function filterOf(m) {
-  const box = accEl('input', 'input cimp__filter');
+function buildBar() {
+  const box = els.filter = accEl('input', 'input cimp__filter');
   box.type = 'search';
-  box.value = m.filter;
   box.placeholder = t('contacts_import.filter');
   box.setAttribute('aria-label', t('contacts_import.filter'));
   box.spellcheck = false;
   box.dataset.focusKey = 'cimp-filter';
   box.addEventListener('input', () => {
-    m.filter = box.value;
-    m.shown = firstRows();
-    setView(m);
+    imp.filter = box.value;
+    imp.shown = firstRows();
+    setView(imp);
     render();
   });
   const views = [['all', t('contacts_import.show_all')], ['ticked', t('contacts_import.show_ticked')]];
-  const seg = accSeg(views, m.kept ? 'ticked' : 'all', view => {
-    m.kept = view === 'ticked' ? tickedKeys(m) : null;
-    m.shown = firstRows();
+  els.view = keyedSeg(accSeg(views, 'all', view => {
+    imp.kept = view === 'ticked' ? tickedKeys(imp) : null;
+    imp.shown = firstRows();
     render();
+  }), views, 'cimp-view');
+  els.refresh = button(t('contacts_import.refresh'), () => {
+    imp.kept = tickedKeys(imp);
+    render();
+    els.view.children[1].focus();
   });
-  const bar = accEl('div', 'cimp__bar');
-  bar.append(box, keyedSeg(seg, views, 'cimp-view'));
-  if (stale(m)) {
-    const refresh = button(t('contacts_import.refresh'), () => {
-      m.kept = tickedKeys(m);
-      setPageFocus('cimp-view:ticked');
-      render();
-    });
-    refresh.dataset.focusKey = 'cimp-refresh';
-    bar.append(refresh);
-  }
-  return bar;
+  els.refresh.dataset.focusKey = 'cimp-refresh';
+  els.bar = accEl('div', 'cimp__bar');
 }
 
-function errorOf(m) {
-  if (!HOST_SIDE.includes(m.error.code)) return failedRetry(m.error.message, () => readContacts(m));
-  return notice('error', m.error.message, button(t('accounts.open'), () => runAction('accounts.open', m.account)));
+function fillBar(m) {
+  setSeg(els.view, m.kept ? 'ticked' : 'all');
+  placeChildren(els.bar, [els.filter, els.view, ...(stale(m) ? [els.refresh] : [])]);
+  return els.bar;
 }
 
 function button(label, run, className = 'btn') {
@@ -309,83 +342,86 @@ function button(label, run, className = 'btn') {
   return el;
 }
 
-function part(title, note) {
+function part(title, note = '') {
   const section = accEl('section', 'cimp__part');
   const head = accEl('div', 'section-head', title);
-  head.append(accEl('span', 'section-head__note', note));
+  const noteEl = accEl('span', 'section-head__note', note);
+  head.append(noteEl);
   section.append(head);
-  return section;
+  return { section, head, note: noteEl };
 }
 
-// All and None over a part's `rows`, with what the part's `note` says.
-function selectBar(m, rows, note) {
-  const bar = accEl('div', 'select-bar');
+// A part of rows (`which`: matches, news or gone), each drawn by `draw`:
+// All and None over the rows it shows (`rows`, those the filter finds),
+// with what `barNote` says; the first rows, then Show N more.
+function rowsPart(which, title, barNote, draw) {
+  const p = { which, draw, rows: [], kept: new Map(), ...part(title) };
   const all = on => () => {
-    for (const row of rows) m.ticks.set(keyOf(row), on);
+    for (const row of p.rows) imp.ticks.set(keyOf(row), on);
     render();
   };
-  bar.append(button(t('email.select.all'), all(true), ''), button(t('email.select.none'), all(false), ''));
-  bar.append(accEl('span', 'select-bar__note', note));
-  return bar;
+  p.bar = accEl('div', 'select-bar');
+  p.bar.append(button(t('email.select.all'), all(true), ''), button(t('email.select.none'), all(false), ''),
+    accEl('span', 'select-bar__note', barNote));
+  p.more = button('', () => {
+    imp.shown[which] += PAGE;
+    render();
+  }, 'tool label cimp__more');
+  return p;
 }
 
-// The first rows of a part, then Show N more.
-function shownRows(m, which, rows, draw) {
-  const els = rows.slice(0, m.shown[which]).map(draw);
-  const more = rows.length - m.shown[which];
-  if (more > 0) {
-    els.push(button(t('contacts_import.more', { n: more }), () => {
-      m.shown[which] += PAGE;
-      render();
-    }, 'tool label cimp__more'));
-  }
-  return els;
+function fillPart(m, p, rows, note) {
+  p.rows = rows;
+  p.note.textContent = note;
+  const shown = rows.slice(0, m.shown[p.which]);
+  const more = rows.length - m.shown[p.which];
+  p.more.textContent = t('contacts_import.more', { n: more });
+  placeChildren(p.section, [p.head, p.bar, ...shown.map(row => keptRow(m, p, row)), ...(more > 0 ? [p.more] : [])]);
+  const listed = new Set(shown.map(keyOf));
+  for (const key of p.kept.keys()) if (!listed.has(key)) p.kept.delete(key);
+  return p.section;
 }
 
 // Google's labels, each with the circle its new contacts go to.
-function labelsPart(m, labels) {
-  const section = part(t('contacts_import.labels'), t('contacts_import.labels_note'));
-  for (const { label, n } of labels) {
-    const current = label === null ? m.noLabel : m.circles[label] ?? 'known';
-    const seg = accSeg(CHOICES, current, circle => {
-      if (label === null) m.noLabel = circle;
-      else m.circles[label] = circle;
-      render();
-    });
-    const row = accEl('div', 'list-row cimp-map');
-    row.append(accEl('span', 'cimp-map__name', label ?? t('contacts_import.no_label')), accEl('span', 'meta', String(n)),
-      keyedSeg(seg, CHOICES, `cimp-label:${label ?? ''}`));
-    section.append(row);
+function fillLabels(m, labels) {
+  const { rows } = els.labels;
+  const shown = labels.map(({ label, n }) => {
+    const key = label ?? '';
+    let kept = rows.get(key);
+    if (!kept) {
+      const seg = keyedSeg(accSeg(CHOICES, 'known', circle => {
+        if (label === null) imp.noLabel = circle;
+        else imp.circles[label] = circle;
+        render();
+      }), CHOICES, `cimp-label:${key}`);
+      const count = accEl('span', 'meta');
+      const row = accEl('div', 'list-row cimp-map');
+      row.append(accEl('span', 'cimp-map__name', label ?? t('contacts_import.no_label')), count, seg);
+      kept = { row, count, seg };
+      rows.set(key, kept);
+    }
+    kept.count.textContent = String(n);
+    setSeg(kept.seg, label === null ? m.noLabel : m.circles[label] ?? 'known');
+    return kept.row;
+  });
+  placeChildren(els.labels.section, [els.labels.head, ...shown]);
+  const listed = new Set(labels.map(({ label }) => label ?? ''));
+  for (const key of rows.keys()) if (!listed.has(key)) rows.delete(key);
+  return els.labels.section;
+}
+
+// What the import leaves out, the same for the whole read.
+function leftOf(m) {
+  if (els.leftOf !== m.review) {
+    els.leftOf = m.review;
+    els.left = leftPart(m);
   }
-  return section;
-}
-
-function matchesPart(m, matches) {
-  const section = part(t('contacts_import.matches'), t('contacts_import.matches_note', { n: matches.length }));
-  section.append(selectBar(m, matches, t('contacts_import.vault_stays')));
-  section.append(...shownRows(m, 'matches', matches, row => matchRow(m, row)));
-  return section;
-}
-
-function newsPart(m, news) {
-  const section = part(t('contacts_import.news'), t('contacts_import.news_note', { n: news.length }));
-  section.append(selectBar(m, news, t('contacts_import.circle_note')));
-  section.append(...shownRows(m, 'news', news, row => newRow(m, row)));
-  return section;
-}
-
-// The vault's contacts whose contact Google deleted: a ticked one goes to
-// the trash, the others stay without their link to Google.
-function gonePart(m, gone) {
-  const section = part(t('contacts_import.gone'), t('contacts_import.gone_note', { n: gone.length }));
-  section.append(selectBar(m, gone, t('contacts_import.gone_ticked')));
-  section.append(...shownRows(m, 'gone', gone, row => goneRow(m, row)));
-  return section;
+  return els.left;
 }
 
 function leftPart(m) {
   const { nameless, twins } = m.review;
-  const section = part(t('contacts_import.left'), t('contacts_import.left_note'));
+  const { section } = part(t('contacts_import.left'), t('contacts_import.left_note'));
   if (nameless.length) {
     const reach = nameless.map(reachOf).filter(Boolean).join(', ');
     section.append(leftRow(t('contacts_import.nameless'), reach, nameless.length));
@@ -407,9 +443,18 @@ function leftRow(name, note, n) {
   return row;
 }
 
+function buildFoot() {
+  els.goLabel = accEl('span', '');
+  els.go = button('', importContacts, 'btn btn--primary');
+  els.go.append(iconEl(IMPORT_ICON), els.goLabel);
+  els.go.dataset.focusKey = 'cimp-import';
+  els.foot = accEl('div', 'cimp__foot');
+  els.foot.append(els.go, accEl('span', 'meta', shortcutText('Ctrl+Enter')), accEl('span', 'note cimp__stay', t('contacts_import.stay')));
+}
+
 // Import 25, merge 7, move 1 to the trash; Mark as reviewed with nothing
 // ticked while something waits.
-function footOf(m) {
+function fillFoot(m) {
   const { create, merge, trash } = importOf(m.account, m.review, m.read.labels, choiceOf(m));
   const [n, k, d] = [create.length, merge.length, trash.length];
   let label = t('contacts_import.import_n', { n });
@@ -417,25 +462,33 @@ function footOf(m) {
   else if (k) label = t('contacts_import.merge_n', { n: k });
   if (d) label = n || k ? t('contacts_import.and_trash', { label, n: d }) : t('contacts_import.trash_n', { n: d });
   else if (!(n + k) && waits(m)) label = t('contacts_import.reviewed');
-  const go = button('', importContacts, 'btn btn--primary');
-  go.append(iconEl(IMPORT_ICON), accEl('span', '', label));
-  go.disabled = m.importing || !(n + k + d || waits(m));
-  go.dataset.focusKey = 'cimp-import';
-  const foot = accEl('div', 'cimp__foot');
-  foot.append(go, accEl('span', 'meta', shortcutText('Ctrl+Enter')), accEl('span', 'note cimp__stay', t('contacts_import.stay')));
-  return foot;
+  els.goLabel.textContent = label;
+  els.go.disabled = m.importing || !(n + k + d || waits(m));
+  return els.foot;
 }
 
 // ----------------------------------------------------------------------------
-// the rows
+// the rows, each kept with its tick and the fills of its picks
 
-function tick(m, row) {
-  const on = isTicked(m, row);
+// The row of `row` in the part `p`, drawn again only for another read.
+function keptRow(m, p, row) {
+  const key = keyOf(row);
+  let kept = p.kept.get(key);
+  if (kept?.row !== row) {
+    kept = { row, tick: tickOf(row), fills: [] };
+    kept.el = p.draw(kept);
+    p.kept.set(key, kept);
+  }
+  kept.tick.setAttribute('aria-pressed', String(isTicked(m, row)));
+  for (const fill of kept.fills) fill(m);
+  return kept.el;
+}
+
+function tickOf(row) {
   const box = button('\u2713', () => {
-    m.ticks.set(keyOf(row), !on);
+    imp.ticks.set(keyOf(row), !isTicked(imp, row));
     render();
   }, 'check');
-  box.setAttribute('aria-pressed', String(on));
   box.setAttribute('aria-label', row.gone ? t('contacts_import.trash_one', { title: row.doc.title }) : row.person.title);
   box.dataset.focusKey = `cimp-tick:${keyOf(row)}`;
   return box;
@@ -450,7 +503,8 @@ function who(title, meta) {
 
 // A row of Already in the vault: the vault's contact, how it was found,
 // what Google adds and where it says otherwise, each with Vault | Google.
-function matchRow(m, row) {
+function matchRow(kept) {
+  const { row } = kept;
   const { doc, person } = row;
   const circle = CIRCLES.find(([c]) => c === circleOf(doc))?.[1];
   const meta = [circle, foundBy(row), ...notes(person)];
@@ -465,16 +519,19 @@ function matchRow(m, row) {
     diff.append(line(accEl('span', 'diff__add', text), accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
   }
   for (const { field, vault, google } of row.differs) {
-    const current = picked(m, row).has(field) ? 'google' : 'vault';
-    const seg = keyedSeg(accSeg(PICKS, current, value => pick(m, row, field, value)), PICKS, `cimp-pick:${keyOf(row)}:${field}`);
-    diff.append(line(`${FIELD_NAMES[field]}:`,
-      accEl('span', current === 'vault' ? 'diff__kept' : 'diff__same', t('contacts_import.in_vault', { value: shown(field, vault) })),
-      '\u00b7',
-      accEl('span', current === 'google' ? 'diff__kept' : 'diff__same', t('contacts_import.in_google', { value: shown(field, google) })),
-      seg));
+    const seg = keyedSeg(accSeg(PICKS, 'vault', value => pick(imp, row, field, value)), PICKS, `cimp-pick:${keyOf(row)}:${field}`);
+    const inVault = accEl('span', '', t('contacts_import.in_vault', { value: shown(field, vault) }));
+    const inGoogle = accEl('span', '', t('contacts_import.in_google', { value: shown(field, google) }));
+    diff.append(line(`${FIELD_NAMES[field]}:`, inVault, '\u00b7', inGoogle, seg));
+    kept.fills.push(m => {
+      const current = picked(m, row).has(field) ? 'google' : 'vault';
+      inVault.className = current === 'vault' ? 'diff__kept' : 'diff__same';
+      inGoogle.className = current === 'google' ? 'diff__kept' : 'diff__same';
+      setSeg(seg, current);
+    });
   }
   const el = accEl('div', 'list-row cimp-row cimp-row--match');
-  el.append(tick(m, row), faceEl(doc), who(doc.title, meta.filter(Boolean).join(' \u00b7 ')), diff);
+  el.append(kept.tick, faceEl(doc), who(doc.title, meta.filter(Boolean).join(' \u00b7 ')), diff);
   return el;
 }
 
@@ -505,7 +562,8 @@ function shown(field, value) {
 
 // A row of New from Google: its face, name, what it is called, its work or
 // Google's note, how to reach it, its labels and its circle.
-function newRow(m, row) {
+function newRow(kept) {
+  const { row } = kept;
   const { person } = row;
   const { called, org, role } = person.contact;
   const about = called ? t('contacts_import.called', { called }) : [role, org].filter(Boolean).join(', ') || noteOf(person);
@@ -513,24 +571,25 @@ function newRow(m, row) {
     ? accEl('span', 'chip cimp-row__labels', person.labels.join(', '))
     : accEl('span', 'meta', t('contacts_import.no_label'));
   labels.title = person.labels.join(', ');
-  const seg = keyedSeg(accSeg(CHOICES, circleOfRow(m, row), circle => {
-    m.circle.set(keyOf(row), circle);
+  const seg = keyedSeg(accSeg(CHOICES, 'known', circle => {
+    imp.circle.set(keyOf(row), circle);
     render();
   }), CHOICES, `cimp-circle:${keyOf(row)}`);
+  kept.fills.push(m => setSeg(seg, circleOfRow(m, row)));
   const el = accEl('div', 'list-row cimp-row');
   const face = faceEl({ title: person.title, doc_id: person.resource, contact: person.contact });
-  el.append(tick(m, row), face, who(person.title, [about, ...notes(person)].filter(Boolean).join(' \u00b7 ')),
+  el.append(kept.tick, face, who(person.title, [about, ...notes(person)].filter(Boolean).join(' \u00b7 ')),
     accEl('span', 'meta cimp-row__reach', reachOf(person)), labels, seg);
   return el;
 }
 
 // A row of Deleted in Google: the vault's contact, its circle and how to
 // reach it.
-function goneRow(m, row) {
-  const { doc } = row;
+function goneRow(kept) {
+  const { doc } = kept.row;
   const circle = CIRCLES.find(([c]) => c === circleOf(doc))?.[1];
   const el = accEl('div', 'list-row cimp-row');
-  el.append(tick(m, row), faceEl(doc), who(doc.title, [circle, reachOf({ contact: doc.contact ?? {} })].filter(Boolean).join(' \u00b7 ')));
+  el.append(kept.tick, faceEl(doc), who(doc.title, [circle, reachOf({ contact: doc.contact ?? {} })].filter(Boolean).join(' \u00b7 ')));
   return el;
 }
 

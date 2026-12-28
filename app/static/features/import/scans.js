@@ -3,9 +3,9 @@
 // (features/sidebar.js) or of its pane (features/workspace/folders.js,
 // through the `watch.import` action), and rendered into the expanded vault
 // area while its op is "scans"; Esc and Ctrl+Enter through
-// `registerVaultPage`.
+// `registerVaultPage`. Built as it opens, then filled on a change.
 
-import { accEl, oncePerFrame } from '../../core/dom.js';
+import { accEl, oncePerFrame, placeChildren, setAria } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
@@ -306,8 +306,8 @@ function scanRequestPreviews() {
   if (files.length) rpcCall('scan_previews', { watch: scan.watch, files });
 }
 
-// The <img> of `f`'s preview, or null while there is none. It is made once
-// and moved into every render, so it isn't decoded again.
+// The <img> of `f`'s preview, or null while there is none. It is made once,
+// so it isn't decoded again.
 function scanPreviewImg(f) {
   const preview = scan.previews.get(scanPreviewKey(f));
   if (!preview?.url) return null;
@@ -320,16 +320,13 @@ function scanPreviewImg(f) {
   return preview.img;
 }
 
-// A box (`tag`, `className`) with `f`'s preview: striped until it came, and
-// a double-click opens the file in its default app.
-function scanPreviewBox(tag, className, f, title) {
-  const box = accEl(tag, className);
+// Fill `box` with `f`'s preview, striped until it came, `after` following
+// it; a double-click on the box opens the file in its default app.
+function fillPreviewBox(box, f, title, after = []) {
   const img = scanPreviewImg(f);
-  if (img) box.append(img);
   const none = scan.previews.get(scanPreviewKey(f))?.url === '';
   box.title = `${title} \u00b7 ${none ? t('scans.no_preview') : t('scans.double_click')}`;
-  box.addEventListener('dblclick', () => scanOpen(f.file));
-  return box;
+  placeChildren(box, [...(img ? [img] : []), ...after]);
 }
 
 // ----------------------------------------------------------------------------
@@ -469,18 +466,20 @@ function scanSplit(doc) {
 // ----------------------------------------------------------------------------
 // drag and drop: a page row is dragged onto a page (it goes before it), a
 // document's head (it goes to its end), or the zone for a document of its
-// own. The page isn't rendered again during a drag, which would end it.
+// own. The page isn't rendered during a drag, which would end it.
 
 function scanDragStart(e, file) {
   scan.dragging = file;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', file);
   e.currentTarget.classList.add('is-dragged');
-  e.currentTarget.closest('.import__docs')?.classList.add('is-dragging');
+  els.docs.list.classList.add('is-dragging');
 }
 
-function scanDragEnd() {
+function scanDragEnd(e) {
   clearDropMark();
+  e.currentTarget.classList.remove('is-dragged');
+  els.docs.list.classList.remove('is-dragging');
   if (!scan) return;
   scan.dragging = null;
   scheduleRenderScans();
@@ -499,270 +498,378 @@ function scanDropTarget(el, onDrop) {
   });
 }
 
+// The document the page `file` is in now, and those before and after it.
+function scanDocOf(file) {
+  const at = scan.docs.findIndex(doc => doc.pages.includes(file));
+  return { doc: scan.docs[at], prev: scan.docs[at - 1], next: scan.docs[at + 1] };
+}
+
 // ----------------------------------------------------------------------------
-// rendering
+// rendering: the page built for each opening (`of`, its state), its parts
+// filled on a change; the file rows kept by file, the documents by key with
+// their title box, the page rows by file (a page moved takes its row along)
 
 const scheduleRenderScans = oncePerFrame(renderScans);
+const els = {};
+const fileRows = new Map(); // a file -> its row in Files (`scanFileRow`)
+const docRows = new Map(); // a document's key -> its row in Check (`scanDocRow`)
+const pageRows = new Map(); // a page's file -> its row in its document (`scanPageRow`)
 
 function renderScans() {
   if (!scan || scan.dragging || store.getState().vault_op !== 'scans') return;
   const watch = watches.get(scan.watch);
   if (!watch) return;
-  const page = accEl('div', 'page');
-  page.append(...renderScanHead(watch), renderScanFiles(), renderScanRead());
-  if (scan.docs.length) page.append(renderScanDocs(), renderScanImport());
-  replaceVaultPage(page);
+  const opening = els.of !== scan || !els.page.isConnected;
+  if (opening) buildScans();
+  fillScanHead(watch);
+  placeChildren(els.page, [els.head, els.blurb, fillScanFiles(), fillScanRead(),
+    ...(scan.docs.length ? [fillScanDocs(), fillScanImport()] : [])]);
+  if (opening) replaceVaultPage(els.page);
 }
 
-function renderScanHead(watch) {
+function buildScans() {
+  els.of = scan;
+  fileRows.clear();
+  docRows.clear();
+  pageRows.clear();
+  els.page = accEl('div', 'page');
+  els.head = accEl('div', 'page-head');
+  els.title = accEl('span', 'page-title');
+  els.where = accEl('span', 'mono mono--small scans__where');
+  els.head.append(els.title, els.where);
+  els.blurb = accEl('div', 'page-text');
+  buildScanFiles();
+  buildScanRead();
+  buildScanDocs();
+  buildScanImport();
+}
+
+function fillScanHead(watch) {
   const type = scanType();
-  const head = accEl('div', 'page-head');
   const patterns = watch.patterns.length ? watch.patterns.join(' ') : t('watch.no_file_types');
-  head.append(accEl('span', 'page-title', type.page.title),
-    accEl('span', 'mono mono--small scans__where', `${watch.folder} \u00b7 ${patterns}`));
+  els.title.textContent = type.page.title;
+  els.where.textContent = `${watch.folder} \u00b7 ${patterns}`;
   const together = (watch.collect ?? 'together') === 'together';
   const blurb = type.page.blurb ?? (together ? t('scans.blurb_together') : t('scans.blurb_single'));
-  return [head, accEl('div', 'page-text', `${blurb} ${t('scans.nothing_written')}`)];
+  els.blurb.textContent = `${blurb} ${t('scans.nothing_written')}`;
 }
 
 // Its steps, numbered as Fetch email's sections are. Files, the first: the
 // files not read yet, each with a Read button, or where its read stands.
-function renderScanFiles() {
-  const part = accEl('section', 'scans__part');
+function buildScanFiles() {
+  const f = els.files = {};
+  f.part = accEl('section', 'scans__part');
+  f.head = accEl('div', 'section-head', t('scans.section.files'));
+  f.note = accEl('span', 'section-head__note');
+  // the check that lists the files in the vault too, to read them again
+  f.show = accEl('label', 'scans__show');
+  f.showCheck = accEl('button', 'check');
+  f.showCheck.type = 'button';
+  f.showCheck.addEventListener('click', () => {
+    scan.showInVault = !scan.showInVault;
+    scheduleRenderScans();
+  });
+  f.showLabel = accEl('span', 'label');
+  f.show.append(f.showCheck, f.showLabel);
+  f.again = accEl('button', 'tool');
+  f.again.append(iconEl(SCAN_LIST_ICON));
+  f.again.type = 'button';
+  f.again.title = t('scans.list_again');
+  f.again.addEventListener('click', () => scanList());
+  f.listError = accEl('div', 'error-note');
+  f.columns = accEl('div', 'list-row scans__file scans__file--head label');
+  f.columnDate = accEl('span');
+  f.columns.append(accEl('span', '', t('props.file')), f.columnDate, accEl('span', '', t('scans.size')), accEl('span'));
+  f.list = accEl('div', 'scans__files');
+  // the file selected, large
+  f.figure = accEl('figure', 'scans__preview');
+  f.preview = accEl('span', 'scan-preview scan-preview--large');
+  f.preview.addEventListener('dblclick', () => {
+    const current = scanCurrent();
+    if (current) scanOpen(current.file);
+  });
+  f.name = accEl('span', 'mono mono--small import__file');
+  f.taken = accEl('span', 'meta');
+  f.figure.append(f.preview, f.name, f.taken);
+  f.box = accEl('div', 'scans__unread');
+  f.box.append(f.list, f.figure);
+  f.empty = accEl('div', 'page-text scans__empty');
+}
+
+function fillScanFiles() {
+  const f = els.files;
   const files = [...scan.files.values()];
   const unread = scanUnread();
-  const inVault = files.filter(f => f.in_vault).length;
-  const fresh = unread.filter(f => !f.in_vault).length;
-
-  const head = accEl('div', 'section-head', t('scans.section.files'));
+  const inVault = files.filter(file => file.in_vault).length;
+  const fresh = unread.filter(file => !file.in_vault).length;
   // The files kept from before stay shown while the list waits.
-  const note = vaultIndexing() ? t('scans.waiting')
+  f.note.textContent = vaultIndexing() ? t('scans.waiting')
     : !scan.listed ? t('scans.listing')
     : [t('scans.to_read', { n: fresh }), inVault && t('email.in_vault_n', { n: inVault }),
       t('scans.listed_at', { time: TIME_FORMAT.format(scan.listed) })]
       .filter(Boolean).join(' \u00b7 ');
-  const again = accEl('button', 'tool');
-  again.append(iconEl(SCAN_LIST_ICON));
-  again.type = 'button';
-  again.title = t('scans.list_again');
-  again.disabled = scan.listing;
-  again.addEventListener('click', scanList);
-  head.append(accEl('span', 'section-head__note', note));
-  if (inVault) head.append(renderScanShowInVault(inVault));
-  head.append(again);
-  part.append(head);
-  if (scan.listError) part.append(accEl('div', 'error-note', scan.listError));
+  f.showCheck.textContent = scan.showInVault ? '\u2713' : '';
+  f.showCheck.setAttribute('aria-pressed', String(scan.showInVault));
+  titled(f.showCheck, scan.showInVault ? t('scans.hide_in_vault') : t('scans.list_in_vault'));
+  f.showLabel.textContent = t('scans.show_in_vault', { n: inVault });
+  f.again.disabled = scan.listing;
+  placeChildren(f.head, [f.note, ...(inVault ? [f.show] : []), f.again]);
+  f.listError.textContent = scan.listError ?? '';
 
-  const blocked = scanReadBlocked();
+  let body = [];
   if (unread.length) {
-    const list = accEl('div', 'scans__files');
-    const columns = accEl('div', 'list-row scans__file scans__file--head label');
-    columns.append(accEl('span', '', t('props.file')), accEl('span', '', scanType().page.date), accEl('span', '', t('scans.size')),
-      accEl('span'));
-    list.append(columns);
+    const blocked = scanReadBlocked();
     const current = scanCurrent(unread);
-    for (const f of unread) list.append(...renderScanFile(f, blocked, f === current));
-    const box = accEl('div', 'scans__unread');
-    box.append(list, renderScanFigure(current));
-    part.append(box);
+    f.columnDate.textContent = scanType().page.date;
+    placeChildren(f.list, [f.columns, ...unread.flatMap(file => scanFileRow(file, blocked, file === current))]);
+    fillScanFigure(current);
+    body = [f.box];
   } else if (scan.listed) {
-    part.append(accEl('div', 'page-text scans__empty', files.length
-      ? t('scans.all_read')
-      : t('scans.none_match')));
+    f.empty.textContent = files.length ? t('scans.all_read') : t('scans.none_match');
+    body = [f.empty];
   }
-  return part;
+  const listed = new Set(unread.map(file => file.file));
+  for (const file of fileRows.keys()) if (!listed.has(file)) fileRows.delete(file);
+  placeChildren(f.part, [f.head, ...(scan.listError ? [f.listError] : []), ...body]);
+  return f.part;
 }
 
 // Read the text, the second step: Read for the files not read yet -- none
 // with nothing to read -- or, while the read's model can't, what is missing
 // as its button (`aiFix`); Stop while reading, and the model it reads with.
-function renderScanRead() {
-  const part = accEl('section', 'scans__part');
-  part.append(accEl('div', 'section-head', t('scans.section.read')));
-  const files = [...scan.files.values()];
+function buildScanRead() {
+  const r = els.read = { hint: [], hintOf: null };
+  r.part = accEl('section', 'scans__part');
+  r.head = accEl('div', 'section-head', t('scans.section.read'));
+  r.foot = accEl('div', 'scans__foot');
+  r.fix = accEl('button', 'btn btn--primary');
+  r.fix.type = 'button';
+  r.fix.addEventListener('click', ev => {
+    const fix = scanReadFix();
+    if (!fix) return;
+    if (fix.menu) ev.stopPropagation();
+    fix.run(r.fix);
+  });
+  r.readAllText = document.createTextNode('');
+  r.readAll = accEl('button', 'btn btn--primary');
+  r.readAll.type = 'button';
+  r.readAll.append(iconEl(SCAN_READ_ICON), r.readAllText);
+  r.readAll.addEventListener('click', () => scanRead(scanReadable().map(f => f.file)));
+  r.stop = accEl('button', 'btn', t('scans.stop_reading'));
+  r.stop.type = 'button';
+  r.stop.addEventListener('click', scanStop);
+  r.picker = accEl('button');
+  r.by = accEl('span', 'note');
+  r.by.append(...parts('scans.read_by', { picker: r.picker }));
+  r.analysis = accEl('div', 'note scans__warning', t('scans.analysis_blocked'));
+  r.error = accEl('div', 'error-note');
+}
+
+function scanReadable() {
+  return scanUnread().filter(f => !scanBusy(f));
+}
+
+function scanReadFix() {
   const ai = scanSetup();
-  const foot = accEl('div', 'scans__foot');
-  const readable = scanUnread().filter(f => !scanBusy(f));
-  const fix = readable.length && ai.problem && !scanType()?.read.optional
+  return scanReadable().length && ai.problem && !scanType()?.read.optional
     ? aiFix(ai, scanReadModel(), scanPickModel) : null;
+}
+
+function fillScanRead() {
+  const r = els.read;
+  const ai = scanSetup();
+  const readable = scanReadable();
+  const fix = scanReadFix();
+  const foot = [];
   if (fix) {
-    const button = accEl('button', 'btn btn--primary', fix.label);
-    button.type = 'button';
-    button.addEventListener('click', ev => {
-      if (fix.menu) ev.stopPropagation();
-      fix.run(button);
-    });
-    foot.append(button);
+    r.fix.textContent = fix.label;
+    foot.push(r.fix);
   } else if (readable.length) {
-    const readAll = accEl('button', 'btn btn--primary');
-    readAll.type = 'button';
-    readAll.append(iconEl(SCAN_READ_ICON),
-      readable.length === 1 ? t('scans.read_one') : t('scans.read_all', { n: readable.length }));
-    readAll.disabled = scanReadBlocked();
-    readAll.addEventListener('click', () => scanRead(readable.map(f => f.file)));
-    foot.append(readAll);
+    r.readAllText.textContent = readable.length === 1 ? t('scans.read_one') : t('scans.read_all', { n: readable.length });
+    r.readAll.disabled = scanReadBlocked();
+    foot.push(r.readAll);
   }
-  if (files.some(scanBusy)) {
-    const stop = accEl('button', 'btn', t('scans.stop_reading'));
-    stop.type = 'button';
-    stop.addEventListener('click', scanStop);
-    foot.append(stop);
+  if ([...scan.files.values()].some(scanBusy)) foot.push(r.stop);
+  aiModelPicker(scanReadModel(), scanPickModel, { button: r.picker });
+  foot.push(r.by);
+  if (ai.problem) foot.push(...scanHint(ai, !fix));
+  if (scanAnalysisBlocked()) foot.push(r.analysis);
+  placeChildren(r.foot, foot);
+  r.error.textContent = scan.error ?? '';
+  placeChildren(r.part, [r.head, r.foot, ...(scan.error ? [r.error] : [])]);
+  return r.part;
+}
+
+// What the read's model lacks (`aiMissingHint`), kept while it says the
+// same.
+function scanHint(ai, open) {
+  const r = els.read;
+  const hint = aiMissingHint(ai, scanType()?.read.what ?? t('feature.ocr'), { open });
+  const of = JSON.stringify([ai.account?.id ?? null, hint.map(el => el.outerHTML)]);
+  if (r.hintOf !== of) {
+    r.hintOf = of;
+    r.hint = hint;
   }
-  const by = accEl('span', 'note');
-  by.append(...parts('scans.read_by', { picker: aiModelPicker(scanReadModel(), scanPickModel) }));
-  foot.append(by);
-  if (ai.problem) foot.append(...aiMissingHint(ai, scanType()?.read.what ?? t('feature.ocr'), { open: !fix }));
-  if (scanAnalysisBlocked()) foot.append(renderScanAnalysisNote());
-  part.append(foot);
-  if (scan.error) part.append(accEl('div', 'error-note', scan.error));
-  return part;
+  return r.hint;
 }
 
-// The check that lists the `n` files in the vault too, to read them again.
-function renderScanShowInVault(n) {
-  const show = accEl('label', 'scans__show');
-  const check = accEl('button', 'check', scan.showInVault ? '\u2713' : '');
-  check.type = 'button';
-  check.setAttribute('aria-pressed', String(scan.showInVault));
-  titled(check, scan.showInVault ? t('scans.hide_in_vault') : t('scans.list_in_vault'));
-  check.addEventListener('click', () => {
-    scan.showInVault = !scan.showInVault;
-    scheduleRenderScans();
-  });
-  show.append(check, accEl('span', 'label', t('scans.show_in_vault', { n })));
-  return show;
-}
-
-// Why nothing is read or imported while the analysis waits for a model.
-function renderScanAnalysisNote() {
-  return accEl('div', 'note scans__warning', t('scans.analysis_blocked'));
-}
-
-function renderScanFile(f, blocked, current) {
-  const row = pressable(accEl('div', 'list-row scans__file'));
-  row.dataset.focusKey = `scan-file:${f.file}`;
-  if (f.in_vault) row.classList.add('scans__file--in-vault');
-  if (current) row.setAttribute('aria-current', 'true');
-  row.addEventListener('click', () => {
-    scan.current = f.file;
-    scheduleRenderScans();
-  });
-  const name = accEl('span', 'mono mono--small import__file', f.file);
-  name.title = f.file;
-  let status;
-  if (scanBusy(f)) {
-    status = accEl('span', 'meta scans__status',
-      f.status === 'reading' ? t('scans.reading_words', { n: f.words }) : t('scans.queued'));
+// A file not read yet: its name, when it was taken, its size, and Read or
+// where its read stands; its error under it.
+function scanFileRow(f, blocked, current) {
+  let kept = fileRows.get(f.file);
+  if (!kept) {
+    const { file } = f;
+    const row = pressable(accEl('div', 'list-row scans__file'));
+    row.dataset.focusKey = `scan-file:${file}`;
+    row.addEventListener('click', () => {
+      scan.current = file;
+      scheduleRenderScans();
+    });
+    const name = accEl('span', 'mono mono--small import__file', file);
+    name.title = file;
+    const read = accEl('button', 'icon-btn icon-btn--quiet scans__read');
+    read.append(iconEl(SCAN_READ_ICON));
+    read.type = 'button';
+    read.addEventListener('click', () => scanRead([file]));
+    kept = {
+      row, name, read, date: accEl('span', 'meta'), size: accEl('span', 'meta'),
+      status: accEl('span', 'meta scans__status'), error: accEl('div', 'error-note'),
+    };
+    fileRows.set(file, kept);
+  }
+  kept.row.classList.toggle('scans__file--in-vault', !!f.in_vault);
+  setAria(kept.row, 'aria-current', current);
+  kept.date.textContent = pageDate(f.taken, true);
+  kept.size.textContent = fileSize(f.size);
+  const busy = scanBusy(f);
+  if (busy) {
+    kept.status.textContent = f.status === 'reading' ? t('scans.reading_words', { n: f.words }) : t('scans.queued');
   } else {
-    status = accEl('button', 'icon-btn icon-btn--quiet scans__read');
-    status.append(iconEl(SCAN_READ_ICON));
-    status.type = 'button';
-    status.title = f.in_vault
+    kept.read.title = f.in_vault
       ? t('scans.read_again_in_vault')
       : f.status === 'failed' ? t('scans.read_again') : t('watch.label.read');
-    status.disabled = blocked;
-    status.addEventListener('click', () => scanRead([f.file]));
+    kept.read.disabled = blocked;
   }
-  row.append(name, accEl('span', 'meta', pageDate(f.taken, true)),
-    accEl('span', 'meta', fileSize(f.size)), status);
-  return f.error ? [row, accEl('div', 'error-note', f.error)] : [row];
+  placeChildren(kept.row, [kept.name, kept.date, kept.size, busy ? kept.status : kept.read]);
+  kept.error.textContent = f.error ?? '';
+  return f.error ? [kept.row, kept.error] : [kept.row];
 }
 
-// The file selected in "Files in folder", large.
-function renderScanFigure(f) {
-  const figure = accEl('figure', 'scans__preview');
-  const name = accEl('span', 'mono mono--small import__file', f.file);
+function fillScanFigure(f) {
+  const { preview, name, taken } = els.files;
+  fillPreviewBox(preview, f, f.file);
+  name.textContent = f.file;
   name.title = f.file;
-  figure.append(scanPreviewBox('span', 'scan-preview scan-preview--large', f, f.file), name,
-    accEl('span', 'meta', scanType().page.dated(pageDate(f.taken, true))));
-  return figure;
+  taken.textContent = scanType().page.dated(pageDate(f.taken, true));
 }
 
 // Check, the third step: the documents of the read pages.
-function renderScanDocs() {
-  const part = accEl('section', 'scans__part');
-  const pages = scan.docs.reduce((n, doc) => n + doc.pages.length, 0);
-  const head = accEl('div', 'section-head', t('scans.section.check'));
-  head.append(accEl('span', 'section-head__note',
-    `${t('types.count_documents', { n: scan.docs.length })} \u00b7 ${t('scans.pages', { n: pages })}`));
-
-  const arranges = !!scanType()?.read.collect;
-  const select = accEl('div', 'select-bar');
-  for (const [label, checked] of [[t('email.select.all'), true], [t('email.select.none'), false]]) {
+function buildScanDocs() {
+  const d = els.docs = {};
+  d.part = accEl('section', 'scans__part');
+  d.head = accEl('div', 'section-head', t('scans.section.check'));
+  d.note = accEl('span', 'section-head__note');
+  d.head.append(d.note);
+  d.select = accEl('div', 'select-bar');
+  d.buttons = [[t('email.select.all'), true], [t('email.select.none'), false]].map(([label, checked]) => {
     const button = accEl('button', '', label);
     button.type = 'button';
     button.addEventListener('click', () => {
       for (const doc of scan.docs) doc.checked = checked;
       scheduleRenderScans();
     });
-    select.append(button);
-  }
-  if (arranges) select.append(accEl('span', 'select-bar__note', t('scans.drag_to_arrange')));
+    return button;
+  });
+  d.arrange = accEl('span', 'select-bar__note', t('scans.drag_to_arrange'));
+  d.list = accEl('div', 'import__docs');
+  d.zone = accEl('div', 'label scans__newdoc', t('scans.drop_new_doc'));
+  scanDropTarget(d.zone, file => scanMove(file, null));
+  d.part.append(d.head, d.select, d.list);
+}
 
-  const list = accEl('div', 'import__docs');
-  scan.docs.forEach((doc, index) => list.append(renderScanDoc(doc, index, arranges)));
-  if (arranges) {
-    const zone = accEl('div', 'label scans__newdoc', t('scans.drop_new_doc'));
-    scanDropTarget(zone, file => scanMove(file, null));
-    list.append(zone);
-  }
-
-  part.append(head, select, list);
-  return part;
+function fillScanDocs() {
+  const d = els.docs;
+  const pages = scan.docs.reduce((n, doc) => n + doc.pages.length, 0);
+  d.note.textContent = `${t('types.count_documents', { n: scan.docs.length })} \u00b7 ${t('scans.pages', { n: pages })}`;
+  const arranges = !!scanType()?.read.collect;
+  placeChildren(d.select, [...d.buttons, ...(arranges ? [d.arrange] : [])]);
+  placeChildren(d.list, [...scan.docs.map((doc, index) => scanDocRow(doc, index, arranges)), ...(arranges ? [d.zone] : [])]);
+  const keys = new Set(scan.docs.map(doc => doc.key));
+  for (const key of docRows.keys()) if (!keys.has(key)) docRows.delete(key);
+  const placed = new Set(scan.docs.flatMap(doc => doc.pages));
+  for (const file of pageRows.keys()) if (!placed.has(file)) pageRows.delete(file);
+  return d.part;
 }
 
 // Import, the fourth step: the ticked documents into the vault.
-function renderScanImport() {
-  const part = accEl('section', 'scans__part');
-  const foot = accEl('div', 'scans__foot');
+function buildScanImport() {
+  const i = els.import = { button: null, armedFor: null };
+  i.part = accEl('section', 'scans__part');
+  i.foot = accEl('div', 'scans__foot');
+  i.label = document.createTextNode('');
+  i.meta = accEl('span', 'meta');
+  i.replacing = accEl('div', 'note scans__warning');
+  i.analysis = accEl('div', 'note scans__warning', t('scans.analysis_blocked'));
+  i.part.append(accEl('div', 'section-head', t('scans.section.import')), i.foot);
+}
+
+function fillScanImport() {
+  const i = els.import;
   const checked = scan.docs.filter(doc => doc.checked);
   const replacing = checked.filter(scanDocReplaces);
-  const importAll = accEl('button', 'btn btn--primary');
-  importAll.type = 'button';
-  importAll.append(iconEl(IMPORT_ICON), checked.length === scan.docs.length
+  // Replacing texts takes a second click; another set to replace asks again,
+  // on a button made for it.
+  const armedFor = replacing.map(doc => doc.key).join(' ');
+  if (!i.button || i.armedFor !== armedFor) {
+    i.armedFor = armedFor;
+    i.button = accEl('button', 'btn btn--primary');
+    i.button.type = 'button';
+    i.button.append(iconEl(IMPORT_ICON), i.label);
+    const run = () => scanImport(scan.docs.filter(doc => doc.checked));
+    if (replacing.length) {
+      i.button.classList.add('btn--danger');
+      armedButton(i.button, t('scans.replace_again', { n: replacing.length }), run, `scan_import ${armedFor}`);
+    } else {
+      i.button.addEventListener('click', run);
+    }
+  }
+  i.label.textContent = checked.length === scan.docs.length
     ? t('scans.import_all', { n: checked.length })
-    : t('scans.import_n', { n: checked.length }));
-  importAll.disabled = !checked.length || scanImportBlocked();
-  // Replacing texts takes a second click; another set to replace asks again.
-  if (replacing.length) {
-    importAll.classList.add('btn--danger');
-    armedButton(importAll, t('scans.replace_again', { n: replacing.length }),
-      () => scanImport(checked), `scan_import ${replacing.map(doc => doc.key).join(' ')}`);
-  } else {
-    importAll.addEventListener('click', () => scanImport(checked));
-  }
-  foot.append(importAll, accEl('span', 'meta', scan.importing ? t('scans.importing')
-    : vaultIndexing() ? t('scans.waiting')
-    : shortcutText('Ctrl+Enter')));
-  if (replacing.length) {
-    foot.append(accEl('div', 'note scans__warning', t('scans.replacing', { n: replacing.length })));
-  }
-  if (scanAnalysisBlocked()) foot.append(renderScanAnalysisNote());
-  part.append(accEl('div', 'section-head', t('scans.section.import')), foot);
-  return part;
+    : t('scans.import_n', { n: checked.length });
+  i.button.disabled = !checked.length || scanImportBlocked();
+  i.meta.textContent = scan.importing ? t('scans.importing') : vaultIndexing() ? t('scans.waiting') : shortcutText('Ctrl+Enter');
+  i.replacing.textContent = t('scans.replacing', { n: replacing.length });
+  placeChildren(i.foot, [i.button, i.meta, ...(replacing.length ? [i.replacing] : []),
+    ...(scanAnalysisBlocked() ? [i.analysis] : [])]);
+  return i.part;
 }
 
 // A document to import (the `index`th); one of a watch whose pages are
-// arranged (`arranges`) has Split, and its pages move.
-function renderScanDoc(doc, index, arranges) {
-  const row = accEl('div', 'list-row import__doc');
-  const replaces = scanDocReplaces(doc);
-  if (replaces) row.classList.add('import__doc--replace');
-  const check = accEl('button', 'check', doc.checked ? '\u2713' : '');
-  check.type = 'button';
-  check.setAttribute('aria-pressed', String(doc.checked));
-  titled(check, doc.checked ? t('scans.leave_out') : t('scans.include'));
-  check.addEventListener('click', () => {
+// arranged (`arranges`) has Split, and its pages move. Kept by its key, its
+// title box with it; made again only if `arranges` changed.
+function scanDocRow(doc, index, arranges) {
+  let k = docRows.get(doc.key);
+  if (!k || k.arranges !== arranges) {
+    k = buildScanDoc(doc, arranges);
+    docRows.set(doc.key, k);
+  }
+  fillScanDoc(k, doc, index, arranges);
+  return k.row;
+}
+
+function buildScanDoc(doc, arranges) {
+  const k = { arranges, importOne: null, armed: null };
+  k.row = accEl('div', 'list-row import__doc');
+  k.check = accEl('button', 'check');
+  k.check.type = 'button';
+  k.check.addEventListener('click', () => {
     doc.checked = !doc.checked;
     scheduleRenderScans();
   });
-
-  const head = accEl('div', 'import__doc-head');
-  if (arranges) scanDropTarget(head, file => scanMove(file, doc));
-  const titleBox = accEl('div', 'import__doc-title');
+  k.head = accEl('div', 'import__doc-head');
+  if (arranges) scanDropTarget(k.head, file => scanMove(file, doc));
   const titleLine = accEl('div', 'import__title-line');
-  const title = accEl('input', 'import__title');
-  title.value = scanDocTitle(doc);
+  const title = k.title = accEl('input', 'import__title');
   title.title = t('scans.proposed_title');
   title.spellcheck = false;
   title.dataset.focusKey = `scan-title-${doc.key}`;
@@ -770,100 +877,134 @@ function renderScanDoc(doc, index, arranges) {
     doc.title = title.value;
     doc.edited = true;
   });
-  const first = scanFile(doc.pages[0]);
-  const size = !arranges ? scanWords(first) : t('scans.pages', { n: doc.pages.length });
-  const replacedTitle = replaces && entities.get(replaces)?.title;
-  const replaced = !replaces ? '' : ` \u00b7 ${replacedTitle ? t('scans.replaces', { title: replacedTitle }) : t('scans.replaces_its')}`;
   // its pen right after it (ui.md#the-pen), as a click into it does
   titleLine.append(title, penButton(t('scans.proposed_title'), () => {
     title.focus();
     title.select();
   }));
-  titleBox.append(titleLine, accEl('span', 'meta', `${size} \u00b7 ${pageDate(first.taken)}${replaced}`));
+  k.meta = accEl('span', 'meta');
+  const titleBox = accEl('div', 'import__doc-title');
+  titleBox.append(titleLine, k.meta);
+  k.read = scanButton(SCAN_READ_ICON, t('watch.label.read'), '', false, () => scanRead(doc.pages, true));
+  k.split = arranges ? scanButton(SCAN_SPLIT_ICON, t('scans.split'), '', false, () => scanSplit(doc)) : null;
+  k.acts = accEl('div', 'import__acts');
+  k.head.append(titleBox, k.acts);
+  k.error = accEl('div', 'error-note');
+  k.strip = buildScanStrip(doc);
+  k.pages = accEl('div', 'import__pages');
+  k.body = accEl('div', 'import__doc-body');
+  k.body.append(k.strip.el, k.pages);
+  k.main = accEl('div', 'import__doc-main');
+  k.row.append(k.check, k.main);
+  return k;
+}
+
+function fillScanDoc(k, doc, index, arranges) {
+  const replaces = scanDocReplaces(doc);
+  k.row.classList.toggle('import__doc--replace', !!replaces);
+  k.check.textContent = doc.checked ? '\u2713' : '';
+  k.check.setAttribute('aria-pressed', String(doc.checked));
+  titled(k.check, doc.checked ? t('scans.leave_out') : t('scans.include'));
+  const title = scanDocTitle(doc);
+  if (k.title.value !== title) k.title.value = title;
+
+  const first = scanFile(doc.pages[0]);
+  const size = !arranges ? scanWords(first) : t('scans.pages', { n: doc.pages.length });
+  const replacedTitle = replaces && entities.get(replaces)?.title;
+  const replaced = !replaces ? '' : ` \u00b7 ${replacedTitle ? t('scans.replaces', { title: replacedTitle }) : t('scans.replaces_its')}`;
+  k.meta.textContent = `${size} \u00b7 ${pageDate(first.taken)}${replaced}`;
 
   const n = doc.pages.length;
   const busy = doc.pages.some(page => scanBusy(scanFile(page)));
-  const blocked = scanReadBlocked();
-  const acts = accEl('div', 'import__acts');
-  acts.append(scanButton(SCAN_READ_ICON, t('watch.label.read'),
-    t('scans.read_pages_again', { n }),
-    busy || blocked, () => scanRead(doc.pages, true)));
-  if (arranges) {
-    acts.append(scanButton(SCAN_SPLIT_ICON, t('scans.split'),
-      n > 1 ? t('scans.split_into', { n }) : t('scans.nothing_to_split'),
-      n < 2, () => scanSplit(doc)));
+  k.read.title = t('scans.read_pages_again', { n });
+  k.read.disabled = busy || scanReadBlocked();
+  if (k.split) {
+    k.split.title = n > 1 ? t('scans.split_into', { n }) : t('scans.nothing_to_split');
+    k.split.disabled = n < 2;
   }
-  const importOne = scanButton(IMPORT_ICON, t('watch.import'),
-    vaultIndexing() ? t('vault.being_read') : t('scans.import_as', { title: scanDocTitle(doc) }),
-    busy || scanImportBlocked(), replaces ? null : () => scanImport([doc]));
-  if (replaces) {
-    importOne.classList.add('btn--danger');
-    armedButton(importOne, t('scans.replace_one_again'), () => scanImport([doc]),
-      `scan_import ${doc.key}`);
+  // replacing its document's text takes a second click, on a button made
+  // for it
+  if (!k.importOne || k.armed !== !!replaces) {
+    k.armed = !!replaces;
+    k.importOne = scanButton(IMPORT_ICON, t('watch.import'), '', false, replaces ? null : () => scanImport([doc]));
+    if (replaces) {
+      k.importOne.classList.add('btn--danger');
+      armedButton(k.importOne, t('scans.replace_one_again'), () => scanImport([doc]), `scan_import ${doc.key}`);
+    }
   }
-  acts.append(importOne);
-  head.append(titleBox, acts);
+  if (!k.importOne.hasAttribute('data-armed')) {
+    k.importOne.title = vaultIndexing() ? t('vault.being_read') : t('scans.import_as', { title });
+  }
+  k.importOne.disabled = busy || scanImportBlocked();
+  placeChildren(k.acts, [k.read, ...(k.split ? [k.split] : []), k.importOne]);
 
-  const main = accEl('div', 'import__doc-main');
-  main.append(head);
-  if (doc.error) main.append(accEl('div', 'error-note', doc.error));
-  const pages = accEl('div', 'import__pages');
-  doc.pages.forEach((file, i) => pages.append(renderScanPage(doc, index, file, i, arranges)));
-  const body = accEl('div', 'import__doc-body');
-  body.append(renderScanStrip(doc), pages);
-  main.append(body);
-  for (const f of doc.pages.map(scanFile).filter(f => f.error)) {
-    main.append(accEl('div', 'error-note', `${f.file}: ${f.error}`));
-  }
-  row.append(check, main);
-  return row;
+  k.error.textContent = doc.error ?? '';
+  fillScanStrip(k.strip, doc);
+  placeChildren(k.pages, doc.pages.map((file, i) => scanPageRow(doc, index, file, i, arranges)));
+  const fileErrors = doc.pages.map(scanFile).filter(f => f.error).map(f => accEl('div', 'error-note', `${f.file}: ${f.error}`));
+  placeChildren(k.main, [k.head, ...(doc.error ? [k.error] : []), k.body, ...fileErrors]);
 }
 
 // A page of the document `doc` (the `index`th): its number, file and words;
 // where pages are arranged (`arranges`), the buttons that move a first or
 // last page to the document before or after, and the row is dragged to move
-// it anywhere.
-function renderScanPage(doc, index, file, i, arranges) {
-  const f = scanFile(file);
-  const row = pressable(accEl('div', 'list-row import__page'));
-  row.dataset.focusKey = `scan-page:${file}`;
-  if (file === scanDocCurrent(doc)) row.setAttribute('aria-current', 'true');
-  row.addEventListener('click', () => {
-    doc.current = file;
-    scheduleRenderScans();
-  });
-  row.title = `${file} \u00b7 ${scanType().page.dated(pageDate(f.taken, true))}`;
-  if (arranges) {
-    row.draggable = true;
-    row.title += ` \u00b7 ${t('scans.drag_to_move')}`;
-    row.addEventListener('dragstart', e => scanDragStart(e, file));
-    row.addEventListener('dragend', scanDragEnd);
-    scanDropTarget(row, dragged => scanMove(dragged, doc, file));
+// it anywhere. Kept by its file, so it moves with the page; what its
+// listeners need, they find when they run.
+function scanPageRow(doc, index, file, i, arranges) {
+  let k = pageRows.get(file);
+  if (!k || k.arranges !== arranges) {
+    k = { arranges };
+    k.row = pressable(accEl('div', 'list-row import__page'));
+    k.row.dataset.focusKey = `scan-page:${file}`;
+    k.row.addEventListener('click', () => {
+      const of = scanDocOf(file).doc;
+      if (!of) return;
+      of.current = file;
+      scheduleRenderScans();
+    });
+    k.no = accEl('span', 'mono mono--small import__page-no');
+    k.status = accEl('span', 'meta');
+    k.row.append(k.no, accEl('span', 'mono mono--small import__file', file), k.status);
+    if (arranges) {
+      k.row.draggable = true;
+      k.row.addEventListener('dragstart', e => scanDragStart(e, file));
+      k.row.addEventListener('dragend', scanDragEnd);
+      scanDropTarget(k.row, dragged => {
+        const of = scanDocOf(file).doc;
+        if (of) scanMove(dragged, of, file);
+      });
+      k.before = scanPageButton(SCAN_BEFORE_ICON, '', false, () => {
+        const { prev } = scanDocOf(file);
+        if (prev) scanMove(file, prev);
+      });
+      k.after = scanPageButton(SCAN_AFTER_ICON, '', false, () => {
+        const { next } = scanDocOf(file);
+        if (next) scanMove(file, next, next.pages[0]);
+      });
+      k.row.append(k.before, k.after);
+    }
+    pageRows.set(file, k);
   }
-
+  const f = scanFile(file);
+  setAria(k.row, 'aria-current', file === scanDocCurrent(doc));
+  k.row.title = `${file} \u00b7 ${scanType().page.dated(pageDate(f.taken, true))}${arranges ? ` \u00b7 ${t('scans.drag_to_move')}` : ''}`;
+  k.no.textContent = String(i + 1);
   let status = scanWords(f);
   if (f.status === 'reading') status = t('scans.reading_words', { n: f.words });
   else if (f.status === 'queued') status = t('scans.queued');
   else if (f.status === 'failed') status = t('scans.failed_with', { status });
-  const name = accEl('span', 'mono mono--small import__file', file);
-  row.append(accEl('span', 'mono mono--small import__page-no', String(i + 1)), name,
-    accEl('span', 'meta', status));
-  if (!arranges) return row;
+  k.status.textContent = status;
+  if (!arranges) return k.row;
 
   const prev = scan.docs[index - 1];
   const next = scan.docs[index + 1];
   const first = i === 0;
   const last = i === doc.pages.length - 1;
-  const before = scanPageButton(SCAN_BEFORE_ICON, !first
-    ? t('scans.only_first_joins')
-    : prev ? t('scans.merge_before') : t('scans.no_doc_before'),
-  !(first && prev), () => scanMove(file, prev));
-  const after = scanPageButton(SCAN_AFTER_ICON, !last
-    ? t('scans.only_last_joins')
-    : next ? t('scans.merge_after') : t('scans.no_doc_after'),
-  !(last && next), () => scanMove(file, next, next.pages[0]));
-  row.append(before, after);
-  return row;
+  k.before.title = !first ? t('scans.only_first_joins') : prev ? t('scans.merge_before') : t('scans.no_doc_before');
+  k.before.disabled = !(first && prev);
+  k.after.title = !last ? t('scans.only_last_joins') : next ? t('scans.merge_after') : t('scans.no_doc_after');
+  k.after.disabled = !(last && next);
+  return k.row;
 }
 
 // What the read file `f` read to: its words, or that it is encrypted.
@@ -878,42 +1019,61 @@ function scanDocCurrent(doc) {
 
 // The thumbnails of up to three pages around the current one, with arrows
 // to the others; a click makes a page current, a double-click opens it.
-function renderScanStrip(doc) {
-  const strip = accEl('div', 'scan-strip');
+// Each thumbnail is kept by its file.
+function buildScanStrip(doc) {
+  const s = { thumbs: new Map() };
+  s.el = accEl('div', 'scan-strip');
+  s.pages = accEl('div', 'scan-strip__pages');
+  const step = by => () => {
+    const to = doc.pages.indexOf(scanDocCurrent(doc)) + by;
+    if (to < 0 || to >= doc.pages.length) return;
+    doc.current = doc.pages[to];
+    scheduleRenderScans();
+  };
+  s.before = scanPageButton(SCAN_BEFORE_ICON, t('scans.page_before'), false, step(-1));
+  s.after = scanPageButton(SCAN_AFTER_ICON, t('scans.page_after'), false, step(1));
+  s.where = accEl('span', 'meta');
+  s.nav = accEl('div', 'scan-strip__nav');
+  s.nav.append(s.before, s.where, s.after);
+  s.el.append(s.pages);
+  return s;
+}
+
+function fillScanStrip(s, doc) {
   const current = scanDocCurrent(doc);
   const at = doc.pages.indexOf(current);
   const n = doc.pages.length;
   const start = Math.min(Math.max(0, at - 1), Math.max(0, n - SCAN_STRIP));
   const shown = doc.pages.slice(start, start + SCAN_STRIP);
-  const pages = accEl('div', 'scan-strip__pages');
-  shown.forEach((file, i) => {
-    const no = start + i + 1;
-    const thumb = scanPreviewBox('button', 'scan-preview', scanFile(file), t('scans.page_file', { no, file }));
-    thumb.type = 'button';
-    if (file === current) thumb.setAttribute('aria-current', 'true');
-    thumb.append(accEl('span', 'scan-preview__no', String(no)));
-    thumb.addEventListener('click', () => {
-      doc.current = file;
+  placeChildren(s.pages, shown.map((file, i) => scanThumb(s, file, start + i + 1, file === current)));
+  for (const file of s.thumbs.keys()) if (!doc.pages.includes(file)) s.thumbs.delete(file);
+  if (n > SCAN_STRIP) {
+    s.before.disabled = at < 1;
+    s.after.disabled = at + 1 >= n;
+    s.where.textContent = t('email.page_of', { from: start + 1, to: start + shown.length, n });
+  }
+  placeChildren(s.el, [s.pages, ...(n > SCAN_STRIP ? [s.nav] : [])]);
+}
+
+function scanThumb(s, file, no, current) {
+  let k = s.thumbs.get(file);
+  if (!k) {
+    const button = accEl('button', 'scan-preview');
+    button.type = 'button';
+    button.addEventListener('dblclick', () => scanOpen(file));
+    button.addEventListener('click', () => {
+      const of = scanDocOf(file).doc;
+      if (!of) return;
+      of.current = file;
       scheduleRenderScans();
     });
-    pages.append(thumb);
-  });
-  strip.append(pages);
-  if (n > SCAN_STRIP) {
-    const step = (icon, title, to) => {
-      const button = scanPageButton(icon, title, to < 0 || to >= n, () => {
-        doc.current = doc.pages[to];
-        scheduleRenderScans();
-      });
-      return button;
-    };
-    const nav = accEl('div', 'scan-strip__nav');
-    nav.append(step(SCAN_BEFORE_ICON, t('scans.page_before'), at - 1),
-      accEl('span', 'meta', t('email.page_of', { from: start + 1, to: start + shown.length, n })),
-      step(SCAN_AFTER_ICON, t('scans.page_after'), at + 1));
-    strip.append(nav);
+    k = { button, no: accEl('span', 'scan-preview__no') };
+    s.thumbs.set(file, k);
   }
-  return strip;
+  k.no.textContent = String(no);
+  fillPreviewBox(k.button, scanFile(file), t('scans.page_file', { no, file }), [k.no]);
+  setAria(k.button, 'aria-current', current);
+  return k.button;
 }
 
 function scanButton(icon, label, title, disabled, onClick) {

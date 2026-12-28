@@ -705,8 +705,8 @@ A page is drawn in one of three ways, by what it must keep while it
 changes:
 
 - **Rebuilt whole**, scrolled where it was and the focused input found
-  again by its `data-focus-key` (`replaceVaultPage`): Merge contacts,
-  Import contacts, Import scans, Folders and Accounts.
+  again by its `data-focus-key` (`replaceVaultPage`): Folders and
+  Accounts.
 - **Built once and patched**: the panel, Fetch email and the other pages
   of the vault area, whose editors, scroll position and inputs must
   survive a change. Such a page builds its elements when it opens, shows
