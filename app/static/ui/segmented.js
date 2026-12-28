@@ -1,18 +1,26 @@
-// The segmented control (the `seg` component), on the Workspace pages
-// and in Fetch email.
+// The segmented control (the `seg` component), a named group of buttons: what
+// is beside it names it for the eye alone.
 
 import { accEl } from '../core/dom.js';
 import { iconEl } from './icons.js';
 
-// A segmented control of `options` ([value, label, { title, disabled, icon }?]):
+// The segmented control `name` of `options` ([value, label, { title,
+// disabled, icon }?]):
 // `current` is pressed, a click on another option calls `onPick(value)`;
 // `disabled` turns them all off (while a request runs). An option with an
 // icon shows it in place of its label, which is its tooltip (`seg--icons`).
 // A page that keeps it presses another with `setSeg`.
 const segValues = new WeakMap(); // a seg -> its options' values
 
-export function accSeg(options, current, onPick, disabled = false) {
+function segEl(name) {
   const seg = accEl('span', 'seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', name);
+  return seg;
+}
+
+export function accSeg(name, options, current, onPick, disabled = false) {
+  const seg = segEl(name);
   segValues.set(seg, options.map(([value]) => value));
   for (const [value, label, extra = {}] of options) {
     const option = accEl('button', '', extra.icon ? undefined : label);
@@ -53,11 +61,11 @@ export function keyedSeg(seg, options, key) {
 }
 
 // ----------------------------------------------------------------------------
-// A segmented control of `options` ([value, label]) any of which are
+// The segmented control `name` of `options` ([value, label]) any of which are
 // pressed, `current` their values: a click presses or releases one and
 // calls `onPick(values)`, but leaves one pressed at least.
-export function accSegMany(options, current, onPick) {
-  const seg = accEl('span', 'seg');
+export function accSegMany(name, options, current, onPick) {
+  const seg = segEl(name);
   for (const [value, label] of options) {
     const option = accEl('button', '', label);
     const on = current.includes(value);

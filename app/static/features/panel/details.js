@@ -331,7 +331,7 @@ function taskFields(doc, add) {
     const { doc_id: id, task } = doc;
     const edit = change => editEntityLocal(id, { task: change });
 
-    const seg = accSeg(TASK_STATUSES, task.status, status => edit({ status }));
+    const seg = accSeg(t('props.status'), TASK_STATUSES, task.status, status => edit({ status }));
     keyedSeg(seg, TASK_STATUSES, 'status');
     const known = TASK_STATUSES.some(([status]) => status === task.status);
     add(t('props.status'), seg, ...(task.status && !known ? [accEl('span', 'meta', task.status)] : []));
@@ -454,7 +454,7 @@ function workField(doc) {
     const words = Object.fromEntries(WORK_DAYS)[event.work];
     if (!doc.writable) return event.work ? [words ?? event.work] : null;
     const edit = work => editEntityLocal(id, { event: { work } });
-    const seg = accSeg(WORK_DAYS, event.work ?? null, edit);
+    const seg = accSeg(t('props.work'), WORK_DAYS, event.work ?? null, edit);
     keyedSeg(seg, WORK_DAYS, 'work');
     const parts = [seg];
     if (event.work && !words) parts.push(accEl('span', 'meta', event.work));

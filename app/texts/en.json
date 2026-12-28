@@ -287,6 +287,7 @@
   "bank.all": "All",
   "bank.amount_pending": "{amount} pending",
   "bank.balance_failed": "Could not write the account's balance.",
+  "bank.by_link": "Linked or not",
   "bank.cash_flow": {
     "one": "Cash flow · {n} week",
     "other": "Cash flow · {n} weeks"
@@ -385,6 +386,7 @@
   "bank.transfers": "Transfers",
   "bank.transfers_note": "Transfers between your accounts count in neither In nor Out.",
   "bank.unlinked_n": "Not linked {n}",
+  "bank.view": "View",
   "bank.watch_account_gone": "The watch's bank account isn't in the vault.",
   "bank.watch_removed": "The watch was removed.",
   "bank.week_in": "in {amount}",
@@ -748,6 +750,7 @@
   "contacts_import.twins_into": "{names}, merged into {title}",
   "contacts_import.vault": "Vault",
   "contacts_import.vault_stays": "the vault's value stays unless you pick Google's",
+  "contacts_import.view": "Contacts shown",
   "contacts_merge.also": "duplicate, combine, contact, person",
   "contacts_merge.another": "Pick another",
   "contacts_merge.by": "also has {key}",
@@ -1561,6 +1564,7 @@
   "people.me": "me",
   "people.none": "No contacts yet.",
   "people.none_here": "No contacts match.",
+  "people.order": "Order",
   "people.organizations": "Organizations",
   "people.ran_out": "{document} ran out {day}",
   "people.without_project": "without a project",
@@ -1832,6 +1836,8 @@
   },
   "scans.write_failed": "Could not write the document.",
   "schedule.count": "Times",
+  "schedule.days": "Days",
+  "schedule.end": "End",
   "schedule.every_day": {
     "one": "Every day",
     "other": "Every {n} days"

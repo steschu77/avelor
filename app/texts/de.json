@@ -287,6 +287,7 @@
   "bank.all": "Alle",
   "bank.amount_pending": "{amount} vorgemerkt",
   "bank.balance_failed": "Der Saldo des Kontos konnte nicht geschrieben werden.",
+  "bank.by_link": "Verknüpft oder nicht",
   "bank.cash_flow": {
     "one": "Geldfluss · {n} Woche",
     "other": "Geldfluss · {n} Wochen"
@@ -385,6 +386,7 @@
   "bank.transfers": "Umbuchungen",
   "bank.transfers_note": "Umbuchungen zwischen deinen Konten zählen weder bei Ein noch bei Aus.",
   "bank.unlinked_n": "Nicht verknüpft {n}",
+  "bank.view": "Ansicht",
   "bank.watch_account_gone": "Das Bankkonto der Überwachung ist nicht im Tresor.",
   "bank.watch_removed": "Die Überwachung wurde entfernt.",
   "bank.week_in": "ein {amount}",
@@ -748,6 +750,7 @@
   "contacts_import.twins_into": "{names}, zusammengeführt in {title}",
   "contacts_import.vault": "Tresor",
   "contacts_import.vault_stays": "der Wert des Tresors bleibt, wenn du nicht den von Google wählst",
+  "contacts_import.view": "Angezeigte Kontakte",
   "contacts_merge.also": "Duplikat, doppelt, vereinen, Kontakt, Person",
   "contacts_merge.another": "Einen anderen wählen",
   "contacts_merge.by": "hat auch {key}",
@@ -1556,6 +1559,7 @@
   "people.me": "ich",
   "people.none": "Noch keine Kontakte.",
   "people.none_here": "Keine passenden Kontakte.",
+  "people.order": "Reihenfolge",
   "people.organizations": "Organisationen",
   "people.ran_out": "{document} abgelaufen am {day}",
   "people.without_project": "ohne Projekt",
@@ -1827,6 +1831,8 @@
   },
   "scans.write_failed": "Das Dokument konnte nicht geschrieben werden.",
   "schedule.count": "Mal",
+  "schedule.days": "Tage",
+  "schedule.end": "Ende",
   "schedule.every_day": {
     "one": "Jeden Tag",
     "other": "Alle {n} Tage"

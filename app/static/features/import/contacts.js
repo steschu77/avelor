@@ -313,7 +313,7 @@ function buildBar() {
     render();
   });
   const views = [['all', t('contacts_import.show_all')], ['ticked', t('contacts_import.show_ticked')]];
-  els.view = accSeg(views, 'all', view => {
+  els.view = accSeg(t('contacts_import.view'), views, 'all', view => {
     imp.kept = view === 'ticked' ? tickedKeys(imp) : null;
     imp.shown = firstRows();
     render();
@@ -384,14 +384,15 @@ function fillLabels(labels) {
 }
 
 function labelRow({ label }) {
-  const seg = accSeg(CHOICES, 'known', circle => {
+  const name = label ?? t('contacts_import.no_label');
+  const seg = accSeg(`${t('contact.circle')}: ${name}`, CHOICES, 'known', circle => {
     if (label === null) imp.noLabel = circle;
     else imp.circles[label] = circle;
     render();
   });
   const count = accEl('span', 'meta');
   const el = accEl('div', 'list-row cimp-map');
-  el.append(accEl('span', 'cimp-map__name', label ?? t('contacts_import.no_label')), count, seg);
+  el.append(accEl('span', 'cimp-map__name', name), count, seg);
   const fill = ({ n }) => {
     count.textContent = String(n);
     setSeg(seg, label === null ? imp.noLabel : imp.circles[label] ?? 'known');
@@ -507,7 +508,7 @@ function matchRow(kept) {
     diff.append(line(accEl('span', 'diff__add', text), accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
   }
   for (const { field, vault, google } of row.differs) {
-    const seg = accSeg(PICKS, 'vault', value => pick(imp, row, field, value));
+    const seg = accSeg(FIELD_NAMES[field], PICKS, 'vault', value => pick(imp, row, field, value));
     const inVault = accEl('span', '', t('contacts_import.in_vault', { value: shown(field, vault) }));
     const inGoogle = accEl('span', '', t('contacts_import.in_google', { value: shown(field, google) }));
     diff.append(line(`${FIELD_NAMES[field]}:`, inVault, '\u00b7', inGoogle, seg));
@@ -559,7 +560,7 @@ function newRow(kept) {
     ? accEl('span', 'chip cimp-row__labels', person.labels.join(', '))
     : accEl('span', 'meta', t('contacts_import.no_label'));
   labels.title = person.labels.join(', ');
-  const seg = accSeg(CHOICES, 'known', circle => {
+  const seg = accSeg(`${t('contact.circle')}: ${person.title}`, CHOICES, 'known', circle => {
     imp.circle.set(keyOf(row), circle);
     render();
   });

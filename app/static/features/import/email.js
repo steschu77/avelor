@@ -534,7 +534,7 @@ function buildEmailLabels(form) {
       }));
     showMenu(els.add, items.length ? items : [{ label: t('email.no_more_labels'), dim: true }]);
   });
-  els.every = accSeg([[false, t('email.any_of')], [true, t('email.all_of')]], false, every => {
+  els.every = accSeg(t('email.labels'), [[false, t('email.any_of')], [true, t('email.all_of')]], false, every => {
     form.filter.every = every;
     fillEmailLabels(form);
     form.onChange();
@@ -763,7 +763,7 @@ function emailAttachmentsPart(owner, onChange) {
   let shown = EMAIL_ATTACHMENTS_OFF;
   const change = more => onChange({ ...shown, ...more });
   const offOn = [[false, t('watch.off')], [true, t('watch.on')]];
-  const seg = accSeg(offOn, false, enabled => change({ enabled }));
+  const seg = accSeg(t('email.attachments'), offOn, false, enabled => change({ enabled }));
   const body = accEl('div');
   const off = accEl('div', 'page-text email__text', t('email.attachments_off'));
   const grid = accEl('div', 'form-grid');
@@ -774,9 +774,9 @@ function emailAttachmentsPart(owner, onChange) {
     return field;
   };
   const types = patternField(row(t('watch.file_types')), owner, patterns => change({ patterns }));
-  const size = accSeg(EMAIL_ATTACHMENT_SIZES, 10, max => change({ 'max-size': max }));
+  const size = accSeg(t('email.up_to'), EMAIL_ATTACHMENT_SIZES, 10, max => change({ 'max-size': max }));
   row(t('email.up_to'), size);
-  const read = accSeg(offOn, false, on => change({ read: on }));
+  const read = accSeg(t('watch.label.read'), offOn, false, on => change({ read: on }));
   row(t('watch.label.read'), read);
   const model = accEl('button');
   const modelField = row(t('accounts.model'), model);
@@ -833,7 +833,8 @@ function renderEmailAttachmentsSection() {
 // `onChange`.
 function emailAnalysisPart(onChange, replaces = false) {
   let shown = AI_ANALYSIS_OFF;
-  const seg = accSeg([['off', t('watch.off')], ['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]], 'off',
+  const levels = [['off', t('watch.off')], ['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]];
+  const seg = accSeg(t('watch.step.analysis'), levels, 'off',
     level => onChange({ ...shown, level }));
   const button = accEl('button');
   const label = accEl('span', 'label', t('accounts.model'));
@@ -886,7 +887,7 @@ function buildEmailMatches() {
   els.box = accEl('div', 'email__box');
 
   els.matchesHead = accEl('div', 'section-head', t('email.matches'));
-  els.auto = accSeg([[true, t('email.auto_update')], [false, t('email.manual')]], email.auto, auto => {
+  els.auto = accSeg(t('email.matches'), [[true, t('email.auto_update')], [false, t('email.manual')]], email.auto, auto => {
     email.auto = auto;
     if (auto && emailIsStale()) emailSearch();
     scheduleRenderEmailMatches();

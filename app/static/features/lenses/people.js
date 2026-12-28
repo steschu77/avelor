@@ -124,7 +124,7 @@ function renderPeopleLens() {
 }
 
 function orderSeg() {
-  const seg = accSeg(ORDERS, order, value => {
+  const seg = accSeg(t('people.order'), ORDERS, order, value => {
     order = value;
     invalidateLenses('people');
   });

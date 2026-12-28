@@ -57,7 +57,7 @@ const EVENT_STATUSES = [['confirmed', t('event.confirmed')], ['tentative', t('ev
 
 export function statusField(event, edit) {
   const status = event.status === 'tentative' ? 'tentative' : 'confirmed';
-  return keyedSeg(accSeg(EVENT_STATUSES, status, next => edit({ status: next })), EVENT_STATUSES, 'status');
+  return keyedSeg(accSeg(t('props.status'), EVENT_STATUSES, status, next => edit({ status: next })), EVENT_STATUSES, 'status');
 }
 
 // ----------------------------------------------------------------------------

@@ -837,7 +837,8 @@ Conventions the page keeps:
   mark) or an icon alone is named by its tooltip's words: `titled` in a
   script, `data-t-title` with `data-t-aria-label` in the markup, an icon
   alone by its `data-t-title`. The areas are labelled landmarks, and a
-  new notice is read out (`ui.md#status-bar`). What slides or fades
+  new notice is read out (`ui.md#status-bar`). A segmented control is a
+  group, its name the first thing `accSeg` takes. What slides or fades
   stops when the system asks for less motion (`base.css`).
 - **The trade-off**: a control is made reachable, named and visible
   where that is small (a button, an attribute, a rule, a token); where

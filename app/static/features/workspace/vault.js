@@ -107,7 +107,7 @@ function classificationPart() {
   const part = accEl('div', 'vault__class');
   part.append(accEl('div', 'label section-head', t('vault.classification')));
   const options = CLASSIFICATIONS.map(([value, label, means]) => [value, label, { title: means }]);
-  els.classSeg = accSeg(options, classification(), picked => {
+  els.classSeg = accSeg(t('vault.classification'), options, classification(), picked => {
     rpcCall('set_vault_settings', { classification: picked }).catch(e => showError(e.message));
   });
   els.means = accEl('div', 'meta');

@@ -335,17 +335,17 @@ function renderCut(counts, links, recurringCount) {
     });
     bar.append(toggle);
   }
-  const seg = (options, key) => accSeg(options, cut[key], value => {
+  const seg = (name, options, key) => accSeg(name, options, cut[key], value => {
     cut[key] = value;
     renderBankLens();
   });
   if (links) {
-    const link = seg([['all', t('bank.all')], ['linked', t('bank.linked_n', { n: links.linked })],
+    const link = seg(t('bank.by_link'), [['all', t('bank.all')], ['linked', t('bank.linked_n', { n: links.linked })],
       ['unlinked', t('bank.unlinked_n', { n: links.unlinked })]], 'link');
     link.classList.add('push');
     bar.append(link);
   }
-  const view = seg([['transactions', t('props.transactions')], ['recurring', t('bank.recurring_n', { n: recurringCount })]], 'view');
+  const view = seg(t('bank.view'), [['transactions', t('props.transactions')], ['recurring', t('bank.recurring_n', { n: recurringCount })]], 'view');
   if (!links) view.classList.add('push');
   bar.append(view);
   return bar;

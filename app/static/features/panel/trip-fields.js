@@ -42,10 +42,10 @@ export function tripFields(doc, add) {
   add(t('props.type'), eventTypeField(event, edit));
   const state = isPlanned(event) ? 'tentative' : 'confirmed';
   if (locked) add(t('props.state'), isPlanned(event) ? t('trip.planned') : t('trip.booked'));
-  else add(t('props.state'), keyedSeg(accSeg(STATES, state, status => edit({ status })), STATES, 'state'));
+  else add(t('props.state'), keyedSeg(accSeg(t('props.state'), STATES, state, status => edit({ status })), STATES, 'state'));
   if (event.type === 'journey') {
     const means = MEANS.map(([value, label]) => [value, label, { icon: MEANS_ICONS[value] }]);
-    add(t('props.by'), keyedSeg(accSeg(means, event.by ?? null, by => edit({ by })), MEANS, 'by'));
+    add(t('props.by'), keyedSeg(accSeg(t('props.by'), means, event.by ?? null, by => edit({ by })), MEANS, 'by'));
     add(t('props.from'), placeField('from', event.from, from => edit({ from, ...move('start', from) })));
     add(t('props.leaves'), ...times('start'));
     add(t('props.to'), placeField('to', event.to, to => edit({ to, ...move('end', to) })));
@@ -96,7 +96,7 @@ function tripText(doc, add) {
 // fields. The vault's own field, so also in a calendar Google keeps as it
 // is.
 export function eventTypeField(event, edit) {
-  const seg = accSeg(EVENT_TYPES, event.type ?? '', type => edit({ type: type || null }));
+  const seg = accSeg(t('props.type'), EVENT_TYPES, event.type ?? '', type => edit({ type: type || null }));
   return keyedSeg(seg, EVENT_TYPES, 'type');
 }
 

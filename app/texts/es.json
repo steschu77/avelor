@@ -287,6 +287,7 @@
   "bank.all": "Todos",
   "bank.amount_pending": "{amount} pendiente",
   "bank.balance_failed": "No se pudo escribir el saldo de la cuenta.",
+  "bank.by_link": "Enlazados o no",
   "bank.cash_flow": {
     "one": "Flujo de caja · {n} semana",
     "other": "Flujo de caja · {n} semanas"
@@ -388,6 +389,7 @@
   "bank.transfers": "Transferencias",
   "bank.transfers_note": "Las transferencias entre tus cuentas no cuentan ni en Entradas ni en Salidas.",
   "bank.unlinked_n": "Sin enlazar {n}",
+  "bank.view": "Vista",
   "bank.watch_account_gone": "La cuenta bancaria de la carpeta vigilada no está en la bóveda.",
   "bank.watch_removed": "Se quitó la carpeta vigilada.",
   "bank.week_in": "entrada {amount}",
@@ -754,6 +756,7 @@
   "contacts_import.twins_into": "{names}, unidos en {title}",
   "contacts_import.vault": "Bóveda",
   "contacts_import.vault_stays": "el valor de la bóveda se queda salvo que elijas el de Google",
+  "contacts_import.view": "Contactos mostrados",
   "contacts_merge.also": "duplicado, combinar, contacto, persona",
   "contacts_merge.another": "Elegir otro",
   "contacts_merge.by": "también tiene {key}",
@@ -1631,6 +1634,7 @@
   "people.me": "yo",
   "people.none": "Aún no hay contactos.",
   "people.none_here": "Ningún contacto coincide.",
+  "people.order": "Orden",
   "people.organizations": "Organizaciones",
   "people.ran_out": "{document} caducó el {day}",
   "people.without_project": "sin proyecto",
@@ -1902,6 +1906,8 @@
   },
   "scans.write_failed": "No se pudo escribir el documento.",
   "schedule.count": "Veces",
+  "schedule.days": "Días",
+  "schedule.end": "Fin",
   "schedule.every_day": {
     "one": "Cada día",
     "other": "Cada {n} días"

@@ -89,10 +89,7 @@ const PLACES = [
 // ----------------------------------------------------------------------------
 // The controls of a row, `name` their setting's, found again by `key`.
 function settingSeg(name, key, options, current, onPick) {
-  const seg = keyedSeg(accSeg(options, current, onPick), options, key);
-  seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', name);
-  return seg;
+  return keyedSeg(accSeg(name, options, current, onPick), options, key);
 }
 
 // A press on the box opens `open(box)`; `fillBox` says what it shows.

@@ -614,7 +614,7 @@ function newAccountPane(type) {
   const number = accEl('span', 'mono');
   const kind = accEl('span');
   const pickedRows = [row(t('props.bank'), bank), row(t('props.number'), number), row(t('props.type'), kind)];
-  const types = accSeg(ACCOUNT_TYPES, null, value => {
+  const types = accSeg(t('props.type'), ACCOUNT_TYPES, null, value => {
     accountDraft.type = value;
     render();
   });
@@ -877,7 +877,7 @@ function accountPart(id, accountId) {
   row(t('props.bank'), ...edit('bank', t('watch.change_bank')));
   row(t('props.number'), ...edit('number', t('watch.change_number'), true),
     accEl('span', 'note watch__note', t('watch.number_note')));
-  const type = accSeg(ACCOUNT_TYPES, null, value => setBankAccountLocal(accountId, { type: value }));
+  const type = accSeg(t('props.type'), ACCOUNT_TYPES, null, value => setBankAccountLocal(accountId, { type: value }));
   row(t('props.type'), type);
   const currency = accEl('span');
   row(t('watch.currency'), currency);
@@ -932,12 +932,12 @@ function watchFolderPart(id) {
   const folder = watchFolder(id);
   row(t('watch.folder'), ...folder.els);
   const subNote = accEl('span', 'note');
-  const sub = accSeg([[true, t('watch.include')], [false, t('watch.ignore')]], null,
+  const sub = accSeg(t('watch.subfolders'), [[true, t('watch.include')], [false, t('watch.ignore')]], null,
     subfolders => watchSet(id, { subfolders }));
   row(t('watch.subfolders'), subNote, sub);
   const patterns = patternField(row(t('watch.file_types')), id, value => watchSet(id, { patterns: value }));
   const sourceNote = accEl('span', 'note');
-  const source = accSeg([[true, t('watch.on')], [false, t('watch.off')]], null, enabled => watchSet(id, { enabled }));
+  const source = accSeg(t('watch.source'), [[true, t('watch.on')], [false, t('watch.off')]], null, enabled => watchSet(id, { enabled }));
   row(t('watch.source'), sourceNote, source);
   part.append(accEl('div', 'section-head', t('watch.folder')), grid);
   const fill = settings => {
@@ -1011,7 +1011,7 @@ function watchAnalysis(id, type) {
   let shown = null;
   const options = accEl('dl', 'props step__opts');
   const value = accEl('dd');
-  const level = accSeg([['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]], null,
+  const level = accSeg(t('watch.level'), [['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]], null,
     next => set({ ...analysisOf(), level: next }));
   value.append(level);
   options.append(accEl('dt', 'label', t('watch.level')), value);
@@ -1073,7 +1073,7 @@ function watchStep(name, label, onToggle = null) {
 function watchCollect(id) {
   const options = accEl('dl', 'props step__opts');
   const value = accEl('dd');
-  const seg = accSeg([['together', t('watch.collect.together')], ['single', t('watch.collect.single')]],
+  const seg = accSeg(t('watch.collect'), [['together', t('watch.collect.together')], ['single', t('watch.collect.single')]],
     null, collect => watchSet(id, { collect }));
   value.append(seg);
   options.append(accEl('dt', 'label', t('watch.collect')), value);

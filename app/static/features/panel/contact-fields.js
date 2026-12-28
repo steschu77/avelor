@@ -68,7 +68,8 @@ export function contactFields(doc, add, rows) {
   const options = contact.type === 'org'
     ? CIRCLE_OPTIONS.filter(([value]) => ORG_CIRCLES.includes(value) || value === circle) : CIRCLE_OPTIONS;
   const set = (key, value) => setFieldsLocal(doc.doc_id, { [`contact.${key}`]: value });
-  add(t('contact.circle'), keyedSeg(accSeg(options, circle, value => set('circle', value === 'known' ? null : value)), options, 'contact-circle'));
+  const seg = accSeg(t('contact.circle'), options, circle, value => set('circle', value === 'known' ? null : value));
+  add(t('contact.circle'), keyedSeg(seg, options, 'contact-circle'));
   for (const key of shown) {
     const write = (value, field = key) => {
       if (value === null) rows.keep(key);

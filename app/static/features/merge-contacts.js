@@ -318,7 +318,7 @@ function joinLines(review) {
 // Where the two differ in `field`: its values, the kept one marked, and
 // This | Other; a photo's face is drawn again only when the values change.
 function differsLine({ field }) {
-  const seg = accSeg(PICKS, 'this', value => pick(merge, field, value));
+  const seg = accSeg(FIELD_NAMES[field], PICKS, 'this', value => pick(merge, field, value));
   let values = [accEl('span'), accEl('span')];
   let of = null; // the values, as JSON
   const el = line(`${FIELD_NAMES[field]}:`, values[0], '\u00b7', values[1], seg);

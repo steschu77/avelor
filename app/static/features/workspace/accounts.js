@@ -356,7 +356,7 @@ function accessRows(account) {
     const row = accEl('div', 'accounts__access-row');
     const label = accEl('div', 'accounts__service');
     label.append(accEl('span', 'subtitle', name), accEl('span', 'label', product));
-    const seg = accSeg(ACCOUNT_LEVELS.map(level => [level, ACCOUNT_LEVEL_NAMES[level]]), 'off',
+    const seg = accSeg(name, ACCOUNT_LEVELS.map(level => [level, ACCOUNT_LEVEL_NAMES[level]]), 'off',
       level => setAccountLevel(account, key, level));
     row.append(label, seg);
     return { key, row, seg };

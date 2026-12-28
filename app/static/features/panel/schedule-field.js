@@ -32,11 +32,11 @@ export function scheduleField(rule, { periods, from, onChange, bind, key }) {
   };
   const days = rule.days ?? [weekdayOf(from)];
   const day = rule.day ?? from.getDate();
-  field.append(keyedSeg(accSeg(periods, rule.period, period => change({
+  field.append(keyedSeg(accSeg(t('props.schedule'), periods, rule.period, period => change({
     ...given, period, days: given.days ?? [weekdayOf(from)], day: given.day ?? from.getDate(),
   })), periods, key));
   if (rule.period === 'week') {
-    field.append(keyedSeg(accSegMany(WEEK, days, next => change({ ...given, days: next })), WEEK, `${key}:day`));
+    field.append(keyedSeg(accSegMany(t('schedule.days'), WEEK, days, next => change({ ...given, days: next })), WEEK, `${key}:day`));
   } else {
     const input = fieldInput('number', `${key}:day`, String(day), 'form-input schedule-field__day');
     input.min = '1';
@@ -61,14 +61,14 @@ const ENDS = [['none', t('schedule.no_end')], ['until', t('schedule.until_day')]
 export function eventScheduleField(rule, { from, onChange, bind, key }) {
   const field = accEl('span', 'schedule-field');
   const days = rule.days ?? [weekdayOf(from)];
-  field.append(keyedSeg(accSeg(EVENT_PERIODS, rule.period, period => onChange({ ...rule, period, days })), EVENT_PERIODS, key));
+  field.append(keyedSeg(accSeg(t('props.schedule'), EVENT_PERIODS, rule.period, period => onChange({ ...rule, period, days })), EVENT_PERIODS, key));
   if (rule.period === 'once') return field;
   if (rule.period === 'week') {
-    field.append(keyedSeg(accSegMany(WEEK, days, next => onChange({ ...rule, days: next })), WEEK, `${key}:day`));
+    field.append(keyedSeg(accSegMany(t('schedule.days'), WEEK, days, next => onChange({ ...rule, days: next })), WEEK, `${key}:day`));
   }
   const end = rule.count ? 'count' : rule.until ? 'until' : 'none';
   const month = localDay(addMonths(from, 1));
-  field.append(keyedSeg(accSeg(ENDS, end, next => onChange({
+  field.append(keyedSeg(accSeg(t('schedule.end'), ENDS, end, next => onChange({
     ...rule,
     until: next === 'until' ? month : null,
     count: next === 'count' ? 10 : null,
