@@ -23,7 +23,8 @@ export function oncePerFrame(fn) {
 
 // Make `container`'s children exactly `nodes`, in order, moving only the
 // ones out of place: a node that stays is never detached, so it keeps its
-// hover, focus and drop-target state.
+// hover and drop-target state. The one with the focus isn't moved either,
+// the others are placed around it: a node put elsewhere loses the focus.
 export function placeChildren(container, nodes) {
   const keep = new Set(nodes);
   for (let child = container.firstElementChild; child;) {
@@ -31,9 +32,11 @@ export function placeChildren(container, nodes) {
     if (!keep.has(child)) child.remove();
     child = next;
   }
+  const active = document.activeElement;
   let cursor = container.firstElementChild;
   for (const node of nodes) {
-    if (node === cursor) cursor = cursor.nextElementSibling;
+    const focused = node.parentNode === container && node.contains(active);
+    if (node === cursor || focused) cursor = node.nextElementSibling;
     else container.insertBefore(node, cursor);
   }
 }
