@@ -10,6 +10,7 @@ import { dayStart, localDay } from '../core/format.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store, vaultOpen } from '../model/state.js';
+import { linksOf } from '../model/links.js';
 import { makeNew } from '../model/new-entry.js';
 import { entities, projectsFor } from '../model/entities.js';
 import { docIcon } from '../ui/icons.js';
@@ -17,7 +18,6 @@ import { showMenu } from '../ui/menu.js';
 import { contextTarget, registerContextTab, shownContextTab } from './context.js';
 import { byDoneDesc, byDue, taskWhen } from './dashboard/cards.js';
 import { linkedRow } from './linked.js';
-import { linksOf } from './panel/panel.js';
 import { askForVault } from './welcome.js';
 
 // The types New makes: their derived kind, a contact's `type`, which stays

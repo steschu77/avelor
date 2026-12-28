@@ -6,7 +6,7 @@ import {
   linkProjects, nextOccurrence, occurrences, pairCandidates, pairOf, partyNames, partyRef, perYear, recurringPaymentEnded,
   recurringPaymentInProject, recurringPaymentOf, recurringPaymentsIn, similarNames, statementsEnd, statementsOf, withAmount,
 } from '../../static/model/bank.js';
-import { NO_PROJECT, entities, threads, watches } from '../../static/model/entities.js';
+import { NO_PROJECT, entities, watches } from '../../static/model/entities.js';
 
 const account = (id, balance) => ({ id, kind: 'bank-account', title: id, 'bank-account': { balance } });
 const statement = (id, of, transactions, more = {}) => ({ id, kind: 'statement', title: id, date: '2027-01-01', statement: { account: of, transactions, ...more } });
@@ -115,9 +115,8 @@ test("a transfer's other half is so many days away, whatever the clocks do betwe
 
 // Two projects, a bill in the one, a thread and a rent in the other.
 function linked() {
-  threads.clear();
-  threads.set('t', { id: 't' });
   vault(
+    { id: 't', kind: 'thread', title: 'T' },
     { id: 'p', kind: 'project', title: 'P' }, { id: 'q', kind: 'project', title: 'Q' }, { id: 'bill', kind: 'document', title: '', projects: ['p'] },
     { id: 'm', kind: 'email', title: '', threads: ['t'], projects: ['q'] }, { ...recurring('rent'), projects: ['q'] },
   );

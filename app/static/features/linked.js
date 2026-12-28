@@ -16,6 +16,7 @@ import { store } from '../model/state.js';
 import {
   entities, likelyFirst, matchesFilter, threadMatchesFilter, threads,
 } from '../model/entities.js';
+import { linksOf } from '../model/links.js';
 import { setLinkLocal } from '../model/structure.js';
 import { informUndoable } from '../ui/statusbar.js';
 import { iconEl } from '../ui/icons.js';
@@ -25,7 +26,6 @@ import {
   contextTarget, registerContextTab, shownContextTab,
 } from './context.js';
 import { linkTarget } from './chips.js';
-import { linksOf } from './panel/panel.js';
 
 const LINKED_RESULTS = 20; // the search shows at most this many
 

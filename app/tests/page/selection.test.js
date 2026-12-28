@@ -16,10 +16,8 @@ function shown() {
   vault(
     { id: 'letter', kind: 'document', title: 'Letter', threads: ['T'] }, { id: 'note', kind: 'document', title: 'Note', threads: [] },
     { id: 'march', kind: 'statement', title: 'March', statement: { transactions: [{ id: 'rent', title: 'Rent' }] } },
-    event('flight'), event('train'),
+    event('flight'), event('train'), { id: 'T', kind: 'thread', title: 'T' },
   );
-  threads.clear();
-  threads.set('T', { id: 'T', title: 'T' });
 }
 
 // The table of panel.md#panel-state, its first row that fits deciding.

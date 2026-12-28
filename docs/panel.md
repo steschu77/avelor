@@ -482,7 +482,7 @@ entry under its card (`#new-entries`, `coveredMode`,
 An entity can be linked to one other entity: a task to the letter it comes
 from, a reply to the letter it answers, a payment to its bill. The link is
 the entity's `linked-to` (`vault.md#metadata`); the
-other side is derived.
+other side is derived (`linksOf`, `model/links.js`).
 
 - A card lists its links as chips below its labels (`renderCardLinks`,
   `features/panel/panel.js`): the one it links to first, then those that link to

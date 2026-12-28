@@ -59,7 +59,7 @@ function idDocumentsPart(doc, redraw) {
 
 registerCardBlock('parts', 'pane-section pane-section--ruled card-part', idDocumentsPart);
 
-const linksOf = item => [].concat(item['linked-to'] ?? []).map(String);
+const linkedIds = item => [].concat(item['linked-to'] ?? []).map(String);
 const pathOf = (key, field) => (field ? `id-documents.${key}.${field}` : `id-documents.${key}`);
 
 // ----------------------------------------------------------------------------
@@ -75,7 +75,7 @@ function idDocumentEls(doc, item, key, trips, redraw) {
   const about = [...idDocumentExtras(item), item['issued-by'], item.country].filter(Boolean).join(' \u00b7 ');
   if (about) line.append(accEl('span', 'meta id-document__about', about));
   if (line.childNodes.length) main.append(line);
-  const links = linksOf(item);
+  const links = linkedIds(item);
   if (links.length) {
     const chips = accEl('span', 'id-document__links');
     chips.append(...links.map(id => linkEl(doc, item, key, id)));
@@ -149,7 +149,7 @@ function linkEl(doc, item, key, id) {
   chip.append('\u2192', iconEl(target ? docIcon(target) : ''), name);
   if (doc.writable) {
     chip.append(chipRemove(t('id_documents.unlink'), () => {
-      const rest = linksOf(item).filter(other => other !== id);
+      const rest = linkedIds(item).filter(other => other !== id);
       setFieldsLocal(doc.doc_id, { [pathOf(key, 'linked-to')]: rest.length ? rest : null });
     }));
   }
@@ -206,7 +206,7 @@ document.body.append(typeList);
 // The documents and tasks to link the item to, newest first, a filter
 // finding any.
 function linkMenu(anchor, doc, item, key) {
-  const linked = new Set(linksOf(item));
+  const linked = new Set(linkedIds(item));
   const candidates = [...entities.values()]
     .filter(other => ['document', 'task', 'email'].includes(other.kind) && !linked.has(other.doc_id))
     .sort((a, b) => (b.date?.getTime?.() ?? 0) - (a.date?.getTime?.() ?? 0));

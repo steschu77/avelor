@@ -3,12 +3,13 @@ import { entity, vault } from './vault.js';
 import {
   NO_PROJECT, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isLensConversation, knownThreads, likelyFirst, matchesFilter, me, parseContact,
   projectNames, projectScope, projects, projectsFor, projectsInOrder, projectsOf, sourceKeyOf, threadMatchesFilter, threadMembers,
-  threadOf, threadProjects, threads, watches,
+  threadOf, threadProjects, watches,
 } from '../../static/model/entities.js';
 import { store } from '../../static/model/state.js';
 
 const project = (id, more = {}) => ({ id, kind: 'project', title: id, ...more });
 const doc = (id, more = {}) => ({ id, kind: 'document', title: id, ...more });
+const thread = (id, more = {}) => ({ id, kind: 'thread', title: id, ...more });
 const ids = list => list.map(one => one.id);
 const FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
 const shown = filter => [...entities.values()].filter(one => matchesFilter(one, { ...FILTER, ...filter })).map(one => one.id);
@@ -62,10 +63,7 @@ test("a thread's members are by date, those without one first, else as they were
 
 // A vault with the threads t and u.
 function threaded(...metas) {
-  threads.clear();
-  threads.set('t', { id: 't' });
-  threads.set('u', { id: 'u' });
-  vault(...metas);
+  vault(thread('t'), thread('u'), ...metas);
 }
 
 test("an entity's threads are those in the vault", () => {
@@ -194,15 +192,12 @@ test("the tests' entities are as the page keeps them", () => {
 });
 
 test('the likely links first: a shared thread, then a shared project, the nearest in time, events last', () => {
-  vault(project('p'), doc('target', { projects: ['p'], threads: ['t'], date: '2027-01-10' }),
+  vault(project('p'), thread('t', { date: '2027-01-09T10:00:00Z' }), doc('target', { projects: ['p'], threads: ['t'], date: '2027-01-10' }),
     doc('far', { projects: ['p'], date: '2026-01-10' }), doc('near', { projects: ['p'], date: '2027-01-11' }),
     doc('mate', { threads: ['t'], date: '2025-01-01' }), doc('other', { date: '2027-01-10' }), doc('undated'),
     { id: 'event', kind: 'event', title: 'event', event: {}, projects: ['p'], threads: ['t'], date: '2027-01-10' });
-  threads.clear();
-  threads.set('t', { id: 't', title: 't', date: '2027-01-09T10:00:00Z' });
   equal(likelyFirst('target', ['other', 'undated', 'event', 'far', 'near', 'mate', 't']),
     ['t', 'mate', 'near', 'far', 'other', 'undated', 'event']);
-  threads.clear();
 });
 
 test('without a target the nearest to now first', () => {

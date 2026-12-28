@@ -1,0 +1,49 @@
+// The links between the vault's entities (vault.md#metadata): an entity's one
+// `linked-to`, and the other side, derived.
+
+import { entities, entityById, projects, threads } from './entities.js';
+import { store } from './state.js';
+
+const NONE = { from: [], items: [] };
+
+let index = new Map(); // the id linked to -> { from, items }
+let indexRev = null; // the `entities_rev` it was made for
+
+// The links of `id`: `to`, the one it links to (null if none, or not in the
+// vault); `from`, the ids of the entities and threads that link to it,
+// newest first; `items`, the transactions that do, as `{ doc_id, transaction,
+// title }`: their statement, the transaction's id and title. The lists are the
+// index's own, not to be changed.
+export function linksOf(id) {
+  const { entities_rev } = store.getState();
+  if (indexRev !== entities_rev) {
+    index = linkIndex();
+    indexRev = entities_rev;
+  }
+  const to = (entities.get(id) ?? threads.get(id))?.linked_to;
+  const known = to && (entityById(to) || threads.has(to) || projects.has(to));
+  return { to: known ? named(to) : null, ...index.get(id) ?? NONE };
+}
+
+// A link to a merged contact is one to the contact it was merged into.
+const named = id => entityById(id)?.doc_id ?? id;
+
+function linkIndex() {
+  const links = new Map();
+  const at = to => {
+    const id = named(to);
+    if (!links.has(id)) links.set(id, { from: [], items: [] });
+    return links.get(id);
+  };
+  for (const held of [entities, threads]) {
+    for (const doc of held.values()) {
+      if (doc.linked_to) at(doc.linked_to).from.push(doc.id);
+      for (const item of doc.statement?.transactions ?? []) {
+        if (item['linked-to']) at(item['linked-to']).items.push({ doc_id: doc.id, transaction: item.id ?? null, title: item.title ?? '' });
+      }
+    }
+  }
+  const time = id => entities.get(id)?.date?.getTime() ?? 0;
+  for (const { from } of links.values()) from.sort((a, b) => time(b) - time(a));
+  return links;
+}

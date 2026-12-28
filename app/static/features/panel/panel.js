@@ -26,6 +26,7 @@ import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js'
 import { bindDocContent } from '../../model/documents.js';
 import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/documents.js';
 import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
+import { linksOf } from '../../model/links.js';
 import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
 import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
@@ -182,33 +183,6 @@ function renameProjectChips() {
 }
 
 // ----------------------------------------------------------------------------
-// Links (vault.md#metadata): an entity's one
-// `linked-to`, and the other side, derived -- the entities and threads
-// whose `linked-to` names it, and the transactions that do. Shown on
-// the card (`renderCardLinks`) and in the Linked tab (features/linked.js).
-
-// The links of `id`: `to`, the one it links to (null if none, or not in the
-// vault); `from`, the ids of the entities and threads that link to it,
-// newest first; `items`, the transactions that do, as `{ doc_id, transaction,
-// title }`: their statement, the transaction's id and title.
-export function linksOf(id) {
-  const holder = entities.get(id) ?? threads.get(id);
-  // A link to a merged contact is one to the contact it was merged into.
-  const named = to => entityById(to)?.doc_id ?? to;
-  const to = holder?.linked_to && linkTarget(holder.linked_to) ? named(holder.linked_to) : null;
-  const from = [];
-  const items = [];
-  for (const doc of [...entities.values(), ...threads.values()]) {
-    if (named(doc.linked_to) === id) from.push(doc.id);
-    for (const item of doc.statement?.transactions ?? []) {
-      if (named(item['linked-to']) === id) items.push({ doc_id: doc.id, transaction: item.id ?? null, title: item.title ?? '' });
-    }
-  }
-  const time = id => entities.get(id)?.date?.getTime() ?? 0;
-  from.sort((a, b) => time(b) - time(a));
-  return { to, from, items };
-}
-
 // Fill `row` with the links of the card `doc_id`, as `linkChip`s: the one
 // it links to, then those linking to it -- but the conversations about it, which
 // the Conversation tab lists, and its attachments, which have a block of
