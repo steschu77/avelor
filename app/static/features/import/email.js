@@ -14,7 +14,7 @@
 // stale until Update. A fetch runs as a job; the page follows its `job` events
 // to read the matches again.
 
-import { $, accEl, oncePerFrame, placeChildren } from '../../core/dom.js';
+import { $, accEl, keyedList, oncePerFrame, placeChildren } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -515,7 +515,7 @@ function renderEmailFilterForm(form) {
 // labels, any/all.
 function buildEmailLabels(form) {
   const els = form.els;
-  els.chips = new Map();
+  els.chips = keyedList(name => name, name => emailLabelChip(form, name));
   els.add = accEl('button', 'email__add');
   els.add.type = 'button';
   titled(els.add, t('email.add_label_title'));
@@ -544,27 +544,21 @@ function buildEmailLabels(form) {
 function fillEmailLabels(form) {
   const els = form.els;
   const { labels } = form.filter;
-  for (const name of els.chips.keys()) {
-    if (!labels.includes(name)) els.chips.delete(name);
-  }
-  const chips = labels.map(name => {
-    let chip = els.chips.get(name);
-    if (!chip) {
-      chip = accEl('button', 'chip chip--action', `${name} \u00d7`);
-      chip.type = 'button';
-      chip.title = t('id_documents.remove');
-      chip.addEventListener('click', () => {
-        form.filter.labels = form.filter.labels.filter(l => l !== name);
-        fillEmailLabels(form);
-        form.onChange();
-      });
-      els.chips.set(name, chip);
-    }
-    return chip;
-  });
   els.add.textContent = labels.length ? '+' : t('email.add_label');
   setSeg(els.every, !!form.filter.every);
-  placeChildren(els.labels, [...chips, els.add, ...(labels.length > 1 ? [els.every] : [])]);
+  placeChildren(els.labels, [...els.chips(labels), els.add, ...(labels.length > 1 ? [els.every] : [])]);
+}
+
+function emailLabelChip(form, name) {
+  const el = accEl('button', 'chip chip--action', `${name} \u00d7`);
+  el.type = 'button';
+  el.title = t('id_documents.remove');
+  el.addEventListener('click', () => {
+    form.filter.labels = form.filter.labels.filter(l => l !== name);
+    fillEmailLabels(form);
+    form.onChange();
+  });
+  return { el, fill() {} };
 }
 
 // The date preset menu, and the range inputs of a custom range.
@@ -929,7 +923,7 @@ function buildEmailMatches() {
   els.select.append(accEl('span', 'select-bar__note', t('email.select_note')));
 
   els.list = accEl('div', 'email__list');
-  els.rows = new Map();
+  els.rows = keyedList(match => match.id, match => emailRow(match.id));
   els.noMatches = accEl('div', 'page-text email__empty', t('email.no_matches'));
   buildEmailPager();
   buildEmailFooter();
@@ -979,20 +973,7 @@ function fillEmailRows(matches) {
   const els = email.els;
   const start = email.page * EMAIL_PAGE_SIZE;
   const shown = matches.slice(start, start + EMAIL_PAGE_SIZE);
-  const ids = new Set(shown.map(match => match.id));
-  for (const id of els.rows.keys()) {
-    if (!ids.has(id)) els.rows.delete(id);
-  }
-  const rows = shown.map(match => {
-    let row = els.rows.get(match.id);
-    if (!row) {
-      row = emailRow(match.id);
-      els.rows.set(match.id, row);
-    }
-    row.fill(match);
-    return row.el;
-  });
-  placeChildren(els.list, rows.length ? rows : [els.noMatches]);
+  placeChildren(els.list, shown.length ? els.rows(shown) : [els.noMatches]);
 }
 
 function emailRow(id) {

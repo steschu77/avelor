@@ -11,7 +11,7 @@
 // imports a statements watch's files into its account at once. The sidebar
 // follows `watches_rev` (app.js).
 
-import { accEl, placeChildren } from '../../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../../core/dom.js';
 import { oncePerFrame } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -398,7 +398,7 @@ function buildFolders(open) {
     return;
   }
   els.listTop = [...els.list.children];
-  els.cards = new Map();
+  els.cards = keyedList(watch => watch.id, watchCard);
   els.watchesHead = listSection(t('watch.section.watches'));
   els.accountsHead = listSection(t('watch.section.accounts'));
   els.addHead = listSection(t('watch.section.add'));
@@ -408,27 +408,10 @@ function buildFolders(open) {
 }
 
 function fillWatchList() {
-  for (const id of els.cards.keys()) {
-    if (!watches.has(id)) els.cards.delete(id);
-  }
   const all = [...watches.values()];
-  const cards = part => part.map(watch => {
-    let card = els.cards.get(watch.id);
-    if (!card) {
-      card = itemCard({
-        icon: watchType(watch.type).icon,
-        onSelect: () => {
-          selectedWatch = watch.id;
-          scheduleRenderFolders();
-        },
-      });
-      els.cards.set(watch.id, card);
-    }
-    fillWatchCard(card, watch);
-    return card;
-  });
-  const others = cards(all.filter(watch => watch.type !== 'statements'));
-  const statements = cards(all.filter(watch => watch.type === 'statements'));
+  const cards = els.cards(all);
+  const others = cards.filter((_, i) => all[i].type !== 'statements');
+  const statements = cards.filter((_, i) => all[i].type === 'statements');
   const kind = draftKind(selectedWatch);
   markCurrent(els.addWatch, !!kind && kind !== 'statements');
   markCurrent(els.addAccount, kind === 'statements');
@@ -438,6 +421,17 @@ function fillWatchList() {
     ...(statements.length ? [els.accountsHead, ...statements] : []),
     els.addHead, els.addWatch, els.addAccount,
   ]);
+}
+
+function watchCard({ id, type }) {
+  const el = itemCard({
+    icon: watchType(type).icon,
+    onSelect: () => {
+      selectedWatch = id;
+      scheduleRenderFolders();
+    },
+  });
+  return { el, fill: watch => fillWatchCard(el, watch) };
 }
 
 // A watch's card; a statements watch's names its account, by the end of

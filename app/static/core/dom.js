@@ -41,6 +41,28 @@ export function placeChildren(container, nodes) {
   }
 }
 
+// The rows of a list kept by key: the function returned gives the elements of
+// the items it is called with, to be placed (`placeChildren`). `build(item)`
+// makes `{ el, fill }` for a key (`key(item)`) it had no row for the last
+// time, `fill(item)` runs on every call -- an entity changes in place, so an
+// item can't tell what is new -- and a row not asked for is dropped. A `fill`
+// that returns elements has those placed instead of `el`. What `build` binds
+// holds for the key alone: a listener reads the rest as it is when it runs.
+export function keyedList(key, build) {
+  let rows = new Map();
+  return items => {
+    const next = new Map();
+    const els = items.flatMap(item => {
+      const id = key(item);
+      const row = next.get(id) ?? rows.get(id) ?? build(item);
+      next.set(id, row);
+      return row.fill(item) ?? row.el;
+    });
+    rows = next;
+    return els;
+  };
+}
+
 // A new `tag` element with `className` and the text `text`, if given.
 export function accEl(tag, className, text) {
   const el = document.createElement(tag);

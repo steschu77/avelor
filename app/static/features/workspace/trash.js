@@ -8,7 +8,7 @@
 // words.
 
 import { runAction } from '../../core/actions.js';
-import { accEl, oncePerFrame, placeChildren } from '../../core/dom.js';
+import { accEl, keyedList, oncePerFrame, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { DATE_FORMAT, parseDate } from '../../core/format.js';
 import { t, textOf } from '../../core/text.js';
@@ -34,7 +34,6 @@ function loadTrash() {
 }
 
 const els = {}; // the page's elements, built as it opens (`buildTrash`)
-const rows = new Map(); // a file's path -> { row, of: its item as JSON }
 
 function renderTrash() {
   if (store.getState().vault_op !== 'trash') return;
@@ -43,15 +42,15 @@ function renderTrash() {
   const items = trashItems ?? [];
   els.count.textContent = trashItems ? t('count.files', { n: items.length }) : '';
   placeChildren(els.head, [els.title, ...(trashItems ? [els.count] : []), ...(items.length ? [els.empty] : [])]);
-  placeChildren(els.list, items.map(trashRow));
-  const listed = new Set(items.map(item => item.path));
-  for (const path of rows.keys()) if (!listed.has(path)) rows.delete(path);
+  placeChildren(els.list, els.rows(items));
   placeChildren(els.page, [els.head, ...(trashItems && !items.length ? [els.none] : []), ...(items.length ? [els.list] : [])]);
   if (opening) replaceVaultPage(els.page);
 }
 
 function buildTrash() {
-  rows.clear();
+  // by the whole item: a file deleted again under its path is another row, its
+  // Delete not armed
+  els.rows = keyedList(JSON.stringify, trashRow);
   els.page = accEl('div', 'page trash');
   els.head = accEl('div', 'page-head');
   els.title = accEl('div', 'page-title', t('workspace.trash'));
@@ -65,12 +64,8 @@ function buildTrash() {
 }
 
 // One file: its icon, title, folder and date (or what is wrong with it),
-// then Restore -- not for a file that couldn't be read -- and Delete. Kept
-// while the file is listed as it was, so an armed Delete stays armed.
+// then Restore -- not for a file that couldn't be read -- and Delete.
 function trashRow(item) {
-  const of = JSON.stringify(item);
-  const kept = rows.get(item.path);
-  if (kept?.of === of) return kept.row;
   const row = accEl('div', 'list-row trash__row');
   const name = item.title || item.path.split(/[\\/]/).pop();
   const icon = iconEl(item.kind ? docIcon(item) : '', 'table__icon');
@@ -99,8 +94,7 @@ function trashRow(item) {
   armedButton(remove, t('trash.delete_again'), () => deleteTrashed(item));
 
   row.append(icon, title, folder, when, restore, remove);
-  rows.set(item.path, { row, of });
-  return row;
+  return { el: row, fill() {} };
 }
 
 // Put `item` back into the vault, an entity made ready where it lives under

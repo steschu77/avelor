@@ -8,7 +8,7 @@
 // account on the Accounts page, and Go to. Esc closes it, Ctrl+Enter
 // imports (`registerVaultPage`). Built as it opens, then filled on a change.
 
-import { accEl, placeChildren } from '../../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../../core/dom.js';
 import { registerActions, runAction, shortcutText } from '../../core/actions.js';
 import { DATE_FORMAT, compareText, pageDate, parseDate } from '../../core/format.js';
 import { wordsOf } from '../../core/match.js';
@@ -237,7 +237,7 @@ function build(m) {
   els.head.append(accEl('span', 'page-title', t('contacts_import.title')), els.where);
   els.reading = accEl('div', 'page-text', t('contacts_import.reading'));
   els.intro = accEl('div', 'page-text');
-  els.labels = { ...part(t('contacts_import.labels'), t('contacts_import.labels_note')), rows: new Map() };
+  els.labels = { ...part(t('contacts_import.labels'), t('contacts_import.labels_note')), rows: keyedList(({ label }) => label ?? '', labelRow) };
   els.nothing = accEl('div', 'page-text', t('contacts_import.nothing_new'));
   buildBar();
   els.noneFound = accEl('div', 'page-text');
@@ -261,7 +261,7 @@ function fillRead(m) {
   const matches = shownOf(m, m.review.matches);
   const news = shownOf(m, m.review.news);
   const labels = labelsOfNews({ news });
-  if (labels.length) out.push(fillLabels(m, labels));
+  if (labels.length) out.push(fillLabels(labels));
   const words = wordsOf(m.filter);
   const fits = row => found(words, row) && (!m.kept || m.kept.has(keyOf(row)));
   const [hits, newHits, goneHits] = [matches, news, m.review.gone].map(rows => rows.filter(fits));
@@ -352,7 +352,7 @@ function part(title, note = '') {
 // All and None over the rows it shows (`rows`, those the filter finds),
 // with what `barNote` says; the first rows, then Show N more.
 function rowsPart(which, title, barNote, draw) {
-  const p = { which, draw, rows: [], kept: new Map(), ...part(title) };
+  const p = { which, rows: [], kept: keyedList(keyOf, () => keptRow(draw)), ...part(title) };
   const all = on => () => {
     for (const row of p.rows) imp.ticks.set(keyOf(row), on);
     render();
@@ -373,38 +373,30 @@ function fillPart(m, p, rows, note) {
   const shown = rows.slice(0, m.shown[p.which]);
   const more = rows.length - m.shown[p.which];
   p.more.textContent = t('contacts_import.more', { n: more });
-  placeChildren(p.section, [p.head, p.bar, ...shown.map(row => keptRow(m, p, row)), ...(more > 0 ? [p.more] : [])]);
-  const listed = new Set(shown.map(keyOf));
-  for (const key of p.kept.keys()) if (!listed.has(key)) p.kept.delete(key);
+  placeChildren(p.section, [p.head, p.bar, ...p.kept(shown), ...(more > 0 ? [p.more] : [])]);
   return p.section;
 }
 
 // Google's labels, each with the circle its new contacts go to.
-function fillLabels(m, labels) {
-  const { rows } = els.labels;
-  const shown = labels.map(({ label, n }) => {
-    const key = label ?? '';
-    let kept = rows.get(key);
-    if (!kept) {
-      const seg = accSeg(CHOICES, 'known', circle => {
-        if (label === null) imp.noLabel = circle;
-        else imp.circles[label] = circle;
-        render();
-      });
-      const count = accEl('span', 'meta');
-      const row = accEl('div', 'list-row cimp-map');
-      row.append(accEl('span', 'cimp-map__name', label ?? t('contacts_import.no_label')), count, seg);
-      kept = { row, count, seg };
-      rows.set(key, kept);
-    }
-    kept.count.textContent = String(n);
-    setSeg(kept.seg, label === null ? m.noLabel : m.circles[label] ?? 'known');
-    return kept.row;
-  });
-  placeChildren(els.labels.section, [els.labels.head, ...shown]);
-  const listed = new Set(labels.map(({ label }) => label ?? ''));
-  for (const key of rows.keys()) if (!listed.has(key)) rows.delete(key);
+function fillLabels(labels) {
+  placeChildren(els.labels.section, [els.labels.head, ...els.labels.rows(labels)]);
   return els.labels.section;
+}
+
+function labelRow({ label }) {
+  const seg = accSeg(CHOICES, 'known', circle => {
+    if (label === null) imp.noLabel = circle;
+    else imp.circles[label] = circle;
+    render();
+  });
+  const count = accEl('span', 'meta');
+  const el = accEl('div', 'list-row cimp-map');
+  el.append(accEl('span', 'cimp-map__name', label ?? t('contacts_import.no_label')), count, seg);
+  const fill = ({ n }) => {
+    count.textContent = String(n);
+    setSeg(seg, label === null ? imp.noLabel : imp.circles[label] ?? 'known');
+  };
+  return { el, fill };
 }
 
 // What the import leaves out, the same for the whole read.
@@ -466,18 +458,19 @@ function fillFoot(m) {
 // ----------------------------------------------------------------------------
 // the rows, each kept with its tick and the fills of its picks
 
-// The row of `row` in the part `p`, drawn again only for another read.
-function keptRow(m, p, row) {
-  const key = keyOf(row);
-  let kept = p.kept.get(key);
-  if (kept?.row !== row) {
-    kept = { row, tick: tickOf(row), fills: [] };
-    kept.el = p.draw(kept);
-    p.kept.set(key, kept);
-  }
-  kept.tick.setAttribute('aria-pressed', String(isTicked(m, row)));
-  for (const fill of kept.fills) fill(m);
-  return kept.el;
+// A row of a part, drawn by `draw`, and again only for another read.
+function keptRow(draw) {
+  let kept = null;
+  const fill = row => {
+    if (kept?.row !== row) {
+      kept = { row, tick: tickOf(row), fills: [] };
+      kept.el = draw(kept);
+    }
+    kept.tick.setAttribute('aria-pressed', String(isTicked(imp, row)));
+    for (const fillPick of kept.fills) fillPick(imp);
+    return kept.el;
+  };
+  return { fill };
 }
 
 function tickOf(row) {

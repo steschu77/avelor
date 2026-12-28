@@ -4,7 +4,7 @@
 // patterns, and blocks of rows drawn anew that keep what is typed and the
 // focus (`drawRows`).
 
-import { accEl, placeChildren } from '../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../core/dom.js';
 import { titled } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { parseContact } from '../model/entities.js';
@@ -350,7 +350,7 @@ function makePenInput(f) {
 // before the input, which stays. Enter adds to the patterns filled last and
 // empties the input.
 export function patternField(field, owner, onChange) {
-  const f = { field, key: fieldEditKey(owner, 'pattern'), onChange, patterns: [], chips: new Map() };
+  const f = { field, key: fieldEditKey(owner, 'pattern'), onChange, patterns: [], chips: keyedList(pattern => pattern, pattern => patternChip(f, pattern)) };
   const input = accEl('input', 'form-input mono mono--small');
   input.type = 'text';
   input.spellcheck = false;
@@ -371,20 +371,14 @@ export function patternField(field, owner, onChange) {
 
 export function fillPatternField(f, patterns) {
   f.patterns = patterns;
-  for (const pattern of f.chips.keys()) {
-    if (!patterns.includes(pattern)) f.chips.delete(pattern);
-  }
-  const chips = patterns.map(pattern => {
-    let chip = f.chips.get(pattern);
-    if (!chip) {
-      chip = accEl('button', 'chip chip--action chip--mono', `${pattern} \u00d7`);
-      chip.type = 'button';
-      chip.title = t('field.remove_pattern', { pattern });
-      chip.addEventListener('click', () => f.onChange(f.patterns.filter(p => p !== pattern)));
-      f.chips.set(pattern, chip);
-    }
-    return chip;
-  });
   f.input.placeholder = patterns.length ? t('field.add') : t('field.add_pattern');
-  placeChildren(f.field, [...chips, f.input]);
+  placeChildren(f.field, [...f.chips(patterns), f.input]);
+}
+
+function patternChip(f, pattern) {
+  const el = accEl('button', 'chip chip--action chip--mono', `${pattern} \u00d7`);
+  el.type = 'button';
+  el.title = t('field.remove_pattern', { pattern });
+  el.addEventListener('click', () => f.onChange(f.patterns.filter(p => p !== pattern)));
+  return { el, fill() {} };
 }

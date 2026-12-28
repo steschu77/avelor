@@ -6,7 +6,7 @@
 // and Go to. Esc closes it, Ctrl+Enter merges (`registerVaultPage`). Built
 // as it opens, the review as a contact is picked, then filled on a change.
 
-import { accEl, placeChildren } from '../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../core/dom.js';
 import { registerAction, shortcutText } from '../core/actions.js';
 import { DATE_FORMAT, parseDate } from '../core/format.js';
 import { wordsOf } from '../core/match.js';
@@ -133,7 +133,6 @@ function takeBack(m, error) {
 // the differing fields by field
 
 const els = {};
-const candidates = new Map(); // a contact's id -> { row, of: what it shows, as JSON }
 
 function render() {
   const m = merge;
@@ -151,7 +150,7 @@ function render() {
 function build(m) {
   els.of = m;
   els.review = null;
-  candidates.clear();
+  els.candidates = keyedList(({ doc }) => doc.doc_id, candidateRow);
   els.page = accEl('div', 'page cmerge');
   els.head = accEl('div', 'page-head');
   els.keepName = accEl('span', 'meta');
@@ -212,31 +211,31 @@ function fillPick(m, keep) {
   const shown = rows.slice(0, m.shown);
   const more = rows.length - m.shown;
   els.more.textContent = t('contacts_merge.more', { n: more });
-  placeChildren(els.list, [...shown.map(candidateRow), ...(more > 0 ? [els.more] : [])]);
-  const listed = new Set(shown.map(row => row.doc.doc_id));
-  for (const id of candidates.keys()) if (!listed.has(id)) candidates.delete(id);
+  placeChildren(els.list, [...els.candidates(shown), ...(more > 0 ? [els.more] : [])]);
   return [els.pickText, els.filter, els.list];
 }
 
-// A contact that may be the other, refilled in place when what it shows
-// changed, so a focused row stays focused.
-function candidateRow({ doc, by, key }) {
-  const found = by === 'name' ? t('contacts_merge.by_name') : by ? t('contacts_merge.by', { key }) : null;
-  const meta = [circleName(circleOf(doc)), found].filter(Boolean).join(' \u00b7 ');
-  const of = JSON.stringify([doc, meta]);
-  const kept = candidates.get(doc.doc_id);
-  if (kept?.of === of) return kept.row;
-  const row = kept?.row ?? button('', () => pickOther(merge, doc.doc_id), 'list-row cmerge-row');
-  row.replaceChildren(faceEl(doc), who(doc, meta));
-  candidates.set(doc.doc_id, { row, of });
-  return row;
+// A contact that may be the other; its face is drawn again only when what the
+// row shows changed.
+function candidateRow({ doc: { doc_id } }) {
+  const el = button('', () => pickOther(merge, doc_id), 'list-row cmerge-row');
+  let of = null; // what it shows, as JSON
+  const fill = ({ doc, by, key }) => {
+    const found = by === 'name' ? t('contacts_merge.by_name') : by ? t('contacts_merge.by', { key }) : null;
+    const meta = [circleName(circleOf(doc)), found].filter(Boolean).join(' \u00b7 ');
+    const now = JSON.stringify([doc, meta]);
+    if (of === now) return;
+    of = now;
+    el.replaceChildren(faceEl(doc), who(doc, meta));
+  };
+  return { el, fill };
 }
 
 // ----------------------------------------------------------------------------
 // the review
 
 function buildReview(m) {
-  const r = els.review = { other: m.other, of: null, lines: new Map() };
+  const r = els.review = { other: m.other, of: null, lines: keyedList(({ field }) => field, differsLine) };
   r.pair = accEl('div', 'cmerge__pair');
   r.again = button(t('contacts_merge.another'), () => pickAgain(merge), 'tool label cmerge__again');
   r.joins = part(t('contacts_merge.joins'));
@@ -264,9 +263,7 @@ function fillReview(m, keep, other) {
     r.joins.diff.replaceChildren(...joinLines(review));
     r.refs.textContent = t('contacts_merge.refs', { other: other.title, title: keep.title });
   }
-  placeChildren(r.differs.diff, review.differs.map(differ => differsLine(m, r, differ)));
-  const differing = new Set(review.differs.map(({ field }) => field));
-  for (const field of r.lines.keys()) if (!differing.has(field)) r.lines.delete(field);
+  placeChildren(r.differs.diff, r.lines(review.differs));
   r.go.disabled = m.merging;
   r.error.textContent = m.error ?? '';
   return [r.pair, r.joins.section, ...(review.differs.length ? [r.differs.section] : []), r.refs, r.foot,
@@ -319,26 +316,24 @@ function joinLines(review) {
 }
 
 // Where the two differ in `field`: its values, the kept one marked, and
-// This | Other, kept while the field differs; its values refilled when they
-// change.
-function differsLine(m, r, { field, vault, google }) {
-  let kept = r.lines.get(field);
-  if (!kept) {
-    const seg = accSeg(PICKS, 'this', value => pick(merge, field, value));
-    const values = [accEl('span'), accEl('span')];
-    kept = { line: line(`${FIELD_NAMES[field]}:`, values[0], '\u00b7', values[1], seg), seg, values, of: null };
-    r.lines.set(field, kept);
-  }
-  const of = JSON.stringify([vault, google]);
-  if (kept.of !== of) {
-    kept.of = of;
-    const values = [valueEl('', field, vault), valueEl('', field, google)];
-    kept.values.forEach((el, i) => el.replaceWith(values[i]));
-    kept.values = values;
-  }
-  const current = m.picked.has(field) ? 'other' : 'this';
-  kept.values[0].className = current === 'this' ? 'diff__kept' : 'diff__same';
-  kept.values[1].className = current === 'other' ? 'diff__kept' : 'diff__same';
-  setSeg(kept.seg, current);
-  return kept.line;
+// This | Other; a photo's face is drawn again only when the values change.
+function differsLine({ field }) {
+  const seg = accSeg(PICKS, 'this', value => pick(merge, field, value));
+  let values = [accEl('span'), accEl('span')];
+  let of = null; // the values, as JSON
+  const el = line(`${FIELD_NAMES[field]}:`, values[0], '\u00b7', values[1], seg);
+  const fill = ({ vault, google }) => {
+    const now = JSON.stringify([vault, google]);
+    if (of !== now) {
+      of = now;
+      const drawn = [valueEl('', field, vault), valueEl('', field, google)];
+      values.forEach((value, i) => value.replaceWith(drawn[i]));
+      values = drawn;
+    }
+    const current = merge.picked.has(field) ? 'other' : 'this';
+    values[0].className = current === 'this' ? 'diff__kept' : 'diff__same';
+    values[1].className = current === 'other' ? 'diff__kept' : 'diff__same';
+    setSeg(seg, current);
+  };
+  return { el, fill };
 }

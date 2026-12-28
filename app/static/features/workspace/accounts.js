@@ -10,7 +10,7 @@
 // (`workOf`); the user's own Google client, in a build without one,
 // is client.js's. The sidebar follows `accounts_rev` (app.js).
 
-import { accEl, oncePerFrame, placeChildren } from '../../core/dom.js';
+import { accEl, keyedList, oncePerFrame, placeChildren } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
@@ -272,7 +272,7 @@ function buildAccounts(open) {
     return;
   }
   els.listTop = [...els.list.children];
-  els.cards = new Map();
+  els.cards = keyedList(account => account.id, accountCard);
   els.googleHead = listSection(t('sidebar.sources'));
   els.aiHead = listSection(t('accounts.ai_providers'));
   els.connectHead = listSection(t('accounts.connect'));
@@ -290,27 +290,10 @@ function buildAccounts(open) {
 
 // The cards: the Google accounts', then the AI providers'.
 function fillAccountList() {
-  for (const id of els.cards.keys()) {
-    if (!accounts.has(id)) els.cards.delete(id);
-  }
-  const cards = part => part.map(account => {
-    let card = els.cards.get(account.id);
-    if (!card) {
-      card = itemCard({
-        onSelect: () => {
-          selectedAccount = account.id;
-          scheduleRenderAccounts();
-        },
-      });
-      els.cards.set(account.id, card);
-    }
-    if (isAiAccount(account)) fillAiCard(card, account);
-    else fillGoogleCard(card, account);
-    return card;
-  });
   const all = [...accounts.values()];
-  const google = cards(all.filter(account => !isAiAccount(account)));
-  const ai = cards(all.filter(isAiAccount));
+  const cards = els.cards(all);
+  const google = cards.filter((_, i) => !isAiAccount(all[i]));
+  const ai = cards.filter((_, i) => isAiAccount(all[i]));
   markCurrent(els.addGoogle, selectedAccount === 'new');
   markCurrent(els.addAi, !!draftKind(selectedAccount));
   placeChildren(els.list, [
@@ -319,6 +302,16 @@ function fillAccountList() {
     ...(ai.length ? [els.aiHead, ...ai] : []),
     els.connectHead, els.addGoogle, els.addAi,
   ]);
+}
+
+function accountCard({ id }) {
+  const el = itemCard({
+    onSelect: () => {
+      selectedAccount = id;
+      scheduleRenderAccounts();
+    },
+  });
+  return { el, fill: account => (isAiAccount(account) ? fillAiCard : fillGoogleCard)(el, account) };
 }
 
 function fillGoogleCard(card, account) {
@@ -451,25 +444,15 @@ function calendarSources(account) {
   const loading = accEl('span', 'page-text', t('accounts.loading_calendars'));
   const failed = keptFailedRetry(() => requestCalendars(account));
   const none = accEl('span', 'page-text', t('accounts.no_calendars'));
-  const rows = new Map();
+  const rows = keyedList(({ calendar }) => calendar.id, () => calendarRow(account));
   const listed = calendars => {
     // Checked calendars Google no longer lists stay, so they can be unchecked.
     const checked = accounts.get(account)?.calendars ?? [];
     const missing = checked.filter(c => !calendars.some(other => other.id === c.id));
     const all = [...calendars, ...missing];
-    for (const id of rows.keys()) {
-      if (!all.some(calendar => calendar.id === id)) rows.delete(id);
-    }
-    const nodes = all.map(calendar => {
-      let row = rows.get(calendar.id);
-      if (!row) {
-        row = calendarRow(account);
-        rows.set(calendar.id, row);
-      }
-      row.fill(calendar, checked.find(c => c.id === calendar.id), missing.includes(calendar));
-      return row.el;
-    });
-    return nodes.length ? nodes : [none];
+    if (!all.length) return [none];
+    return rows(all.map(calendar =>
+      ({ calendar, source: checked.find(c => c.id === calendar.id), missing: missing.includes(calendar) })));
   };
   const fill = () => {
     let calendars = hasGoogleClient() ? accountCalendars.get(account) : null;
@@ -509,7 +492,7 @@ function calendarRow(account) {
   now.type = 'button';
   now.addEventListener('click', () => syncCalendar(account, shown.source.id, shown.source.name));
 
-  const fill = (calendar, source, missing) => {
+  const fill = ({ calendar, source, missing }) => {
     shown = { calendar, source };
     const toggle = `${account}\n${calendar.id}`;
     box.checked = calendarToggles.get(toggle) ?? !!source;
@@ -1214,7 +1197,7 @@ function aiModelsPart(id, kind) {
   columns.append(accEl('span'), accEl('span', '', t('accounts.model')), accEl('span', '', t('accounts.per_million')),
     accEl('span', '', t('accounts.used_by')));
   const none = accEl('div', 'page-text', provider.local ? t('accounts.no_local_models') : t('accounts.no_key_models'));
-  const rows = new Map();
+  const rows = keyedList(({ model }) => model.id, ({ model }) => aiModelRow(id, model.id));
 
   // The provider's order, ticked or not, so a tick moves nothing; the
   // ticked models it no longer lists after them, so they can be unticked.
@@ -1223,19 +1206,7 @@ function aiModelsPart(id, kind) {
     const gone = offered.filter(model => !list.some(other => other.id === model))
       .map(model => ({ id: model, name: model, missing: true }));
     const all = [...list, ...gone];
-    for (const model of rows.keys()) {
-      if (!all.some(other => other.id === model)) rows.delete(model);
-    }
-    const nodes = all.map(model => {
-      let row = rows.get(model.id);
-      if (!row) {
-        row = aiModelRow(id, model.id);
-        rows.set(model.id, row);
-      }
-      row.fill(model, offered.includes(model.id));
-      return row.el;
-    });
-    return [columns, ...nodes, ...(all.length ? [] : [none])];
+    return [columns, ...rows(all.map(model => ({ model, ticked: offered.includes(model.id) }))), ...(all.length ? [] : [none])];
   };
 
   const fill = account => {
@@ -1268,7 +1239,7 @@ function aiModelRow(account, modelId) {
   const uses = accEl('span', 'ai-models__uses');
   el.append(check, name, price, uses);
 
-  const fill = (model, ticked) => {
+  const fill = ({ model, ticked }) => {
     el.classList.toggle('ai-models__row--off', !ticked);
     el.classList.toggle('ai-models__row--gone', !!model.missing);
     check.textContent = ticked ? '\u2713' : '';

@@ -7,7 +7,7 @@
 // The labels filter from the lens head (features/header.js).
 
 import { $ } from '../core/dom.js';
-import { accEl, oncePerFrame, placeChildren, setAria } from '../core/dom.js';
+import { accEl, keyedList, oncePerFrame, placeChildren, setAria } from '../core/dom.js';
 import { pressable } from '../core/dom.js';
 import { titled } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
@@ -53,7 +53,8 @@ const allSourcesEl = $('all-sources');
 export const scheduleRenderSidebar = oncePerFrame(renderSidebar);
 onWaiting(scheduleRenderSidebar);
 
-// A sidebar row without its count and highlight, which `updateNavItem` sets.
+// A sidebar row without its count and highlight, which `updateNavItem` sets;
+// `nameNavItem` changes its name.
 // `pen` ({ title, onClick }) becomes a pen right after the name; `menu()`,
 // the items of the row's menu, a round button with three dots at its right
 // end, in the count's place: both are shown while the row is hovered or has
@@ -88,6 +89,14 @@ function sidebarNavItem(className, name, classIcon, icon, onClick, { pen, menu }
   }
   el.addEventListener('click', onClick);
   return el;
+}
+
+function nameNavItem(row, name) {
+  const nameEl = row.querySelector('.nav-item__name');
+  if (nameEl.textContent === name) return;
+  nameEl.textContent = name;
+  const more = row.querySelector('.nav-item__more');
+  if (more) titled(more, t('menu.actions', { name }));
 }
 
 // `current`: the row is the selected project or source; `starred`: a
@@ -125,12 +134,62 @@ function editSidebarName(row, name, commit) {
   input.select();
 }
 
-// The sidebar's rows by key (`project:<id>`, `source:<key>`), kept across
-// renders: `renderSidebar` patches counts and highlights in place and
-// rebuilds a row only when its name changed. A scan re-renders the sidebar every frame,
-// and a replaced row would lose its hover (flickering its action button)
-// and its drop-target highlight.
-let sidebarRows = new Map();
+// The sidebar's rows, kept across renders: a scan re-renders the sidebar
+// every frame, and a replaced row would lose its hover (flickering its action
+// button), its drop-target highlight and the focus. A source's is another
+// one once it gets a pen or loses it (`sourcePen`).
+const projectRow = keyedList(({ id }) => id, buildProjectRow);
+const sourceRow = keyedList(({ source }) => `${source.key}\n${!!sourcePen(source)}`, buildSourceRow);
+let archivedRow = null; // the "Archived" row, once there is an archived project
+
+function buildProjectRow({ id, name }) {
+  const el = sidebarNavItem('nav-item nav-item--project', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => selectProject(id),
+    { pen: { title: t('header.rename'), onClick: row => editProject(id, row) }, menu: () => projectMenu(id) });
+  el.dataset.id = id; // the drop target of `joinProjectLocal`, see below
+  // the mouse's star; the keyboard's is in the menu
+  const star = el.querySelector('.nav-item__icon');
+  star.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleStar(id);
+  });
+  const fill = ({ name: now, starred, archived, count, current }) => {
+    nameNavItem(el, now);
+    el.classList.toggle('nav-item--archived', archived);
+    updateNavItem(el, count, current, starred);
+    // The star's symbol follows `starred`: an SVG's can't change in CSS.
+    star.querySelector('use').setAttribute('href', starred ? '#i-star-filled' : '#i-star');
+    titled(star, starred ? t('sidebar.unstar') : t('sidebar.star'));
+  };
+  return { el, fill };
+}
+
+// A row click filters by the source; its menu gets new things from it
+// (`sourceMenu`). A source that syncs on its own says "auto" after its
+// name; an account's contacts, how many wait to be reviewed.
+function buildSourceRow({ source }) {
+  const { key, name, icon, kind, watch, account } = source;
+  let shown = source; // as it was last filled, for its pen
+  const pen = sourcePen(source);
+  const el = sidebarNavItem('nav-item nav-item--compact', name, 'nav-item__icon', icon, () => selectSource(key),
+    watch || account ? { pen: pen && { title: pen.title, onClick: row => sourcePen(shown)?.onClick(row) }, menu: () => sourceMenu(key) } : {});
+  const auto = accEl('span', 'meta nav-item__auto', t('sidebar.auto'));
+  auto.title = t('sidebar.auto_title');
+  const waiting = accEl('span', 'chip chip--label nav-item__waiting');
+  if (account) el.querySelector('.nav-item__name').after(auto);
+  if (kind === 'contacts') auto.after(waiting);
+  const fill = ({ source: now, count, current }) => {
+    shown = now;
+    nameNavItem(el, now.name);
+    updateNavItem(el, count, current);
+    auto.hidden = !now.autoSync;
+    if (kind !== 'contacts') return;
+    const n = waitingOf(account);
+    waiting.hidden = !n;
+    waiting.textContent = n ? String(n) : '';
+    waiting.title = t('sidebar.contacts_waiting', { n });
+  };
+  return { el, fill };
+}
 
 function renderSidebar() {
   if (sidebarEditing) return;
@@ -146,93 +205,30 @@ function renderSidebar() {
 
   const { selected_project, selected_source } = store.getState();
 
-  // The row for `key`: the last render's if it was built for `name`,
-  // otherwise a new one from `build`. Rows not asked for are dropped.
-  const rows = new Map();
-  const rowFor = (key, name, build) => {
-    let row = sidebarRows.get(key);
-    if (row?.dataset.name !== name) {
-      row = build();
-      row.dataset.name = name;
-    }
-    rows.set(key, row);
-    return row;
-  };
-
   // Starred projects first; otherwise in the order they arrived, so a new
   // project's pill stays last while it is renamed in place. The archived
   // ones follow, folded under an "Archived" row (`archivedUnfolded`).
-  const projectRows = [];
-  const archivedRows = [];
-  let editRow = null;
-  for (const { id, name, starred, archived } of projectsInOrder()) {
-    const row = rowFor(`project:${id}`, name, () => {
-      const row = sidebarNavItem('nav-item nav-item--project', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => selectProject(id),
-        { pen: { title: t('header.rename'), onClick: row => editProject(id, row) }, menu: () => projectMenu(id) });
-      row.dataset.id = id; // the drop target of `joinProjectLocal`, see below
-      // the mouse's star; the keyboard's is in the menu
-      row.querySelector('.nav-item__icon').addEventListener('click', e => {
-        e.stopPropagation();
-        toggleStar(id);
-      });
-      return row;
-    });
-    row.classList.toggle('nav-item--archived', archived);
-    updateNavItem(row, projectCounts.get(id) ?? 0, id === selected_project, starred);
-    // The star's symbol follows `starred`: an SVG's can't change in CSS.
-    row.querySelector('.nav-item__icon use').setAttribute('href', starred ? '#i-star-filled' : '#i-star');
-    titled(row.querySelector('.nav-item__icon'), starred ? t('sidebar.unstar') : t('sidebar.star'));
-    (archived ? archivedRows : projectRows).push(row);
-    if (id === editProjectId) editRow = row;
-  }
+  const inOrder = projectsInOrder();
+  const rows = projectRow(inOrder.map(({ id, name, starred, archived }) =>
+    ({ id, name, starred, archived, count: projectCounts.get(id) ?? 0, current: id === selected_project })));
+  const projectRows = rows.filter((_, i) => !inOrder[i].archived);
+  const archivedRows = rows.filter((_, i) => inOrder[i].archived);
   if (archivedRows.length) {
-    const fold = rowFor('archived', t('sidebar.archived'), () =>
-      sidebarNavItem('nav-item nav-item--compact', t('sidebar.archived'), 'nav-item__icon disclosure', '#i-chevron-down', toggleArchived));
-    fold.setAttribute('aria-expanded', String(archivedUnfolded));
-    updateNavItem(fold, archivedRows.length, false, false);
-    projectRows.push(fold);
+    archivedRow ??= sidebarNavItem('nav-item nav-item--compact', t('sidebar.archived'), 'nav-item__icon disclosure', '#i-chevron-down', toggleArchived);
+    archivedRow.setAttribute('aria-expanded', String(archivedUnfolded));
+    updateNavItem(archivedRow, archivedRows.length, false, false);
+    projectRows.push(archivedRow);
     if (archivedUnfolded) projectRows.push(...archivedRows);
   }
   placeChildren(projectsContainer, projectRows);
+  const editRow = rows.find(row => row.dataset.id === editProjectId);
   if (editRow) {
     editProjectId = null;
     editProject(editRow.dataset.id, editRow);
   }
 
-  // A row click filters by the source; its menu gets new things from it
-  // (`sourceMenu`). A source that syncs on its own says "auto" after its
-  // name; an account's contacts, how many wait to be reviewed.
-  const sourceRows = vaultSources().map(source => {
-    const { key, name, icon, watch, account } = source;
-    const row = rowFor(`source:${key}`, name, () =>
-      sidebarNavItem('nav-item nav-item--compact', name, 'nav-item__icon', icon, () => selectSource(key),
-        watch || account ? { pen: sourcePen(source), menu: () => sourceMenu(key) } : {}));
-    updateNavItem(row, sourceCounts.get(key) ?? 0, key === selected_source);
-    if (account) {
-      let auto = row.querySelector('.nav-item__auto');
-      if (!auto) {
-        auto = accEl('span', 'meta nav-item__auto', t('sidebar.auto'));
-        auto.title = t('sidebar.auto_title');
-        row.querySelector('.nav-item__name').after(auto);
-      }
-      auto.hidden = !source.autoSync;
-    }
-    if (source.kind === 'contacts') {
-      let waiting = row.querySelector('.nav-item__waiting');
-      if (!waiting) {
-        waiting = accEl('span', 'chip chip--label nav-item__waiting');
-        row.querySelector('.nav-item__auto').after(waiting);
-      }
-      const n = waitingOf(account);
-      waiting.hidden = !n;
-      waiting.textContent = n ? String(n) : '';
-      waiting.title = t('sidebar.contacts_waiting', { n });
-    }
-    return row;
-  });
-  placeChildren(sourcesContainer, sourceRows);
-
-  sidebarRows = rows;
+  placeChildren(sourcesContainer, sourceRow(vaultSources().map(source =>
+    ({ source, count: sourceCounts.get(source.key) ?? 0, current: source.key === selected_source }))));
 
   // a row is marked while it narrows the list; All Projects and All Sources,
   // the default, never are

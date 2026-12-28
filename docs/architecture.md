@@ -645,7 +645,7 @@ nothing imports `app.js`.
 
 | File | Role |
 |---|---|
-| `core/dom.js`, `core/store.js`, `core/cache.js`, `core/format.js` | `$`, the element factory `accEl` (every element `features/` and `ui/` make), `pressable` (with the keydown that presses one), `titled`, `oncePerFrame`, `placeChildren`, `typing`; observable store (`setState`/`subscribe` with `Object.is`, one selector or an array of them, a subscriber's error reported as uncaught, `reportLater`); per-id content cache; the date helpers (`parseDate`, `isoInstant`, `dayStart`, `daysBetween`, `addDays`, `sameDay`, `weekStartOf`, `monthStartOf`, `monthEndOf`, `localDay`, `everyMidnight`, `relativeDay`), and every date format of the page (`TIME_FORMAT`, `MONTH_YEAR`, …, `shortDate`, `pageDate`) and the order of texts (`compareText`), in the page's locale |
+| `core/dom.js`, `core/store.js`, `core/cache.js`, `core/format.js` | `$`, the element factory `accEl` (every element `features/` and `ui/` make), `pressable` (with the keydown that presses one), `titled`, `oncePerFrame`, `placeChildren`, `keyedList`, `typing`; observable store (`setState`/`subscribe` with `Object.is`, one selector or an array of them, a subscriber's error reported as uncaught, `reportLater`); per-id content cache; the date helpers (`parseDate`, `isoInstant`, `dayStart`, `daysBetween`, `addDays`, `sameDay`, `weekStartOf`, `monthStartOf`, `monthEndOf`, `localDay`, `everyMidnight`, `relativeDay`), and every date format of the page (`TIME_FORMAT`, `MONTH_YEAR`, …, `shortDate`, `pageDate`) and the order of texts (`compareText`), in the page's locale |
 | `core/text.js` | the page's texts: `t`, a text of the run's catalog, `parts`, one with an element in it, `textOf`, one the host sent, `ordinal`, and the run's `locale` (`localization.md`) |
 | `core/rpc.js` | the protocol: `rpcCall`, `rpcOn`, `RpcError` (`api.md#the-page-side`); an undo step's group (`newGroup`) |
 | `core/actions.js`, `core/match.js` | the action registry, the commands and the keys Go to lists (`listedActions`, `keyedActions`), the one global key handler and the keys' names (`shortcutKeys`, `shortcutText`); names found by words typed (`fit`) |
@@ -708,9 +708,13 @@ changes:
   whose editors, inputs, armed buttons and scroll position must survive
   a change. Such a page builds its elements when it opens, shows them
   once with `replaceVaultPage`, and a render fills them: texts, states
-  and the pressed option in place, a list's rows kept by key.
+  and the pressed option in place, a list's rows kept by key
+  (`keyedList`).
 - **Reconciled by key** (`placeChildren`): the lenses and the sidebar,
-  long lists whose rows keep their hover, focus and drop state.
+  long lists whose rows keep their hover, focus and drop state. The
+  sidebar keeps its rows with `keyedList`; the Documents lens and the
+  Timeline have their own, as they keep a row while its entity is in the
+  vault, shown or not.
 - **Drawn anew row by row**: the panel's blocks and the project's
   blueprint, but for the row that is typed in or pressed (`drawRows`);
   a button that had the focus is found again by its focus key
@@ -719,7 +723,8 @@ changes:
 An element kept across renders, such as People's filter box, is placed
 with `placeChildren`, never put back with `replaceChildren` or
 `insertBefore`: WebKit drops the focus of a node taken out of the page
-even for a moment, with no blur event. Its listeners read the state when
+even for a moment, with no blur event; so `placeChildren` never moves the
+one with the focus, but the others around it. Its listeners read the state when
 they run, never a value taken when it was built: a segmented control
 keeps what is pressed, and `setSeg` presses another.
 
