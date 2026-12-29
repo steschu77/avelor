@@ -59,7 +59,7 @@ pub fn html(prefs: &Prefs, theme: Theme) -> String {
         None => String::new(),
     };
     let root = format!(r#"<html lang="{}"{theme}>"#, locale.tag);
-    let texts = TEXTS_BLOCK.replace("{}", &escaped(locale.catalog.json));
+    let texts = TEXTS_BLOCK.replace("{}", &escaped(&texts::json()));
     let html = html
         .replacen(ROOT, &root, 1)
         .replacen(BRIDGE_BLOCK, &bridge, 1)

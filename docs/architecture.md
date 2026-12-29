@@ -955,8 +955,8 @@ inlines both into `index.html` in `OUT_DIR`, with the icons of
 `app/static/icons` as one hidden SVG of symbols (an icon nothing refers to,
 the page's sources or a shipped blueprint, or a reference to one that isn't
 there, fails the build), checks the catalogs against the keys the page
-and the host use and writes each language's texts for both
-(`localization.md#check`), and embeds the
+and the host use and writes each language's texts for the host, which hands
+the page the run's (`localization.md#check`), and embeds the
 manifest, the icon and the version (a VERSIONINFO from the workspace's
 version), on Windows; a manifest whose version isn't the workspace's
 fails the build (`development.md#ci`). On Linux the desktop entry and the icon are

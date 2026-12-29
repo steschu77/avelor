@@ -32,7 +32,8 @@ A catalog is one JSON object of texts by key:
 - **The way of address**: the catalogs address the user informally ("du",
   "tú"). A language's formal catalog (`de.formal.json`, `es.formal.json`)
   holds the texts that address the user, formally ("Wählen Sie ein
-  Modell."); its language's catalog has the rest. A new text that
+  Modell."); its language's catalog has the rest, and the host lays the
+  formal texts over it (`texts::read`). A new text that
   addresses the user gets its formal version too.
 
 The catalogs are UTF-8, outside `app/static` and its ASCII rule

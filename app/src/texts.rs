@@ -11,17 +11,16 @@ use serde_json::{Map, Value};
 use crate::sys;
 
 // ----------------------------------------------------------------------------
-/// A language's catalog, its texts over English's, as JSON: the page reads
-/// it, and the host once it needs a text of its own (`text`). A formal one
-/// has the formal texts over its language's. `form` is how it addresses the
-/// user as the language itself calls it ("du", "Sie"), `says` a sentence in
-/// that form.
+/// A language's catalog, its texts over English's, as JSON (`read`). A formal
+/// one has only the texts that differ from its language's. `form` is how it
+/// addresses the user as the language itself calls it ("du", "Sie"), `says` a
+/// sentence in that form.
 pub struct Catalog {
     pub language: &'static str,
     pub formal: bool,
     form: &'static str,
     says: &'static str,
-    pub json: &'static str,
+    json: &'static str,
 }
 
 include!(concat!(env!("OUT_DIR"), "/texts.rs"));
@@ -160,10 +159,31 @@ pub fn text(key: &'static str) -> &'static str {
     texts().get(key).and_then(Value::as_str).unwrap_or(key)
 }
 
-/// The run's catalog, read once the host needs a text of it.
+/// The run's texts, read once.
 fn texts() -> &'static Map<String, Value> {
     static TEXTS: OnceLock<Map<String, Value>> = OnceLock::new();
-    TEXTS.get_or_init(|| serde_json::from_str(locale().catalog.json).unwrap_or_default())
+    TEXTS.get_or_init(|| read(locale().catalog))
+}
+
+// ----------------------------------------------------------------------------
+/// The texts of `catalog`, a formal one's over its language's: a key's text
+/// is replaced whole, as the build does it (`av_bundle::texts`,
+/// `Catalog::over`).
+fn read(catalog: &Catalog) -> Map<String, Value> {
+    let own = |catalog: &Catalog| -> Map<String, Value> {
+        serde_json::from_str(catalog.json).unwrap_or_default()
+    };
+    let mut catalogs = CATALOGS.iter();
+    let base = catalogs.find(|c| catalog.formal && !c.formal && c.language == catalog.language);
+    let mut texts = base.map(own).unwrap_or_default();
+    texts.extend(own(catalog));
+    texts
+}
+
+// ----------------------------------------------------------------------------
+/// The run's texts as the page reads them (`core/text.js`): one JSON object.
+pub fn json() -> String {
+    serde_json::to_string(texts()).unwrap_or_else(|_| "{}".to_string())
 }
 
 // ----------------------------------------------------------------------------
@@ -491,12 +511,31 @@ mod tests {
         assert_eq!(locale().catalog.language, "en");
         assert!(text("start.failed").starts_with("Avelor could not start."));
         let de = choose(Some("de"), &[]);
-        let texts: Map<String, Value> = serde_json::from_str(de.catalog.json).unwrap();
+        let texts = read(de.catalog);
         assert!(
             texts["start.failed"]
                 .as_str()
                 .unwrap()
                 .starts_with("Avelor konnte nicht")
         );
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_catalog_reads_as_the_build_lays_it_over() {
+        use av_bundle::texts::Catalog as Source;
+        let source = |name: &str| {
+            let path = format!("{}/texts/{name}.json", env!("CARGO_MANIFEST_DIR"));
+            Source::parse(name, &std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        let english = source("en");
+        for catalog in CATALOGS {
+            let mut whole = source(catalog.language).over(&english);
+            if catalog.formal {
+                whole = source(&format!("{}.formal", catalog.language)).over(&whole);
+            }
+            let whole: Map<String, Value> = serde_json::from_str(&whole.to_json()).unwrap();
+            assert!(read(catalog) == whole, "{}", catalog.language);
+        }
     }
 }

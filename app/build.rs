@@ -244,8 +244,9 @@ const FORM_SAYS: &str = "language.form_says";
 /// the keys the page's markup `html` and script `js`, the host's sources
 /// and the shipped `blueprints` use; a problem fails the build, each one
 /// listed. Written to `out_dir` as `texts.rs`,
-/// which `texts.rs` includes: each language's texts over English's, as the
-/// JSON both the page and the host read.
+/// which `texts.rs` includes: each language's texts over English's as JSON,
+/// and of a formal catalog only its own, which the host lays over its
+/// language's (`texts::read`).
 fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[String]) {
     let mut catalogs = Vec::new();
     for entry in fs::read_dir(root.join("texts")).expect("app has no texts folder") {
@@ -308,7 +309,7 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
             None => (catalog.language.as_str(), false),
         };
         let base = catalogs.iter().find(|base| base.language == language);
-        let texts = match (formal, base) {
+        let whole = match (formal, base) {
             (false, _) => catalog.over(&english),
             (true, Some(base)) => catalog.over(&base.over(&english)),
             (true, None) => panic!("{file}: there is no app/texts/{language}.json"),
@@ -317,11 +318,12 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
             !formal || catalog.plain(FORM).is_some(),
             "{file}: no \"{FORM}\", what its language calls the formal address"
         );
+        let embedded = if formal { catalog } else { &whole };
         rows.push_str(&format!(
             "    Catalog {{ language: {language:?}, formal: {formal}, form: {:?}, says: {:?}, json: {:?} }},\n",
-            texts.plain(FORM).unwrap_or_default(),
-            texts.plain(FORM_SAYS).unwrap_or_default(),
-            texts.to_json(),
+            whole.plain(FORM).unwrap_or_default(),
+            whole.plain(FORM_SAYS).unwrap_or_default(),
+            embedded.to_json(),
         ));
     }
     let out = format!("pub static CATALOGS: &[Catalog] = &[\n{rows}];\n");
