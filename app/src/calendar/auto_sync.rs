@@ -18,7 +18,7 @@ use super::plan::{
 };
 use super::{SourceKey, find_source, start, two_way};
 use crate::app::App;
-use crate::google::SYNC_EVERY;
+use crate::auto_sync::SYNC_EVERY;
 use crate::texts::Text;
 use av_vault::schema::remote::CALENDAR_ID;
 

@@ -30,8 +30,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::app::App;
+use crate::auto_sync::AutoSyncs;
 use crate::google;
-use crate::google::AutoSyncs;
 use crate::google::accounts::CalendarSource;
 use crate::jobs::JobKind;
 use crate::protocol::Req;

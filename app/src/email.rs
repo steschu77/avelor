@@ -10,7 +10,7 @@
 use av_utils::id::Id;
 use serde::{Deserialize, Serialize};
 
-use crate::google::AutoSyncs;
+use crate::auto_sync::AutoSyncs;
 use fetch::EmailFetch;
 
 mod apply;

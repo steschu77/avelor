@@ -18,7 +18,7 @@ use super::mapping::{
 };
 use super::plan::{build_job, calendar_entity, find_calendar, first_sync_start, local_event};
 use super::sources::take_calendars;
-use crate::google::SYNC_EVERY;
+use crate::auto_sync::SYNC_EVERY;
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 use crate::testing::{trashed, words};
 use crate::texts::Text;

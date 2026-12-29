@@ -3,7 +3,7 @@ use av_google::people::{Biography, Birthday, Date as GoogleDate, GroupMembership
 use av_google::people::{Membership, Name, Organization, Photo, Text as Nickname};
 use serde_json::{Value, json};
 
-use crate::testing::{CONNECTED, DISCONNECTED, Harness, reply, shown, with_google};
+use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 
 /// The accounts' access (`with_google`).
 const READ: &str = "  scopes:\n    - contacts: read\n";
@@ -682,4 +682,56 @@ fn auto_sync_is_kept_in_the_accounts_file_and_due_once_switched_on() {
         json!({ "account": OTHER_ACCOUNT, "enabled": true }),
     );
     assert!(reply(&sent).get("err").is_some(), "{sent:?}");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_auto_syncs_read_goes_to_the_page_and_a_failure_is_said_once() {
+    let mut h = with_google("contacts-sync-read", READ, &[]);
+    let on = json!({ "account": CONNECTED, "enabled": true });
+    h.call("set_contacts_sync", on);
+    let root = h.app.vault.root().map(Path::to_path_buf);
+    let read = || Ok((Vec::new(), vec![person("Ada")]));
+    let offline = || {
+        Err(Error::Network {
+            msg: "offline".into(),
+        })
+    };
+    let answered = |h: &mut Harness, root: Option<PathBuf>, result| {
+        on_auto_read(&mut h.app, account(), root, result);
+        parse(&h.take())
+    };
+
+    let sent = answered(&mut h, root.clone(), read());
+    assert_eq!(shape(&sent), ["contacts_waiting"]);
+    assert_eq!(sent[0]["data"]["account"], CONNECTED);
+    let other = Some(h.vault().with_file_name("other"));
+    let sent = answered(&mut h, other, read());
+    assert!(sent.is_empty(), "another vault: dropped");
+
+    let sent = answered(&mut h, root.clone(), offline());
+    assert_eq!(shape(&sent), ["notice"]);
+    let sent = answered(&mut h, root.clone(), offline());
+    assert!(sent.is_empty(), "failing already");
+    answered(&mut h, root.clone(), read());
+    let sent = answered(&mut h, root.clone(), offline());
+    assert_eq!(shape(&sent), ["notice"], "failing again");
+
+    let vault = h.vault();
+    crate::vaults::switch_to(&mut h.app, vault);
+    assert!(h.app.indexing());
+    h.take();
+    let sent = answered(&mut h, root.clone(), read());
+    assert!(!shape(&sent).contains(&"contacts_waiting"), "{sent:?}");
+    let now = DateTime::now();
+    let due = h.app.contacts_sync.first_due([account()], now);
+    assert_eq!(due, Some(account()), "again at the next tick");
+    // Not due when the indexing ends, so no read goes out in this test.
+    h.app.contacts_sync.ran(account(), now);
+    h.wait_indexed();
+
+    let off = json!({ "account": CONNECTED, "enabled": false });
+    h.call("set_contacts_sync", off);
+    let sent = answered(&mut h, root, read());
+    assert!(sent.is_empty(), "switched off: dropped");
 }

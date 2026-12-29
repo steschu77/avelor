@@ -104,7 +104,7 @@ pub(crate) fn vault_opened(app: &mut App) {
 // ----------------------------------------------------------------------------
 /// The clock ticked, or the indexing ended (`App::on_clock`): start
 /// the auto-sync of the first account that is due -- one with auto-sync on
-/// and a client, whose last run is `google::SYNC_EVERY` ago -- unless
+/// and a client, whose last run is `SYNC_EVERY` ago -- unless
 /// the indexing, a fetch or another auto-sync still runs. One run at a
 /// time; the next tick takes the next account.
 pub fn auto_sync(app: &mut App, now: DateTime) {

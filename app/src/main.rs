@@ -10,6 +10,7 @@ mod analysis;
 mod api;
 mod app;
 mod attachments;
+mod auto_sync;
 mod bank;
 mod bank_accounts;
 mod blueprints;

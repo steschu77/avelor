@@ -357,7 +357,7 @@ and contacts auto-syncs that are due (`email::auto_sync`,
 indexing and for a running fetch or sync); the end of an indexing calls
 them too. Their schedule, the look in flight and the failure said once
 (`AutoSyncs`, every `SYNC_EVERY` or an interval of their own, the
-contacts' daily) are shared in `google.rs`.
+contacts' daily) are shared in `auto_sync.rs`.
 A calendar is also made due by its sync points
 (`calendar.md#sync-points`).
 
@@ -526,7 +526,8 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `config.rs` | `config.yaml` (`ConfigStore`: read through its getters, each setter writes the file) |
 | `contacts.rs`, `contacts/` | two contacts made one (`contacts_merge`): the other's projects, labels, text and Google links joined, its id an alias (`contact.merged`) that `Index::entry` follows, until `contacts_tidy` names the kept contact wherever the alias was (`Document::rename_refs`, on the frontmatter as YAML) and drops it; the entries and fields a contact takes, shared with the contacts import; contacts' photos (`photos.rs`): chosen, dropped, pasted or Google's, made JPEGs of at most 512 x 512 (`sys::preview`, `preview_bytes`), set and removed as steps (`Index::set_photo`), sent as `data:` URLs; the tests in `contacts/tests.rs` |
 | `accounts.rs` | both kinds of account: the one pass over `.avelor/accounts/` on vault open, the events `accounts` / `account_removed`, `disconnect_account`, `remove_account`; their dispatch tests |
-| `google/accounts.rs`, `google/sign_in.rs`, `google/oauth.rs`, `google/contacts.rs`, `google.rs` | Google account files, scope levels, the `GoogleAccounts` sub-state; an account connected through the browser, or that cancelled (`SignIn`, `connect_google`); the OAuth client, the build's or the user's own (`google.client`); the contacts import (`contacts_read`, `contacts_import`, Google's contact as the vault's, its photo downloaded on Import, what was reviewed and what Google deleted) and its daily read (`set_contacts_sync`, `auto_sync`); disconnecting; `finish_sync`, the end of every sync of an account; the auto-syncs' schedule, `SYNC_EVERY` and `AutoSyncs` |
+| `google/accounts.rs`, `google/sign_in.rs`, `google/oauth.rs`, `google/contacts.rs`, `google.rs` | Google account files, scope levels, the `GoogleAccounts` sub-state; an account connected through the browser, or that cancelled (`SignIn`, `connect_google`); the OAuth client, the build's or the user's own (`google.client`); the contacts import (`contacts_read`, `contacts_import`, Google's contact as the vault's, its photo downloaded on Import, what was reviewed and what Google deleted) and its daily read (`set_contacts_sync`, `auto_sync`); disconnecting; `finish_sync`, the end of every sync of an account |
+| `auto_sync.rs` | the auto-syncs' schedule, `SYNC_EVERY` and `AutoSyncs`; its tests |
 | `feature_settings.rs` | the settings several features share, as their files keep them: `ModelChoice`, `Analysis`, `WatchKind`, and an account's email import (`FetchEmail`, `FetchFilter`, `AttachmentSettings`, `AutoSync`); types only, it knows no feature |
 | `config/files.rs` | the config-file helpers (`accounts.md#design`): `SecretFile`, `ConnectionStatus`, `write_yaml`, `load_config_files`, `free_stem` |
 | `settings.rs` | what the Settings page sets: the language as `ready` tells it (`language`), `set_language`, `set_theme`; its dispatch tests |

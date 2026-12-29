@@ -345,6 +345,6 @@ threads). The fetch's state lives in `EmailState`; a newer search
 supersedes a running one on the page's `email-preview` channel. The
 auto-sync (`auto_sync`, `sync_query`) runs from the clock with the
 schedule it shares with the calendar (`SYNC_EVERY`, `AutoSyncs` in
-`google.rs`): a quiet search first, and a fetch job only for new email. An
+`auto_sync.rs`): a quiet search first, and a fetch job only for new email. An
 email deleted since the search (a 404 from Gmail) is left out of its
 header page by `gmail::get_headers`.
