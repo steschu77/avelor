@@ -34,7 +34,7 @@ import { BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, hasBlueprint,
 import { tripLine } from '../model/trip.js';
 import { factText } from './facts.js';
 import { leaveCardEditMode, renameSelected } from './panel/panel.js';
-import { linkMenuChip, showLinkMenu } from './linked.js';
+import { linkMenuChip, showLinkMenu, showTextLinkMenu } from './linked.js';
 import { vaultSources } from './sources.js';
 import { projectMenu } from './projects.js';
 
@@ -151,6 +151,7 @@ const projectDescEditor = createEditor(projectDescEl, {
   onChange: () => onEdited(descProjectId),
   onTick: () => onTicked(descProjectId),
   onLinkClick: openLink,
+  pickLink: (link, actions) => showTextLinkMenu(link, actions, { target: descProjectId }),
 });
 
 // The fold is the project's own: as it was left for it, else unfolded for

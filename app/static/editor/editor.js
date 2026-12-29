@@ -37,7 +37,8 @@ function commandOf(e) {
 let defaultParagraphSeparatorSet = false;
 
 export function createEditor(editor, {
-  toolbar = null, onChange = null, onEscape = null, onSubmit = null, onLinkClick = null, onTick = null, name = '',
+  toolbar = null, onChange = null, onEscape = null, onSubmit = null, onLinkClick = null, pickLink = null,
+  onTick = null, name = '',
 } = {}) {
   const cmdButtons = toolbar ? toolbar.querySelectorAll('button[data-cmd]') : [];
   const blockButtons = toolbar ? toolbar.querySelectorAll('button[data-block]') : [];
@@ -178,27 +179,53 @@ export function createEditor(editor, {
     wrapSelection(document.createElement('code'), { flatten: true });
   }
 
-  function toggleLink() {
-    const range = getSelectionRange();
-    if (!range) return;
+  // The link at the caret, or a new one, by the caller's `pickLink`, which
+  // opens its menu at `button`, or without one at the caret, and takes the
+  // focus: editor.md#links. The content may be another by the time of a pick.
+  function editLink(button = null) {
+    ensureBlock();
+    const range = getSelectionRange()?.cloneRange();
+    if (!pickLink || !range) return;
+    const block = getBlockNode(range.startContainer);
     const a = getAncestorTag(range.startContainer, 'A');
-    if (a) {
-      unwrapElement(a);
-      return;
-    }
-    if (hasAncestorTag(range.startContainer, 'PRE')) return;
-    const href = safeUrl(window.prompt(t('editor.link_url')) ?? '');
-    if (!href) return;
-    const link = document.createElement('a');
-    link.setAttribute('href', href);
-    if (range.collapsed) {
-      link.textContent = href;
-      range.insertNode(link);
-      placeCaretAfterElement(link);
-      markJustClosed(link);
-    } else if (!wrapSelection(link)) {
-      return;
-    }
+    if (hasAncestorTag(range.startContainer, 'PRE') || hasAncestorTag(range.startContainer, 'CODE')) return;
+    if (!a && getBlockNode(range.endContainer) !== block) return;
+
+    const refocus = () => {
+      if (!isEditable()) return;
+      editor.focus({ preventScroll: true });
+      if (editor.contains(block)) selectRange(range.cloneRange());
+    };
+    const change = edit => {
+      if (!isEditable() || !editor.isConnected || !editor.contains(a ?? block)) return;
+      refocus();
+      edit();
+      afterEdit();
+    };
+    const pick = (href, title) => change(() => {
+      if (a) {
+        a.setAttribute('href', href);
+        return;
+      }
+      const link = document.createElement('a');
+      link.setAttribute('href', href);
+      if (range.collapsed) {
+        link.textContent = title;
+        range.insertNode(link);
+        placeCaretAfterElement(link);
+        markJustClosed(link);
+      } else {
+        wrapSelection(link);
+        link.querySelectorAll('a').forEach(unwrapElement);
+      }
+    });
+    const caret = caretRect(range);
+    pickLink({
+      anchor: button ?? editor,
+      at: button ? null : { x: caret.left, y: caret.bottom, top: caret.top },
+      href: a?.getAttribute('href') ?? null,
+      text: a ? '' : range.toString().trim(),
+    }, { pick, remove: () => change(() => unwrapElement(a)), refocus });
   }
 
   function insertImage() {
@@ -307,7 +334,6 @@ export function createEditor(editor, {
       case 'quote': toggleQuote(); break;
       case 'codeblock': toggleCodeBlock(); break;
       case 'hr': insertRule(); break;
-      case 'link': toggleLink(); break;
       case 'image': insertImage(); break;
       case 'table': insertTable(); break;
       default: return runTableCommand(cmd);
@@ -377,6 +403,10 @@ export function createEditor(editor, {
     if (!btn || !isEditable()) return;
     e.preventDefault();
     editor.focus();
+    if (btn.dataset.cmd === 'link') {
+      editLink(btn);
+      return;
+    }
     if (btn.dataset.cmd) {
       runCommand(btn.dataset.cmd);
     } else {
@@ -427,6 +457,10 @@ export function createEditor(editor, {
       const cmd = commandOf(e);
       if (cmd) {
         e.preventDefault();
+        if (cmd === 'link') {
+          editLink();
+          return;
+        }
         runCommand(cmd);
         afterEdit();
       }
@@ -489,6 +523,14 @@ export function createEditor(editor, {
     insertPastedContent(e.dataTransfer);
   }
 
+  // Where `range` starts in the window; an empty block has no place of its
+  // own for it.
+  function caretRect(range) {
+    const at = range.startContainer;
+    return range.getClientRects()[0]
+      ?? (at.nodeType === Node.TEXT_NODE ? at.parentElement : at).getBoundingClientRect();
+  }
+
   // After a key, WebKit puts a caret that is out of view into the middle of
   // what scrolls. Brought just inside the edge before, it stays there.
   function keepCaretInView() {
@@ -498,9 +540,7 @@ export function createEditor(editor, {
     while (scroller && !(scroller.scrollHeight > scroller.clientHeight
       && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
     if (!scroller) return;
-    const at = range.startContainer;
-    const caret = range.getClientRects()[0]
-      ?? (at.nodeType === Node.TEXT_NODE ? at.parentElement : at).getBoundingClientRect();
+    const caret = caretRect(range);
     const box = scroller.getBoundingClientRect();
     if (caret.bottom > box.bottom) scroller.scrollTop += Math.ceil(caret.bottom - box.bottom);
     else if (caret.top < box.top) scroller.scrollTop -= Math.ceil(box.top - caret.top);

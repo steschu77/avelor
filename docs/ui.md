@@ -33,8 +33,9 @@ every one of them), a click on a filter or a lens picked (its tab, Ctrl+1
 to Ctrl+7, Go to) closes it (`closeVaultArea`). While it is expanded, what
 it covers (the lens tabs, the main view and the panel) is inert: Tab and
 F6 stay in the vault panel, Tab going round in it. Menus are popups
-(`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; an
-item may say on its right what it makes (`.menu__desc`, New project's
+(`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; one
+may have a box that narrows its items as one types, a text's link menu
+(`editor.md#links`) one that takes an address too; an item may say on its right what it makes (`.menu__desc`, New project's
 blueprints), open a submenu beside it, marked with a triangle (a
 project's New here), or ask once more before it runs: its first press
 says what it would do ("Delete project?") and keeps the menu open, its

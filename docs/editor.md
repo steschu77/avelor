@@ -31,6 +31,7 @@ createEditor(root, {
   onEscape,     // called when Escape is pressed
   onSubmit,     // called on Enter (Shift+Enter keeps its usual meaning), e.g. to send a chat message
   onLinkClick,  // called with an href when a link is clicked while read-only
+  pickLink,     // opens the menu that sets, changes or removes a link (#links)
   onTick,       // called when a checklist's box is ticked while read-only
 })
 ```
@@ -72,7 +73,7 @@ These are the rules nearly every mechanism below exists to uphold:
    don't cross block boundaries; everything that could merge, split, or
    re-tag a block is done by hand.
 5. **Keep the toolset small and orthogonal.** No multi-line quote toggling,
-   no table cell merging or alignment editing, no rich link-editing UI —
+   no table cell merging or alignment editing, no form for a link's parts —
    each addition is scoped to what a markdown document can actually
    represent, not to what a full word processor could do.
 
@@ -580,8 +581,8 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
 
 ### Links, images and URL safety <a id="links"></a>
 
-- Typed `[text](url)` / `![alt](url)`, or the toolbar Link/Image buttons
-  (which prompt for a URL), both funnel through `safeUrl` — only a
+- Typed `[text](url)` / `![alt](url)`, a link picked and the toolbar's Image
+  button (which prompts for a URL) all go through `safeUrl` — only a
   relative URL, a web, email or phone link (`isLink`: `http://`,
   `https://`, `mailto:`, `tel:`) or a link into the vault (`id:<uuid>`,
   `vault.md#links-in-content`) is accepted;
@@ -601,13 +602,31 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   through the host (`open_url`, whose `is_link` takes the same); an `id:` link selects its entity, thread or project
   (`selectById`), and an id not in the vault is reported in the status
   bar.
-- The Link button or Ctrl+K on an existing link removes the link wrapper,
-  keeping its text — there is no separate "edit the URL" affordance.
-  Clicking it while editing only places the caret.
+- **The Link button and Ctrl+K** open a menu for the link at the caret, or
+  for a new one: the editor calls `pickLink` with the link's `href`, the text
+  selected and where to open, and with what to do on a pick, on Remove link
+  and as the menu closes, when the focus and the selection come back. Not in
+  code, nor for a new link across blocks; without the callback nothing
+  happens. An existing link keeps its text; a new one takes the selection,
+  its links dissolved, or without one the title or address picked. Clicking a
+  link while editing only places the caret.
+- The app's menu (`showTextLinkMenu`, `features/linked.js`) has a box for an
+  address or a title. It starts with the link's URL, or with an address that
+  is selected, and lists the current target, ticked, Remove link, and the
+  likeliest entities (`likelyFirst`). Once typed in, it finds the titles of the
+  whole vault's entities, threads and projects, whatever the vault panel
+  filters by, and offers the address (`linkFrom`), adding a missing `https://`
+  or `mailto:`: before the titles, but a bare `example.com` after them, as a
+  file's name looks the same. A pick from the vault is an `id:` link. The
+  chat's editors get addresses only: a title there would reach the model,
+  whatever its document's classification.
 
 | State | Input | Result |
 |---|---|---|
 | Read-only/preview mode, a rendered link | click | Handed to `onLinkClick`; the page never navigates. |
+| Edit mode, the caret in a link | Ctrl+K, another address, Enter | The link points there, its text stays. |
+| Edit mode, `www.example.com` selected | Ctrl+K, Enter | A link to `https://www.example.com`. |
+| The link's menu open | Esc | Nothing changed, the selection as before. |
 | Edit mode, an existing link | click | Just places the caret — the link is not followed. |
 | Clipboard holds rich HTML | Ctrl+V | Sanitized down to the supported tags/attributes; scripts, styles, and embeds are dropped; unsafe URLs (`javascript:`, etc.) are stripped. |
 

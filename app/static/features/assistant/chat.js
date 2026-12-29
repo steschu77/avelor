@@ -52,6 +52,10 @@ import {
 
 const ASSISTANT_EMPTY_HTML = '<p><br></p>';
 
+// A link in what is asked: addresses only, as a title would reach the model
+// whatever its classification.
+const pickAddress = (link, actions) => runAction('linked.text', link, actions, { vault: false });
+
 // a reply's message id -> the document it was saved as, { id, title }, or
 // { busy: true } while it is saved; this session's
 const assistantSaved = new Map();
@@ -663,6 +667,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
       name: t('panel.edit_message'),
       onEscape: () => assistantEndEdit(),
       onSubmit: () => assistantResend(),
+      pickLink: pickAddress,
       onChange: () => updateAssistantButtons(),
     });
     body.addEventListener('click', () => {
@@ -797,6 +802,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   const assistantInput = createEditor(assistantInputEl, {
     name: t('chat.ask_anything'),
     onSubmit: () => assistantSendInput(),
+    pickLink: pickAddress,
     onChange: () => updateAssistantButtons(),
   });
   assistantInput.setHTML(ASSISTANT_EMPTY_HTML);

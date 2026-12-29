@@ -531,8 +531,8 @@ other side is derived (`linksOf`, `model/links.js`).
   as a row of "Linked from"; a click selects the transaction
   (`selectTransaction`), its card in the panel (`#transaction-card`).
 - A link in a document's body to `id:<uuid>` (`vault.md#links-in-content`)
-  selects that entity, thread or project when clicked in the preview
-  (`editor.md#links`).
+  selects that entity, thread or project when clicked in the preview. Ctrl+K
+  while editing sets one (`editor.md#links`).
 
 ## A transaction's card <a id="transaction-card"></a>
 

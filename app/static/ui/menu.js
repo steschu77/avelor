@@ -12,6 +12,7 @@ import { t } from '../core/text.js';
 let openMenu = null;
 let openMenuAnchor = null;
 let openMenuHome = []; // what the anchor was in, from the inside out
+let openMenuRefocus = null; // what takes the focus back instead of the anchor
 let openMenuFocus = null; // what has the focus in the open menu: it, or its filter
 let openSub = null; // { menu, entry, focus, highlightFirst }: the submenu open beside `entry`
 let armedItem = null; // { el, restore, timer }: the item asking once more
@@ -48,18 +49,20 @@ function anchorNow() {
 }
 
 // The focus in the menu (it, its submenu or its filter) goes back to the
-// anchor.
+// anchor, or where `options.refocus` puts it.
 export function closeMenu() {
   if (openMenu) {
     const focused = openMenu.contains(document.activeElement) || openSub?.menu.contains(document.activeElement);
     closeSub();
     disarmItem();
     openMenu.remove();
-    if (focused) anchorNow()?.focus();
+    if (openMenuRefocus) openMenuRefocus();
+    else if (focused) anchorNow()?.focus();
     openMenuAnchor?.removeAttribute('aria-expanded');
     openMenu = null;
     openMenuAnchor = null;
     openMenuHome = [];
+    openMenuRefocus = null;
     openMenuFocus = null;
   }
 }
@@ -75,12 +78,16 @@ export function closeMenu() {
 // a first press, which keeps the menu open; a second press runs it, and
 // moving off it, or 3 s, takes it back. `options.head` is a label over the
 // items; `options.matchWidth` makes the menu at least as wide as `anchor`;
-// `options.at` ({ x, y }, a right-click's point) opens it there rather than
-// at the anchor. `options.filter` ({ placeholder, extra(text) }) puts a text
-// box over the items, focused: typing keeps the items whose label contains
-// the text (a head while an item of its section stays) and adds
-// `extra(text)`'s. A menu without one takes the focus itself. Up and down
-// move the highlight, Enter runs it (in a menu without a filter Space too).
+// `options.at` ({ x, y }, a right-click's point; `top`: that of the line it
+// ends) opens it there rather than at the anchor; `options.refocus()` puts
+// the focus back as it closes, before the item runs, where the anchor isn't
+// what had it. `options.filter` ({ placeholder, extra(text), rows(text),
+// value }) puts a text box over the items, focused: typing keeps the items
+// whose label contains the text (a head while an item of its section stays)
+// and adds `extra(text)`'s, or shows `rows(text)` instead of both. The box
+// starts with `value`, selected, which narrows nothing yet. A menu without
+// one takes the focus itself. Up and down move the highlight, Enter runs it
+// (in a menu without a filter Space too).
 // The anchor is marked `aria-expanded` while its menu is open. Showing the
 // open menu's anchor again closes it (a toggle), unless at a point.
 export function showMenu(anchor, items, options = {}) {
@@ -91,7 +98,7 @@ export function showMenu(anchor, items, options = {}) {
   closeMenu();
   const { menu, focus } = buildMenu(items, options, false);
   const r = options.at
-    ? { left: options.at.x, right: options.at.x, top: options.at.y, bottom: options.at.y, width: 0 }
+    ? { left: options.at.x, right: options.at.x, top: options.at.top ?? options.at.y, bottom: options.at.y, width: 0 }
     : anchor.getBoundingClientRect();
   if (options.matchWidth) menu.style.minWidth = `${Math.round(r.width)}px`;
   document.body.appendChild(menu);
@@ -111,10 +118,12 @@ export function showMenu(anchor, items, options = {}) {
   menu.style.left = `${Math.round(left)}px`;
   if (options.filter) menu.style.width = `${width}px`;
   focus.focus({ preventScroll: true });
+  if (options.filter?.value) focus.select();
   openMenu = menu;
   openMenuAnchor = anchor;
   openMenuHome = [];
   for (let el = anchor.parentElement; el; el = el.parentElement) openMenuHome.push(el);
+  openMenuRefocus = options.refocus ?? null;
   openMenuFocus = focus;
   anchor.setAttribute('aria-expanded', 'true');
 }
@@ -247,22 +256,24 @@ function buildMenu(items, options, sub) {
 
   if (options.filter) {
     menu.classList.add('menu--filter');
+    menu.classList.toggle('menu--rows', !!options.filter.rows);
     list.className = 'menu__list';
     filter = accEl('input', 'input menu__filter');
     filter.type = 'text';
-    const { placeholder = '', extra } = options.filter;
+    const { placeholder = '', extra, rows, value = '' } = options.filter;
     filter.placeholder = placeholder;
     filter.setAttribute('aria-label', placeholder);
-    const matching = () => {
-      const text = filter.value.trim();
+    filter.value = value;
+    const matching = text => {
+      if (text && rows) return rows(text);
       const needle = text.toLowerCase();
       const kept = items.filter(it => it.head || it.label.toLowerCase().includes(needle));
       const its = kept.filter((it, i) => !it.head || (kept[i + 1] && !kept[i + 1].head));
       return [...its, ...(text && extra ? extra(text) : [])];
     };
-    filter.addEventListener('input', () => fill(matching()));
+    filter.addEventListener('input', () => fill(matching(filter.value.trim())));
     menu.append(filter, list);
-    fill(matching());
+    fill(matching(''));
   } else {
     fill(items);
     menu.tabIndex = -1;

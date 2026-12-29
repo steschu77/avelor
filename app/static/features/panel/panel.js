@@ -913,6 +913,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
     onChange: () => onEdited(doc_id),
     onTick: () => onTicked(doc_id),
     onLinkClick: openLink,
+    pickLink: (link, actions) => runAction('linked.text', link, actions, { target: doc_id }),
   });
 
   editorRoots.set(doc_id, editorRoot);

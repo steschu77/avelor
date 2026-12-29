@@ -15,3 +15,15 @@ export function safeUrl(url) {
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(clean)?.[1].toLowerCase();
   return clean && (!scheme || scheme === 'id' || isLink(clean)) ? clean : null;
 }
+
+// The address `text` stands for, `{ url, sure }`, or null: a link that opens,
+// an email address, or a web one without its scheme -- unless it starts
+// with `www.` not `sure`, as a file's name looks the same (report.pdf).
+export function linkFrom(text) {
+  const typed = safeUrl(text);
+  if (!typed || /\s/.test(typed)) return null;
+  if (isLink(typed)) return /^[a-z]+:(\/\/)?$/i.test(typed) ? null : { url: typed, sure: true };
+  if (/^[^@:/?#]+@[^@:/?#]+\.[^@:/?#.]+$/.test(typed)) return { url: `mailto:${typed}`, sure: true };
+  if (!/^[^@:/?#.]+(\.[^@:/?#.]+)*\.[a-z]{2,}([/?#].*)?$/i.test(typed)) return null;
+  return { url: `https://${typed}`, sure: /^www\./i.test(typed) };
+}

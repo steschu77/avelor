@@ -8,13 +8,14 @@
 
 import { registerAction } from '../core/actions.js';
 import { $, accEl, oncePerFrame } from '../core/dom.js';
+import { linkFrom } from '../editor/links.js';
 import { newGroup } from '../core/rpc.js';
 import { titled } from '../core/dom.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
 import {
-  entities, likelyFirst, matchesFilter, threadMatchesFilter, threads,
+  entities, likelyFirst, matchesFilter, projectsInOrder, threadMatchesFilter, threads,
 } from '../model/entities.js';
 import { linksOf } from '../model/links.js';
 import { setLinkLocal } from '../model/structure.js';
@@ -29,6 +30,7 @@ import {
 import { linkTarget } from './chips.js';
 
 const LINKED_RESULTS = 20; // the search shows at most this many
+const NO_FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
 
 const linkedTabEl = $('context-linked');
 let linkedShown = null; // { target, query, els } of the target shown
@@ -197,7 +199,7 @@ export function linkMenuChip(title, pick) {
 export function showLinkMenu(anchor, {
   target = null, current = null, before = () => [], scope = undefined, which = null, skip = [], onPick,
 }) {
-  const item = id => ({ label: linkTarget(id)?.title || t('untitled'), icon: linkTarget(id)?.icon ?? '', run: () => onPick(id) });
+  const item = id => pickItem(id, onPick);
   const options = { current, scope, which, skip };
   const likely = linkedResults(target, '', options);
   const listed = new Set(likely);
@@ -207,6 +209,52 @@ export function showLinkMenu(anchor, {
 }
 // for a card's menu, which this file's imports import (`linked.pick`)
 registerAction({ id: 'linked.pick', run: showLinkMenu });
+
+// A menu's item for `id`, which calls `onPick(id)`.
+function pickItem(id, onPick) {
+  const target = linkTarget(id);
+  return { label: target?.title || t('untitled'), icon: target?.icon ?? '', run: () => onPick(id) };
+}
+
+// The menu that sets, changes or removes a link in a text (an editor's
+// `pickLink`, editor.md#links): an address typed in, or the entities,
+// threads and projects of the whole vault, whatever the vault panel filters
+// by, the likeliest for `target` first. `vault` false: addresses only, the
+// chat's, as a title there reaches the model.
+export function showTextLinkMenu({ anchor, at, href, text }, { pick, remove, refocus }, { target = null, vault = true } = {}) {
+  const linked = /^id:(.+)$/i.exec(href ?? '')?.[1] ?? null;
+  const item = id => pickItem(id, () => pick(`id:${id}`, linkTarget(id)?.title || t('untitled')));
+  const address = typed => ({ label: t('editor.link_to', { url: linkFrom(typed).url }), run: () => pick(linkFrom(typed).url, typed) });
+  const options = { current: linked, scope: () => NO_FILTER };
+  const known = linked && linkTarget(linked);
+
+  const rows = typed => {
+    const link = linkFrom(typed);
+    const q = typed.toLowerCase();
+    const found = !vault ? [] : [
+      ...projectsInOrder().map(project => project.id)
+        .filter(id => id !== target && id !== linked && linkTarget(id).title.toLowerCase().includes(q)),
+      ...linkedResults(target, typed, options),
+    ].map(item);
+    if (!link) return found;
+    return link.sure ? [address(typed), ...found] : [...found, address(typed)];
+  };
+  const selected = !href && linkFrom(text)?.sure ? text : '';
+  const items = [
+    ...(href ? [
+      { label: known ? known.title || t('untitled') : href, icon: known?.icon, checked: true, run: () => {} },
+      { label: t('editor.remove_link'), run: remove },
+    ] : []),
+    ...(selected ? [address(selected)] : []),
+    ...(vault ? [{ head: t('linked.suggested') }, ...linkedResults(target, '', options).map(item)] : []),
+  ];
+  showMenu(anchor, items, {
+    at, refocus,
+    filter: { placeholder: vault ? t('editor.link_search') : t('editor.link_address'), value: linked ? '' : href ?? selected, rows },
+  });
+}
+// for the panel and the chat, which this file's imports import
+registerAction({ id: 'linked.text', run: showTextLinkMenu });
 
 // One row: the icon, the title -- `label` instead, for a transaction --
 // and the date of `id`, `meta` in its place (the Tasks tab's,

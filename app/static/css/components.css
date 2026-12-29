@@ -512,6 +512,12 @@ mark {
   overflow: hidden;
 }
 
+/* one that shows other rows once typed in keeps its width (showMenu), so it
+   starts with room for them */
+.menu--rows {
+  min-width: 340px;
+}
+
 .menu__filter {
   flex: none;
   margin: 4px 8px 6px;
