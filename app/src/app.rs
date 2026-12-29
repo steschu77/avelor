@@ -25,7 +25,7 @@ use crate::email::EmailState;
 use crate::google::AutoSyncs;
 use crate::google::accounts::GoogleAccounts;
 use crate::google::contacts;
-use crate::google::oauth::{self, GoogleClient};
+use crate::google::sign_in::SignIn;
 use crate::indexing::Indexing;
 use crate::jobs::Jobs;
 use crate::me;
@@ -42,7 +42,6 @@ use crate::vault_settings::VaultSettings;
 use crate::vaults::VaultsState;
 use crate::watches::Watches;
 use crate::window::UiSignal;
-use av_google::auth::OAuth;
 use av_store::catalog::{FileRow, Read, Words};
 use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
@@ -105,16 +104,6 @@ pub struct EntityMeta {
     pub access: Option<calendar::Access>,
     #[serde(flatten)]
     pub roles: Roles,
-}
-
-// ----------------------------------------------------------------------------
-/// An account connect between opening the browser and saving the account.
-struct PendingConnect {
-    /// Names the connect in its continuations (`google::connect_google`).
-    id: Id,
-    /// Ends the wait for the browser redirect early, and the requests that
-    /// redeem the code.
-    cancel: Cancel,
 }
 
 // ----------------------------------------------------------------------------
@@ -398,12 +387,9 @@ pub struct App {
     /// The open vault's Google accounts (`accounts::open`).
     pub google: GoogleAccounts,
 
-    /// Where Google's OAuth client comes from (`google::oauth`).
-    pub google_client: GoogleClient,
-
-    /// The OAuth client Google's accounts sign in and refresh with: the
-    /// build's, or the user's own once given.
-    pub oauth: OAuth,
+    /// Signing in to Google (`google::sign_in`): the client it is done with,
+    /// and the connect waiting for the browser.
+    pub sign_in: SignIn,
 
     /// The open vault's AI accounts (`accounts::open`).
     pub ai: AiAccounts,
@@ -417,11 +403,6 @@ pub struct App {
 
     /// The open vault's own settings (`vault_settings::open`).
     pub settings: VaultSettings,
-
-    /// The account connect waiting for the browser sign-in. Starting
-    /// another replaces (and so cancels) it, like `indexing`; so does opening a
-    /// vault.
-    connect: Option<PendingConnect>,
 
     /// The indexing running (`indexing`); a new one replaces it.
     pub indexing: Indexing,
@@ -485,7 +466,7 @@ impl App {
         folders: Folders,
         env_keys: EnvKeys,
     ) -> Self {
-        let (google_client, oauth) = oauth::start(config.dir());
+        let sign_in = SignIn::start(config.dir());
         Self {
             outbox,
             config,
@@ -493,13 +474,11 @@ impl App {
             folders,
             ui,
             google: GoogleAccounts::default(),
-            google_client,
-            oauth,
+            sign_in,
             ai: AiAccounts::default(),
             env_keys,
             watches: Watches::default(),
             settings: VaultSettings::default(),
-            connect: None,
             indexing: Indexing::default(),
             superseding: HashMap::new(),
             jobs: Jobs::default(),
@@ -812,40 +791,6 @@ impl App {
     /// (`calendar::access`).
     pub fn access_changed(&self, id: Id) {
         calendar::post_calendars(self, id);
-    }
-
-    // ------------------------------------------------------------------------
-    /// Make `id` the pending account connect. The one it replaces is
-    /// cancelled; its own continuation then answers `cancelled`.
-    pub fn begin_connect(&mut self, id: Id, cancel: Cancel) {
-        let pending = PendingConnect { id, cancel };
-        if let Some(old) = self.connect.replace(pending) {
-            log::info!("Connect {}: replaced by {id}", old.id);
-            old.cancel.cancel();
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    /// Whether `id` is still the pending connect (not cancelled or
-    /// replaced). Every continuation of a connect checks this first.
-    pub fn is_connect_pending(&self, id: Id) -> bool {
-        self.connect.as_ref().is_some_and(|c| c.id == id)
-    }
-
-    // ------------------------------------------------------------------------
-    pub fn cancel_connect(&mut self) {
-        if let Some(old) = self.connect.take() {
-            log::info!("Connect {}: cancelling", old.id);
-            old.cancel.cancel();
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    /// The connect `id` is over (connected or failed).
-    pub fn end_connect(&mut self, id: Id) {
-        if self.is_connect_pending(id) {
-            self.connect = None;
-        }
     }
 
     // ------------------------------------------------------------------------

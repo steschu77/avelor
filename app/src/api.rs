@@ -96,8 +96,8 @@ mod tests {
         assert_eq!(client(&mut h), json!("built-in"));
 
         // A build that takes the user's own client, before one is given.
-        h.app.google_client = GoogleClient::Own;
-        h.app.oauth = OAuth::default();
+        h.app.sign_in.client = GoogleClient::Own;
+        h.app.sign_in.oauth = OAuth::default();
         assert_eq!(client(&mut h), json!(null));
     }
 

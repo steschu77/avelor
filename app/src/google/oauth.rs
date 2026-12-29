@@ -73,9 +73,9 @@ fn read(config_dir: &Path) -> Option<OAuthClient> {
 /// `"built-in"`, the user's own as its id and its secret's ends, or null
 /// (none yet).
 pub fn meta(app: &App) -> Value {
-    match app.google_client {
+    match app.sign_in.client {
         GoogleClient::BuiltIn => json!("built-in"),
-        GoogleClient::Own => app.oauth.get().map_or(
+        GoogleClient::Own => app.sign_in.oauth.get().map_or(
             Value::Null,
             |client| json!({ "id": client.id, "secret": secret_hint(&client.secret) }),
         ),
@@ -95,7 +95,7 @@ fn unsupported() -> Error {
 /// Google (`auth::check_client`) and only then kept, replacing the one
 /// before; the `google_client` event, then `null`.
 pub fn set_google_client(app: &mut App, req: Req, id: &str, secret: &str) {
-    if app.google_client != GoogleClient::Own {
+    if app.sign_in.client != GoogleClient::Own {
         return req.err(unsupported());
     }
     match shaped(id, secret) {
@@ -109,7 +109,7 @@ pub fn set_google_client(app: &mut App, req: Req, id: &str, secret: &str) {
 /// the user; then as `set_google_client`. `null` if the dialog was
 /// cancelled.
 pub fn load_google_client(app: &mut App, req: Req) {
-    if app.google_client != GoogleClient::Own {
+    if app.sign_in.client != GoogleClient::Own {
         return req.err(unsupported());
     }
     app.on_ui(
@@ -216,7 +216,7 @@ fn check_and_keep(app: &mut App, req: Req, client: OAuthClient) {
             return req.save_failed(e, Text::new("save.google_client"));
         }
         log::info!("Keeping the Google client {}", client.id);
-        app.oauth.set(client);
+        app.sign_in.oauth.set(client);
         app.post_event("google_client", meta(app));
         let accounts: Vec<Id> = app.google.iter().map(|a| a.id()).collect();
         for id in accounts {
@@ -291,10 +291,10 @@ mod tests {
     fn the_page_gets_the_client_by_where_it_comes_from() {
         let mut h = Harness::new("own-client-meta");
         assert_eq!(meta(&h.app), json!("built-in"));
-        h.app.google_client = GoogleClient::Own;
-        h.app.oauth = OAuth::default();
+        h.app.sign_in.client = GoogleClient::Own;
+        h.app.sign_in.oauth = OAuth::default();
         assert_eq!(meta(&h.app), Value::Null, "none given yet");
-        h.app.oauth.set(OAuthClient {
+        h.app.sign_in.oauth.set(OAuthClient {
             id: ID.to_string(),
             secret: "GOCSPX-0123456789abcd".to_string(),
         });
@@ -311,7 +311,7 @@ mod tests {
         let sent = h.call("load_google_client", json!({}));
         assert_eq!(sent[0]["err"]["code"], "unsupported");
 
-        h.app.google_client = GoogleClient::Own;
+        h.app.sign_in.client = GoogleClient::Own;
         let sent = h.call("set_google_client", json!({ "id": "x", "secret": "s" }));
         assert_eq!(sent[0]["err"]["code"], "invalid_argument");
         assert_eq!(sent[0]["err"]["text"]["key"], "google.client.id_invalid");

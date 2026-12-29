@@ -1,31 +1,27 @@
-//! Google accounts' commands (api.md#google): connect one through the browser
-//! sign-in, or cancel that; disconnect it (`accounts::disconnect_account`).
-//! The accounts themselves: `google::accounts`; the OAuth client they sign in
-//! with: `google::oauth`; their calendars: `calendar::sources`.
+//! What Google's accounts share (api.md#google): the page told of one, the end
+//! of every sync, the auto-syncs' schedule, and disconnecting one
+//! (`accounts::disconnect_account`). The accounts themselves:
+//! `google::accounts`; connecting one: `google::sign_in`; the OAuth client
+//! they sign in with: `google::oauth`; their calendars: `calendar::sources`.
 
-use std::collections::BTreeMap;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
-use std::path::PathBuf;
 
-use av_google::auth::{self, PendingConsent};
-use av_google::client::Client;
-use av_google::identity::{self, UserInfo};
+use av_google::auth;
 use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
-use av_utils::error::{Error, Result};
+use av_utils::error::Error;
 use av_utils::id::Id;
-use serde::Serialize;
 
 use crate::app::App;
-use crate::google::accounts::{Account, Level};
+use crate::google::accounts::Account;
 use crate::protocol::Req;
-use crate::sys;
-use crate::texts::{self, Text};
+use crate::texts::Text;
 
 pub(crate) mod accounts;
 pub(crate) mod contacts;
 pub(crate) mod oauth;
+pub(crate) mod sign_in;
 
 // ----------------------------------------------------------------------------
 /// How often an auto-sync runs (an account's email, a calendar), in seconds.
@@ -197,180 +193,6 @@ impl<K: Eq + Hash + Clone> AutoSyncs<K> {
         self.next.clear();
         self.failing.clear();
     }
-}
-
-// ----------------------------------------------------------------------------
-/// What the browser's tab shows at the end of a sign-in, in the run's
-/// language.
-fn sign_in_pages() -> auth::SignInPages {
-    let page = |heading: &str, line: &str| (heading.to_string(), line.to_string());
-    auth::SignInPages {
-        connected: page(
-            texts::text("google.page.connected"),
-            texts::text("google.page.connected_line"),
-        ),
-        failed: page(
-            texts::text("google.page.failed"),
-            texts::text("google.page.failed_line"),
-        ),
-        outdated: page(
-            texts::text("google.page.outdated"),
-            texts::text("google.page.outdated_line"),
-        ),
-    }
-}
-
-// ----------------------------------------------------------------------------
-/// `connect_google {account?, levels}`: connect a new Google account
-/// (`account` absent) or reconnect one, asking for `levels` (`{"email":
-/// "read", …}`). Opens the browser for the sign-in; `cancel_connect`,
-/// another connect or a vault switch cancels it. Answers the account's id,
-/// after the `account` event.
-pub fn connect_google(
-    app: &mut App,
-    req: Req,
-    target: Option<Id>,
-    levels: BTreeMap<String, Level>,
-) {
-    let scope = accounts::scope_from_levels(&levels);
-    if app.vault.root().is_none() {
-        return req.err(Error::InvalidPath {
-            path: PathBuf::new(),
-        }); // no vault to keep the account in
-    }
-    // A reconnect preselects the account's email in the browser.
-    let login_hint = match target.map(|id| app.google.get(id)) {
-        None => None,
-        Some(Ok(account)) => account.email().map(str::to_string),
-        Some(Err(e)) => return req.err(e),
-    };
-    let pending = auth::begin_consent(&app.oauth, &scope, login_hint.as_deref(), sign_in_pages());
-    let pending = match pending {
-        Ok(pending) => pending,
-        Err(e @ Error::Unsupported { .. }) => return req.fail(e, Text::new("google.no_client")),
-        Err(e) => return req.err(e),
-    };
-
-    let connect = Id::generate();
-    match target {
-        Some(id) => log::info!("Connect {connect}: reconnecting {id}"),
-        None => log::info!("Connect {connect}: connecting a new account"),
-    }
-    app.begin_connect(connect, pending.cancel_handle());
-    // The shell may run a modal loop: the browser opens after the handler.
-    let url = pending.url.clone();
-    app.on_ui(
-        move |_| sys::open_url(&url),
-        move |app, opened| {
-            if let Err(e) = opened {
-                log::warn!("Connect {connect}: could not open the browser: {e}");
-                app.end_connect(connect);
-                return req.err(e);
-            }
-            // The wait ends on the connect's own `Cancel` (`begin_connect`),
-            // not the task's.
-            app.run(
-                move |_| {
-                    let code = pending.wait_code();
-                    (pending, code)
-                },
-                move |app, (pending, code)| {
-                    on_consent_code(app, req, connect, target, pending, code)
-                },
-            );
-        },
-    );
-}
-
-// ----------------------------------------------------------------------------
-/// The browser sign-in returned (or was cancelled): redeem the code and
-/// ask who signed in.
-fn on_consent_code(
-    app: &mut App,
-    req: Req,
-    connect: Id,
-    target: Option<Id>,
-    pending: PendingConsent,
-    code: Result<Option<String>>,
-) {
-    if !app.is_connect_pending(connect) {
-        log::info!("Connect {connect}: sign-in ended, but it was cancelled or replaced");
-        return req.err(Error::Cancelled);
-    }
-    let code = match code {
-        Ok(Some(code)) => code,
-        Ok(None) => {
-            app.end_connect(connect);
-            return req.err(Error::Cancelled);
-        }
-        Err(e) => {
-            app.end_connect(connect);
-            return req.err(e);
-        }
-    };
-    log::info!("Connect {connect}: got an auth code, redeeming it");
-    // Under the connect's `Cancel`, so cancelling the connect stops these
-    // requests too.
-    app.run(
-        move |_| {
-            let cancel = pending.cancel_handle();
-            let client = pending.redeem(&cancel, &code)?;
-            let user = identity::get_user_info(&client, &cancel)?;
-            Ok((client, user))
-        },
-        move |app, result| on_consent_redeemed(app, req, connect, target, result),
-    );
-}
-
-// ----------------------------------------------------------------------------
-/// Store the connected account (`GoogleAccounts::connect`): a reconnect, or
-/// a new connect of an email that is already configured, updates that
-/// account (same id); otherwise a new account file is created.
-fn on_consent_redeemed(
-    app: &mut App,
-    req: Req,
-    connect: Id,
-    target: Option<Id>,
-    result: Result<(Client, UserInfo)>,
-) {
-    if !app.is_connect_pending(connect) {
-        log::info!("Connect {connect}: redeemed, but it was cancelled or replaced");
-        return req.err(Error::Cancelled);
-    }
-    app.end_connect(connect);
-    let (client, user) = match result {
-        Ok(connected) => connected,
-        Err(e) => return req.err(e),
-    };
-    log::info!(
-        "Connect {connect}: signed in as {}, granted {}",
-        user.email,
-        accounts::describe_scope(client.scope())
-    );
-    match app.google.connect(target, &user.email, client) {
-        Ok(id) => {
-            post_with_calendars(app, id);
-            req.ok(Connected { id });
-        }
-        Err(e) => {
-            log::warn!("Connect {connect}: could not store the account: {e}");
-            req.err(e);
-        }
-    }
-}
-
-/// `connect_google`'s answer.
-#[derive(Serialize)]
-struct Connected {
-    id: Id,
-}
-
-// ----------------------------------------------------------------------------
-/// `cancel_connect`: abandon the pending sign-in, which then answers
-/// `cancelled`.
-pub fn cancel_connect(app: &mut App, req: Req) {
-    app.cancel_connect();
-    req.ok(());
 }
 
 // ----------------------------------------------------------------------------

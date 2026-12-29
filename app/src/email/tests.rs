@@ -574,7 +574,7 @@ fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
 fn auto_sync_skips_an_account_without_a_client() {
     let mut h = with_google("email-sync-no-client", EMAIL, &[]);
     switch_on(&mut h, json!({}));
-    h.app.oauth = OAuth::default();
+    h.app.sign_in.oauth = OAuth::default();
     let root = h.vault();
     crate::vaults::switch_to(&mut h.app, root);
     h.wait_indexed();

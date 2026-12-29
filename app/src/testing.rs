@@ -54,8 +54,8 @@ impl Harness {
         let mut app = App::new(Arc::clone(&ui), outbox, config, folders, EnvKeys::default());
         // The tests run as a build with its own client, whatever its
         // variables.
-        app.google_client = GoogleClient::BuiltIn;
-        app.oauth = OAuth::new(Some(OAuthClient {
+        app.sign_in.client = GoogleClient::BuiltIn;
+        app.sign_in.oauth = OAuth::new(Some(OAuthClient {
             id: "test.apps.googleusercontent.com".to_string(),
             secret: "test-secret".to_string(),
         }));

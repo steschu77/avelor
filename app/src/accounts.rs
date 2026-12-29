@@ -86,14 +86,20 @@ pub(crate) fn load(
 pub(crate) fn open(app: &mut App, root: &Path, unreadable: &mut Vec<(PathBuf, String)>) {
     let folder = root.join(layout::ACCOUNTS);
     let secrets = app.config.dir().to_path_buf();
-    let (google, ai) = load(&folder, &secrets, &app.oauth, &app.env_keys, unreadable);
+    let (google, ai) = load(
+        &folder,
+        &secrets,
+        &app.sign_in.oauth,
+        &app.env_keys,
+        unreadable,
+    );
     log::info!(
         "{} Google and {} AI account(s) in {}",
         google.len(),
         ai.len(),
         folder.display()
     );
-    app.cancel_connect();
+    app.sign_in.cancel();
     app.google = GoogleAccounts::new(folder.clone(), secrets.clone(), google);
     app.ai = AiAccounts::new(folder, secrets, ai);
     post_accounts(app);
@@ -402,7 +408,7 @@ mod tests {
     fn signing_in_waits_for_a_client() {
         let mut h = with_accounts("no-client", true);
         h.take();
-        h.app.oauth = OAuth::default();
+        h.app.sign_in.oauth = OAuth::default();
         let args = serde_json::json!({ "levels": { "email": "read" } });
         let sent = h.call("connect_google", args);
         assert_eq!(sent[0]["err"]["code"], "unsupported");
@@ -413,7 +419,7 @@ mod tests {
     #[test]
     fn a_signed_in_account_waits_for_a_client_too() {
         let mut h = with_accounts("account-no-client", false);
-        h.app.oauth = OAuth::default();
+        h.app.sign_in.oauth = OAuth::default();
         let root = h.vault();
         crate::vaults::switch_to(&mut h.app, root);
         h.wait_indexed();
