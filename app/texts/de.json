@@ -281,7 +281,6 @@
   "bank.a_month_in_out": "im Monat: {plus} ein, {minus} aus · {recurring}",
   "bank.add_account": "Bankkonto hinzufügen",
   "bank.add_account_title": "Ein neues Bankkonto und der Ordner seiner Kontoauszüge",
-  "bank.add_tile": "+ Bankkonto",
   "bank.all": "Alle",
   "bank.amount_pending": "{amount} vorgemerkt",
   "bank.balance_failed": "Der Saldo des Kontos konnte nicht geschrieben werden.",

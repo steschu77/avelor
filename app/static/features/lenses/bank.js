@@ -17,7 +17,7 @@
 // (features/panel/transaction.js).
 // Without a bank account, the lens says where transactions come from and offers
 // Add a bank account (its pane under Sources, `addBankAccount`); with accounts,
-// + Bank account after their tiles does the same.
+// the + beside their count does the same.
 
 import { $, accEl, setAria } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
@@ -32,7 +32,7 @@ import {
   ledger, pairOf, recurringPaymentsIn, recurringPaymentInProject, recurringPaymentOf, statementsEnd,
 } from '../../model/bank.js';
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
-import { addTile, stat, stats } from '../../ui/page.js';
+import { stat, stats } from '../../ui/page.js';
 import { accSeg } from '../../ui/segmented.js';
 import { linkChip, linkTarget, pairChip } from '../chips.js';
 import { selectTransaction, selectDocument, selectFilter } from '../selection.js';
@@ -170,8 +170,16 @@ function renderBankLens() {
         : aheadPicked ? t('bank.none_weeks_expected', { n: aheadPicked }) : t('bank.none_weeks');
     parts.push(accEl('p', 'note bank__none', text));
   }
-  lensEl.replaceChildren(...parts);
+  showParts(parts);
   markTransaction();
+}
+
+// The lens drawn anew: the focus goes back to the button that had it.
+function showParts(parts) {
+  const { activeElement } = document;
+  const key = lensEl.contains(activeElement) ? activeElement.dataset.focusKey : null;
+  lensEl.replaceChildren(...parts);
+  if (key) [...lensEl.querySelectorAll('[data-focus-key]')].find(el => el.dataset.focusKey === key)?.focus({ preventScroll: true });
 }
 
 // The Recurring view: the accounts (not under a project), the cut -- In and
@@ -189,27 +197,34 @@ function renderRecurringView(recurring, accounts, tiles, project) {
   const parts = [];
   if (!project && accounts.length) parts.push(renderAccounts(accounts, tiles));
   parts.push(renderCut(counts, null, recurring.current.length), ...renderRecurring(shown, accounts));
-  lensEl.replaceChildren(...parts);
+  showParts(parts);
   markTransaction();
 }
 
 // ----------------------------------------------------------------------------
-// The accounts as tiles, + Bank account, then their total while there are
-// several; each with its balance on `horizon` while payments are
-// `expected` (`tiles`: also the accounts' `ledgers` and the `state`).
+// The accounts as tiles, then their count with the + that adds one and, while
+// there are several, their total; each with its balance on `horizon` while
+// payments are `expected` (`tiles`: also the accounts' `ledgers` and the `state`).
 function renderAccounts(accounts, { ledgers, state, expected, horizon }) {
   const strip = accEl('div', 'bank-accounts');
   for (const account of accounts) {
     const mine = expected.filter(entry => entry.recurringPayment['recurring-payment'].account === account.id);
     strip.append(renderAccount(account, ledgers.get(account.id), state, mine, horizon));
   }
-  strip.append(addTile({ label: t('bank.add_tile'), hint: 'CSV', onClick: () => addBankAccount() }));
+  const total = accEl('div', 'bank-total');
+  const head = accEl('div', 'bank-total__head');
+  const add = accEl('button', 'chip chip--action', '+');
+  add.type = 'button';
+  add.title = t('bank.add_account_title');
+  add.setAttribute('aria-label', t('bank.add_account'));
+  add.dataset.focusKey = 'add-account';
+  add.addEventListener('click', () => addBankAccount());
+  head.append(accEl('span', 'label', t('bank.count.accounts', { n: accounts.length })), add);
+  total.append(head);
   if (accounts.length > 1) {
     const currency = currencyOf(accounts);
     const sum = accounts.reduce((n, doc) => n + cents(ledgers.get(doc.id).balance), 0) / 100;
     const pending = accounts.reduce((n, doc) => n + cents(ledgers.get(doc.id).pendingSum), 0) / 100;
-    const total = accEl('div', 'bank-total');
-    total.append(accEl('span', 'label', t('bank.count.accounts', { n: accounts.length })));
     if (currency !== null) {
       total.append(accEl('span', 'figure', money(sum, currency)));
       if (pending) total.append(accEl('span', 'meta', t('bank.with_pending', { amount: money(sum + pending, currency) })));
@@ -221,8 +236,8 @@ function renderAccounts(accounts, { ledgers, state, expected, horizon }) {
     } else {
       total.append(accEl('span', 'meta', t('bank.several_currencies')));
     }
-    strip.append(total);
   }
+  strip.append(total);
   return strip;
 }
 

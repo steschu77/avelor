@@ -51,7 +51,8 @@
   justify-self: end;
 }
 
-/* the accounts' sum, at the strip's end */
+/* the accounts' count with the + that adds one, and their sum, at the
+   strip's end */
 .bank-total {
   margin-left: auto;
   display: flex;
@@ -59,6 +60,12 @@
   align-items: flex-end;
   justify-content: center;
   gap: 6px;
+}
+
+.bank-total__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* the transactions: a row each, newest first, under its month's group row */
