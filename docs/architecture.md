@@ -104,7 +104,8 @@ The rules the code follows, and every change to it:
 3. **Boundaries by types and rules, not by layers of folders.** The host
    doesn't need `services/` and
    `repositories/`; it needs state that can only be changed through its own
-   methods, and modules that don't reach into each other.
+   methods, and modules that don't reach into each other and form no
+   cycle, which a test checks (`architecture.md#ownership`).
 4. **Every request gets exactly one answer; every failure is visible.**
 5. **The vault crate owns the vault's schema**; the app orchestrates; the
    page presents.
@@ -1057,7 +1058,7 @@ abort. Where the bundle lands and how to measure the size:
 - **Formatting**: Rust code is rustfmt-formatted; `cargo fmt --all` is
   fine on any file at any time.
 
-## Ownership
+## Ownership <a id="ownership"></a>
 
 | Part | Owns | Must not |
 |---|---|---|
@@ -1067,6 +1068,13 @@ abort. Where the bundle lands and how to measure the size:
 | av-store | the SQLite binding, the catalog's tables | know av-vault; hold anything the vault's files don't |
 | av-pdf | reading and writing PDF files | know vaults or models; read or write files itself |
 | av-google / av-llm | their remote APIs, pure sync and pricing logic | touch the vault or the page's presets |
-| `app` feature modules | orchestration: plan → run → apply, accounts and watches files | parse messages, render, reach into other features |
+| `app` feature modules | orchestration: plan → run → apply, accounts and watches files | parse messages, render, touch another feature's state |
 | `app` shell + protocol | Win32, WebView2, GTK, WebKitGTK, dialogs; message decoding and replies | contain feature logic |
 | page | rendering, user input, the page's copy of the data | resolve filenames, conflicts or structural rules |
+
+A feature calls another's functions; the state it keeps in `App` is changed
+only by its own module. The modules of `app/src` form no cycle, which
+`app/tests/modules.rs` checks: what two features need of each other goes
+into a module below both (`edits.rs`, `feature_settings.rs`), or is handed
+over by the caller. `app.rs` and `protocol.rs` are left out, as they name
+every feature and every feature uses them.

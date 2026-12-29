@@ -22,6 +22,10 @@
   (`.rs`, `.js`, `.css`, `.html`, with a `:line` or not) is the end of a
   file's path in the repository, `src/` left out (`av-vault/envelope.rs`);
   a link names a file there; every id is referred to.
+- The host's modules (`app/tests/modules.rs`): none uses another that uses
+  it, directly or through more (`architecture.md#ownership`). A failure
+  names the way round, each use with its file: `bank -> watches (bank.rs) ->
+  bank (watches/folders.rs)`.
 - The page's modules (`app/tests/page.rs`): each test file of
   `app/tests/page`, bundled with the modules it imports as the page is, is
   run by node in three time zones. A test takes what a module exports; the
