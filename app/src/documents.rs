@@ -184,7 +184,7 @@ pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overw
 /// Keep the app's version of every document still in conflict
 /// (`DocumentState::held`) as a conflict copy (`keep_conflict_copy`), when
 /// no one is left to answer the dialog: the session ends
-/// (`close::on_session_end`), another vault opens (`api::open_vault`).
+/// (`close::on_session_end`), another vault opens (`vaults::open_vault`).
 pub(crate) fn keep_held(app: &mut App) {
     for (id, markdown) in std::mem::take(&mut app.documents.held) {
         match keep_conflict_copy(app, id, Some(markdown), |_| {}) {
@@ -195,7 +195,7 @@ pub(crate) fn keep_held(app: &mut App) {
 }
 
 // ----------------------------------------------------------------------------
-/// A vault opens (`api::open_vault`): nothing is in edit mode until the page
+/// A vault opens (`vaults::open_vault`): nothing is in edit mode until the page
 /// says so.
 pub(crate) fn vault_opened(app: &mut App) {
     app.documents.editing.clear();
@@ -441,7 +441,7 @@ mod tests {
 
         let other = old.with_file_name("other");
         fs::create_dir_all(&other).unwrap();
-        crate::api::switch_to(&mut h.app, other.clone());
+        crate::vaults::switch_to(&mut h.app, other.clone());
         h.wait_indexed();
         assert!(h.app.documents.held.is_empty());
         let notes: Vec<String> = fs::read_dir(old.join("Notes"))

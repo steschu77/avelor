@@ -101,8 +101,8 @@ The structural commands go through `structureCall`
 
 ### Vault commands <a id="vault-cmds"></a>
 
-Host modules: `api.rs`, `settings.rs`, `me.rs`, `kept.rs`, `about.rs`,
-`indexing.rs`, `vault_settings.rs`, `search.rs`.
+Host modules: `api.rs`, `vaults.rs`, `open.rs`, `settings.rs`, `me.rs`,
+`kept.rs`, `about.rs`, `indexing.rs`, `vault_settings.rs`, `search.rs`.
 
 | Command | Args | Reply and pushes |
 |---|---|---|
@@ -125,7 +125,7 @@ Host modules: `api.rs`, `settings.rs`, `me.rs`, `kept.rs`, `about.rs`,
 | `window` | `{ step }` | What the host's own keys do, from the page (`ui.md#keys-and-actions`): `zoom_in`, `zoom_out` and `zoom_reset` zoom the page a step in or out or back to 100%, `fullscreen` enters or leaves fullscreen. `null`; `bad_request` for another step. |
 | `search` | `{ text }` | The entities holding every word of `text`, in any order and case, also inside a longer word (`vault.md#search`). `ok {terms, hits: [{id, excerpt?, where?}]}` in no order: `terms`, the words as searched (lower case, each once); per hit, when its title lacks a word, `excerpt`, the first line of its text holding one, cut around it, or a label with `where`, the text "Label". A newer `search` supersedes a running one, which answers `cancelled` (channel `search`). `invalid_argument` without a word; `not_initialized` ("No vault is open."); `unsupported` ("Search isn't available: the catalog couldn't be opened.", or "… is behind; open the vault again." after a failed write); `sqlite` ("… can't be read."). |
 | `open_url` | `{ url }` | Open a link in its default app (the browser, the email app). Only `http://`, `https://`, `mailto:` and `tel:` links, else `invalid_argument`: anything else could start a program or open a file. `null` once the shell has taken the link, or the shell's error ("Could not open …"). An `id:` link never reaches the host (`editor.md#links`). |
-| `open_file` | `{ id }` | Open the document's original (`vault.md#document`; an email's attachment) in its default app once the handler has returned. Only a PDF or an image (`.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`), the types the app takes in, else `invalid_argument` ("… isn't opened from the app: only PDFs and images are."): any other could run a program (`api::may_open`). `null`, or the shell's error ("Could not open …"); `not_found` without an original, or with its file gone. |
+| `open_file` | `{ id }` | Open the document's original (`vault.md#document`; an email's attachment) in its default app once the handler has returned. Only a PDF or an image (`.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`), the types the app takes in, else `invalid_argument` ("… isn't opened from the app: only PDFs and images are."): any other could run a program (`open::may_open`). `null`, or the shell's error ("Could not open …"); `not_found` without an original, or with its file gone. |
 | `show_file` | `{ id }` | Show the entity's file in the file manager once the handler has returned, picked out in its folder (Explorer; on Linux the file manager GTK hands it to, where it can). `null`, or the shell's error ("Could not show the file in its folder."); `not_found` without the entity, or with its file gone. |
 
 ### Document commands <a id="documents"></a>

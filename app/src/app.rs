@@ -39,6 +39,7 @@ use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::undo::History;
 use crate::vault_settings::VaultSettings;
+use crate::vaults::VaultsState;
 use crate::watches::Watches;
 use crate::window::UiSignal;
 use av_google::auth::OAuth;
@@ -432,9 +433,8 @@ pub struct App {
     /// The long operations running (`jobs`).
     pub jobs: Jobs,
 
-    /// The vault to open once the jobs of the open one have ended
-    /// (`api::switch_to`), and whether its catalog starts over.
-    pub pending_vault: Option<(PathBuf, bool)>,
+    /// The vault switch waiting for the open vault's jobs to end (`vaults`).
+    pub vaults: VaultsState,
 
     /// The documents in the page's editors (`documents`): those in edit
     /// mode, and the app's version of each one in conflict.
@@ -503,7 +503,7 @@ impl App {
             indexing: Indexing::default(),
             superseding: HashMap::new(),
             jobs: Jobs::default(),
-            pending_vault: None,
+            vaults: VaultsState::default(),
             documents: DocumentState::default(),
             new_entries: NewEntries::default(),
             email: EmailState::default(),
@@ -769,7 +769,7 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// Remember `root` in the app config as the vault to open at the next
-    /// start (`api::switch_to`).
+    /// start (`vaults::switch_to`).
     pub fn remember_vault(&mut self, root: PathBuf) {
         let saved = self.config.set_vault(root);
         self.config_saved(saved);
@@ -777,7 +777,7 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// Mark `root` in the app config as being opened, none once the page has
-    /// shown it (`api::open_vault`, `api::vault_shown`).
+    /// shown it (`vaults::open_vault`, `vaults::vault_shown`).
     pub fn mark_opening(&mut self, root: Option<PathBuf>) {
         let saved = self.config.set_opening(root);
         self.config_saved(saved);

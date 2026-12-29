@@ -195,7 +195,7 @@ pub fn kept(app: &mut App, req: Req) {
 /// `reveal_data {}`: the folder of the settings in Explorer.
 pub fn reveal_data(app: &mut App, req: Req) {
     let folder = app.folders.config.clone();
-    crate::api::reveal(app, req, folder, Text::new("settings.show_failed"));
+    crate::open::reveal(app, req, folder, Text::new("settings.show_failed"));
 }
 
 // ----------------------------------------------------------------------------

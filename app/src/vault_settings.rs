@@ -121,7 +121,7 @@ impl VaultSettings {
 }
 
 // ----------------------------------------------------------------------------
-/// Make the folder `root` a vault (`api::new_vault`): its settings with
+/// Make the folder `root` a vault (`vaults::new_vault`): its settings with
 /// nothing but the format, so it is one from the start.
 pub(crate) fn create(root: &Path) -> Result<()> {
     let file = SettingsFile {
@@ -209,7 +209,7 @@ mod tests {
         let root = h.vault();
         fs::create_dir_all(root.join(".avelor")).unwrap();
         fs::write(root.join(".avelor/vault.yaml"), settings).unwrap();
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         h.wait_indexed();
         let sent = parse(&h.take());
 

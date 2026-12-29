@@ -474,7 +474,7 @@ fn with_vault(
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
-    crate::api::switch_to(&mut h.app, root.clone());
+    crate::vaults::switch_to(&mut h.app, root.clone());
     h.wait_indexed();
     h.take();
     (h, folder)

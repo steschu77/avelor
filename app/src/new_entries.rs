@@ -47,7 +47,7 @@ pub(crate) fn left(app: &mut App, ids: &[Id]) {
 
 // ----------------------------------------------------------------------------
 /// No card is open any more, and the page can't say so: the session ends
-/// (`close::on_session_end`), another vault opens (`api::open_vault`).
+/// (`close::on_session_end`), another vault opens (`vaults::open_vault`).
 pub(crate) fn leave_all(app: &mut App) {
     let open: Vec<Id> = app.new_entries.open.iter().copied().collect();
     left(app, &open);
@@ -246,7 +246,7 @@ mod tests {
         let id = Id::parse(&id).unwrap();
         assert!(!h.app.new_entries.is_open(&id));
         let root = h.vault();
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         h.wait_indexed();
         assert!(made(&h).is_empty());
     }

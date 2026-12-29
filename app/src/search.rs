@@ -348,7 +348,7 @@ mod tests {
     // ------------------------------------------------------------------------
     fn open(h: &mut Harness) {
         let root = h.vault();
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         h.wait_indexed();
         h.take();
     }

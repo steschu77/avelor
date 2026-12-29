@@ -890,7 +890,7 @@ mod tests {
             let (name, text) = note_file(i);
             fs_write(&root.join(name), &text);
         }
-        crate::api::switch_to(&mut h.app, root.clone());
+        crate::vaults::switch_to(&mut h.app, root.clone());
         h.wait_indexed();
         let jobs = events(&h.take(), "job");
         let states: Vec<_> = jobs.iter().map(state).collect();

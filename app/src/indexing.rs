@@ -386,7 +386,7 @@ mod tests {
     fn syncs_and_imports_are_refused_until_the_vault_is_read() {
         let mut h = Harness::new("refused-reading");
         let root = h.vault();
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         assert!(h.app.indexing());
         let id = Id::generate();
         let commands = [
@@ -425,7 +425,7 @@ mod tests {
         h.app.vault.catalog().queue(move |_| {
             let _ = held.recv();
         });
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         let told = |sent: &[String]| !events(&parse(sent), "vault").is_empty();
         h.wait_for(told);
         assert!(h.app.indexing());
@@ -478,7 +478,7 @@ mod tests {
         let mut h = Harness::new("indexing-batches");
         let root = h.vault();
         let ids = write_notes(&root, "Note", 2 * BATCH_SIZE + 50);
-        crate::api::switch_to(&mut h.app, root.clone());
+        crate::vaults::switch_to(&mut h.app, root.clone());
         h.wait_indexed();
         let sent = parse(&h.take());
 
@@ -516,7 +516,7 @@ mod tests {
         write_notes(&first, "First", 3);
         let ids = write_notes(&second, "Second", 2);
 
-        crate::api::switch_to(&mut h.app, first.clone());
+        crate::vaults::switch_to(&mut h.app, first.clone());
         // The first indexing's worker queues its batches and its end meanwhile.
         let deadline = Instant::now() + Duration::from_secs(5);
         while h.ui.queued() < 3 {
@@ -526,7 +526,7 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(1));
         }
-        crate::api::switch_to(&mut h.app, second.clone());
+        crate::vaults::switch_to(&mut h.app, second.clone());
         h.wait_indexed();
         let sent = parse(&h.take());
 
@@ -552,7 +552,7 @@ mod tests {
     /// Open `root` as a switch does, and wait for its indexing and for the
     /// catalog's rows, which the next open would drop.
     fn open(h: &mut Harness, root: &Path) {
-        crate::api::switch_to(&mut h.app, root.to_path_buf());
+        crate::vaults::switch_to(&mut h.app, root.to_path_buf());
         h.wait_indexed();
         h.app.vault.catalog().locals();
         h.take();

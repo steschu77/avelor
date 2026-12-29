@@ -95,7 +95,7 @@ mod tests {
     use super::by;
     use crate::config::load_config;
     use crate::testing::Harness;
-    use crate::{api, chat, edits};
+    use crate::{chat, edits, vaults};
     use av_utils::id::Id;
     use av_vault::document::{Document, FileFormat};
     use av_vault::envelope::{ConversationMessage, Roles, Source};
@@ -321,7 +321,7 @@ mod tests {
         let mut h = household("me-each");
         set(&mut h, json!(ALEX));
         let other = h.dir().join("other");
-        api::switch_to(&mut h.app, other);
+        vaults::switch_to(&mut h.app, other);
         h.wait_indexed();
         assert_eq!(set(&mut h, json!(OMA))["ok"], json!([ALEX, OMA]));
         assert_eq!(

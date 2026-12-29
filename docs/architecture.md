@@ -266,7 +266,7 @@ of reach, the key refused, nothing left to pay with, the model gone, too
 many requests (`ai::meets_all`). The item that met it is asked again on
 Resume, not counted as failed. Stop ends a paused job as a running one. A
 vault switch stops the jobs bound to the vault and the assistant's replies,
-and opens the new vault once they have ended (`switch_to` in `api.rs`,
+and opens the new vault once they have ended (`switch_to` in `vaults.rs`,
 through `App::stop_vault_jobs`), stopping a reply begun meanwhile; Rebuild
 index opens the same vault this way. Those that keep a journal go on when
 their vault is open again (`#journal`). A new long operation becomes a job
@@ -510,7 +510,9 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
 | `jobs.rs` | the jobs helper: a job's kind (`JobKind`); start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, what waits for the end of the vault's jobs (`stop_vault_jobs`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
 | `journal.rs` | a job's journal on this PC (`Journal`, `Work`, its lines) and what a vault's journals say is left (`left`): the chain, what ended the app twice; its tests |
-| `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, once the old vault's jobs have ended, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
+| `api.rs` | the app's own commands: `ready`, `set_prefs`, `window`, `page_error` |
+| `vaults.rs` | the vault's lifecycle: `switch_vault`, once the old vault's jobs have ended (`switch_to`), `new_vault`, a vault opened with its accounts, watches and settings (`open_vault`), `vault_shown`, `rebuild_index`, `reveal_vault` |
+| `open.rs` | what Avelor opens outside: `open_url`, `open_file` and the types it opens (`may_open`), `show_file`, a folder shown (`reveal`), a navigation the web view refused (`open_refused`) |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the versions held, kept when nobody answers (`keep_held`); their dispatch tests |
 | `edits.rs` | what the commands that edit the vault share: an edit's answer (`answer`, with `Conflict`), what a step names an entity by (`named`), the copy a conflict leaves (`keep_conflict_copy`, calendar sync's too) |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |
@@ -595,7 +597,7 @@ its meaning.
 - the window active again (`App::on_activated`);
 - the clock (`App::on_clock`);
 - the window state;
-- a navigation the web view refused (`api::open_refused`).
+- a navigation the web view refused (`open::open_refused`).
 
 Each platform's window only turns its native events into calls on it,
 so the subtle part is written once:
@@ -628,7 +630,7 @@ literal.
 - **No way out**: the page's own load goes through, every navigation after
   it and every new window is refused (`hold`); the app opens a web, email
   or phone link in its default app, as `open_url` does
-  (`api::open_refused`), and only logs anything else. The page refuses a
+  (`open::open_refused`), and only logs anything else. The page refuses a
   drop nothing takes, so a file dropped onto the window never replaces it
   (`ui/dropzone.js`).
 - **Release builds**: no context menu and no DevTools; a debug build has
@@ -930,7 +932,7 @@ comes in:
   only web, email or phone links (`is_link`), its images their text. An
   attachment is saved with the mark of the web
   (`architecture.md#platforms`), and opened from the app only if it is a
-  PDF or an image (`api::may_open`).
+  PDF or an image (`open::may_open`).
 - **Files**: PDFs (av-pdf, av-utils' `inflate`), images (`sys::preview`),
   a bank's statements (`bank.rs`), markdown other tools wrote. A
   document's original or a watch's file is opened in its default app only

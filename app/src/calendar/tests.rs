@@ -618,7 +618,7 @@ fn a_calendar_checked_while_the_vault_is_indexed_isnt_made_twice() {
     let access = "  scopes:\n    - calendar: full\n";
     let mut h = with_google("calendar-check-indexing", access, &[calendar_file()]);
     let root = h.vault();
-    crate::api::switch_to(&mut h.app, root);
+    crate::vaults::switch_to(&mut h.app, root);
     assert!(h.app.indexing());
     let calendar = json!({ "id": "cal1", "name": "Personal", "color": null });
     let args = json!({ "account": CONNECTED, "calendar": calendar, "selected": true });
@@ -1155,7 +1155,7 @@ fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
 
     // Opening the vault again: the indexing runs first.
     let root = h.vault();
-    crate::api::switch_to(&mut h.app, root.clone());
+    crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(h.app.indexing());
     auto_sync(&mut h.app, now);
     assert!(h.app.calendar.auto.listing.is_none(), "the indexing runs");
@@ -1214,7 +1214,7 @@ fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     let mut h = with_google("calendar-auto-indexing", FULL, &[calendar_file()]);
     let key = switch_on(&mut h);
     let root = h.vault();
-    crate::api::switch_to(&mut h.app, root.clone());
+    crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(h.app.indexing());
     on_auto_listed(&mut h.app, key.clone(), Some(root), listed(true));
     assert!(h.app.calendar.sync.is_none());
@@ -1386,7 +1386,7 @@ fn an_event_in_edit_mode_is_synced_when_the_edit_ends() {
 
     h.call("set_editing", json!({ "ids": [EV] }));
     let root = h.vault();
-    crate::api::switch_to(&mut h.app, root.clone());
+    crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(!h.app.documents.is_editing(&ev), "a vault opened");
 }
 

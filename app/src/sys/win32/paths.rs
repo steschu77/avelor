@@ -34,7 +34,7 @@ pub fn home_dir() -> PathBuf {
 
 // ----------------------------------------------------------------------------
 /// The user's Documents folder, where a new vault goes unless the user picks
-/// another (`api::new_vault`); the profile's `Documents` if Windows names
+/// another (`vaults::new_vault`); the profile's `Documents` if Windows names
 /// none.
 pub fn documents_dir() -> PathBuf {
     known_folder(&FOLDERID_Documents).unwrap_or_else(|e| {

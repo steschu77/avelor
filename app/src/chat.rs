@@ -2115,7 +2115,7 @@ mod tests {
         let sync = h
             .app
             .start_job(&crate::calendar::SYNC, Text::new("email.fetching"), 1);
-        crate::api::switch_to(&mut h.app, other.clone());
+        crate::vaults::switch_to(&mut h.app, other.clone());
         h.run_queue();
 
         let args = json!({ "conversation": CHAT_ID, "retry": Q1 });

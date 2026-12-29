@@ -21,9 +21,9 @@ use serde::Deserialize;
 use serde::Serialize;
 
 use crate::analysis;
-use crate::api::may_open;
 use crate::app::App;
 use crate::app::Task;
+use crate::open::may_open;
 use crate::protocol::Req;
 use crate::sys;
 use crate::texts::Text;
@@ -244,7 +244,7 @@ fn listing<'a>(app: &'a App, watch: Id, files: &'a [FolderFile]) -> Listing<'a> 
 /// `scan_open {watch, file}`: open the file in its default app (an image in
 /// the Photos app), once the handler has returned (`ShellExecuteW` may run
 /// a modal loop, as for `open_url`); only a file inside the watch's folder,
-/// and only a PDF or an image (`api::may_open`): the folder may be
+/// and only a PDF or an image (`open::may_open`): the folder may be
 /// Downloads.
 pub fn scan_open(app: &mut App, req: Req, request: OpenRequest) {
     let root = match app.watches.get(request.watch) {

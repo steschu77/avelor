@@ -265,7 +265,7 @@ mod tests {
         for (path, text) in &files {
             write(&root.join(path), text);
         }
-        crate::api::switch_to(&mut h.app, root.clone());
+        crate::vaults::switch_to(&mut h.app, root.clone());
         h.wait_indexed();
         h
     }
@@ -296,7 +296,7 @@ mod tests {
         let mut h = h;
         let other = h.vault().with_file_name("other");
         fs::create_dir_all(&other).unwrap();
-        crate::api::switch_to(&mut h.app, other.clone());
+        crate::vaults::switch_to(&mut h.app, other.clone());
         h.wait_indexed();
         let sent = parse(&h.take());
         let accounts = sent.iter().find(|m| m["ev"] == "accounts").unwrap();
@@ -415,7 +415,7 @@ mod tests {
         let mut h = with_accounts("account-no-client", false);
         h.app.oauth = OAuth::default();
         let root = h.vault();
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         h.wait_indexed();
         h.take();
         let sent = h.call(

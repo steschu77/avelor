@@ -99,9 +99,9 @@ impl Shell {
     // ------------------------------------------------------------------------
     /// The web view refused to leave the page for `url`: a navigation or a
     /// new window (`architecture.md#platforms`). `App` opens a link in its
-    /// default app (`api::open_refused`).
+    /// default app (`open::open_refused`).
     pub fn on_refused(&self, url: String) {
-        let _ = self.queue(move |app| crate::api::open_refused(app, url));
+        let _ = self.queue(move |app| crate::open::open_refused(app, url));
     }
 
     // ------------------------------------------------------------------------
@@ -289,7 +289,7 @@ mod tests {
             Box::new(|_| {}),
         );
         let root = dir.join("vault");
-        let _ = shell.queue(move |app| crate::api::switch_to(app, root));
+        let _ = shell.queue(move |app| crate::vaults::switch_to(app, root));
         assert!(!shell.removes());
 
         let opened = |shell: &Shell| {

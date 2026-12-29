@@ -17,11 +17,11 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::ai::accounts::EnvKeys;
-use crate::api;
 use crate::app::{App, UiQueue, UiTask};
 use crate::config::load_config;
 use crate::google::oauth::GoogleClient;
 use crate::sys::Folders;
+use crate::vaults;
 use crate::window::UiSignal;
 use av_google::auth::{OAuth, OAuthClient};
 use av_pdf::{Dict, Object, Stream, Writer};
@@ -69,7 +69,7 @@ impl Harness {
 
     // ------------------------------------------------------------------------
     /// An `App` with a vault of `files` (vault-relative path, text), opened and
-    /// indexed as the app does it (`api::switch_to`); what the indexing sent is
+    /// indexed as the app does it (`vaults::switch_to`); what the indexing sent is
     /// dropped.
     pub fn with_vault(name: &str, files: &[(impl AsRef<Path>, impl AsRef<str>)]) -> Self {
         let mut harness = Self::new(name);
@@ -79,7 +79,7 @@ impl Harness {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text.as_ref()).unwrap();
         }
-        api::switch_to(&mut harness.app, root.clone());
+        vaults::switch_to(&mut harness.app, root.clone());
         harness.wait_indexed();
         harness.take();
         harness
@@ -91,7 +91,7 @@ impl Harness {
     /// meanwhile.
     pub fn reopen(&mut self) -> Vec<String> {
         let root = self.vault();
-        api::switch_to(&mut self.app, root);
+        vaults::switch_to(&mut self.app, root);
         self.wait_indexed();
         self.take()
     }
@@ -492,7 +492,7 @@ pub fn with_google(name: &str, google: &str, files: &[(&str, String)]) -> Harnes
     }
     let token = h.app.config.dir().join(format!("{CONNECTED}.token"));
     std::fs::write(token, av_utils::secret::protect(b"1//token").unwrap()).unwrap();
-    api::switch_to(&mut h.app, root.clone());
+    vaults::switch_to(&mut h.app, root.clone());
     h.wait_indexed();
     h.take();
     h

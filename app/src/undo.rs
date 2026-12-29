@@ -302,7 +302,7 @@ mod tests {
         let (mut h, ids) = notes("undo-reopened", 1);
         h.call("set_title", json!({ "id": ids[0], "title": "Renamed" }));
         let root = h.vault();
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         h.wait_indexed();
         let sent = h.call("undo", json!({}));
         assert_eq!(notice(&sent).1, "Nothing to undo");

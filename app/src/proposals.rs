@@ -206,7 +206,7 @@ mod tests {
         h.call("apply_proposals", both());
         let before = h.files();
         let root = h.vault();
-        crate::api::switch_to(&mut h.app, root);
+        crate::vaults::switch_to(&mut h.app, root);
         assert!(h.app.indexing());
         let request = json!({ "id": 7, "cmd": "apply_proposals", "args": both() });
         h.app.on_web_message(request.to_string());

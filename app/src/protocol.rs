@@ -19,6 +19,7 @@ use crate::google;
 use crate::google::accounts::{CalendarSource, Level};
 use crate::kept;
 use crate::me;
+use crate::open;
 use crate::proposals;
 use crate::recurring_payments;
 use crate::scans;
@@ -29,6 +30,7 @@ use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::trash;
 use crate::undo;
+use crate::vaults;
 use crate::watches;
 use crate::{accounts, ai};
 use crate::{chat, vault_settings};
@@ -210,7 +212,7 @@ struct SwitchTo {
 }
 
 /// `{name, parent?}`: the new vault's folder name, and where it goes; none:
-/// the default (`api::vaults_in`).
+/// the default (`vaults::vaults_in`).
 #[derive(Deserialize)]
 struct NewVault {
     name: String,
@@ -580,8 +582,8 @@ fn route(app: &mut App, req: Req, command: Command) {
     use Index as S;
     match command {
         Command::Ready => api::ready(app, req),
-        Command::SwitchVault(a) => api::switch_vault(app, req, a.path, a.sure),
-        Command::NewVault(a) => api::new_vault(app, req, &a.name, a.parent),
+        Command::SwitchVault(a) => vaults::switch_vault(app, req, a.path, a.sure),
+        Command::NewVault(a) => vaults::new_vault(app, req, &a.name, a.parent),
         Command::SetPrefs(a) => api::set_prefs(app, req, a.prefs),
         Command::SetLanguage(a) => settings::set_language(app, req, a),
         Command::SetTheme(a) => settings::set_theme(app, req, a),
@@ -592,14 +594,14 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::About => about::about(app, req),
         Command::RevealLog => about::reveal_log(app, req),
         Command::SetVaultSettings(a) => vault_settings::set_vault_settings(app, req, a),
-        Command::RevealVault => api::reveal_vault(app, req),
-        Command::RebuildIndex => api::rebuild_index(app, req),
-        Command::VaultShown => api::vault_shown(app, req),
+        Command::RevealVault => vaults::reveal_vault(app, req),
+        Command::RebuildIndex => vaults::rebuild_index(app, req),
+        Command::VaultShown => vaults::vault_shown(app, req),
         Command::Window(a) => api::window(app, req, a.step),
         Command::Search(a) => search::search(app, req, a.text),
-        Command::OpenUrl(a) => api::open_url(app, req, a.url),
-        Command::OpenFile(a) => api::open_file(app, req, a.id),
-        Command::ShowFile(a) => api::show_file(app, req, a.id),
+        Command::OpenUrl(a) => open::open_url(app, req, a.url),
+        Command::OpenFile(a) => open::open_file(app, req, a.id),
+        Command::ShowFile(a) => open::show_file(app, req, a.id),
         Command::CancelJob(a) => jobs::cancel_job(app, req, a.id),
         Command::PauseJob(a) => jobs::pause_job(app, req, a.id),
         Command::ResumeJob(a) => jobs::resume_job(app, req, a.id),

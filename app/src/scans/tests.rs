@@ -53,7 +53,7 @@ fn with_scans_and(name: &str, more: &[(&str, String)]) -> (Harness, PathBuf) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
-    crate::api::switch_to(&mut h.app, root.clone());
+    crate::vaults::switch_to(&mut h.app, root.clone());
     h.wait_indexed();
     h.take();
     (h, folder)
@@ -104,7 +104,7 @@ fn with_pdf_watch(name: &str, account: Option<String>) -> (Harness, PathBuf) {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("ollama.yaml"), account).unwrap();
     }
-    crate::api::switch_to(&mut h.app, root);
+    crate::vaults::switch_to(&mut h.app, root);
     h.wait_indexed();
     h.take();
     (h, folder)

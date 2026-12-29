@@ -31,6 +31,7 @@ mod journal;
 mod kept;
 mod me;
 mod new_entries;
+mod open;
 mod page;
 mod proposals;
 mod protocol;
@@ -48,6 +49,7 @@ mod texts;
 mod trash;
 mod undo;
 mod vault_settings;
+mod vaults;
 mod watches;
 mod window;
 

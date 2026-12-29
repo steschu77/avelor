@@ -24,7 +24,7 @@ pub fn about(app: &mut App, req: Req) {
 /// `reveal_log {}`: the log's folder in the file manager.
 pub fn reveal_log(app: &mut App, req: Req) {
     let folder = app.folders.log.clone();
-    crate::api::reveal(app, req, folder, Text::new("about.log_failed"));
+    crate::open::reveal(app, req, folder, Text::new("about.log_failed"));
 }
 
 // ============================================================================

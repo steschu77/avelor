@@ -559,7 +559,7 @@ fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
 
     // Opening the vault again: the indexing runs first.
     let root = h.vault();
-    crate::api::switch_to(&mut h.app, root.clone());
+    crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(h.app.indexing());
     auto_sync(&mut h.app, now);
     assert!(h.app.email.auto.listing.is_none(), "the indexing runs");
@@ -576,7 +576,7 @@ fn auto_sync_skips_an_account_without_a_client() {
     switch_on(&mut h, json!({}));
     h.app.oauth = OAuth::default();
     let root = h.vault();
-    crate::api::switch_to(&mut h.app, root);
+    crate::vaults::switch_to(&mut h.app, root);
     h.wait_indexed();
     h.take();
     auto_sync(&mut h.app, DateTime::now());
@@ -653,7 +653,7 @@ fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     switch_on(&mut h, json!({}));
     let account = connected_id();
     let root = h.vault();
-    crate::api::switch_to(&mut h.app, root.clone());
+    crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(h.app.indexing());
     let ids = Ok(vec!["g1".into()]);
     on_sync_listed(&mut h.app, account, Some(root), DateTime::now(), ids);

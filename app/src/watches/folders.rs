@@ -325,7 +325,7 @@ mod tests {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         }
-        crate::api::switch_to(&mut h.app, root.clone());
+        crate::vaults::switch_to(&mut h.app, root.clone());
         h.wait_indexed();
         (h, folder)
     }
@@ -362,7 +362,7 @@ mod tests {
 
         let other = h.vault().with_file_name("other");
         fs::create_dir_all(&other).unwrap();
-        crate::api::switch_to(&mut h.app, other.clone());
+        crate::vaults::switch_to(&mut h.app, other.clone());
         h.wait_indexed();
         let watches = events(&h.take(), "watches");
         assert_eq!(watches[0]["data"]["items"], json!([]));
