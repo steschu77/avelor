@@ -282,9 +282,10 @@ share its memory and its processor, so their calls take turns:
 - **One call at a time**, whatever the model and the account. A call under
   way isn't interrupted.
 - **A chat's reply first**, as the user waits for it, then the jobs in the
-  order they started. A job keeps its turn until it is done: it asks for
-  its next call before the turn is passed on. Two jobs in alternation would
-  load their models anew for every item.
+  order they started. A reply's call brings what it needs of the chat
+  (`ReplyCalls`), as a job's kind does. A job keeps its turn until it is
+  done: it asks for its next call before the turn is passed on. Two jobs in
+  alternation would load their models anew for every item.
 - **One model in memory**: before another model than the last one, the last
   is unloaded (`Client::unload`). Ollama keeps a model for five minutes
   after its last request and loads a second one beside it, which can take

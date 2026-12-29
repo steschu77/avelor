@@ -26,7 +26,7 @@ use crate::agent::tools::{self, Ctx, Work};
 use crate::agent::{self, Skill};
 use crate::ai;
 use crate::ai::accounts::Resolved;
-use crate::ai::calls::Caller;
+use crate::ai::calls::{Caller, ReplyCalls};
 use crate::ai::context::Gate;
 use crate::ai::policy::Placeholders;
 use crate::ai::related::Own;
@@ -591,9 +591,17 @@ fn keep_placeholders(app: &mut App, id: Id, placeholders: Placeholders) {
 }
 
 // ----------------------------------------------------------------------------
+/// What a call to the model does with the reply it is for.
+static REPLY: ReplyCalls = ReplyCalls {
+    cancel: cancel_of,
+    set_waiting,
+    failed: call_failed,
+};
+
+// ----------------------------------------------------------------------------
 /// The `Cancel` of the reply being written in the conversation `id`; a
 /// cancelled one if there is none.
-pub fn cancel_of(app: &App, id: Id) -> Cancel {
+fn cancel_of(app: &App, id: Id) -> Cancel {
     if let Some(writing) = app.chat.writing.get(&id) {
         return writing.cancel.clone();
     }
@@ -605,7 +613,7 @@ pub fn cancel_of(app: &App, id: Id) -> Cancel {
 // ----------------------------------------------------------------------------
 /// What the reply being written in the conversation `id` waits for before
 /// its model is asked; `None`: it is asked now.
-pub fn set_waiting(app: &mut App, id: Id, waiting: Option<Text>) {
+fn set_waiting(app: &mut App, id: Id, waiting: Option<Text>) {
     let Some(writing) = app.chat.writing.get_mut(&id) else {
         return;
     };
@@ -659,7 +667,7 @@ fn start_reply(app: &mut App, id: Id, reply: Id) {
 // ----------------------------------------------------------------------------
 /// The model of the reply being written in the conversation `id` couldn't be
 /// asked, for `error`: the reply failed.
-pub fn call_failed(app: &mut App, id: Id, error: &Error) {
+fn call_failed(app: &mut App, id: Id, error: &Error) {
     let Some(writing) = app.chat.writing.get(&id) else {
         return;
     };
@@ -763,7 +771,7 @@ fn ask(app: &mut App, id: Id, reply: Id, request: ChatRequest) {
     let client = ai.client.clone();
     let progress = app.progress(move |app, text: String| on_delta(app, id, reply, call, text));
     app.call_model(
-        Caller::Chat(id),
+        Caller::Reply(id, &REPLY),
         &ai,
         move |cancel| {
             let mut text = String::new();

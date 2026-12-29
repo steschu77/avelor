@@ -10,26 +10,51 @@ use av_utils::id::Id;
 use super::accounts::Resolved;
 use super::policy;
 use crate::app::App;
-use crate::chat;
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
 /// What a call is for.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub enum Caller {
-    /// The reply being written in this conversation.
-    Chat(Id),
+    /// The reply being written in this conversation, with what its call needs
+    /// of it.
+    Reply(Id, &'static ReplyCalls),
     Job(Id),
+}
+
+// ----------------------------------------------------------------------------
+/// What a call does with the reply it is for, each given its conversation.
+#[derive(Debug)]
+pub struct ReplyCalls {
+    /// The `Cancel` its call runs under.
+    pub cancel: fn(&App, Id) -> Cancel,
+    /// What it waits for before its model is asked; `None`: it is asked now.
+    pub set_waiting: fn(&mut App, Id, Option<Text>),
+    /// Its model couldn't be asked.
+    pub failed: fn(&mut App, Id, &Error),
+}
+
+impl PartialEq for Caller {
+    fn eq(&self, other: &Self) -> bool {
+        self.id() == other.id()
+    }
 }
 
 impl Caller {
     // ------------------------------------------------------------------------
-    /// Its place in the order: a chat before every job, as the user waits for
+    fn id(self) -> Id {
+        match self {
+            Caller::Reply(id, _) | Caller::Job(id) => id,
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Its place in the order: a reply before every job, as the user waits for
     /// it, and the jobs as they started (ids sort by time), not as they ask:
     /// two jobs taking turns would load their models anew for every item.
     fn place(self) -> Option<Id> {
         match self {
-            Caller::Chat(_) => None,
+            Caller::Reply(..) => None,
             Caller::Job(id) => Some(id),
         }
     }
@@ -100,7 +125,7 @@ impl App {
         apply: impl FnOnce(&mut App, T) + Send + 'static,
     ) {
         let cancel = match caller {
-            Caller::Chat(id) => chat::cancel_of(self, id),
+            Caller::Reply(id, reply) => (reply.cancel)(self, id),
             Caller::Job(id) => self.job_cancel(id),
         };
         if !policy::is_local(ai.provider, &ai.address, &ai.model) {
@@ -176,7 +201,7 @@ impl App {
     fn not_started(&self, caller: Caller, error: Error) {
         self.ui().send_to_ui(move |app| {
             match caller {
-                Caller::Chat(id) => chat::call_failed(app, id, &error),
+                Caller::Reply(id, reply) => (reply.failed)(app, id, &error),
                 Caller::Job(id) => app.fail_job(id, &error.to_string()),
             }
             app.next_call();
@@ -191,7 +216,7 @@ impl App {
             return;
         };
         let text = match running {
-            Caller::Chat(_) => Text::new("ai.waits_for_chat"),
+            Caller::Reply(..) => Text::new("ai.waits_for_chat"),
             Caller::Job(id) => match self.job_label(id) {
                 Some(label) => Text::new("ai.waits_for").arg("job", label.clone()),
                 None => return, // ended, its call about to return
@@ -211,7 +236,7 @@ impl App {
     // ------------------------------------------------------------------------
     fn tell_waiting(&mut self, caller: Caller, text: Option<Text>) {
         match caller {
-            Caller::Chat(id) => chat::set_waiting(self, id, text),
+            Caller::Reply(id, reply) => (reply.set_waiting)(self, id, text),
             Caller::Job(id) => self.set_job_waiting(id, text),
         }
     }
