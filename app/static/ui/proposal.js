@@ -10,7 +10,7 @@ import { iconEl } from './icons.js';
 export function proposalRow({ key, icon, title, why, end = [], ticked, disabled = false, onTick }) {
   const item = accEl('li');
   const label = accEl('label', 'proposal__row');
-  const box = accEl('input');
+  const box = accEl('input', 'check');
   box.type = 'checkbox';
   box.checked = ticked;
   box.disabled = disabled;

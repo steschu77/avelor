@@ -168,10 +168,6 @@
   margin-left: 16px;
 }
 
-.accounts__pick>input {
-  margin: 0;
-}
-
 .accounts__swatch {
   flex: none;
   width: 10px;

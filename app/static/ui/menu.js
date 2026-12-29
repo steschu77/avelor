@@ -189,7 +189,7 @@ function buildMenu(items, options, sub) {
       mi.setAttribute('aria-expanded', 'false');
     }
     if (checks) {
-      const check = accEl('span', 'menu__check', it.checked ? '\u2713' : '');
+      const check = accEl('span', it.checked ? 'menu__check is-checked' : 'menu__check');
       mi.appendChild(check);
     }
     if (icons) mi.appendChild(iconEl(it.icon ?? ''));

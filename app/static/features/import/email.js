@@ -25,6 +25,7 @@ import { t } from '../../core/text.js';
 import { store, vaultIndexing } from '../../model/state.js';
 import { accounts } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
+import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
 import {
   closeVaultArea, openVaultOp, registerVaultPage,
@@ -646,9 +647,7 @@ function emailSyncView(form) {
   const el = accEl('div', 'accounts__sub');
   const head = accEl('div', 'accounts__sync');
   const enabled = () => !!accounts.get(form.account)?.fetch_email?.auto_sync?.enabled;
-  const check = accEl('button', 'check');
-  check.type = 'button';
-  check.addEventListener('click', () => emailSetSync(form.account, { enabled: !enabled() }));
+  const check = checkButton(() => emailSetSync(form.account, { enabled: !enabled() }));
   const note = accEl('span', 'note');
   const fetch = accEl('button', 'btn push', t('sidebar.menu_fetch'));
   fetch.type = 'button';
@@ -666,9 +665,7 @@ function emailSyncView(form) {
   const fill = account => {
     const sync = account.fetch_email?.auto_sync;
     const on = !!sync?.enabled;
-    check.textContent = on ? '\u2713' : '';
-    check.setAttribute('aria-pressed', String(on));
-    titled(check, on ? t('accounts.stop_sync') : t('email.sync_title'));
+    setCheck(check, on, on ? t('accounts.stop_sync') : t('email.sync_title'));
     note.textContent = on ? t('email.sync_on', { date: pageDate(sync.since, true) }) : t('email.sync_off');
     if (on) {
       attachments.fill({ ...EMAIL_ATTACHMENTS_OFF, ...sync.attachments });
@@ -993,7 +990,6 @@ function emailRow(id) {
     const selected = email.selected.has(id);
     el.classList.toggle('email__row--loading', !header);
     el.classList.toggle('email__row--replace', selected && match.in_vault);
-    box.textContent = selected ? '\u2713' : '';
     el.setAttribute('aria-pressed', String(selected));
     subject.textContent = header ? (header.subject || t('email.no_subject')) : '\u2026';
     date.textContent = header ? shortMonthDate(new Date(header.date)) : '';

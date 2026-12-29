@@ -5,7 +5,7 @@
 // Where (`whereField`); a plain event's rows (`plainEventFields`) and its
 // status (`statusField`).
 
-import { accEl, titled } from '../../core/dom.js';
+import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, durationText, isoInstant, localDay, parseDate } from '../../core/format.js';
 import { addDays, daysBetween, timeFormatIn, zonedInstant, zonedTime } from '../../core/format.js';
 import { t } from '../../core/text.js';
@@ -15,6 +15,7 @@ import {
 } from '../../model/trip.js';
 import { editField, fieldInput } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
+import { checkButton, setCheck } from '../../ui/check.js';
 import { accSeg, keyedSeg } from '../../ui/segmented.js';
 
 // The event `doc` as the host last pushed it: a field outlives the write of
@@ -37,17 +38,14 @@ export function plainEventFields(doc, add, edit) {
 // All day, a check: checked makes the event its first day only, unchecked a
 // timed one from 9:00 to 10:00 on that day, in its zone.
 function allDayCheck(doc, edit) {
-  const check = accEl('button', 'check', doc.all_day ? '\u2713' : '');
-  check.type = 'button';
-  check.setAttribute('aria-pressed', String(doc.all_day));
-  check.dataset.focusKey = 'start:all-day';
-  titled(check, t('event.all_day'));
-  check.addEventListener('click', () => {
+  const check = checkButton(() => {
     const now = latest(doc);
     const zone = zoneOf(now.event, 'start');
     const day = now.all_day ? localDay(now.date) : zonedTime(now.date, zone).day;
     edit(startChange(now, day, now.all_day ? '09:00' : '', zone));
   });
+  check.dataset.focusKey = 'start:all-day';
+  setCheck(check, doc.all_day, t('event.all_day'));
   return check;
 }
 

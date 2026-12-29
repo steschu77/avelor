@@ -4,7 +4,7 @@
 // synced calendar's Work of is its vault entity's (`workOf`); the user's own
 // Google client, in a build without one, is client.js's.
 
-import { accEl, keyedList, placeChildren, titled } from '../../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { pageDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
@@ -15,6 +15,7 @@ import { IMPORT_ICON, iconEl, kindName } from '../../ui/icons.js';
 import {
   detailHead, detailPane, keptFailedRetry, fillItemCard, fillStat, itemCard, notice, statCell, stats,
 } from '../../ui/page.js';
+import { checkButton, setCheck } from '../../ui/check.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { fillEmailSync } from '../import/email.js';
 import { openContactsImport } from '../import/contacts.js';
@@ -242,16 +243,12 @@ function accessRows(account) {
 // A check that has the host sync on its own: on, it says how to stop;
 // off, `start`.
 function fillSyncCheck(check, on, start) {
-  check.textContent = on ? '\u2713' : '';
-  check.setAttribute('aria-pressed', String(on));
-  titled(check, on ? t('accounts.stop_sync') : start);
+  setCheck(check, on, on ? t('accounts.stop_sync') : start);
 }
 
 function syncCheck(onClick) {
   const auto = accEl('label', 'accounts__auto');
-  const check = accEl('button', 'check');
-  check.type = 'button';
-  check.addEventListener('click', onClick);
+  const check = checkButton(onClick);
   auto.append(check, accEl('span', 'label', t('accounts.auto_sync')));
   return { el: auto, check };
 }
@@ -322,7 +319,7 @@ function calendarSources(account) {
 function calendarRow(account) {
   const el = accEl('div', 'accounts__calendar');
   const pick = accEl('label', 'accounts__pick');
-  const box = accEl('input');
+  const box = accEl('input', 'check');
   box.type = 'checkbox';
   const swatch = accEl('span', 'accounts__swatch');
   const name = accEl('span');

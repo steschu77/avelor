@@ -23,6 +23,7 @@ import { faceEl } from '../../ui/face.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { closeVaultArea, failedRetry, notice, openVaultOp, registerVaultPage, replaceVaultPage } from '../../ui/page.js';
+import { checkButton, setCheck } from '../../ui/check.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { informUndoable } from '../../ui/statusbar.js';
 import { selectLens } from '../selection.js';
@@ -467,7 +468,7 @@ function keptRow(draw) {
       kept = { row, tick: tickOf(row), fills: [] };
       kept.el = draw(kept);
     }
-    kept.tick.setAttribute('aria-pressed', String(isTicked(imp, row)));
+    setCheck(kept.tick, isTicked(imp, row));
     for (const fillPick of kept.fills) fillPick(imp);
     return kept.el;
   };
@@ -475,10 +476,10 @@ function keptRow(draw) {
 }
 
 function tickOf(row) {
-  const box = button('\u2713', () => {
+  const box = checkButton(() => {
     imp.ticks.set(keyOf(row), !isTicked(imp, row));
     render();
-  }, 'check');
+  });
   box.setAttribute('aria-label', row.gone ? t('contacts_import.trash_one', { title: row.doc.title }) : row.person.title);
   return box;
 }

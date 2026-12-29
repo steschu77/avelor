@@ -7,7 +7,6 @@
 
 import { accEl, keyedList, oncePerFrame, placeChildren, setAria } from '../../core/dom.js';
 import { pressable } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { rpcOn } from '../../core/rpc.js';
 import { TIME_FORMAT, compareText, pageDate, parseDate } from '../../core/format.js';
@@ -16,6 +15,7 @@ import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
 import { store, vaultIndexing } from '../../model/state.js';
 import { entities, watchSourceKey, watches } from '../../model/entities.js';
+import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { penButton } from '../../ui/field.js';
@@ -569,9 +569,7 @@ function buildScanFiles() {
   f.note = accEl('span', 'section-head__note');
   // the check that lists the files in the vault too, to read them again
   f.show = accEl('label', 'scans__show');
-  f.showCheck = accEl('button', 'check');
-  f.showCheck.type = 'button';
-  f.showCheck.addEventListener('click', () => {
+  f.showCheck = checkButton(() => {
     scan.showInVault = !scan.showInVault;
     scheduleRenderScans();
   });
@@ -614,9 +612,7 @@ function fillScanFiles() {
     : [t('scans.to_read', { n: fresh }), inVault && t('email.in_vault_n', { n: inVault }),
       t('scans.listed_at', { time: TIME_FORMAT.format(scan.listed) })]
       .filter(Boolean).join(' \u00b7 ');
-  f.showCheck.textContent = scan.showInVault ? '\u2713' : '';
-  f.showCheck.setAttribute('aria-pressed', String(scan.showInVault));
-  titled(f.showCheck, scan.showInVault ? t('scans.hide_in_vault') : t('scans.list_in_vault'));
+  setCheck(f.showCheck, scan.showInVault, scan.showInVault ? t('scans.hide_in_vault') : t('scans.list_in_vault'));
   f.showLabel.textContent = t('scans.show_in_vault', { n: inVault });
   f.again.disabled = scan.listing;
   placeChildren(f.head, [f.note, ...(inVault ? [f.show] : []), f.again]);
@@ -860,9 +856,7 @@ function scanDocRow({ doc, arranges }) {
 function buildScanDoc(doc, arranges) {
   const k = { importOne: null, armed: null };
   k.row = accEl('div', 'list-row import__doc');
-  k.check = accEl('button', 'check');
-  k.check.type = 'button';
-  k.check.addEventListener('click', () => {
+  k.check = checkButton(() => {
     doc.checked = !doc.checked;
     scheduleRenderScans();
   });
@@ -908,9 +902,7 @@ function buildScanDoc(doc, arranges) {
 function fillScanDoc(k, doc, pages, arranges) {
   const replaces = scanDocReplaces(doc);
   k.row.classList.toggle('import__doc--replace', !!replaces);
-  k.check.textContent = doc.checked ? '\u2713' : '';
-  k.check.setAttribute('aria-pressed', String(doc.checked));
-  titled(k.check, doc.checked ? t('scans.leave_out') : t('scans.include'));
+  setCheck(k.check, doc.checked, doc.checked ? t('scans.leave_out') : t('scans.include'));
   const title = scanDocTitle(doc);
   if (k.title.value !== title) k.title.value = title;
 

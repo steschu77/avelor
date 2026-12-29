@@ -5,7 +5,7 @@
 // shows as text with its pen. A model picker's way here is the `models.open`
 // action.
 
-import { accEl, keyedList, placeChildren, titled } from '../../core/dom.js';
+import { accEl, keyedList, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
@@ -17,6 +17,7 @@ import {
   addTile, detailHead, detailPane, draftKind, fillItemCard, fillStat, focusOnPage, itemCard, keptFailedRetry, listDetailPage,
   listSection, markCurrent, notice, openVaultOp, pageList, registerView, sentDrafts, stat, statCell, stats,
 } from '../../ui/page.js';
+import { checkButton, setCheck } from '../../ui/check.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { vaultButtons } from '../welcome.js';
 import { fieldEditKey, fieldEdits, fillPenField, penField } from '../../ui/field.js';
@@ -701,9 +702,7 @@ function aiModelsPart(id, kind) {
 
 function aiModelRow(account, modelId) {
   const el = accEl('div', 'list-row ai-models__row');
-  const check = accEl('button', 'check');
-  check.type = 'button';
-  check.addEventListener('click', () => aiToggleOffered(account, modelId, !aiSettings(account).offered.includes(modelId)));
+  const check = checkButton(() => aiToggleOffered(account, modelId, !aiSettings(account).offered.includes(modelId)));
   const name = accEl('span', 'mono ai-models__id', modelId);
   const price = accEl('span', 'mono mono--small ai-models__price');
   const uses = accEl('span', 'ai-models__uses');
@@ -712,9 +711,7 @@ function aiModelRow(account, modelId) {
   const fill = ({ model, ticked }) => {
     el.classList.toggle('ai-models__row--off', !ticked);
     el.classList.toggle('ai-models__row--gone', !!model.missing);
-    check.textContent = ticked ? '\u2713' : '';
-    check.setAttribute('aria-pressed', String(ticked));
-    titled(check, ticked ? t('accounts.stop_offering') : t('accounts.offer'));
+    setCheck(check, ticked, ticked ? t('accounts.stop_offering') : t('accounts.offer'));
     if (model.name && model.name !== model.id) name.title = model.name;
     else name.removeAttribute('title');
     price.textContent = model.missing ? '\u2014' : aiPrice(model.price);

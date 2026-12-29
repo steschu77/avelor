@@ -22,6 +22,7 @@ import { entities, parseContact, watches } from '../../model/entities.js';
 import { ACCOUNT_TYPES, ledger, statementsOf } from '../../model/bank.js';
 import { setBankAccountLocal, structureCall } from '../../model/structure.js';
 import { showMenu } from '../../ui/menu.js';
+import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { IMPORT_ICON, KIND_ICONS } from '../../ui/icons.js';
@@ -963,11 +964,8 @@ export function watchSetModel(id, step, choice, onError = null) {
 // of the model it runs with (`where`), if it sends the file to an AI.
 function watchStep(name, label, onToggle = null) {
   const row = accEl('div', 'step');
-  const check = accEl('button', 'check');
-  check.type = 'button';
-  if (onToggle) {
-    check.addEventListener('click', onToggle);
-  } else {
+  const check = checkButton(onToggle);
+  if (!onToggle) {
     check.setAttribute('aria-disabled', 'true');
     titled(check, t('watch.always_runs'));
   }
@@ -978,9 +976,7 @@ function watchStep(name, label, onToggle = null) {
   const model = accEl('span', 'meta step__model');
   row.append(check, body, model);
   const fill = ({ on = true, note, options = null, hint = null, where = null }) => {
-    check.textContent = on ? '\u2713' : '';
-    check.setAttribute('aria-pressed', String(on));
-    if (onToggle) titled(check, on ? t('watch.turn_off') : t('watch.turn_on'));
+    setCheck(check, on, onToggle && (on ? t('watch.turn_off') : t('watch.turn_on')));
     noteEl.textContent = note;
     placeChildren(body, [title, noteEl, ...(options ? [options] : []), ...(hint ? [hint] : [])]);
     placeChildren(model, where ? [where] : []);
