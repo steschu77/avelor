@@ -17,6 +17,16 @@ Avelor is my attempt to build that tool. It is developed for practical everyday 
 
 It is a personal project, not a commercial product or a claim to have solved personal information management. The goal is to make private-life paperwork more manageable, one useful feature at a time.
 
+## What to Expect
+
+Avelor is an early version, for people who don't mind building it and setting it up:
+
+- **Its file format can still change**, without a migration. Your files stay readable Markdown and YAML; keep a backup of the folder.
+- **Email, calendars, and contacts come from Google only**, through an OAuth client you make once in a Google Cloud project of your own ([how to make one](docs/accounts.md#own-client)). There is no IMAP, CalDAV, or Outlook, and Avelor sends no email.
+- **AI is optional.** Without a model you can write, file, search, and link, sync with Google, and import PDFs that have a text layer. Reading scans, the analysis, and the assistant need a provider's API key or a local Ollama model.
+- **It runs on one PC**, with no phone app and no sync between devices of its own.
+- **It is made for a personal archive.** With 10,000 documents and more, the document list takes seconds to open.
+
 ## Core Principles
 
 - **Your files are the source of truth.** A vault is a user-owned folder of plain Markdown and YAML files, not a proprietary database. You can inspect, back up, edit, and move your data with ordinary tools.
@@ -38,10 +48,10 @@ The window shows its page in the system's web view (WebView2 on Windows, WebKitG
 
 ## Features
 
-- **A vault of plain files.** Documents, emails, notes, tasks, events, contacts, lists, and records are Markdown and YAML files in a folder you own. Edits are saved straight to the file; deleted entities move to a trash folder inside the vault.
+- **A vault of plain files.** Documents, emails, notes, tasks, events, contacts, lists, and records are Markdown and YAML files in a folder you own. Edits are saved straight to the file, and Ctrl+Z takes the last one back; what you delete moves to a trash folder inside the vault.
 - **Lenses on your data.** A dashboard of cards (the week, tasks, upcoming events, payments, recent files), a document list, a timeline, a calendar, a bank view, and your contacts by circle, closest first, each following one filter by project, source, or words. One more lens is for chats about a project or the whole vault.
 - **Projects, threads, and links.** Documents are grouped into projects and threads, linked to each other (a task to its letter, a payment to its bill), and labeled.
-- **A WYSIWYG editor.** Lists, checklists, tables, code blocks, links, and images, written back to Markdown; a change made to a file outside the app is taken in without losing yours.
+- **A WYSIWYG editor.** Lists, checklists, tables, code blocks, and links, written back to Markdown (an image from the web stays in the text, but isn't loaded); a change made to a file outside the app is taken in without losing yours.
 - **Google account sync.** Gmail and Google Calendar sync into the vault: email fetched by a filter or kept in sync automatically, its attachments saved and new email announced; calendars two-way with full access, an event changed on both sides kept as a copy, never overwritten. Contacts are imported once you have reviewed them, and read again every day if you like.
 - **Imports.** Scans and PDFs are imported from folders on your PC, scanned pages arranged into documents, and an email's attachments are read with it. A PDF with a text layer is read on your PC without a model; images and image-based PDFs are read by an AI model's OCR. The original file can stay beside its document.
 - **Bank accounts.** comdirect's account statements, its CSV export, are imported into the bank view, transfers between your accounts paired; a recurring payment, set up from one of its transactions, finds the later ones. Other banks' exports aren't read.
@@ -50,7 +60,7 @@ The window shows its page in the system's web view (WebView2 on Windows, WebKitG
 - **You decide what a model reads.** An entry can be open to any model, masked (a model elsewhere gets placeholders for its values), kept to models on your PC, or sealed from all of them. Bank accounts and their statements are masked unless you change it.
 - **Analysis.** New email and imported documents are sorted by a model of your choice (what it is, a clean title, a document's date, labels, projects); a closer look adds the points to check, the questions to ask and the tasks it proposes (made only when you apply them), for an email a draft reply, as a conversation. This work can be paused, and goes on after a restart.
 - **In your language.** English, German, and Spanish: the system's language or the one picked in Settings, informal by default and formal on request. A new language is a catalog of texts, checked by a script.
-- **Light or dark, by mouse or keyboard.** Avelor follows the system's light or dark theme, on Windows its title bar too; every control is in the keyboard's reach, with a visible focus, and every place, entry and command is found by its name (Ctrl+Shift+P).
+- **Light or dark, by mouse or keyboard.** Avelor follows the system's light or dark theme, or the one picked in Settings, on Windows its title bar too; nearly everything is in the keyboard's reach, with a visible focus, and every place, entry and command is found by its name (Ctrl+Shift+P).
 
 ## How It Compares
 
@@ -65,7 +75,8 @@ Avelor builds on ideas found in several existing tools for managing personal inf
 
 ## Building
 
-On Linux GTK 4.10 or later with its development files, and SQLite's
+Avelor needs Rust 1.100 or later; on Windows also the WebView2 Runtime,
+which Windows 11 has. On Linux it needs GTK 4.10 or later with its development files, and SQLite's
 (`libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `libsqlite3-dev` on Ubuntu
 24.04 and later):
 
@@ -78,10 +89,10 @@ cargo run
 ```
 
 To open the sample vault instead of the last one, forge it into
-`data/forged` first (Python 3 with PyYAML; forging again undoes edits):
+`data/forged` first (Python 3 with PyYAML, `python` on Windows; forging again undoes edits):
 
 ```sh
-python tools/forge/forge.py
+python3 tools/forge/forge.py
 cargo run -- data/forged
 ```
 
