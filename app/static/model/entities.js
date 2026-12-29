@@ -208,13 +208,16 @@ export function addedBy(doc) {
 
 // ----------------------------------------------------------------------------
 // The source `doc` came from, as the sidebar keys it: `created` for an
-// entity made in the app; a statement by the statements watch of its
+// entity made in the app, but an event in a Google calendar by that
+// calendar, before its first sync as after it; a statement by the statements watch of its
 // account, whichever watch imported it, else like a scan by the folder
 // watch it came from (`watchSourceKey`, from `import.watch` or
 // `scan.watch`); as `accountSources` keys them, email and contacts by
 // their account, events by their calendar entity, whose remote block names
 // the Google calendar (`calendar-id`, vault.md#remote).
 export function sourceKeyOf(doc) {
+  const synced = doc.kind === 'event' && calendarSourceKey(entities.get(doc.event?.calendar));
+  if (synced) return synced;
   if (sourceKind(doc.source) === 'created') return 'created';
   const own = doc.statement?.account ? accountWatch(doc.statement.account) : null;
   if (own) return watchSourceKey(own.id);
@@ -223,13 +226,15 @@ export function sourceKeyOf(doc) {
   const account = doc.source?.remote?.account;
   if (doc.kind === 'email' && account) return `${account}\nemail`;
   if (doc.kind === 'contact' && account) return `${account}\ncontacts`;
-  if (doc.kind === 'event') {
-    const calendar = entities.get(doc.event?.calendar);
-    const calendarAccount = calendar?.source?.remote?.account;
-    const calendarId = remoteCalendarId(calendar);
-    if (calendarAccount && calendarId) return `${calendarAccount}\ncalendar\n${calendarId}`;
-  }
   return null;
+}
+
+// The key of the Google calendar a calendar entity syncs with; null for one
+// that doesn't.
+function calendarSourceKey(calendar) {
+  const account = calendar?.source?.remote?.account;
+  const id = remoteCalendarId(calendar);
+  return account && id ? `${account}\ncalendar\n${id}` : null;
 }
 
 // The Google calendar a calendar entity syncs with, by its remote block's

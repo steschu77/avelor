@@ -162,7 +162,8 @@ the Vault page alone.
   folded under an "Archived" row at the end, still selectable
   (`projectsInOrder`). Creating and editing projects, and dropping rows on
   them, is `panel.md#projects`.
-- **Sources**: "Created Here" (what was made in the app); each enabled
+- **Sources**: "Created Here" (what was made in the app, but an event in a
+  Google calendar, which is under that calendar at once); each enabled
   folder watch under its name, a statements watch under its account's
   (its account's statements, whichever watch imported them), with its
   import in its menu (`import.md#folder-watches`); per

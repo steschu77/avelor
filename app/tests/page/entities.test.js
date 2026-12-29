@@ -118,6 +118,8 @@ test("the source of an event is the Google calendar its own syncs with", () => {
     { id: 'own', kind: 'calendar', source: { created: {} } }, { id: 'half', kind: 'calendar', source: { remote: { account: 'g', remote: [] } } },
   );
   equal(['family', 'own', 'half', 'gone'].map(id => sourceKeyOf({ kind: 'event', event: { calendar: id }, source: null })), ['g\ncalendar\nfam@google', null, null, null]);
+  const made = id => sourceKeyOf({ kind: 'event', event: { calendar: id }, source: { created: {} } });
+  equal(['family', 'own', undefined].map(made), ['g\ncalendar\nfam@google', 'created', 'created']);
 });
 
 test('the source of a scan or an import is its folder watch', () => {
