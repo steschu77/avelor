@@ -38,6 +38,15 @@ const CHAT_TITLE_CHARS: usize = 60;
 const LITE_ATTEMPTS: u32 = 3;
 
 // ----------------------------------------------------------------------------
+/// The analysis of emails and documents, or of a watch's scans.
+pub static ANALYSIS: JobKind = JobKind {
+    name: "Analysis",
+    vault_bound: true,
+    stop: Some(stop),
+    resume: Some(resume),
+};
+
+// ----------------------------------------------------------------------------
 /// One analysis: its model, the vault's context, what is left to ask about
 /// and the one being asked about.
 pub(super) struct Run {
@@ -416,7 +425,7 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
         (0, _) => Text::new("ai.failed.documents"),
         _ => Text::new("ai.failed.emails_documents"),
     };
-    let job = app.start_job(JobKind::EmailAnalysis, batch.label(), total);
+    let job = app.start_job(&ANALYSIS, batch.label(), total);
     log::info!(
         "Analysis {job} ({}): {} emails and {documents} documents with {}, {:?}",
         batch.label(),
@@ -701,7 +710,7 @@ fn write(
 /// Stop the analysis `job` (`jobs::stop` has cancelled its request): the
 /// email or document being analysed and those waiting are left, and the
 /// job ends.
-pub fn stop(app: &mut App, job: Id) {
+fn stop(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
     };
@@ -713,7 +722,7 @@ pub fn stop(app: &mut App, job: Id) {
 // ----------------------------------------------------------------------------
 /// Go on with the analysis `job`, which was paused, with its account as it is
 /// now; paused again if that refuses.
-pub fn resume(app: &mut App, job: Id) {
+fn resume(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
     };

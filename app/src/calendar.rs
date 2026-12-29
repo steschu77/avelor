@@ -49,6 +49,16 @@ pub(crate) use auto_sync::{activated, auto_sync, changed, deleted, waiting_delet
 pub(crate) use sources::{list_calendars, set_calendar_source};
 
 // ----------------------------------------------------------------------------
+/// A calendar sync. Stopped, it ends itself: its continuation runs with what
+/// the sync returned, and records what it already did.
+pub static SYNC: JobKind = JobKind {
+    name: "Calendar sync",
+    vault_bound: true,
+    stop: Some(|_, _| {}),
+    resume: None,
+};
+
+// ----------------------------------------------------------------------------
 /// The status of an event deleted in Google.
 const CANCELLED: &str = "cancelled";
 
@@ -393,7 +403,7 @@ fn start(
     (job, events): (SyncJob, PlannedEvents),
 ) -> Id {
     let label = Text::new("calendar.syncing").arg("name", source.name.as_str());
-    let job_id = app.start_job(JobKind::CalendarSync, label, 1);
+    let job_id = app.start_job(&SYNC, label, 1);
     let auto_sync = job.calendar.listed.is_some();
     log::info!(
         "Calendar sync {job_id}: {} of {account}, {} events, {}{}",

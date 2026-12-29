@@ -72,7 +72,7 @@ impl ModelCalls {
 
     // ------------------------------------------------------------------------
     /// Whether a call of `caller` waits for its turn.
-    pub fn waits(&self, caller: Caller) -> bool {
+    fn waits(&self, caller: Caller) -> bool {
         self.waiting.iter().any(|call| call.caller == caller)
     }
 
@@ -119,6 +119,12 @@ impl App {
             }),
         });
         self.next_call();
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether a call of the job `id` waits for its turn.
+    pub fn job_call_waits(&self, id: Id) -> bool {
+        self.calls.waits(Caller::Job(id))
     }
 
     // ------------------------------------------------------------------------
@@ -225,7 +231,7 @@ fn unload(before: &Resolved, next: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jobs::{self, JobKind};
+    use crate::jobs;
     use crate::testing::{FakeOllama, Harness, parse, shown};
     use av_llm::{Client, Provider};
     use serde_json::Value;
@@ -249,7 +255,7 @@ mod tests {
     fn job(h: &mut Harness, label: &str) -> Id {
         std::thread::sleep(std::time::Duration::from_millis(2));
         let label = Text::new("job.notice").arg("job", label).arg("text", "x");
-        h.app.start_job(JobKind::EmailAnalysis, label, 1)
+        h.app.start_job(&crate::analysis::ANALYSIS, label, 1)
     }
 
     // ------------------------------------------------------------------------

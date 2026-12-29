@@ -1213,7 +1213,6 @@ fn title_for(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jobs::JobKind;
     use crate::testing::{self, FakeOllama, Harness, parse, shape};
     use av_utils::datetime::Date;
     use serde_json::{Value, json};
@@ -2026,7 +2025,7 @@ mod tests {
         let what = Text::new("feature.conversations");
         let ai = h.app.ai.choose(picked, what, DateTime::now()).unwrap();
         let label = Text::new("email.fetching").arg("email", "jan@example.com");
-        let job = h.app.start_job(JobKind::EmailAnalysis, label, 2);
+        let job = h.app.start_job(&crate::analysis::ANALYSIS, label, 2);
         let (go, wait) = std::sync::mpsc::channel::<()>();
         let order = Arc::new(Mutex::new(Vec::new()));
         let asked = Arc::clone(&order);
@@ -2115,7 +2114,7 @@ mod tests {
         std::fs::create_dir_all(&other).unwrap();
         let sync = h
             .app
-            .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
+            .start_job(&crate::calendar::SYNC, Text::new("email.fetching"), 1);
         crate::api::switch_to(&mut h.app, other.clone());
         h.run_queue();
 

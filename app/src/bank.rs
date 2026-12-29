@@ -38,6 +38,15 @@ mod plan;
 /// A bank account's types (`bank-account.type`).
 const ACCOUNT_TYPES: [&str; 3] = ["checking", "savings", "credit-card"];
 // ----------------------------------------------------------------------------
+/// A statements import, not stopped: it reads a few small files and is done.
+pub static IMPORT: JobKind = JobKind {
+    name: "Statement import",
+    vault_bound: true,
+    stop: None,
+    resume: None,
+};
+
+// ----------------------------------------------------------------------------
 /// `text` trimmed, if anything is left.
 fn some(text: &str) -> Option<String> {
     let text = text.trim();
@@ -459,7 +468,7 @@ pub fn statements_import(app: &mut App, req: Req, watch: Id) {
     let in_vault = account_origins(app, account.id);
     let label = Text::new("bank.importing").arg("account", account.title.as_str());
     let done = Text::new("bank.imported").arg("account", account.title.as_str());
-    let job = app.start_job(JobKind::StatementImport, label, 1);
+    let job = app.start_job(&IMPORT, label, 1);
     log::info!(
         "Statement import {job}: {} into {}",
         settings.folder,

@@ -28,6 +28,15 @@ pub fn reading() -> Text {
 }
 
 // ----------------------------------------------------------------------------
+/// The reading of attachments.
+pub static READ: JobKind = JobKind {
+    name: "Attachment read",
+    vault_bound: true,
+    stop: Some(stop),
+    resume: Some(resume),
+};
+
+// ----------------------------------------------------------------------------
 /// The reads running (`App::attachments`), by job.
 #[derive(Default)]
 pub struct AttachmentState {
@@ -229,7 +238,7 @@ fn start(app: &mut App, work: ReadWork, written: Vec<Id>, going_on: Option<Going
         return analyse(app, then, Vec::new());
     }
     let total = queue.len();
-    let job = app.start_job(JobKind::AttachmentRead, label, total);
+    let job = app.start_job(&READ, label, total);
     log::info!(
         "Attachment read {job}: {total} files of {email} with {}",
         resolved.model
@@ -450,7 +459,7 @@ fn mark_encrypted(app: &mut App, id: Id) -> Result<(), Text> {
 // ----------------------------------------------------------------------------
 /// Stop the read `job` (`jobs::stop` has cancelled its request): the file
 /// being read and those waiting are left, and the job ends.
-pub fn stop(app: &mut App, job: Id) {
+fn stop(app: &mut App, job: Id) {
     let Some(read) = app.attachments.reads.get_mut(&job) else {
         return;
     };
@@ -462,7 +471,7 @@ pub fn stop(app: &mut App, job: Id) {
 // ----------------------------------------------------------------------------
 /// Go on with the read `job`, which was paused, with its account as it is
 /// now; paused again if that refuses.
-pub fn resume(app: &mut App, job: Id) {
+fn resume(app: &mut App, job: Id) {
     let Some(read) = app.attachments.reads.get_mut(&job) else {
         return;
     };

@@ -9,83 +9,34 @@ use av_utils::id::Id;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::ai::calls::Caller;
-use crate::analysis;
 use crate::app::App;
-use crate::attachments;
-use crate::email;
 use crate::journal::{Begun, Done, GoingOn, Head, Journal, Work};
 use crate::protocol::Req;
-use crate::scans;
 use crate::texts::Text;
 use crate::{api, chat};
 
 // ----------------------------------------------------------------------------
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum JobKind {
-    Indexing,
-    EmailFetch,
-    CalendarSync,
-    ScanRead,
-    EmailAnalysis,
-    AttachmentRead,
-    StatementImport,
-}
-
-impl JobKind {
-    // ------------------------------------------------------------------------
-    /// Whether `cancel_job` can stop it: all but the indexing, as a
-    /// half-indexed vault helps nobody, and a statements import, which reads
-    /// a few small files and is done.
-    fn stoppable(self) -> bool {
-        !matches!(self, JobKind::Indexing | JobKind::StatementImport)
-    }
-
-    // ------------------------------------------------------------------------
-    /// Whether it belongs to the open vault, so a vault switch stops it
-    /// first: it writes into the vault (email fetch, calendar sync, email
-    /// analysis, attachment read, statements import), or reads for one of
-    /// its watches with one of its AI accounts (scan read).
-    fn vault_bound(self) -> bool {
-        matches!(
-            self,
-            JobKind::EmailFetch
-                | JobKind::CalendarSync
-                | JobKind::ScanRead
-                | JobKind::EmailAnalysis
-                | JobKind::AttachmentRead
-                | JobKind::StatementImport
-        )
-    }
-
-    // ------------------------------------------------------------------------
-    /// Whether `pause_job` can pause it: those that have a model take their
-    /// items one after the other (`AiQueue`).
-    fn pausable(self) -> bool {
-        matches!(
-            self,
-            JobKind::ScanRead | JobKind::EmailAnalysis | JobKind::AttachmentRead
-        )
-    }
-
-    // ------------------------------------------------------------------------
+/// A kind of job, declared by the feature that runs it: what the jobs
+/// helper asks of it.
+#[derive(Debug)]
+pub struct JobKind {
     /// What the log calls it.
-    fn name(self) -> &'static str {
-        match self {
-            JobKind::Indexing => "Indexing",
-            JobKind::EmailFetch => "Email fetch",
-            JobKind::CalendarSync => "Calendar sync",
-            JobKind::ScanRead => "Scan read",
-            JobKind::EmailAnalysis => "Analysis",
-            JobKind::AttachmentRead => "Attachment read",
-            JobKind::StatementImport => "Statement import",
-        }
-    }
+    pub name: &'static str,
+    /// Whether it belongs to the open vault, so a vault switch stops it
+    /// first: it writes into the vault, or reads for something of it.
+    pub vault_bound: bool,
+    /// Ends the job, whose requests are cancelled already; none if
+    /// `cancel_job` can't stop it.
+    pub stop: Option<fn(&mut App, Id)>,
+    /// Goes on with the job, which was paused; none if `pause_job` can't
+    /// pause it. A kind that has one takes its items one after the other
+    /// (`AiQueue`).
+    pub resume: Option<fn(&mut App, Id)>,
 }
 
 // ----------------------------------------------------------------------------
 struct Job {
-    kind: JobKind,
+    kind: &'static JobKind,
     label: Text,
     done: usize,
     total: usize,
@@ -220,7 +171,7 @@ fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> se
         Some(_) => "pausing",
         None => "running",
     };
-    let stoppable = !ended && !job.stopping && job.kind.stoppable();
+    let stoppable = !ended && !job.stopping && job.kind.stop.is_some();
     let event = JobEvent {
         id,
         label: &job.label,
@@ -231,7 +182,7 @@ fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> se
         waiting: job.waiting.as_ref().filter(|_| state == "running"),
         why: job.paused.as_ref().and_then(|pause| pause.why.as_ref()),
         stoppable,
-        pausable: stoppable && job.kind.pausable(),
+        pausable: stoppable && job.kind.resume.is_some(),
         answered,
     };
     serde_json::to_value(event).unwrap_or_default()
@@ -240,7 +191,7 @@ fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> se
 impl App {
     // ------------------------------------------------------------------------
     /// Start a job of `kind`, shown as `label` with `total` steps.
-    pub fn start_job(&mut self, kind: JobKind, label: Text, total: usize) -> Id {
+    pub fn start_job(&mut self, kind: &'static JobKind, label: Text, total: usize) -> Id {
         let id = Id::generate();
         let job = Job {
             kind,
@@ -454,7 +405,7 @@ impl App {
             return;
         };
         let said = serde_json::to_string(&summary).unwrap_or_default();
-        log::info!("{} {id}: {said}", job.kind.name());
+        log::info!("{} {id}: {said}", job.kind.name);
         if let Some(journal) = job.journal.take() {
             journal.remove();
         }
@@ -588,7 +539,7 @@ impl App {
             .jobs
             .running
             .iter()
-            .filter(|(_, job)| job.kind.vault_bound())
+            .filter(|(_, job)| job.kind.vault_bound)
             .map(|(id, _)| *id)
             .collect();
         for id in bound {
@@ -622,7 +573,7 @@ impl App {
     /// vault is still running; a reply begun while it waited is stopped
     /// first.
     fn open_pending_vault(&mut self) {
-        if self.jobs.running.values().any(|job| job.kind.vault_bound()) {
+        if self.jobs.running.values().any(|job| job.kind.vault_bound) {
             return;
         }
         if let Some((root, rebuild)) = self.jobs.pending_vault.take() {
@@ -639,7 +590,7 @@ pub fn cancel_job(app: &mut App, req: Req, id: Id) {
     let Some(job) = app.jobs.running.get(&id) else {
         return req.err(Error::NotFound);
     };
-    if !job.kind.stoppable() {
+    if job.kind.stop.is_none() {
         let what = format!("stopping {}", job.label.key);
         return req.err(Error::Unsupported { what });
     }
@@ -652,11 +603,11 @@ pub fn cancel_job(app: &mut App, req: Req, id: Id) {
 /// the one under way is finished, and one whose call to the model waits its
 /// turn waits on.
 pub fn pause_job(app: &mut App, req: Req, id: Id) {
-    let waits = app.calls.waits(Caller::Job(id));
+    let waits = app.job_call_waits(id);
     let Some(job) = app.jobs.running.get_mut(&id) else {
         return req.err(Error::NotFound);
     };
-    if !job.kind.pausable() {
+    if job.kind.resume.is_none() {
         let what = format!("pausing {}", job.label.key);
         return req.err(Error::Unsupported { what });
     }
@@ -690,14 +641,8 @@ pub fn resume_job(app: &mut App, req: Req, id: Id) {
         let kind = job.kind;
         let data = event(id, job, &[], false, false);
         app.post_event("job", data);
-        match kind {
-            JobKind::ScanRead => scans::resume(app),
-            JobKind::EmailAnalysis => analysis::resume(app, id),
-            JobKind::AttachmentRead => attachments::resume(app, id),
-            JobKind::Indexing
-            | JobKind::EmailFetch
-            | JobKind::CalendarSync
-            | JobKind::StatementImport => {}
+        if let Some(resume) = kind.resume {
+            resume(app, id);
         }
         app.next_call();
     }
@@ -715,12 +660,8 @@ pub fn stop(app: &mut App, id: Id) {
     };
     log::info!("Job {id}: stopping");
     app.stop_job(id);
-    match kind {
-        JobKind::EmailFetch => email::stop(app),
-        JobKind::ScanRead => scans::stop_read(app),
-        JobKind::EmailAnalysis => analysis::stop(app, id),
-        JobKind::AttachmentRead => attachments::stop(app, id),
-        JobKind::CalendarSync | JobKind::Indexing | JobKind::StatementImport => {}
+    if let Some(stop) = kind.stop {
+        stop(app, id);
     }
 }
 
@@ -742,6 +683,7 @@ pub(crate) fn count_summary(counts: Vec<(usize, Text)>, none: Text) -> Vec<Text>
 mod tests {
     use super::*;
     use crate::testing::{Harness, shown};
+    use crate::{attachments, bank, calendar, email, indexing, scans};
     use serde_json::{Value, json};
     use std::path::Path;
 
@@ -793,7 +735,7 @@ mod tests {
         let mut h = Harness::new("job-events");
         let id = h
             .app
-            .start_job(JobKind::EmailFetch, Text::new("email.fetching"), 4);
+            .start_job(&email::FETCH, Text::new("email.fetching"), 4);
         h.app.update_job(id, 1, 4);
         stop(&mut h.app, id);
         assert!(h.app.job_stopping(id));
@@ -821,7 +763,7 @@ mod tests {
         let mut h = Harness::new("job-complete");
         let id = h
             .app
-            .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
+            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
         h.app.end_job(id, vec![Text::new("count.new").arg("n", 3)]);
         let sent = h.take();
         let jobs = events(&sent, "job");
@@ -840,7 +782,7 @@ mod tests {
         let watch = Id::generate();
         let id = h
             .app
-            .start_job(JobKind::StatementImport, Text::new("bank.importing"), 1);
+            .start_job(&bank::IMPORT, Text::new("bank.importing"), 1);
         let answer = Answer {
             done: Text::new("bank.imported").arg("account", "Checking"),
             wrote: Wrote::watch(watch),
@@ -859,7 +801,7 @@ mod tests {
 
         let id = h
             .app
-            .start_job(JobKind::StatementImport, Text::new("bank.importing"), 1);
+            .start_job(&bank::IMPORT, Text::new("bank.importing"), 1);
         let answer = Answer {
             done: Text::new("bank.imported"),
             wrote: Wrote::Nothing,
@@ -884,7 +826,7 @@ mod tests {
 
         let indexing = h
             .app
-            .start_job(JobKind::Indexing, Text::new("email.fetching"), 9);
+            .start_job(&indexing::INDEXING, Text::new("email.fetching"), 9);
         let request = json!({ "id": 2, "cmd": "cancel_job", "args": { "id": indexing } });
         let sent = h.send(&request.to_string());
         assert_eq!(reply(&sent, 2)["err"]["code"], "unsupported");
@@ -892,7 +834,7 @@ mod tests {
 
         let read = h
             .app
-            .start_job(JobKind::ScanRead, Text::new("email.fetching"), 2);
+            .start_job(&scans::READ, Text::new("email.fetching"), 2);
         let request = json!({ "id": 3, "cmd": "cancel_job", "args": { "id": read } });
         let sent = h.send(&request.to_string());
         assert_eq!(reply(&sent, 3), json!({ "re": 3, "ok": null }));
@@ -909,12 +851,12 @@ mod tests {
             reply(&h.send(&request.to_string()), 1)
         };
         assert_eq!(pause(&mut h, Id::generate())["err"]["code"], "not_found");
-        for kind in [JobKind::EmailFetch, JobKind::CalendarSync] {
+        for kind in [&email::FETCH, &calendar::SYNC] {
             let id = h.app.start_job(kind, Text::new("email.fetching"), 1);
             assert_eq!(pause(&mut h, id)["err"]["code"], "unsupported");
             assert!(!h.app.jobs.is_paused(id));
         }
-        let read = JobKind::AttachmentRead;
+        let read = &attachments::READ;
         let id = h.app.start_job(read, Text::new("email.fetching"), 1);
         assert_eq!(pause(&mut h, id)["ok"], json!(null));
         assert!(h.app.job_rests(id) && !h.app.job_stopping(id));
@@ -926,7 +868,7 @@ mod tests {
         let mut h = Harness::new("run-job");
         let id = h
             .app
-            .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
+            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
         h.app.stop_job(id);
         h.app.run_job(
             id,
@@ -950,7 +892,7 @@ mod tests {
 
         let sync = h
             .app
-            .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
+            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
         h.take();
         api::switch_to(&mut h.app, other.clone());
         h.run_queue();
@@ -980,7 +922,7 @@ mod tests {
 
         let sync = h
             .app
-            .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
+            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
         api::switch_to(&mut h.app, other.clone());
         assert!(h.app.rebuild_when_stopped());
         h.run_queue();
@@ -1002,7 +944,7 @@ mod tests {
         // Its watch and its AI account belong to the vault.
         let read = h
             .app
-            .start_job(JobKind::ScanRead, Text::new("email.fetching"), 2);
+            .start_job(&scans::READ, Text::new("email.fetching"), 2);
         h.take();
         api::switch_to(&mut h.app, other.clone());
         h.run_queue();

@@ -238,38 +238,39 @@ dialog waits in its modal loop.
 
 ### Jobs <a id="jobs"></a>
 
-`App::start_job` / `update_job` / `end_job` / `run_job` (`jobs.rs`): a
-card per job in the jobs panel (the `job` event, `ui.md#jobs-panel`),
-its requests under one `Cancel`, Stop through `cancel_job {id}`. A stopped
-job's `apply` still runs, so a calendar sync records the pushes it made
-before the stop and ends itself. Feature slots that hold snapshots for
-`apply` (`email.fetch`, `calendar.sync`) stay in their sub-states. A
-failure of one entity (an email, an event) is a `notice` plus the job's
-summary. `end_job` keeps its summary in the log too, under the job's kind;
-`end_job_with` makes it of the job's counts, "stopped · " before
-them. A job the user
-started ends through `end_job_answering`, its `Answer` telling the status
-bar what it did and what it wrote (`Wrote`: nothing, a failure, one
-entity, or a source's entries; `ui.md#status-bar`), which an auto-sync's doesn't. A job that has
-a model take its items one after the other keeps them in an `AiQueue`
-(`ai/queue.rs`), and asks it in turn (`architecture.md#model-calls`).
-Such a job can be paused (`pausable`: the reading of scans or attachments,
-an email analysis): `pause_job` lets the item under way finish and starts
-no other, as its `pump` asks `App::job_rests` first; `resume_job` goes on
-with the account as it is then (`AiAccounts::again`: a new key or address
-counts, but a job that read with a model on this PC never moves to one
-elsewhere). What would meet every item, not one, pauses it too, with the
-reason on its card and in a notice (`App::hold_job`): the spend limit
-reached, the server out of reach, the key refused, nothing left to pay
-with, the model gone, too many requests (`ai::meets_all`). The item that
-met it is asked again on Resume, not counted as failed. Stop ends a
-paused job as a running one. A vault switch stops the jobs bound to the vault and the
-assistant's replies, and opens the new vault once they have ended
-(`switch_vault_when_stopped`), stopping a reply begun meanwhile; Rebuild
-index opens the same vault this
+`App::start_job` / `update_job` / `end_job` / `run_job` (`jobs.rs`): a card
+per job in the jobs panel (the `job` event, `ui.md#jobs-panel`), its
+requests under one `Cancel`, Stop through `cancel_job {id}`. A stopped job's
+`apply` still runs, so a calendar sync records the pushes it made before the
+stop and ends itself. Feature slots that hold snapshots for `apply`
+(`email.fetch`, `calendar.sync`) stay in their sub-states. A failure of one
+entity (an email, an event) is a `notice` plus the job's summary. A job's
+kind is a record its feature declares (`JobKind`): its name in the log,
+whether it is bound to the vault, and the feature's own stop and resume;
+`jobs.rs` knows no feature. `end_job` keeps its summary in the log too,
+under the job's kind; `end_job_with` makes it of the job's counts, "stopped
+· " before them. A job the user started ends through `end_job_answering`,
+its `Answer` telling the status bar what it did and what it wrote (`Wrote`:
+nothing, a failure, one entity, or a source's entries; `ui.md#status-bar`),
+which an auto-sync's doesn't. A job that has a model take its items one
+after the other keeps them in an `AiQueue` (`ai/queue.rs`), and asks it in
+turn (`architecture.md#model-calls`). Such a job can be paused (`pausable`,
+its kind has a `resume`: the reading of scans or attachments, an email
+analysis): `pause_job` lets the item under way finish and starts no other,
+as its `pump` asks `App::job_rests` first; `resume_job` goes on with the
+account as it is then (`AiAccounts::again`: a new key or address counts, but
+a job that read with a model on this PC never moves to one elsewhere). What
+would meet every item, not one, pauses it too, with the reason on its card
+and in a notice (`App::hold_job`): the spend limit reached, the server out
+of reach, the key refused, nothing left to pay with, the model gone, too
+many requests (`ai::meets_all`). The item that met it is asked again on
+Resume, not counted as failed. Stop ends a paused job as a running one. A
+vault switch stops the jobs bound to the vault and the assistant's replies,
+and opens the new vault once they have ended (`switch_vault_when_stopped`),
+stopping a reply begun meanwhile; Rebuild index opens the same vault this
 way. Those that keep a journal go on when their vault is open again
-(`#journal`). A new long operation becomes a job through
-this helper, not a slot with callbacks of its own.
+(`#journal`). A new long operation becomes a job through this helper, not a
+slot with callbacks of its own.
 
 ### Calls to a model <a id="model-calls"></a>
 
@@ -506,7 +507,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` (with tools and tool calls too) |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
-| `jobs.rs` | the jobs helper: start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
+| `jobs.rs` | the jobs helper: a job's kind (`JobKind`); start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
 | `journal.rs` | a job's journal on this PC (`Journal`, `Work`, its lines) and what a vault's journals say is left (`left`): the chain, what ended the app twice; its tests |
 | `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the conflict copy shared with calendar sync (`keep_conflict_copy`, `keep_held`); their dispatch tests |

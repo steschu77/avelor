@@ -82,7 +82,7 @@ fn ended(sent: &[Value]) -> &Value {
 fn begin(h: &mut Harness, events: HashMap<PathBuf, (Id, String)>) -> Id {
     let job_id = h
         .app
-        .start_job(JobKind::CalendarSync, Text::new("email.fetching"), 1);
+        .start_job(&crate::calendar::SYNC, Text::new("email.fetching"), 1);
     h.app.calendar.sync = Some(CalendarSync {
         job_id,
         account: connected(),

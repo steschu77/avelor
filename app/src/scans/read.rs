@@ -30,6 +30,15 @@ use av_vault::markdown::plain_title;
 pub(super) const TITLE_LEN: usize = 80;
 
 // ----------------------------------------------------------------------------
+/// The reading of a watch's scans, one at a time.
+pub static READ: JobKind = JobKind {
+    name: "Scan read",
+    vault_bound: true,
+    stop: Some(|app, _| stop_read(app)),
+    resume: Some(|app, _| resume(app)),
+};
+
+// ----------------------------------------------------------------------------
 /// A read in progress: files of one watch, read one after the other.
 pub(super) struct ScanRead {
     pub(super) job: Id,
@@ -245,7 +254,7 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
         post_progress(app);
     } else {
         let label = reading.arg("watch", watch_name.as_str());
-        let job = app.start_job(JobKind::ScanRead, label, total);
+        let job = app.start_job(&READ, label, total);
         log::info!("Scan read {job}: reading {total} files of {watch_name}");
         app.scans.read = Some(ScanRead {
             job,
@@ -442,7 +451,7 @@ fn post_progress(app: &mut App) {
 /// Stop the read (`jobs::stop`, from `cancel_job` or a vault switch, has
 /// cancelled the file being read): it and the files waiting report
 /// `stopped`, and the job ends.
-pub fn stop_read(app: &mut App) {
+fn stop_read(app: &mut App) {
     let Some(read) = &mut app.scans.read else {
         return;
     };
@@ -458,7 +467,7 @@ pub fn stop_read(app: &mut App) {
 // ----------------------------------------------------------------------------
 /// Go on with the read, which was paused, with its account as it is now;
 /// paused again if that refuses.
-pub fn resume(app: &mut App) {
+fn resume(app: &mut App) {
     let Some(read) = &mut app.scans.read else {
         return;
     };

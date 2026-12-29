@@ -20,7 +20,9 @@ mod fetch;
 mod preview;
 
 pub(crate) use auto_sync::{SyncChange, auto_sync, set_email_sync, vault_opened};
-pub(crate) use fetch::{FetchRequest, email_fetch, go_on, stop};
+#[cfg(test)]
+pub(crate) use fetch::FETCH;
+pub(crate) use fetch::{FetchRequest, email_fetch, go_on};
 pub(crate) use preview::{
     HeadersRequest, SearchRequest, email_headers, email_labels, email_search,
 };

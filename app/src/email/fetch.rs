@@ -43,6 +43,15 @@ const LIMIT_WAIT: Duration = Duration::from_secs(60);
 pub(super) const LIMIT_WAITS: usize = 5;
 
 // ----------------------------------------------------------------------------
+/// An email fetch, one at a time.
+pub static FETCH: JobKind = JobKind {
+    name: "Email fetch",
+    vault_bound: true,
+    stop: Some(|app, _| stop(app)),
+    resume: None,
+};
+
+// ----------------------------------------------------------------------------
 /// An email fetch in progress: the ids still to download, and what the
 /// finished ones came to. Stepped by `pump` / `on_downloaded`.
 pub(super) struct EmailFetch {
@@ -342,7 +351,7 @@ fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> 
     let before = done.created.len() + done.replaced.len() + done.skipped + done.failed;
     let (skipped, account) = (plan.skipped, plan.account);
     let total = plan.queue.len() + skipped + before;
-    let job_id = app.start_job(JobKind::EmailFetch, label, total);
+    let job_id = app.start_job(&FETCH, label, total);
     log::info!(
         "Email fetch {job_id} ({:?}): {total} emails from {account}, {skipped} in the vault already",
         plan.origin
@@ -610,7 +619,7 @@ pub(super) fn on_limit_waited(app: &mut App, job: Id) {
 /// Stop the fetch (`jobs::stop` has cancelled its downloads): nothing more
 /// is written, and the job ends now. Downloads that finish anyway find no
 /// fetch.
-pub fn stop(app: &mut App) {
+fn stop(app: &mut App) {
     if let Some(fetch) = &mut app.email.fetch {
         fetch.queue.clear();
         finish(app);

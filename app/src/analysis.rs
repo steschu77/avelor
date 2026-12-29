@@ -19,7 +19,9 @@ mod context;
 mod job;
 mod request;
 
-pub(crate) use job::{Batch, analyse, go_on, left_out, resume, stop};
+#[cfg(test)]
+pub(crate) use job::ANALYSIS;
+pub(crate) use job::{Batch, analyse, go_on, left_out};
 
 /// What the email analysis is called in a refused pick's words
 /// (`AiAccounts::choose`).

@@ -37,6 +37,15 @@ const BATCH_TIME: Duration = Duration::from_millis(50);
 type Indexed = (IndexEvent, Option<(SystemTime, Words)>);
 
 // ----------------------------------------------------------------------------
+/// The indexing, not stopped: a half-indexed vault helps nobody.
+pub static INDEXING: JobKind = JobKind {
+    name: "Indexing",
+    vault_bound: false,
+    stop: None,
+    resume: None,
+};
+
+// ----------------------------------------------------------------------------
 /// The indexing running, if any (`App::run_indexing`).
 #[derive(Default)]
 pub struct Indexing {
@@ -167,7 +176,7 @@ impl App {
                 };
                 self.post_event("vault", &vault);
                 let label = Text::new("indexing.label").arg("path", path.as_str());
-                let job = self.start_job(JobKind::Indexing, label, *total);
+                let job = self.start_job(&INDEXING, label, *total);
                 let mut unreadable = Vec::new();
                 if let Some(run) = &mut self.indexing.running {
                     run.job = Some(job);
