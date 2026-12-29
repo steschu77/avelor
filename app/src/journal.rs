@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use av_store::catalog::name_hash;
@@ -324,7 +324,8 @@ fn open_all(dir: &Path, root: &Path) -> Vec<(Journal, Head, Vec<Line>)> {
 // ----------------------------------------------------------------------------
 /// The journal at `path`, locked: none if another holds it.
 fn open(path: &Path, name: &str) -> Result<Option<(Journal, Head, Vec<Line>)>> {
-    let mut file = OpenOptions::new().read(true).append(true).open(path)?;
+    // Not `append`: on Windows a file opened so can't be cut.
+    let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     match file.try_lock() {
         Ok(()) => {}
         Err(TryLockError::WouldBlock) => return Ok(None),
@@ -335,6 +336,7 @@ fn open(path: &Path, name: &str) -> Result<Option<(Journal, Head, Vec<Line>)>> {
     let whole = text.rfind('\n').map_or(0, |end| end + 1);
     if whole < text.len() {
         file.set_len(whole as u64)?;
+        file.seek(SeekFrom::Start(whole as u64))?;
     }
     let mut rows = text[..whole].lines();
     let head: Head = serde_json::from_str(rows.next().unwrap_or_default())?;
