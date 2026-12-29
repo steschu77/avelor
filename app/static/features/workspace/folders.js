@@ -157,6 +157,13 @@ export function canImport(watch) {
   return !!watch.folder && !(watch.type === 'statements' && vaultIndexing());
 }
 
+// Why a watch's Import can't start now, for its greyed button's tooltip;
+// empty while it can.
+export function importWaits(watch) {
+  if (!watch.folder) return t('watch.choose_folder_first');
+  return canImport(watch) ? '' : t('vault.being_read');
+}
+
 // What a watch's Import says it does, on its pane and in its source's
 // menu: a statements watch's imports at once, the others' open their page.
 export function importLabel(watch) {
@@ -626,8 +633,7 @@ function renderAccountPick() {
 }
 
 // The pane's Import button (`importWatch`), named by what it does
-// (`importLabel`); without a folder or while it can't (`canImport`) it
-// waits.
+// (`importLabel`); while it can't start (`importWaits`) it is greyed.
 function importButton(id) {
   const button = accEl('button', 'btn');
   button.type = 'button';
@@ -637,9 +643,7 @@ function importButton(id) {
 }
 
 function fillImportButton(button, watch, folder) {
-  let title = '';
-  if (!folder) title = t('watch.choose_folder_first');
-  else if (!canImport({ ...watch, folder })) title = t('vault.being_read');
+  const title = importWaits({ ...watch, folder });
   if (title) button.title = title;
   else button.removeAttribute('title');
   button.disabled = !!title;

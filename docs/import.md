@@ -292,7 +292,8 @@ A PDF, an email's attachment (`email.md#attachments`) or a PDF watch's file
 ## Account statements <a id="statements"></a>
 
 A statements watch imports the CSV exports of one bank account
-(`bank.rs`). Import, on the watch's source or pane, lists the watch's files
+(`bank.rs`). Import, on the watch's source or pane or the account's tile in
+the Bank lens, lists the watch's files
 that aren't in the vault and reads them on a worker, then writes each into
 the account, the oldest first, as a job "Importing statements ·
 <account>"; its summary counts the statements and transactions that came in, the

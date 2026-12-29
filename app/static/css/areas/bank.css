@@ -12,11 +12,30 @@
   border-top: 1px solid var(--c-line);
 }
 
+/* an account: its tile, and its Import over the corner */
+.bank-account-box {
+  position: relative;
+  flex: 0 1 280px;
+  min-width: 210px;
+  display: flex;
+}
+
+/* the type line leaves the corner free */
+.bank-account__import {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+}
+
+.bank-account:has(+.bank-account__import)>.bank-account__type {
+  padding-right: var(--h-control-sm);
+}
+
 /* an account (a .tile): kind and bank, name and balance (under it, the
    balance on the horizon), number and what is pending */
 .bank-account {
-  flex: 0 1 280px;
-  min-width: 210px;
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;

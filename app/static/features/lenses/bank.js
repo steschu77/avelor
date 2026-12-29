@@ -31,12 +31,12 @@ import {
   ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionInProject, transactionName, cents, expectedIn, horizonOf,
   ledger, pairOf, recurringPaymentsIn, recurringPaymentInProject, recurringPaymentOf, statementsEnd,
 } from '../../model/bank.js';
-import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
+import { IMPORT_ICON, KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { stat, stats } from '../../ui/page.js';
 import { accSeg } from '../../ui/segmented.js';
 import { linkChip, linkTarget, pairChip } from '../chips.js';
 import { selectTransaction, selectDocument, selectFilter } from '../selection.js';
-import { addBankAccount } from '../workspace/folders.js';
+import { addBankAccount, importLabel, importWaits, importWatch } from '../workspace/folders.js';
 import { recurringOf, renderRecurring } from './recurring.js';
 import { invalidateLenses, registerLens } from './registry.js';
 import { scrubber, weekOf, weeksBetween } from './scrub.js';
@@ -67,6 +67,9 @@ const isLinked = entry => !!entry.transaction['linked-to'] || !!entry.pair;
 store.subscribe(state => state.selected_lens, lens => {
   countEl.hidden = lens !== 'bank';
 });
+
+// An account's Import waits while the vault is read.
+store.subscribe(state => state.vault_state, () => invalidateLenses('bank'));
 
 // A transaction selects itself, by click, Enter or Space; its link chip
 // selects what it links to instead.
@@ -245,7 +248,8 @@ function renderAccounts(accounts, { ledgers, state, expected, horizon }) {
 // its recurring payments are `expected` to pay or bring anything, the balance on
 // `horizon`, `balanceOn`), its number, what is pending and how far its
 // statements go. A click makes its watch's source the filter, or the whole
-// vault again; an account without a watch shows its card.
+// vault again; an account without a watch shows its card. Beside it, over its
+// corner, the watch's Import.
 function renderAccount(account, book, state, expected, horizon) {
   const fields = account['bank-account'] ?? {};
   const name = account.title || t('untitled');
@@ -253,6 +257,7 @@ function renderAccount(account, book, state, expected, horizon) {
   const key = watch ? watchSourceKey(watch.id) : null;
   const tile = accEl('button', 'tile bank-account');
   tile.type = 'button';
+  tile.dataset.focusKey = `account:${account.id}`;
   if (key && state.selected_source === key) tile.setAttribute('aria-current', 'true');
   tile.title = !key ? t('open.named', { name })
     : state.selected_source === key ? t('bank.show_every_source') : t('bank.show_only', { name });
@@ -275,7 +280,25 @@ function renderAccount(account, book, state, expected, horizon) {
     accEl('span', 'figure', balance != null ? money(balance, fields.currency) : '\u2014'),
     ...(on == null ? [] : [accEl('span', 'meta bank-account__ahead', t('bank.on_day', { amount: money(on, fields.currency), day: DAY_SHORT_MONTH.format(horizon) }))]),
     accEl('span', 'meta bank-account__meta', meta.filter(Boolean).join(' \u00b7 ')));
-  return tile;
+  const box = accEl('div', 'bank-account-box');
+  box.append(tile);
+  if (watch?.enabled) box.append(importButton(watch, name));
+  return box;
+}
+
+// The Import of the account `name`'s watch: its new statements at once, as a
+// job (`importWatch`).
+function importButton(watch, name) {
+  const waits = importWaits(watch);
+  const button = accEl('button', 'icon-btn icon-btn--quiet bank-account__import');
+  button.type = 'button';
+  button.append(iconEl(IMPORT_ICON));
+  button.title = waits || importLabel(watch);
+  button.setAttribute('aria-label', `${importLabel(watch)} \u00b7 ${name}`);
+  button.disabled = !!waits;
+  button.dataset.focusKey = `import:${watch.id}`;
+  button.addEventListener('click', () => importWatch(watch.id));
+  return button;
 }
 
 // Under a project, in the accounts' place: what came in and went out, the

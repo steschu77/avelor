@@ -533,7 +533,10 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   one holding the later of today and the day after the newest statement
   (`horizonOf`, `model/bank.js`). A click makes the account's watch's
   source the filter, a second click shows every source again; an account
-  without a watch shows its card. Their count ends the strip, with a "+"
+  without a watch shows its card. The account of a watch that is on has
+  Import in its corner, which brings its new statements in at once, as in
+  the sidebar (`importWatch`); greyed, its tooltip says why it can't start
+  (`importWaits`). Their count ends the strip, with a "+"
   that opens Sources with a new bank account's pane, as the empty lens's
   Add a bank account does; with several accounts, their total under it,
   with what is pending and on the horizon, while they share a currency.
