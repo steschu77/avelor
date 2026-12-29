@@ -19,7 +19,7 @@ mod entities;
 mod fetch;
 mod preview;
 
-pub(crate) use auto_sync::{SyncChange, auto_sync, set_email_sync, vault_opened};
+pub(crate) use auto_sync::{EmailAutoSync, SyncChange, set_email_sync, vault_opened};
 #[cfg(test)]
 pub(crate) use fetch::FETCH;
 pub(crate) use fetch::{FetchRequest, email_fetch, go_on};

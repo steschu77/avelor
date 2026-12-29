@@ -9,17 +9,16 @@ use crate::ai::accounts::{AiAccounts, EnvKeys};
 use crate::ai::calls::ModelCalls;
 use crate::analysis::AnalysisState;
 use crate::attachments::AttachmentState;
-use crate::auto_sync::AutoSyncs;
+use crate::auto_sync::{self, AutoSyncs};
 use crate::calendar;
-use crate::calendar::CalendarState;
+use crate::calendar::{CalendarAutoSync, CalendarState};
 use crate::chat::ChatState;
 use crate::close::CloseState;
 use crate::config::{ConfigStore, WindowState};
 use crate::documents::DocumentState;
-use crate::email;
-use crate::email::EmailState;
+use crate::email::{EmailAutoSync, EmailState};
 use crate::google::accounts::GoogleAccounts;
-use crate::google::contacts;
+use crate::google::contacts::{self, ContactsAutoSync};
 use crate::google::sign_in::SignIn;
 use crate::indexing::Indexing;
 use crate::jobs::Jobs;
@@ -158,7 +157,7 @@ pub struct App {
     /// time, and the auto-syncs' schedule.
     pub calendar: CalendarState,
 
-    /// The daily reads of Google's contacts (`google::contacts::auto_sync`).
+    /// The daily reads of Google's contacts (`ContactsAutoSync`).
     pub contacts_sync: AutoSyncs<Id>,
 
     /// The close asked of the page (`close`).
@@ -316,14 +315,14 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// The clock ticked (the window's timer, every minute): start what the
-    /// app does on its own -- the email, calendar and contacts auto-syncs
-    /// that are due.
+    /// The clock ticked (the window's timer, every minute), or the indexing
+    /// ended: start what the app does on its own -- the email, calendar and
+    /// contacts auto-syncs that are due.
     pub fn on_clock(&mut self) {
         let now = DateTime::now();
-        email::auto_sync(self, now);
-        calendar::auto_sync(self, now);
-        contacts::auto_sync(self, now);
+        auto_sync::tick::<EmailAutoSync>(self, now);
+        auto_sync::tick::<CalendarAutoSync>(self, now);
+        auto_sync::tick::<ContactsAutoSync>(self, now);
     }
 
     // ------------------------------------------------------------------------

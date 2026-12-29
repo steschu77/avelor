@@ -352,12 +352,17 @@ Work the app starts on its own goes through `App::on_clock`: the
 window's timer (`SetTimer`, once a minute; on Linux a GLib timeout) queues it through the UI queue
 as `WM_ACTIVATE` queues `on_activated`, so it runs like every other way
 in, with no thread or handle of its own. It starts the email, calendar
-and contacts auto-syncs that are due (`email::auto_sync`,
-`calendar::auto_sync`, `google::contacts::auto_sync`, which wait for the
-indexing and for a running fetch or sync); the end of an indexing calls
-them too. Their schedule, the look in flight and the failure said once
-(`AutoSyncs`, every `SYNC_EVERY` or an interval of their own, the
-contacts' daily) are shared in `auto_sync.rs`.
+and contacts auto-syncs that are due; the end of an indexing calls it too.
+What they do alike is written once, in `auto_sync.rs`: `tick` waits for the
+indexing and for a running fetch or sync, then has a worker look at the
+first source that is due, one look at a time; `answered` drops the look if
+another vault opened or the setting changed, says a failure once, and hands
+on what was found. A source (the trait `Source`: `EmailAutoSync`,
+`CalendarAutoSync`, `ContactsAutoSync`) brings its look, which writes
+nothing, and what becomes of what it found: a job, or nothing. Its
+schedule is an `AutoSyncs`, every `SYNC_EVERY` or an interval of its own,
+the contacts' daily. The job, its journal and the marker of how far a sync
+came are the source's.
 A calendar is also made due by its sync points
 (`calendar.md#sync-points`).
 
@@ -527,7 +532,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `contacts.rs`, `contacts/` | two contacts made one (`contacts_merge`): the other's projects, labels, text and Google links joined, its id an alias (`contact.merged`) that `Index::entry` follows, until `contacts_tidy` names the kept contact wherever the alias was (`Document::rename_refs`, on the frontmatter as YAML) and drops it; the entries and fields a contact takes, shared with the contacts import; contacts' photos (`photos.rs`): chosen, dropped, pasted or Google's, made JPEGs of at most 512 x 512 (`sys::preview`, `preview_bytes`), set and removed as steps (`Index::set_photo`), sent as `data:` URLs; the tests in `contacts/tests.rs` |
 | `accounts.rs` | both kinds of account: the one pass over `.avelor/accounts/` on vault open, the events `accounts` / `account_removed`, `disconnect_account`, `remove_account`; their dispatch tests |
 | `google/accounts.rs`, `google/sign_in.rs`, `google/oauth.rs`, `google/contacts.rs`, `google.rs` | Google account files, scope levels, the `GoogleAccounts` sub-state; an account connected through the browser, or that cancelled (`SignIn`, `connect_google`); the OAuth client, the build's or the user's own (`google.client`); the contacts import (`contacts_read`, `contacts_import`, Google's contact as the vault's, its photo downloaded on Import, what was reviewed and what Google deleted) and its daily read (`set_contacts_sync`, `auto_sync`); disconnecting; `finish_sync`, the end of every sync of an account |
-| `auto_sync.rs` | the auto-syncs' schedule, `SYNC_EVERY` and `AutoSyncs`; its tests |
+| `auto_sync.rs` | what the auto-syncs share (`#the-clock`): a source (`Source`), its look (`tick`) and the look's answer (`answered`, `Turn`), the schedule (`AutoSyncs`, `SYNC_EVERY`); it knows no source; its tests, with a source of their own |
 | `feature_settings.rs` | the settings several features share, as their files keep them: `ModelChoice`, `Analysis`, `WatchKind`, and an account's email import (`FetchEmail`, `FetchFilter`, `AttachmentSettings`, `AutoSync`); types only, it knows no feature |
 | `config/files.rs` | the config-file helpers (`accounts.md#design`): `SecretFile`, `ConnectionStatus`, `write_yaml`, `load_config_files`, `free_stem` |
 | `settings.rs` | what the Settings page sets: the language as `ready` tells it (`language`), `set_language`, `set_theme`; its dispatch tests |

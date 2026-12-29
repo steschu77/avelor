@@ -207,7 +207,7 @@ pub struct CalendarSource {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
-    /// Synced every `SYNC_EVERY` (`calendar::auto_sync`); written only when
+    /// Synced every `SYNC_EVERY` (`CalendarAutoSync`); written only when
     /// on.
     #[serde(default, skip_serializing_if = "is_false")]
     pub auto_sync: bool,

@@ -4,18 +4,20 @@ use std::collections::{HashSet, VecDeque};
 use av_google::auth::OAuth;
 use av_google::gmail::EmailFilter;
 use av_utils::datetime::DateTime;
-use av_utils::error::Error;
+use av_utils::error::{Error, Result};
 use av_vault::email;
 use av_vault::envelope::{DocumentType, Source};
 use av_vault::shared::OneOrMany;
 use serde_json::json;
 
 use super::apply::{Action, Saved, Stored, apply_email, existing_email, fetch_action};
-use super::auto_sync::{on_sync_listed, sync_query};
+use super::auto_sync::{Searched, sync_query};
 use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
 use super::fetch::{FetchPlan, finish, new_email_notice, on_downloaded, plan_fetch, start_fetch};
 use super::fetch::{LIMIT_WAITS, on_limit_waited, pump};
 use super::preview::KnownEmails;
+use crate::app::App;
+use crate::auto_sync::{answered, tick};
 use crate::feature_settings::{Analysis, AnalysisLevel, AttachmentSettings};
 use crate::testing::Harness;
 use crate::testing::{CONNECTED, DISCONNECTED, parse, reply, shape, shown, with_google};
@@ -23,6 +25,7 @@ use crate::texts::Text;
 use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 use serde_json::Value;
 use std::fs;
+use std::path::PathBuf;
 
 /// The accounts' access (`with_google`).
 const EMAIL: &str = "  scopes:\n    - email: read\n";
@@ -526,17 +529,30 @@ fn auto_sync_starts_from_now_and_switched_off_keeps_its_filter() {
 }
 
 // ------------------------------------------------------------------------
+/// An auto-sync's search answered, begun at `started` in the vault `root`.
+fn on_sync_listed(
+    app: &mut App,
+    account: Id,
+    root: Option<PathBuf>,
+    started: DateTime,
+    ids: Result<Vec<String>>,
+) {
+    let result = ids.map(|ids| Searched { ids, started });
+    answered::<EmailAutoSync>(app, account, root, result);
+}
+
+// ------------------------------------------------------------------------
 #[test]
 fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
     let mut h = with_google("email-sync-wait", EMAIL, &[]);
     let now = DateTime::now();
-    auto_sync(&mut h.app, now);
+    tick::<EmailAutoSync>(&mut h.app, now);
     assert!(h.app.email.auto.listing.is_none(), "not switched on");
 
     switch_on(&mut h, json!({}));
     let account = connected_id();
     h.app.email.auto.next.insert(account, now.plus_seconds(60));
-    auto_sync(&mut h.app, now);
+    tick::<EmailAutoSync>(&mut h.app, now);
     assert!(h.app.email.auto.listing.is_none(), "not due yet");
 
     h.app.email.auto.next.clear();
@@ -553,7 +569,7 @@ fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
         attachments: None,
     };
     start_fetch(&mut h.app, Text::new("email.fetching"), plan);
-    auto_sync(&mut h.app, now);
+    tick::<EmailAutoSync>(&mut h.app, now);
     assert!(h.app.email.auto.listing.is_none(), "a fetch runs");
     finish(&mut h.app);
 
@@ -561,7 +577,7 @@ fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
     let root = h.vault();
     crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(h.app.indexing());
-    auto_sync(&mut h.app, now);
+    tick::<EmailAutoSync>(&mut h.app, now);
     assert!(h.app.email.auto.listing.is_none(), "the indexing runs");
     // Not due when the indexing ends, so no search goes out in this test.
     h.app.email.auto.next.insert(account, now.plus_seconds(60));
@@ -579,7 +595,7 @@ fn auto_sync_skips_an_account_without_a_client() {
     crate::vaults::switch_to(&mut h.app, root);
     h.wait_indexed();
     h.take();
-    auto_sync(&mut h.app, DateTime::now());
+    tick::<EmailAutoSync>(&mut h.app, DateTime::now());
     assert!(h.app.email.auto.listing.is_none());
     h.run_queue();
     assert!(h.take().is_empty(), "nothing is told");

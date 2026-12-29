@@ -1,13 +1,12 @@
 //! Importing a Google account's contacts (accounts.md#contacts): read
-//! (`contacts_read`, or daily with Auto-sync, `auto_sync`), reviewed on the
-//! page, written on Import (`contacts_import`) as one step to undo. The
-//! page matches Google's contacts with the vault's and picks what is
+//! (`contacts_read`, or daily with Auto-sync, `ContactsAutoSync`), reviewed
+//! on the page, written on Import (`contacts_import`) as one step to undo.
+//! The page matches Google's contacts with the vault's and picks what is
 //! written; nothing goes back to Google. Google's photos are downloaded on
 //! Import, for the contacts that take them.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::Path;
 
 use av_google::auth::ScopeAccess;
 use av_google::client::Client;
@@ -26,6 +25,7 @@ use av_vault::vault::{Changes, Index, SaveOutcome};
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
+use crate::auto_sync::{AutoSyncs, Look, Source as SyncSource, Turn};
 use crate::contacts::join_contact;
 use crate::contacts::photos::SIZE;
 use crate::google;
@@ -877,83 +877,61 @@ pub(crate) fn vault_opened(app: &mut App) {
 }
 
 // ----------------------------------------------------------------------------
-/// The clock ticked, or the indexing ended (`App::on_clock`): read the
-/// contacts of the first account that is due -- one with Auto-sync on and a
-/// client with contacts access, whose last read is `READ_EVERY` ago --
-/// unless the indexing or another read still runs. Nothing is written: the
-/// read goes to the page (`contacts_waiting`), which counts what waits.
-pub fn auto_sync(app: &mut App, now: DateTime) {
-    if app.indexing() || app.contacts_sync.is_listing() {
-        return;
-    }
-    let candidates: Vec<(Id, Arc<Client>)> = app
-        .google
-        .iter()
-        .filter_map(|account| {
-            let kept = account.contacts()?;
-            let client = app.google.connected(account.id()).ok()?;
-            let reads = client.scope().contacts != ScopeAccess::None;
-            (kept.auto_sync && reads).then_some((account.id(), client))
-        })
-        .collect();
-    let ids = candidates.iter().map(|(id, _)| *id);
-    let Some(account) = app.contacts_sync.first_due(ids, now) else {
-        return;
-    };
-    let Some((_, client)) = candidates.into_iter().find(|(id, _)| *id == account) else {
-        return;
-    };
-    app.contacts_sync.listing(account, now);
-    let root = app.vault.root().map(Path::to_path_buf);
-    log::info!("Contacts auto-sync of {account}: reading");
-    app.run(
-        move |cancel| listed(&client, cancel),
-        move |app, result| on_auto_read(app, account, root, result),
-    );
-}
+/// The accounts' daily reads (`READ_EVERY`): those with Auto-sync on and a
+/// client with contacts access. Nothing is written: a read goes to the page
+/// (`contacts_waiting`), which counts what waits.
+pub(crate) struct ContactsAutoSync;
 
-// ----------------------------------------------------------------------------
-/// An auto-sync's read answered: sent to the page. Dropped if another vault
-/// opened or Auto-sync was switched off meanwhile; while the vault is
-/// indexed again, again at the next tick. A failure is said once, until a
-/// read works.
-fn on_auto_read(
-    app: &mut App,
-    account: Id,
-    root: Option<PathBuf>,
-    result: Result<(Vec<ContactGroup>, Vec<Person>)>,
-) {
-    app.contacts_sync.listed();
-    let on = app
-        .google
-        .get(account)
-        .ok()
-        .and_then(|a| a.contacts())
-        .is_some_and(|c| c.auto_sync);
-    if app.vault.root() != root.as_deref() || !on {
-        return log::info!(
-            "Contacts auto-sync of {account}: dropped, the vault or setting changed"
-        );
+impl SyncSource for ContactsAutoSync {
+    const NAME: &'static str = "Contacts auto-sync";
+    type Key = Id;
+    type Found = (Vec<ContactGroup>, Vec<Person>);
+
+    // ------------------------------------------------------------------------
+    fn schedule(app: &mut App) -> &mut AutoSyncs<Id> {
+        &mut app.contacts_sync
     }
-    let listed = match result {
-        Ok(listed) => listed,
-        Err(e) => {
-            log::warn!("Contacts auto-sync of {account} failed: {e}");
-            if app.contacts_sync.failed(account) {
-                let email = app.google.get(account).ok().and_then(|a| a.email());
-                let email = email.unwrap_or("Google account").to_string();
-                app.notice(Text::new("contacts_import.auto_sync_failed").arg("email", email));
-            }
-            return;
-        }
-    };
-    if app.indexing() {
-        // The index doesn't know every contact yet.
-        return app.contacts_sync.again(account);
+
+    // ------------------------------------------------------------------------
+    fn keys(app: &App) -> Vec<Id> {
+        let reads = |id: &Id| {
+            let client = app.google.connected(*id);
+            client.is_ok_and(|c| c.scope().contacts != ScopeAccess::None)
+        };
+        let accounts = app.google.iter().map(|account| account.id());
+        accounts
+            .filter(|id| Self::is_on(app, id) && reads(id))
+            .collect()
     }
-    app.contacts_sync.worked(&account);
-    let read = read_of(app, account, listed);
-    app.post_event("contacts_waiting", Waiting { account, read });
+
+    // ------------------------------------------------------------------------
+    fn look(app: &App, account: &Id, _now: DateTime) -> Option<Look<Self::Found>> {
+        let client = app.google.connected(*account).ok()?;
+        Some(Box::new(move |cancel| listed(&client, cancel)))
+    }
+
+    // ------------------------------------------------------------------------
+    fn is_on(app: &App, account: &Id) -> bool {
+        let account = app.google.get(*account).ok();
+        account
+            .and_then(|a| a.contacts())
+            .is_some_and(|c| c.auto_sync)
+    }
+
+    // ------------------------------------------------------------------------
+    fn failure(app: &App, account: &Id) -> Text {
+        let email = app.google.get(*account).ok().and_then(|a| a.email());
+        let email = email.unwrap_or("Google account").to_string();
+        Text::new("contacts_import.auto_sync_failed").arg("email", email)
+    }
+
+    // ------------------------------------------------------------------------
+    fn found(app: &mut App, account: &Id, listed: Self::Found) -> Turn {
+        let account = *account;
+        let read = read_of(app, account, listed);
+        app.post_event("contacts_waiting", Waiting { account, read });
+        Turn::Worked
+    }
 }
 
 // ----------------------------------------------------------------------------

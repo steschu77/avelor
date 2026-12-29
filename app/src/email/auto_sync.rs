@@ -2,14 +2,10 @@
 //! new.
 
 use std::collections::HashSet;
-use std::path::Path;
-use std::path::PathBuf;
-use std::sync::Arc;
 
-use av_google::client::Client;
 use av_google::gmail::{self, EmailFilter};
 use av_utils::datetime::DateTime;
-use av_utils::error::{Error, Result};
+use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
 use serde::Deserialize;
@@ -17,6 +13,7 @@ use serde::Deserialize;
 use super::Origin;
 use super::fetch::{FetchPlan, find_account_email, plan_fetch, pump, start_fetch};
 use crate::app::App;
+use crate::auto_sync::{AutoSyncs, Look, Source, Turn};
 use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync};
 use crate::google;
 use crate::protocol::Req;
@@ -102,126 +99,114 @@ pub(crate) fn vault_opened(app: &mut App) {
 }
 
 // ----------------------------------------------------------------------------
-/// The clock ticked, or the indexing ended (`App::on_clock`): start
-/// the auto-sync of the first account that is due -- one with auto-sync on
-/// and a client, whose last run is `SYNC_EVERY` ago -- unless
-/// the indexing, a fetch or another auto-sync still runs. One run at a
-/// time; the next tick takes the next account.
-pub fn auto_sync(app: &mut App, now: DateTime) {
-    let email = &app.email;
-    if app.indexing() || email.fetch.is_some() || email.auto.is_listing() {
-        return;
-    }
-    let candidates: Vec<(Id, Arc<Client>, EmailFilter, DateTime)> = app
-        .google
-        .iter()
-        .filter_map(|account| {
-            let sync = account.fetch_email()?.auto_sync.as_ref()?;
-            let client = app.google.connected(account.id()).ok()?;
-            sync.enabled
-                .then(|| (account.id(), client, sync.filter.clone(), sync.since))
-        })
-        .collect();
-    let ids = candidates.iter().map(|(id, ..)| *id);
-    let Some(account) = email.auto.first_due(ids, now) else {
-        return;
-    };
-    let Some((_, client, filter, since)) = candidates.into_iter().find(|(id, ..)| *id == account)
-    else {
-        return;
-    };
+/// The accounts' email auto-syncs, those with auto-sync on and a client.
+pub(crate) struct EmailAutoSync;
 
-    app.email.auto.listing(account, now);
-    let root = app.vault.root().map(Path::to_path_buf);
-    let query = sync_query(&filter, since);
-    let started = DateTime::now();
-    log::info!("Email auto-sync of {account}: searching");
-    log::debug!("Email auto-sync of {account}: the search `{query}`");
-    app.run(
+// ----------------------------------------------------------------------------
+/// What a search found.
+pub(crate) struct Searched {
+    pub(super) ids: Vec<String>,
+    /// When it began: where the next one starts, once all is fetched.
+    pub(super) started: DateTime,
+}
+
+impl Source for EmailAutoSync {
+    const NAME: &'static str = "Email auto-sync";
+    type Key = Id;
+    type Found = Searched;
+
+    // ------------------------------------------------------------------------
+    fn schedule(app: &mut App) -> &mut AutoSyncs<Id> {
+        &mut app.email.auto
+    }
+
+    // ------------------------------------------------------------------------
+    fn is_busy(app: &App) -> bool {
+        app.email.fetch.is_some()
+    }
+
+    // ------------------------------------------------------------------------
+    fn keys(app: &App) -> Vec<Id> {
+        let accounts = app.google.iter().map(|account| account.id());
+        accounts
+            .filter(|id| Self::is_on(app, id) && app.google.connected(*id).is_ok())
+            .collect()
+    }
+
+    // ------------------------------------------------------------------------
+    fn look(app: &App, account: &Id, _now: DateTime) -> Option<Look<Searched>> {
+        let client = app.google.connected(*account).ok()?;
+        let sync = settings(app, account)?;
+        let query = sync_query(&sync.filter, sync.since);
+        log::debug!("Email auto-sync of {account}: the search `{query}`");
+        let started = DateTime::now();
         // All of them: the next run starts after this one, so what a limit
         // left out would never come.
-        move |cancel| gmail::list_message_ids(&client, cancel, &query, usize::MAX),
-        move |app, result| {
-            let ids = result.map(|(ids, _more)| ids);
-            on_sync_listed(app, account, root, started, ids);
-        },
-    );
+        Some(Box::new(move |cancel| {
+            let (ids, _more) = gmail::list_message_ids(&client, cancel, &query, usize::MAX)?;
+            Ok(Searched { ids, started })
+        }))
+    }
+
+    // ------------------------------------------------------------------------
+    fn is_on(app: &App, account: &Id) -> bool {
+        settings(app, account).is_some_and(|sync| sync.enabled)
+    }
+
+    // ------------------------------------------------------------------------
+    fn failure(app: &App, account: &Id) -> Text {
+        Text::new("email.auto_sync_failed").arg("email", find_account_email(app, *account))
+    }
+
+    // ------------------------------------------------------------------------
+    /// Fetch the new emails as a job -- or do nothing, if there are none (no
+    /// job, no write); a fetch's end tells whether it worked
+    /// (`fetch::finish`).
+    fn found(app: &mut App, account: &Id, Searched { ids, started }: Searched) -> Turn {
+        let account = *account;
+        // As it is now: a change made while the search ran counts.
+        let sync = settings(app, &account);
+        let analysis = sync.and_then(|sync| sync.analysis.clone());
+        let attachments = sync
+            .and_then(|sync| sync.attachments.clone())
+            .filter(|a| a.enabled);
+        let known = app
+            .vault
+            .index()
+            .remote_values(DocumentType::Email, Some(&account), GMAIL_ID);
+        let (queue, _) = plan_fetch(ids, &HashSet::new(), &known);
+        if queue.is_empty() {
+            log::info!("Email auto-sync of {account}: nothing new");
+            return Turn::Worked;
+        }
+        if app.email.fetch.is_some() {
+            return Turn::Again;
+        }
+        let client = match app.google.connected(account) {
+            Ok(client) => client,
+            Err(_) => return Turn::Started,
+        };
+        let email = find_account_email(app, account);
+        let plan = FetchPlan {
+            account,
+            client,
+            queue,
+            skipped: 0,
+            replace: HashSet::new(),
+            origin: Origin::AutoSync,
+            started,
+            analysis,
+            attachments,
+        };
+        start_fetch(app, Text::new("email.syncing").arg("email", email), plan);
+        pump(app);
+        Turn::Started
+    }
 }
 
 // ----------------------------------------------------------------------------
-/// An auto-sync's search answered: fetch the new emails as a job -- or do
-/// nothing, if there are none (no job, no write), which counts as having
-/// worked; a fetch's end tells whether it did (`fetch::finish`). Dropped if
-/// another vault opened or auto-sync was switched off meanwhile; while the
-/// vault is indexed again, again at the next tick.
-pub(super) fn on_sync_listed(
-    app: &mut App,
-    account: Id,
-    root: Option<PathBuf>,
-    started: DateTime,
-    result: Result<Vec<String>>,
-) {
-    app.email.auto.listed();
-    let sync = app
-        .google
-        .get(account)
-        .ok()
-        .and_then(|a| a.fetch_email()?.auto_sync.as_ref())
-        .filter(|sync| sync.enabled);
-    // As it is now: a change made while the search ran counts.
-    let analysis = sync.and_then(|sync| sync.analysis.clone());
-    let attachments = sync
-        .and_then(|sync| sync.attachments.clone())
-        .filter(|a| a.enabled);
-    if app.vault.root() != root.as_deref() || sync.is_none() {
-        return log::info!("Email auto-sync of {account}: dropped, the vault or setting changed");
-    }
-    let ids = match result {
-        Ok(ids) => ids,
-        Err(e) => {
-            log::warn!("Email auto-sync of {account} failed: {e}");
-            // Shown once, not at every run while offline.
-            if app.email.auto.failed(account) {
-                let email = find_account_email(app, account);
-                app.notice(Text::new("email.auto_sync_failed").arg("email", email));
-            }
-            return;
-        }
-    };
-    if app.indexing() {
-        // The index doesn't know every email yet.
-        app.email.auto.again(account);
-        return;
-    }
-    let known = app
-        .vault
-        .index()
-        .remote_values(DocumentType::Email, Some(&account), GMAIL_ID);
-    let (queue, _) = plan_fetch(ids, &HashSet::new(), &known);
-    if queue.is_empty() {
-        app.email.auto.worked(&account);
-        return log::info!("Email auto-sync of {account}: nothing new");
-    }
-    if app.email.fetch.is_some() {
-        // A fetch started meanwhile: again at the next tick.
-        app.email.auto.again(account);
-        return;
-    }
-    let Ok(client) = app.google.connected(account) else {
-        return;
-    };
-    let email = find_account_email(app, account);
-    let plan = FetchPlan {
-        account,
-        client,
-        queue,
-        skipped: 0,
-        replace: HashSet::new(),
-        origin: Origin::AutoSync,
-        started,
-        analysis,
-        attachments,
-    };
-    start_fetch(app, Text::new("email.syncing").arg("email", email), plan);
-    pump(app);
+/// The auto-sync's settings of `account`.
+fn settings<'a>(app: &'a App, account: &Id) -> Option<&'a AutoSync> {
+    let account = app.google.get(*account).ok()?;
+    account.fetch_email()?.auto_sync.as_ref()
 }

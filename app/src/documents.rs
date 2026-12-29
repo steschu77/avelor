@@ -18,7 +18,8 @@ use av_vault::vault::{Changes, SaveOutcome};
 use serde::Serialize;
 
 use crate::app::App;
-use crate::calendar;
+use crate::auto_sync;
+use crate::calendar::{self, CalendarAutoSync};
 use crate::edits::{self, Conflict, keep_conflict_copy};
 use crate::new_entries;
 use crate::protocol::Req;
@@ -220,7 +221,7 @@ pub fn set_editing(app: &mut App, req: Req, ids: Vec<Id>) {
     new_entries::left(app, &ended);
     if !ended.is_empty() {
         calendar::changed(app, &ended);
-        calendar::auto_sync(app, DateTime::now());
+        auto_sync::tick::<CalendarAutoSync>(app, DateTime::now());
     }
     req.ok(());
 }

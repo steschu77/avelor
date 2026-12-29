@@ -6,7 +6,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 use av_store::catalog::{CachedFile, Catalog, Words};
 use av_utils::cancel::Cancel;
-use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::vault::{self, FileText, IndexControl, IndexEvent};
@@ -15,10 +14,8 @@ use serde::Serialize;
 use crate::analysis;
 use crate::app::{App, Progress, Task};
 use crate::attachments;
-use crate::calendar;
 use crate::catalog::CatalogThread;
 use crate::email;
-use crate::google;
 use crate::jobs::JobKind;
 use crate::journal::{self, Work};
 use crate::protocol::Req;
@@ -253,10 +250,7 @@ impl App {
         self.indexing.running = None;
         self.vault.indexing_done();
         go_on(self);
-        let now = DateTime::now();
-        email::auto_sync(self, now);
-        calendar::auto_sync(self, now);
-        google::contacts::auto_sync(self, now);
+        self.on_clock();
     }
 }
 

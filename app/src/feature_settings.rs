@@ -174,7 +174,7 @@ fn max_size_default() -> u32 {
 
 // ----------------------------------------------------------------------------
 /// The account's email auto-sync (email.md#email-auto-sync), run every
-/// `SYNC_EVERY` by `email::auto_sync`.
+/// `SYNC_EVERY` by `email::EmailAutoSync`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct AutoSync {

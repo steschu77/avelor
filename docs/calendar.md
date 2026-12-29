@@ -210,12 +210,11 @@ sequenceDiagram
 - **Resuming**: a sync stopped mid-way (Stop, a close) resumes without
   duplicates. A change pushed but not recorded is matched as equal and
   recorded, and an insert is idempotent (`plan`, `google_id_for`).
-- **Auto-sync**: `calendar::auto_sync` runs from the clock
+- **Auto-sync**: `CalendarAutoSync` runs from the clock
   (`architecture.md#the-clock`) and after the indexing, waiting for the
   indexing and for a running calendar sync or list, not for an email
-  fetch: a quiet `list_changes` first (`on_auto_listed`),
-  and a job only if `SyncJob::has_work`. Its schedule (`SYNC_EVERY`,
-  `AutoSyncs`) is shared with the email auto-sync in `auto_sync.rs`.
+  fetch: a quiet `list_changes` first, and a job only if `SyncJob::has_work`. Its schedule (`SYNC_EVERY`,
+  `AutoSyncs`) and the steps around the list are shared in `auto_sync.rs`.
 - **Sync points**: an event waiting to be pushed (`LocalEvent::wants_push`)
   makes its auto-synced, two-way calendar due — when it leaves edit mode
   (`DocumentState::is_editing`, `saving.md#edit-mode`), or at once

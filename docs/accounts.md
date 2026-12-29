@@ -328,7 +328,7 @@ moved to the trash keeps them, so an undo brings it back as it was.
 With Auto-sync on (`contacts.auto-sync`, `set_contacts_sync`), the
 account's contacts are read on their own: when a vault opens, once its
 indexing has ended, then every 24 hours while the app runs
-(`google::contacts::auto_sync`, `READ_EVERY`, through the clock,
+(`ContactsAutoSync`, `READ_EVERY`, through the clock,
 `architecture.md#the-clock`). One read runs at a time, never while the
 vault is indexed. It writes nothing: the read goes to the page
 (`contacts_waiting`), which counts what the review would show. A failed

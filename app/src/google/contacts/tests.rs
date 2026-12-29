@@ -2,7 +2,9 @@ use super::*;
 use av_google::people::{Biography, Birthday, Date as GoogleDate, GroupMembership};
 use av_google::people::{Membership, Name, Organization, Photo, Text as Nickname};
 use serde_json::{Value, json};
+use std::path::PathBuf;
 
+use crate::auto_sync::answered;
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 
 /// The accounts' access (`with_google`).
@@ -698,7 +700,7 @@ fn an_auto_syncs_read_goes_to_the_page_and_a_failure_is_said_once() {
         })
     };
     let answered = |h: &mut Harness, root: Option<PathBuf>, result| {
-        on_auto_read(&mut h.app, account(), root, result);
+        answered::<ContactsAutoSync>(&mut h.app, account(), root, result);
         parse(&h.take())
     };
 

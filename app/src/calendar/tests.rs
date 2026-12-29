@@ -11,14 +11,14 @@ use av_vault::envelope::Source;
 use av_vault::shared::ContactRef;
 
 use super::apply::{Counts, apply, keep_local_version};
-use super::auto_sync::{auto_sync_sources, on_auto_listed, waiting_push};
+use super::auto_sync::{auto_sync_sources, waiting_push};
 use super::mapping::{
     EventFields, apply_to, event_entity, exception, exception_of, exception_to_google, from_google,
     guests_of, keeps_nothing, looks_like_html, normalize, payload_of, take_exceptions, to_google,
 };
 use super::plan::{build_job, calendar_entity, find_calendar, first_sync_start, local_event};
 use super::sources::take_calendars;
-use crate::auto_sync::SYNC_EVERY;
+use crate::auto_sync::{SYNC_EVERY, answered, tick};
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 use crate::testing::{trashed, words};
 use crate::texts::Text;
@@ -1133,7 +1133,7 @@ fn a_calendars_auto_sync_is_switched_on_and_off() {
 fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
     let mut h = with_google("calendar-auto-wait", FULL, &[calendar_file()]);
     let now = DateTime::now();
-    auto_sync(&mut h.app, now);
+    tick::<CalendarAutoSync>(&mut h.app, now);
     assert!(h.app.calendar.auto.listing.is_none(), "not switched on");
 
     // The disconnected account's calendar doesn't count.
@@ -1144,12 +1144,12 @@ fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
 
     let soon = now.plus_seconds(60);
     h.app.calendar.auto.next.insert(key.clone(), soon);
-    auto_sync(&mut h.app, now);
+    tick::<CalendarAutoSync>(&mut h.app, now);
     assert!(h.app.calendar.auto.listing.is_none(), "not due yet");
 
     h.app.calendar.auto.next.clear();
     let job_id = begin(&mut h, HashMap::new());
-    auto_sync(&mut h.app, now);
+    tick::<CalendarAutoSync>(&mut h.app, now);
     assert!(h.app.calendar.auto.listing.is_none(), "a sync runs");
     apply(&mut h.app, job_id, Err(Error::Cancelled));
 
@@ -1157,7 +1157,7 @@ fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
     let root = h.vault();
     crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(h.app.indexing());
-    auto_sync(&mut h.app, now);
+    tick::<CalendarAutoSync>(&mut h.app, now);
     assert!(h.app.calendar.auto.listing.is_none(), "the indexing runs");
     // Not due when the indexing ends, so no list goes out in this test.
     h.app.calendar.auto.next.insert(key, soon);
@@ -1177,7 +1177,7 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     h.take();
     let root = Some(h.vault());
 
-    on_auto_listed(&mut h.app, key.clone(), root.clone(), listed(false));
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), root.clone(), listed(false));
     h.run_queue();
     assert!(h.take().is_empty(), "nothing new: no job, no write");
     assert!(h.app.calendar.sync.is_none());
@@ -1185,7 +1185,7 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     assert!(text.contains("token-1"), "the token stays: {text}");
 
     let other = Some(h.vault().with_file_name("other"));
-    on_auto_listed(&mut h.app, key.clone(), other, listed(true));
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), other, listed(true));
     assert!(h.app.calendar.sync.is_none(), "another vault: dropped");
 
     let error = || {
@@ -1193,15 +1193,15 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
             msg: "offline".into(),
         })
     };
-    on_auto_listed(&mut h.app, key.clone(), root.clone(), error());
-    on_auto_listed(&mut h.app, key.clone(), root.clone(), error());
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), root.clone(), error());
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), root.clone(), error());
     let sent = parse(&h.take());
     assert_eq!(shape(&sent), ["notice"], "shown once: {sent:?}");
-    on_auto_listed(&mut h.app, key.clone(), root.clone(), listed(false));
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), root.clone(), listed(false));
     assert!(h.app.calendar.auto.failing.is_empty(), "working again");
 
     let manual = begin(&mut h, HashMap::new());
-    on_auto_listed(&mut h.app, key.clone(), root, listed(true));
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), root, listed(true));
     let sync = h.app.calendar.sync.as_ref().unwrap();
     assert_eq!(sync.job_id, manual, "the running sync goes on");
     let next = h.app.calendar.auto.next[&key];
@@ -1216,7 +1216,7 @@ fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     let root = h.vault();
     crate::vaults::switch_to(&mut h.app, root.clone());
     assert!(h.app.indexing());
-    on_auto_listed(&mut h.app, key.clone(), Some(root), listed(true));
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), Some(root), listed(true));
     assert!(h.app.calendar.sync.is_none());
     let next = h.app.calendar.auto.next[&key];
     assert!(next <= DateTime::now(), "again at the next tick");
@@ -1365,11 +1365,11 @@ fn an_event_in_edit_mode_is_synced_when_the_edit_ends() {
         .auto
         .next
         .insert(key.clone(), DateTime::now());
-    auto_sync(&mut h.app, DateTime::now());
+    tick::<CalendarAutoSync>(&mut h.app, DateTime::now());
     assert!(h.app.calendar.auto.listing.is_none(), "waits while edited");
     not_due(&mut h, &key);
     let root = Some(h.vault());
-    on_auto_listed(&mut h.app, key.clone(), root, listed(true));
+    answered::<CalendarAutoSync>(&mut h.app, key.clone(), root, listed(true));
     assert!(h.app.calendar.sync.is_none(), "no job while edited");
     let next = h.app.calendar.auto.next[&key];
     assert!(next <= DateTime::now(), "again once the edit ends");
