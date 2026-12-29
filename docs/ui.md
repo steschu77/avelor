@@ -190,17 +190,19 @@ the Vault page alone.
   started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`),
   Settings (`ui.md#settings`) and About (`ui.md#about`).
 
-**Labels** filter from the lens head, for every lens: after the project's
-name the active labels, each a label chip whose × takes it out of the
-filter (`labelChips`, `features/chips.js`), then a "+" while any label
-is in use (`#label-add-btn`, `features/header.js`). Its menu lists the
-labels in use but the active ones, with a filter box, each with the
-entities in the filter carrying it; one with none is dim. Selecting
-several shows the entities carrying all of them. The words filtering come
-first, as a chip with the words and a × that empties the box, then the
-source filtering, as a chip with its icon and name and a × that ends it.
-After more than one chip, Clear filters (`#clear-filters-btn`) ends the
-words, the source and the labels; the project, the head's name, stays.
+**Labels** filter from the lens head, for every lens but the Assistant: after
+the project's name the active labels, each a label chip whose × takes it out of
+the filter (`labelChips`, `features/chips.js`), then a "+" while any label is
+in use (`#label-add-btn`, `features/header.js`). Its menu lists the labels in
+use but the active ones, with a filter box, each with the entities in the
+filter carrying it; one with none is dim. Selecting several shows the entities
+carrying all of them. The words filtering come first, as a chip with the words
+and a × that empties the box, then the source filtering, as a chip with its
+icon and name and a × that ends it. After more than one chip, Clear filters
+(`#clear-filters-btn`) ends the words, the source and the labels; the project,
+the head's name, stays. In the Assistant lens, which follows none of these
+three (`#assistant-lens`), the chips, the "+" and Clear filters are hidden; the
+filter stays for the next lens.
 
 ### Filter by words <a id="words"></a>
 
@@ -332,7 +334,8 @@ the whole vault, with all a card's chat has
   a thread opens beside its card instead.
 - **What it is about** stands in the lens head: this project, whose name
   is there too, or the whole vault, with All Projects and No project. The
-  vault panel's other filters don't apply. What the model looks up
+  vault panel's other filters don't apply, and their chips are hidden. What
+  the model looks up
   (`assistant.md#tools`) is the whole vault's either way.
 - **Selected anywhere**, such a conversation shows the lens and opens
   there, its project picked, or All Projects (`selectDocument`,

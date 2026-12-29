@@ -56,18 +56,19 @@ store.subscribe(
 // The filter's chips after the name, the "+" and Clear filters:
 // ui.md#vault-panel. A chip that is pressed stays until its click has run
 // (`drawRows`). Whether any label is in use is looked at once per frame, not
-// once per entity of an indexing.
+// once per entity of an indexing. The Assistant lens follows none of them, so
+// they are hidden while it shows; the filter stays.
 const labelFilterEl = $('label-filter');
 const labelAddBtn = $('label-add-btn');
 const clearFiltersBtn = $('clear-filters-btn');
 store.subscribe(
   [state => state.selected_labels, state => state.word_filter, state => state.selected_source,
-    state => state.watches_rev, state => state.accounts_rev],
+    state => state.watches_rev, state => state.accounts_rev, state => state.selected_lens],
   renderFilterChips);
 clearFiltersBtn.addEventListener('click', () => selectFilter({ selected_source: null, selected_labels: [], ...NO_WORDS }));
 
 function renderFilterChips() {
-  const { selected_labels, word_filter, selected_source } = store.getState();
+  const { selected_labels, word_filter, selected_source, selected_lens } = store.getState();
   const labels = labelChips(selected_labels,
     next => selectFilter({ selected_labels: next }),
     label => t('header.stop_label', { label }));
@@ -77,7 +78,8 @@ function renderFilterChips() {
     ...labels.map((chip, i) => [`label:${selected_labels[i]}`, chip]),
   ];
   drawRows(labelFilterEl, rows, renderFilterChips);
-  clearFiltersBtn.hidden = rows.length < 2;
+  labelFilterEl.hidden = selected_lens === 'assistant';
+  clearFiltersBtn.hidden = labelFilterEl.hidden || rows.length < 2;
 }
 
 // The words' chip: the words searched, and an x that empties the box.
@@ -100,9 +102,10 @@ function sourceChips(selected_source) {
   return [chip];
 }
 const scheduleLabelAdd = oncePerFrame(() => {
-  labelAddBtn.hidden = ![...entities.values()].some(doc => doc.labels?.length);
+  labelAddBtn.hidden = store.getState().selected_lens === 'assistant'
+    || ![...entities.values()].some(doc => doc.labels?.length);
 });
-store.subscribe(state => state.entities_rev, scheduleLabelAdd);
+store.subscribe([state => state.entities_rev, state => state.selected_lens], scheduleLabelAdd);
 
 // The "+" menu: every label in use but the active ones, filtered as typed,
 // each with what the filter would show with it added; one that would show
