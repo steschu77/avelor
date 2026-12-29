@@ -896,7 +896,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   // toggles edit mode, pressed meanwhile; none where the card can't be
   // edited.
   const editorRoot = accEl('div', 'pane-section editor prose');
-  const contentPen = penButton(t('panel.edit_message'), () => setMessageEditMode(doc_id, !editor.isEditable()));
+  const contentPen = penButton(t('panel.edit_text'), () => setMessageEditMode(doc_id, !editor.isEditable()));
   contentPen.classList.add('msg__pen');
   const contentEl = accEl('div', 'msg__content');
   contentEl.append(contentPen, editorRoot);
