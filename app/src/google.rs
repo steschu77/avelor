@@ -1,7 +1,7 @@
 //! Google accounts' commands (api.md#google): connect one through the browser
-//! sign-in, or cancel that; list its calendars and check them as sources;
-//! disconnect it (`accounts::disconnect_account`). The accounts themselves:
-//! `google::accounts`; the OAuth client they sign in with: `google::oauth`.
+//! sign-in, or cancel that; disconnect it (`accounts::disconnect_account`).
+//! The accounts themselves: `google::accounts`; the OAuth client they sign in
+//! with: `google::oauth`; their calendars: `calendar::sources`.
 
 use std::collections::BTreeMap;
 use std::collections::{HashMap, HashSet};
@@ -9,7 +9,6 @@ use std::hash::Hash;
 use std::path::PathBuf;
 
 use av_google::auth::{self, PendingConsent};
-use av_google::calendar::{self, CalendarListEntry};
 use av_google::client::Client;
 use av_google::identity::{self, UserInfo};
 use av_utils::cancel::Cancel;
@@ -19,7 +18,7 @@ use av_utils::id::Id;
 use serde::Serialize;
 
 use crate::app::App;
-use crate::google::accounts::{Account, CalendarSource, Level};
+use crate::google::accounts::{Account, Level};
 use crate::protocol::Req;
 use crate::sys;
 use crate::texts::{self, Text};
@@ -52,7 +51,7 @@ pub fn post(app: &App, id: Id) {
 /// (`calendar::access`).
 pub fn post_with_calendars(app: &App, id: Id) {
     post(app, id);
-    crate::calendar::post_calendars(app, id);
+    app.access_changed(id);
 }
 
 // ----------------------------------------------------------------------------
@@ -375,114 +374,6 @@ pub fn cancel_connect(app: &mut App, req: Req) {
 }
 
 // ----------------------------------------------------------------------------
-/// One calendar of `list_calendars`' answer.
-#[derive(Serialize)]
-struct CalendarInfo<'a> {
-    id: &'a str,
-    name: &'a str,
-    color: Option<&'a str>,
-    primary: bool,
-    /// Google's access for the account (`CalendarSource::access`).
-    access: Option<&'a str>,
-}
-
-/// `list_calendars`' answer.
-#[derive(Serialize)]
-struct Calendars<'a> {
-    calendars: Vec<CalendarInfo<'a>>,
-}
-
-// ----------------------------------------------------------------------------
-/// `list_calendars {account}`: the calendars of the connected account, the
-/// primary calendar first, then by name. Checked calendars take their
-/// current names, colors and access along the way (the `account` event), and
-/// get the vault's entities they lack.
-pub fn list_calendars(app: &mut App, req: Req, id: Id) {
-    let client = match app.google.connected(id) {
-        Ok(client) => client,
-        Err(e) => return refuse_account(req, e),
-    };
-    log::info!("Listing the calendars of {id}");
-    app.run(
-        move |cancel| calendar::list_calendars(&client, cancel),
-        move |app, result| {
-            let mut list = match result {
-                Ok(list) => list,
-                Err(e) => return req.err(e),
-            };
-            if let Err(e) = take_calendars(app, id, &list) {
-                return req.err(e);
-            }
-
-            list.sort_by_cached_key(|c| (!c.primary, c.summary.to_lowercase()));
-            let calendars = list
-                .iter()
-                .map(|c| CalendarInfo {
-                    id: &c.id,
-                    name: &c.summary,
-                    color: Some(c.background_color.as_str()).filter(|c| !c.is_empty()),
-                    primary: c.primary,
-                    access: Some(c.access_role.as_str()).filter(|a| !a.is_empty()),
-                })
-                .collect();
-            log::info!("{} calendars of {id}", list.len());
-            req.ok(Calendars { calendars });
-        },
-    );
-}
-
-// ----------------------------------------------------------------------------
-/// Take the account's calendars as Google lists them: its checked ones their
-/// names, colors and access, and the vault's entities they lack. `not_found`
-/// for an account gone since.
-fn take_calendars(app: &mut App, id: Id, list: &[CalendarListEntry]) -> Result<()> {
-    let refreshed = match app.google.update(id, |a| a.refresh_calendars(list)) {
-        Ok(refreshed) => refreshed,
-        Err(Error::NotFound) => return Err(Error::NotFound),
-        // Only display names changed: a failed save isn't worth an error.
-        Err(e) => {
-            log::warn!("Saving the renamed calendars of {id} failed: {e}");
-            false
-        }
-    };
-    crate::calendar::ensure_entities(app, id);
-    if refreshed {
-        post_with_calendars(app, id);
-    }
-    Ok(())
-}
-
-// ----------------------------------------------------------------------------
-/// `set_calendar_source {account, calendar, selected}`: check or uncheck a
-/// calendar (`{id, name, color, access}` of `list_calendars`) as a source,
-/// one checked getting its entity in the vault (the `entity` event). The
-/// account follows as the `account` event, also when nothing changed.
-pub fn set_calendar_source(
-    app: &mut App,
-    req: Req,
-    id: Id,
-    calendar: CalendarSource,
-    selected: bool,
-) {
-    log::info!(
-        "{} calendar {} ({}) of {id}",
-        if selected { "Checking" } else { "Unchecking" },
-        calendar.id,
-        calendar.name
-    );
-    let set = app
-        .google
-        .update(id, |a| a.set_calendar(calendar, selected));
-    if set.is_ok() {
-        if selected {
-            crate::calendar::ensure_entities(app, id);
-        }
-        post_with_calendars(app, id);
-    }
-    req.answer(set.map(|_| ()));
-}
-
-// ----------------------------------------------------------------------------
 /// The Google half of `disconnect_account`: revoke the token at Google
 /// (best effort), then forget it but keep the account, marked
 /// `disconnected`, so connecting the same Google account again keeps its
@@ -527,31 +418,6 @@ fn revoke(cancel: &Cancel, id: Id, token: Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CONNECTED, parse, shape, with_google};
-
-    // ------------------------------------------------------------------------
-    #[test]
-    fn the_calendars_listed_make_the_checked_ones_entities() {
-        let checked =
-            "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n";
-        let mut h = with_google("calendars-listed", checked, &[]);
-        let account = Id::parse(CONNECTED).unwrap();
-        let entry = |id: &str, summary: &str| CalendarListEntry {
-            id: id.into(),
-            summary: summary.into(),
-            ..CalendarListEntry::default()
-        };
-        let list = [entry("cal1", "Family"), entry("cal2", "Not checked")];
-        take_calendars(&mut h.app, account, &list).unwrap();
-        let sent = parse(&h.take());
-        assert_eq!(shape(&sent), ["entity", "account", "entity"], "{sent:?}");
-        assert_eq!(sent[0]["data"]["title"], "Family", "by its current name");
-
-        take_calendars(&mut h.app, account, &list).unwrap();
-        assert!(h.take().is_empty(), "nothing new");
-        let gone = take_calendars(&mut h.app, Id::generate(), &list);
-        assert!(matches!(gone, Err(Error::NotFound)));
-    }
 
     // ------------------------------------------------------------------------
     #[test]

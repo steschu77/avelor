@@ -43,8 +43,10 @@ mod apply;
 mod auto_sync;
 mod mapping;
 mod plan;
+mod sources;
 
 pub(crate) use auto_sync::{activated, auto_sync, changed, deleted, waiting_delete};
+pub(crate) use sources::{list_calendars, set_calendar_source};
 
 // ----------------------------------------------------------------------------
 /// The status of an event deleted in Google.
@@ -291,7 +293,7 @@ pub fn move_refused(app: &App, id: &Id, to: &Id) -> bool {
 /// calendars, so an event can be moved into one before its first sync. Not
 /// while the vault is indexed: one not read yet would be made a second time.
 /// A failure is logged only, the calendar's sync makes the entity too.
-pub fn ensure_entities(app: &mut App, account: Id) {
+fn ensure_entities(app: &mut App, account: Id) {
     if app.indexing() {
         return;
     }

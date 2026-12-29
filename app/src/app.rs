@@ -802,6 +802,14 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
+    /// What the account `id` may do has changed, or whether it is connected:
+    /// its calendar entities go to the page again, their access with them
+    /// (`calendar::access`).
+    pub fn access_changed(&self, id: Id) {
+        calendar::post_calendars(self, id);
+    }
+
+    // ------------------------------------------------------------------------
     /// Make `id` the pending account connect. The one it replaces is
     /// cancelled; its own continuation then answers `cancelled`.
     pub fn begin_connect(&mut self, id: Id, cancel: Cancel) {

@@ -207,7 +207,7 @@ Host module: `trash.rs`. `vault.md#trash`.
 
 ### Google account commands <a id="google"></a>
 
-Host module: `google.rs`, `google/oauth.rs` (the client), `accounts.rs` (both kinds). `accounts.md`.
+Host module: `google.rs`, `google/oauth.rs` (the client), `calendar/sources.rs` (the calendars), `accounts.rs` (both kinds). `accounts.md`.
 
 | Command | Args | Reply and pushes |
 |---|---|---|

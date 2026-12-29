@@ -220,7 +220,7 @@ fn check_and_keep(app: &mut App, req: Req, client: OAuthClient) {
         app.post_event("google_client", meta(app));
         let accounts: Vec<Id> = app.google.iter().map(|a| a.id()).collect();
         for id in accounts {
-            crate::calendar::post_calendars(app, id);
+            app.access_changed(id);
         }
         req.ok(Value::Null);
     });

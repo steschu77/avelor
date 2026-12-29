@@ -678,9 +678,9 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::CancelConnect => google::cancel_connect(app, req),
         Command::SetGoogleClient(a) => google::oauth::set_google_client(app, req, &a.id, &a.secret),
         Command::LoadGoogleClient => google::oauth::load_google_client(app, req),
-        Command::ListCalendars(a) => google::list_calendars(app, req, a.account),
+        Command::ListCalendars(a) => calendar::list_calendars(app, req, a.account),
         Command::SetCalendarSource(a) => {
-            google::set_calendar_source(app, req, a.account, a.calendar, a.selected)
+            calendar::set_calendar_source(app, req, a.account, a.calendar, a.selected)
         }
         Command::ContactsRead(a) => google::contacts::contacts_read(app, req, a.account),
         Command::ContactsImport(a) => google::contacts::contacts_import(app, req, a),

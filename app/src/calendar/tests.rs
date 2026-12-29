@@ -2,7 +2,7 @@ use super::*;
 use std::collections::HashSet;
 use std::path::Path;
 
-use av_google::calendar::{Event as GoogleEvent, EventTime};
+use av_google::calendar::{CalendarListEntry, Event as GoogleEvent, EventTime};
 use av_google::calendar_sync::Changes;
 use av_google::calendar_sync::{Effect, SyncOutput};
 use av_utils::error::Result;
@@ -17,6 +17,7 @@ use super::mapping::{
     guests_of, keeps_nothing, looks_like_html, normalize, payload_of, take_exceptions, to_google,
 };
 use super::plan::{build_job, calendar_entity, find_calendar, first_sync_start, local_event};
+use super::sources::take_calendars;
 use crate::google::SYNC_EVERY;
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 use crate::testing::{trashed, words};
@@ -1863,4 +1864,28 @@ fn summaries_name_what_happened() {
         words(&counts.summary()),
         "3 new · 1 deleted · 2 restored · 1 conflict · 2 occurrences skipped"
     );
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn the_calendars_listed_make_the_checked_ones_entities() {
+    let checked =
+        "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n";
+    let mut h = with_google("calendars-listed", checked, &[]);
+    let account = Id::parse(CONNECTED).unwrap();
+    let entry = |id: &str, summary: &str| CalendarListEntry {
+        id: id.into(),
+        summary: summary.into(),
+        ..CalendarListEntry::default()
+    };
+    let list = [entry("cal1", "Family"), entry("cal2", "Not checked")];
+    take_calendars(&mut h.app, account, &list).unwrap();
+    let sent = parse(&h.take());
+    assert_eq!(shape(&sent), ["entity", "account", "entity"], "{sent:?}");
+    assert_eq!(sent[0]["data"]["title"], "Family", "by its current name");
+
+    take_calendars(&mut h.app, account, &list).unwrap();
+    assert!(h.take().is_empty(), "nothing new");
+    let gone = take_calendars(&mut h.app, Id::generate(), &list);
+    assert!(matches!(gone, Err(Error::NotFound)));
 }
