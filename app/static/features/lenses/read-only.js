@@ -1,6 +1,7 @@
 // A lens row's read-only tag (ui.md#documents, ui.md#timeline): after the
-// title of an entity whose file the host can't write, or of an event Google
-// keeps as it is (`googleLocked`), its tooltip saying which.
+// title, and the signs of its files, of an entity whose file the host can't
+// write, or of an event Google keeps as it is (`googleLocked`), its tooltip
+// saying which.
 
 import { accEl } from '../../core/dom.js';
 import { t } from '../../core/text.js';

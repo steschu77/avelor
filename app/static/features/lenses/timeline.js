@@ -30,6 +30,7 @@ import { scheduleText } from '../panel/schedule-field.js';
 import { markSelection, selectDocument } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
 import { scrubber, weekOf, weeksBetween } from './scrub.js';
+import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
 import { hiddenText, typeBar, typeOf } from './types.js';
 
@@ -181,7 +182,7 @@ function rowEl(doc, fill, word_filter) {
     el.dataset.id = doc.doc_id;
     el.draggable = true;
     const text = accEl('span', 'tl__text');
-    text.append(accEl('span', 'tl__title'), accEl('span', 'meta tl__meta'));
+    text.append(accEl('span', 'tl__title'), filesCell(), accEl('span', 'row-tag'), accEl('span', 'meta tl__meta'));
     el.append(iconEl('', 'table__icon'), text, accEl('span', 'label tl__labels'));
     rowEls.set(doc.doc_id, el);
   }
@@ -193,7 +194,8 @@ function rowEl(doc, fill, word_filter) {
     const terms = word_filter?.terms;
     const hit = word_filter?.hits.get(doc.doc_id);
     icon.firstChild.setAttribute('href', docIcon(doc));
-    text.firstChild.replaceChildren(...markedNodes(doc.title, terms), ...readOnlyTag(doc));
+    text.firstChild.replaceChildren(...markedNodes(doc.title, terms));
+    text.children[2].replaceChildren(...readOnlyTag(doc));
     text.lastChild.classList.toggle('tl__hit', Boolean(hit?.excerpt));
     if (hit?.excerpt) text.lastChild.replaceChildren(...excerptNodes(hit, terms));
     else text.lastChild.textContent = summaryOf(doc);
@@ -201,6 +203,7 @@ function rowEl(doc, fill, word_filter) {
     el.classList.toggle('tl__row--planned', isPlanned(doc.event));
     rowFills.set(el, { doc, fill, word_filter, calendar });
   }
+  showFiles(el.children[1].children[1], [doc], doc.document?.original);
   return el;
 }
 

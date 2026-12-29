@@ -26,7 +26,7 @@ import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js'
 import { bindDocContent } from '../../model/documents.js';
 import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/documents.js';
 import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
-import { linksOf } from '../../model/links.js';
+import { attachmentsOf, linksOf } from '../../model/links.js';
 import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
 import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
@@ -211,18 +211,15 @@ function renderCardLinks(doc_id, row) {
   row.hidden = !row.children.length;
 }
 
-// Fill `block` with the attachments of the card `doc_id`: the documents
-// linked to it that stand for a file (`document.original`, vault.md#document;
-// an email's attachments), a row each with its type's icon, its title, which
-// selects it, its size (and "encrypted" for an encrypted PDF), and Open; a
-// double-click on the row opens it too
-// (`openOriginal`). Drawn as the links; the block is hidden while there are none.
+// Fill `block` with the attachments of the card `doc_id` (`attachmentsOf`),
+// a row each with its type's icon, its title, which selects it, its size (and
+// "encrypted" for an encrypted PDF), and Open; a double-click on the row opens
+// it too (`openOriginal`). Drawn as the links; the block is hidden while there
+// are none.
 function renderCardAttachments(doc_id, block) {
   const rows = [];
-  for (const id of linksOf(doc_id).from) {
-    const doc = entities.get(id);
-    const original = doc?.document?.original;
-    if (!original) continue;
+  for (const doc of attachmentsOf(doc_id)) {
+    const { id, document: { original } } = doc;
     const name = original.name ?? original.file ?? '';
     const row = accEl('div', 'msg__attachment');
     row.title = t('panel.double_click_open', { name });

@@ -386,6 +386,16 @@ so is the Timeline's.
   the rows' end, each in no group or thread, under a head of their own
   ("In hidden types: 2 conversations and 1 contact", `.docs__found`) in
   place of what is hidden and Show all types.
+- **Files**: signs right after the title, before the read-only tag, say
+  what files a row has (`showFiles`, `features/lenses/files.js`, shared with
+  the Timeline); a long title is cut before them. They are the
+  paper clip for attachments (`attachmentsOf`, `model/links.js`), its
+  tooltip their number, and the symbol of a document's original
+  (`vault.md#document`: a PDF's, an image's, else a plain document's,
+  `fileIcon`), its tooltip the file's name and size; both, the clip first,
+  for an entry with both. A thread's row has the clip for
+  the attachments of its members shown here. They are only signs: a click
+  selects the row, and the file opens from the card.
 - **Selecting**: a row is selected by a click, an entity's in the thread
   it shows under (`selectDocument(id, thread)`), a thread's row selects
   the thread (`selectById`). The selected entity's rows are marked
@@ -462,7 +472,8 @@ day — a recurring event on its first start, a task on its own date — but cal
   list's items, a contact's phone or email, a bank account's bank and
   number, statements' transactions, a document's author or sender and type
   — then its projects while no project is selected (`projectNames`), its
-  labels at the right. While the words filter (`ui.md#words`), the title
+  labels at the right. Right after the title stand the signs of its files
+  (`ui.md#documents`). While the words filter (`ui.md#words`), the title
   and the labels mark them, and a row whose title lacks some shows where
   they are instead of what its kind tells (`.tl__hit`). A click or Enter
   selects it, the selected one

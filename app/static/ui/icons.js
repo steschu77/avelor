@@ -99,13 +99,13 @@ export function transactionIcon(pair, recurringPayment) {
 const IMAGE_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'tif', 'tiff'];
 
 // The icon of a file by its name's extension: a PDF's, an image's, else a
-// paper clip (a document's original, vault.md#document).
+// plain document's (a document's original, vault.md#document).
 export function fileIcon(name) {
   const dot = name.lastIndexOf('.');
   const ext = dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
   if (ext === 'pdf') return '#i-document-pdf';
   if (IMAGE_TYPES.includes(ext)) return '#i-image';
-  return '#i-attach';
+  return '#i-document';
 }
 
 // ----------------------------------------------------------------------------

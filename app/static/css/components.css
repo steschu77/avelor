@@ -733,6 +733,34 @@ mark {
   border-bottom: 1px solid var(--c-line);
 }
 
+/* a lens row's files (features/lenses/files.js): signs right after the
+   title, never cut off with it; then its read-only tag */
+.row-files:empty,
+.row-tag:empty {
+  display: none;
+}
+
+.row-tag {
+  flex: none;
+}
+
+.row-files {
+  display: flex;
+  flex: none;
+  align-self: center;
+  gap: 4px;
+  color: var(--c-label);
+}
+
+.row-files__sign {
+  display: flex;
+}
+
+.row-files .icon {
+  width: 14px;
+  height: 14px;
+}
+
 /* A heading over a part of a page: label type over a rule. */
 .section-head {
   display: flex;

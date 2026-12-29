@@ -115,7 +115,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
   either (`panel.md#labels`, `panel.md#projects`), and its link chips
   (`panel.md#links`);
 - its attachments: the documents linked to it that stand for a file, an
-  email's attachments (`renderCardAttachments`), a row each with the file
+  email's attachments (`attachmentsOf`), a row each with the file
   type's icon, the title, which selects the document, the size, and Open;
   a double-click on the row opens the file too (`open_file`, refused for
   anything but a PDF or an image). Refreshed on `entities_rev` with the links; hidden

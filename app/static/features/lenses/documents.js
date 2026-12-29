@@ -37,6 +37,7 @@ import {
 import { markSelection, selectById, selectDocument, selectInLens } from '../selection.js';
 import { selectFilter } from '../selection.js';
 import { selectLens } from '../selection.js';
+import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
 import { hiddenText, typeBar, typeOf } from './types.js';
 import { invalidateLenses, registerLens } from './registry.js';
@@ -268,12 +269,12 @@ function threadRow(group, item, depth, total, word_filter) {
     const icon = iconEl(KIND_ICONS.thread.icon, 'table__icon');
     const title = accEl('span', 'row-title');
     const members = accEl('span', 'meta docs__members');
-    cell.append(foldEl('button'), icon, title, members);
+    cell.append(foldEl('button'), icon, title, filesCell(), members);
     const date = accEl('span', 'row-title docs__date');
     row.append(cell, date);
     return row;
   });
-  const [fold, , title, members] = el.firstChild.children;
+  const [fold, , title, files, members] = el.firstChild.children;
   const unfolded = unfoldedThreads.has(item.thread_id);
   fold.setAttribute('aria-expanded', String(unfolded));
   fold.title = unfolded ? t('docs.fold_thread') : t('docs.unfold_thread');
@@ -281,6 +282,7 @@ function threadRow(group, item, depth, total, word_filter) {
   const count = item.members.length === total ? `${total}` : t('count.of_total', { at: item.members.length, n: total });
   const days = memberDays(item.members);
   members.textContent = days ? `${count} \u00b7 ${days}` : count;
+  showFiles(files, item.members);
   el.lastChild.textContent = item.date ? DATE_FORMAT.format(item.date) : '\u2014';
   return el;
 }
@@ -312,24 +314,25 @@ function docRow(group, thread_id, doc, depth, word_filter) {
     dirtyDot.title = t('docs.unsaved');
     dirtyDot.hidden = !isDirty(doc.doc_id);
     title.appendChild(dirtyDot);
-    cell.append(gap, iconEl('', 'table__icon'), title);
+    cell.append(gap, iconEl('', 'table__icon'), title, filesCell(), accEl('span', 'row-tag'));
     const date = accEl('span', 'row-title docs__date');
     row.append(cell, date);
     return row;
   });
+  const [, icon, title, files, tag] = el.firstChild.children;
   const filled = rowFills.get(el);
   // an event's calendar names whether Google keeps it as it is
   const calendar = entities.get(doc.event?.calendar);
   if (filled?.doc !== doc || filled.word_filter !== word_filter || filled.calendar !== calendar) {
-    const [, icon, title] = el.firstChild.children;
     icon.firstChild.setAttribute('href', docIcon(doc));
-    title.replaceChildren(...markedNodes(doc.title, word_filter?.terms), ...readOnlyTag(doc), title.lastChild);
+    title.replaceChildren(...markedNodes(doc.title, word_filter?.terms), title.lastChild);
+    tag.replaceChildren(...readOnlyTag(doc));
     const hit = word_filter?.hits.get(doc.doc_id);
-    let hitEl = title.nextElementSibling;
+    let hitEl = tag.nextElementSibling;
     if (hit?.excerpt) {
       if (!hitEl) {
         hitEl = accEl('span', 'docs__hit');
-        title.after(hitEl);
+        tag.after(hitEl);
       }
       hitEl.replaceChildren(...excerptNodes(hit, word_filter.terms));
     } else {
@@ -338,6 +341,7 @@ function docRow(group, thread_id, doc, depth, word_filter) {
     el.lastChild.textContent = doc.date ? DATE_FORMAT.format(doc.date) : '\u2014';
     rowFills.set(el, { doc, word_filter, calendar });
   }
+  showFiles(files, [doc], doc.document?.original);
   return el;
 }
 

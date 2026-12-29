@@ -25,6 +25,12 @@ export function linksOf(id) {
   return { to: known ? named(to) : null, ...index.get(id) ?? NONE };
 }
 
+// The attachments of `id`: the documents linked to it that stand for a file
+// (`document.original`, vault.md#document; an email's attachments).
+export function attachmentsOf(id) {
+  return linksOf(id).from.map(from => entities.get(from)).filter(doc => doc?.document?.original);
+}
+
 // A link to a merged contact is one to the contact it was merged into.
 const named = id => entityById(id)?.doc_id ?? id;
 

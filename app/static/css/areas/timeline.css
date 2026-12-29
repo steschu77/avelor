@@ -135,6 +135,16 @@
 }
 
 .tl__text {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* the title keeps its width before what follows it */
+.tl__title,
+.tl__meta {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -147,7 +157,7 @@
 }
 
 .tl__meta {
-  margin-left: 10px;
+  flex-shrink: 100;
 }
 
 /* where the words are when the title lacks some (ui.md#words), as the
