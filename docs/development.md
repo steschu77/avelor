@@ -200,6 +200,15 @@ avelor` (`build.rs` sees `PROFILE=release`). On
 and `-publics` break it down, `llvm-size -A` gives the sections; a change
 is judged by diffing the per-function sizes of two PDBs.
 
+On Linux the same build has its symbols in the exe itself,
+`target/bloat/avelor`: `nm -S -C` gives the per-function sizes, `size -A`
+the sections of a stripped copy (`strip -o`).
+
+A release for Linux has no unwind tables (`.eh_frame`): `build.rs` has the
+linker drop them (`app/res/no-unwind.ld`), as a panic ends the process and
+the log names its place without them (`#diagnosis`). A debugger or profiler
+that walks a release's stack needs a build without that script.
+
 ## Line endings
 
 Line endings are LF everywhere (`.gitattributes`).

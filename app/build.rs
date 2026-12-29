@@ -407,6 +407,19 @@ fn version_macros() -> Vec<String> {
 }
 
 // ----------------------------------------------------------------------------
+/// A release build for Linux links without unwind tables: a panic there ends
+/// the process (`panic = "abort"`), so nothing reads them. The compiler's
+/// `force-unwind-tables=no` doesn't do it: with `lto`, the standard library's
+/// setting, which wants them, wins for the whole program.
+fn drop_unwind_tables(root: &Path) {
+    let release = env::var("PROFILE").as_deref() == Ok("release");
+    if release && env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        let script = root.join("res/no-unwind.ld");
+        println!("cargo:rustc-link-arg-bins=-Wl,-T,{}", script.display());
+    }
+}
+
+// ----------------------------------------------------------------------------
 fn main() {
     println!("cargo:rerun-if-changed=avelor.rc");
     println!("cargo:rerun-if-changed=res");
@@ -418,4 +431,5 @@ fn main() {
 
     let _ = embed_resource::compile("avelor.rc", version_macros());
     static_vcruntime::metabuild();
+    drop_unwind_tables(&root);
 }
