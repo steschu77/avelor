@@ -61,7 +61,7 @@
   border-top: 1px solid var(--c-line);
 }
 
-/* Accounts (Workspace -> Accounts, features/workspace/accounts.js): an
+/* Accounts (Workspace -> Accounts, features/workspace/accounts-page.js): an
    access row's service, its name over its product */
 .accounts__service {
   display: flex;
@@ -180,7 +180,7 @@
   background: var(--c-ink-faint);
 }
 
-/* AI providers (features/workspace/accounts.js) */
+/* AI providers (features/workspace/ai-accounts.js) */
 .ai-models {
   margin-top: 8px;
   display: flex;

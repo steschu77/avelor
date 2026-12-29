@@ -1,7 +1,7 @@
 // The models features pick (accounts.md#model-choice): the AI providers, a
 // pick as the host checks it, the picker a feature shows and what keeps a pick
 // from working. The way to the Accounts page is the `accounts.open` action
-// (features/workspace/accounts.js).
+// (features/workspace/accounts-page.js).
 
 import { accEl } from '../../core/dom.js';
 import { locale, t } from '../../core/text.js';
@@ -193,7 +193,7 @@ function aiShowModels(anchor, choice, onPick) {
 }
 
 // Open Workspace -> Accounts on `account`'s pane, or on the page as it is
-// (the `accounts.open` action, features/workspace/accounts.js).
+// (the `accounts.open` action, features/workspace/accounts-page.js).
 function aiOpenAccounts(account) {
   runAction('accounts.open', account);
 }

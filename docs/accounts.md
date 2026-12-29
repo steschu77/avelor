@@ -366,7 +366,7 @@ their tokens were issued to the one before: each signs in again.
 
 ## The Accounts page <a id="accounts-page"></a>
 
-Workspace → Accounts (`features/workspace/accounts.js`) lists the open vault's
+Workspace → Accounts (`features/workspace/accounts-page.js`) lists the open vault's
 accounts with a detail pane.
 
 - **Google**: in a build without a client of its own, the connect pane

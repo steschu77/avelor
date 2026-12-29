@@ -277,7 +277,7 @@ function pickContacts(fact, anchor, save) {
 // The vault's contacts at `anchor`, to pick one of (`onPick('@id')`) or
 // nobody (null), `current` ticked (a name the vault has no contact for
 // too); `make(name)`: a name typed that no contact has is offered as a new
-// one. Also the Accounts page's Work of (features/workspace/accounts.js)
+// one. Also the Accounts page's Work of (features/workspace/google-accounts.js)
 // and who the user is (features/workspace/settings.js).
 export function contactMenu(anchor, current, onPick, head, { make } = {}) {
   const named = current && !parseContact(current).id ? [{ label: parseContact(current).name, checked: true, run: () => {} }] : [];

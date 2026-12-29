@@ -2,7 +2,7 @@
 // account, opened from the sync button of its Email source (`syncSource`,
 // features/sidebar.js) and rendered into the expanded vault area while its op
 // is "email". Also the account's auto-sync under the Email row of its pane
-// (called by features/workspace/accounts.js), with the same filter form. Both
+// (called by features/workspace/google-accounts.js), with the same filter form. Both
 // can save the attachments of new email (which file types, up to what size),
 // and turn on its analysis, with the model it runs with. On the page, Esc
 // closes it and Ctrl+Enter fetches (`registerVaultPage`).
@@ -621,7 +621,7 @@ function fillEmailDate(form) {
 // ----------------------------------------------------------------------------
 // auto-sync (email.md#email-auto-sync): an account's own filter, apart from
 // the one Fetch email remembers, set up under the Email row of its pane
-// (features/workspace/accounts.js) with the form above; the host fetches what is new every 15
+// (features/workspace/google-accounts.js) with the form above; the host fetches what is new every 15
 // minutes (`set_email_sync`)
 
 const emailSyncForms = new Map(); // account id -> the form of its auto-sync filter

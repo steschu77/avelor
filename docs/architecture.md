@@ -680,7 +680,8 @@ nothing imports `app.js`.
 | `features/lenses/types.js` | the type selection of the Documents and Timeline lenses: the types (`DOC_TYPES`, `typeOf`), a lens's bar of toggles and its preferences (`typeBar`), the lens head's Types button |
 | `features/lenses/scrub.js` | the scrubber of the Timeline and Bank lenses (`scrubber`): its head with the range picked, Clear and Today, a track of a bar per week the lens draws, a dashed line at today and the labels under it, the range dragged across it or picked (`pick`); the weeks (`weeksBetween`, `weekOf`) |
 | `features/workspace/models.js` | the models features pick: the AI providers, `aiModelOf`, the picker (`aiModelPicker`), `aiMissingHint`; its way to the Accounts page is the `accounts.open` action |
-| `features/workspace/folders.js`, `features/workspace/accounts.js`, `features/workspace/client.js`, `features/workspace/trash.js` | Workspace pages: the folder watches with their types; the accounts, Google (a calendar's Work of, the user's own client) and AI; the trash |
+| `features/workspace/folders.js`, `features/workspace/accounts-page.js`, `features/workspace/trash.js` | Workspace pages: the folder watches with their types; the accounts; the trash |
+| `features/workspace/accounts.js`, `features/workspace/google-accounts.js`, `features/workspace/ai-accounts.js`, `features/workspace/client.js` | the accounts: what both kinds share (the one shown, the last failed call, Disconnect); Google's cards and panes (a calendar's Work of); the AI providers'; the user's own Google client |
 | `features/import/scans.js`, `features/import/email.js` | Import scans; Fetch email, and an account's email auto-sync |
 | `features/import/contacts.js`, `model/contacts-import.js`, `model/contacts-sync.js` | Import contacts (`ui.md#contacts-import`): the page; Google's contacts matched with the vault's, joined, what each adds and what waits, and what Import sends; each account's last read and how many of it wait (`waitingOf`) |
 | `features/merge-contacts.js`, `model/contacts-merge.js` | Merge contacts (`ui.md#contacts-merge`): the page; the contacts one may merge with, the likely first, the review of two, and what Merge sends |
@@ -761,8 +762,8 @@ s.projects_rev], …)`), called when any of them changed.
 
 A render never sends a change to the host. It may ask once for data it
 shows and the page doesn't hold, guarded by a cache that marks it as
-loading: an account's calendars and models (`features/workspace/accounts.js`),
-an account's email labels (`features/import/email.js`).
+loading: an account's calendars (`features/workspace/google-accounts.js`) and models
+(`features/workspace/ai-accounts.js`), an account's email labels (`features/import/email.js`).
 
 ### Actions <a id="actions"></a>
 

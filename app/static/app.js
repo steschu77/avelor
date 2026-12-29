@@ -33,7 +33,7 @@ import './features/workspace/folders.js';
 import './features/import/scans.js';
 import './features/import/email.js';
 import './features/merge-contacts.js';
-import './features/workspace/accounts.js';
+import './features/workspace/accounts-page.js';
 import './features/workspace/trash.js';
 import './features/workspace/settings.js';
 import './features/workspace/about.js';

@@ -275,6 +275,13 @@ export function failedRetry(message, retry) {
   return notice('error', message, button);
 }
 
+// What failed, with Retry (`failedRetry`), kept: `fill(message)` words it.
+export function keptFailedRetry(retry) {
+  const text = document.createTextNode('');
+  const el = failedRetry(text, retry);
+  return { el, fill: message => { text.data = message; } };
+}
+
 // The detail's foot: what its action does (`text`), then the action.
 export function detailFooter(text, button) {
   const footer = accEl('div', 'detail-footer');
