@@ -1635,6 +1635,10 @@
     "one": "{n} contacto",
     "other": "{n} contactos"
   },
+  "people.count_of": {
+    "one": "{at} de {n} contacto",
+    "other": "{at} de {n} contactos"
+  },
   "people.expires": "{document} caduca el {day}",
   "people.filter": "Filtrar por nombre, correo o teléfono",
   "people.in_project": "en {name}",

@@ -1560,6 +1560,10 @@
     "one": "{n} Kontakt",
     "other": "{n} Kontakte"
   },
+  "people.count_of": {
+    "one": "{at} von {n} Kontakt",
+    "other": "{at} von {n} Kontakten"
+  },
   "people.expires": "{document} läuft am {day} ab",
   "people.filter": "Nach Name, E-Mail oder Telefon filtern",
   "people.in_project": "in {name}",

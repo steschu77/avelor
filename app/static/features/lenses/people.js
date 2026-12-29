@@ -8,7 +8,7 @@
 // (`contactFits`), and a circle is in the order picked: by
 // name, the newest entry first, or the most entries first. A tile or a row
 // selects its contact, its card in the panel. The head counts the
-// contacts shown; New contact makes a person or an organization, Import
+// contacts shown, of how many in the scope while the box filters; New contact makes a person or an organization, Import
 // brings a Google account's contacts (features/import/contacts.js), with
 // how many wait to be reviewed (model/contacts-sync.js).
 
@@ -57,13 +57,18 @@ box.addEventListener('input', () => invalidateLenses('people'));
 const listEl = accEl('div', 'people');
 
 // The head's count, New contact and Import, while the lens is shown;
-// without a contact, New contact and Import are the lens's own.
+// without a contact, New contact and Import are the lens's own. The box is
+// emptied once the lens is left: no other lens shows what it filters.
 let anyContact = false;
 function showHead() {
   const shown = store.getState().selected_lens === 'people';
   countEl.hidden = !shown;
   newEl.hidden = !shown || !anyContact;
   importEl.hidden = newEl.hidden;
+  if (!shown && box.value) {
+    box.value = '';
+    invalidateLenses('people');
+  }
 }
 store.subscribe(state => state.selected_lens, showHead);
 newEl.addEventListener('click', () => pickNew(newEl));
@@ -109,11 +114,14 @@ function renderPeopleLens() {
     return;
   }
   const words = wordsOf(box.value);
-  const shown = all.filter(doc => contactInScope(doc, state) && contactFits(words, doc));
+  const inScope = all.filter(doc => contactInScope(doc, state));
+  const shown = inScope.filter(doc => contactFits(words, doc));
   const entries = entriesOfContacts(state);
   const project = state.selected_project === NO_PROJECT ? t('people.without_project')
     : state.selected_project ? t('people.in_project', { name: projects.get(state.selected_project)?.name || t('untitled') }) : null;
-  countEl.textContent = [t('people.count', { n: shown.length }), project].filter(Boolean).join(' \u00b7 ');
+  const count = words.length ? t('people.count_of', { at: shown.length, n: inScope.length })
+    : t('people.count', { n: shown.length });
+  countEl.textContent = [count, project].filter(Boolean).join(' \u00b7 ');
 
   // Taken out of the page, if only for a moment, the box loses its focus.
   placeChildren(bar, [box, orderSeg()]);

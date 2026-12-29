@@ -626,16 +626,17 @@ narrowing it, every contact shows.
   ContactRef finds its contact by the same rule (`contactOf`), a trip's
   traveler too, and a contact's card lists its entries by it
   (`panel.md#contact-parts`).
-- **The head** counts the contacts shown, and names the project ("14
-  contacts · in The Money Pit"); New contact makes a
-  person or an organization, picked from its menu (`panel.md#new-entries`);
-  Import opens Import contacts (`#contacts-import`), with how many of
+- **The head** counts the contacts shown, while the box filters of how
+  many in the scope ("2 of 14 contacts"), and names the project ("14
+  contacts · in The Money Pit"); New contact makes a person or
+  an organization, picked from its menu (`panel.md#new-entries`); Import
+  opens Import contacts (`#contacts-import`), with how many of
   Google's contacts wait to be reviewed, all accounts' together.
 - **The bar**: a box that filters by name, what they are called, an
   email or a phone, every word typed in any order, case and accents aside
-  (`contactFits`, `model/people.js`), and the order
-  within a circle, for the session: Name, Recent (the newest entry
-  first) or Most (the most entries first).
+  (`contactFits`, `model/people.js`), emptied once the lens is left, and
+  the order within a circle, for the session: Name, Recent (the newest
+  entry first) or Most (the most entries first).
 - **The household** as tiles: the face, the name ("me" after the user's,
   `#settings`) and the ID document that runs out first (`nextExpiry`,
   `panel.md#id-documents`), "Passport expires" and its day, marked once
