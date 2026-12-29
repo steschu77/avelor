@@ -276,7 +276,8 @@ its file and when the file changed, or that it was deleted.
   entity beside the file, made here and labelled `conflict`
   (`documents::keep_conflict_copy`, as calendar sync keeps its local
   version), so the edits survive and the file keeps the other program's
-  version.
+  version. The copy says all its entity does, its classification too, but
+  names no original file, which stays the entity's (`Document::copied`).
 
 ### Atomic writes <a id="atomic-writes"></a>
 

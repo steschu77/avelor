@@ -15,9 +15,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::error::Result;
 use av_utils::id::Id;
-use av_vault::document::Document;
 use av_vault::envelope::Roles;
-use av_vault::envelope::{Bare, Source};
 use av_vault::vault::Refresh;
 use av_vault::vault::{Changes, SaveOutcome};
 use serde::Serialize;
@@ -191,8 +189,8 @@ pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overw
 
 // ----------------------------------------------------------------------------
 /// Keep a version of `id` that a conflict would lose as a new entity beside
-/// it, made here and labelled `conflict`: with `content` as its body (none:
-/// the entity's own), and its roles as `roles` leaves them. Calendar sync
+/// it (`Document::copied`), labelled `conflict`: with `content` as its body
+/// (none: the entity's own), and its roles as `roles` leaves them. Calendar sync
 /// keeps the vault's version of an event Google changed too
 /// (`calendar::apply::keep_local_version`). The new entity's id.
 pub(crate) fn keep_conflict_copy(
@@ -204,21 +202,12 @@ pub(crate) fn keep_conflict_copy(
     let Some(entry) = app.vault.index().entry(&id) else {
         return Err(Error::NotFound);
     };
-    let doc = entry.doc();
-    let mut kept = doc.roles().clone();
-    roles(&mut kept);
-    let mut copy = Document::create(
-        kept,
-        Source::Created(Bare::default()),
-        doc.title().to_string(),
-        doc.projects().to_vec(),
-        doc.format(),
-    );
-    copy.set_content(content.unwrap_or_else(|| doc.content().to_string()));
-    if let Some(date) = doc.date() {
-        copy.set_date(date);
+    let mut copy = entry.doc().copied();
+    copy.change_roles(roles);
+    if let Some(content) = content {
+        copy.set_content(content);
     }
-    let mut labels = doc.labels().to_vec();
+    let mut labels = copy.labels().to_vec();
     if !labels.iter().any(|t| t == CONFLICT_LABEL) {
         labels.push(CONFLICT_LABEL.to_string());
     }
@@ -347,7 +336,8 @@ pub(crate) fn post_taken_in(app: &mut App, id: &Id, now: Option<Id>) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use crate::testing::{notes, parse, shape};
+    use super::keep_conflict_copy;
+    use crate::testing::{Harness, notes, parse, shape};
     use av_utils::id::Id;
     use serde_json::json;
     use std::fs;
@@ -506,6 +496,34 @@ mod tests {
             "{copy}"
         );
         let _ = fs::remove_dir_all(&other);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_conflict_copy_says_what_its_entity_says_but_leaves_it_its_original() {
+        let (id, to) = (Id::generate(), Id::generate());
+        let text = format!(
+            "---\nid: {id}\ntitle: Lease\nlinked-to: {to}\nstarred: true\nclassification: sealed\n\
+             document:\n  type: contract\n  original:\n    file: lease.pdf\nscan: {{}}\nplate: HH-AB 12\n---\nText\n"
+        );
+        let mut h = Harness::with_vault("conflict-copy", &[("Documents/lease.md", text)]);
+        let copy = keep_conflict_copy(&mut h.app, id, None, |_| {}).unwrap();
+        let entry = h.app.vault.index().entry(&copy).unwrap();
+        let kept = entry.doc().save().unwrap();
+        for said in [
+            "classification: sealed",
+            &format!("linked-to: {to}"),
+            "type: contract",
+            "plate: HH-AB 12",
+            "created:",
+            "- conflict",
+            "\nText\n",
+        ] {
+            assert!(kept.contains(said), "{said}: {kept}");
+        }
+        for not_its_own in ["original", "starred", "scan:", &id.to_string()] {
+            assert!(!kept.contains(not_its_own), "{not_its_own}: {kept}");
+        }
     }
 
     // ------------------------------------------------------------------------

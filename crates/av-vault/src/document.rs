@@ -7,6 +7,7 @@ use std::path::Path;
 use serde_yaml_ng::Value;
 
 use crate::envelope::BankAccount;
+use crate::envelope::Bare;
 use crate::envelope::Calendar;
 use crate::envelope::Contact;
 use crate::envelope::Conversation;
@@ -172,6 +173,36 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
+    /// A copy of the entity as a new one made in the app: an `id` of its own,
+    /// not written yet, everything else the entity says. Its original (a
+    /// contact's photo) stays the entity's alone, as two can't share one
+    /// file, and so do its star, its place in the archive and the file name
+    /// it keeps.
+    pub fn copied(&self) -> Self {
+        let id = Id::generate();
+        let mut envelope = self.envelope.clone().unwrap_or_default();
+        envelope.id = Some(id);
+        envelope.source = Some(Source::Created(Bare::default()));
+        envelope.rename = None;
+        envelope.starred = None;
+        envelope.archived = None;
+        if let Some(document) = &mut envelope.roles.document {
+            document.original = None;
+        }
+        if let Some(contact) = &mut envelope.roles.contact {
+            contact.photo = None;
+        }
+        Self {
+            id,
+            envelope: Some(envelope),
+            content: self.content.clone(),
+            format: self.format,
+            disk: None,
+            err: Ok(()),
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// The document as read from a file stamped `stamp`.
     pub(crate) fn stamped(mut self, stamp: Option<FileStamp>) -> Self {
         if let Some(disk) = &mut self.disk {
@@ -304,6 +335,12 @@ impl Document {
     // ------------------------------------------------------------------------
     pub fn roles(&self) -> &Roles {
         self.envelope.as_ref().map_or(&NO_ROLES, |e| &e.roles)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Change the role blocks by `change`.
+    pub fn change_roles(&mut self, change: impl FnOnce(&mut Roles)) {
+        change(&mut self.envelope_mut().roles);
     }
 
     // ------------------------------------------------------------------------
