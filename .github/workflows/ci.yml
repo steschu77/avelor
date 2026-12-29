@@ -60,6 +60,55 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # Defender over the Windows zip (development.md#ci).
+  scan:
+    name: Scan (the Windows zip)
+    needs: build
+    runs-on: windows-latest
+    env:
+      MPCMDRUN: C:\Program Files\Windows Defender\MpCmdRun.exe
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: avelor-Windows
+          path: dist
+
+      - name: Update Defender
+        run: |
+          Set-MpPreference -MAPSReporting Advanced
+          & $env:MPCMDRUN -ValidateMapsConnection
+          # Defender's own update can be in the way (0x80070652).
+          foreach ($try in 1..6) {
+            & $env:MPCMDRUN -SignatureUpdate -MMPC
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($try -eq 6) { throw "The signatures weren't updated." }
+            Start-Sleep 20
+          }
+          Get-MpComputerStatus | Format-List AMEngineVersion, AntivirusSignature*
+
+      # -DisableRemediation: the runner's image excludes both drives and
+      # leaves archives out; with it, a scan ignores that.
+      - name: Defender finds the EICAR test file
+        run: |
+          # In two parts, or a scanner reports this workflow.
+          $eicar = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+          New-Item -ItemType Directory eicar | Out-Null
+          Set-Content eicar/eicar.com $eicar -NoNewline -Encoding ascii
+          Compress-Archive eicar/eicar.com eicar/eicar.zip
+          $zip = (Resolve-Path eicar/eicar.zip).Path
+          $found = & $env:MPCMDRUN -Scan -ScanType 3 -DisableRemediation -File $zip | Out-String
+          $found
+          # The threat's name: the output has the zip's name either way.
+          if ($found -notmatch 'EICAR_Test_File') { throw "Defender doesn't see into a zip here." }
+          exit 0
+
+      - name: Scan
+        run: |
+          $zips = @(Get-ChildItem dist -Filter *.zip)
+          if ($zips.Count -ne 1) { throw "Expected one zip, found $($zips.Count)." }
+          & $env:MPCMDRUN -Scan -ScanType 3 -DisableRemediation -File $zips[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw "Defender reported the zip, or couldn't scan it." }
+
   check:
     name: Check (Linux only)
     runs-on: ubuntu-latest
@@ -125,7 +174,7 @@ jobs:
   release:
     name: Release (a tag v*)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, check, test]
+    needs: [build, scan, check, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -78,6 +78,15 @@ workspace's version (the root `Cargo.toml`'s `[workspace.package]`),
 makes a draft release with both once every job has passed. The draft is
 published by hand.
 
+Microsoft Defender scans the Windows zip on every run, and a release
+waits for it: a false alarm shows before a user meets it, and at the
+commit that set it off. The scan teaches Defender nothing. The runner's
+image excludes both drives and leaves archives out, so a plain scan would
+pass without looking; `-DisableRemediation` ignores both, and the EICAR
+test file in a zip, which the job must find first, proves it. A new
+signature can fail a run without a change here: a false alarm is reported
+to Microsoft (`https://www.microsoft.com/en-us/wdsi/filesubmission`).
+
 CodeQL (`.github/workflows/codeql.yml`) analyses the Rust, JavaScript,
 Python and workflow files on every push to `main` and once a week. Its run
 passes whatever it finds: the findings are the repository's code scanning
