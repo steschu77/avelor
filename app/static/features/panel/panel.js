@@ -46,7 +46,7 @@ import {
   MEMBER_DRAG, attachDropZone, endDragPreview, startDragPreview,
 } from '../../ui/dropzone.js';
 import { openLink, openOriginal, selectTransaction, selectDocument } from '../selection.js';
-import { selectById } from '../selection.js';
+import { selectById, selectInLens } from '../selection.js';
 import { documentsIfCalendar } from '../selection.js';
 import { addChip, labelChips, linkChip, linkTarget, projectChips, taskTag } from '../chips.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
@@ -140,15 +140,15 @@ export function renameSelected() {
 // standalone (null): the host moves its file to `.trash` and dissolves any
 // thread it leaves with fewer than two members. A card being edited is
 // saved first -- the save reaches the host before the delete, and if the
-// delete fails, no edit is lost. The delete is said with Undo, which shows
-// the entity again (`documents.show_made`).
+// delete fails, no edit is lost. The delete is said with Undo, which selects
+// the entity again where it was, in the lens shown.
 function deleteEntityLocal(doc_id, thread_id) {
   if (!entities.has(doc_id)) return;
   if (activeEditId === doc_id) setMessageEditMode(doc_id, false);
   const title = entities.get(doc_id).title || t('untitled');
   const group = newGroup('delete');
   structureCall('delete_entity', { id: doc_id }, selectionWithout(doc_id, thread_id), group).then(() =>
-    informUndoable(t('undo.delete_entity', { title }), group, { after: () => runAction('documents.show_made', doc_id) }));
+    informUndoable(t('undo.delete_entity', { title }), group, { after: () => selectInLens(doc_id, thread_id) }));
 }
 
 // ----------------------------------------------------------------------------

@@ -811,12 +811,12 @@ of the others.
   message does, with Undo (`informUndoable`): a delete, "Deleted The
   Money Pit", an entry's or a project's, and a link replaced, "Linked to
   the invoice instead of the offer", from the Linked tab or a
-  transaction's "+". Undo takes that
-  step back alone (`undo` with its group, `saving.md#undo`): if another
-  came after it, nothing is undone, and the bar says so; an entry deleted
-  comes back shown where it lives (`documents.show_made`). A first link
-  or one removed shows on the card and is no message. Import contacts'
-  message has Show before Undo, which opens People.
+  transaction's "+". Undo takes that step back alone (`undo` with its
+  group, `saving.md#undo`): if another came after it, nothing is undone,
+  and the bar says so; an entry deleted comes back selected, in the lens
+  shown (`selectInLens`), the filter as it is. A first link or one removed
+  shows on the card and is no message. Import contacts' message has Show
+  before Undo, which opens People.
 - What needs a vault while none is open says so the same way, with New
   vault… and Open a vault… (`informActions`, `ui.md#the-welcome`).
 
