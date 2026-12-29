@@ -33,9 +33,8 @@
   closed before the folder goes (`CatalogThread::close`), and reads the
   rows with `CatalogThread::locals` and `cached`. A file the tests write
   is too new to be cached (`vault.md#catalog`); one whose modified time is
-  set an hour back (`File::set_modified`) is. CI runs the tests on Linux
-  only, so a change to the indexing or the catalog is tested on Windows by
-  hand too: there the walk's stamps come from the directory listing
+  set an hour back (`File::set_modified`) is. On Windows the walk's
+  stamps come from the directory listing
   (av-vault's `indexing_given_its_own_reads_loads_the_same_without_reading`).
   The words need SQLite's FTS5 with the trigram tokenizer, 3.34 or later.
 - The build bundles the page's modules and checks them
@@ -44,7 +43,9 @@
   (`css`, `icons`). It checks the catalogs too (`localization.md#check`), with
   the rules of `av-bundle`'s `texts` tested the same way.
 - `cargo fmt --all --check` and
-  `cargo clippy --workspace --all-targets -- -D warnings`.
+  `cargo clippy --workspace --all-targets -- -D warnings`. With
+  `--target x86_64-pc-windows-msvc` clippy reads the Windows code on Linux
+  too, once `rustup target add` has the target; the tests need Windows.
 - `python tools/notices.py --check`, the third-party notices as
   `Cargo.lock` has them now (`development.md#notices`).
 - `markdown.selftest.html` for the editor's markdown: the build's copy in
@@ -62,7 +63,8 @@
 ## CI and releases <a id="ci"></a>
 
 CI (`.github/workflows/ci.yml`) builds on Windows and Linux and runs
-fmt, clippy and the tests on Linux, checks every catalog as one from
+clippy and the tests on both, as neither compiles the other's code. On
+Linux alone it runs fmt, checks every catalog as one from
 outside is checked (`tools/check_catalog.py`,
 `localization.md#new-language`) and the notices (`#notices`). CI sets
 none of the client's variables, so what CI builds, a release too, signs

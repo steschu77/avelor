@@ -620,9 +620,9 @@ mod tests {
         let failed = events(&sent, "vault_error");
         let paths: Vec<_> = failed
             .iter()
-            .map(|m| m["data"]["path"].as_str().unwrap())
+            .map(|m| PathBuf::from(m["data"]["path"].as_str().unwrap()))
             .collect();
-        let at = |part: &str| root.join(part).display().to_string();
+        let at = |part: &str| root.join(part);
         let want = [
             at(".avelor/accounts/broken.yaml"),
             at(".avelor/watches/broken.yaml"),
