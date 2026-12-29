@@ -178,7 +178,7 @@ flowchart LR
 |---|---|---|
 | UI thread | Win32 message loop (GTK's main loop on Linux); owns `App` and everything in it; every command handler; the indexing's batches into the index; every vault write; every change of the index queued for the catalog | — |
 | `avelor-catalog`, one for the app's life (`catalog.rs`) | the open vault's catalog (`vault.md#catalog`): its opening, the changes `Vault` queues, in that order, and what is asked of it after them: a worker's `CatalogThread::ask` (the indexing's cached rows), and `App::run_on_catalog`'s work (a search, `search.rs`) | a worker's `ask` waits for its answer, the UI thread never does; `run_on_catalog` as the run family |
-| `avelor-worker`, one new OS thread per `App::run*` (`app.rs`) | the indexing's walk and reads (`indexing.rs`); HTTP (Google, LLMs), the OAuth wait, LLM streams, WIC previews (gdk-pixbuf on Linux); email header pages fan out to 8 scoped threads (`gmail::get_headers`); the close's wait | `UiQueue::send_to_ui` → `PostMessageW(WM_TASK)` → `Shell::run_tasks` (`app.rs`, `shell.rs`; on Linux an idle callback) |
+| `avelor-worker`, one new OS thread per `App::run*` (`app/runtime.rs`) | the indexing's walk and reads (`indexing.rs`); HTTP (Google, LLMs), the OAuth wait, LLM streams, WIC previews (gdk-pixbuf on Linux); email header pages fan out to 8 scoped threads (`gmail::get_headers`); the close's wait | `UiQueue::send_to_ui` → `PostMessageW(WM_TASK)` → `Shell::run_tasks` (`app/runtime.rs`, `shell.rs`; on Linux an idle callback) |
 | WebView2 processes (WebKitGTK's on Linux) | the page | `PostWebMessageAsString` / `WebMessageReceived` (on Linux `evaluate_javascript` / the script message handler) |
 
 ### The run family
@@ -199,7 +199,7 @@ still runs, and so does progress queued before the abort.
 
 ### Coalesced progress <a id="progress"></a>
 
-`Progress::send_latest` (`app.rs`) replaces a not-yet-delivered update
+`Progress::send_latest` (`app/runtime.rs`) replaces a not-yet-delivered update
 of the same stream, so at most one `ai_delta` per run of the UI queue. The
 reply's worker and a scan read's word count use it; previews keep
 `send`, where every item counts.
@@ -389,7 +389,7 @@ and taking in a change made outside the app (`Vault::reload`,
 `Vault::refresh`) aren't edits by the app and stay apart. An edit the
 user makes goes through `App::step`, `App::edit` keeping what it wrote
 as a step to undo (`saving.md#undo`); the editor's saves keep theirs
-too. `Vault` (`app.rs`), the open
+too. `Vault` (`app/vault.rs`), the open
 vault's folder and index, keeps both private: the index is read through
 `Vault::index` and changed only by `App::edit`, the indexing and these
 methods.
@@ -501,7 +501,9 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `window/linux.rs`, `window/linux/window.rs` | `run`: the `gtk::Application`, the page loaded (`load_html`), the session's end; the window, size persistence; the clock (a GLib timeout); `UiSignal` (`glib::idle_add_once`); Close to `App` |
 | `sys/linux/images.rs` | the same with gdk-pixbuf, an image's bytes read in memory (`PixbufLoader`) |
 | `window/linux/webview.rs` | the WebKitGTK web view with its network session, the script message handler `host`, the page held to itself (`hold`), App's outbox (`evaluate_javascript`) |
-| `app.rs` | `App` (all state) and `Vault` (the open vault's folder, av-vault's `Index` and the catalog's thread, private: read through `index`, edited through `App::edit`; `content`, `save_content`, `reload`, `refresh`, `changed_at`, `require_written`; every change of the index sent to the catalog in its order, `catalog_key`; its steps, `history`), the config writes no request asked for (`save_window_state`, `remember_vault`), `on_web_message` (every message to `protocol`), `post_text` / `post_event` through the outbox, `edit` and `edit_written`, `run*` (with `run_on_catalog`), `on_ui`, `Progress` (`send`, coalescing `send_latest`), `UiQueue` / `UiTask` (`close_window`), entity pushes, `on_clock`, `access_changed` |
+| `app.rs` | `App` (all state), the config writes no request asked for (`save_window_state`, `remember_vault`), `on_web_message` (every message to `protocol`), `post_text` / `post_event` through the outbox, `edit` and `edit_written`, entity pushes, `on_clock`, `access_changed` |
+| `app/vault.rs` | `Vault`: the open vault's folder, av-vault's `Index` and the catalog's thread, private: read through `index`, edited through `App::edit`; `content`, `save_content`, `reload`, `refresh`, `changed_at`, `require_written`; every change of the index sent to the catalog in its order, `catalog_key`; its steps, `history` |
+| `app/runtime.rs` | `run*` (with `run_on_catalog`), `on_ui`, `Progress` (`send`, coalescing `send_latest`), `UiQueue` / `UiTask` (`close_window`) |
 | `catalog.rs` | the catalog's thread (`CatalogThread`, `vault.md#catalog`): `open`, the writes `put`, `forget`, `keep_only`, logged when they fail and leaving the catalog behind, `ask` for a worker; what it holds (`CatalogState::current`, `Unavailable`) |
 | `search.rs` | `search` (`vault.md#search`): an entity's words (`words_of`), the catalog's rows on its thread (`rows_holding`, the agent's `vault_search` too), one rule for them (`holds`), the excerpt; its dispatch tests |
 | `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, its batches into the index, the catalog and the page (`Vault::apply_indexed`, `keep_indexed`, `indexing_done`), `indexing`; then the jobs whose journals say what is left (`go_on`); its dispatch tests |
