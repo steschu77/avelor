@@ -95,7 +95,7 @@ mod tests {
     use super::by;
     use crate::config::load_config;
     use crate::testing::Harness;
-    use crate::{api, chat, documents};
+    use crate::{api, chat, edits};
     use av_utils::id::Id;
     use av_vault::document::{Document, FileFormat};
     use av_vault::envelope::{ConversationMessage, Roles, Source};
@@ -223,7 +223,7 @@ mod tests {
             }),
             ("conflict copy", |h| {
                 let id = Id::parse(TASK).unwrap();
-                documents::keep_conflict_copy(&mut h.app, id, None, |_| {}).unwrap();
+                edits::keep_conflict_copy(&mut h.app, id, None, |_| {}).unwrap();
             }),
             ("original", |h| {
                 let doc = Document::create(

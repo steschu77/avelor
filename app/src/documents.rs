@@ -9,28 +9,21 @@
 
 use std::collections::HashMap;
 use std::collections::HashSet;
-use std::path::Path;
 
 use av_utils::datetime::DateTime;
 use av_utils::error::Error;
-use av_utils::error::Result;
 use av_utils::id::Id;
-use av_vault::envelope::Roles;
 use av_vault::vault::Refresh;
 use av_vault::vault::{Changes, SaveOutcome};
 use serde::Serialize;
 
 use crate::app::App;
 use crate::calendar;
+use crate::edits::{self, Conflict, keep_conflict_copy};
 use crate::new_entries;
 use crate::protocol::Req;
-use crate::structure::{self, Conflict};
 use crate::texts::Text;
 use av_utils::is_false;
-
-// ----------------------------------------------------------------------------
-/// The label of a version kept beside its entity (`keep_conflict_copy`).
-pub(crate) const CONFLICT_LABEL: &str = "conflict";
 
 // ----------------------------------------------------------------------------
 /// The documents in the page's editors (`App::documents`).
@@ -155,7 +148,7 @@ pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overw
     let saved = app
         .vault
         .save_content(&id, &markdown, overwrite, &mut changes);
-    let step = Text::new("undo.save_doc_content").arg("title", structure::named(app, &id, ""));
+    let step = Text::new("undo.save_doc_content").arg("title", edits::named(app, &id, ""));
     app.keep_step(&req, step, changes.files);
     match saved {
         Ok(SaveOutcome::Conflict(_)) => {
@@ -185,39 +178,6 @@ pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overw
             req.fail(err, text);
         }
     }
-}
-
-// ----------------------------------------------------------------------------
-/// Keep a version of `id` that a conflict would lose as a new entity beside
-/// it (`Document::copied`), labelled `conflict`: with `content` as its body
-/// (none: the entity's own), and its roles as `roles` leaves them. Calendar sync
-/// keeps the vault's version of an event Google changed too
-/// (`calendar::apply::keep_local_version`). The new entity's id.
-pub(crate) fn keep_conflict_copy(
-    app: &mut App,
-    id: Id,
-    content: Option<String>,
-    roles: impl FnOnce(&mut Roles),
-) -> Result<Id> {
-    let Some(entry) = app.vault.index().entry(&id) else {
-        return Err(Error::NotFound);
-    };
-    let mut copy = entry.doc().copied();
-    copy.change_roles(roles);
-    if let Some(content) = content {
-        copy.set_content(content);
-    }
-    let mut labels = copy.labels().to_vec();
-    if !labels.iter().any(|t| t == CONFLICT_LABEL) {
-        labels.push(CONFLICT_LABEL.to_string());
-    }
-    copy.set_labels(labels);
-    let folder = entry
-        .local()
-        .parent()
-        .unwrap_or(Path::new(""))
-        .to_path_buf();
-    app.edit(|index, changes| index.create(copy, &folder, changes))
 }
 
 // ----------------------------------------------------------------------------

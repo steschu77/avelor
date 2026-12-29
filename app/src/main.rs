@@ -19,6 +19,7 @@ mod close;
 mod config;
 mod contacts;
 mod documents;
+mod edits;
 mod email;
 mod embedded;
 mod feature_settings;

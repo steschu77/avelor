@@ -372,7 +372,7 @@ fn transaction_value(index: &Index, doc: &Document, path: &str) -> Option<String
             let currency = crate::bank::currency_of(index, statement.account);
             Some(crate::bank::money_text(tx.cents()?, &currency))
         }
-        "date" => Some(crate::agent::tools::iso(tx.day()?)),
+        "date" => Some(tx.day()?.as_iso8601()),
         _ => None,
     }
 }

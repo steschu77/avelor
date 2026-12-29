@@ -5,6 +5,7 @@ pub mod datetime;
 pub mod error;
 pub mod fnv;
 pub mod fs;
+pub mod glob;
 pub mod id;
 pub mod inflate;
 pub mod logger;

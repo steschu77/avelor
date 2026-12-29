@@ -133,6 +133,14 @@ impl Date {
     }
 
     // ------------------------------------------------------------------------
+    /// YYYY-MM-DD.
+    pub fn as_iso8601(self) -> String {
+        let (year, month, day) = self.to_ymd();
+        let month: i32 = month.into();
+        format!("{year:04}-{month:02}-{day:02}")
+    }
+
+    // ------------------------------------------------------------------------
     pub fn from_ymd(year: i32, month: i32, day: i32) -> Result<Self> {
         let dim = days_in_month(year, Month::try_from(month)?);
         if day < 1 || day > dim {
@@ -401,12 +409,10 @@ impl DateTime {
 
     // ------------------------------------------------------------------------
     pub fn as_iso8601(&self) -> String {
-        let (year, month, day) = self.date.to_ymd();
-        let month: i32 = month.into();
-        if let Some((hour, minute, second)) = self.time.map(|t| t.to_hms()) {
-            format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
-        } else {
-            format!("{year:04}-{month:02}-{day:02}")
+        let date = self.date.as_iso8601();
+        match self.time.map(|t| t.to_hms()) {
+            Some((hour, minute, second)) => format!("{date}T{hour:02}:{minute:02}:{second:02}Z"),
+            None => date,
         }
     }
 
@@ -474,6 +480,15 @@ mod tests {
         (-366,  1968, 12, 31, Weekday::Tue), // (leap year)
         (-719528,  0,  1,  1, Weekday::Sat), // (proleptic Gregorian start)
     ];
+
+    #[test]
+    fn a_date_is_written_as_iso_8601() {
+        let date = Date::from_ymd(2026, 3, 9).unwrap();
+        assert_eq!(date.as_iso8601(), "2026-03-09");
+        let at = DateTime::from_iso8601("2026-03-09T07:05:00Z").unwrap();
+        assert_eq!(at.as_iso8601(), "2026-03-09T07:05:00Z");
+        assert_eq!(at.date.as_iso8601(), "2026-03-09");
+    }
 
     #[test]
     fn test_date_conversion() {

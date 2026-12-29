@@ -16,8 +16,8 @@ use av_vault::vault::SaveOutcome;
 use serde::Deserialize;
 
 use crate::app::App;
+use crate::edits::{answer, named};
 use crate::protocol::Req;
-use crate::structure::{answer, named};
 use crate::sys;
 use crate::texts::{self, Text};
 

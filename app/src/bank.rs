@@ -23,11 +23,11 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
+use crate::edits;
 use crate::feature_settings::WatchKind;
 use crate::jobs::{Answer, JobKind, Wrote, count_summary};
 use crate::protocol::Req;
 use crate::recurring_payments;
-use crate::structure;
 use crate::texts::{self, Text};
 use crate::watches::{self, WatchSettings};
 use comdirect::{Export, Row, read};
@@ -391,7 +391,7 @@ pub fn set_bank_account(app: &mut App, req: Req, change: AccountChange) {
             return req.err(Error::InvalidArgument { arg: "type".into() });
         }
     }
-    let step = Text::new("undo.set_bank_account").arg("title", structure::named(app, &id, ""));
+    let step = Text::new("undo.set_bank_account").arg("title", edits::named(app, &id, ""));
     let result = app.step(&req, step, |index, changes| {
         index.edit(&id, changes, |d| {
             let mut account = d.roles().bank_account.clone().unwrap_or_default();
@@ -410,7 +410,7 @@ pub fn set_bank_account(app: &mut App, req: Req, change: AccountChange) {
             d.set_bank_account(Some(account));
         })
     });
-    structure::answer(app, req, result, Some(id));
+    edits::answer(app, req, result, Some(id));
 }
 
 // ----------------------------------------------------------------------------

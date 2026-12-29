@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use av_utils::datetime::{Date, DateTime};
+use av_utils::datetime::Date;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -212,8 +212,7 @@ pub fn filled(key: &'static str, args: &[(&str, &str)]) -> String {
 /// `date` for a text's placeholder: the page writes it as the locale does
 /// (`core/text.js`), the host as ISO 8601.
 pub fn date(date: Date) -> Value {
-    let day = DateTime { date, time: None };
-    serde_json::json!({ "date": day.as_iso8601() })
+    serde_json::json!({ "date": date.as_iso8601() })
 }
 
 // ----------------------------------------------------------------------------

@@ -10,7 +10,7 @@ use av_vault::shared::OneOrMany;
 
 use crate::feature_settings::AttachmentSettings;
 use crate::texts;
-use crate::watches::glob_match;
+use av_utils::glob::glob_match;
 use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 
 // ----------------------------------------------------------------------------

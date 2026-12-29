@@ -22,8 +22,8 @@ use serde::Deserialize;
 
 use crate::app::App;
 use crate::bank;
+use crate::edits;
 use crate::protocol::{Req, TransactionRef};
-use crate::structure;
 use crate::texts::Text;
 
 /// How many days from an occurrence a transaction still pays it: a debit
@@ -89,7 +89,7 @@ pub fn create_recurring_payment(app: &mut App, req: Req, new: NewRecurringPaymen
         index.create(doc, Path::new(layout::BANK_ACCOUNTS), changes)
     });
     let id = created.as_ref().ok().copied();
-    structure::answer(app, req, created.map(|_| SaveOutcome::Saved), id);
+    edits::answer(app, req, created.map(|_| SaveOutcome::Saved), id);
 }
 
 // ----------------------------------------------------------------------------
@@ -114,13 +114,13 @@ pub fn set_recurring_payment(app: &mut App, req: Req, change: RecurringPaymentCh
     if let Err(arg) = check(app, &change.recurring_payment) {
         return req.err(Error::InvalidArgument { arg: arg.into() });
     }
-    let step = Text::new("undo.set_recurring_payment").arg("title", structure::named(app, &id, ""));
+    let step = Text::new("undo.set_recurring_payment").arg("title", edits::named(app, &id, ""));
     let result = app.step(&req, step, |index, changes| {
         index.edit(&id, changes, |d| {
             d.set_recurring_payment(Some(change.recurring_payment))
         })
     });
-    structure::answer(app, req, result, Some(id));
+    edits::answer(app, req, result, Some(id));
 }
 
 // ----------------------------------------------------------------------------
@@ -185,7 +185,7 @@ pub fn set_transaction_recurring_payment(
         }
         Ok(outcome)
     });
-    structure::answer(app, req, result, first);
+    edits::answer(app, req, result, first);
 }
 
 // ----------------------------------------------------------------------------

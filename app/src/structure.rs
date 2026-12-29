@@ -18,100 +18,13 @@ use av_vault::vault::SaveOutcome;
 use av_vault::vault::{Changes, Index};
 use av_vault::vault::{Copy, NewEntity};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::app::App;
 use crate::calendar;
 use crate::documents;
+use crate::edits::{Conflict, answer, named, titled};
 use crate::protocol::Req;
 use crate::texts::Text;
-
-// ----------------------------------------------------------------------------
-/// The answer of a structural command.
-#[derive(Serialize)]
-pub struct Done {
-    /// The entity the command is about: the new thread or project, the
-    /// thread or project of a membership edit, the entity itself; none for
-    /// a delete.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    id: Option<Id>,
-    /// Nothing was written: a file changed outside the app.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    conflict: Option<Conflict>,
-}
-
-// ----------------------------------------------------------------------------
-/// The entity whose file changed outside the app, to ask about: the
-/// conflict dialog (`saving.md#the-dialog`).
-#[derive(Serialize)]
-pub(crate) struct Conflict {
-    id: Id,
-    /// When the file changed (ISO 8601), empty if it is gone.
-    changed: String,
-}
-
-impl Conflict {
-    // ------------------------------------------------------------------------
-    /// The conflict over `id`, whose file changed outside the app.
-    pub(crate) fn of(app: &App, id: Id) -> Self {
-        Self {
-            id,
-            changed: app
-                .vault
-                .changed_at(&id)
-                .map(|t| t.as_iso8601())
-                .unwrap_or_default(),
-        }
-    }
-}
-
-// ----------------------------------------------------------------------------
-/// Answer the edit's `result`: `id` if it was written (or had nothing to
-/// write), the conflict if a file changed outside the app, else the error,
-/// in the host's words.
-pub(crate) fn answer(app: &App, req: Req, result: Result<SaveOutcome>, id: Option<Id>) {
-    match result {
-        Ok(SaveOutcome::Conflict(changed)) => {
-            log::info!("Structural edit: {changed} changed outside the app");
-            req.ok(Done {
-                id: None,
-                conflict: Some(Conflict::of(app, changed)),
-            });
-        }
-        Ok(SaveOutcome::Saved | SaveOutcome::Unchanged) => req.ok(Done { id, conflict: None }),
-        Err(err) => {
-            log::warn!("Structural edit failed: {err}");
-            let text = match err {
-                Error::NotWritable { .. } => Text::new("save.change_not_writable"),
-                Error::NotFound => Text::new("save.change_gone"),
-                _ => Text::new("save.change"),
-            };
-            req.fail(err, text);
-        }
-    }
-}
-
-// ----------------------------------------------------------------------------
-/// What a step names `id` by (`saving.md#undo`): its title, or `instead`
-/// while it has none, "Untitled" without either.
-pub(crate) fn named(app: &App, id: &Id, instead: &str) -> Value {
-    let title = app
-        .vault
-        .index()
-        .get(id)
-        .map(|d| d.title())
-        .unwrap_or_default();
-    titled(if title.is_empty() { instead } else { title })
-}
-
-// ----------------------------------------------------------------------------
-/// `title` for a text, "Untitled" for an empty one.
-fn titled(title: &str) -> Value {
-    match title.trim() {
-        "" => Text::new("untitled").into(),
-        title => title.into(),
-    }
-}
 
 // ----------------------------------------------------------------------------
 /// `create_thread`: a thread of `members`, titled `title`; it is written
@@ -489,10 +402,7 @@ pub fn reload_entity(app: &mut App, req: Req, id: Id) {
                 None => log::info!("Reloaded {id}: the file is gone"),
             }
             documents::post_taken_in(app, &id, now);
-            req.ok(Done {
-                id: now,
-                conflict: None,
-            });
+            answer(app, req, Ok(SaveOutcome::Saved), now);
         }
         Err(err) => {
             log::warn!("Could not reload {id}: {err}");

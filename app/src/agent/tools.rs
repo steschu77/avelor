@@ -331,20 +331,10 @@ pub fn row(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome, dated: bool) ->
     }
     let mut row = format!("{} · {}", ctx.handles.of(doc.id()), doc.kind());
     if let Some(date) = doc.date().filter(|_| dated) {
-        row.push_str(&format!(" · {}", iso(date.date)));
+        row.push_str(&format!(" · {}", date.date.as_iso8601()));
     }
     row.push_str(&format!(" · {}", doc.title()));
     Some(row)
-}
-
-// ----------------------------------------------------------------------------
-/// `day` as YYYY-MM-DD.
-pub fn iso(day: Date) -> String {
-    DateTime {
-        date: day,
-        time: None,
-    }
-    .as_iso8601()
 }
 
 // ----------------------------------------------------------------------------

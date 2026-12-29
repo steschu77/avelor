@@ -15,7 +15,7 @@ use av_vault::schedule;
 use serde_json::Value;
 
 use super::run::Outcome;
-use super::tools::{self, BUDGET, Ctx, iso};
+use super::tools::{self, BUDGET, Ctx};
 use crate::ai::context;
 use crate::ai::policy::Reach;
 use crate::ai::related;
@@ -96,8 +96,8 @@ pub fn search(ctx: &Ctx, args: &Value) -> Result<Search, Outcome> {
     let mut query = vec![terms.join(" ")];
     query.extend(kinds.iter().cloned());
     query.extend(labels.iter().map(|label| format!("#{label}")));
-    query.extend(from.map(|from| format!("from {}", iso(from))));
-    query.extend(to.map(|to| format!("to {}", iso(to))));
+    query.extend(from.map(|from| format!("from {}", from.as_iso8601())));
+    query.extend(to.map(|to| format!("to {}", to.as_iso8601())));
     Ok(Search {
         terms,
         kinds,
@@ -502,8 +502,8 @@ pub fn agenda(ctx: &mut Ctx, args: &Value) -> Outcome {
     let mut outcome = Outcome::default();
     let mut lines = vec![format!(
         "From {} to {} (times in UTC, the zone they are meant in after them):",
-        iso(from),
-        iso(to)
+        from.as_iso8601(),
+        to.as_iso8601()
     )];
     let mut left_out = 0;
     let mut kept: HashMap<Id, bool> = HashMap::new();
@@ -514,7 +514,7 @@ pub fn agenda(ctx: &mut Ctx, args: &Value) -> Outcome {
             continue;
         };
         kept.insert(doc.id(), true);
-        let when = format!("{} {time}", iso(*day));
+        let when = format!("{} {time}", day.as_iso8601());
         let mut line = format!("{} · {row}", when.trim_end());
         if reach == Reach::Whole {
             line.push_str(&details(doc));
@@ -534,7 +534,7 @@ pub fn agenda(ctx: &mut Ctx, args: &Value) -> Outcome {
         lines.push("Nothing on these days.".to_string());
     }
     lines.extend(tools::kept_line(left_out));
-    outcome.searched = Some(format!("{} – {}", iso(from), iso(to)));
+    outcome.searched = Some(format!("{} – {}", from.as_iso8601(), to.as_iso8601()));
     outcome.text = lines.join("\n");
     outcome
 }

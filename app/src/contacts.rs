@@ -16,9 +16,9 @@ use av_vault::schema::remote::{ETAG, RESOURCE_NAME};
 use av_vault::vault::{Changes, Entry, Index, SaveOutcome};
 
 use crate::app::App;
+use crate::edits::{Conflict, answer, named};
 use crate::me;
 use crate::protocol::Req;
-use crate::structure::{Conflict, answer, named};
 use crate::texts::Text;
 
 pub mod photos;

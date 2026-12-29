@@ -260,7 +260,7 @@ mod tests {
                 e.doc()
                     .labels()
                     .iter()
-                    .any(|t| t == documents::CONFLICT_LABEL)
+                    .any(|t| t == crate::edits::CONFLICT_LABEL)
             })
             .collect();
         assert_eq!(copies.len(), 1, "one copy");

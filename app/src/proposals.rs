@@ -11,8 +11,8 @@ use serde::Deserialize;
 
 use crate::app::App;
 use crate::chat;
+use crate::edits;
 use crate::protocol::Req;
-use crate::structure;
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
@@ -62,7 +62,7 @@ pub fn apply_proposals(app: &mut App, req: Req, request: ApplyRequest) {
         .map(|_| ())
     });
     app.keep_step(&req, step, files);
-    structure::answer(app, req, made.map(|()| SaveOutcome::Saved), None);
+    edits::answer(app, req, made.map(|()| SaveOutcome::Saved), None);
 }
 
 // ----------------------------------------------------------------------------

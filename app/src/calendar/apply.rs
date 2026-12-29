@@ -17,7 +17,7 @@ use super::mapping::{
 };
 use super::{CANCELLED, CalendarSync};
 use crate::app::App;
-use crate::documents;
+use crate::edits;
 use crate::google;
 use crate::jobs;
 use crate::jobs::{Answer, Wrote};
@@ -514,7 +514,7 @@ pub(super) fn keep_local_version(app: &mut App, id: Id) -> Result<()> {
             event.exceptions.clear();
         }
     };
-    documents::keep_conflict_copy(app, id, None, roles)?;
+    edits::keep_conflict_copy(app, id, None, roles)?;
     Ok(())
 }
 

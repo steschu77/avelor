@@ -15,7 +15,7 @@ use serde_yaml_ng::Value as Yaml;
 
 use super::calc;
 use super::run::Outcome;
-use super::tools::{self, Ctx, iso};
+use super::tools::{self, Ctx};
 use crate::ai::context;
 use crate::ai::policy::{self, Reach};
 use crate::bank::{currency_of, money_text};
@@ -73,8 +73,8 @@ fn filter(ctx: &Ctx, args: &Value) -> Result<Filter, Outcome> {
     let (from, to) = tools::range(args)?;
     let mut query = Vec::new();
     query.extend(tools::text(args, "party"));
-    query.extend(from.map(|from| format!("from {}", iso(from))));
-    query.extend(to.map(|to| format!("to {}", iso(to))));
+    query.extend(from.map(|from| format!("from {}", from.as_iso8601())));
+    query.extend(to.map(|to| format!("to {}", to.as_iso8601())));
     Ok(Filter {
         account,
         party,
@@ -275,7 +275,7 @@ pub fn transactions(ctx: &mut Ctx, args: &Value) -> Outcome {
 fn whole_row(ctx: &mut Ctx, f: &Found, with_account: bool) -> String {
     let tx = f.tx;
     let handle = tx.id.map(|id| ctx.handles.of(id)).unwrap_or_default();
-    let day = tx.day().map(iso).unwrap_or_default();
+    let day = tx.day().map(Date::as_iso8601).unwrap_or_default();
     let currency = currency_of(ctx.index, f.account);
     let amount = money_text(tx.cents().unwrap_or_default(), &currency);
     let mut row = format!("{day} · {handle} · {amount} · {}", party_of(ctx, tx));

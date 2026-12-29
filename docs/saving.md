@@ -276,7 +276,7 @@ its file and when the file changed, or that it was deleted.
   through or it is reloaded. If no one is left to answer the dialog —
   Windows ends the session, another vault opens — it is kept as a new
   entity beside the file, made here and labelled `conflict`
-  (`documents::keep_conflict_copy`, as calendar sync keeps its local
+  (`edits::keep_conflict_copy`, as calendar sync keeps its local
   version), so the edits survive and the file keeps the other program's
   version. The copy says all its entity does, its classification too, but
   names no original file, which stays the entity's (`Document::copied`).
