@@ -120,8 +120,9 @@ impl Catalog {
 }
 
 // ----------------------------------------------------------------------------
-/// A count's forms: each a category of `Intl.PluralRules` with its text,
-/// `other` among them.
+/// Validates and converts a count's JSON forms to category-to-text entries.
+/// Categories must be from `Intl.PluralRules`, values must be strings, and
+/// `other` is required.
 fn forms_of(key: &str, forms: Map<String, Value>) -> Result<BTreeMap<String, String>, String> {
     let mut out = BTreeMap::new();
     for (category, text) in forms {
