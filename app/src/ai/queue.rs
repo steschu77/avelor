@@ -8,7 +8,8 @@ use std::collections::VecDeque;
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 
-use crate::ai::accounts::{AiAccounts, ModelChoice};
+use crate::ai::accounts::AiAccounts;
+use crate::feature_settings::ModelChoice;
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------

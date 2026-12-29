@@ -15,7 +15,7 @@ use super::request::{
     again, document_request, request_for,
 };
 use crate::ai;
-use crate::ai::accounts::ModelChoice;
+use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
 use crate::testing::{FakeOllama, Harness, parse as parse_sent, shown};
 use crate::texts::Text;
 use av_vault::document::FileFormat;

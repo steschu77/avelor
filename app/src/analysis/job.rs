@@ -15,18 +15,18 @@ use super::context::{Context, DocText, EmailText, attachment_texts, context};
 use super::request::{
     DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, again, document_request, request_for, shape,
 };
-use super::{Analysis, AnalysisLevel, email_analysis, scan_analysis};
+use super::{email_analysis, scan_analysis};
 use crate::ai;
 use crate::ai::accounts::Resolved;
 use crate::ai::calls::Caller;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
 use crate::chat;
+use crate::feature_settings::{Analysis, AnalysisLevel, WatchKind};
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
 use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::texts::{self, Text};
-use crate::watches::WatchKind;
 use av_vault::markdown::plain_title;
 use av_vault::vault::Index;
 use serde::{Deserialize, Serialize};

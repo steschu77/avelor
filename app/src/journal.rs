@@ -415,7 +415,8 @@ fn going_on(mut journal: Journal, lines: Vec<Line>) -> GoingOn {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::{Analysis, AnalysisLevel, Batch};
+    use crate::analysis::Batch;
+    use crate::feature_settings::{Analysis, AnalysisLevel};
 
     // ------------------------------------------------------------------------
     fn dir(name: &str) -> PathBuf {

@@ -7,11 +7,10 @@ use std::collections::HashMap;
 
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
-use serde::{Deserialize, Serialize};
 
-use crate::ai::accounts::{AiAccounts, ModelChoice, Refusal};
+use crate::ai::accounts::{AiAccounts, Refusal};
+use crate::feature_settings::{Analysis, WatchKind};
 use crate::texts::Text;
-use crate::watches::WatchKind;
 use job::Run;
 
 mod answer;
@@ -28,34 +27,7 @@ pub fn email_analysis() -> Text {
     Text::new("feature.email_analysis")
 }
 
-// ----------------------------------------------------------------------------
-/// How closely what comes in is analysed (email.md#analysis): Lite sorts it,
-/// Medium also drafts what to check, an email's reply too, as a conversation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AnalysisLevel {
-    Off,
-    Lite,
-    Medium,
-}
-
-// ----------------------------------------------------------------------------
-/// An email filter's or a watch's analysis: its level, and the model it runs
-/// with (accounts.md#model-choice), kept while the level is off.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Analysis {
-    pub level: AnalysisLevel,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<ModelChoice>,
-}
-
 impl Analysis {
-    // ------------------------------------------------------------------------
-    /// Whether anything is analysed at all.
-    pub fn is_on(&self) -> bool {
-        self.level != AnalysisLevel::Off
-    }
-
     // ------------------------------------------------------------------------
     /// Whether it can run as `what` ("the email analysis"): nothing to check
     /// while it is off, else its pick (`AiAccounts::choose`).

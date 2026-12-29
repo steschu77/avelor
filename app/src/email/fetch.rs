@@ -17,20 +17,17 @@ use serde_json::json;
 use super::Origin;
 use super::apply::{Saved, Stored, apply_email};
 use super::entities::Downloaded;
-use crate::analysis::Analysis;
 use crate::analysis::{self, Batch};
 use crate::app::App;
 use crate::attachments;
+use crate::feature_settings::{Analysis, AttachmentSettings, FetchEmail, FetchFilter, READ_STEP};
 use crate::google;
-use crate::google::accounts::AttachmentSettings;
-use crate::google::accounts::{FetchEmail, FetchFilter};
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
 use crate::jobs::{Answer, Wrote};
 use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::protocol::Req;
 use crate::texts::Text;
-use crate::watches::READ_STEP;
 use av_vault::schema::remote::GMAIL_ID;
 
 /// Message downloads in flight per fetch.

@@ -16,8 +16,7 @@ use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
 use super::fetch::{FetchPlan, finish, new_email_notice, on_downloaded, plan_fetch, start_fetch};
 use super::fetch::{LIMIT_WAITS, on_limit_waited, pump};
 use super::preview::KnownEmails;
-use crate::analysis::Analysis;
-use crate::google::accounts::AttachmentSettings;
+use crate::feature_settings::{Analysis, AnalysisLevel, AttachmentSettings};
 use crate::testing::Harness;
 use crate::testing::{CONNECTED, DISCONNECTED, parse, reply, shape, shown, with_google};
 use crate::texts::Text;
@@ -1086,7 +1085,7 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
     let mut h = with_google("email-read-after", EMAIL, &[]);
     let account = connected_id();
     let lite = Analysis {
-        level: crate::analysis::AnalysisLevel::Lite,
+        level: AnalysisLevel::Lite,
         model: None,
     };
     let reading = json!({ "enabled": true, "patterns": ["*.pdf"], "read": true });
@@ -1130,7 +1129,7 @@ fn a_finished_fetch_hands_its_new_mails_to_the_analysis() {
     let mut h = with_google("email-analyse-after", EMAIL, &[]);
     let account = connected_id();
     let lite = Analysis {
-        level: crate::analysis::AnalysisLevel::Lite,
+        level: AnalysisLevel::Lite,
         model: None,
     };
     for stopped in [false, true] {
@@ -1179,7 +1178,7 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
     let mut h = with_google("email-analyse-replaced", EMAIL, &files);
     let account = connected_id();
     let lite = Analysis {
-        level: crate::analysis::AnalysisLevel::Lite,
+        level: AnalysisLevel::Lite,
         model: None,
     };
     for (replaced, asked) in [(sorted, false), (bare, true)] {

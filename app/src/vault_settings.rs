@@ -15,9 +15,9 @@ use av_vault::shared::Classification;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
-use crate::ai::accounts::ModelChoice;
 use crate::app::App;
 use crate::config::files::write_yaml;
+use crate::feature_settings::ModelChoice;
 use crate::protocol::Req;
 use crate::texts::Text;
 

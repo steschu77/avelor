@@ -13,11 +13,12 @@ use serde::Deserialize;
 use serde::Serialize;
 
 use super::{analysis_works, refuse, refuse_statements};
-use crate::analysis::{self, Analysis, Batch};
+use crate::analysis::{self, Batch};
 use crate::app::App;
+use crate::feature_settings::{Analysis, WatchKind};
 use crate::protocol::Req;
 use crate::texts::Text;
-use crate::watches::{FolderFile, WatchKind};
+use crate::watches::FolderFile;
 
 // ----------------------------------------------------------------------------
 /// `scan_import`'s args: the documents, each its pages in order.

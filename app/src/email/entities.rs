@@ -8,7 +8,7 @@ use av_vault::email;
 use av_vault::envelope::{Email, Remote, Roles, Source};
 use av_vault::shared::OneOrMany;
 
-use crate::google::accounts::AttachmentSettings;
+use crate::feature_settings::AttachmentSettings;
 use crate::texts;
 use crate::watches::glob_match;
 use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};

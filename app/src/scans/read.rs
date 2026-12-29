@@ -16,12 +16,13 @@ use crate::ai::accounts::Resolved;
 use crate::ai::policy::Reach;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
+use crate::feature_settings::{READ_STEP, WatchKind};
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
 use crate::protocol::Req;
 use crate::reader::{self, Engine, Kind, ReadError};
 use crate::texts::Text;
-use crate::watches::{FolderFile, READ_STEP, WatchKind};
+use crate::watches::FolderFile;
 use av_utils::is_false;
 use av_vault::markdown::plain_title;
 

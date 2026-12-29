@@ -10,7 +10,8 @@ use av_vault::document::Document;
 use av_vault::envelope::DocumentType;
 use av_vault::shared::DocType;
 
-use super::{AnalysisLevel, same};
+use super::same;
+use crate::feature_settings::AnalysisLevel;
 use av_vault::vault::Index;
 
 /// The most of an email's body that is sent, in characters.

@@ -11,11 +11,10 @@ use av_vault::document::Document;
 use serde::{Deserialize, Serialize};
 
 use crate::ai;
-use crate::ai::accounts::ModelChoice;
 use crate::ai::queue::AiQueue;
-use crate::analysis::Analysis;
 use crate::analysis::{self, Batch};
 use crate::app::App;
+use crate::feature_settings::{Analysis, ModelChoice};
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
 use crate::journal::{Begun, Done, GoingOn, Work};
@@ -501,7 +500,7 @@ fn finish(app: &mut App, job: Id) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::AnalysisLevel;
+    use crate::feature_settings::AnalysisLevel;
     use crate::testing::{FakeOllama, Harness, TestPage, encrypted, parse, pdf_of, shown, words};
     use serde_json::{Value, json};
     use std::fs;

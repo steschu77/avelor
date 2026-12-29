@@ -16,12 +16,9 @@ use serde::Deserialize;
 
 use super::Origin;
 use super::fetch::{FetchPlan, find_account_email, plan_fetch, pump, start_fetch};
-use crate::analysis::Analysis;
 use crate::app::App;
+use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync, FetchEmail};
 use crate::google;
-use crate::google::accounts::AttachmentSettings;
-use crate::google::accounts::AutoSync;
-use crate::google::accounts::FetchEmail;
 use crate::protocol::Req;
 use crate::texts::Text;
 use av_vault::schema::remote::GMAIL_ID;

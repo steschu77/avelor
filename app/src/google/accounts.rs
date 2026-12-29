@@ -11,7 +11,6 @@ use std::sync::Arc;
 use av_google::auth::{GoogleScope, OAuth, ScopeAccess};
 use av_google::calendar::CalendarListEntry;
 use av_google::client::Client;
-use av_google::gmail::EmailFilter;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
@@ -19,9 +18,8 @@ use av_vault::envelope::Circle;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
-use crate::ai::accounts::ModelChoice;
-use crate::analysis::Analysis;
 use crate::config::files::{ConnectionStatus, SecretFile, remove_if_exists, write_yaml};
+use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync, FetchEmail, FetchFilter};
 use av_utils::is_false;
 
 /// The extension of a Google account's secret, its refresh token.
@@ -195,135 +193,6 @@ pub struct ContactsImport {
     pub auto_sync: bool,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
-}
-
-// ----------------------------------------------------------------------------
-/// What the email import remembers per account: the filter of the last
-/// fetch, the preview's update mode, and when email was last fetched (the
-/// "Since last time" preset); and the account's auto-sync.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub struct FetchEmail {
-    #[serde(default)]
-    pub filter: FetchFilter,
-    #[serde(default = "auto_update_default")]
-    pub auto_update: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_fetch: Option<DateTime>,
-    /// Absent until auto-sync is first switched on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub auto_sync: Option<AutoSync>,
-    /// Fetch email's analysis, remembered with the filter; absent: off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub analysis: Option<Analysis>,
-    /// Fetch email's attachments, remembered with the filter; absent: off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attachments: Option<AttachmentSettings>,
-    #[serde(flatten)]
-    rest: BTreeMap<String, Value>,
-}
-
-impl Default for FetchEmail {
-    fn default() -> Self {
-        Self {
-            filter: FetchFilter::default(),
-            auto_update: auto_update_default(),
-            last_fetch: None,
-            auto_sync: None,
-            analysis: None,
-            attachments: None,
-            rest: BTreeMap::new(),
-        }
-    }
-}
-
-fn auto_update_default() -> bool {
-    true
-}
-
-// ----------------------------------------------------------------------------
-/// Fetch email's filter as the page edits it: Gmail's, with the date preset
-/// its `after` and `before` come from.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct FetchFilter {
-    #[serde(flatten)]
-    pub email: EmailFilter,
-    /// `last`, `day`, `week`, `month` or `custom`; none: any time.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub since: Option<String>,
-}
-
-// ----------------------------------------------------------------------------
-/// What a filter does with an email's attached files (email.md#attachments):
-/// whether they are saved, which ones (`patterns`, as a watch has them),
-/// up to what size, in MB, and whether they are read, with the model the
-/// reading step picked (`models`, by step, as a watch has them), kept while
-/// reading is off.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub struct AttachmentSettings {
-    #[serde(default)]
-    pub enabled: bool,
-    #[serde(default)]
-    pub patterns: Vec<String>,
-    #[serde(default = "max_size_default")]
-    pub max_size: u32,
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub read: bool,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub models: BTreeMap<String, ModelChoice>,
-    #[serde(flatten)]
-    rest: BTreeMap<String, Value>,
-}
-
-impl AttachmentSettings {
-    // ------------------------------------------------------------------------
-    /// The model `step` picked, if it has one.
-    pub fn model(&self, step: &str) -> Option<&ModelChoice> {
-        self.models.get(step)
-    }
-}
-
-fn max_size_default() -> u32 {
-    10
-}
-
-// ----------------------------------------------------------------------------
-/// The account's email auto-sync (email.md#email-auto-sync), run every
-/// `SYNC_EVERY` by `email::auto_sync`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub struct AutoSync {
-    pub enabled: bool,
-    /// Fetch email's filter without its dates: the host sets `after` itself.
-    #[serde(default)]
-    pub filter: EmailFilter,
-    /// Email from then on is fetched: when auto-sync was switched on, then
-    /// the start of the last complete run.
-    pub since: DateTime,
-    /// The analysis of the email it fetches; absent: off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub analysis: Option<Analysis>,
-    /// The attachments of the email it fetches; absent: off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attachments: Option<AttachmentSettings>,
-    #[serde(flatten)]
-    rest: BTreeMap<String, Value>,
-}
-
-impl AutoSync {
-    // ------------------------------------------------------------------------
-    /// Off, fetching the email from `since` on once it is switched on.
-    pub fn new(since: DateTime) -> Self {
-        Self {
-            enabled: false,
-            filter: EmailFilter::default(),
-            since,
-            analysis: None,
-            attachments: None,
-            rest: BTreeMap::new(),
-        }
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -919,7 +788,9 @@ last-sync: 2026-09-27T10:30:00Z
         let attachments = email.attachments.as_ref().unwrap();
         assert!(attachments.enabled && attachments.patterns == ["*.pdf"]);
         assert_eq!(attachments.max_size, 10, "10 MB unless set");
-        let read = attachments.model(crate::watches::READ_STEP).unwrap();
+        let read = attachments
+            .model(crate::feature_settings::READ_STEP)
+            .unwrap();
         assert!(attachments.read && read.model == "gemini-3.8-flash");
         let text = serde_yaml_ng::to_string(&file).unwrap();
         assert!(

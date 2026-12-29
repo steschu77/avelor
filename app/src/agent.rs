@@ -16,7 +16,7 @@ mod tests;
 
 use av_utils::fnv::fnv1a_64;
 
-use crate::ai::accounts::ModelChoice;
+use crate::feature_settings::ModelChoice;
 use crate::vault_settings::VaultSettings;
 
 // ----------------------------------------------------------------------------

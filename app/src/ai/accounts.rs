@@ -25,6 +25,7 @@ use crate::ai::{CONTEXT_TOKENS, policy};
 use crate::config::files::{
     ConnectionStatus, SecretFile, free_stem, remove_if_exists, secret_hint, write_yaml,
 };
+use crate::feature_settings::ModelChoice;
 use crate::texts::{self, Text};
 
 /// The extension of an AI account's secret, its API key.
@@ -85,15 +86,6 @@ struct SpendFile {
 fn month_of(now: DateTime) -> String {
     let (year, month, _) = now.date.to_ymd();
     format!("{year:04}-{month:02}")
-}
-
-// ----------------------------------------------------------------------------
-/// The model a feature picked (accounts.md#model-choice): one of the models
-/// an AI account offers, kept with the feature's settings.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ModelChoice {
-    pub account: Id,
-    pub model: String,
 }
 
 // ----------------------------------------------------------------------------

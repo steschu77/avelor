@@ -23,12 +23,13 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
+use crate::feature_settings::WatchKind;
 use crate::jobs::{Answer, JobKind, Wrote, count_summary};
 use crate::protocol::Req;
 use crate::recurring_payments;
 use crate::structure;
 use crate::texts::{self, Text};
-use crate::watches::{self, WatchKind, WatchSettings};
+use crate::watches::{self, WatchSettings};
 use comdirect::{Export, Row, read};
 use plan::{Known, OtherAccount, Pair, Plan, pairs, plan};
 

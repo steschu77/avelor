@@ -2,8 +2,8 @@
 
 use av_llm::{ChatRequest, Message};
 
-use super::AnalysisLevel;
 use super::context::{Context, DocText, EmailText};
+use crate::feature_settings::AnalysisLevel;
 
 /// The JSON object each level asks for.
 pub(super) const LITE_SHAPE: &str = "{\"type\": \"...\", \"title\": \"...\", \

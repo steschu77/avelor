@@ -7,7 +7,8 @@ use av_utils::id::Id;
 use serde_json::Value;
 
 use super::context::{Context, DocText};
-use super::{AnalysisLevel, same};
+use super::same;
+use crate::feature_settings::AnalysisLevel;
 use crate::texts::Text;
 
 const DAY_SECONDS: i64 = 86_400;

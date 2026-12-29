@@ -21,6 +21,7 @@ mod contacts;
 mod documents;
 mod email;
 mod embedded;
+mod feature_settings;
 mod google;
 mod indexing;
 mod jobs;

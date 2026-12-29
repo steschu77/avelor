@@ -18,43 +18,12 @@ use av_utils::id::Id;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
-use crate::ai::accounts::ModelChoice;
-use crate::analysis::Analysis;
 use crate::config::files::{free_stem, load_config_files, remove_if_exists, write_yaml};
+use crate::feature_settings::{Analysis, ModelChoice, WatchKind};
 use crate::sys;
 use av_utils::is_false;
 
 pub(crate) mod folders;
-
-/// The key of the reading step's model in `WatchSettings::models`.
-pub const READ_STEP: &str = "read";
-
-// ----------------------------------------------------------------------------
-/// What a watch takes, and so how it reads a file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum WatchKind {
-    /// Scanned pages, read by OCR; several images can be one document.
-    Images,
-    /// PDFs, one document each, read from their text layer and their scans
-    /// (import.md#reading-pdfs).
-    Pdf,
-    /// A bank account's CSV statements, each imported into the account
-    /// (import.md#statements).
-    Statements,
-}
-
-impl WatchKind {
-    // ------------------------------------------------------------------------
-    /// The name used in files and messages.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            WatchKind::Images => "images",
-            WatchKind::Pdf => "pdf",
-            WatchKind::Statements => "statements",
-        }
-    }
-}
 
 // ----------------------------------------------------------------------------
 /// How the images of an `images` watch become documents.

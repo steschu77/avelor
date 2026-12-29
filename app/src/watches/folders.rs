@@ -12,14 +12,13 @@ use av_vault::schema::layout;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::ai::accounts::ModelChoice;
-use crate::analysis::Analysis;
 use crate::app::App;
 use crate::bank;
+use crate::feature_settings::{Analysis, ModelChoice, WatchKind};
 use crate::protocol::Req;
 use crate::sys;
 use crate::texts::Text;
-use crate::watches::{Collect, Watch, WatchKind, WatchMeta, WatchSettings, Watches};
+use crate::watches::{Collect, Watch, WatchMeta, WatchSettings, Watches};
 use av_utils::text::unique_trimmed;
 
 // ----------------------------------------------------------------------------
