@@ -38,7 +38,7 @@ account's last filter (`accounts.md#google-file`).
   minute, the jobs panel says that it waits for the limit, and Stop works.
   After five waits in a row without an email, the rest counts as failed,
   told by one notice.
-- **Attachments** (section 2): Off or On, the file types, the size they
+- **Attachments** (section 2), a check: the file types, the size they
   are saved up to, and whether they are read, with the model that reads
   them in a Model row; on, the fetch saves the emails' attached files
   (`email.md#attachments`).

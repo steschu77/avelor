@@ -408,8 +408,10 @@ function renderEmailPage() {
     renderEmailAttachmentsSection();
     scheduleRenderEmailMatches();
   });
-  const attachmentsHead = accEl('div', 'section-head', t('email.section.attachments'));
-  attachmentsHead.append(els.attachments.seg);
+  const attachmentsHead = accEl('div', 'section-head');
+  const attachmentsLabel = accEl('label', 'check-label');
+  attachmentsLabel.append(els.attachments.check, accEl('span', '', t('email.section.attachments')));
+  attachmentsHead.append(attachmentsLabel);
   const attachments = accEl('div');
   attachments.append(attachmentsHead, els.attachments.body);
 
@@ -657,7 +659,7 @@ function emailSyncView(form) {
 
   // the attachments and the analysis, under the filter; saved at once
   const attachments = emailAttachmentsPart(form.owner, next => emailSetSync(form.account, { attachments: next }));
-  const attachmentsBox = emailSyncRows([t('email.attachments'), attachments.seg], [], attachments.body);
+  const attachmentsBox = emailSyncRows([t('email.attachments'), attachments.check], [], attachments.body);
   const analysis = emailAnalysisPart(next => emailSetSync(form.account, { analysis: next }));
   const analysisBox = emailSyncRows([t('watch.step.analysis'), analysis.seg], analysis.model, analysis.body);
   const error = accEl('div', 'error-note');
@@ -677,12 +679,12 @@ function emailSyncView(form) {
   return { el, fill };
 }
 
-// An auto-sync's part: a grid of its seg's row (`[label, seg]`) and the
+// An auto-sync's part: a grid of its first row (`[label, control]`) and the
 // rows `more`, then `body`.
-function emailSyncRows([label, seg], more, body) {
+function emailSyncRows([label, control], more, body) {
   const grid = accEl('div', 'form-grid');
   const field = accEl('div', 'form-field');
-  field.append(seg);
+  field.append(control);
   grid.append(accEl('span', 'label', label), field, ...more);
   const box = accEl('div', 'email__filter');
   box.append(grid, body);
@@ -752,7 +754,7 @@ function hintOrText(el, hint, text) {
 }
 
 // The attachments ({ enabled, patterns, 'max-size', read, models }) as a
-// seg, Off or On, and a body: while on, the file types (`patternField`, of
+// check and a body: while on, the file types (`patternField`, of
 // `owner`), the size they are saved up to, and whether they are read, with
 // the model that reads them and the sentence of what it reads with that
 // model while the pick works, else what keeps it from working
@@ -761,8 +763,7 @@ function hintOrText(el, hint, text) {
 function emailAttachmentsPart(owner, onChange) {
   let shown = EMAIL_ATTACHMENTS_OFF;
   const change = more => onChange({ ...shown, ...more });
-  const offOn = [[false, t('watch.off')], [true, t('watch.on')]];
-  const seg = accSeg(t('email.attachments'), offOn, false, enabled => change({ enabled }));
+  const check = checkButton(() => change({ enabled: !shown.enabled }));
   const body = accEl('div');
   const off = accEl('div', 'page-text email__text', t('email.attachments_off'));
   const grid = accEl('div', 'form-grid');
@@ -775,7 +776,7 @@ function emailAttachmentsPart(owner, onChange) {
   const types = patternField(row(t('watch.file_types')), t('watch.file_types'), owner, patterns => change({ patterns }));
   const size = accSeg(t('email.up_to'), EMAIL_ATTACHMENT_SIZES, 10, max => change({ 'max-size': max }));
   row(t('email.up_to'), size);
-  const read = accSeg(t('watch.label.read'), offOn, false, on => change({ read: on }));
+  const read = checkButton(() => change({ read: !shown.read }));
   row(t('watch.label.read'), read);
   const model = accEl('button');
   const modelField = row(t('accounts.model'), model);
@@ -785,14 +786,14 @@ function emailAttachmentsPart(owner, onChange) {
 
   const fill = attachments => {
     shown = attachments;
-    setSeg(seg, attachments.enabled);
+    setCheck(check, !!attachments.enabled, t('email.attachments'));
     if (!attachments.enabled) {
       placeChildren(body, [off]);
       return;
     }
     fillPatternField(types, attachments.patterns);
     setSeg(size, attachments['max-size']);
-    setSeg(read, !!attachments.read);
+    setCheck(read, !!attachments.read, t('watch.label.read'));
     modelField.hidden = !attachments.read;
     modelField.previousElementSibling.hidden = !attachments.read;
     if (attachments.read) {
@@ -804,7 +805,7 @@ function emailAttachmentsPart(owner, onChange) {
     }
     placeChildren(body, [grid, on, ...(attachments.read ? [reads] : [])]);
   };
-  return { seg, body, fill };
+  return { check, body, fill };
 }
 
 // Whether `attachments` are saved and read, but the reading's pick wouldn't

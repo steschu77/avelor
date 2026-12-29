@@ -844,6 +844,20 @@ function statementSteps(id) {
   return { el: part, fill };
 }
 
+// A check and a note of what holds now, which switches it too:
+// `fill(on, name, note)`.
+function noteCheck(onToggle) {
+  const el = accEl('label', 'check-label');
+  const check = checkButton(onToggle);
+  const noteEl = accEl('span', 'note');
+  el.append(check, noteEl);
+  const fill = (on, name, note) => {
+    setCheck(check, !!on, name);
+    noteEl.textContent = note;
+  };
+  return { el, fill };
+}
+
 // Where to look and which files to take, and whether the watch is a source.
 // A statements watch's folder may not be chosen yet: then its field is open.
 function watchFolderPart(id) {
@@ -851,22 +865,17 @@ function watchFolderPart(id) {
   const [grid, row] = watchFormGrid();
   const folder = watchFolder(id);
   row(t('watch.folder'), ...folder.els);
-  const subNote = accEl('span', 'note');
-  const sub = accSeg(t('watch.subfolders'), [[true, t('watch.include')], [false, t('watch.ignore')]], null,
-    subfolders => watchSet(id, { subfolders }));
-  row(t('watch.subfolders'), subNote, sub);
+  const sub = noteCheck(() => watchSet(id, { subfolders: !watchSettings(id).subfolders }));
+  row(t('watch.subfolders'), sub.el);
   const patterns = patternField(row(t('watch.file_types')), t('watch.file_types'), id, value => watchSet(id, { patterns: value }));
-  const sourceNote = accEl('span', 'note');
-  const source = accSeg(t('watch.source'), [[true, t('watch.on')], [false, t('watch.off')]], null, enabled => watchSet(id, { enabled }));
-  row(t('watch.source'), sourceNote, source);
+  const source = noteCheck(() => watchSet(id, { enabled: !watchSettings(id).enabled }));
+  row(t('watch.source'), source.el);
   part.append(accEl('div', 'section-head', t('watch.folder')), grid);
   const fill = settings => {
     folder.fill(settings.folder || null, { value: settings.folder, placeholder: watchType(settings.type)?.folder });
-    subNote.textContent = settings.subfolders ? t('watch.subfolders_in') : t('watch.subfolders_out');
-    setSeg(sub, settings.subfolders);
+    sub.fill(settings.subfolders, t('watch.subfolders'), settings.subfolders ? t('watch.subfolders_in') : t('watch.subfolders_out'));
     fillPatternField(patterns, settings.patterns);
-    sourceNote.textContent = settings.enabled ? t('watch.source_on') : t('watch.source_off');
-    setSeg(source, settings.enabled);
+    source.fill(settings.enabled, t('watch.source'), settings.enabled ? t('watch.source_on') : t('watch.source_off'));
   };
   return { el: part, fill };
 }

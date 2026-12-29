@@ -436,6 +436,14 @@ mark {
   bottom: 0;
 }
 
+/* a check with words that switch it too */
+.check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 /* it can't be changed: always on, or being saved */
 .check:disabled,
 .check[aria-disabled="true"] {
