@@ -22,7 +22,7 @@ use crate::app::{App, UiQueue, UiTask};
 use crate::config::load_config;
 use crate::google::oauth::GoogleClient;
 use crate::sys::Folders;
-use crate::sys::UiSignal;
+use crate::window::UiSignal;
 use av_google::auth::{OAuth, OAuthClient};
 use av_pdf::{Dict, Object, Stream, Writer};
 use av_utils::id::Id;

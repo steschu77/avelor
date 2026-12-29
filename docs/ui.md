@@ -909,7 +909,7 @@ button), the scrubber's range of weeks (Clear and Today remain), and
 the editor's toolbar.
 
 The host switches off the browser's accelerator keys so they reach the page
-(`sys/win32/webview.rs`).
+(`window/win32/webview.rs`).
 
 **F11** enters and leaves fullscreen, as in a browser: the host takes it
 before the page, and a held key's repeats are left out. Fullscreen isn't
@@ -943,7 +943,7 @@ forward buttons, and Go to. The places are kept in `model/history.js`, at most
   a thread, which opens beside it as ever (`assistant.md#conversations`).
 
 WebView2 gives the page the mouse's two buttons; WebKitGTK doesn't tell which
-one was pressed, so on Linux the window takes them (`sys/linux/window.rs`) and
+one was pressed, so on Linux the window takes them (`window/linux/window.rs`) and
 the page gets the `history` event.
 
 An expanded vault area covers the buttons; the keys and the mouse work there.

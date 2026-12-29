@@ -12,7 +12,7 @@ pub struct Owner(Option<gtk::ApplicationWindow>);
 
 impl Owner {
     // ------------------------------------------------------------------------
-    pub(super) fn new(window: gtk::ApplicationWindow) -> Self {
+    pub fn new(window: gtk::ApplicationWindow) -> Self {
         Self(Some(window))
     }
 

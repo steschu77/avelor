@@ -49,6 +49,7 @@ mod trash;
 mod undo;
 mod vault_settings;
 mod watches;
+mod window;
 
 use av_utils::error::Result;
 use av_utils::logger;
@@ -85,7 +86,7 @@ fn run(folders: &Folders) -> Result<()> {
         config.set_session_vault(std::path::absolute(vault)?);
     }
 
-    if sys::run(folders, config)? {
+    if window::run(folders, config)? {
         kept::remove(folders);
     }
     Ok(())

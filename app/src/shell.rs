@@ -13,7 +13,6 @@ use crate::close;
 use crate::config::{ConfigStore, Theme, WindowState};
 use crate::sys::Folders;
 use crate::sys::Owner;
-use crate::sys::UiSignal;
 use av_utils::error::Error;
 use av_utils::error::Result;
 
@@ -73,15 +72,14 @@ impl Shell {
 
     // ------------------------------------------------------------------------
     /// The web view is up: `App` starts with the config, posting to the
-    /// page through `outbox`, its queue woken by `signal`, its dialogs owned
-    /// by `owner`. Returns the page's preferences, which the page is loaded
+    /// page through `outbox`, its tasks in `ui`, its dialogs owned by
+    /// `owner`. Returns the page's preferences, which the page is loaded
     /// with.
-    pub fn start(&self, signal: UiSignal, owner: Owner, outbox: Outbox) -> Prefs {
+    pub fn start(&self, ui: Arc<UiQueue>, owner: Owner, outbox: Outbox) -> Prefs {
         let Some(config) = self.config.take() else {
             return Prefs::new();
         };
         let prefs = config.prefs().clone();
-        let ui = Arc::new(UiQueue::new(signal));
         let folders = self.folders.clone();
         let app = App::new(Arc::clone(&ui), outbox, config, folders, EnvKeys::read());
         if let Ok(mut slot) = self.app.try_borrow_mut() {
@@ -252,6 +250,7 @@ impl Shell {
 mod tests {
     use super::*;
     use crate::config::load_config;
+    use crate::window::UiSignal;
 
     #[test]
     fn the_window_opens_as_it_was_saved() {
@@ -260,7 +259,11 @@ mod tests {
 
         let shell = Shell::new(load_config(&dir).unwrap(), Folders::in_dir(&dir));
         assert_eq!(shell.window_state(), DEFAULT_STATE);
-        shell.start(UiSignal::none(), Owner::none(), Box::new(|_| {}));
+        shell.start(
+            Arc::new(UiQueue::new(UiSignal::none())),
+            Owner::none(),
+            Box::new(|_| {}),
+        );
         let state = WindowState {
             width: 900,
             height: 700,
@@ -280,7 +283,11 @@ mod tests {
         std::fs::create_dir_all(dir.join("vault")).unwrap();
         let shell = Shell::new(load_config(&dir).unwrap(), Folders::in_dir(&dir));
         assert!(!shell.removes(), "before the app is up");
-        shell.start(UiSignal::none(), Owner::none(), Box::new(|_| {}));
+        shell.start(
+            Arc::new(UiQueue::new(UiSignal::none())),
+            Owner::none(),
+            Box::new(|_| {}),
+        );
         let root = dir.join("vault");
         let _ = shell.queue(move |app| crate::api::switch_to(app, root));
         assert!(!shell.removes());

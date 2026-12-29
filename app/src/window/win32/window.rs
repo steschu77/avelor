@@ -2,13 +2,14 @@ use std::cell::Cell;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
+use crate::app::UiQueue;
 use crate::config::{Theme, WindowState};
 use crate::page;
 use crate::shell::Shell;
-use crate::sys::win32::dialogs::Owner;
-use crate::sys::win32::webview;
-use crate::sys::{WindowStep, Zoom};
+use crate::sys::{Owner, WindowStep, Zoom};
+use crate::window::win32::webview;
 use av_utils::error::{Error, Result};
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -249,13 +250,13 @@ impl WindowProc {
             let _ = controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
         }
         webview::set_background(&controller, self.dark());
-        let signal = UiSignal::new(self.hwnd());
+        let ui = Arc::new(UiQueue::new(UiSignal::new(self.hwnd())));
         let owner = Owner::new(self.hwnd());
         let prefs = self
             .shell
-            .start(signal, owner, webview::outbox(webview.clone()));
+            .start(ui, owner, webview::outbox(webview.clone()));
         self.controller.replace(Some(controller));
-        page::html(&prefs, self.theme.get())
+        page::html(&prefs, self.theme.get(), webview::BRIDGE_JS)
     }
 
     // ------------------------------------------------------------------------

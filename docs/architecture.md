@@ -135,7 +135,7 @@ flowchart LR
         br["rpc.js<br/>rpcCall · rpcOn"]
     end
     subgraph host["Rust host — app/src"]
-        win["shell.rs · page.rs · sys/"]
+        win["shell.rs · page.rs · window/ · sys/"]
         ses["App<br/>protocol + runtime + all state"]
         feat["structure · documents · trash · close<br/>api · ai · chat · email · calendar · scans · folders"]
         cfg["config · accounts<br/>ai::accounts · watches"]
@@ -211,7 +211,7 @@ state — goes through the `UiQueue` queue, and `App` is taken only
 while a task runs:
 
 - The window procedure hands out only `&WindowProc`, which `run` owns
-  until the message loop has ended (`sys/win32/window.rs`); its fields are
+  until the message loop has ended (`window/win32/window.rs`); its fields are
   `Cell`s and `RefCell`s, and no COM call runs while a borrow is held.
 - `run_tasks` runs the tasks queued so far, one at a time, each with
   `RefCell<Option<App>>` taken by `try_borrow_mut`. A task queued
@@ -491,15 +491,16 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `embedded.rs` | a text the build compressed into the exe, inflated (`text`): the page and the catalogs |
 | `texts.rs` | the catalogs the build wrote, the run's language (`init`, `locale`: its catalog and its tag), the texts the host shows or writes itself (`text`, `filled`, `of`, `Text::render`), a text the page shows (`Text`: a key and its arguments, a date or money among them); its tests |
 | `blueprints.rs` | the shipped blueprints (`app/blueprints/*.yaml`, `vault.md#project`): their facts with their types, checks and labels, read with `shipped`, as the page's data block (`json`), their words keys of the catalogs worded in the run's language; their tests |
-| `sys.rs` | the platform layer: what each backend provides (`architecture.md#platforms`) |
+| `window.rs` | the main window with the page: what each platform's backend provides (`run`, `UiSignal`, `BRIDGE_JS`; `architecture.md#platforms`) |
+| `sys.rs` | the platform's services: what each backend provides (`architecture.md#platforms`), the app's folders (`Folders`), the page's zoom levels |
 | `sys/win32/paths.rs`, `sys/win32/dialogs.rs` | the app's folders (`folders`: the config, the log, the web view's profile, the catalogs), the mark of the web; folder picker, message boxes, ShellExecute |
-| `sys/win32.rs`, `sys/win32/window.rs` | `run`; Win32 window, wndproc, size persistence, the session's end; the clock's timer (`WM_TIMER` → `App::on_clock`); `UiSignal` (`WM_TASK`, `WM_CLOSE_NOW`); Close to `App` |
+| `window/win32.rs`, `window/win32/window.rs` | `run`; Win32 window, wndproc, size persistence, the session's end; the clock's timer (`WM_TIMER` → `App::on_clock`); `UiSignal` (`WM_TASK`, `WM_CLOSE_NOW`); Close to `App` |
 | `sys/win32/images.rs` | image previews with WIC (`preview`): decoded, upright by the EXIF orientation, scaled to fit, JPEG; COM on a worker (`ComThread`); of an image's bytes through a file in the user's temporary folder (`preview_bytes`) |
-| `sys/win32/webview.rs` | WebView2 environment/controller, message handler, the page held to itself (`hold`), `NavigateToString`; App's outbox (`PostWebMessageAsString`) |
+| `window/win32/webview.rs` | WebView2 environment/controller, message handler, the page held to itself (`hold`), `NavigateToString`; App's outbox (`PostWebMessageAsString`) |
 | `sys/linux/paths.rs`, `sys/linux/dialogs.rs` | the same in the XDG folders, with GTK |
-| `sys/linux.rs`, `sys/linux/window.rs` | `run`: the `gtk::Application`, the page loaded (`load_html`), the session's end; the window, size persistence; the clock (a GLib timeout); `UiSignal` (`glib::idle_add_once`); Close to `App` |
+| `window/linux.rs`, `window/linux/window.rs` | `run`: the `gtk::Application`, the page loaded (`load_html`), the session's end; the window, size persistence; the clock (a GLib timeout); `UiSignal` (`glib::idle_add_once`); Close to `App` |
 | `sys/linux/images.rs` | the same with gdk-pixbuf, an image's bytes read in memory (`PixbufLoader`) |
-| `sys/linux/webview.rs` | the WebKitGTK web view with its network session, the script message handler `host`, the page held to itself (`hold`), App's outbox (`evaluate_javascript`) |
+| `window/linux/webview.rs` | the WebKitGTK web view with its network session, the script message handler `host`, the page held to itself (`hold`), App's outbox (`evaluate_javascript`) |
 | `app.rs` | `App` (all state) and `Vault` (the open vault's folder, av-vault's `Index` and the catalog's thread, private: read through `index`, edited through `App::edit`; `content`, `save_content`, `reload`, `refresh`, `changed_at`, `require_written`; every change of the index sent to the catalog in its order, `catalog_key`; its steps, `history`), the config writes no request asked for (`save_window_state`, `remember_vault`), `on_web_message` (every message to `protocol`), `post_text` / `post_event` through the outbox, `edit` and `edit_written`, `run*` (with `run_on_catalog`), `on_ui`, `Progress` (`send`, coalescing `send_latest`), `UiQueue` / `UiTask` (`close_window`), entity pushes, the pending sign-in, `on_clock`, `access_changed` |
 | `catalog.rs` | the catalog's thread (`CatalogThread`, `vault.md#catalog`): `open`, the writes `put`, `forget`, `keep_only`, logged when they fail and leaving the catalog behind, `ask` for a worker; what it holds (`CatalogState::current`, `Unavailable`) |
 | `search.rs` | `search` (`vault.md#search`): an entity's words (`words_of`), the catalog's rows on its thread (`rows_holding`, the agent's `vault_search` too), one rule for them (`holds`), the excerpt; its dispatch tests |
@@ -553,13 +554,13 @@ knows neither: `app` turns the indexing's texts into its rows.
 | Area | Windows | Where | Linux |
 |---|---|---|---|
 | Folders | `%LOCALAPPDATA%\Avelor` (known folder): config, log, WebView2 profile, catalogs, journals | `sys/*/paths.rs` | `$XDG_CONFIG_HOME/avelor` for the config; `$XDG_STATE_HOME/avelor/log` and `…/journal`; `$XDG_DATA_HOME/avelor/webkit` and the cache folder for the web view; `$XDG_CACHE_HOME/avelor/catalog` for the catalogs |
-| Window, main loop, UI queue | Win32 window; `PostMessageW(WM_TASK)` wakes `run_tasks` | `sys/*/window.rs` (`UiSignal`) | `gtk::Application` (`NON_UNIQUE`, one process per start as on Windows) and an `ApplicationWindow`; `glib::idle_add_once` wakes the queue (`MainContext::invoke` would run it at once on the UI thread, inside the task that woke it) |
-| Fullscreen | F11 from the controller's `AcceleratorKeyPressed`, or the page's `window`; the frame removed and the monitor filled, the placement from before restored | `sys/*/window.rs`, `sys/win32/webview.rs` | F11 from an `EventControllerKey` in the capture phase, ahead of the web view; `fullscreen()`, `unfullscreen()` |
-| Zoom | Ctrl+Plus, Ctrl+Minus and Ctrl+0 from the controller's `AcceleratorKeyPressed`, or the page's `window`, `SetZoomFactor`; Ctrl+wheel and a pinch are WebView2's own (`SetIsZoomControlEnabled`) | `sys.rs` (`Zoom`: Chromium's levels), `sys/linux/window.rs`, `sys/win32/webview.rs` | the keys from F11's `EventControllerKey`, Ctrl+wheel from an `EventControllerScroll`, both in the capture phase, ahead of the web view; `set_zoom_level`; a pinch is WebKitGTK's own |
-| Session end | `WM_QUERYENDSESSION`, `WM_ENDSESSION` | `sys/win32/window.rs`, `sys/linux.rs` | `query-end` (the application registers with the session manager), SIGTERM, SIGHUP and SIGINT (Ctrl+C in a terminal) |
-| Web view | WebView2: `PostWebMessageAsString`, `WebMessageReceived`, `NavigateToString`; `NavigationStarting` and `NewWindowRequested` refuse leaving the page, the context menu and DevTools in a debug build only, `ProcessFailed` logged | `sys/*/webview.rs` (`BRIDGE_JS`, `hold`); `rpc.js` | WebKitGTK 6.0: a script message handler `host`, `evaluate_javascript`, `load_html`; `decide-policy` refuses leaving the page, the context menu (`context-menu`) and developer extras in a debug build only, `web-process-terminated` logged |
-| Theme | the one picked (`config.yaml` `theme`), else Windows' theme for apps (`AppsUseLightTheme`): the title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`) and the web view's ground before the page paints (`SetDefaultBackgroundColor`), again on `WM_SETTINGCHANGE` and when another is picked (`UiSignal::theme`); WebView2's `prefers-color-scheme` follows Windows' setting | `sys/win32/window.rs`, `sys/win32/webview.rs` | GTK's theme: the window's, whatever is picked, and through it WebKitGTK's color scheme |
-| Language | the display languages (`GetUserPreferredUILanguages`); WebView2's `Language` | `sys/*.rs` (`languages`), `sys/*/webview.rs` | the languages GLib reads from the environment (`language_names`); the web context's preferred languages |
+| Window, main loop, UI queue | Win32 window; `PostMessageW(WM_TASK)` wakes `run_tasks` | `window/*/window.rs` (`UiSignal`) | `gtk::Application` (`NON_UNIQUE`, one process per start as on Windows) and an `ApplicationWindow`; `glib::idle_add_once` wakes the queue (`MainContext::invoke` would run it at once on the UI thread, inside the task that woke it) |
+| Fullscreen | F11 from the controller's `AcceleratorKeyPressed`, or the page's `window`; the frame removed and the monitor filled, the placement from before restored | `window/*/window.rs`, `window/win32/webview.rs` | F11 from an `EventControllerKey` in the capture phase, ahead of the web view; `fullscreen()`, `unfullscreen()` |
+| Zoom | Ctrl+Plus, Ctrl+Minus and Ctrl+0 from the controller's `AcceleratorKeyPressed`, or the page's `window`, `SetZoomFactor`; Ctrl+wheel and a pinch are WebView2's own (`SetIsZoomControlEnabled`) | `sys.rs` (`Zoom`: Chromium's levels), `window/linux/window.rs`, `window/win32/webview.rs` | the keys from F11's `EventControllerKey`, Ctrl+wheel from an `EventControllerScroll`, both in the capture phase, ahead of the web view; `set_zoom_level`; a pinch is WebKitGTK's own |
+| Session end | `WM_QUERYENDSESSION`, `WM_ENDSESSION` | `window/win32/window.rs`, `window/linux.rs` | `query-end` (the application registers with the session manager), SIGTERM, SIGHUP and SIGINT (Ctrl+C in a terminal) |
+| Web view | WebView2: `PostWebMessageAsString`, `WebMessageReceived`, `NavigateToString`; `NavigationStarting` and `NewWindowRequested` refuse leaving the page, the context menu and DevTools in a debug build only, `ProcessFailed` logged | `window/*/webview.rs` (`BRIDGE_JS`, `hold`); `rpc.js` | WebKitGTK 6.0: a script message handler `host`, `evaluate_javascript`, `load_html`; `decide-policy` refuses leaving the page, the context menu (`context-menu`) and developer extras in a debug build only, `web-process-terminated` logged |
+| Theme | the one picked (`config.yaml` `theme`), else Windows' theme for apps (`AppsUseLightTheme`): the title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`) and the web view's ground before the page paints (`SetDefaultBackgroundColor`), again on `WM_SETTINGCHANGE` and when another is picked (`UiSignal::theme`); WebView2's `prefers-color-scheme` follows Windows' setting | `window/win32/window.rs`, `window/win32/webview.rs` | GTK's theme: the window's, whatever is picked, and through it WebKitGTK's color scheme |
+| Language | the display languages (`GetUserPreferredUILanguages`); WebView2's `Language` | `sys/*.rs` (`languages`), `window/*/webview.rs` | the languages GLib reads from the environment (`language_names`); the web context's preferred languages |
 | Dialogs and shell | `IFileOpenDialog`, `MessageBoxW`, `ShellExecuteW` | `sys/*/dialogs.rs` | `gtk::FileDialog`, `gtk::AlertDialog`, `gtk::UriLauncher` and `FileLauncher` (they use the XDG desktop portal where there is one) |
 | Saved attachments | the mark of the web: zone 3 in the file's `Zone.Identifier` stream (`mark_downloaded`), for SmartScreen and Office's Protected View | `sys/*/paths.rs` | none: Linux has no such mark |
 | Image previews, EXIF, HEIC | WIC | `sys/*/images.rs` | gdk-pixbuf (`apply_embedded_orientation`); WebP and HEIC where their loaders are installed |
@@ -573,12 +574,14 @@ knows neither: `app` turns the indexing's texts into its rows.
 | Files from outside | WebView2 gives the page a dropped file and a pasted image (`DataTransfer` `files`) | `features/panel/contact-photo.js`, `ui/dropzone.js` | WebKitGTK keeps them from the page: `DataTransfer::allowsFileAccess` is false on every port but Apple's (webkit.org/b/271957), so a drag or a paste from outside lists no `Files` type and holds no file, and `getData('text/uri-list')` leaves out its `file:` addresses; text and web addresses come. A pasted image held in memory comes again from 2.54.1 on (webkit.org/b/325114), a dropped or copied file doesn't (webkit.org/b/320301). Only the host can read an image on the clipboard (GDK's clipboard) |
 | Icons and fonts | inline SVGs from Fluent UI System Icons (MIT), one sprite (`app/static/icons`, `build.rs`); Segoe UI | `css/tokens.css` (`--f-chrome`) | the same SVGs, since the Segoe font can't be shipped; `--f-chrome` already ends in `system-ui` |
 
-**The platform layer.** `app/src/sys/` holds a module per platform;
-`sys.rs` states the contract, what each backend provides, and re-exports
-one backend's items. It is the only `cfg(target_os)` in `app/src`
-outside tests. Two of its items stand in for an `HWND`: `UiSignal`
+**The platform layer.** `app/src/window/` holds the main window and its web
+view, `app/src/sys/` the platform's services, which know neither the window's
+decisions nor the page: a module per platform in each. `window.rs` and
+`sys.rs` state the contract, what each backend provides, and re-export one
+backend's items. They hold the only `cfg(target_os)` in `app/src`
+outside tests. Two of the items stand in for an `HWND`: `UiSignal`
 (`Send + Sync`), which `UiQueue` holds to reach the window (tests use
-`UiSignal::none()`), and `Owner`, what a `UiTask::Modal` gets. Its
+`UiSignal::none()`), and `Owner`, what a `UiTask::Modal` gets. The
 dialogs wait in the platform's modal loop (`IFileOpenDialog`;
 `gtk::FileDialog` in a nested `glib::MainLoop`), so `App::on_ui` keeps
 its meaning.

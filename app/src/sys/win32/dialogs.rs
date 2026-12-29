@@ -19,7 +19,7 @@ pub struct Owner(HWND);
 
 impl Owner {
     // ------------------------------------------------------------------------
-    pub(super) fn new(hwnd: HWND) -> Self {
+    pub fn new(hwnd: HWND) -> Self {
         Self(hwnd)
     }
 

@@ -5,8 +5,8 @@ use std::path::Path;
 
 use crate::app::Outbox;
 use crate::sys::Zoom;
-use crate::sys::win32::window::WindowProc;
 use crate::texts;
+use crate::window::win32::window::WindowProc;
 use webview2_com::{
     AcceleratorKeyPressedEventHandler, CoreWebView2EnvironmentOptions,
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,

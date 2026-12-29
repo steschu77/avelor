@@ -1,14 +1,10 @@
-//! The platform layer: what differs between Windows and Linux
-//! (`architecture.md#platforms`). Each backend provides the same items,
-//! re-exported here, so the rest of the app never names a platform:
+//! The platform's services: what differs between Windows and Linux
+//! (`architecture.md#platforms`), but for the main window (`window`). Each
+//! backend provides the same items, re-exported here, so the rest of the app
+//! never names a platform:
 //!
 //! - `folders() -> Result<Folders>`: the app's folders; `home_dir() -> PathBuf`
 //!   and `documents_dir() -> PathBuf`: the user's home and Documents folders.
-//! - `run(folders: &Folders, config: ConfigStore) -> Result<bool>`: show the main
-//!   window and run the main loop; returns once the window is gone, and
-//!   whether what Avelor keeps on this PC is to go too (`Shell::removes`).
-//! - `UiSignal` (`Send + Sync`): `wake()` has the UI thread run the app's
-//!   queue (`Shell::run_tasks`), from any thread; tests use `UiSignal::none()`.
 //! - `Owner`: the main window as the owner of a `UiTask::Modal`'s dialog;
 //!   tests use `Owner::none()`.
 //! - `pick_folder(owner: &Owner, title) -> Option<PathBuf>`: a folder the
@@ -29,8 +25,6 @@
 //!   gdk-pixbuf on Linux); `preview_bytes(bytes, max_w, max_h)`: the same
 //!   of an image's bytes; a worker that makes previews holds an
 //!   `ImageThread` while it does (COM on Windows).
-//! - `BRIDGE_JS`: the page's bridge to the host, `window.host.post(text)`
-//!   and `window.host.receive(text)` (`architecture.md#platforms`).
 //! - `show_error(title, text)`: a failure before or after the main window,
 //!   when there is no page.
 //! - `languages() -> Vec<String>`: the user's languages, the first first
@@ -45,10 +39,6 @@ mod win32;
 #[cfg(target_os = "windows")]
 pub use win32::open_url;
 #[cfg(target_os = "windows")]
-pub use win32::run;
-#[cfg(target_os = "windows")]
-pub use win32::{BRIDGE_JS, UiSignal};
-#[cfg(target_os = "windows")]
 pub use win32::{ImageThread, preview, preview_bytes};
 #[cfg(target_os = "windows")]
 pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
@@ -61,10 +51,6 @@ pub use win32::{folders, languages, show_error};
 mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::open_url;
-#[cfg(target_os = "linux")]
-pub use linux::run;
-#[cfg(target_os = "linux")]
-pub use linux::{BRIDGE_JS, UiSignal};
 #[cfg(target_os = "linux")]
 pub use linux::{ImageThread, preview, preview_bytes};
 #[cfg(target_os = "linux")]
@@ -164,7 +150,7 @@ pub enum WindowStep {
 impl WindowStep {
     // ------------------------------------------------------------------------
     /// Its zoom; none for fullscreen.
-    fn zoom(self) -> Option<Zoom> {
+    pub fn zoom(self) -> Option<Zoom> {
         match self {
             Self::ZoomIn => Some(Zoom::In),
             Self::ZoomOut => Some(Zoom::Out),
@@ -177,7 +163,7 @@ impl WindowStep {
 // ----------------------------------------------------------------------------
 /// A step of the page's zoom, from a zoom key, Ctrl+wheel or the page.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Zoom {
+pub enum Zoom {
     In,
     Out,
     Reset,
@@ -187,7 +173,7 @@ impl Zoom {
     // ------------------------------------------------------------------------
     /// The level after `level`: the next one up or down, the same at either
     /// end, or 100%. A level read back rounded counts as the one it's close to.
-    fn level_after(self, level: f64) -> f64 {
+    pub fn level_after(self, level: f64) -> f64 {
         const CLOSE: f64 = 0.01;
         match self {
             Self::In => ZOOM_LEVELS.into_iter().find(|&l| l > level + CLOSE),
