@@ -309,7 +309,7 @@ pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
 
 // ----------------------------------------------------------------------------
 /// Go on with the analysis `work`, of which `going_on` says what is left
-/// (`journal::go_on`). An email whose Medium conversation is in the vault
+/// (`indexing::go_on`). An email whose Medium conversation is in the vault
 /// was done, though its line didn't make it. The account's spend limit
 /// pauses it, as it would a running one; any other refusal of its pick
 /// ends it.
@@ -435,7 +435,7 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
                 batch: batch.clone(),
                 analysis: analysis.clone(),
             };
-            app.journal_job(job, Work::Analysis(work));
+            app.journal_job(job, Work::Analysis, &work);
         }
     }
     let run = Run {
@@ -453,7 +453,7 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
 }
 
 // ----------------------------------------------------------------------------
-/// The items in `out`, left out of a job that goes on (`journal::go_on`),
+/// The items in `out`, left out of a job that goes on (`indexing::go_on`),
 /// counted as failed in `queue`, by their titles.
 pub(crate) fn left_out<T>(index: &Index, out: &[String], queue: &mut AiQueue<T>) {
     for item in out {

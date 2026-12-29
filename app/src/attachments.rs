@@ -162,7 +162,7 @@ pub fn read(
 
 // ----------------------------------------------------------------------------
 /// Go on with the read `work`, of which `going_on` says what is left
-/// (`journal::go_on`), with the texts it wrote before. The account's spend
+/// (`indexing::go_on`), with the texts it wrote before. The account's spend
 /// limit pauses it, as it would a running one; any other refusal of its
 /// pick ends it, and the analysis it was handed starts.
 pub fn go_on(app: &mut App, mut work: ReadWork, going_on: GoingOn) {
@@ -248,7 +248,7 @@ fn start(app: &mut App, work: ReadWork, written: Vec<Id>, going_on: Option<Going
                 pick,
                 then: then.clone(),
             };
-            app.journal_job(job, Work::Read(work));
+            app.journal_job(job, Work::Read, &work);
         }
     }
     let read = Read {

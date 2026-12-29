@@ -87,7 +87,7 @@ impl Harness {
 
     // ------------------------------------------------------------------------
     /// Open the vault again, as the app does after a restart: indexed, and
-    /// what its journals left going on (`journal::go_on`). What the page got
+    /// what its journals left going on (`indexing::go_on`). What the page got
     /// meanwhile.
     pub fn reopen(&mut self) -> Vec<String> {
         let root = self.vault();

@@ -259,13 +259,13 @@ pub(super) fn start_fetch(app: &mut App, label: Text, plan: FetchPlan) -> Id {
         attachments: plan.attachments.clone(),
     };
     let job = start_job(app, label, plan, FetchCounts::default());
-    app.journal_job(job, Work::Fetch(work));
+    app.journal_job(job, Work::Fetch, &work);
     job
 }
 
 // ----------------------------------------------------------------------------
 /// Go on with the fetch `work`, of which `going_on` says what is left
-/// (`journal::go_on`), with what it wrote before. An account no longer
+/// (`indexing::go_on`), with what it wrote before. An account no longer
 /// connected fetches nothing more, which counts as failed: the emails it
 /// wrote are handed on, and the next sync covers the rest.
 pub fn go_on(app: &mut App, work: FetchWork, going_on: GoingOn) {

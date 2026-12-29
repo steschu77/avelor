@@ -19,7 +19,7 @@ mod context;
 mod job;
 mod request;
 
-pub(crate) use job::{AnalysisWork, Batch, analyse, go_on, left_out, resume, stop};
+pub(crate) use job::{Batch, analyse, go_on, left_out, resume, stop};
 
 /// What the email analysis is called in a refused pick's words
 /// (`AiAccounts::choose`).

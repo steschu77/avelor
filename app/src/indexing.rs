@@ -12,13 +12,15 @@ use av_utils::id::Id;
 use av_vault::vault::{self, FileText, IndexControl, IndexEvent};
 use serde::Serialize;
 
+use crate::analysis;
 use crate::app::{App, Progress, Task};
+use crate::attachments;
 use crate::calendar;
 use crate::catalog::CatalogThread;
 use crate::email;
 use crate::google;
 use crate::jobs::JobKind;
-use crate::journal;
+use crate::journal::{self, Work};
 use crate::protocol::Req;
 use crate::search;
 use crate::texts::Text;
@@ -241,7 +243,7 @@ impl App {
         }
         self.indexing.running = None;
         self.vault.indexing_done();
-        journal::go_on(self);
+        go_on(self);
         let now = DateTime::now();
         email::auto_sync(self, now);
         calendar::auto_sync(self, now);
@@ -331,6 +333,36 @@ fn known_text(file: CachedFile) -> (PathBuf, FileText) {
             text: file.text,
         },
     )
+}
+
+// ----------------------------------------------------------------------------
+/// Go on with what the journals of the open vault say is left
+/// (`architecture.md#journal`), once it is indexed and before the
+/// auto-syncs: a job each. A second fetch is left for the next time.
+fn go_on(app: &mut App) {
+    let Some(root) = app.vault.root().map(Path::to_path_buf) else {
+        return;
+    };
+    for left in journal::left(&app.folders.journal, &root) {
+        match left.work {
+            Work::Fetch(_) if app.email.is_fetching() => {}
+            Work::Fetch(_) => {
+                if let Some((work, going_on)) = left.take() {
+                    email::go_on(app, work, going_on);
+                }
+            }
+            Work::Read(_) => {
+                if let Some((work, going_on)) = left.take() {
+                    attachments::go_on(app, work, going_on);
+                }
+            }
+            Work::Analysis(_) => {
+                if let Some((work, going_on)) = left.take() {
+                    analysis::go_on(app, work, going_on);
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]

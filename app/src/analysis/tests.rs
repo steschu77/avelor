@@ -1375,7 +1375,8 @@ fn an_analysis_left_at_a_close_goes_on_when_its_vault_opens() {
     let journals = h.journals();
     assert_eq!(journals.len(), 1);
     let lines = &journals[0];
-    assert!(lines[0].starts_with(r#"{"work":{"analysis":{"batch":{"of":{"email":"#));
+    let head: Value = serde_json::from_str(&lines[0]).unwrap();
+    assert!(head["work"]["analysis"]["batch"]["of"]["email"].is_object());
     let begun_a = format!(r#"{{"begun":{{"item":"{EMAIL_ID}"}}}}"#);
     let done_a = format!(r#"{{"done":{{"item":"{EMAIL_ID}"}}}}"#);
     for line in [&begun_a, &done_a, r#""paused""#] {
@@ -1425,7 +1426,7 @@ fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
         analysis: at(AnalysisLevel::Lite),
     };
     let head = crate::journal::Head {
-        work: crate::journal::Work::Analysis(work),
+        work: crate::journal::Work::Analysis(serde_json::to_value(work).unwrap()),
         after: None,
     };
     let lines = [

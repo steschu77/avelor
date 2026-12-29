@@ -7,7 +7,7 @@ use av_utils::cancel::Cancel;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::ai::calls::Caller;
 use crate::analysis;
@@ -259,21 +259,26 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// Keep a journal of the job `id`, which does `work` (`journal.rs`); it
-    /// names the job that handed it on, if one does (`hand_over`). Without
-    /// one, as when its folder can't be written, the job runs as it would.
-    pub fn journal_job(&mut self, id: Id, work: Work) {
+    /// Keep a journal of the job `id`, which does `work`, of the kind `of`
+    /// (`journal.rs`); it names the job that handed it on, if one does
+    /// (`hand_over`). Without one, as when its folder can't be written, the
+    /// job runs as it would.
+    pub fn journal_job(&mut self, id: Id, of: fn(Value) -> Work, work: &impl Serialize) {
         let Some(root) = self.vault.root() else {
             return;
         };
         if self.jobs.closing || !self.jobs.running.contains_key(&id) {
             return;
         }
-        let head = Head {
-            work,
-            after: self.jobs.after,
-        };
-        match Journal::create(&self.folders.journal, root, id, &head) {
+        let after = self.jobs.after;
+        let head = serde_json::to_value(work).map(|work| Head {
+            work: of(work),
+            after,
+        });
+        let created = head
+            .map_err(Error::from)
+            .and_then(|head| Journal::create(&self.folders.journal, root, id, &head));
+        match created {
             Ok(journal) => {
                 if let Some(job) = self.jobs.running.get_mut(&id) {
                     job.journal = Some(journal);
@@ -325,7 +330,7 @@ impl App {
     // ------------------------------------------------------------------------
     /// The job `from`, done, hands its work on through `start`: the journals
     /// made in it name `from`'s, which then goes with the job's end. After a
-    /// crash in between, the one named is left out (`journal::go_on`).
+    /// crash in between, the one named is left out (`journal::left`).
     pub fn hand_over(&mut self, from: Id, start: impl FnOnce(&mut App)) {
         let after = self.journal_of(from).map(|journal| journal.id());
         self.hand_over_from(after, start);

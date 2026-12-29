@@ -314,11 +314,11 @@ the job. Not in the vault: another PC would do the same work again.
   email's or a document's text: the items are read from the vault again,
   so their classification is checked again too.
 - **`jobs.rs` keeps it**: a job started with its `Work` has one
-  (`App::journal_job`), a feature tells its items through `job_begun` and
-  `job_done`, and the job's end removes it, Stop's too. A vault switch and
-  the window's close (`App::close_journals`, the session's end too) leave
-  it.
-- **Going on** (`journal::go_on`): once the vault is indexed, before the
+  (`App::journal_job`), written and read by its feature alone; a feature
+  tells its items through `job_begun` and `job_done`, and the job's end
+  removes it, Stop's too. A vault switch and the window's close
+  (`App::close_journals`, the session's end too) leave it.
+- **Going on** (`go_on` in `indexing.rs`): once the vault is indexed, before the
   auto-syncs, each journal of the vault that no other Avelor holds (each
   is locked while it is open) starts its job again with what is left. One
   the user paused stays paused; one paused for a reason tries again, and
@@ -502,12 +502,12 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `app.rs` | `App` (all state) and `Vault` (the open vault's folder, av-vault's `Index` and the catalog's thread, private: read through `index`, edited through `App::edit`; `content`, `save_content`, `reload`, `refresh`, `changed_at`, `require_written`; every change of the index sent to the catalog in its order, `catalog_key`; its steps, `history`), the config writes no request asked for (`save_window_state`, `remember_vault`), `on_web_message` (every message to `protocol`), `post_text` / `post_event` through the outbox, `edit` and `edit_written`, `run*` (with `run_on_catalog`), `on_ui`, `Progress` (`send`, coalescing `send_latest`), `UiQueue` / `UiTask` (`close_window`), entity pushes, the pending sign-in, `on_clock`, `access_changed` |
 | `catalog.rs` | the catalog's thread (`CatalogThread`, `vault.md#catalog`): `open`, the writes `put`, `forget`, `keep_only`, logged when they fail and leaving the catalog behind, `ask` for a worker; what it holds (`CatalogState::current`, `Unavailable`) |
 | `search.rs` | `search` (`vault.md#search`): an entity's words (`words_of`), the catalog's rows on its thread (`rows_holding`, the agent's `vault_search` too), one rule for them (`holds`), the excerpt; its dispatch tests |
-| `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, its batches into the index, the catalog and the page (`Vault::apply_indexed`, `keep_indexed`, `indexing_done`), `indexing`; its dispatch tests |
+| `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, its batches into the index, the catalog and the page (`Vault::apply_indexed`, `keep_indexed`, `indexing_done`), `indexing`; then the jobs whose journals say what is left (`go_on`); its dispatch tests |
 | `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` (with tools and tool calls too) |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
 | `jobs.rs` | the jobs helper: start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
-| `journal.rs` | a job's journal on this PC (`Journal`, `Work`, its lines) and the going on when a vault is open (`go_on`): what is left, the chain, what ended the app twice; its tests |
+| `journal.rs` | a job's journal on this PC (`Journal`, `Work`, its lines) and what a vault's journals say is left (`left`): the chain, what ended the app twice; its tests |
 | `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the conflict copy shared with calendar sync (`keep_conflict_copy`, `keep_held`); their dispatch tests |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |

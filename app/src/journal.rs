@@ -13,12 +13,9 @@ use av_store::catalog::name_hash;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_utils::is_false;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-
-use crate::analysis::{self, AnalysisWork};
-use crate::app::App;
-use crate::attachments::{self, ReadWork};
-use crate::email::{self, FetchWork};
+use serde_json::Value;
 
 /// What a journal's file name ends with.
 const EXTENSION: &str = "jsonl";
@@ -42,13 +39,14 @@ pub struct Head {
 }
 
 // ----------------------------------------------------------------------------
-/// What a job does, as it began: its account, settings and items.
+/// What a job does, as it began: its account, settings and items, in the
+/// form of the job's feature, which writes and reads it.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Work {
-    Fetch(FetchWork),
-    Read(ReadWork),
-    Analysis(AnalysisWork),
+    Fetch(Value),
+    Read(Value),
+    Analysis(Value),
 }
 
 // ----------------------------------------------------------------------------
@@ -256,17 +254,42 @@ fn locked(e: TryLockError) -> Error {
 }
 
 // ----------------------------------------------------------------------------
-/// Go on with what the journals of the open vault say is left, once it is
-/// indexed and before the auto-syncs (`indexing.rs`): a job each, in the
-/// order they began. A journal that another names as the one it followed
-/// goes (`Head::after`): its job ended, and handed its work on. One that
-/// another Avelor holds is left to it, and so is a second fetch, for the
-/// next time.
-pub fn go_on(app: &mut App) {
-    let Some(root) = app.vault.root().map(Path::to_path_buf) else {
-        return;
-    };
-    let found = open_all(&app.folders.journal, &root);
+/// A journal found, whose job didn't end.
+pub struct Left {
+    pub work: Work,
+    journal: Journal,
+    lines: Vec<Line>,
+}
+
+impl Left {
+    // ------------------------------------------------------------------------
+    /// Its work as its feature keeps it, and what is left of it, noted as
+    /// going on. None if the work can't be read: the journal goes.
+    pub fn take<T: DeserializeOwned>(self) -> Option<(T, GoingOn)> {
+        let id = self.journal.id;
+        let (Work::Fetch(work) | Work::Read(work) | Work::Analysis(work)) = self.work;
+        let work = match serde_json::from_value(work) {
+            Ok(work) => work,
+            Err(e) => {
+                log::warn!("Journal {id}: its work can't be read, removed: {e}");
+                self.journal.remove();
+                return None;
+            }
+        };
+        let going_on = going_on(self.journal, self.lines);
+        let (done, out) = (going_on.done.len(), going_on.out.len());
+        log::info!("Journal {id}: going on, {done} done, {out} left out");
+        Some((work, going_on))
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// What the journals in `dir` of the vault at `root` say is left, in the
+/// order their jobs began. A journal that another names as the one it
+/// followed goes (`Head::after`): its job ended, and handed its work on. One
+/// that another Avelor holds is left to it.
+pub fn left(dir: &Path, root: &Path) -> Vec<Left> {
+    let found = open_all(dir, root);
     let followed: HashSet<Id> = found.iter().filter_map(|(_, head, _)| head.after).collect();
     let (gone, mut found): (Vec<_>, Vec<_>) = found
         .into_iter()
@@ -276,20 +299,12 @@ pub fn go_on(app: &mut App) {
         journal.remove();
     }
     found.sort_by_key(|(journal, ..)| journal.id);
-    for (journal, head, lines) in found {
-        if matches!(head.work, Work::Fetch(_)) && app.email.is_fetching() {
-            continue;
-        }
-        let going_on = going_on(journal, lines);
-        let id = going_on.journal.id;
-        let (done, out) = (going_on.done.len(), going_on.out.len());
-        log::info!("Journal {id}: going on, {done} done, {out} left out");
-        match head.work {
-            Work::Fetch(work) => email::go_on(app, work, going_on),
-            Work::Read(work) => attachments::go_on(app, work, going_on),
-            Work::Analysis(work) => analysis::go_on(app, work, going_on),
-        }
-    }
+    let left = found.into_iter().map(|(journal, head, lines)| Left {
+        work: head.work,
+        journal,
+        lines,
+    });
+    left.collect()
 }
 
 // ----------------------------------------------------------------------------
@@ -415,8 +430,6 @@ fn going_on(mut journal: Journal, lines: Vec<Line>) -> GoingOn {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::Batch;
-    use crate::feature_settings::{Analysis, AnalysisLevel};
 
     // ------------------------------------------------------------------------
     fn dir(name: &str) -> PathBuf {
@@ -428,13 +441,8 @@ mod tests {
 
     // ------------------------------------------------------------------------
     fn head(after: Option<Id>) -> Head {
-        let batch = Batch::email("jan@example.com", vec![Id::generate()], Vec::new());
-        let analysis = Analysis {
-            level: AnalysisLevel::Lite,
-            model: None,
-        };
         Head {
-            work: Work::Analysis(AnalysisWork { batch, analysis }),
+            work: Work::Analysis(serde_json::json!({ "emails": ["a", "b"] })),
             after,
         }
     }
@@ -575,6 +583,33 @@ mod tests {
         let heads: Vec<Option<Id>> = found.iter().map(|(head, _)| head.after).collect();
         assert_eq!(heads.len(), 2);
         assert!(heads.contains(&Some(first)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn work_that_cant_be_read_goes_with_its_journal() {
+        #[derive(Deserialize)]
+        struct Other {
+            #[allow(dead_code)]
+            account: Id,
+        }
+        let dir = dir("work");
+        let root = Path::new("/vaults/home");
+        for _ in 0..2 {
+            drop(Journal::create(&dir, root, Id::generate(), &head(None)).unwrap());
+        }
+        let mut left = left(&dir, root).into_iter();
+        let (first, second) = (left.next().unwrap(), left.next().unwrap());
+        let kept = second.journal.id;
+        assert!(first.take::<Other>().is_none());
+        let (work, going_on) = second.take::<Value>().unwrap();
+        assert_eq!(work["emails"][0], "a");
+        assert_eq!(going_on.journal.id(), kept);
+        drop(going_on);
+        let found = open_all(&dir, root);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0.id, kept);
         let _ = fs::remove_dir_all(&dir);
     }
 }
