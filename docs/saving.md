@@ -336,7 +336,8 @@ Every edit the user makes through a command is a step (`App::step`,
 ("Renamed The Money Pit"). Ctrl+Z takes the last step back (`undo`), and
 Ctrl+Y or Ctrl+Shift+Z does it again (`redo`), each an edit through
 `App::edit` like any other; outside a field or an editor, which keep the
-keys for their own undo (`features/undo.js`). The status bar says what
+keys for their own undo (`features/undo.js`). The selection stays; with
+nothing selected, the one entity brought back is. The status bar says what
 was done ("Undone: Renamed The Money Pit"), or that it wasn't: a step
 whose files changed since is dropped. The steps are the open vault's, in
 memory, at most 100: opening a vault, or Rebuild index
