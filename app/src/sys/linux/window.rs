@@ -205,6 +205,20 @@ pub fn create(
     });
     window.add_controller(wheel);
 
+    // The mouse's back and forward buttons: the web view would give them to
+    // the page as no button at all, so the window takes them before it.
+    for (button, step) in [(8, -1), (9, 1)] {
+        let click = gtk::GestureClick::new();
+        click.set_button(button);
+        click.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let going = Rc::clone(shell);
+        click.connect_pressed(move |click, _, _, _| {
+            click.set_state(gtk::EventSequenceState::Claimed);
+            going.on_history(step);
+        });
+        window.add_controller(click);
+    }
+
     // The clock: what the app does on its own (email auto-sync).
     let ticking = Rc::clone(shell);
     glib::timeout_add_seconds_local(CLOCK_SECONDS, move || {

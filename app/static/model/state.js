@@ -62,6 +62,7 @@ export const store = createStore({
   words: '',
   word_filter: null,
   selected_entity: null,
+  places_rev: 0, // bumped once the places Back and Forward go through are up to date (model/history.js)
   selected_rev: 0, // bumped whenever an entity is selected, the selected one too (`setSelection`)
   // the new entity whose card the panel shows until it is left
   // (model/new-entry.js), whatever else is selected

@@ -58,6 +58,7 @@ import './features/panel/transaction.js';
 import './features/panel/recurring-payment.js';
 import './features/panel/id-documents.js';
 import './features/panel/contact-parts.js';
+import './features/history.js';
 import './features/palette.js';
 
 initDocumentsLens();

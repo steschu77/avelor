@@ -49,7 +49,7 @@ function anchorNow() {
 
 // The focus in the menu (it, its submenu or its filter) goes back to the
 // anchor.
-function closeMenu() {
+export function closeMenu() {
   if (openMenu) {
     const focused = openMenu.contains(document.activeElement) || openSub?.menu.contains(document.activeElement);
     closeSub();

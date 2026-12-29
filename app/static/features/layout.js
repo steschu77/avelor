@@ -197,7 +197,7 @@ document.addEventListener('mouseup', () => {
 const GRIP_STEP = 16;
 function gripKeys(grip, move) {
   grip.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault();
     move(e.key === 'ArrowLeft' ? -GRIP_STEP : GRIP_STEP);
   });

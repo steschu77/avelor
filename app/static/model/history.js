@@ -1,0 +1,124 @@
+// Back and forward (ui.md#back-and-forward): the places shown since the vault
+// opened, and which of them is shown now. A place is a lens, or a Workspace
+// page over it, with the panel's selection; every change of the store to
+// another place is a step, whatever made it. The page's side of it, the
+// buttons and the keys, is features/history.js.
+
+import { entities, entityById, threadOf, threads } from './entities.js';
+import { setSelection } from './selection.js';
+import { store } from './state.js';
+
+// The Workspace pages that are places; the others are tasks (an import, a
+// merge), over the place they were opened from.
+const PAGES = new Set(['accounts', 'folders', 'vault', 'trash', 'settings', 'about']);
+
+const MOST = 100;
+
+let places = []; // oldest first
+let at = -1; // the index of the one shown
+let moving = false; // what is shown next is where `go` went, no step of its own
+
+const taskShown = ({ vault_op, vault_expanded }) => vault_expanded && !PAGES.has(vault_op);
+
+function placeOf(state) {
+  const { selected_lens, vault_op, vault_expanded, selected_day } = state;
+  return {
+    selected_lens,
+    page: vault_expanded ? vault_op : null,
+    selected_entity: state.selected_entity,
+    selected_thread: state.selected_thread,
+    selected_transaction: state.selected_transaction,
+    selected_leg: state.selected_leg,
+    selected_day: selected_lens === 'calendar' ? selected_day : null,
+  };
+}
+
+// `place` as the vault has it now, or null if what it shows is gone: a merged
+// contact is the one kept, and an entity that left the thread shown, or
+// joined its first one, is in the thread it would be selected in.
+function placeNow(place) {
+  const { selected_entity: id, selected_thread: thread, selected_transaction } = place;
+  if (!id) return !thread || threads.has(thread) ? place : null;
+  const doc = entityById(id);
+  if (!doc) return null;
+  const inThread = threads.has(thread) && doc.threads?.includes(thread);
+  return {
+    ...place,
+    selected_entity: doc.doc_id,
+    selected_thread: selected_transaction ? null : inThread ? thread : threadOf(doc.doc_id) ?? null,
+    selected_leg: place.selected_leg?.filter(part => entities.has(part)) ?? null,
+  };
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// ----------------------------------------------------------------------------
+// The index of the next place `step` (-1 back, 1 forward) leads to: past
+// those that are gone and those that show what is shown already.
+function target(step) {
+  const state = store.getState();
+  if (state.vault_state !== 'open' || taskShown(state)) return -1;
+  const shown = placeNow(placeOf(state));
+  for (let i = at + step; i >= 0 && i < places.length; i += step) {
+    const place = placeNow(places[i]);
+    if (place && !same(place, shown)) return i;
+  }
+  return -1;
+}
+
+export const canGo = step => target(step) >= 0;
+
+// Show the place `step` leads to: its lens and its selection at once, nothing
+// else of the store (the filter, the panel's size). Returns its Workspace
+// page or null, for the caller to open or close; undefined if there is none.
+export function go(step) {
+  const i = target(step);
+  if (i < 0) return undefined;
+  const { page, selected_lens, selected_day, ...selection } = placeNow(places[i]);
+  at = i;
+  moving = true;
+  setSelection({ ...selection, selected_new: null, ...(selected_day && { selected_day }) }, { selected_lens });
+  recordSoon();
+  return page;
+}
+
+// ----------------------------------------------------------------------------
+// A change of several parts, a lens and an entity, is one step: what is shown
+// is looked at once the task that changed it is done.
+let due = false;
+function recordSoon() {
+  if (due) return;
+  due = true;
+  queueMicrotask(() => {
+    due = false;
+    record();
+  });
+}
+
+function record() {
+  const state = store.getState();
+  if (state.vault_state !== 'open') {
+    places = [];
+    at = -1;
+    moving = false;
+  } else if (taskShown(state)) {
+    return;
+  } else {
+    const place = placeOf(state);
+    const before = places[at] && placeNow(places[at]);
+    if (moving || (places[at] && !before)) {
+      places[at] = place; // what was shown is gone: this is in its place
+    } else if (!before || !same(before, placeNow(place))) {
+      places = [...places.slice(0, at + 1), place].slice(-MOST);
+      at = places.length - 1;
+    }
+    moving = false;
+  }
+  store.setState({ places_rev: store.getState().places_rev + 1 });
+}
+
+store.subscribe([
+  state => state.vault_state, state => state.vault_op, state => state.vault_expanded, state => state.selected_lens,
+  state => state.selected_entity, state => state.selected_thread, state => state.selected_transaction,
+  state => state.selected_leg, state => state.selected_day,
+], recordSoon);

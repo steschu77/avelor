@@ -814,4 +814,15 @@ mod tests {
         let sent = parse(&h.take());
         assert_eq!(sent, [json!({ "ev": "activated", "data": null })]);
     }
+
+    // ------------------------------------------------------------------------
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_mouses_back_button_is_an_event() {
+        let mut h = Harness::new("history");
+        h.app.on_history(-1);
+        h.run_queue();
+        let sent = parse(&h.take());
+        assert_eq!(sent, [json!({ "ev": "history", "data": { "step": -1 } })]);
+    }
 }

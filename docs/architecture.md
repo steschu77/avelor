@@ -689,6 +689,7 @@ nothing imports `app.js`.
 | `features/palette-found.js` | what Go to finds: the places, the entries, the commands and the keys, as blocks of rows |
 | `features/keys.js` | the keys that are no command, by where they work (Go to's Keys) |
 | `features/window.js` | the page's zoom and full screen as commands |
+| `features/history.js`, `model/history.js` | back and forward (`ui.md#back-and-forward`): the buttons, the keys and the mouse's buttons; the places shown |
 | `features/undo.js` | Ctrl+Z and Ctrl+Y as the actions `undo` and `redo` |
 | `features/words.js` | the vault panel's words box (`ui.md#words`) |
 | `features/blueprint.js`, `features/facts.js`, `features/route.js`, `features/gaps.js`, `features/when.js`, `features/set-dates.js` | a project's blueprint under its description (`panel.md#blueprint`): its facts, a trip's route (its parts' clicks, the sketch edited in place), When, Missing and Next, Find; the menu that fills a trip's gap (`fillGap`, also the Timeline's) and its events (`eventMenu`, also When's); When, the windows a sketched trip's days could take and its lanes edited (`panel.md#when`); Set the dates, a sketched trip's days proposed as planned events (`ui.md#set-the-dates`); a fact's value and its editor by its type; the menu of contacts (`contactMenu`, also the Accounts page's and Settings') |

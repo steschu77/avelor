@@ -848,6 +848,8 @@ What a key, a menu, a button or Go to starts is a registered action
   edit mode.
 - **Ctrl+Enter** runs the open page's main action (Fetch, Import all,
   Create).
+- **Alt+Left** and **Alt+Right** go back and forward
+  (`#back-and-forward`), in a field and an editor too.
 - **Ctrl+N** opens New's menu; without a vault it says it needs one
   (`ui.md#the-welcome`).
 - **Ctrl+Z** undoes the last edit, **Ctrl+Y** or **Ctrl+Shift+Z** does it
@@ -901,6 +903,34 @@ kept: the next start opens the window as it was before. Go to has it too.
 to 100%, in a browser's steps; so do Ctrl+wheel, a pinch and Go to. The host
 takes the keys before the page: the browser's own went with its accelerator
 keys.
+
+## Back and forward <a id="back-and-forward"></a>
+
+Back leads to what was shown before, Forward to where Back came from: the two
+buttons before the lens tabs, Alt+Left and Alt+Right, the mouse's back and
+forward buttons, and Go to. The places are kept in `model/history.js`, at most
+100, from the opening of a vault until the next one opens; none over a restart.
+
+- **A place** is the lens, or the Workspace page over it, Settings and About
+  among them, with the panel's selection (`panel.md#panel-state`); the day
+  only in the Calendar. The filter and the panel's width aren't part of it and
+  stay as they are: a click on a project has no way back.
+- **A step** is every change to another place, whatever made it: a click, a
+  link, an undo. What changes together, as a lens with an entity, is one.
+  A page that is a task (an import, a merge) is none, and while one is open
+  neither works.
+- **Going back**, then elsewhere, ends the way forward.
+- **What is gone** is passed over, and is there again once it is restored; a
+  merged contact leads to the one kept. What shows in place of an entity
+  just deleted takes its step.
+- A closed panel stays closed, except for an AI conversation about an entity or
+  a thread, which opens beside it as ever (`assistant.md#conversations`).
+
+WebView2 gives the page the mouse's two buttons; WebKitGTK doesn't tell which
+one was pressed, so on Linux the window takes them (`sys/linux/window.rs`) and
+the page gets the `history` event.
+
+An expanded vault area covers the buttons; the keys and the mouse work there.
 
 ## Go to <a id="go-to"></a>
 
@@ -1107,6 +1137,7 @@ the days as they were.
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+7 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectInLens` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
+| B7 | Back and forward | a button, Alt+Left or Alt+Right, the mouse's buttons, Go to → `go` (`model/history.js`) → `setSelection`, `openVaultOp` or `closeVaultArea` | — | the lens or page and the selection of the place; the buttons say whether there is a way |
 | B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |
 | D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, projects}` per row ticked → `entity`; then `set_project {id, project}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |

@@ -57,6 +57,13 @@
   box-shadow: 0 1px 0 var(--c-paper);
 }
 
+/* Back and Forward, before the tabs */
+.topbar__history {
+  align-self: center;
+  display: flex;
+  padding-left: var(--p-gutter);
+}
+
 /* the closed panel's Open, where its close button was */
 .topbar__open {
   align-self: center;

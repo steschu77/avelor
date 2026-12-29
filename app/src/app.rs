@@ -894,6 +894,15 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
+    /// One of the mouse's buttons to go back (`step` -1) or forward (1): the
+    /// page does it (the `history` event, `ui.md#back-and-forward`). Only
+    /// where the web view doesn't give the page these buttons.
+    #[cfg(target_os = "linux")]
+    pub fn on_history(&mut self, step: i32) {
+        self.post_event("history", serde_json::json!({ "step": step }));
+    }
+
+    // ------------------------------------------------------------------------
     /// Send `id`'s body as it is now, unasked -- a view showing an older one
     /// loads it: the `content` event, the markdown source and its editor
     /// HTML.

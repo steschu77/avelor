@@ -157,6 +157,14 @@ impl Shell {
     }
 
     // ------------------------------------------------------------------------
+    /// The mouse's back button (`step` -1) or its forward one (1)
+    /// (`App::on_history`); before `App` is up there is no page to tell.
+    #[cfg(target_os = "linux")]
+    pub fn on_history(&self, step: i32) {
+        let _ = self.queue(move |app| app.on_history(step));
+    }
+
+    // ------------------------------------------------------------------------
     /// The clock ticked: the app starts what is due, from the UI queue
     /// like every other way in (`App::on_clock`); before `App` is up
     /// nothing is due.

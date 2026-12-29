@@ -80,7 +80,7 @@ export function shortcutOf(e) {
 const KEY_NAMES = {
   Ctrl: t('key.ctrl'), Shift: t('key.shift'), Enter: t('key.enter'), Escape: t('key.esc'), Tab: t('key.tab'),
   Space: t('key.space'), Backspace: t('key.backspace'), Plus: '+', Minus: '\u2212', Up: '\u2191', Down: '\u2193',
-  Left: '\u2190', Right: '\u2192', Home: t('key.home'), End: t('key.end'),
+  Left: '\u2190', Right: '\u2192', ArrowLeft: '\u2190', ArrowRight: '\u2192', Home: t('key.home'), End: t('key.end'),
 };
 export function shortcutKeys(shortcut) {
   return shortcut.split('+').map(key => KEY_NAMES[key] ?? key);
