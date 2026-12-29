@@ -70,10 +70,10 @@ in through the user's own client (`accounts.md#own-client`), and CI
 needs no secrets. The test job forges the sample vault
 (`tools/forge/forge.py`, Python with PyYAML) and loads it with av-vault's
 ignored `the_forged_vault_loads`. Each build keeps its result as an artifact: on
-Windows `avelor-<version>-windows-x64.exe`, packed with UPX (a pinned
-release, checked against its SHA-256); on Linux
+Windows `avelor-<version>-windows-x64.zip` with the exe; on Linux
 `avelor-<version>-linux-x86_64.tar.gz` with the exe, the icons and the
-desktop file the README installs. A pushed tag `v<version>`, the
+desktop file the README installs; both with the license and the
+third-party notices. A pushed tag `v<version>`, the
 workspace's version (the root `Cargo.toml`'s `[workspace.package]`),
 makes a draft release with both once every job has passed. The draft is
 published by hand.
@@ -182,7 +182,7 @@ file read again.
 
 ## Measuring size <a id="measuring-size"></a>
 
-`target/release` holds the exe the user packs with UPX by hand, so it
+`target/release` holds the exe the user runs, so it
 isn't rebuilt to measure. The `bloat` profile is the same code with a PDB:
 `CARGO_PROFILE_BLOAT_INHERITS=release CARGO_PROFILE_BLOAT_DEBUG=1
 CARGO_PROFILE_BLOAT_STRIP=none cargo build --profile bloat -p
