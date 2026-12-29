@@ -53,19 +53,21 @@ mod watches;
 use av_utils::error::Result;
 use av_utils::logger;
 
-use crate::kept::Folders;
+use crate::sys::Folders;
 
 // ----------------------------------------------------------------------------
 /// The run: the app's folders and the log first. A failed start is named in
 /// a box, with the log's folder if there is a log.
 pub fn main() {
-    let paths = sys::paths();
-    let log_dir = paths.as_ref().ok().map(|paths| paths.log_dir());
+    let folders = sys::folders();
+    let log_dir = folders.as_ref().ok().map(|folders| folders.log.clone());
     let log_dir = log_dir.filter(|dir| logger::init_logger(dir).is_ok());
-    if let Err(e) = paths.and_then(|paths| run(&paths)) {
+    if let Err(e) = folders.and_then(|folders| run(&folders)) {
         log::error!("Avelor failed: {e}");
         log::logger().flush();
 
+        // Unless the run chose its language before it failed.
+        texts::init(None, sys::languages());
         let text = match &log_dir {
             Some(dir) => texts::filled("start.failed", &[("folder", &dir.display().to_string())]),
             None => texts::text("start.failed_no_log").to_string(),
@@ -75,16 +77,16 @@ pub fn main() {
 }
 
 // ----------------------------------------------------------------------------
-fn run(paths: &sys::Paths) -> Result<()> {
-    let mut config = config::load_config(&paths.config_dir())?;
-    texts::init(config.language());
+fn run(folders: &Folders) -> Result<()> {
+    let mut config = config::load_config(&folders.config)?;
+    texts::init(config.language(), sys::languages());
     // `avelor <folder>` opens that vault for this session.
     if let Some(vault) = std::env::args_os().nth(1) {
         config.set_session_vault(std::path::absolute(vault)?);
     }
 
-    if sys::run(paths, config)? {
-        kept::remove(&Folders::of(paths));
+    if sys::run(folders, config)? {
+        kept::remove(folders);
     }
     Ok(())
 }

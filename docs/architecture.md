@@ -485,14 +485,14 @@ knows neither: `app` turns the indexing's texts into its rows.
 
 | Module | Responsibility |
 |---|---|
-| `main.rs` | logger, panic hook, the config (`load_config`), the run's language (`texts::init`), a failed start's box with the log's folder |
+| `main.rs` | logger, panic hook, the config (`load_config`), the run's language (`texts::init`, given the system's languages), a failed start's box with the log's folder |
 | `shell.rs` | what the main window decides on every platform: its state, the UI task loop (`run_tasks`) and the re-entrancy net, Close to `App` (`architecture.md#platforms`) |
 | `page.rs` | the page (`app/static/index.html`), the same on every platform, with its preferences, the shipped blueprints, the texts in the run's language, its own filled in (`worded`), the platform's `BRIDGE_JS`, and its content security policy (`with_policy`) |
 | `embedded.rs` | a text the build compressed into the exe, inflated (`text`): the page and the catalogs |
 | `texts.rs` | the catalogs the build wrote, the run's language (`init`, `locale`: its catalog and its tag), the texts the host shows or writes itself (`text`, `filled`, `of`, `Text::render`), a text the page shows (`Text`: a key and its arguments, a date or money among them); its tests |
 | `blueprints.rs` | the shipped blueprints (`app/blueprints/*.yaml`, `vault.md#project`): their facts with their types, checks and labels, read with `shipped`, as the page's data block (`json`), their words keys of the catalogs worded in the run's language; their tests |
 | `sys.rs` | the platform layer: what each backend provides (`architecture.md#platforms`) |
-| `sys/win32/paths.rs`, `sys/win32/dialogs.rs` | the app's folders (`paths`: the config, the log, the web view's profile, the catalogs), the mark of the web; folder picker, message boxes, ShellExecute |
+| `sys/win32/paths.rs`, `sys/win32/dialogs.rs` | the app's folders (`folders`: the config, the log, the web view's profile, the catalogs), the mark of the web; folder picker, message boxes, ShellExecute |
 | `sys/win32.rs`, `sys/win32/window.rs` | `run`; Win32 window, wndproc, size persistence, the session's end; the clock's timer (`WM_TIMER` → `App::on_clock`); `UiSignal` (`WM_TASK`, `WM_CLOSE_NOW`); Close to `App` |
 | `sys/win32/images.rs` | image previews with WIC (`preview`): decoded, upright by the EXIF orientation, scaled to fit, JPEG; COM on a worker (`ComThread`); of an image's bytes through a file in the user's temporary folder (`preview_bytes`) |
 | `sys/win32/webview.rs` | WebView2 environment/controller, message handler, the page held to itself (`hold`), `NavigateToString`; App's outbox (`PostWebMessageAsString`) |
@@ -524,7 +524,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `config/files.rs` | the config-file helpers (`accounts.md#design`): `SecretFile`, `ConnectionStatus`, `write_yaml`, `load_config_files`, `free_stem` |
 | `settings.rs` | what the Settings page sets: the language as `ready` tells it (`language`), `set_language`, `set_theme`; its dispatch tests |
 | `me.rs` | who the user is in the open vault (`config.yaml` `me`): `set_me`, `by`, which `App::edit` has a new entity's source name (`vault.md#sources`); its dispatch tests |
-| `kept.rs` | what Avelor keeps on this PC outside the vaults (`Folders`), the journals among it: `kept`, `reveal_data`, `remove_data`, and the removal once the window is gone (`remove`); its dispatch tests |
+| `kept.rs` | what Avelor keeps on this PC outside the vaults, in the app's folders (`sys::Folders`), the journals among it: `kept`, `reveal_data`, `remove_data`, and the removal once the window is gone (`remove`); its dispatch tests |
 | `about.rs` | About (`ui.md#about`): `about`, the version, the license and the log's folder, and `reveal_log`; its dispatch tests |
 | `vault_settings.rs` | the vault's own settings (`.avelor/vault.yaml`): the `VaultSettings` sub-state, loaded on vault open, `set_vault_settings`, the event `vault_settings`; its dispatch tests |
 | `ai/context.rs` | the context builder: what the AI is told about a conversation's linked document or thread, each as its file with its attachments' read text, within a budget, each as far as its classification reaches the model; an item's file for a tool (`file_of`); its tests |
@@ -882,7 +882,7 @@ catalogs are UTF-8, outside it (`localization.md#catalogs`).
 ## Storage and configuration <a id="storage"></a>
 
 The app's configuration lives in `%LOCALAPPDATA%\Avelor\` (`config.rs`,
-`Paths::config_dir` in `sys/*/paths.rs`), on Linux in the XDG folders (`architecture.md#platforms`):
+`folders` in `sys/*/paths.rs`), on Linux in the XDG folders (`architecture.md#platforms`):
 
 - `config.yaml`: the vault of the last session (`vault`), the window's
   size and maximized state, the language the user picked (`language`,

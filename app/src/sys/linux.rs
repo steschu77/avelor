@@ -13,18 +13,16 @@ use gtk::{gio, glib};
 use webkit6::prelude::WebViewExt;
 
 use crate::config::ConfigStore;
-use crate::kept::Folders;
 use crate::page;
 use crate::shell::Shell;
+use crate::sys::Folders;
 use av_utils::error::Result;
 
 pub use dialogs::open_url;
 pub use dialogs::show_error;
 pub use dialogs::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 pub use images::{ImageThread, preview, preview_bytes};
-pub use paths::Paths;
-pub use paths::paths;
-pub use paths::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
+pub use paths::{collapse_env, documents_dir, expand_env, folders, home_dir, mark_downloaded};
 pub use webview::BRIDGE_JS;
 pub use window::UiSignal;
 
@@ -36,17 +34,17 @@ const APP_ID: &str = "io.github.steschu77.Avelor";
 /// Show the main window in the state `config` saved, with the page in its
 /// web view, and run the main loop until the window is gone. Each start is
 /// a process of its own (`NON_UNIQUE`), as on Windows.
-pub fn run(paths: &Paths, config: ConfigStore) -> Result<bool> {
-    let (data_dir, cache_dir) = (paths.webview_dir(), paths.webview_cache_dir());
+pub fn run(folders: &Folders, config: ConfigStore) -> Result<bool> {
+    let (data_dir, cache_dir) = (folders.web_data.clone(), folders.web_cache.clone());
     let app = gtk::Application::builder()
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .register_session(true)
         .build();
-    let shell = Rc::new(Shell::new(config, Folders::of(paths)));
+    let shell = Rc::new(Shell::new(config, folders.clone()));
     let ended = Rc::clone(&shell);
     app.connect_activate(move |app| {
-        let webview = webview::create(&data_dir, &cache_dir, &shell);
+        let webview = webview::create(&data_dir, cache_dir.as_deref(), &shell);
         let window = window::create(app, &webview, &shell);
         end_session_on_request(app, &window, &shell);
         let signal = UiSignal::new(&shell, &window);

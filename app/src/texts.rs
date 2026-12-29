@@ -9,7 +9,6 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::embedded;
-use crate::sys;
 
 // ----------------------------------------------------------------------------
 /// A language's catalog, its texts over English's, as compressed JSON
@@ -51,6 +50,8 @@ pub enum Address {
 const SYSTEM: &str = "system";
 
 static LOCALE: OnceLock<Locale> = OnceLock::new();
+/// The system's languages, the first first (`init`).
+static LANGUAGES: OnceLock<Vec<String>> = OnceLock::new();
 
 // ----------------------------------------------------------------------------
 /// A language to pick (`settings.rs`): the forms its texts address the user
@@ -69,33 +70,26 @@ struct Form {
 
 // ----------------------------------------------------------------------------
 /// Choose the run's language, once, at the start: `configured`, the
-/// config's `language`, if a catalog has it, else the system's
-/// (`localization.md#language`).
-pub fn init(configured: Option<&str>) {
-    let locale = choose(configured, &sys::languages());
-    log::info!(
-        "Language: {} ({}), {:?}",
-        locale.tag,
-        locale.catalog.language,
-        locale.address
-    );
-    let _ = LOCALE.set(locale);
+/// config's `language`, if a catalog has it, else the first of `system`, the
+/// system's, that one has (`localization.md#language`). Once chosen, it stays.
+pub fn init(configured: Option<&str>, system: Vec<String>) {
+    let system = LANGUAGES.get_or_init(|| system);
+    LOCALE.get_or_init(|| {
+        let locale = choose(configured, system);
+        log::info!(
+            "Language: {} ({}), {:?}",
+            locale.tag,
+            locale.catalog.language,
+            locale.address
+        );
+        locale
+    });
 }
 
 // ----------------------------------------------------------------------------
-/// The run's language: the system's before `init` (a start that failed
-/// before it), English in the tests.
+/// The run's language; English in the tests, which don't call `init`.
 pub fn locale() -> &'static Locale {
-    LOCALE.get_or_init(|| choose(None, &system_languages()))
-}
-
-/// The system's languages, none in the tests.
-fn system_languages() -> Vec<String> {
-    if cfg!(test) {
-        Vec::new()
-    } else {
-        sys::languages()
-    }
+    LOCALE.get_or_init(|| choose(None, &[]))
 }
 
 // ----------------------------------------------------------------------------
@@ -122,7 +116,9 @@ fn language(id: &'static str) -> Language {
 // ----------------------------------------------------------------------------
 /// The language the system's take.
 pub fn system() -> &'static str {
-    choose(None, &system_languages()).catalog.language
+    choose(None, LANGUAGES.get().map_or(&[], Vec::as_slice))
+        .catalog
+        .language
 }
 
 // ----------------------------------------------------------------------------

@@ -3,61 +3,26 @@ use std::path::PathBuf;
 
 use av_utils::error::Result;
 
+use crate::sys::Folders;
+
 // ----------------------------------------------------------------------------
 /// The app's folder name in each XDG base directory.
 const APP_DIR: &str = "avelor";
 
 // ----------------------------------------------------------------------------
-/// The app's folders, each in its XDG base directory.
-pub struct Paths {}
-
-// ----------------------------------------------------------------------------
-pub fn paths() -> Result<Paths> {
-    Ok(Paths {})
-}
-
-impl Paths {
-    // ------------------------------------------------------------------------
-    /// `$XDG_CONFIG_HOME/avelor`: `config.yaml`.
-    pub fn config_dir(&self) -> PathBuf {
-        glib::user_config_dir().join(APP_DIR)
-    }
-
-    // ------------------------------------------------------------------------
-    /// `$XDG_DATA_HOME/avelor/webkit`: the web view's data.
-    pub fn webview_dir(&self) -> PathBuf {
-        glib::user_data_dir().join(APP_DIR).join("webkit")
-    }
-
-    // ------------------------------------------------------------------------
-    /// `$XDG_CACHE_HOME/avelor/webkit`: the web view's cache.
-    pub fn webview_cache_dir(&self) -> PathBuf {
-        glib::user_cache_dir().join(APP_DIR).join("webkit")
-    }
-
-    // ------------------------------------------------------------------------
-    /// The web view's folders, its own as a whole.
-    pub fn web_dirs(&self) -> Vec<PathBuf> {
-        vec![self.webview_dir(), self.webview_cache_dir()]
-    }
-
-    // ------------------------------------------------------------------------
-    /// `$XDG_STATE_HOME/avelor/log`: one log file per run.
-    pub fn log_dir(&self) -> PathBuf {
-        glib::user_state_dir().join(APP_DIR).join("log")
-    }
-
-    // ------------------------------------------------------------------------
-    /// `$XDG_STATE_HOME/avelor/journal`: the journals of unfinished jobs.
-    pub fn journal_dir(&self) -> PathBuf {
-        glib::user_state_dir().join(APP_DIR).join("journal")
-    }
-
-    // ------------------------------------------------------------------------
-    /// `$XDG_CACHE_HOME/avelor/catalog`: the vaults' catalogs.
-    pub fn catalog_dir(&self) -> PathBuf {
-        glib::user_cache_dir().join(APP_DIR).join("catalog")
-    }
+/// The app's folders, each in its XDG base directory: `$XDG_CONFIG_HOME`,
+/// `$XDG_CACHE_HOME`, `$XDG_STATE_HOME` or `$XDG_DATA_HOME`.
+pub fn folders() -> Result<Folders> {
+    let (cache, state) = (glib::user_cache_dir(), glib::user_state_dir());
+    let (cache, state) = (cache.join(APP_DIR), state.join(APP_DIR));
+    Ok(Folders {
+        config: glib::user_config_dir().join(APP_DIR),
+        catalog: cache.join("catalog"),
+        journal: state.join("journal"),
+        log: state.join("log"),
+        web_data: glib::user_data_dir().join(APP_DIR).join("webkit"),
+        web_cache: Some(cache.join("webkit")),
+    })
 }
 
 // ----------------------------------------------------------------------------

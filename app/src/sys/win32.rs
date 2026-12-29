@@ -7,8 +7,8 @@ mod webview;
 mod window;
 
 use crate::config::ConfigStore;
-use crate::kept::Folders;
 use crate::shell::{Shell, TITLE};
+use crate::sys::Folders;
 use av_utils::error::Result;
 use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
 use windows::core::PWSTR;
@@ -17,9 +17,7 @@ pub use dialogs::open_url;
 pub use dialogs::show_error;
 pub use dialogs::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 pub use images::{ComThread as ImageThread, preview, preview_bytes};
-pub use paths::Paths;
-pub use paths::paths;
-pub use paths::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
+pub use paths::{collapse_env, documents_dir, expand_env, folders, home_dir, mark_downloaded};
 pub use webview::BRIDGE_JS;
 pub use window::UiSignal;
 
@@ -27,10 +25,10 @@ pub use window::UiSignal;
 /// Show the main window in the state `config` saved, with the page in its
 /// web view, and run the message loop until the window is gone; an error if
 /// the web view didn't come up.
-pub fn run(paths: &Paths, config: ConfigStore) -> Result<bool> {
-    let webview_dir = paths.webview_dir();
-    let shell = Shell::new(config, Folders::of(paths));
-    let window = window::WindowProc::create(TITLE, Some("APP_ICON"), webview_dir, shell)?;
+pub fn run(folders: &Folders, config: ConfigStore) -> Result<bool> {
+    let shell = Shell::new(config, folders.clone());
+    let window =
+        window::WindowProc::create(TITLE, Some("APP_ICON"), folders.web_data.clone(), shell)?;
     window::run_message_loop();
     let failure = window.take_failure();
     let removes = window.removes();

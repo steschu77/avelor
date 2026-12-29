@@ -8,54 +8,21 @@ use windows::Win32::UI::Shell::{
     SHGetKnownFolderPath,
 };
 
-// ----------------------------------------------------------------------------
-/// The app's folders, all in `%LOCALAPPDATA%\Avelor`.
-pub struct Paths {
-    app_dir: PathBuf,
-}
+use crate::sys::Folders;
 
 // ----------------------------------------------------------------------------
-pub fn paths() -> Result<Paths> {
+/// The app's folders, all in `%LOCALAPPDATA%\Avelor`, the settings in it
+/// themselves.
+pub fn folders() -> Result<Folders> {
     let app_dir = known_folder(&FOLDERID_LocalAppData)?.join("Avelor");
-    Ok(Paths { app_dir })
-}
-
-impl Paths {
-    // ------------------------------------------------------------------------
-    /// `%LOCALAPPDATA%\Avelor`: `config.yaml`.
-    pub fn config_dir(&self) -> PathBuf {
-        self.app_dir.clone()
-    }
-
-    // ------------------------------------------------------------------------
-    /// `%LOCALAPPDATA%\Avelor\WebView2`: the web view's profile.
-    pub fn webview_dir(&self) -> PathBuf {
-        self.app_dir.join("WebView2")
-    }
-
-    // ------------------------------------------------------------------------
-    /// The web view's folders, its own as a whole.
-    pub fn web_dirs(&self) -> Vec<PathBuf> {
-        vec![self.webview_dir()]
-    }
-
-    // ------------------------------------------------------------------------
-    /// `%LOCALAPPDATA%\Avelor\log`: one log file per run.
-    pub fn log_dir(&self) -> PathBuf {
-        self.app_dir.join("log")
-    }
-
-    // ------------------------------------------------------------------------
-    /// `%LOCALAPPDATA%\Avelor\journal`: the journals of unfinished jobs.
-    pub fn journal_dir(&self) -> PathBuf {
-        self.app_dir.join("journal")
-    }
-
-    // ------------------------------------------------------------------------
-    /// `%LOCALAPPDATA%\Avelor\catalog`: the vaults' catalogs.
-    pub fn catalog_dir(&self) -> PathBuf {
-        self.app_dir.join("catalog")
-    }
+    Ok(Folders {
+        catalog: app_dir.join("catalog"),
+        journal: app_dir.join("journal"),
+        log: app_dir.join("log"),
+        web_data: app_dir.join("WebView2"),
+        web_cache: None,
+        config: app_dir,
+    })
 }
 
 // ----------------------------------------------------------------------------

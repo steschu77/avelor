@@ -2,9 +2,9 @@
 //! (`architecture.md#platforms`). Each backend provides the same items,
 //! re-exported here, so the rest of the app never names a platform:
 //!
-//! - `paths() -> Result<Paths>`: the app's folders; `home_dir() -> PathBuf`
+//! - `folders() -> Result<Folders>`: the app's folders; `home_dir() -> PathBuf`
 //!   and `documents_dir() -> PathBuf`: the user's home and Documents folders.
-//! - `run(paths: &Paths, config: ConfigStore) -> Result<bool>`: show the main
+//! - `run(folders: &Folders, config: ConfigStore) -> Result<bool>`: show the main
 //!   window and run the main loop; returns once the window is gone, and
 //!   whether what Avelor keeps on this PC is to go too (`Shell::removes`).
 //! - `UiSignal` (`Send + Sync`): `wake()` has the UI thread run the app's
@@ -36,6 +36,8 @@
 //! - `languages() -> Vec<String>`: the user's languages, the first first
 //!   (`texts::init`); the web view is given the run's (`texts::locale`).
 
+use std::path::PathBuf;
+
 use serde::Deserialize;
 
 #[cfg(target_os = "windows")]
@@ -51,9 +53,9 @@ pub use win32::{ImageThread, preview, preview_bytes};
 #[cfg(target_os = "windows")]
 pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
-pub use win32::{Paths, languages, paths, show_error};
-#[cfg(target_os = "windows")]
 pub use win32::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
+#[cfg(target_os = "windows")]
+pub use win32::{folders, languages, show_error};
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -68,12 +70,49 @@ pub use linux::{ImageThread, preview, preview_bytes};
 #[cfg(target_os = "linux")]
 pub use linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]
-pub use linux::{Paths, languages, paths, show_error};
-#[cfg(target_os = "linux")]
 pub use linux::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
+#[cfg(target_os = "linux")]
+pub use linux::{folders, languages, show_error};
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 compile_error!("Windows and Linux only.");
+
+// ----------------------------------------------------------------------------
+/// The app's folders: `config` for its settings, sign-ins and keys, `catalog`
+/// for the vaults' catalogs, `journal` for those of unfinished jobs, `log`
+/// for one file a run; the web view's are its own as a whole, its cache apart
+/// where the platform keeps caches apart.
+#[derive(Clone)]
+pub struct Folders {
+    pub config: PathBuf,
+    pub catalog: PathBuf,
+    pub journal: PathBuf,
+    pub log: PathBuf,
+    pub web_data: PathBuf,
+    pub web_cache: Option<PathBuf>,
+}
+
+impl Folders {
+    // ------------------------------------------------------------------------
+    /// The web view's folders.
+    pub fn web(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.web_data).chain(&self.web_cache)
+    }
+
+    // ------------------------------------------------------------------------
+    /// A test's, in `dir`.
+    #[cfg(test)]
+    pub fn in_dir(dir: &std::path::Path) -> Self {
+        Self {
+            config: dir.to_path_buf(),
+            catalog: dir.join("catalog"),
+            journal: dir.join("journal"),
+            log: dir.join("log"),
+            web_data: dir.join("web"),
+            web_cache: None,
+        }
+    }
+}
 
 // ----------------------------------------------------------------------------
 /// `width` x `height` scaled down to fit `max_w` x `max_h`, keeping its

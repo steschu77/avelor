@@ -19,7 +19,7 @@ use crate::config;
 use crate::google::oauth;
 use crate::journal::is_journal_file;
 use crate::protocol::Req;
-use crate::sys;
+use crate::sys::{self, Folders};
 use crate::texts::{self, Text};
 
 /// How long a removal tries again: the web view's processes end once the
@@ -28,18 +28,6 @@ const REMOVE_WAIT: Duration = Duration::from_secs(10);
 const REMOVE_AGAIN: Duration = Duration::from_millis(200);
 /// How many of the files left a removal names.
 const LEFT_NAMED: usize = 8;
-
-// ----------------------------------------------------------------------------
-/// The app's folders (`sys::Paths`): `web` are the web view's, its own as a
-/// whole.
-#[derive(Clone)]
-pub struct Folders {
-    pub config: PathBuf,
-    pub catalog: PathBuf,
-    pub journal: PathBuf,
-    pub log: PathBuf,
-    pub web: Vec<PathBuf>,
-}
 
 // ----------------------------------------------------------------------------
 /// What a file of the app's is.
@@ -74,30 +62,6 @@ struct Kept {
 
 impl Folders {
     // ------------------------------------------------------------------------
-    pub fn of(paths: &sys::Paths) -> Self {
-        Self {
-            config: paths.config_dir(),
-            catalog: paths.catalog_dir(),
-            journal: paths.journal_dir(),
-            log: paths.log_dir(),
-            web: paths.web_dirs(),
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    /// A test's, in `dir`.
-    #[cfg(test)]
-    pub fn in_dir(dir: &Path) -> Self {
-        Self {
-            config: dir.to_path_buf(),
-            catalog: dir.join("catalog"),
-            journal: dir.join("journal"),
-            log: dir.join("log"),
-            web: vec![dir.join("web")],
-        }
-    }
-
-    // ------------------------------------------------------------------------
     /// The files of the app's, but for the web view's, each with what it is.
     fn files(&self) -> Vec<(What, PathBuf)> {
         let catalog = |name: &str| is_catalog_file(name).then_some(What::Catalog);
@@ -114,7 +78,7 @@ impl Folders {
     fn kept(&self) -> Kept {
         let mut kept = Kept {
             folder: self.config.clone(),
-            web: self.web.iter().map(|dir| bytes_under(dir)).sum(),
+            web: self.web().map(|dir| bytes_under(dir)).sum(),
             ..Kept::default()
         };
         for (what, path) in self.files() {
@@ -152,20 +116,20 @@ impl Folders {
         for (_, path) in self.files() {
             let _ = fs::remove_file(path);
         }
-        for dir in &self.web {
+        for dir in self.web() {
             let _ = fs::remove_dir_all(dir);
         }
         // Each with the folder of the app's it is in, and that of the
         // settings, unless a file of another name is there.
         let dirs = [&self.catalog, &self.journal, &self.log];
-        for dir in dirs.into_iter().chain(&self.web) {
+        for dir in dirs.into_iter().chain(self.web()) {
             let _ = fs::remove_dir(dir);
             let _ = dir.parent().map(fs::remove_dir);
         }
         let _ = fs::remove_dir(&self.config);
 
         let files = self.files().into_iter().map(|(_, path)| path);
-        let web = self.web.iter().filter(|dir| dir.exists()).cloned();
+        let web = self.web().filter(|dir| dir.exists()).cloned();
         files.chain(web).collect()
     }
 }
@@ -407,15 +371,16 @@ mod tests {
             catalog: of("cache", "catalog"),
             journal: of("state", "journal"),
             log: of("state", "log"),
-            web: vec![of("data", "webkit"), of("cache", "webkit")],
+            web_data: of("data", "webkit"),
+            web_cache: Some(of("cache", "webkit")),
         };
         let files = [
             folders.config.join("config.yaml"),
             folders.catalog.join(format!("{HASH}-v1.db")),
             folders.journal.join(format!("{HASH}-{SIGN_IN}.jsonl")),
             folders.log.join("20261125_101500.log"),
-            folders.web[0].join("storage/a"),
-            folders.web[1].join("a"),
+            folders.web_data.join("storage/a"),
+            of("cache", "webkit").join("a"),
         ];
         for path in &files {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
