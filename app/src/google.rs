@@ -69,7 +69,7 @@ pub fn refuse_account(req: Req, error: Error) {
 /// A failed save is logged; what the sync wrote stays in the vault.
 pub fn finish_sync(app: &mut App, id: Id, record: impl FnOnce(&mut Account)) {
     let updated = app.google.update(id, |account| {
-        account.file.last_sync = Some(DateTime::now());
+        account.synced();
         record(account);
         true
     });
@@ -210,10 +210,7 @@ pub fn disconnect(app: &mut App, req: Req, id: Id) {
         "Disconnecting {id} ({})",
         account.email().unwrap_or("no email")
     );
-    let token = account
-        .client
-        .as_ref()
-        .map(|c| c.refresh_token().to_string());
+    let token = account.client().map(|c| c.refresh_token().to_string());
     app.run(
         move |cancel| revoke(cancel, id, token),
         move |app, ()| {

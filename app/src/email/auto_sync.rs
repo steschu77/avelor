@@ -17,7 +17,7 @@ use serde::Deserialize;
 use super::Origin;
 use super::fetch::{FetchPlan, find_account_email, plan_fetch, pump, start_fetch};
 use crate::app::App;
-use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync, FetchEmail};
+use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync};
 use crate::google;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -48,11 +48,7 @@ pub(crate) struct SyncChange {
 pub fn set_email_sync(app: &mut App, req: Req, change: SyncChange) {
     let now = DateTime::now();
     let updated = app.google.update(change.account, |account| {
-        let email = account
-            .file
-            .google
-            .fetch_email
-            .get_or_insert_with(FetchEmail::default);
+        let email = account.fetch_email_mut();
         let sync = email.auto_sync.get_or_insert_with(|| AutoSync::new(now));
         if let Some(filter) = change.filter {
             sync.filter = without_dates(filter);
@@ -120,13 +116,7 @@ pub fn auto_sync(app: &mut App, now: DateTime) {
         .google
         .iter()
         .filter_map(|account| {
-            let sync = account
-                .file
-                .google
-                .fetch_email
-                .as_ref()?
-                .auto_sync
-                .as_ref()?;
+            let sync = account.fetch_email()?.auto_sync.as_ref()?;
             let client = app.google.connected(account.id()).ok()?;
             sync.enabled
                 .then(|| (account.id(), client, sync.filter.clone(), sync.since))
@@ -176,7 +166,7 @@ pub(super) fn on_sync_listed(
         .google
         .get(account)
         .ok()
-        .and_then(|a| a.file.google.fetch_email.as_ref()?.auto_sync.as_ref())
+        .and_then(|a| a.fetch_email()?.auto_sync.as_ref())
         .filter(|sync| sync.enabled);
     // As it is now: a change made while the search ran counts.
     let analysis = sync.and_then(|sync| sync.analysis.clone());

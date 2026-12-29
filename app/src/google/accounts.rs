@@ -135,11 +135,11 @@ pub fn describe_scope(scope: &GoogleScope) -> String {
 /// settings survive the app rewriting the file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub struct AccountFile {
-    pub id: Id,
-    pub google: GoogleAccount,
+struct AccountFile {
+    id: Id,
+    google: GoogleAccount,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_sync: Option<DateTime>,
+    last_sync: Option<DateTime>,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
 }
@@ -147,29 +147,29 @@ pub struct AccountFile {
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub struct GoogleAccount {
+struct GoogleAccount {
     /// Unknown until the first (re)connect for hand-written files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email: Option<String>,
+    email: Option<String>,
     /// One `service: level` entry per granted service, e.g. `- email: read`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     scopes: Vec<BTreeMap<String, Level>>,
     /// The calendars chosen as sources, in the order they were checked.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub calendars: Vec<CalendarSource>,
+    calendars: Vec<CalendarSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub connected: Option<DateTime>,
+    connected: Option<DateTime>,
     /// When the account was disconnected: it is meant to have no token.
     /// Without it, a missing token means a reconnect.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub disconnected: Option<DateTime>,
+    disconnected: Option<DateTime>,
     /// The email import's remembered settings; absent until the first fetch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fetch_email: Option<FetchEmail>,
+    fetch_email: Option<FetchEmail>,
     /// The contacts import's remembered circles, what it reviewed and its
     /// auto-sync; absent until the first import or auto-sync.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub contacts: Option<ContactsImport>,
+    contacts: Option<ContactsImport>,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
 }
@@ -230,7 +230,7 @@ impl CalendarSource {
 
 impl GoogleAccount {
     // ------------------------------------------------------------------------
-    pub fn scope(&self) -> GoogleScope {
+    fn scope(&self) -> GoogleScope {
         scope_from_levels(self.scopes.iter().flatten())
     }
 
@@ -248,11 +248,11 @@ impl GoogleAccount {
 /// A configured account, and its client once its token has been decrypted.
 pub struct Account {
     /// The account file.
-    pub path: PathBuf,
-    pub file: AccountFile,
+    path: PathBuf,
+    file: AccountFile,
     /// `None`: disconnected, or the token is missing or can't be decrypted
     /// (e.g. the vault was opened on another computer) — see `status`.
-    pub client: Option<Arc<Client>>,
+    client: Option<Arc<Client>>,
 }
 
 // ----------------------------------------------------------------------------
@@ -343,6 +343,60 @@ impl Account {
     }
 
     // ------------------------------------------------------------------------
+    /// What Google granted: a live client knows it, the file is the fallback.
+    pub fn scope(&self) -> GoogleScope {
+        match &self.client {
+            Some(client) => client.scope().clone(),
+            None => self.file.google.scope(),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Its client; none while it is disconnected or needs reconnecting.
+    pub fn client(&self) -> Option<&Client> {
+        self.client.as_deref()
+    }
+
+    // ------------------------------------------------------------------------
+    /// The calendars chosen as sources.
+    pub fn calendars(&self) -> &[CalendarSource] {
+        &self.file.google.calendars
+    }
+
+    // ------------------------------------------------------------------------
+    /// The email settings, none before the first fetch or auto-sync.
+    pub fn fetch_email(&self) -> Option<&FetchEmail> {
+        self.file.google.fetch_email.as_ref()
+    }
+
+    // ------------------------------------------------------------------------
+    /// The email settings to change (`GoogleAccounts::update`), made if there
+    /// are none.
+    pub fn fetch_email_mut(&mut self) -> &mut FetchEmail {
+        self.file.google.fetch_email.get_or_insert_default()
+    }
+
+    // ------------------------------------------------------------------------
+    /// The contacts import's settings, none before the first import or
+    /// auto-sync.
+    pub fn contacts(&self) -> Option<&ContactsImport> {
+        self.file.google.contacts.as_ref()
+    }
+
+    // ------------------------------------------------------------------------
+    /// The contacts import's settings to change (`GoogleAccounts::update`),
+    /// made if there are none.
+    pub fn contacts_mut(&mut self) -> &mut ContactsImport {
+        self.file.google.contacts.get_or_insert_default()
+    }
+
+    // ------------------------------------------------------------------------
+    /// A sync of the account ended now (`google::finish_sync`).
+    pub fn synced(&mut self) {
+        self.file.last_sync = Some(DateTime::now());
+    }
+
+    // ------------------------------------------------------------------------
     /// Take a fresh consent's client (reconnect, or connecting a
     /// disconnected account again): its email and granted scope replace
     /// the recorded ones; id and `connected` stay.
@@ -363,39 +417,24 @@ impl Account {
 
     // ------------------------------------------------------------------------
     pub fn meta(&self) -> AccountMeta<'_> {
-        // A live client knows what was granted; the file is the fallback.
-        let scope = match &self.client {
-            Some(client) => client.scope().clone(),
-            None => self.file.google.scope(),
-        };
         AccountMeta {
             id: self.id(),
             kind: "google",
             email: self.email(),
-            scope: levels_of(&scope),
+            scope: levels_of(&self.scope()),
             connected: self.file.google.connected,
             last_sync: self.file.last_sync,
             status: self.status(),
-            calendars: self.file.google.calendars.iter().map(Into::into).collect(),
-            fetch_email: self
-                .file
-                .google
-                .fetch_email
-                .as_ref()
-                .map(|email| FetchEmailMeta {
-                    filter: &email.filter,
-                    auto_update: email.auto_update,
-                    last_fetch: email.last_fetch,
-                    auto_sync: email.auto_sync.as_ref(),
-                    analysis: email.analysis.as_ref(),
-                    attachments: email.attachments.as_ref(),
-                }),
-            contacts_auto_sync: self
-                .file
-                .google
-                .contacts
-                .as_ref()
-                .is_some_and(|c| c.auto_sync),
+            calendars: self.calendars().iter().map(Into::into).collect(),
+            fetch_email: self.fetch_email().map(|email| FetchEmailMeta {
+                filter: &email.filter,
+                auto_update: email.auto_update,
+                last_fetch: email.last_fetch,
+                auto_sync: email.auto_sync.as_ref(),
+                analysis: email.analysis.as_ref(),
+                attachments: email.attachments.as_ref(),
+            }),
+            contacts_auto_sync: self.contacts().is_some_and(|c| c.auto_sync),
         }
     }
 

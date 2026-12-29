@@ -505,7 +505,7 @@ fn auto_sync_starts_from_now_and_switched_off_keeps_its_filter() {
     h.app
         .google
         .update(connected_id(), |account| {
-            let email = account.file.google.fetch_email.as_mut().unwrap();
+            let email = account.fetch_email_mut();
             email.auto_sync.as_mut().unwrap().since = old;
             true
         })

@@ -20,7 +20,7 @@ use super::entities::Downloaded;
 use crate::analysis::{self, Batch};
 use crate::app::App;
 use crate::attachments;
-use crate::feature_settings::{Analysis, AttachmentSettings, FetchEmail, FetchFilter, READ_STEP};
+use crate::feature_settings::{Analysis, AttachmentSettings, FetchFilter, READ_STEP};
 use crate::google;
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
@@ -428,11 +428,7 @@ struct Remembered {
 /// time).
 fn remember_settings(app: &mut App, account: Id, remembered: Remembered) {
     let remembered = app.google.update(account, |account| {
-        let email = account
-            .file
-            .google
-            .fetch_email
-            .get_or_insert_with(FetchEmail::default);
+        let email = account.fetch_email_mut();
         email.filter = remembered.filter;
         email.auto_update = remembered.auto_update;
         email.analysis = remembered.analysis;
@@ -650,15 +646,10 @@ pub(super) fn finish(app: &mut App) {
         }
     }
     google::finish_sync(app, fetch.account, |account| {
-        let Some(email) = account
-            .file
-            .google
-            .fetch_email
-            .as_mut()
-            .filter(|_| complete)
-        else {
+        if !complete || account.fetch_email().is_none() {
             return;
-        };
+        }
+        let email = account.fetch_email_mut();
         match (origin, &mut email.auto_sync) {
             (Origin::Manual, _) => email.last_fetch = Some(started),
             (Origin::AutoSync, Some(sync)) => sync.since = started,

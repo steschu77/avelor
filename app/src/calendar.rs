@@ -187,10 +187,7 @@ pub fn access(app: &App, calendar: &Document) -> Option<Access> {
     let Ok(google) = app.google.get(account) else {
         return Some(Access::NotSynced);
     };
-    let scope = match &google.client {
-        Some(client) => client.scope().calendar,
-        None => google.file.google.scope().calendar,
-    };
+    let scope = google.scope().calendar;
     let source = find_source(app, account, calendar_id);
     Some(match source {
         Some(source) if scope == ScopeAccess::ReadOnly || !source.writable() => Access::ReadOnly,
@@ -310,7 +307,7 @@ fn ensure_entities(app: &mut App, account: Id) {
     let Ok(found) = app.google.get(account) else {
         return;
     };
-    for source in found.file.google.calendars.clone() {
+    for source in found.calendars().to_vec() {
         if let Err(e) = calendar_entity(app, account, &source) {
             log::warn!("Creating the calendar {} failed: {e}", source.id);
         }
@@ -334,7 +331,7 @@ pub fn post_calendars(app: &App, account: Id) {
 // ----------------------------------------------------------------------------
 fn find_source(app: &App, account: Id, calendar_id: &str) -> Option<CalendarSource> {
     let account = app.google.get(account).ok()?;
-    let calendars = &account.file.google.calendars;
+    let calendars = account.calendars();
     calendars.iter().find(|c| c.id == calendar_id).cloned()
 }
 

@@ -423,15 +423,7 @@ fn an_import_makes_and_merges_contacts_as_one_step() {
     );
     assert!(dom.contains("role: Plumber\n"), "{dom}");
 
-    let kept = h
-        .app
-        .google
-        .get(account())
-        .unwrap()
-        .file
-        .google
-        .contacts
-        .clone();
+    let kept = h.app.google.get(account()).unwrap().contacts().cloned();
     let kept = kept.unwrap();
     assert_eq!(kept.circles.get("Family"), Some(&Circle::Close));
     assert_eq!(kept.no_label, Some(Circle::Known));
@@ -639,15 +631,7 @@ fn an_import_unlinks_or_trashes_what_google_deleted_and_keeps_what_was_reviewed(
     let source = format!("account: {CONNECTED}\n");
     assert!(gus.contains(&source) && gus.contains("by: Alex"), "{gus}");
     assert!(!h.files().contains_key(Path::new("Contacts/Dom.md")));
-    let kept = h
-        .app
-        .google
-        .get(account())
-        .unwrap()
-        .file
-        .google
-        .contacts
-        .clone();
+    let kept = h.app.google.get(account()).unwrap().contacts().cloned();
     let seen = kept.unwrap().seen;
     assert_eq!(seen.get("people/n1").map(String::as_str), Some("n1"));
     assert_eq!(seen.len(), 2);

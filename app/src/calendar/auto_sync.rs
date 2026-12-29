@@ -33,11 +33,11 @@ pub(super) fn auto_sync_sources(app: &App) -> Vec<SourceKey> {
     app.google
         .iter()
         .filter(|account| {
-            let client = account.client.as_ref();
+            let client = account.client();
             client.is_some_and(|c| c.scope().calendar != ScopeAccess::None)
         })
         .flat_map(|account| {
-            let sources = account.file.google.calendars.iter();
+            let sources = account.calendars().iter();
             let on = sources.filter(|source| source.auto_sync);
             on.map(|source| (account.id(), source.id.clone()))
         })

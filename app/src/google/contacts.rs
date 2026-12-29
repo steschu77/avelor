@@ -29,7 +29,6 @@ use crate::app::App;
 use crate::contacts::join_contact;
 use crate::contacts::photos::SIZE;
 use crate::google;
-use crate::google::accounts::ContactsImport;
 use crate::google::refuse_account;
 use crate::protocol::Req;
 use crate::sys;
@@ -146,7 +145,7 @@ fn read_of(app: &App, account: Id, listed: (Vec<ContactGroup>, Vec<Person>)) -> 
         .google
         .get(account)
         .ok()
-        .and_then(|a| a.file.google.contacts.clone())
+        .and_then(|a| a.contacts().cloned())
         .unwrap_or_default();
     let mut people: Vec<Found> = list.iter().map(|p| found(p, &names)).collect();
     let gone = compare(&mut people, &linked(app, account), &kept.seen);
@@ -822,11 +821,7 @@ fn keep_import(
     seen: BTreeMap<String, String>,
 ) {
     let updated = app.google.update(account, |account| {
-        let kept = account
-            .file
-            .google
-            .contacts
-            .get_or_insert_with(ContactsImport::default);
+        let kept = account.contacts_mut();
         let changed = kept.circles != circles || kept.no_label != no_label || kept.seen != seen;
         kept.circles = circles;
         kept.no_label = no_label;
@@ -856,11 +851,7 @@ pub fn set_contacts_sync(app: &mut App, req: Req, setting: SyncSetting) {
         return req.err(e);
     }
     let updated = app.google.update(account, |account| {
-        let kept = account
-            .file
-            .google
-            .contacts
-            .get_or_insert_with(ContactsImport::default);
+        let kept = account.contacts_mut();
         let changed = kept.auto_sync != enabled;
         kept.auto_sync = enabled;
         changed
@@ -899,7 +890,7 @@ pub fn auto_sync(app: &mut App, now: DateTime) {
         .google
         .iter()
         .filter_map(|account| {
-            let kept = account.file.google.contacts.as_ref()?;
+            let kept = account.contacts()?;
             let client = app.google.connected(account.id()).ok()?;
             let reads = client.scope().contacts != ScopeAccess::None;
             (kept.auto_sync && reads).then_some((account.id(), client))
@@ -933,10 +924,12 @@ fn on_auto_read(
     result: Result<(Vec<ContactGroup>, Vec<Person>)>,
 ) {
     app.contacts_sync.listed();
-    let on = app.google.get(account).ok().is_some_and(|a| {
-        let kept = a.file.google.contacts.as_ref();
-        kept.is_some_and(|c| c.auto_sync)
-    });
+    let on = app
+        .google
+        .get(account)
+        .ok()
+        .and_then(|a| a.contacts())
+        .is_some_and(|c| c.auto_sync);
     if app.vault.root() != root.as_deref() || !on {
         return log::info!(
             "Contacts auto-sync of {account}: dropped, the vault or setting changed"
