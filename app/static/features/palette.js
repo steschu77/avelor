@@ -10,7 +10,7 @@ import { cutAtWords, wordsOf } from '../core/match.js';
 import { t } from '../core/text.js';
 import { iconEl } from '../ui/icons.js';
 import { GO_TO } from './keys.js';
-import { collect, commandBlocks, foundBlocks, keyBlocks } from './palette-found.js';
+import { collect, commandBlocks, foundBlocks, keyBlocks, startBlocks } from './palette-found.js';
 
 const PAGE = 8; // the rows PageUp and PageDown go over
 
@@ -79,7 +79,7 @@ function render(to = 0) {
   };
   const everything = !narrow && words.length;
   const blocks = everything ? foundBlocks(found, words, { unfolded, unfold })
-    : narrow === 'keys' ? keyBlocks(found, words) : commandBlocks(found, words);
+    : !narrow ? startBlocks(found) : narrow === 'keys' ? keyBlocks(found, words) : commandBlocks(found, words);
   rows = [];
   const none = everything ? t('palette.nothing', { text: inputEl.value.trim() }) : NONE[narrow];
   listEl.replaceChildren(...(blocks.length ? blocks.map(block => blockEl(block, words)) : [accEl('div', 'palette__none', none)]));

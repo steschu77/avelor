@@ -1,6 +1,6 @@
 import { equal, test } from './harness.js';
 import { put, remove, vault } from './vault.js';
-import { canGo, go } from '../../static/model/history.js';
+import { canGo, go, shownBefore } from '../../static/model/history.js';
 import { setSelection } from '../../static/model/selection.js';
 import { store } from '../../static/model/state.js';
 
@@ -174,4 +174,38 @@ test('another vault starts anew', async () => {
   await select({ selected_entity: 'a' });
   await opened();
   equal([canGo(-1), canGo(1)], [false, false]);
+});
+
+test('what was shown before, each once, the last one first', async () => {
+  await opened();
+  equal(shownBefore(), []);
+  for (const id of ['a', 'b', 'a', 'c']) await select({ selected_entity: id });
+  equal(shownBefore(), ['a', 'b']);
+  await select({ selected_entity: null, selected_thread: 'T' });
+  await select({ selected_entity: 'march', selected_thread: null, selected_transaction: 'rent' });
+  equal(shownBefore(), ['T', 'c', 'a', 'b']);
+  await select(NOTHING);
+  equal(shownBefore()[0], 'march');
+  remove('c');
+  equal(shownBefore(), ['march', 'T', 'a', 'b']);
+});
+
+test('an entry gone back from is shown before, also after going elsewhere', async () => {
+  await opened();
+  for (const id of ['a', 'b']) await select({ selected_entity: id });
+  await step(-1);
+  equal(shownBefore(), ['b']);
+  await select({ selected_entity: 'c' });
+  equal([canGo(1), shownBefore()], [false, ['a', 'b']]);
+});
+
+test('a merged contact was shown before as the one kept, and another vault starts anew', async () => {
+  const contact = (id, merged) => ({ id, kind: 'contact', title: id, contact: { merged } });
+  await opened(contact('anna'), contact('ann'));
+  for (const id of ['anna', 'ann', 'a']) await select({ selected_entity: id });
+  remove('ann');
+  put(contact('anna', ['ann']));
+  equal(shownBefore(), ['anna']);
+  await opened();
+  equal(shownBefore(), []);
 });

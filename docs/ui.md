@@ -936,8 +936,8 @@ An expanded vault area covers the buttons; the keys and the mouse work there.
 
 Ctrl+Shift+P, or the Go to item under New, opens a dialog over the app that
 finds places, entries, commands and keys by name (`features/palette.js`, the
-blocks of rows `features/palette-found.js`). With nothing typed it lists the
-commands: the actions that have a group and apply now
+blocks of rows `features/palette-found.js`). With nothing typed it lists what
+was shown before, then the commands: the actions that have a group and apply now
 (`architecture.md#actions`), under their groups: New, Edit (Rename, F2,
 `#the-pen`; Undo and Redo, `saving.md#undo`), Assistant, Get things in, Go to (the lenses, the Workspace pages, Settings, the next and the
 previous area), Filter, Window, Vault, Settings (a row of the page each,
@@ -945,6 +945,11 @@ which it opens with the focus there) and Help. What the vault has brings its
 own: an enabled folder watch its import, an account's Email its Fetch email,
 a checked calendar its sync.
 
+- **Shown before** are the entries and threads shown since the vault opened,
+  without the one selected now: at most five, the last one first, so Enter
+  leads to it (`shownBefore`, `model/history.js`). A transaction counts as its
+  statement. After a start there are none yet, and narrowed to the commands
+  they aren't listed.
 - **What is typed** is looked for in the names and in the other words one is
   found by, a command's or an entry's labels: every word, in any order, case
   and accents aside (`fit`, `core/match.js`). The words are marked, and a row

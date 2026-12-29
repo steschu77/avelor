@@ -8,6 +8,7 @@ import { fit, foundBy, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
 import { NO_PROJECT, entities, matchesFilter, projects, projectsOf, threadProjects, threads } from '../model/entities.js';
+import { shownBefore } from '../model/history.js';
 import { KIND_ICONS, docIcon, kindName } from '../ui/icons.js';
 import { closeVaultArea } from '../ui/page.js';
 import { KEY_GROUPS } from './keys.js';
@@ -35,6 +36,7 @@ const HERE = 5; // of the entries in the filter, with others elsewhere
 const ELSEWHERE = 4;
 const COMMANDS = 4;
 const KEYS = 2;
+const BEFORE = 5;
 const MORE = 50;
 
 // Everything that has a name, as it is now: the entries (every entity but a
@@ -64,7 +66,9 @@ export function collect() {
     ...entry, ...prepare(entry.name, entry.also),
     pressed: entry.shortcuts.map(shortcut => [...shortcut.split('+'), ...shortcutKeys(shortcut)].map(name => prepare(name).low)),
   });
+  const byId = new Map(entries.map(entry => [entry.id, entry]));
   return {
+    before: shownBefore().map(id => byId.get(id)).filter(Boolean).slice(0, BEFORE),
     filter: filtered ? filterName(state) : null,
     entries,
     places: actions.filter(action => action.place),
@@ -127,8 +131,23 @@ function entryRow({ id, name, time, ...entry }, words, outside = false) {
   };
 }
 
+// The row of an entry shown before: its project, if it has one, and its date
+// at the end.
+function shownRow(entry) {
+  const doc = entities.get(entry.id);
+  const [project] = doc ? projectsOf(doc) : threadProjects(entry.id);
+  const end = [projects.get(project)?.name, entry.time ? DATE_FORMAT.format(entry.time) : ''];
+  return { ...entryRow(entry, []), end: end.filter(Boolean).join(' \u00b7 ') };
+}
+
 // ----------------------------------------------------------------------------
 // the blocks: `{ head, note?, rows }`
+
+// What the empty box lists: what was shown before, then the commands.
+export function startBlocks(found) {
+  const rows = found.before.map(shownRow);
+  return [...(rows.length ? [{ head: t('palette.shown_before'), rows }] : []), ...commandBlocks(found, [])];
+}
 
 // The commands by their groups, narrowed by the words, the best fit first.
 export function commandBlocks({ commands }, words) {

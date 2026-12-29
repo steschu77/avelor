@@ -1510,6 +1510,7 @@
   },
   "palette.shortcuts": "Keyboard shortcuts",
   "palette.shortcuts_also": "keys",
+  "palette.shown_before": "Shown before",
   "palette.shows_in_documents": "shows it in Documents",
   "palette.shows_more": "shows them",
   "palette.source_n": {

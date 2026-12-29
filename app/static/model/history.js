@@ -13,9 +13,11 @@ import { store } from './state.js';
 const PAGES = new Set(['accounts', 'folders', 'vault', 'trash', 'settings', 'about']);
 
 const MOST = 100;
+const MOST_SHOWN = 20;
 
 let places = []; // oldest first
 let at = -1; // the index of the one shown
+let shownIds = []; // the entities and threads shown, each once, the last one first
 let moving = false; // what is shown next is where `go` went, no step of its own
 
 const taskShown = ({ vault_op, vault_expanded }) => vault_expanded && !PAGES.has(vault_op);
@@ -82,6 +84,16 @@ export function go(step) {
   return page;
 }
 
+// The entities and threads shown before the one selected now, the last one
+// first, by their ids. Not read from the places: going back, then elsewhere,
+// drops those ahead, one just seen among them.
+export function shownBefore() {
+  const { selected_entity, selected_thread } = store.getState();
+  const now = selected_entity ?? selected_thread;
+  const ids = shownIds.map(id => (threads.has(id) ? id : entityById(id)?.doc_id));
+  return [...new Set(ids)].filter(id => id && id !== now);
+}
+
 // ----------------------------------------------------------------------------
 // A change of several parts, a lens and an entity, is one step: what is shown
 // is looked at once the task that changed it is done.
@@ -99,12 +111,15 @@ function record() {
   const state = store.getState();
   if (state.vault_state !== 'open') {
     places = [];
+    shownIds = [];
     at = -1;
     moving = false;
   } else if (taskShown(state)) {
     return;
   } else {
     const place = placeOf(state);
+    const id = place.selected_entity ?? place.selected_thread;
+    if (id) shownIds = [id, ...shownIds.filter(other => other !== id)].slice(0, MOST_SHOWN);
     const before = places[at] && placeNow(places[at]);
     if (moving || (places[at] && !before)) {
       places[at] = place; // what was shown is gone: this is in its place
