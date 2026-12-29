@@ -1080,7 +1080,7 @@ from the selection. The edits:
   `deletable` is set: it has a file, and the file isn't read-only). Two
   clicks, no dialog, as every two-click confirm of the page (`armedButton`,
   `ui/confirm.js`): the first arms the button (`[data-armed]`, filled red,
-  tooltip "Click again to delete"), which disarms after 3 s or when the
+  "Delete?" beside its icon), which disarms after 3 s or when the
   pointer leaves it; the second calls `deleteEntityLocal(doc_id,
   thread_id)`, as a group of its own (`newGroup`), and once it is done the
   status bar says so with Undo, which brings the entity back and shows it
