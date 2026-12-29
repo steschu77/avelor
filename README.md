@@ -1,5 +1,6 @@
 # Avelor
 ![CI](https://github.com/steschu77/avelor/actions/workflows/ci.yml/badge.svg)
+![CodeQL](https://github.com/steschu77/avelor/actions/workflows/codeql.yml/badge.svg)
 
 Avelor is a privacy-first desktop application for organizing the paperwork of everyday life. It brings documents, emails, projects, conversations, tasks, and calendar events together in one place, built around a simple idea: **your personal data should remain yours.**
 

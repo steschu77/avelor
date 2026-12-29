@@ -78,6 +78,14 @@ workspace's version (the root `Cargo.toml`'s `[workspace.package]`),
 makes a draft release with both once every job has passed. The draft is
 published by hand.
 
+CodeQL (`.github/workflows/codeql.yml`) analyses the Rust, JavaScript,
+Python and workflow files on every push to `main` and once a week. Its run
+passes whatever it finds: the findings are the repository's code scanning
+alerts. Its rule against secrets in the log is off
+(`.github/codeql/codeql-config.yml`), as it takes every account's id for
+one; that no key, token or password is logged (`#diagnosis`) is for the
+review of a change.
+
 A release is its tag pushed. The first commit after it raises the
 version (`chore: v<next>`), so `main` between two releases carries the
 next one's: the workspace's line, `Cargo.lock`, and the manifest's

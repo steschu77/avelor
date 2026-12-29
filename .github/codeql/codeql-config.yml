@@ -1,0 +1,5 @@
+# The rule takes whatever is named "account" for a secret, so it reports most
+# lines of the log. What the log keeps: docs/development.md#diagnosis.
+query-filters:
+  - exclude:
+      id: rust/cleartext-logging
