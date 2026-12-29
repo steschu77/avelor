@@ -14,9 +14,9 @@ use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::change::Change;
 use av_vault::envelope::Project;
-use av_vault::vault::NewEntity;
 use av_vault::vault::SaveOutcome;
 use av_vault::vault::{Changes, Index};
+use av_vault::vault::{Copy, NewEntity};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -153,6 +153,46 @@ pub fn create_entity(app: &mut App, req: Req, mut new: NewEntity) {
     }
     let id = created.as_ref().ok().copied();
     answer(app, req, created.map(|_| SaveOutcome::Saved), id);
+}
+
+// ----------------------------------------------------------------------------
+/// `duplicate_entity`'s args.
+#[derive(Deserialize)]
+pub struct NewCopy {
+    id: Id,
+    title: String,
+    #[serde(default)]
+    calendar: Option<Id>,
+}
+
+// ----------------------------------------------------------------------------
+/// `duplicate_entity`: a copy of the entity `id`, titled `title`, an event's
+/// in `calendar` (`Index::duplicate`). It is known as new until its card is
+/// left (`new_entries`), so no sync sends an event before.
+pub fn duplicate_entity(app: &mut App, req: Req, new: NewCopy) {
+    if new.calendar.is_some_and(|id| calendar::read_only(app, &id)) {
+        let arg = "calendar".to_string();
+        return req.fail(
+            Error::InvalidArgument { arg },
+            Text::new("calendar.read_only"),
+        );
+    }
+    let step = Text::new("undo.create_entity").arg("title", titled(&new.title));
+    let copy = Copy {
+        id: Id::generate(),
+        title: new.title,
+        calendar: new.calendar,
+    };
+    let id = copy.id;
+    app.new_entries.opened(id);
+    let made = app.step(&req, step, |index, changes| {
+        index.duplicate(&new.id, copy, changes)
+    });
+    if made.is_err() {
+        app.new_entries.refused(&id);
+    }
+    let id = made.as_ref().ok().copied();
+    answer(app, req, made.map(|_| SaveOutcome::Saved), id);
 }
 
 // ----------------------------------------------------------------------------
@@ -473,6 +513,153 @@ mod tests {
     use serde_json::Value;
     use serde_json::json;
     use std::fs;
+
+    // ------------------------------------------------------------------------
+    /// The vault-relative path and the text of the copy of `id` that
+    /// `duplicate_entity` makes, undone and redone.
+    fn copied(h: &mut Harness, id: &str) -> (String, String) {
+        let before = h.files();
+        let args = json!({ "id": id, "title": "Again" });
+        let sent = undoes(h, "duplicate_entity", args);
+        assert_eq!(shape(&sent), ["entity", "reply"], "{sent:?}");
+        assert_eq!(sent[1]["ok"]["id"], sent[0]["data"]["id"]);
+        assert_ne!(sent[1]["ok"]["id"], id);
+        let mut files = h.files().into_iter();
+        let (path, text) = files.find(|(p, _)| !before.contains_key(p)).unwrap();
+        assert!(
+            text.contains("title: Again") && !text.contains(id),
+            "{text}"
+        );
+        (path.to_string_lossy().replace('\\', "/"), text)
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_copy_is_a_new_one_of_the_vaults_own() {
+        const ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
+        let project = "01a0e1cc-a24c-7490-82fe-e75669985b62";
+        let thread = "01a0e1cc-a24c-7490-82fe-e75669985b63";
+        let head = format!(
+            "id: {ID}\ntitle: Once\ndate: 2025-01-02\nprojects:\n- {project}\ntags:\n- tax\nlinked-to: {project}\nclassification: local\nstarred: true\narchived: true\n"
+        );
+        let cases = [
+            (
+                "Mail/a.doc.md",
+                format!(
+                    "---\n{head}scan: {{}}\ndocument:\n  type: letter\n  original:\n    file: a.pdf\nmessage:\n  threads:\n  - {thread}\n---\nText\n"
+                ),
+                "Documents/",
+                vec!["type: letter", "\nText\n"],
+                vec!["original", "scan:", "message:"],
+            ),
+            (
+                "Mail/a.tsk.md",
+                format!(
+                    "---\n{head}created: {{}}\ntask:\n  status: done\n  due: 2025-01-09\n  done: 2025-01-08\n---\nText\n"
+                ),
+                "Tasks/",
+                vec!["status: todo", "due: 2025-01-09", "\nText\n"],
+                vec!["done"],
+            ),
+            (
+                "Mail/a.evt.md",
+                format!(
+                    "---\n{head}created: {{}}\nevent:\n  status: cancelled\n  start: 2025-01-02T08:00:00Z\n  location: Room 2\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=TH\n  guests:\n  - Rita\n  exceptions:\n  - original: 2025-01-09T08:00:00Z\n    status: cancelled\n---\n"
+                ),
+                "Calendar/",
+                vec![
+                    "date: 2025-01-02T08:00:00Z",
+                    "location: Room 2",
+                    "FREQ=WEEKLY",
+                ],
+                vec!["Rita", "exceptions", "cancelled"],
+            ),
+            (
+                "Mail/a.lst.yaml",
+                format!("{head}created: {{}}\nlist:\n  items:\n  - passports\n"),
+                "Lists/",
+                vec!["- passports"],
+                vec![],
+            ),
+            (
+                "Mail/a.rec.yaml",
+                format!("{head}created: {{}}\nrecord: {{}}\nplate: HH-AB 12\n"),
+                "Records/",
+                vec!["plate: HH-AB 12"],
+                vec![],
+            ),
+        ];
+        for (i, (file, text, folder, says, lacks)) in cases.into_iter().enumerate() {
+            let files = [
+                (file, text),
+                (
+                    "Projects/p.prj.md",
+                    format!("---\nid: {project}\ntitle: House\nproject: {{}}\n---\n"),
+                ),
+            ];
+            let mut h = Harness::with_vault(&format!("duplicate-{i}"), &files);
+            let (path, copy) = copied(&mut h, ID);
+            assert!(path.starts_with(folder), "{path}");
+            let kept = [
+                "created: {}",
+                "- tax",
+                "classification: local",
+                &format!("- {project}"),
+                &format!("linked-to: {project}"),
+            ];
+            for said in kept.iter().chain(&says) {
+                assert!(copy.contains(said), "{said}: {copy}");
+            }
+            for lacking in ["starred", "archived", "2025-01-02\n"].iter().chain(&lacks) {
+                assert!(!copy.contains(lacking), "{lacking}: {copy}");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_copy_left_untouched_stays() {
+        let (mut h, ids) = notes("duplicate-left", 1);
+        let sent = h.call("duplicate_entity", json!({ "id": ids[0], "title": "Note" }));
+        let id = reply(&sent)["ok"]["id"].clone();
+        h.call("set_editing", json!({ "ids": [id] }));
+        assert_eq!(
+            shape(&h.call("set_editing", json!({ "ids": [] }))),
+            ["reply"]
+        );
+        assert_eq!(h.files().len(), 2);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn what_new_doesnt_make_isnt_copied() {
+        let id = Id::generate();
+        let file = |name: &'static str, block: &str| {
+            [(name, format!("---\nid: {id}\ntitle: A\n{block}\n---\n"))]
+        };
+        for (name, files, code) in [
+            ("contact", file("a.md", "contact: {}"), "wrong_kind"),
+            (
+                "mail",
+                file("a.md", "document: {}\nemail: {}"),
+                "wrong_kind",
+            ),
+            ("project", file("a.md", "project: {}"), "wrong_kind"),
+        ] {
+            let mut h = Harness::with_vault(&format!("duplicate-no-{name}"), &files);
+            let before = h.files();
+            let sent = h.call("duplicate_entity", json!({ "id": id, "title": "B" }));
+            assert_eq!(reply(&sent)["err"]["code"], code, "{name}");
+            assert_eq!(h.files(), before);
+        }
+        let (mut h, ids) = notes("duplicate-no-calendar", 1);
+        let args = json!({ "id": ids[0], "title": "B", "calendar": ids[0] });
+        let sent = h.call("duplicate_entity", args);
+        assert_eq!(reply(&sent)["err"]["code"], "invalid_argument");
+        let sent = h.call("duplicate_entity", json!({ "id": id, "title": "B" }));
+        assert_eq!(reply(&sent)["err"]["code"], "not_found");
+        assert_eq!(h.files().len(), 1);
+    }
 
     // ------------------------------------------------------------------------
     #[test]

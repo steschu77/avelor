@@ -3,14 +3,15 @@
 // (`cardMenu`) a right-click on the head opens too. The menu is built as it
 // opens, so what it offers is what the host may do now.
 
-import { runAction } from '../../core/actions.js';
+import { registerAction, runAction } from '../../core/actions.js';
 import { accEl } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';
-import { getMeta, knownThreads, threads } from '../../model/entities.js';
-import { showError, store } from '../../model/state.js';
+import { entities, getMeta, knownThreads, threads } from '../../model/entities.js';
+import { duplicateEntity } from '../../model/new-entry.js';
+import { showError, store, vaultOpen } from '../../model/state.js';
 import { createThreadLocal, joinThreadLocal, leaveThreadLocal } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
@@ -59,8 +60,8 @@ export function renderCardActions({ moreBtn, deleteBtn }, doc, title) {
   deleteBtn.title = kept ? t('event.read_only_delete') : t('card.delete');
 }
 
-// The more menu of the card `doc_id`, opened at `anchor`: Thread, which
-// models read it, both submenus, and Show file in folder. What the host
+// The more menu of the card `doc_id`, opened at `anchor`: Thread, Duplicate,
+// which models read it, and Show file in folder. What the host
 // may not do is dim.
 export function cardMenu(doc_id, { anchor, thread = null }) {
   const doc = getMeta(doc_id);
@@ -68,6 +69,7 @@ export function cardMenu(doc_id, { anchor, thread = null }) {
   return [
     { label: t('card.thread'), items: threadItems(doc, anchor, thread) },
     ...(doc.kind === 'contact' ? [mergeItem(doc)] : []),
+    ...(DUPLICATED.includes(doc.kind) ? [duplicateItem(doc)] : []),
     modelsItem(doc),
     { label: t('card.show_file'), run: () => showFile(doc_id) },
   ];
@@ -102,6 +104,28 @@ function threadItems(doc, anchor, thread) {
 function mergeItem(doc) {
   return { label: t('card.merge'), dim: !doc.writable, run: doc.writable ? () => runAction('contacts.merge', doc.doc_id) : undefined };
 }
+
+// Duplicate: a copy of the entity (`duplicateEntity`), of the kinds the host
+// copies (`Index::duplicate`); dim while the host can't write it. In Go to
+// for the card shown.
+const DUPLICATED = ['document', 'task', 'event', 'list', 'record'];
+
+function duplicateItem(doc) {
+  return { label: t('card.duplicate'), dim: !doc.writable, run: doc.writable ? () => duplicateEntity(doc.doc_id) : undefined };
+}
+
+function shownToDuplicate() {
+  const doc = entities.get(store.getState().selected_entity);
+  return DUPLICATED.includes(doc?.kind) && doc.writable ? doc : null;
+}
+
+registerAction({
+  id: 'card.duplicate', group: 'edit', icon: '#i-copy',
+  title: () => t('card.duplicate_go', { title: shownToDuplicate()?.title || t('untitled') }),
+  also: t('card.duplicate_also'),
+  when: () => vaultOpen() && Boolean(shownToDuplicate()),
+  run: () => duplicateEntity(shownToDuplicate().doc_id),
+});
 
 // The entity `id`'s file in the file manager, picked out in its folder
 // (`show_file`).

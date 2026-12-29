@@ -55,6 +55,17 @@ pub struct NewEntity {
 }
 
 // ----------------------------------------------------------------------------
+/// What a copy of an entity gets of its own ([`Index::duplicate`]).
+#[derive(Debug)]
+pub struct Copy {
+    pub id: Id,
+    /// Empty: none, an untitled entity.
+    pub title: String,
+    /// The calendar an event's copy goes into; `None` for none.
+    pub calendar: Option<Id>,
+}
+
+// ----------------------------------------------------------------------------
 impl Index {
     // Structural operations: each validates everything it will touch first
     // -- including that no file to rewrite changed outside the app, so a
@@ -148,15 +159,8 @@ impl Index {
     /// own fields, or its `id` is in the vault.
     pub fn create_new(&mut self, new: NewEntity, changes: &mut Changes) -> Result<Id> {
         let invalid = |arg: &str| Error::InvalidArgument { arg: arg.into() };
-        let (format, folder) = match new.roles.derived_type() {
-            Some(DocumentType::Document) => (FileFormat::Markdown, layout::DOCUMENTS),
-            Some(DocumentType::Task) => (FileFormat::Markdown, layout::TASKS),
-            Some(DocumentType::Event) => (FileFormat::Markdown, layout::CREATED_EVENTS),
-            Some(DocumentType::Contact) => (FileFormat::Markdown, layout::CONTACTS),
-            Some(DocumentType::List) => (FileFormat::YAML, layout::LISTS),
-            Some(DocumentType::Record) => (FileFormat::YAML, layout::RECORDS),
-            _ => return Err(invalid("roles")),
-        };
+        let kind = new.roles.derived_type();
+        let (format, folder) = kind.and_then(made_in).ok_or_else(|| invalid("roles"))?;
         if new.id.is_some_and(|id| self.get(&id).is_some()) {
             return Err(invalid("id"));
         }
@@ -212,6 +216,56 @@ impl Index {
         if format == FileFormat::Markdown && !body.is_empty() {
             doc.set_content(format!("{body}\n"));
         }
+        self.create(doc, Path::new(folder), changes)
+    }
+
+    /// Copy the entity `id`, a document, task, event, list or record, as a
+    /// new one made here ([`Document::copied`]) that is `copy`'s own, in the
+    /// folder New makes its type in. Dated now, an event its start. It is
+    /// in no thread; a task starts open; an event comes without its guests
+    /// and exceptions, which are Google's, and isn't cancelled. `WrongKind`
+    /// for another type (a contact's copy would be a second person with its
+    /// emails), `NotWritable` for one the app can't write; nothing is written if
+    /// `calendar` isn't one of the vault's.
+    pub fn duplicate(&mut self, id: &Id, copy: Copy, changes: &mut Changes) -> Result<Id> {
+        let source = self.get(id).ok_or(Error::NotFound)?;
+        let kind = source.kind();
+        if kind == DocumentType::Contact {
+            return Err(Error::WrongKind);
+        }
+        let (_, folder) = made_in(kind).ok_or(Error::WrongKind)?;
+        self.check_writable(id)?;
+        let is_calendar = |id: &Id| {
+            self.get(id)
+                .is_some_and(|d| d.kind() == DocumentType::Calendar)
+        };
+        if copy.calendar.is_some_and(|id| !is_calendar(&id)) {
+            return Err(Error::InvalidArgument {
+                arg: "calendar".into(),
+            });
+        }
+
+        let mut doc = source.copied();
+        doc.set_id(copy.id);
+        doc.set_title(copy.title);
+        doc.change_roles(|roles| {
+            if let Some(message) = &mut roles.message {
+                message.threads.clear();
+            }
+            roles.message.take_if(|message| message.is_empty());
+            if let Some(task) = &mut roles.task {
+                task.status = Some("todo".into());
+                task.done = None;
+            }
+            if let Some(event) = &mut roles.event {
+                event.calendar = copy.calendar;
+                event.guests.clear();
+                event.exceptions.clear();
+                event.status.take_if(|status| status == "cancelled");
+            }
+        });
+        let start = doc.roles().event.as_ref().and_then(|e| e.start);
+        doc.set_date(start.unwrap_or_else(DateTime::now));
         self.create(doc, Path::new(folder), changes)
     }
 
@@ -398,6 +452,21 @@ impl Index {
         let entry = self.exact(id)?;
         Some(entry.path.with_file_name(original_file(&entry.doc)?))
     }
+}
+
+// ----------------------------------------------------------------------------
+/// The format and the conventional folder ([`layout`]) New makes an entity of
+/// the type `kind` in; `None` for a type with a flow of its own.
+fn made_in(kind: DocumentType) -> Option<(FileFormat, &'static str)> {
+    Some(match kind {
+        DocumentType::Document => (FileFormat::Markdown, layout::DOCUMENTS),
+        DocumentType::Task => (FileFormat::Markdown, layout::TASKS),
+        DocumentType::Event => (FileFormat::Markdown, layout::CREATED_EVENTS),
+        DocumentType::Contact => (FileFormat::Markdown, layout::CONTACTS),
+        DocumentType::List => (FileFormat::YAML, layout::LISTS),
+        DocumentType::Record => (FileFormat::YAML, layout::RECORDS),
+        _ => return None,
+    })
 }
 
 // ----------------------------------------------------------------------------

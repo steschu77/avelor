@@ -511,7 +511,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the conflict copy shared with calendar sync (`keep_conflict_copy`, `keep_held`); their dispatch tests |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |
-| `structure.rs` | the structural commands: `create_entity`, threads, projects (`create_project`, `set_project`), titles, stars, archiving, labels, links (a transaction's too), `edit_entities`, deletes, `reload_entity`; their answers; their dispatch tests |
+| `structure.rs` | the structural commands: `create_entity`, `duplicate_entity`, threads, projects (`create_project`, `set_project`), titles, stars, archiving, labels, links (a transaction's too), `edit_entities`, deletes, `reload_entity`; their answers; their dispatch tests |
 | `new_entries.rs` | the new entities whose card is open (`saving.md#new-entries`): left untouched, one is taken back; its dispatch tests |
 | `undo.rs` | undo and redo (`saving.md#undo`): `History`, `App::step`, the commands `undo` and `redo`; their dispatch tests |
 | `config.rs` | `config.yaml` (`ConfigStore`: read through its getters, each setter writes the file) |

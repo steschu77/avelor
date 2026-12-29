@@ -109,6 +109,7 @@ enum Command {
     SetEditing(Ids),
     // The structural commands (`structure`).
     CreateEntity(Box<NewEntity>),
+    DuplicateEntity(structure::NewCopy),
     CreateThread(NewThread),
     CreateProject(structure::NewProject),
     SetProject(Box<structure::ProjectChange>),
@@ -474,6 +475,7 @@ impl Command {
             "check_files" => Command::CheckFiles(from_value(args)?),
             "set_editing" => Command::SetEditing(from_value(args)?),
             "create_entity" => Command::CreateEntity(from_value(args)?),
+            "duplicate_entity" => Command::DuplicateEntity(from_value(args)?),
             "create_thread" => Command::CreateThread(from_value(args)?),
             "create_project" => Command::CreateProject(from_value(args)?),
             "set_project" => Command::SetProject(from_value(args)?),
@@ -610,6 +612,7 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::CheckFiles(a) => documents::check_files(app, req, a.ids),
         Command::SetEditing(a) => documents::set_editing(app, req, a.ids),
         Command::CreateEntity(a) => structure::create_entity(app, req, *a),
+        Command::DuplicateEntity(a) => structure::duplicate_entity(app, req, a),
         Command::CreateThread(a) => structure::create_thread(app, req, a.title, a.members),
         Command::CreateProject(a) => structure::create_project(app, req, a),
         Command::SetProject(a) => structure::set_project(app, req, *a),

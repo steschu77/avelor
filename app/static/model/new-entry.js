@@ -10,6 +10,7 @@ import { serializeMarkdown } from '../editor/markdown.js';
 import { projectCalendar } from './blueprint.js';
 import { calendarDayOf, newEventCalendar, writableCalendar } from './calendar.js';
 import { entities, projectScope } from './entities.js';
+import { trySave } from './documents.js';
 import { SELECTION, setSelection } from './selection.js';
 import { showError, store } from './state.js';
 import { LOCAL_ZONE } from './trip.js';
@@ -70,6 +71,30 @@ export async function makeNew(kind, { beside = false, ...prefill } = {}) {
   try {
     const { id } = await rpcCall('create_entity', newEntryArgs(kind, prefill));
     open(id, beside);
+  } catch (e) {
+    if (e.code !== 'cancelled') showError(e.message);
+  } finally {
+    making = false;
+  }
+}
+
+// Copy the entity `id` and show the copy as a new one, its title to be typed
+// over: what is typed in the entity's editor is saved first, so the copy has
+// it. An event's goes into the same calendar, or, if Google keeps that one as
+// it is, the one picked for new events.
+export async function duplicateEntity(id) {
+  const doc = entities.get(id);
+  if (making || !doc) return;
+  making = true;
+  trySave(id);
+  const calendar = doc.event?.calendar;
+  try {
+    const copy = await rpcCall('duplicate_entity', {
+      id,
+      title: doc.title ? t('card.copy_title', { title: doc.title }) : '',
+      ...(calendar && { calendar: writableCalendar(calendar) ?? newEventCalendar() }),
+    });
+    open(copy.id, false);
   } catch (e) {
     if (e.code !== 'cancelled') showError(e.message);
   } finally {

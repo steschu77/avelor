@@ -67,7 +67,9 @@ vault's walk.
   (`saving.md#undo`); the next sync writes the undone version too. A
   delete it wrote back is not undone: the trashed file holds the
   cancelled event.
-- Guests come from Google only and are never written back.
+- Guests come from Google only and are never written back. A copy of an
+  event (`panel.md#card-actions`) comes without them and without exceptions,
+  and is an event of its own to Google.
 - An arrival in another zone than the start's keeps its own
   (`event.end-tz`), both ways. A trip's fields (`type`, `by`,
   `booking`, …, `vault.md#event`) and a work day's `work` stay in the

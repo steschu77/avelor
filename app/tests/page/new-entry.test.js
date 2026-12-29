@@ -2,7 +2,7 @@ import { equal, posted, test } from './harness.js';
 import { entity, vault } from './vault.js';
 import { entities } from '../../static/model/entities.js';
 import { reportEditing } from '../../static/model/documents.js';
-import { forgetNew, makeNew } from '../../static/model/new-entry.js';
+import { duplicateEntity, forgetNew, makeNew } from '../../static/model/new-entry.js';
 import { store } from '../../static/model/state.js';
 
 const project = id => ({ id, kind: 'project', title: id, project: {} });
@@ -83,6 +83,31 @@ test('the host hears of a new entity as edited until it is left', () => {
   store.setState({ selected_new: null });
   reportEditing();
   equal(posted.map(({ cmd, args }) => [cmd, args.ids]), [['set_editing', ['a']], ['set_editing', []]]);
+});
+
+test('a copy is titled so, in its calendar unless Google keeps that one, and shown as a new one', async () => {
+  const copied = async id => {
+    const done = duplicateEntity(id);
+    const { id: re, cmd, args } = posted.at(-1);
+    entities.set('copy', entity({ id: 'copy', kind: 'event', title: args.title, date: '2026-12-17T08:00:00Z' }));
+    globalThis.host.receive(JSON.stringify({ re, ok: { id: 'copy' } }));
+    await done;
+    equal(cmd, 'duplicate_entity');
+    return args;
+  };
+  const event = (id, calendar) => ({ id, kind: 'event', title: 'Dentist', event: { start: '2026-12-17T08:00:00Z', ...(calendar && { calendar }) } });
+  vault(
+    { id: 'letter', kind: 'document', title: 'Lease' }, { id: 'bare', kind: 'document', title: '' },
+    { id: 'mine', kind: 'calendar', title: 'Mine' }, { id: 'theirs', kind: 'calendar', title: 'Theirs', access: 'read-only' },
+    event('a', 'mine'), event('b', 'theirs'), event('c'),
+  );
+  store.setState(SHOWN);
+  equal(await copied('letter'), { id: 'letter', title: 'card.copy_title' });
+  equal(selected(), ['copy', 'copy']);
+  equal((await copied('bare')).title, '');
+  equal((await copied('a')).calendar, 'mine');
+  equal((await copied('b')).calendar, null);
+  equal('calendar' in await copied('c'), false);
 });
 
 test('New picked twice before the host answers makes one', async () => {

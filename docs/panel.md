@@ -180,6 +180,14 @@ host may do now:
   Remove from thread too (`#structural-edits`).
 - **Merge with…**, on a contact's card: another contact merged into it
   (`ui.md#contacts-merge`); dim while the host can't write it.
+- **Duplicate**, on a document, task, event, list or record: a copy of it
+  as a new entity of the vault's own (`duplicateEntity`,
+  `model/new-entry.js` → `duplicate_entity`, `api.md#structure`), titled
+  "… (copy)", its card open as a new one's (`#new-entries`). What is typed
+  in the card is saved first, so the copy has it. An event's goes into the
+  same calendar, or, if that is read-only in Google, into the one picked for
+  new events, else into none. Dim while the host can't write the entity;
+  in Go to too, for the card shown.
 - **Which models read it ▸**, what applies beside it: the entity's own
   classification, else the stricter of its kind's ("Masked · its type")
   and the vault's ("Open · the vault's"); the submenu sets its own or none,
@@ -408,6 +416,8 @@ which covers it, closes.
 - **Untouched, it goes** with `entity_deleted`, and the selection is what it
   was before New (`forgetNew`). Else it stays, its card from then on like
   any other's.
+- **A copy** (Duplicate, `#card-actions`) opens the same card. It has a
+  title already, so it stays when it is left untouched.
 - **A task made for an entry**, by the Tasks tab's + Task
   (`#context-column`) or an assistant reply's + Task from this
   (`assistant.md#conversations`), starts linked to it and in its projects.

@@ -920,6 +920,42 @@ fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn a_copied_event_is_one_of_its_own_to_google_once_its_card_is_left() {
+    let mut h = with_google("calendar-copy", FULL, &[calendar_file(), event_file()]);
+    let key = switch_on(&mut h);
+    not_due(&mut h, &key);
+    let args = json!({ "id": EV, "title": "Dentist again", "calendar": CAL });
+    let id = reply(&h.call("duplicate_entity", args))["ok"]["id"].clone();
+    h.call("set_editing", json!({ "ids": [id] }));
+    let copies = |h: &Harness| {
+        let (job, _) = planned(h, true);
+        let copies = job.calendar.events.iter();
+        copies
+            .filter(|e| e.path.to_string_lossy().contains(".dentist-again."))
+            .count()
+    };
+    assert_eq!(copies(&h), 0, "not while its card is open");
+    h.app.calendar.auto.listing = Some(key.clone());
+    h.call("set_editing", json!({ "ids": [] }));
+    assert_eq!(copies(&h), 1);
+
+    let mut h = with_google(
+        "calendar-copy-kept",
+        READER,
+        &[calendar_file(), event_file()],
+    );
+    let args = json!({ "id": EV, "title": "Dentist again", "calendar": CAL });
+    let sent = h.call("duplicate_entity", args);
+    assert_eq!(reply(&sent)["err"]["code"], "invalid_argument");
+    let sent = h.call(
+        "duplicate_entity",
+        json!({ "id": EV, "title": "Dentist again" }),
+    );
+    assert!(reply(&sent)["ok"]["id"].is_string(), "{sent:?}");
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn an_event_moved_to_another_calendar_is_left_to_it() {
     let accounts = "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n  - id: cal2\n    name: Work\n";
     let work = Id::generate();

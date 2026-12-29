@@ -35,7 +35,7 @@ mod steps;
 mod structure;
 mod trash;
 
-pub use create::NewEntity;
+pub use create::{Copy, NewEntity};
 pub use indexing::{IndexControl, IndexEvent, index_vault};
 pub use steps::{Changes, FileStep, Op};
 pub use trash::Trashed;

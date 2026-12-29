@@ -199,6 +199,8 @@ opens, the host finishes it.
   to. The day, project or link it was made with doesn't keep it.
 - **Else it stays**; its file's name, `untitled` when it is made, follows
   its title from the first save on, as any file's (`vault.md#filenames`).
+- A copy (`duplicate_entity`) is new until its card is left too, but has a
+  title or a text and stays, unless its entity has neither.
 - Until then no sync sends a new event to Google
   (`calendar.md#sync-points`), and it goes to any calendar, or none
   (`calendar.md#two-way-sync`).
