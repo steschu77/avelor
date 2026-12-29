@@ -21,7 +21,7 @@ use av_vault::vault::{Index, SaveOutcome};
 use serde::Deserialize;
 
 use crate::app::App;
-use crate::bank;
+use crate::bank_accounts;
 use crate::edits;
 use crate::protocol::{Req, TransactionRef};
 use crate::texts::Text;
@@ -130,7 +130,7 @@ pub fn set_recurring_payment(app: &mut App, req: Req, change: RecurringPaymentCh
 fn check(app: &App, recurring: &RecurringPayment) -> std::result::Result<(), &'static str> {
     if !recurring
         .account
-        .is_some_and(|id| bank::is_account(app, id))
+        .is_some_and(|id| bank_accounts::is_account(app, id))
     {
         return Err("account");
     }
@@ -167,7 +167,8 @@ pub fn set_transaction_recurring_payment(
     req: Req,
     set: TransactionsRecurringPayment,
 ) {
-    let statements = bank::by_statement(set.transactions.iter().map(|b| (b.id, b.transaction)));
+    let statements =
+        bank_accounts::by_statement(set.transactions.iter().map(|b| (b.id, b.transaction)));
     let first = statements.first().map(|(id, _)| *id);
     let step = Text::new("undo.set_transaction_recurring_payment").arg("n", set.transactions.len());
     let result = app.step(&req, step, |index, changes| -> Result<SaveOutcome> {

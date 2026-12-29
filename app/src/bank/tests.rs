@@ -2,6 +2,7 @@ use super::comdirect::{Export, Row, cells, cents, german_day, joined, read};
 use super::plan::{Known, OtherAccount, Pair, Plan, pairs, plan};
 use super::*;
 use crate::testing::{Harness, parse, reply, shape, shown, undoes};
+use av_vault::envelope::BankAccount;
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;

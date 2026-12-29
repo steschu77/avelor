@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::app::App;
-use crate::bank;
+use crate::bank_accounts;
 use crate::feature_settings::{Analysis, ModelChoice, WatchKind};
 use crate::protocol::Req;
 use crate::sys;
@@ -78,7 +78,7 @@ pub(crate) struct NewWatch {
     #[serde(default)]
     account: Option<Id>,
     #[serde(default)]
-    new_account: Option<bank::NewAccount>,
+    new_account: Option<bank_accounts::NewAccount>,
 }
 
 // ----------------------------------------------------------------------------
@@ -128,7 +128,7 @@ fn check_folder(folder: &str) -> Result<String, (Error, Text)> {
 /// new_account?}`: save a watch once its folder checks out. A statements
 /// watch may wait for its folder; it imports into `account`, a bank account
 /// no other watch has, or into the new account `new_account`
-/// (`bank::new_account`, its `entity` event first). Answers its id, after
+/// (`bank_accounts::new_account`, its `entity` event first). Answers its id, after
 /// the `watch` event; nothing is stored if the folder isn't there, the
 /// account can't be taken, or no vault is open. If saving the watch fails,
 /// a new account written before it stays.
@@ -177,11 +177,11 @@ pub fn create_watch(app: &mut App, req: Req, new: NewWatch) {
 fn take_account(
     app: &mut App,
     account: Option<Id>,
-    new: Option<bank::NewAccount>,
+    new: Option<bank_accounts::NewAccount>,
 ) -> Result<Id, (Error, Text)> {
     let id = match (account, new) {
         (Some(id), None) => id,
-        (None, Some(new)) => return bank::new_account(app, new),
+        (None, Some(new)) => return bank_accounts::new_account(app, new),
         _ => {
             let arg = "account".to_string();
             return Err((
@@ -190,7 +190,7 @@ fn take_account(
             ));
         }
     };
-    if !bank::is_account(app, id) {
+    if !bank_accounts::is_account(app, id) {
         return Err((Error::NotFound, Text::new("watch.account_gone")));
     }
     if app.watches.iter().any(|w| w.settings().account == Some(id)) {

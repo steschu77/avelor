@@ -11,6 +11,7 @@ mod api;
 mod app;
 mod attachments;
 mod bank;
+mod bank_accounts;
 mod blueprints;
 mod calendar;
 mod catalog;

@@ -18,7 +18,7 @@ use super::run::Outcome;
 use super::tools::{self, Ctx};
 use crate::ai::context;
 use crate::ai::policy::{self, Reach};
-use crate::bank::{currency_of, money_text};
+use crate::bank_accounts::{currency_of, money_text};
 
 /// The rows of a page: few enough that rows with a bank's long memos fit
 /// `tools::BUDGET`.

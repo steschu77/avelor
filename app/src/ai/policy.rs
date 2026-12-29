@@ -369,8 +369,8 @@ fn transaction_value(index: &Index, doc: &Document, path: &str) -> Option<String
     let tx = transactions.find(|tx| tx.id.is_some_and(|tx| tx.to_string() == id))?;
     match key {
         "amount" => {
-            let currency = crate::bank::currency_of(index, statement.account);
-            Some(crate::bank::money_text(tx.cents()?, &currency))
+            let currency = crate::bank_accounts::currency_of(index, statement.account);
+            Some(crate::bank_accounts::money_text(tx.cents()?, &currency))
         }
         "date" => Some(tx.day()?.as_iso8601()),
         _ => None,
