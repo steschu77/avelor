@@ -1,7 +1,7 @@
 # Avelor — Import from folder watches
 
-> Folder watches and importing from them: the watch files, the Folders
-> page, Import scans and PDFs, reading a PDF, account statements. The
+> Folder watches and importing from them: the watch files, their
+> panes, Import scans and PDFs, reading a PDF, account statements. The
 > commands are `api.md#watches`, `api.md#scans` and `api.md#statements`;
 > the `scan:` source, `vault.md#scan`; a statement, `vault.md#statement`.
 
@@ -108,12 +108,10 @@ folder-watch:
   added: 2026-01-03T10:00:00Z
 ```
 
-### The Folders page <a id="the-folders-page"></a>
+### The watches' panes <a id="watch-panes"></a>
 
-Workspace → Folders (`features/workspace/folders.js`) lists the open vault's
-watches and adds new ones (with no vault open, the page says that
-watches are kept in the vault, with New vault… and Open a vault…),
-following the Accounts page:
+The Sources page (`ui.md#sources`) lists the open vault's watches and adds new
+ones; their cards and panes are `features/workspace/folders.js`:
 
 - "Watch a folder" asks for the type first (Images, PDF), then for the
   folder, suggested per type (Pictures, Documents), typed or picked with
@@ -144,7 +142,7 @@ following the Accounts page:
   balance (and what is pending), its transactions and its newest statement;
   its name, which is the watch's (`set_title`; its pen, or a click on it), its bank, number, kind and
   holder (`set_bank_account`), each saved on Enter or leaving it
-  (`accounts.md#accounts-page`), its currency and file as they are. Then its
+  (`accounts.md#account-panes`), its currency and file as they are. Then its
   folder, as any watch's, and the steps a file takes: Read the rows, Skip
   what is there and Check the balance, which always run, and Pair
   transfers, switched by its check (`pair_transfers`).

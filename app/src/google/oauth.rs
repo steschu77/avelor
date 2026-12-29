@@ -1,6 +1,6 @@
 //! Google's OAuth client (`accounts.md#own-client`): the build's, or else
 //! the user's own, kept as a secret in the config folder (`google.client`)
-//! and given on the Accounts page, typed or as the file Google hands out
+//! and given on the Sources page, typed or as the file Google hands out
 //! (`set_google_client`, `load_google_client`).
 
 use std::fs;

@@ -12,14 +12,17 @@ import { vaultIndexing } from '../../model/state.js';
 import { accounts, entities, calendarEntityOf, parseContact } from '../../model/entities.js';
 import { editEntityLocal } from '../../model/structure.js';
 import { IMPORT_ICON, iconEl, kindName } from '../../ui/icons.js';
-import { detailHead, detailPane, keptFailedRetry, fillItemCard, fillStat, notice, statCell, stats } from '../../ui/page.js';
+import {
+  detailHead, detailPane, keptFailedRetry, fillItemCard, fillStat, itemCard, notice, statCell, stats,
+} from '../../ui/page.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { fillEmailSync } from '../import/email.js';
 import { openContactsImport } from '../import/contacts.js';
 import { googleClientPart, hasGoogleClient, ownGoogleClient } from './client.js';
 import { contactMenu } from '../facts.js';
 import { readsContacts, syncCalendar } from '../sources.js';
-import { accountsPage, accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
+import { accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
+import { sourceShown } from './source-shown.js';
 
 // The access rows shown; `tasks` stays in the account (and in every
 // reconnect request) without a row.
@@ -41,7 +44,7 @@ const calendarToggles = new Map(); // `${account}\n${calendar}` -> checked, unti
 // the page knows
 const accountAccess = new Map();
 
-const render = () => accountsPage.redraw();
+const render = () => sourceShown.redraw();
 
 // ----------------------------------------------------------------------------
 // host events: the page's own state about the accounts, after the model
@@ -63,9 +66,6 @@ function onAccount(meta) {
   // A (re)connect or disconnect can change which calendars are visible.
   const access = `${meta.status}\n${meta.scope?.calendar}`;
   if (accountAccess.get(id) !== access) accountCalendars.delete(id);
-  if (accountsPage.selected === 'new' && pendingConnect === null && accountAccess.size === 0) {
-    accountsPage.selected = id; // the first account
-  }
   accountAccess.set(id, access);
   accountDrafts.delete(id); // what was granted replaces any edit
   for (const key of calendarToggles.keys()) {
@@ -77,7 +77,6 @@ function onAccountRemoved(id) {
   accountAccess.delete(id);
   accountDrafts.delete(id);
   accountCalendars.delete(id);
-  if (accountsPage.selected === id) accountsPage.selected = accounts.keys().next().value ?? 'new';
 }
 
 // ----------------------------------------------------------------------------
@@ -94,7 +93,7 @@ function connectGoogle(account) {
   rpcCall('connect_google', args).then(({ id }) => {
     if (pendingConnect === connect) pendingConnect = null;
     accountDrafts.delete('new');
-    accountsPage.selected = id;
+    sourceShown.selected = id;
     render();
   }, e => {
     if (pendingConnect === connect) pendingConnect = null;
@@ -176,13 +175,23 @@ function accountAccessSummary(scope) {
   return parts.length ? parts.join(' \u00b7 ') : t('access.none');
 }
 
-export function fillGoogleCard(card, account) {
+export function googleCard({ id }) {
+  const el = itemCard({
+    onSelect: () => {
+      sourceShown.selected = id;
+      render();
+    },
+  });
+  return { el, fill: account => fillGoogleCard(el, account) };
+}
+
+function fillGoogleCard(card, account) {
   fillItemCard(card, {
     kind: 'Google',
     status: ACCOUNT_STATUS_LABELS[account.status] ?? account.status,
     title: account.email ?? t('accounts.unknown_account'),
     sub: accountAccessSummary(account.scope),
-    current: account.id === accountsPage.selected,
+    current: account.id === sourceShown.selected,
   });
 }
 

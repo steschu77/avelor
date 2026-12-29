@@ -71,7 +71,7 @@ pub(crate) enum Auth {
 
 // ----------------------------------------------------------------------------
 /// What the app knows of a provider, in one place (`architecture.md#crates`):
-/// the account files, the Accounts page and every request read it here.
+/// the account files, the AI models page and every request read it here.
 #[derive(Debug)]
 pub struct ProviderSpec {
     pub provider: Provider,

@@ -75,9 +75,8 @@ function buildSettings() {
 
 // What is set elsewhere: its name, the place, and how it opens.
 const PLACES = [
-  [t('settings.place.google'), t('workspace.accounts'), () => openVaultOp('accounts')],
-  [t('settings.place.ai'), t('workspace.accounts'), () => openVaultOp('accounts')],
-  [t('settings.place.folders'), t('workspace.folders'), () => openVaultOp('folders')],
+  [t('settings.place.sources'), t('workspace.sources'), () => openVaultOp('sources')],
+  [t('settings.place.ai'), t('workspace.models'), () => openVaultOp('models')],
   [t('settings.place.vault'), t('workspace.vault'), () => openVaultOp('vault')],
   [t('settings.place.dashboard'), t('lens.dashboard'), () => {
     closeVaultArea();

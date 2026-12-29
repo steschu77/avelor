@@ -1170,8 +1170,8 @@ one shows them as text:
   itself through `edit_entities`, an end before its start refused
   (`api.md#structure`).
 - **Work** (an event in a work calendar, one whose `work-of` names whose
-  it is, `vault.md#calendar`; set on the Accounts page,
-  `accounts.md#accounts-page`): Off or Remote, segmented buttons
+  it is, `vault.md#calendar`; set on its account's pane,
+  `accounts.md#account-panes`): Off or Remote, segmented buttons
   (`workField`); another value of `work` (`vault.md#event`) presses none
   and shows as text after them; an × makes it neither (a meeting, say). A
   click writes it. Read-only, it shows only with a value.

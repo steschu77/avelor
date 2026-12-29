@@ -10,7 +10,7 @@ import { store } from './state.js';
 
 // The Workspace pages that are places; the others are tasks (an import, a
 // merge), over the place they were opened from.
-const PAGES = new Set(['accounts', 'folders', 'vault', 'trash', 'settings', 'about']);
+const PAGES = new Set(['sources', 'models', 'vault', 'trash', 'settings', 'about']);
 
 const MOST = 100;
 const MOST_SHOWN = 20;

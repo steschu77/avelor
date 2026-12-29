@@ -142,7 +142,7 @@
   --p-pane: 20px;
   /* y padding of the panel's stacked parts: doc heads, tags, toolbars, text */
   --p-section: 8px;
-  /* the Workspace pages (Accounts, Email) */
+  /* the Workspace pages (Sources, AI models, Fetch email) */
   --p-page-x: 40px;
   --p-page-y: 28px;
   /* the sheet of an entity's form */

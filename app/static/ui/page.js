@@ -62,8 +62,8 @@ export function draftKind(selected) {
 // vault operations: selecting one titles the vault area and expands the panel
 const vaultOpTitles = {
   new: t('vault_op.new'),
-  accounts: t('vault_op.accounts'),
-  folders: t('vault_op.folders'),
+  sources: t('workspace.sources'),
+  models: t('workspace.models'),
   vault: t('vault_op.vault'),
   settings: t('settings.name'),
   about: t('about.name'),
@@ -147,7 +147,7 @@ export function closeVaultArea() {
 $("vault-area-close-btn").addEventListener('click', closeVaultArea);
 
 // ----------------------------------------------------------------------------
-// A list + detail page (the Accounts and Folders pages): the list of items
+// A list + detail page (the Sources and AI models pages): the list of items
 // with the tiles that add one, then the selected item's detail; each part
 // is built from the component classes (css/components.css).
 

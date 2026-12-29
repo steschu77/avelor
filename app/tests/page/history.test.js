@@ -148,12 +148,12 @@ test('an entity that joins a thread is no other place', async () => {
 
 test('a Workspace page is a place, a task over it none', async () => {
   await opened();
-  await select({}, { vault_op: 'accounts', vault_expanded: true });
+  await select({}, { vault_op: 'sources', vault_expanded: true });
   await select({}, { vault_op: 'email' });
   equal([canGo(-1), canGo(1)], [false, false]);
   await select({}, { vault_expanded: false });
-  equal(await step(-1), 'accounts');
-  store.setState({ vault_op: 'accounts', vault_expanded: true });
+  equal(await step(-1), 'sources');
+  store.setState({ vault_op: 'sources', vault_expanded: true });
   await shownNow();
   equal(await step(-1), null);
 });

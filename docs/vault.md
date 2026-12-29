@@ -1153,7 +1153,7 @@ a contact into `Contacts/`, a list into `Lists/` and a record into
 thread goes beside its first member; calendar sync writes a calendar's
 events into `Calendar/<calendar>/`, and an email fetch its attachments into
 `Attachments/`, each document with its original (`email.md#attachments`). A
-bank account added on the Folders page is written into `Accounts/` with
+bank account added under Sources is written into `Accounts/` with
 its statements watch, that watch's import the statements
 (`import.md#statements`), and a recurring payment made from a transaction
 (`create_recurring_payment`, `panel.md#a-new-recurring`) beside them.

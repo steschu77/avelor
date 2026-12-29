@@ -378,8 +378,7 @@ function sourcePen({ watch }) {
 // things from it -- a watch's import (`importWatch`, dim while it can't,
 // `canImport`), an account's email or calendar sync (`syncSource`, a
 // calendar's dim while the vault is being read) or its Import contacts,
-// with its auto-sync -- then its settings, the watch's pane under Folders
-// or the account's under Accounts.
+// with its auto-sync -- then its settings, its pane under Sources.
 function sourceMenu(key) {
   const source = vaultSources().find(s => s.key === key);
   if (!source) return [];
@@ -397,7 +396,7 @@ function sourceMenu(key) {
   return [
     gets,
     { label: t('accounts.auto_sync'), checked: autoSync, run: () => setAutoSync(source, !autoSync) },
-    { label: t('sidebar.menu_settings'), run: () => runAction('accounts.open', account) },
+    { label: t('sidebar.menu_settings'), run: () => runAction('sources.open', account) },
   ];
 }
 

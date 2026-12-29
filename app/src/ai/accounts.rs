@@ -1369,7 +1369,7 @@ note: top-level kept
             refusal(&none, None),
             (
                 "not_connected",
-                "For OCR, add an AI provider under Accounts.".to_string()
+                "For OCR, add an AI provider under AI models.".to_string()
             )
         );
         let keyless = account(Provider::OpenAi, false, &["gpt-5"]);
@@ -1389,7 +1389,7 @@ note: top-level kept
             refusal(&accounts, Some(&gpt)),
             (
                 "not_connected",
-                "For OCR, enter OpenAI\u{2019}s key again under Accounts.".to_string()
+                "For OCR, enter OpenAI\u{2019}s key again under AI models.".to_string()
             )
         );
         assert_eq!(
@@ -1404,7 +1404,7 @@ note: top-level kept
             refusal(&accounts, Some(&unticked)),
             (
                 "invalid_argument",
-                "For OCR, llama is no longer offered; tick it under Accounts or pick another model."
+                "For OCR, llama is no longer offered; tick it under AI models or pick another model."
                     .to_string()
             )
         );
@@ -1436,7 +1436,7 @@ note: top-level kept
         assert_eq!(refusal.error.code(), "spend_limit");
         assert_eq!(
             refusal.text.render(),
-            "OpenAI has reached its spend limit of $10.00 this month; raise it under Accounts."
+            "OpenAI has reached its spend limit of $10.00 this month; raise it under AI models."
         );
         let chat = accounts
             .choose(Some(&gpt), Text::new("feature.conversations"), october)

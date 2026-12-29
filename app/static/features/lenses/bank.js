@@ -16,7 +16,7 @@
 // filter; a transaction selects itself, its card in the panel
 // (features/panel/transaction.js).
 // Without a bank account, the lens says where transactions come from and offers
-// Add a bank account (the Folders page, `addBankAccount`); with accounts,
+// Add a bank account (its pane under Sources, `addBankAccount`); with accounts,
 // + Bank account after their tiles does the same.
 
 import { $, accEl, setAria } from '../../core/dom.js';

@@ -205,7 +205,7 @@ changes. The length is the client's (`AiAccounts::choose`,
 `Client::with_context`), so no request goes without it. An account left to
 Ollama's setting asks for none, nor does a model ollama.com runs, a cloud
 tag or an account at its address: that one runs at its maximum. For long
-documents or long conversations, raise the length under Accounts.
+documents or long conversations, raise the length under AI models.
 
 ## Looking things up <a id="tools"></a>
 

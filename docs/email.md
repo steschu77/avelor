@@ -48,7 +48,7 @@ account's last filter (`accounts.md#google-file`).
 
 ## Email auto-sync <a id="email-auto-sync"></a>
 
-The Email row of a connected account's access (Workspace → Accounts) has an
+The Email row of a connected account's access (Workspace → Sources) has an
 Auto-sync check. Ticked, the account fetches new email on its own: the email
 that matches the filter set up underneath (Fetch email's filter form,
 `renderEmailFilterForm`, without the date) and arrived since auto-sync was
@@ -269,7 +269,7 @@ feature picks its model (`accounts.md#model-choice`).
   told in one notice at its end:
   "Email analysis · jan@gmail.com: 2 of 20 emails couldn't be analysed;
   “<title>”: <the first error>".
-- The Accounts page's "Used by" names "Fetch email · <email>" and
+- The AI models page's "Used by" names "Fetch email · <email>" and
   "Auto-sync · <email>" while their analysis is on.
 
 ## Flows

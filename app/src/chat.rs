@@ -1969,7 +1969,7 @@ mod tests {
         assert_eq!(sent[0]["err"]["code"], "not_connected");
         assert_eq!(
             testing::shown(&sent[0]["err"]["text"]),
-            "For conversations, add an AI provider under Accounts."
+            "For conversations, add an AI provider under AI models."
         );
         assert_eq!(conversation(&h, id).messages.len(), 3);
 
@@ -2009,7 +2009,7 @@ mod tests {
         assert_eq!(sent[0]["err"]["code"], "spend_limit");
         assert_eq!(
             testing::shown(&sent[0]["err"]["text"]),
-            "Ollama has reached its spend limit of $1.00 this month; raise it under Accounts."
+            "Ollama has reached its spend limit of $1.00 this month; raise it under AI models."
         );
         assert_eq!(conversation(&h, id).messages.len(), 3);
     }

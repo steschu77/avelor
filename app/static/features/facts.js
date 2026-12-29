@@ -6,7 +6,7 @@
 // (`setProjectLocal`), if the value changed; empty removes the fact. While
 // a trip's dates aren't set, they show what its sketch says of them, and
 // setting them opens Set the dates (features/set-dates.js) instead. The
-// menus of calendars and contacts serve New and the Accounts page too.
+// menus of calendars and contacts serve New and Sources too.
 
 import { accEl, pressable } from '../core/dom.js';
 import { DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR } from '../core/format.js';
@@ -277,7 +277,7 @@ function pickContacts(fact, anchor, save) {
 // The vault's contacts at `anchor`, to pick one of (`onPick('@id')`) or
 // nobody (null), `current` ticked (a name the vault has no contact for
 // too); `make(name)`: a name typed that no contact has is offered as a new
-// one. Also the Accounts page's Work of (features/workspace/google-accounts.js)
+// one. Also a calendar's Work of under Sources (features/workspace/google-accounts.js)
 // and who the user is (features/workspace/settings.js).
 export function contactMenu(anchor, current, onPick, head, { make } = {}) {
   const named = current && !parseContact(current).id ? [{ label: parseContact(current).name, checked: true, run: () => {} }] : [];

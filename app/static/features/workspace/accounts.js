@@ -1,5 +1,5 @@
-// What the Google and the AI accounts share on the Accounts page (accounts.md):
-// the account shown, the last failed call, and Disconnect... and Remove....
+// What the Google and the AI accounts share (accounts.md): the last failed call,
+// and Disconnect... and Remove....
 
 import { accEl } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
@@ -7,12 +7,6 @@ import { t } from '../../core/text.js';
 import { accounts } from '../../model/entities.js';
 import { armedButton } from '../../ui/confirm.js';
 import { detailFooter } from '../../ui/page.js';
-
-// The page: `selected`, an account id, 'new' for the Google connect pane, or
-// 'new:<kind>' for a new AI account; `focusDraft`, whether a new pane's first
-// field takes the focus once the pane is built; `redraw`, its scheduler
-// (accounts-page.js).
-export const accountsPage = { selected: 'new', focusDraft: false, redraw: () => {} };
 
 let failed = null; // { account, message } from the last failed op
 

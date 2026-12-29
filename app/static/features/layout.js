@@ -230,10 +230,10 @@ store.subscribe(state => state.vault_expanded, vault_expanded => {
 });
 
 // A page item is highlighted only while its page is shown; a click opens
-// its page, and Esc closes it. Accounts and the Vault page stay while a
+// its page, and Esc closes it. Sources, AI models and Vault stay while a
 // vault opens (Rebuild index opens the same one again).
 const vaultOpNavs = sidebar.querySelectorAll("[data-vault-op]");
-const NOT_OF_A_VAULT = new Set(['accounts', 'vault']);
+const NOT_OF_A_VAULT = new Set(['sources', 'models', 'vault']);
 for (const nav of vaultOpNavs) {
   const op = nav.dataset.vaultOp;
   nav.addEventListener('click', () => openVaultOp(op));

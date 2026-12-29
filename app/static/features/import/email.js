@@ -631,7 +631,7 @@ rpcOn('accounts', () => emailSyncForms.clear());
 
 // The Email row's auto-sync, kept with its form: a check, and while it is
 // on, the filter form of what it fetches, its attachments and its analysis;
-// `rerender`: the Accounts page's scheduler, for a refused change's note
+// `rerender`: the Sources page's scheduler, for a refused change's note
 // (`emailSetSync`). Beside it Fetch email..., the Fetch email page
 // (`openEmailFetch`). Filled, and returned for the pane to place.
 export function fillEmailSync(account, rerender) {

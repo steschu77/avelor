@@ -338,7 +338,7 @@ fn without_a_model_a_pdf_watch_reads_text_layers_only() {
     let lease = last_page(&sent, "lease.pdf");
     assert_eq!(
         shown(&lease["error"]),
-        "For the scanned pages, add an AI provider under Accounts."
+        "For the scanned pages, add an AI provider under AI models."
     );
 }
 

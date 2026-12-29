@@ -1,7 +1,7 @@
 // The models features pick (accounts.md#model-choice): the AI providers, a
 // pick as the host checks it, the picker a feature shows and what keeps a pick
-// from working. The way to the Accounts page is the `accounts.open` action
-// (features/workspace/accounts-page.js).
+// from working. The way to the AI models page is the `models.open` action
+// (features/workspace/ai-accounts.js).
 
 import { accEl } from '../../core/dom.js';
 import { locale, t } from '../../core/text.js';
@@ -90,11 +90,11 @@ export function aiMissingHint(ai, feature, { open = true } = {}) {
     limit: t('ai.limit_for', { feature, name }),
     unpriced: t('ai.unpriced_under_limit', { model: ai.model }),
   }[ai.problem];
-  const atAccounts = !['gone', 'unpriced'].includes(ai.problem) && (ai.problem !== 'pick' || !aiAnyOffered());
-  if (!atAccounts || !open) return [accEl('span', '', text)];
-  const button = accEl('button', 'btn btn--ghost', t('workspace.accounts'));
+  const atModels = !['gone', 'unpriced'].includes(ai.problem) && (ai.problem !== 'pick' || !aiAnyOffered());
+  if (!atModels || !open) return [accEl('span', '', text)];
+  const button = accEl('button', 'btn btn--ghost', t('workspace.models'));
   button.type = 'button';
-  button.addEventListener('click', () => aiOpenAccounts(ai.account?.id));
+  button.addEventListener('click', () => aiOpenModels(ai.account?.id));
   return [accEl('span', '', text), button];
 }
 
@@ -106,11 +106,11 @@ export function aiMissingHint(ai, feature, { open = true } = {}) {
 // `choice` checked, calling `onPick`; `menu`).
 export function aiFix(setup, choice, onPick) {
   const name = setup.account ? aiProvider(setup.account.kind).name : '';
-  const atAccounts = label => ({ label, run: () => aiOpenAccounts(setup.account?.id), menu: false });
-  if (setup.problem === 'provider') return atAccounts(t('ai.fix.provider'));
-  if (setup.problem === 'key') return atAccounts(t('ai.fix.key', { name }));
-  if (setup.problem === 'limit') return atAccounts(t('ai.fix.limit'));
-  if (!aiAnyOffered()) return atAccounts(t('ai.fix.pick'));
+  const atModels = label => ({ label, run: () => aiOpenModels(setup.account?.id), menu: false });
+  if (setup.problem === 'provider') return atModels(t('ai.fix.provider'));
+  if (setup.problem === 'key') return atModels(t('ai.fix.key', { name }));
+  if (setup.problem === 'limit') return atModels(t('ai.fix.limit'));
+  if (!aiAnyOffered()) return atModels(t('ai.fix.pick'));
   return { label: t('models.pick'), run: button => aiShowModels(button, choice, onPick), menu: true };
 }
 
@@ -188,14 +188,14 @@ function aiShowModels(anchor, choice, onPick) {
     }
   }
   if (!items.length) items.push({ label: t('models.none_ticked'), dim: true, checked: false });
-  items.push({ label: t('models.under_accounts'), separator: true, checked: false, run: () => aiOpenAccounts() });
+  items.push({ label: t('models.set_up'), separator: true, checked: false, run: () => aiOpenModels() });
   showMenu(anchor, items, { matchWidth: false });
 }
 
-// Open Workspace -> Accounts on `account`'s pane, or on the page as it is
-// (the `accounts.open` action, features/workspace/accounts-page.js).
-function aiOpenAccounts(account) {
-  runAction('accounts.open', account);
+// Open Workspace -> AI models on `account`'s pane, or on the page as it is
+// (the `models.open` action, features/workspace/ai-accounts.js).
+function aiOpenModels(account) {
+  runAction('models.open', account);
 }
 
 // ----------------------------------------------------------------------------

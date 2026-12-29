@@ -103,7 +103,7 @@ Avelor through Alex's story, the one behind the sample vault:
 [![Gone in 60 Documents](docs/images/gone.webp)](https://youtu.be/mGvF7rzJQkk)
 
 Avelor signs in to Google through a Desktop client of your own Google
-Cloud project, given under Accounts
+Cloud project, given under Sources
 ([how to make one](docs/accounts.md#own-client)), or through the build's,
 if `AVELOR_GOOGLE_CLIENT_ID` and `AVELOR_GOOGLE_CLIENT_SECRET` are in its
 environment.

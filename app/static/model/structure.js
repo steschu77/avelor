@@ -236,7 +236,7 @@ export function setProjectLocal(id, project, step = undefined) {
 // document's `{type}`, a task's `{task: {status | due | assignee}}`, an
 // event's fields `{event: {...}}` (a trip's, panel.md#trip-fields; a work
 // calendar's `work`), or a calendar's `{calendar: {"work-of"}}` (the
-// Accounts page), null removing it. The host pushes the entity back, which
+// Sources page), null removing it. The host pushes the entity back, which
 // the cards, the lenses and the dashboard follow; the selection stays as it
 // is. `step`: the group it is one step with (`newGroup`).
 export function editEntityLocal(id, change, step = undefined) {

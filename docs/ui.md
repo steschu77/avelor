@@ -23,7 +23,7 @@ grips to resize them; the widths are remembered across restarts
 (`ui.md#preferences`). The right panel can also be half-open, with the
 assistant beside the card (`assistant.md#conversations`). Opening a panel never
 moves the main view's layout. The expanded vault area hosts the
-pages: the Workspace pages (Accounts, Folders, Vault, Trash), Settings
+pages: the Workspace pages (Sources, AI models, Vault, Trash), Settings
 (`ui.md#settings`), About (`#about`), Fetch email, Import scans, Import
 contacts (`#contacts-import`), Set the dates
 (`#set-the-dates`) and New vault (`#the-welcome`). It is
@@ -81,7 +81,7 @@ the lens tabs, Filter by words, New, the Projects and Sources rows, + Project,
 first"; a press on it, and Ctrl+N, says so in the status bar instead ("This
 needs a vault. Make or open one first.") with New vault… and Open a
 vault… (`askForVault`). Help and settings and Go to stay. The pages that
-say they need a vault (Accounts, Folders, Vault, Settings' "You in a
+say they need a vault (Sources, AI models, Vault, Settings' "You in a
 vault") carry the same two buttons (`vaultButtons`). The vault button's
 menu has New vault… and Open a vault… without a vault; with one, Switch
 vault…, Show in folder and New vault…, whose sheet is then a page of the
@@ -107,7 +107,7 @@ value is clicked, a fact's contacts, calendar, choice, date and days
 
 A click on a name renames it too, where the click means nothing else: the
 thread's title, the project's name in the vault header, a watch's name and
-a bank account's on the Folders page (`.renamable`, a faint dotted line
+a bank account's under Sources (`.renamable`, a faint dotted line
 under it on hover; a link's is solid). A card's title and a pill's name
 don't: a click on a card selects it, one on a pill filters. A card's field
 that can be typed into shows a faint line under it on hover. **F2**
@@ -144,10 +144,10 @@ the Vault page alone.
   types, made in that project), then Star, Archive and Delete
   (`features/projects.js`, `panel.md#projects`); a folder watch's Import
   scans… or Import PDFs…, a bank account's Import new statements (dim
-  until its folder is chosen), then Settings…, its pane under Folders;
+  until its folder is chosen), then Settings…, its pane under Sources;
   Email's Fetch email…, a calendar's Sync now, Contacts' Import
   contacts…, then Auto-sync, a check,
-  and Settings…, the account's pane under Accounts, which has Fetch
+  and Settings…, the account's pane under Sources, which has Fetch
   email… and each calendar's Sync now beside their Auto-sync, as a watch's
   pane has its Import. A refused auto-sync
   is said in the status bar. Created Here, All Projects, No project and
@@ -181,12 +181,12 @@ the Vault page alone.
   (`model/contacts-sync.js`, `accounts.md#contacts-sync`). Contacts
   filters in People. The last row, "+
   Source", sets up another place things come from, a menu
-  (`addSourceItems`): Email and calendar… (Accounts at Google's sign-in),
-  Scans and photos… and PDFs… (Folders at a new watch of that kind), Bank
-  statements… (Folders at a new bank account).
-  Each opens its page as it is, nothing is made until it is finished
-  there, and an entry's source stays the one it came in by.
-- **Workspace**: Accounts, Folders, Vault, Trash.
+  (`addSourceItems`): Email and calendar…, Scans and photos…, PDFs… and Bank
+  statements…. Each opens Sources (`#sources`) with a new one's pane:
+  Google's sign-in, a watch of that kind, a bank account. Nothing is made
+  until it is finished there, and an entry's source stays the one it came in by.
+- **Workspace**: Sources (`#sources`), AI models (`accounts.md#account-panes`),
+  Vault, Trash.
 - **Help and settings**: at the foot, under what scrolls, a menu: Getting
   started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`),
   Settings (`ui.md#settings`) and About (`ui.md#about`).
@@ -520,8 +520,8 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   one holding the later of today and the day after the newest statement
   (`horizonOf`, `model/bank.js`). A click makes the account's watch's
   source the filter, a second click shows every source again; an account
-  without a watch shows its card. + Bank account after them opens the
-  Folders page with a new bank account's pane, as the empty lens's Add a
+  without a watch shows its card. + Bank account after them opens
+  Sources with a new bank account's pane, as the empty lens's Add a
   bank account does. With several accounts, their total ends the strip,
   with what is pending and on the horizon, while they share a currency.
 - **Under a project** the project's sums take the accounts' place: In and
@@ -600,7 +600,7 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   panel (`panel.md#transaction-card`), where it is linked; its row is
   marked.
 - **Empty**: without a bank account, the lens says where transactions come from
-  and offers Add a bank account, the Folders page with a new bank
+  and offers Add a bank account, Sources with a new bank
   account's pane (`addBankAccount`, `features/workspace/folders.js`).
 
 ### People <a id="people"></a>
@@ -687,8 +687,8 @@ reviewed and that have something for the vault (`accounts.md#contacts`),
 and those deleted in Google.
 Import in the People lens opens it for the one Google account with
 contacts access, else offers a menu of them, else says to allow Contacts
-for one, with Open Accounts. Import contacts… under an account's Contacts
-row on the Accounts page and in its Contacts source's menu opens it too,
+for one, with Open Sources. Import contacts… under an account's Contacts
+row and in its Contacts source's menu opens it too,
 and so does Go to. Its read and its import set the number Contacts and
 Import show.
 
@@ -1001,6 +1001,19 @@ The New item under the words box and Ctrl+N open a menu of types
 organization, list or record. The choice makes it at once in its type's
 folder and opens its card in the side panel, the title being typed
 (`panel.md#new-entries`).
+
+## Sources <a id="sources"></a>
+
+Where the vault's things come from: the Workspace page, + Source's and a
+source's Settings… (`features/workspace/sources-page.js`). Its list has the
+Google accounts, the folder watches, the bank accounts with their statements,
+then what adds each; beside it stands the pane of the one selected
+(`accounts.md#account-panes`, `import.md#watch-panes`), a new one's asking for
+what it needs first. The page opens with the one shown last, or the first;
+without a source, its pane says what one is. Without a vault it offers to open
+one. What it selects is shared with the panes' modules (`source-shown.js`).
+The ways here are the actions `sources.open`, with an account's or a watch's
+id, and `sources.add`, with the kind.
 
 ## Settings <a id="settings"></a>
 

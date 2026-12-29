@@ -1031,7 +1031,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   margin-top: 6px;
 }
 
-/* A list + detail page (ui/page.js; the Accounts and Folders pages): the
+/* A list + detail page (ui/page.js; the Sources and AI models pages): the
    list of items, then the selected item's details */
 .list-detail {
   display: grid;

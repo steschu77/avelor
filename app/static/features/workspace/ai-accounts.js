@@ -1,26 +1,29 @@
-// The AI providers' accounts of the open vault (accounts.md): the menu that
-// adds one, an account's card and pane, and the pane of a new one until its
-// key or address checks out. A required field (the key, Ollama's address)
-// stays an input until the host has checked it; then it shows as text with its
-// pen.
+// Workspace -> AI models (accounts.md#account-panes): the open vault's AI
+// providers and the menu that adds one, an account's card and pane, and the
+// pane of a new one until its key or address checks out. A required field (the
+// key, Ollama's address) stays an input until the host has checked it; then it
+// shows as text with its pen. A model picker's way here is the `models.open`
+// action.
 
 import { accEl, keyedList, placeChildren, titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
+import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store } from '../../model/state.js';
 import { accounts, vaultSettings, watches } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import {
-  addTile, detailHead, detailPane, draftKind, fillItemCard, fillStat, keptFailedRetry, notice, sentDrafts, stat,
-  statCell, stats,
+  addTile, detailHead, detailPane, draftKind, fillItemCard, fillStat, focusOnPage, itemCard, keptFailedRetry, listDetailPage,
+  listSection, markCurrent, notice, openVaultOp, pageList, registerView, sentDrafts, stat, statCell, stats,
 } from '../../ui/page.js';
+import { vaultButtons } from '../welcome.js';
 import { fieldEditKey, fieldEdits, fillPenField, penField } from '../../ui/field.js';
 import {
-  AI_PROVIDERS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached,
+  AI_PROVIDERS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
 } from './models.js';
 import { WATCH_READ_STEP, watchType } from './folders.js';
-import { accountsPage, accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
+import { accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
 
 const AI_STATUS_LABELS = {
   connected: t('accounts.status.connected'),
@@ -42,7 +45,7 @@ let aiConnecting = null;
 // the ids of the accounts the page knows
 const known = new Set();
 
-const render = () => accountsPage.redraw();
+let selected = null; // an account's id, 'new:<kind>' for a new one's pane, or null
 
 // ----------------------------------------------------------------------------
 // host events
@@ -125,8 +128,8 @@ function aiUsersOf(account, model) {
 function aiStartDraft(kind) {
   const draft = `new:${kind}`;
   for (const field of ['key', 'address']) fieldEdits.delete(fieldEditKey(draft, field));
-  accountsPage.selected = draft;
-  accountsPage.focusDraft = true;
+  selected = draft;
+  focusDraft = true;
   render();
 }
 
@@ -150,7 +153,7 @@ function aiConnect(account, field, value) {
     fieldEdits.delete(key);
     if (kind) {
       for (const other of ['key', 'address']) fieldEdits.delete(fieldEditKey(account, other));
-      if (accountsPage.selected === account) accountsPage.selected = id;
+      if (selected === account) selected = id;
     }
     render();
   }, e => {
@@ -253,9 +256,105 @@ function aiOfferedText(count) {
 // ----------------------------------------------------------------------------
 // the list: cards and the AI provider menu
 
+// ----------------------------------------------------------------------------
+// the page: built as it opens, and again as the vault opens or closes; its
+// cards are kept by account id, its pane is built for what is selected
+
+// The page's elements; `detail`: the pane shown, `{ key, el, fill, first }`.
+const els = {};
+// A new pane's first field takes the focus once the pane is built
+// (`aiStartDraft`).
+let focusDraft = false;
+
+// It follows the vault, the accounts, and what picked a model (the watches,
+// the vault's settings: "Used by").
+const render = registerView({
+  id: 'models',
+  follows: [
+    state => state.vault_path, state => state.accounts_rev, state => state.watches_rev, state => state.entities_rev,
+    state => state.settings_rev, state => state.vault_state,
+  ],
+  shape: state => !!state.vault_path,
+  build: buildModels,
+  fill: (_state, open) => {
+    if (!open) return;
+    fillList();
+    fillDetail();
+  },
+  placed: open => {
+    if (focusDraft && open) focusOnPage(els.detail.first?.());
+    focusDraft = false;
+  },
+});
+
+function buildModels(open) {
+  els.list = pageList(t('workspace.models'), t('models.intro'));
+  els.detail = null;
+  if (!open) {
+    els.list.append(accEl('div', 'page-text', t('accounts.no_vault')), vaultButtons());
+    els.page = listDetailPage(els.list, detailPane());
+    return els.page;
+  }
+  els.listTop = [...els.list.children];
+  els.cards = keyedList(account => account.id, aiCard);
+  els.providersHead = listSection(t('accounts.ai_providers'));
+  els.addHead = listSection(t('models.section.add'));
+  els.add = renderAiConnect();
+  els.page = listDetailPage(els.list, detailPane());
+  return els.page;
+}
+
+function fillList() {
+  const all = [...accounts.values()].filter(isAiAccount);
+  // What is gone, or nothing yet, gives way to the first.
+  if (!draftKind(selected) && !all.some(({ id }) => id === selected)) selected = all[0]?.id ?? null;
+  markCurrent(els.add, !!draftKind(selected));
+  placeChildren(els.list, [
+    ...els.listTop,
+    ...(all.length ? [els.providersHead, ...els.cards(all)] : []),
+    els.addHead, els.add,
+  ]);
+}
+
+function fillDetail() {
+  const key = selected ?? 'none';
+  if (els.detail?.key !== key) {
+    const kind = draftKind(selected) ?? accounts.get(selected)?.kind;
+    els.detail = { key, ...(kind ? aiPane(selected, kind) : noProvider()) };
+    placeChildren(els.page, [els.list, els.detail.el]);
+  }
+  els.detail.fill();
+}
+
+function noProvider() {
+  const el = detailPane();
+  el.append(accEl('div', 'page-text', t('models.none_yet')));
+  return { el, fill: () => {} };
+}
+
+function aiCard({ id }) {
+  const el = itemCard({
+    onSelect: () => {
+      selected = id;
+      render();
+    },
+  });
+  return { el, fill: account => fillAiCard(el, account) };
+}
+
+// AI models on `account`'s pane, or on the page as it is: a model picker's
+// way here (features/workspace/models.js).
+registerAction({
+  id: 'models.open',
+  run: account => {
+    if (account) selected = account;
+    openVaultOp('models');
+  },
+});
+
 // An AI account's card; a local server's status is checked as soon as its
 // card shows.
-export function fillAiCard(card, account) {
+function fillAiCard(card, account) {
   if (aiProvider(account.kind).local && !aiModels.has(account.id)) aiRequestModels(account.id);
   const provider = aiProvider(account.kind);
   const status = aiModels.get(account.id) === 'loading' && account.status === 'unknown'
@@ -273,12 +372,12 @@ export function fillAiCard(card, account) {
     status,
     title: aiTitle(account.kind, account),
     sub: meta,
-    current: account.id === accountsPage.selected,
+    current: account.id === selected,
   });
 }
 
 // "AI provider": a menu of the providers; choosing one opens its new pane.
-export function renderAiConnect() {
+function renderAiConnect() {
   return addTile({
     label: t('accounts.ai_provider'),
     hint: '\u25be',
@@ -607,7 +706,7 @@ function aiModelRow(account, modelId) {
 
 // An AI account's pane, or a new one's (`id` 'new:<kind>', until its key or
 // address checks out).
-export function aiPane(id, kind) {
+function aiPane(id, kind) {
   const provider = aiProvider(kind);
   const isNew = !!draftKind(id);
   const el = detailPane();

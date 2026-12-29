@@ -35,8 +35,8 @@ export function readsContacts(account) {
 }
 
 // Sources: what a connected account feeds into the vault. Email and contacts
-// follow the granted access; calendars are the ones checked on the Accounts
-// page (`account.calendars`). `autoSync`: the host syncs it on its own.
+// follow the granted access; calendars are the ones checked on its
+// pane (`account.calendars`). `autoSync`: the host syncs it on its own.
 export function accountSources(account) {
   if (account.kind !== 'google' || account.status !== 'connected') return [];
   const { id, scope = {}, email = t('sidebar.email') } = account;
@@ -69,16 +69,15 @@ export function accountSources(account) {
 }
 
 // What "+ Source" offers, and the Getting started card's Add source...
-// (features/dashboard/setup.js): each opens the page that
-// sets up a place things come from, as it is -- Accounts at Google's
-// sign-in, Folders at a new watch of images or PDFs, or at a new bank
+// (features/dashboard/setup.js): each opens Sources
+// at a new one's pane: Google's sign-in, a watch of images or PDFs, a bank
 // account. Nothing is made until it is finished there; an entry's source
 // stays the one it came in by.
 export function addSourceItems() {
   return [
-    { label: t('source.add.email'), icon: KIND_ICONS.email.icon, run: () => runAction('accounts.open', 'new') },
-    { label: t('source.add.scans'), icon: watchType('images').icon, run: () => runAction('folders.add_watch', 'images') },
-    { label: t('source.add.pdfs'), icon: watchType('pdf').icon, run: () => runAction('folders.add_watch', 'pdf') },
+    { label: t('source.add.email'), icon: KIND_ICONS.email.icon, run: () => runAction('sources.add', 'google') },
+    { label: t('source.add.scans'), icon: watchType('images').icon, run: () => runAction('sources.add', 'images') },
+    { label: t('source.add.pdfs'), icon: watchType('pdf').icon, run: () => runAction('sources.add', 'pdf') },
     { label: t('source.add.statements'), icon: watchType('statements').icon, run: () => runAction('bank.add_account') },
   ];
 }

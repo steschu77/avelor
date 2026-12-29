@@ -1120,7 +1120,7 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
         notices[0].starts_with("Reading attachments \u{b7} "),
         "{notices:?}"
     );
-    assert!(notices[0].ends_with("For reading attachments, add an AI provider under Accounts."));
+    assert!(notices[0].ends_with("For reading attachments, add an AI provider under AI models."));
     assert!(notices[1].contains("For the email analysis, add an AI provider"));
 }
 

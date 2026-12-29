@@ -5,7 +5,7 @@
 // filter that leaves what it hides ticked; written on
 // Import as one step to undo, rendered into the expanded vault area while
 // its op is "contacts". Opened from the People lens (Import), the Contacts row of an
-// account on the Accounts page, and Go to. Esc closes it, Ctrl+Enter
+// account's pane under Sources, and Go to. Esc closes it, Ctrl+Enter
 // imports (`registerVaultPage`). Built as it opens, then filled on a change.
 
 import { accEl, keyedList, placeChildren } from '../../core/dom.js';
@@ -38,7 +38,7 @@ const FIELD_NAMES = {
   photo: t('contact.photo'),
 };
 const ACCESS = { read: t('access.read'), full: t('access.full') };
-const HOST_SIDE = ['unsupported', 'not_connected', 'not_found']; // fixed on the Accounts page
+const HOST_SIDE = ['unsupported', 'not_connected', 'not_found']; // fixed on the account's pane
 
 // The open page: { account, read (contacts_read's answer, null while
 // read), error, review, circles (by label), noLabel, ticks, google, circle
@@ -65,7 +65,7 @@ export function pickContactsImport(anchor) {
   const google = [...accounts.values()].find(account => account.kind === 'google');
   showMenu(anchor, [
     { label: t('contacts_import.allow'), dim: true },
-    { label: t('accounts.open'), run: () => runAction('accounts.open', google?.id ?? 'new') },
+    { label: t('sources.open'), run: () => (google ? runAction('sources.open', google.id) : runAction('sources.add', 'google')) },
   ]);
 }
 
@@ -292,7 +292,7 @@ function errorEl(m) {
   if (els.errorOf !== m.error) {
     els.errorOf = m.error;
     els.error = HOST_SIDE.includes(m.error.code)
-      ? notice('error', m.error.message, button(t('accounts.open'), () => runAction('accounts.open', m.account)))
+      ? notice('error', m.error.message, button(t('sources.open'), () => runAction('sources.open', m.account)))
       : failedRetry(m.error.message, () => readContacts(m));
   }
   return els.error;

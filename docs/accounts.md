@@ -14,7 +14,7 @@ assistant's replies the AI account they came through. Each account is a YAML
 file in the vault's `.avelor/accounts/` folder (`accounts.md#account-files`);
 opening another vault switches to its accounts (`accounts::open`, on every
 vault open), and without an open vault there is nowhere to keep an account —
-the Accounts page says so. A file without a valid `id` is skipped, logged
+the Sources and AI models pages say so. A file without a valid `id` is skipped, logged
 and listed on the Vault page as unreadable (`api.md`, `vault_error`); keys
 the app doesn't know are kept.
 
@@ -203,7 +203,7 @@ last-sync: 2026-09-27T10:30:00Z
   * `address`: where the API lives, if not at the provider's default
     address (Ollama: `http://localhost:11434`)
   * `offered`: the models offered wherever a model is picked (ticked on
-    the Accounts page; `accounts.md#model-choice`)
+    the AI models page; `accounts.md#model-choice`)
   * `spend-limit`: USD a month; once this month's calls cost that much,
     the account takes no more until the next month or a higher limit. A
     model without a known price can't be counted, so under a limit it
@@ -235,7 +235,7 @@ new minor version too (`claude-opus-5-6` isn't Opus 5). Ollama on this
 PC is free. It is written after every use: an assistant
 reply, an email or a document analysed, a file read
 (`ai::account_used` → `AiAccounts::record_spend`), so the
-Accounts page's "This month" survives a restart; a stopped reply records
+account's "This month" survives a restart; a stopped reply records
 nothing. The file names the account's `id`; one that names another
 account (left by a removed account of the same name) is not taken over.
 Disconnecting keeps it; removing the account deletes it.
@@ -364,10 +364,13 @@ Go to Avelor, goes on to the access asked for. An unverified client takes
 up to 100 users. A client replaced signs every Google account out, as
 their tokens were issued to the one before: each signs in again.
 
-## The Accounts page <a id="accounts-page"></a>
+## The accounts' panes <a id="account-panes"></a>
 
-Workspace → Accounts (`features/workspace/accounts-page.js`) lists the open vault's
-accounts with a detail pane.
+The open vault's Google accounts are on the Sources page (`ui.md#sources`;
+`features/workspace/google-accounts.js`), its AI providers on a page of their
+own, Workspace → AI models (`features/workspace/ai-accounts.js`): a list with a
+detail pane, which without a provider says what to add. A model picker opens it
+(the action `models.open`). What both share is `features/workspace/accounts.js`.
 
 - **Google**: in a build without a client of its own, the connect pane
   and each Google account's show the user's own above the access rows
@@ -432,7 +435,7 @@ accounts with a detail pane.
   field shows its text with its pen (`penField`, `ui.md#the-pen`);
   edited, Enter or leaving it saves what changed, as a card's field does,
   and Esc cancels, but for one the host checks first: a key, an address,
-  a watch's folder (`import.md#the-folders-page`), which waits for its
+  a watch's folder (`import.md#watch-panes`), which waits for its
   Save.
 
 ## Model choice and the spend limit <a id="model-choice"></a>
@@ -457,13 +460,13 @@ client) or a `Refusal` in the host's words. The page sends no model with
 a request; `aiModelOf(choice)` mirrors the check for its hints. Refused:
 
 - nothing picked: "For conversations, pick a model." (`invalid_argument`), or
-  "add an AI provider under Accounts." without one (`not_connected`);
+  "add an AI provider under AI models." without one (`not_connected`);
 - the account gone: "the picked model's account is gone; pick another
   model.";
-- its key missing: "enter OpenAI's key again under Accounts."
+- its key missing: "enter OpenAI's key again under AI models."
   (`not_connected`);
 - the model no longer offered (unticked): "gpt-5 is no longer offered;
-  tick it under Accounts or pick another model.";
+  tick it under AI models or pick another model.";
 - the spend limit reached: the assistant shows "has reached its spend
   limit" and takes no input; Import scans and the attachments' reading
   pause before their next file, the email analysis before its next email
@@ -484,14 +487,14 @@ each with its price, in and out per million tokens (the account's
 account without its key is dimmed, and a model on this PC
 (`aiModelIsLocal`, `assistant.md#context`) says so: the one that reads
 what is `masked` or `local` (`vault.md#metadata`). Where a pick is refused the page shows
-why (`aiMissingHint`), with a button to Accounts where the fix is there;
+why (`aiMissingHint`), with a button to AI models where the fix is there;
 beside a box in red, nothing picked too, which a tool says itself.
 
 ## Flows
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| H1 | Open the page | Workspace → Accounts → `openVaultOp('accounts')` → `renderAccounts` | — (the accounts came with the vault: `accounts`) | list + detail pane; without a vault, a hint with New vault… and Open a vault… (`ui.md#the-welcome`) |
+| H1 | Open the page | Workspace → Sources or AI models → `openVaultOp` | — (the accounts came with the vault: `accounts`) | list + detail pane; without a vault, a hint with New vault… and Open a vault… (`ui.md#the-welcome`) |
 | H2 | Connect Google | Off/Read/Full per service → "Sign in with Google" → `connectGoogle` | `connect_google {levels}` → the browser opened after the handler → consent (loopback, PKCE) → code redeemed and user info fetched on workers → `GoogleAccounts::connect`: account YAML in `.avelor/accounts/` + DPAPI token `<id>.token` → `account`, `ok {id}` | card; sidebar sources |
 | H3 | Reconnect / change access | same with the account id | as H2 with `{account, levels}`; must be the same email (`wrong_account`) | id and `remote:` links kept |
 | H4 | Cancel sign-in | Cancel | `cancel_connect` → `ok`; the connect answers `cancelled` | — |

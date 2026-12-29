@@ -61,7 +61,7 @@
   border-top: 1px solid var(--c-line);
 }
 
-/* Accounts (Workspace -> Accounts, features/workspace/accounts-page.js): an
+/* Accounts (features/workspace/google-accounts.js, ai-accounts.js): an
    access row's service, its name over its product */
 .accounts__service {
   display: flex;
@@ -269,7 +269,7 @@
   font: 400 var(--fs-body)/1.4 var(--f-serif);
 }
 
-/* Folder watches (Workspace -> Folders, features/workspace/folders.js): cards and panes as on
+/* Folder watches (features/workspace/folders.js): cards and panes as on
    the accounts page; a watch's parts, then its import steps */
 .watch__part {
   display: flex;

@@ -1,7 +1,7 @@
-// Workspace -> Folders (import.md#the-folders-page;
-// api.md#watches): the open vault's folder watches, each reading one folder on this
-// PC. The page follows Workspace -> Accounts: a card per watch, a menu of
-// the watch types, and a new watch's pane that asks for its folder first.
+// The folder watches among the sources (import.md#watch-panes;
+// api.md#watches), each reading one folder on this PC: their cards and panes on
+// the Sources page (sources-page.js), and what adds one: a menu of the watch
+// types, then a new watch's pane, which asks for its folder first.
 // Once the host has found the folder, the watch is saved with its type's
 // file types, and its full pane shows. A bank account is added here with
 // its statements watch, whose folder can wait: its pane asks for the
@@ -11,11 +11,11 @@
 // imports a statements watch's files into its account at once. The sidebar
 // follows `watches_rev` (app.js).
 
-import { accEl, keyedList, placeChildren } from '../../core/dom.js';
+import { accEl, placeChildren } from '../../core/dom.js';
 import { titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
-import { registerAction, registerActions, runAction } from '../../core/actions.js';
+import { registerActions, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { showError, vaultIndexing } from '../../model/state.js';
 import { entities, parseContact, watches } from '../../model/entities.js';
@@ -26,15 +26,15 @@ import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { IMPORT_ICON, KIND_ICONS } from '../../ui/icons.js';
 import {
-  addTile, detailFooter, detailHead, detailPane, draftKind, fillItemCard, fillStat, focusOnPage, itemCard, listDetailPage,
-  listSection, markCurrent, notice, openVaultOp, pageList, registerView, sentDrafts, statCell, stats,
+  addTile, detailFooter, detailHead, detailPane, draftKind, fillItemCard, fillStat, itemCard, notice, sentDrafts, statCell,
+  stats,
 } from '../../ui/page.js';
 import {
   fieldEditKey, fieldEdits, fillPatternField, fillPenField, nameFields, patternField, penField,
 } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { AI_ANALYSIS_OFF, aiPickerWithHint } from './models.js';
-import { vaultButtons } from '../welcome.js';
+import { sourceShown } from './source-shown.js';
 
 // The reading step's key in a watch's `models` (the host's `READ_STEP`).
 export const WATCH_READ_STEP = 'read';
@@ -108,7 +108,8 @@ const WATCH_TYPES = [
   },
 ];
 
-let selectedWatch = null; // a watch id, 'new:<type>' for a new watch's pane, or null
+const render = () => sourceShown.redraw();
+
 const watchDrafts = sentDrafts(); // watch id -> the changes sent, shown until done
 let watchError = null; // { watch, message } from the last failed op
 const knownWatches = new Set(); // the ids of the watches the page knows
@@ -188,7 +189,6 @@ rpcOn('watch_removed', ({ id }) => onWatchRemoved(id));
 
 function onWatch(meta) {
   knownWatches.add(meta.id);
-  if (selectedWatch === null) selectedWatch = meta.id;
 }
 
 function onWatchRemoved(id) {
@@ -197,7 +197,6 @@ function onWatchRemoved(id) {
   for (const key of fieldEdits.keys()) {
     if (key.startsWith(fieldEditKey(id, ''))) fieldEdits.delete(key);
   }
-  if (selectedWatch === id) selectedWatch = watches.keys().next().value ?? null;
 }
 
 // A failed call's message for the page; the host words most of them.
@@ -219,36 +218,26 @@ function watchSetCall(watch, change, shown = {}) {
 
 // Show a new watch's pane, its folder ready for input; a new bank
 // account's, its name.
-function watchStartDraft(type) {
+export function watchStartDraft(type) {
   const draft = `new:${type}`;
   fieldEdits.delete(fieldEditKey(draft, 'folder'));
-  selectedWatch = draft;
+  sourceShown.selected = draft;
   watchError = null;
   accountDraft = newAccountDraft();
-  focusDraft = true;
+  sourceShown.focusDraft = true;
   render();
 }
 
-// The Folders page with a new watch's pane, of `type`: "+ Source"'s
-// entries (the `folders.add_watch` action, features/sources.js).
-function addWatch(type) {
-  watchStartDraft(type);
-  openVaultOp('folders');
-}
-registerAction({ id: 'folders.add_watch', run: addWatch });
-
-// The Folders page with a new bank account's pane: the Bank lens's empty
-// state.
+// Sources with a new bank account's pane: the Bank lens's empty state.
 export function addBankAccount() {
-  addWatch('statements');
+  runAction('sources.add', 'statements');
 }
 
-// The Folders page with the watch `id`'s pane: its source's Settings...
+// Sources with the watch `id`'s pane: its source's Settings...
 // (features/sidebar.js).
 export function openWatch(id) {
-  selectedWatch = id;
   watchError = null;
-  openVaultOp('folders');
+  runAction('sources.open', id);
 }
 
 // Check and store `folder` for `watch` (an id, or 'new:<type>', which
@@ -265,7 +254,7 @@ function watchSaveFolder(watch, folder) {
     const settings = { type: type.type, folder, patterns: type.patterns };
     if (type.read.collect) settings.collect = 'together';
     saved = rpcCall('create_watch', settings).then(({ id }) => {
-      if (selectedWatch === watch) selectedWatch = id;
+      if (sourceShown.selected === watch) sourceShown.selected = id;
     });
   } else {
     saved = watchSetCall(watch, { folder });
@@ -349,7 +338,7 @@ function addAccount() {
   }
   Object.assign(d, { saving: true, error: null, folderError: null });
   rpcCall('create_watch', args).then(({ id }) => {
-    if (selectedWatch === `new:${type.type}`) selectedWatch = id;
+    if (sourceShown.selected === `new:${type.type}`) sourceShown.selected = id;
     if (accountDraft === d) accountDraft = newAccountDraft();
   }, e => {
     Object.assign(d, { saving: false, [e.code === 'file_not_found' ? 'folderError' : 'error']: e.message });
@@ -358,76 +347,13 @@ function addAccount() {
 }
 
 // ----------------------------------------------------------------------------
-// rendering: the page is built as it opens, and again as the vault opens
-// or closes; its cards are kept by watch id, and the detail pane is built
-// for the item selected and filled while it stays
+// rendering: the cards and the panes of the Sources page (sources-page.js)
 
-// The page's elements; `detail`: the pane shown, `{ key, el, fill, first }`
-// (`watchDetail`).
-const els = {};
-// A new pane's first field takes the focus once the pane is built
-// (`watchStartDraft`).
-let focusDraft = false;
-
-// It follows the vault, the watches, the AI accounts (the reading step's
-// model) and the entities (a statements watch's account).
-const render = registerView({
-  id: 'folders',
-  follows: [state => state.vault_path, state => state.watches_rev, state => state.accounts_rev, state => state.entities_rev,
-    state => state.vault_state],
-  shape: state => !!state.vault_path,
-  build: buildFolders,
-  fill: (_state, open) => {
-    if (!open) return;
-    fillWatchList();
-    fillWatchDetail();
-  },
-  placed: open => {
-    if (focusDraft && open) focusOnPage(els.detail.first?.());
-    focusDraft = false;
-  },
-});
-
-function buildFolders(open) {
-  els.list = pageList(t('vault_op.folders'), t('watch.intro'));
-  els.detail = null;
-  if (!open) {
-    els.list.append(accEl('div', 'page-text', t('watch.no_vault')), vaultButtons());
-    els.page = listDetailPage(els.list, detailPane());
-    return els.page;
-  }
-  els.listTop = [...els.list.children];
-  els.cards = keyedList(watch => watch.id, watchCard);
-  els.watchesHead = listSection(t('watch.section.watches'));
-  els.accountsHead = listSection(t('watch.section.accounts'));
-  els.addHead = listSection(t('watch.section.add'));
-  els.addWatch = renderWatchAdd();
-  els.addAccount = renderAccountAdd();
-  els.page = listDetailPage(els.list, detailPane());
-  return els.page;
-}
-
-function fillWatchList() {
-  const all = [...watches.values()];
-  const cards = els.cards(all);
-  const others = cards.filter((_, i) => all[i].type !== 'statements');
-  const statements = cards.filter((_, i) => all[i].type === 'statements');
-  const kind = draftKind(selectedWatch);
-  markCurrent(els.addWatch, !!kind && kind !== 'statements');
-  markCurrent(els.addAccount, kind === 'statements');
-  placeChildren(els.list, [
-    ...els.listTop,
-    ...(others.length ? [els.watchesHead, ...others] : []),
-    ...(statements.length ? [els.accountsHead, ...statements] : []),
-    els.addHead, els.addWatch, els.addAccount,
-  ]);
-}
-
-function watchCard({ id, type }) {
+export function watchCard({ id, type }) {
   const el = itemCard({
     icon: watchType(type).icon,
     onSelect: () => {
-      selectedWatch = id;
+      sourceShown.selected = id;
       render();
     },
   });
@@ -448,13 +374,13 @@ function fillWatchCard(card, watch) {
     title: watchName(settings),
     sub: `${settings.folder || t('watch.folder_unset')} \u00b7 ${patterns}`,
     cut: true,
-    current: watch.id === selectedWatch,
+    current: watch.id === sourceShown.selected,
   });
 }
 
 // "Watch a folder": a menu of the types; choosing one opens its new pane.
 // A statements watch comes with its bank account (`renderAccountAdd`).
-function renderWatchAdd() {
+export function renderWatchAdd() {
   return addTile({
     label: t('watch.add_watch'),
     hint: t('watch.add_watch_hint'),
@@ -470,7 +396,7 @@ function renderWatchAdd() {
 }
 
 // "Add a bank account": the new bank account's pane.
-function renderAccountAdd() {
+export function renderAccountAdd() {
   return addTile({
     label: t('bank.add_account'),
     hint: 'CSV',
@@ -478,28 +404,20 @@ function renderAccountAdd() {
   });
 }
 
-// The pane of what is selected: a new watch's or bank account's, a watch's
-// (a statements watch's without its account apart), or a hint while there
-// is none; built when that changes.
-function fillWatchDetail() {
-  const type = watchType(draftKind(selectedWatch));
-  const watch = watches.get(selectedWatch);
-  let key = 'none';
-  if (type) key = selectedWatch;
-  else if (watch) key = watch.type === 'statements' && !entities.has(watch.account) ? `${watch.id}\ngone` : watch.id;
-  if (els.detail?.key !== key) {
-    els.detail = { key, ...watchDetail(type, watch) };
-    placeChildren(els.page, [els.list, els.detail.el]);
-  }
-  els.detail.fill();
+// What the pane of `selected` is built for, or null if it is no watch's: a
+// new watch's or bank account's, a watch's, a statements watch's without its
+// account apart.
+export function watchDetailKey(selected) {
+  if (watchType(draftKind(selected))) return selected;
+  const watch = watches.get(selected);
+  if (!watch) return null;
+  return watch.type === 'statements' && !entities.has(watch.account) ? `${watch.id}\ngone` : watch.id;
 }
 
-function watchDetail(type, watch) {
+export function watchDetail(selected) {
+  const type = watchType(draftKind(selected));
   if (type) return type.type === 'statements' ? newAccountPane(type) : newWatchPane(type);
-  if (watch) return watchPane(watch);
-  const el = detailPane();
-  el.append(accEl('div', 'page-text', t('watch.none_yet')));
-  return { el, fill: () => {} };
+  return watchPane(watches.get(selected));
 }
 
 // A grid of form rows; `row(label, ...content)` adds one and returns its
@@ -780,7 +698,7 @@ function watchNamePart(id) {
   return { els: [field.wrap, field.note], fill };
 }
 
-// A statements watch's bank account (import.md#the-folders-page): what it
+// A statements watch's bank account (import.md#watch-panes): what it
 // holds, its name (the watch's), bank, number, type and holder, its currency
 // and file as they are. Import writes the new files into the account at
 // once, once the folder is chosen. Without its account, a note.
@@ -954,7 +872,7 @@ function watchFolderPart(id) {
 
 // The import process: the type's read step, which always runs, then the
 // analysis and Keep original, each switched by its check
-// (import.md#the-folders-page); a step that sends the file to an AI shows
+// (import.md#watch-panes); a step that sends the file to an AI shows
 // the model it runs with, picked there (accounts.md#model-choice).
 function watchSteps(id, type) {
   const part = accEl('div', 'watch__part');
