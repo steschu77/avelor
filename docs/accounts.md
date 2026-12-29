@@ -369,7 +369,9 @@ their tokens were issued to the one before: each signs in again.
 The open vault's Google accounts are on the Sources page (`ui.md#sources`;
 `features/workspace/google-accounts.js`), its AI providers on the next tab
 of Settings, AI models (`features/workspace/ai-accounts.js`): a list with a
-detail pane, which without a provider says what to add. A model picker opens it
+detail pane, which without a provider says what to add. Under the list, What AI
+may read sets the classification of what has none of its own
+(`set_vault_settings`, `vault.md#vault-config`). A model picker opens the page
 (the action `models.open`). What both share is `features/workspace/accounts.js`.
 
 - **Google**: in a build without a client of its own, the connect pane

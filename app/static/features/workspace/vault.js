@@ -9,11 +9,9 @@ import { registerAction } from '../../core/actions.js';
 
 import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
-import { aliases, vaultSettings } from '../../model/entities.js';
+import { aliases } from '../../model/entities.js';
 import { showError } from '../../model/state.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { accSeg, setSeg } from '../../ui/segmented.js';
-import { CLASSIFICATIONS } from './models.js';
 import { trySave } from '../../model/documents.js';
 import { structureCall } from '../../model/structure.js';
 import { registerView } from '../../ui/page.js';
@@ -57,7 +55,7 @@ function buildVault(open) {
   const head = accEl('div', 'page-head');
   head.append(els.name, els.summary);
   els.path = accEl('div', 'mono truncate-start');
-  els.always = [head, els.path, vaultActions(), classificationPart()];
+  els.always = [head, els.path, vaultActions()];
   els.merged = mergedPart();
   els.errors = accEl('div', 'vault__errors');
   els.errorsOf = null;
@@ -68,7 +66,6 @@ function fillVault(state) {
   els.name.textContent = state.vault_name;
   els.summary.textContent = vaultSummary(state);
   els.path.textContent = state.vault_path;
-  fillClassification();
   if (aliases.size) fillMerged(state);
   if (state.vault_errors !== els.errorsOf) fillErrors(state.vault_errors);
   placeChildren(els.page, [
@@ -97,29 +94,6 @@ function vaultActions() {
   change.addEventListener('click', switchVault);
   actions.append(reveal, rebuild, change);
   return actions;
-}
-
-// What reaches a model of what has no classification of its own
-// (vault.md#vault-config, `set_vault_settings`).
-const classification = () => vaultSettings().classification ?? 'open';
-
-function classificationPart() {
-  const part = accEl('div', 'vault__class');
-  part.append(accEl('div', 'label section-head', t('vault.classification')));
-  const options = CLASSIFICATIONS.map(([value, label, means]) => [value, label, { title: means }]);
-  els.classSeg = accSeg(t('vault.classification'), options, classification(), picked => {
-    rpcCall('set_vault_settings', { classification: picked }).catch(e => showError(e.message));
-  });
-  els.means = accEl('div', 'meta');
-  part.append(els.classSeg, els.means);
-  return part;
-}
-
-function fillClassification() {
-  const current = classification();
-  setSeg(els.classSeg, current);
-  const means = CLASSIFICATIONS.find(([value]) => value === current)?.[2] ?? '';
-  els.means.textContent = t('vault.classification_note', { means });
 }
 
 // The contacts merged into others, whose old ids still find the kept ones

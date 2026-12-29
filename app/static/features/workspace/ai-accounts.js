@@ -1,5 +1,5 @@
 // Workspace -> AI models (accounts.md#account-panes): the open vault's AI
-// providers and the menu that adds one, an account's card and pane, and the
+// providers, the menu that adds one and what AI may read, an account's card and pane, and the
 // pane of a new one until its key or address checks out. A required field (the
 // key, Ollama's address) stays an input until the host has checked it; then it
 // shows as text with its pen. A model picker's way here is the `models.open`
@@ -10,17 +10,18 @@ import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { store } from '../../model/state.js';
+import { showError, store } from '../../model/state.js';
 import { accounts, vaultSettings, watches } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import {
   addTile, detailHead, detailPane, draftKind, fillItemCard, fillStat, focusOnPage, itemCard, keptFailedRetry, listDetailPage,
   listSection, markCurrent, notice, openVaultOp, pageList, registerView, sentDrafts, stat, statCell, stats,
 } from '../../ui/page.js';
+import { accSeg, setSeg } from '../../ui/segmented.js';
 import { vaultButtons } from '../welcome.js';
 import { fieldEditKey, fieldEdits, fillPenField, penField } from '../../ui/field.js';
 import {
-  AI_PROVIDERS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
+  AI_PROVIDERS, CLASSIFICATIONS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
 } from './models.js';
 import { WATCH_READ_STEP, watchType } from './folders.js';
 import { accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
@@ -300,6 +301,8 @@ function buildModels(open) {
   els.providersHead = listSection(t('accounts.ai_providers'));
   els.addHead = listSection(t('models.section.add'));
   els.add = renderAiConnect();
+  els.readsHead = listSection(t('models.reads'));
+  els.reads = readsPart();
   els.page = listDetailPage(els.list, detailPane());
   return els.page;
 }
@@ -312,8 +315,9 @@ function fillList() {
   placeChildren(els.list, [
     ...els.listTop,
     ...(all.length ? [els.providersHead, ...els.cards(all)] : []),
-    els.addHead, els.add,
+    els.addHead, els.add, els.readsHead, els.reads.el,
   ]);
+  els.reads.fill();
 }
 
 function fillDetail() {
@@ -374,6 +378,29 @@ function fillAiCard(card, account) {
     sub: meta,
     current: account.id === selected,
   });
+}
+
+// ----------------------------------------------------------------------------
+// what AI may read: what reaches a model of what has no classification of its
+// own (vault.md#vault-config, `set_vault_settings`)
+
+const classification = () => vaultSettings().classification ?? 'open';
+
+function readsPart() {
+  const el = accEl('div', 'ai-reads');
+  const options = CLASSIFICATIONS.map(([value, label, means]) => [value, label, { title: means }]);
+  const seg = accSeg(t('models.reads'), options, classification(), picked => {
+    rpcCall('set_vault_settings', { classification: picked }).catch(e => showError(e.message));
+  });
+  const note = accEl('div', 'meta');
+  el.append(seg, note);
+  const fill = () => {
+    const current = classification();
+    setSeg(seg, current);
+    const means = CLASSIFICATIONS.find(([value]) => value === current)?.[2] ?? '';
+    note.textContent = t('models.reads_note', { means });
+  };
+  return { el, fill };
 }
 
 // "AI provider": a menu of the providers; choosing one opens its new pane.

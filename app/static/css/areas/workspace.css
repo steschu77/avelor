@@ -341,12 +341,19 @@
   gap: 8px;
 }
 
-/* the vault's default classification (features/workspace/vault.js) */
-.vault__class {
+/* what AI may read (features/workspace/ai-accounts.js) */
+.ai-reads {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+}
+
+/* two by two: the four in a row are wider than the list in some languages */
+.ai-reads .seg {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 
 /* the contacts merged into others, and Tidy up */
