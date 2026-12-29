@@ -45,7 +45,7 @@ Avelor is an early version, for people who don't mind building it and setting it
 - **AI providers**, only the ones you set up, and only what a conversation or an analysis sends them. A local Ollama model keeps it on your PC.
 - **Nothing else.** No telemetry, no crash reports, no update check. The app's page loads nothing from the web, not even the images an email links to.
 
-The window shows its page in the system's web view (WebView2 on Windows, WebKitGTK on Linux), under the system's settings. Help and settings → About in the app says the same.
+The window shows its page in the system's web view (WebView2 on Windows, WebKitGTK on Linux), under the system's settings. Help → About in the app says the same.
 
 ## Features
 
@@ -103,7 +103,7 @@ Avelor through Alex's story, the one behind the sample vault:
 [![Gone in 60 Documents](docs/images/gone.webp)](https://youtu.be/mGvF7rzJQkk)
 
 Avelor signs in to Google through a Desktop client of your own Google
-Cloud project, given under Sources
+Cloud project, given under Settings → Sources
 ([how to make one](docs/accounts.md#own-client)), or through the build's,
 if `AVELOR_GOOGLE_CLIENT_ID` and `AVELOR_GOOGLE_CLIENT_SECRET` are in its
 environment.

@@ -48,7 +48,7 @@ account's last filter (`accounts.md#google-file`).
 
 ## Email auto-sync <a id="email-auto-sync"></a>
 
-The Email row of a connected account's access (Workspace → Sources) has an
+The Email row of a connected account's access (Settings → Sources) has an
 Auto-sync check. Ticked, the account fetches new email on its own: the email
 that matches the filter set up underneath (Fetch email's filter form,
 `renderEmailFilterForm`, without the date) and arrived since auto-sync was

@@ -57,6 +57,11 @@
   box-shadow: 0 1px 0 var(--c-paper);
 }
 
+/* the tabs of Settings, in the vault area's head: on its bottom border */
+.area-tabs {
+  align-self: flex-end;
+}
+
 /* Back and Forward, before the tabs */
 .topbar__history {
   align-self: center;

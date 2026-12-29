@@ -211,7 +211,7 @@ cardsBtn.addEventListener('click', () => {
 
 $('dash-show-all').addEventListener('click', () => saveLayout(layout().order, new Set()));
 
-// Getting started (Help and settings, Go to): the Dashboard with its card,
+// Getting started (Help, Go to): the Dashboard with its card,
 // shown again if it was closed.
 registerAction({
   id: 'help.getting_started', group: 'help', title: t('dash.card.setup'), icon: '#i-checkmark',

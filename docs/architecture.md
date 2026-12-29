@@ -701,7 +701,7 @@ nothing imports `app.js`.
 | `features/new.js`, `features/linked.js` | New: the menu of types, each made at once (`panel.md#new-entries`); the Tasks tab: the tasks linked to what is shown, + Task one linked to it; the Linked tab: links to, linked from, a search to link to |
 | `features/workspace/vault.js` | the Vault page; `switchVault`, `revealVault`, Rebuild index, Tidy up for merged contacts |
 | `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
-| `features/workspace/settings.js` | the Settings page (`ui.md#settings`), its rows as commands, Help and settings |
+| `features/workspace/settings.js` | the Settings page (`ui.md#settings`), its tabs, the rows of General as commands, Help |
 | `features/workspace/about.js` | the About page (`ui.md#about`) |
 | `features/assistant/tree.js`, `features/assistant/proposals.js`, `features/assistant/chat.js`, `features/assistant/assistant.js` | conversation tree helpers; the tasks a reply proposes; a chat with the assistant, in any element (`createChat`); the panel's, about what it shows; the lens's is `features/lenses/assistant.js` |
 | `features/layout.js` | the shell's layout: the resizing grips with the widths in the preferences, the vault area's and the panel's layout, the page items, the sidebar's sections, the panel's close, open and expand buttons |

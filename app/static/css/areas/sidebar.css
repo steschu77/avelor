@@ -1,5 +1,5 @@
 /* The sidebar (features/sidebar.js): the words box (features/words.js),
-   the vault panel's sections and items, Help and settings at its foot, the
+   the vault panel's sections and items, Help at its foot, the
    expanded vault area (ui/page.js), and the jobs panel (features/jobs.js). */
 
 .sidebar {
@@ -42,7 +42,7 @@
   direction: ltr;
 }
 
-/* Help and settings, under what scrolls */
+/* Help, under what scrolls */
 .sidebar__foot {
   flex: none;
   padding: 5px 0;

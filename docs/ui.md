@@ -23,8 +23,8 @@ grips to resize them; the widths are remembered across restarts
 (`ui.md#preferences`). The right panel can also be half-open, with the
 assistant beside the card (`assistant.md#conversations`). Opening a panel never
 moves the main view's layout. The expanded vault area hosts the
-pages: the Workspace pages (Sources, AI models, Vault, Trash), Settings
-(`ui.md#settings`), About (`#about`), Fetch email, Import scans, Import
+Workspace pages (Settings with its tabs, `ui.md#settings`; Vault;
+Trash), About (`#about`), Fetch email, Import scans, Import
 contacts (`#contacts-import`), Set the dates
 (`#set-the-dates`) and New vault (`#the-welcome`). It is
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
@@ -80,7 +80,7 @@ the lens tabs, Filter by words, New, the Projects and Sources rows, + Project,
 + Source and the Workspace pages) is greyed and titled "Open a vault
 first"; a press on it, and Ctrl+N, says so in the status bar instead ("This
 needs a vault. Make or open one first.") with New vault… and Open a
-vault… (`askForVault`). Help and settings and Go to stay. The pages that
+vault… (`askForVault`). Settings, Help and Go to stay. The pages that
 say they need a vault (Sources, AI models, Vault, Settings' "You in a
 vault") carry the same two buttons (`vaultButtons`). The vault button's
 menu has New vault… and Open a vault… without a vault; with one, Switch
@@ -185,9 +185,8 @@ the Vault page alone.
   statements…. Each opens Sources (`#sources`) with a new one's pane:
   Google's sign-in, a watch of that kind, a bank account. Nothing is made
   until it is finished there, and an entry's source stays the one it came in by.
-- **Workspace**: Sources (`#sources`), AI models (`accounts.md#account-panes`),
-  Vault, Trash.
-- **Help and settings**: at the foot, under what scrolls, a menu: Getting
+- **Workspace**: Settings (`ui.md#settings`), Vault, Trash.
+- **Help**: at the foot, under what scrolls, a menu: Getting
   started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`),
   Settings (`ui.md#settings`) and About (`ui.md#about`).
 
@@ -268,7 +267,7 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
   enough time has passed, this will look messier than you can imagine."
   Once all are done, the card closes itself, as its × does, once a run:
   the Cards menu has it unchecked, and checking it, Show all cards or
-  Getting started (Help and settings, Go to) shows it again, to stay.
+  Getting started (Help, Go to) shows it again, to stay.
 - **Week** (full width): seven days from today, or the calendar week from
   Monday (the `week_start` preference, from the card's gear), with
   previous, next and Today; each day its open tasks due ("due") and its
@@ -914,8 +913,8 @@ buttons before the lens tabs, Alt+Left and Alt+Right, the mouse's back and
 forward buttons, and Go to. The places are kept in `model/history.js`, at most
 100, from the opening of a vault until the next one opens; none over a restart.
 
-- **A place** is the lens, or the Workspace page over it, Settings and About
-  among them, with the panel's selection (`panel.md#panel-state`); the day
+- **A place** is the lens, or the Workspace page over it, each tab of Settings
+  and About among them, with the panel's selection (`panel.md#panel-state`); the day
   only in the Calendar. The filter and the panel's width aren't part of it and
   stay as they are: a click on a project has no way back.
 - **A step** is every change to another place, whatever made it: a click, a
@@ -942,7 +941,7 @@ finds places, entries, commands and keys by name (`features/palette.js`, the
 blocks of rows `features/palette-found.js`). With nothing typed it lists what
 was shown before, then the commands: the actions that have a group and apply now
 (`architecture.md#actions`), under their groups: New, Edit (Rename, F2,
-`#the-pen`; Duplicate, `panel.md#card-actions`; Undo and Redo, `saving.md#undo`), Assistant, Get things in, Go to (the lenses, the Workspace pages, Settings, the next and the
+`#the-pen`; Duplicate, `panel.md#card-actions`; Undo and Redo, `saving.md#undo`), Assistant, Get things in, Go to (the lenses, the Workspace pages, the tabs of Settings each, the next and the
 previous area), Filter, Window, Vault, Settings (a row of the page each,
 which it opens with the focus there) and Help. What the vault has brings its
 own: an enabled folder watch its import, an account's Email its Fetch email,
@@ -961,7 +960,7 @@ a checked calendar its sync.
 - **What is found** stands in blocks, the one with the best fit first, and
   of two alike in this order; within a block the best fit first, of entries
   alike the newest (`foundBlocks`):
-  - **Go to**: the places: the lenses, the Workspace pages and Settings,
+  - **Go to**: the places: the lenses, the Workspace pages, the tabs of Settings each,
     All Projects, No project, each project (an archived one after the
     others), All Sources and each source, with its entries counted. A
     project or a source is the filter then, as a press on its row in the
@@ -1004,8 +1003,8 @@ folder and opens its card in the side panel, the title being typed
 
 ## Sources <a id="sources"></a>
 
-Where the vault's things come from: the Workspace page, + Source's and a
-source's Settings… (`features/workspace/sources-page.js`). Its list has the
+Where the vault's things come from: a tab of Settings, where + Source and a
+source's Settings… lead (`features/workspace/sources-page.js`). Its list has the
 Google accounts, the folder watches, the bank accounts with their statements,
 then what adds each; beside it stands the pane of the one selected
 (`accounts.md#account-panes`, `import.md#watch-panes`), a new one's asking for
@@ -1017,13 +1016,20 @@ id, and `sources.add`, with the kind.
 
 ## Settings <a id="settings"></a>
 
-How Avelor works for the user on this PC, not for the vault: the page of Help
-and settings, of Ctrl+, and of Go to (`features/workspace/settings.js`). Its
+What is set up, on three tabs in the vault area's head
+(`features/workspace/settings.js`): **General**, below; **Sources**
+(`#sources`); **AI models** (`accounts.md#account-panes`). Settings in
+Workspace and Ctrl+, open General; Go to lists each. Each tab is an op of the
+vault area (`settings`, `sources`, `models`), so Back and Forward lead from one
+to the other. The arrows go along the tabs, Enter shows one
+(`ui.md#keys-and-actions`). Another vault opening leaves all three open.
+
+**General** is how Avelor works for the user on this PC, not for the vault. Its
 list names the page's parts with what they are set to now, a press goes to
 the part, and what is set on other pages, a press goes there; it stays while
 the parts scroll. A row is a setting's name over what it does, its controls
 at the end. A change takes effect at once, and one that waits for the next
-start says so in the row. Another vault opening leaves the page open.
+start says so in the row.
 
 - **Look and language**, in every vault (`config.yaml`,
   `architecture.md#storage`):
@@ -1058,8 +1064,8 @@ The page is a page of parts (`partsPage`, `ui/page.js`), as About is.
 
 ## About <a id="about"></a>
 
-Which Avelor this is and what it comes with: the last row of Help and
-settings and a page of Go to (`features/workspace/about.js`), its list
+Which Avelor this is and what it comes with: the last row of Help
+and a page of Go to (`features/workspace/about.js`), its list
 beside its parts as Settings' is, from the host's `about` (`about.rs`),
 asked once.
 

@@ -159,20 +159,25 @@
             data-needs-vault data-t="sidebar.add_source"></a>
 
           <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.workspace"></span></div>
-          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="sources" data-t-data-also="workspace.sources_also" data-needs-vault><svg class="icon"><use href="#i-cloud" /></svg><span data-t="workspace.sources"></span></a>
-          <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="models" data-t-data-also="workspace.models_also" data-needs-vault><svg class="icon"><use href="#i-folder" /></svg><span data-t="workspace.models"></span></a>
+          <a class="nav-item nav-item--compact" id="settings-item" tabindex="0" role="button"><svg class="icon"><use href="#i-settings" /></svg><span data-t="settings.name"></span></a>
           <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="vault" data-t-data-also="workspace.vault_also" data-needs-vault><svg class="icon"><use href="#i-pin" /></svg><span data-t="workspace.vault"></span></a>
           <a class="nav-item nav-item--compact" tabindex="0" role="button" data-vault-op="trash" data-t-data-also="workspace.trash_also" data-needs-vault><svg class="icon"><use href="#i-delete" /></svg><span data-t="workspace.trash"></span></a>
         </div>
 
         <div class="sidebar__foot">
-          <a class="nav-item nav-item--compact" id="help-item" tabindex="0" role="button" aria-haspopup="menu"><svg class="icon"><use href="#i-settings" /></svg><span data-t="settings.help"></span></a>
+          <a class="nav-item nav-item--compact" id="help-item" tabindex="0" role="button" aria-haspopup="menu"><svg class="icon"><use href="#i-info" /></svg><span data-t="settings.help"></span></a>
         </div>
         <div class="jobs" id="jobs"></div>
       </div>
       <div class="sidebar__area" id="vault-area">
         <div class="pane-head">
           <span id="vault-area-title"></span>
+          <!-- the parts of Settings, each an op of its own (features/workspace/settings.js) -->
+          <div class="tabs area-tabs" id="settings-tabs" hidden>
+            <button type="button" id="tab-general" data-t="settings.general"></button>
+            <button type="button" data-vault-op="sources" data-icon="#i-arrow-import" data-t-data-also="workspace.sources_also" data-t="workspace.sources"></button>
+            <button type="button" data-vault-op="models" data-icon="#i-cloud" data-t-data-also="workspace.models_also" data-t="workspace.models"></button>
+          </div>
           <button type="button" class="tool push" id="vault-area-close-btn" data-t-title="page.close"><svg class="icon"><use href="#i-dismiss" /></svg></button>
         </div>
         <div class="sidebar__area-body" id="vault-area-body"></div>

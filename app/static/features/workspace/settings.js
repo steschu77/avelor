@@ -1,9 +1,10 @@
-// Settings (ui.md#settings): how Avelor works for the user on this PC. Its
-// page, a view of the vault area (`registerView`), and the Help and settings
-// menu at the vault panel's foot.
+// Settings (ui.md#settings): its tabs in the vault area's head -- General, Sources
+// (sources-page.js) and AI models (ai-accounts.js), each an op of its own --,
+// General, how Avelor works for the user on this PC, a view of the vault area
+// (`registerView`), and the Help menu at the vault panel's foot.
 
 import { $, accEl, setAria } from '../../core/dom.js';
-import { registerAction, runAction, shortcutText } from '../../core/actions.js';
+import { registerAction, runAction } from '../../core/actions.js';
 import { fileSize } from '../../core/format.js';
 import { rpcCall } from '../../core/rpc.js';
 import { locale, t } from '../../core/text.js';
@@ -12,6 +13,7 @@ import { entities, makeMe, me, setMe } from '../../model/entities.js';
 import { showError, store, vaultIndexing, vaultOpen } from '../../model/state.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
+import { tabStrip } from '../../ui/tab-strip.js';
 import {
   closeVaultArea, fillPartRow, focusOnPage, openVaultOp, partRow, partsPage, registerVaultPage, registerView,
 } from '../../ui/page.js';
@@ -47,7 +49,7 @@ const render = registerView({
 
 function buildSettings() {
   els.parts = partsPage({
-    title: t('settings.name'), text: t('settings.intro'), elsewhere: t('settings.elsewhere'), places: PLACES,
+    title: t('settings.general'), text: t('settings.intro'), elsewhere: t('settings.elsewhere'), places: PLACES,
     ids: ['look', 'you', 'pc'],
   });
   els.languageBox = settingBox('language', box => showMenu(box, languageItems(), { matchWidth: true }));
@@ -75,8 +77,6 @@ function buildSettings() {
 
 // What is set elsewhere: its name, the place, and how it opens.
 const PLACES = [
-  [t('settings.place.sources'), t('workspace.sources'), () => openVaultOp('sources')],
-  [t('settings.place.ai'), t('workspace.models'), () => openVaultOp('models')],
   [t('settings.place.vault'), t('workspace.vault'), () => openVaultOp('vault')],
   [t('settings.place.dashboard'), t('lens.dashboard'), () => {
     closeVaultArea();
@@ -360,10 +360,31 @@ helpItem.addEventListener('click', () => {
   showMenu(helpItem, [
     { label: t('dash.card.setup'), run: () => runAction('help.getting_started') },
     { label: t('palette.shortcuts'), run: () => runAction('keys') },
-    { label: t('settings.name'), hint: shortcutText(SHORTCUT), run: () => openSettings() },
     { label: t('about.name'), separator: true, run: () => runAction('about') },
   ], { matchWidth: true });
 });
 store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vault_op, vault_expanded]) => {
-  setAria(helpItem, 'aria-current', vault_expanded && (vault_op === 'settings' || vault_op === 'about'));
+  setAria(helpItem, 'aria-current', vault_expanded && vault_op === 'about');
+});
+
+// ----------------------------------------------------------------------------
+// The tabs, and Settings in Workspace, marked while one of them is shown
+
+const tabsEl = $('settings-tabs');
+const settingsItem = $('settings-item');
+const TABS = { settings: $('tab-general') }; // op -> its tab
+for (const tab of tabsEl.querySelectorAll('[data-vault-op]')) TABS[tab.dataset.vaultOp] = tab;
+for (const tab of tabsEl.children) {
+  tab.setAttribute('role', 'tab');
+  tab.setAttribute('aria-controls', 'vault-area-body');
+}
+const markTab = tabStrip(tabsEl);
+
+TABS.settings.addEventListener('click', () => openSettings());
+settingsItem.addEventListener('click', () => openSettings());
+store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vault_op, vault_expanded]) => {
+  const tab = vault_expanded ? TABS[vault_op] : undefined;
+  tabsEl.hidden = !tab;
+  setAria(settingsItem, 'aria-current', !!tab);
+  if (tab) markTab(tab);
 });

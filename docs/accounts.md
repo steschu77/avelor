@@ -367,8 +367,8 @@ their tokens were issued to the one before: each signs in again.
 ## The accounts' panes <a id="account-panes"></a>
 
 The open vault's Google accounts are on the Sources page (`ui.md#sources`;
-`features/workspace/google-accounts.js`), its AI providers on a page of their
-own, Workspace → AI models (`features/workspace/ai-accounts.js`): a list with a
+`features/workspace/google-accounts.js`), its AI providers on the next tab
+of Settings, AI models (`features/workspace/ai-accounts.js`): a list with a
 detail pane, which without a provider says what to add. A model picker opens it
 (the action `models.open`). What both share is `features/workspace/accounts.js`.
 
@@ -494,7 +494,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| H1 | Open the page | Workspace → Sources or AI models → `openVaultOp` | — (the accounts came with the vault: `accounts`) | list + detail pane; without a vault, a hint with New vault… and Open a vault… (`ui.md#the-welcome`) |
+| H1 | Open the page | Settings → Sources or AI models → `openVaultOp` | — (the accounts came with the vault: `accounts`) | list + detail pane; without a vault, a hint with New vault… and Open a vault… (`ui.md#the-welcome`) |
 | H2 | Connect Google | Off/Read/Full per service → "Sign in with Google" → `connectGoogle` | `connect_google {levels}` → the browser opened after the handler → consent (loopback, PKCE) → code redeemed and user info fetched on workers → `GoogleAccounts::connect`: account YAML in `.avelor/accounts/` + DPAPI token `<id>.token` → `account`, `ok {id}` | card; sidebar sources |
 | H3 | Reconnect / change access | same with the account id | as H2 with `{account, levels}`; must be the same email (`wrong_account`) | id and `remote:` links kept |
 | H4 | Cancel sign-in | Cancel | `cancel_connect` → `ok`; the connect answers `cancelled` | — |

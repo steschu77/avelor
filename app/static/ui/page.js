@@ -62,8 +62,8 @@ export function draftKind(selected) {
 // vault operations: selecting one titles the vault area and expands the panel
 const vaultOpTitles = {
   new: t('vault_op.new'),
-  sources: t('workspace.sources'),
-  models: t('workspace.models'),
+  sources: t('settings.name'),
+  models: t('settings.name'),
   vault: t('vault_op.vault'),
   settings: t('settings.name'),
   about: t('about.name'),
