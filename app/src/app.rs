@@ -432,6 +432,10 @@ pub struct App {
     /// The long operations running (`jobs`).
     pub jobs: Jobs,
 
+    /// The vault to open once the jobs of the open one have ended
+    /// (`api::switch_to`), and whether its catalog starts over.
+    pub pending_vault: Option<(PathBuf, bool)>,
+
     /// The documents in the page's editors (`documents`): those in edit
     /// mode, and the app's version of each one in conflict.
     pub documents: DocumentState,
@@ -499,6 +503,7 @@ impl App {
             indexing: Indexing::default(),
             superseding: HashMap::new(),
             jobs: Jobs::default(),
+            pending_vault: None,
             documents: DocumentState::default(),
             new_entries: NewEntries::default(),
             email: EmailState::default(),

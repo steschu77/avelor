@@ -10,6 +10,7 @@ use crate::accounts;
 use crate::app::App;
 use crate::app::Prefs;
 use crate::calendar;
+use crate::chat;
 use crate::documents;
 use crate::email;
 use crate::google;
@@ -186,16 +187,51 @@ pub fn new_vault(app: &mut App, req: Req, name: &str, parent: Option<PathBuf>) {
 
 // ----------------------------------------------------------------------------
 /// Remember `root` as the vault, then open it once the work bound to the
-/// open vault has stopped (`App::switch_vault_when_stopped`).
+/// open vault has stopped (`switch_vault_when_stopped`).
 pub(crate) fn switch_to(app: &mut App, root: PathBuf) {
     app.remember_vault(root.clone());
-    app.switch_vault_when_stopped(root, false);
+    switch_vault_when_stopped(app, root, false);
+}
+
+// ----------------------------------------------------------------------------
+/// Open `root` once the work bound to the open vault has stopped: the
+/// assistant's replies being written keep what they have so far (as Stop
+/// does), and the vault's jobs are stopped, a sync first recording what it
+/// already did. A newer switch replaces this one. `rebuild` empties the
+/// vault's catalog first (`vault.md#catalog`).
+fn switch_vault_when_stopped(app: &mut App, root: PathBuf, rebuild: bool) {
+    chat::stop_all(app);
+    app.pending_vault = Some((root, rebuild));
+    app.stop_vault_jobs(open_pending_vault);
+}
+
+// ----------------------------------------------------------------------------
+/// Open the vault of a pending switch; a reply begun while it waited is
+/// stopped first.
+fn open_pending_vault(app: &mut App) {
+    if let Some((root, rebuild)) = app.pending_vault.take() {
+        chat::stop_all(app);
+        open_vault(app, &root, rebuild);
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Rebuild index: open the vault again with its catalog emptied, as a
+/// switch to it does. With a switch waiting, its vault is the one rebuilt.
+/// False when no vault is open or waiting.
+fn rebuild_when_stopped(app: &mut App) -> bool {
+    let waiting = app.pending_vault.as_ref().map(|(root, _)| root.clone());
+    let Some(root) = waiting.or_else(|| app.vault.root().map(Path::to_path_buf)) else {
+        return false;
+    };
+    switch_vault_when_stopped(app, root, true);
+    true
 }
 
 // ----------------------------------------------------------------------------
 /// `rebuild_index` (`api.md#vault-cmds`).
 pub fn rebuild_index(app: &mut App, req: Req) {
-    if app.rebuild_when_stopped() {
+    if rebuild_when_stopped(app) {
         req.ok(());
     } else {
         req.fail(Error::NotInitialized, Text::new("vault.none_open"));
@@ -425,6 +461,7 @@ mod tests {
     use crate::google::oauth::GoogleClient;
     use crate::testing::parse;
     use crate::testing::{Harness, shown};
+    use crate::{calendar, scans};
     use av_google::auth::OAuth;
     use av_llm::Provider;
     use serde_json::Value;
@@ -824,5 +861,89 @@ mod tests {
         h.run_queue();
         let sent = parse(&h.take());
         assert_eq!(sent, [json!({ "ev": "history", "data": { "step": -1 } })]);
+    }
+
+    // ------------------------------------------------------------------------
+    /// A vault with a note, beside the harness's own.
+    fn other_vault(h: &Harness) -> PathBuf {
+        let other = h.vault().parent().unwrap().join("other");
+        fs::create_dir_all(&other).unwrap();
+        fs::write(other.join("n1.md"), note(1)).unwrap();
+        other
+    }
+
+    // ------------------------------------------------------------------------
+    fn note(i: usize) -> String {
+        let id = Id::generate();
+        format!("---\nid: {id}\ntitle: Note {i}\ndocument: {{}}\n---\nBody\n")
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_vault_switch_waits_for_the_jobs_bound_to_the_vault() {
+        let mut h = Harness::with_vault("switch-wait", &[("n0.md", note(0))]);
+        let other = other_vault(&h);
+
+        let sync = h
+            .app
+            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
+        h.take();
+        switch_to(&mut h.app, other.clone());
+        h.run_queue();
+        let sent = parse(&h.take());
+        assert_eq!(
+            events(&sent, "job")[0]["data"]["state"],
+            "stopping",
+            "the sync was stopped"
+        );
+        assert!(events(&sent, "vault").is_empty(), "{sent:?}");
+        assert_eq!(h.app.vault.root(), Some(h.vault().as_path()));
+
+        h.app.end_job(sync, vec![Text::new("job.stopped")]);
+        h.wait_indexed();
+        let sent = parse(&h.take());
+        assert!(!events(&sent, "vault").is_empty(), "{sent:?}");
+        assert_eq!(h.app.vault.root(), Some(other.as_path()));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_rebuild_while_a_switch_waits_rebuilds_the_vault_switched_to() {
+        let mut h = Harness::with_vault("switch-rebuild", &[("n0.md", note(0))]);
+        let other = other_vault(&h);
+
+        let sync = h
+            .app
+            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
+        switch_to(&mut h.app, other.clone());
+        assert!(rebuild_when_stopped(&mut h.app));
+        h.run_queue();
+        assert_eq!(h.app.vault.root(), Some(h.vault().as_path()), "still waits");
+
+        h.app.end_job(sync, vec![Text::new("job.stopped")]);
+        h.wait_indexed();
+        assert_eq!(h.app.vault.root(), Some(other.as_path()));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_vault_switch_stops_the_reading_of_scans_too() {
+        let mut h = Harness::with_vault("switch-read", &[("n0.md", note(0))]);
+        let other = other_vault(&h);
+
+        // Its watch and its AI account belong to the vault.
+        let read = h
+            .app
+            .start_job(&scans::READ, Text::new("email.fetching"), 2);
+        h.take();
+        switch_to(&mut h.app, other.clone());
+        h.run_queue();
+        let sent = parse(&h.take());
+        assert_eq!(events(&sent, "job")[0]["data"]["state"], "stopping");
+        assert_eq!(h.app.vault.root(), Some(h.vault().as_path()));
+
+        h.app.end_job(read, vec![Text::new("job.stopped")]);
+        h.wait_indexed();
+        assert_eq!(h.app.vault.root(), Some(other.as_path()));
     }
 }

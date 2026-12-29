@@ -266,11 +266,11 @@ of reach, the key refused, nothing left to pay with, the model gone, too
 many requests (`ai::meets_all`). The item that met it is asked again on
 Resume, not counted as failed. Stop ends a paused job as a running one. A
 vault switch stops the jobs bound to the vault and the assistant's replies,
-and opens the new vault once they have ended (`switch_vault_when_stopped`),
-stopping a reply begun meanwhile; Rebuild index opens the same vault this
-way. Those that keep a journal go on when their vault is open again
-(`#journal`). A new long operation becomes a job through this helper, not a
-slot with callbacks of its own.
+and opens the new vault once they have ended (`switch_to` in `api.rs`,
+through `App::stop_vault_jobs`), stopping a reply begun meanwhile; Rebuild
+index opens the same vault this way. Those that keep a journal go on when
+their vault is open again (`#journal`). A new long operation becomes a job
+through this helper, not a slot with callbacks of its own.
 
 ### Calls to a model <a id="model-calls"></a>
 
@@ -507,9 +507,9 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` (with tools and tool calls too) |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
-| `jobs.rs` | the jobs helper: a job's kind (`JobKind`); start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, the vault switch that waits for the old vault's jobs, and Rebuild index's reopen (`rebuild_when_stopped`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
+| `jobs.rs` | the jobs helper: a job's kind (`JobKind`); start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, what waits for the end of the vault's jobs (`stop_vault_jobs`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
 | `journal.rs` | a job's journal on this PC (`Journal`, `Work`, its lines) and what a vault's journals say is left (`left`): the chain, what ended the app twice; its tests |
-| `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
+| `api.rs` | `ready`, vault open (with its accounts, watches and settings), switch, once the old vault's jobs have ended, reveal and `rebuild_index`, `set_prefs`, `open_url`, `open_file` and the types it opens (`may_open`), a navigation the web view refused (`open_refused`), `page_error` |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the conflict copy shared with calendar sync (`keep_conflict_copy`, `keep_held`); their dispatch tests |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |
 | `structure.rs` | the structural commands: `create_entity`, `duplicate_entity`, threads, projects (`create_project`, `set_project`), titles, stars, archiving, labels, links (a transaction's too), `edit_entities`, deletes, `reload_entity`; their answers; their dispatch tests |

@@ -1,7 +1,6 @@
 //! Long operations as jobs (`architecture.md#jobs`).
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 
 use av_utils::cancel::Cancel;
 use av_utils::error::Error;
@@ -13,7 +12,6 @@ use crate::app::App;
 use crate::journal::{Begun, Done, GoingOn, Head, Journal, Work};
 use crate::protocol::Req;
 use crate::texts::Text;
-use crate::{api, chat};
 
 // ----------------------------------------------------------------------------
 /// A kind of job, declared by the feature that runs it: what the jobs
@@ -66,10 +64,9 @@ struct Pause {
 #[derive(Default)]
 pub struct Jobs {
     running: HashMap<Id, Job>,
-    /// The vault to open once the stopped jobs bound to the open vault have
-    /// ended (`App::switch_vault_when_stopped`), and whether its catalog
-    /// starts over.
-    pending_vault: Option<(PathBuf, bool)>,
+    /// What runs once the stopped jobs bound to the open vault have ended
+    /// (`App::stop_vault_jobs`).
+    then: Option<fn(&mut App)>,
     /// The journal of the job that hands its work on now, which a journal
     /// made meanwhile names (`App::hand_over`).
     after: Option<Id>,
@@ -398,8 +395,8 @@ impl App {
     // ------------------------------------------------------------------------
     /// The job `id` ended, with its `summary`'s parts, which the log keeps
     /// too; one the user started tells it in the status bar as `answer`
-    /// says. One that wasn't stopped did all its steps. Then a pending vault
-    /// switch may go on.
+    /// says. One that wasn't stopped did all its steps. Then what waits for the
+    /// vault's jobs may run (`stop_vault_jobs`).
     pub fn end_job_answering(&mut self, id: Id, summary: Vec<Text>, answer: Option<Answer>) {
         let Some(mut job) = self.jobs.running.remove(&id) else {
             return;
@@ -417,10 +414,10 @@ impl App {
         if let Some(answer) = answer {
             self.answer(answer, job.label, summary);
         }
-        if self.jobs.pending_vault.is_some() {
+        if self.jobs.then.is_some() {
             // Not from inside the job's own continuation, which may still
             // be using the vault.
-            self.ui().send_to_ui(|app| app.open_pending_vault());
+            self.ui().send_to_ui(|app| app.vault_jobs_ended());
         }
     }
 
@@ -527,14 +524,10 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// Open `root` once the work bound to the open vault has stopped: the
-    /// assistant's replies being written keep what they have so far (as Stop
-    /// does), email fetch, calendar sync, the reading of scans and the email
-    /// analyses are stopped, and a sync first records what it already did. A
-    /// newer switch replaces this one. `rebuild` empties the vault's catalog
-    /// first (`vault.md#catalog`).
-    pub fn switch_vault_when_stopped(&mut self, root: PathBuf, rebuild: bool) {
-        chat::stop_all(self);
+    /// Stop the jobs bound to the open vault, their journals kept for when it
+    /// is open again, and run `then` once none of them runs any more: at once,
+    /// or after the last one's end. A newer call's `then` replaces this one.
+    pub fn stop_vault_jobs(&mut self, then: fn(&mut App)) {
         let bound: Vec<Id> = self
             .jobs
             .running
@@ -543,42 +536,22 @@ impl App {
             .map(|(id, _)| *id)
             .collect();
         for id in bound {
-            // A switch leaves the work for when the vault is open again.
             self.close_journal(id);
             stop(self, id);
         }
-        self.jobs.pending_vault = Some((root, rebuild));
-        self.open_pending_vault();
+        self.jobs.then = Some(then);
+        self.vault_jobs_ended();
     }
 
     // ------------------------------------------------------------------------
-    /// Rebuild index: open the vault again with its catalog emptied, as
-    /// a switch to it does. With a switch waiting, its vault is the one
-    /// rebuilt. False when no vault is open or waiting.
-    pub fn rebuild_when_stopped(&mut self) -> bool {
-        let waiting = self
-            .jobs
-            .pending_vault
-            .as_ref()
-            .map(|(root, _)| root.clone());
-        let Some(root) = waiting.or_else(|| self.vault.root().map(Path::to_path_buf)) else {
-            return false;
-        };
-        self.switch_vault_when_stopped(root, true);
-        true
-    }
-
-    // ------------------------------------------------------------------------
-    /// Open the vault of a pending switch, unless a job bound to the open
-    /// vault is still running; a reply begun while it waited is stopped
-    /// first.
-    fn open_pending_vault(&mut self) {
+    /// Run what waits for the vault's jobs (`stop_vault_jobs`), unless one
+    /// still runs.
+    fn vault_jobs_ended(&mut self) {
         if self.jobs.running.values().any(|job| job.kind.vault_bound) {
             return;
         }
-        if let Some((root, rebuild)) = self.jobs.pending_vault.take() {
-            chat::stop_all(self);
-            api::open_vault(self, &root, rebuild);
+        if let Some(then) = self.jobs.then.take() {
+            then(self);
         }
     }
 }
@@ -884,76 +857,28 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_vault_switch_waits_for_the_jobs_bound_to_the_vault() {
-        let mut h = Harness::with_vault("switch-wait", &[note_file(0)]);
-        let other = h.vault().parent().unwrap().join("other");
-        let (name, text) = note_file(1);
-        fs_write(&other.join(name), &text);
+    fn what_waits_for_the_vaults_jobs_runs_once_after_the_last() {
+        let mut h = Harness::new("vault-jobs");
+        let start = |h: &mut Harness, kind| h.app.start_job(kind, Text::new("email.fetching"), 1);
+        let ran = |h: &mut Harness| {
+            h.run_queue();
+            h.take().iter().filter(|text| *text == "then").count()
+        };
+        let then = |app: &mut App| app.post_text("then");
+        let indexing = start(&mut h, &indexing::INDEXING);
+        h.app.stop_vault_jobs(then);
+        assert_eq!(ran(&mut h), 1, "at once: the indexing isn't bound");
 
-        let sync = h
-            .app
-            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
-        h.take();
-        api::switch_to(&mut h.app, other.clone());
-        h.run_queue();
-        let sent = h.take();
-        assert_eq!(
-            events(&sent, "job")[0]["state"],
-            "stopping",
-            "the sync was stopped"
-        );
-        assert!(events(&sent, "vault").is_empty(), "{sent:?}");
-        assert_eq!(h.app.vault.root(), Some(h.vault().as_path()));
-
-        h.app.end_job(sync, vec![Text::new("job.stopped")]);
-        h.wait_indexed();
-        let sent = h.take();
-        assert!(!events(&sent, "vault").is_empty(), "{sent:?}");
-        assert_eq!(h.app.vault.root(), Some(other.as_path()));
-    }
-
-    // ------------------------------------------------------------------------
-    #[test]
-    fn a_rebuild_while_a_switch_waits_rebuilds_the_vault_switched_to() {
-        let mut h = Harness::with_vault("switch-rebuild", &[note_file(0)]);
-        let other = h.vault().parent().unwrap().join("other");
-        let (name, text) = note_file(1);
-        fs_write(&other.join(name), &text);
-
-        let sync = h
-            .app
-            .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
-        api::switch_to(&mut h.app, other.clone());
-        assert!(h.app.rebuild_when_stopped());
-        h.run_queue();
-        assert_eq!(h.app.vault.root(), Some(h.vault().as_path()), "still waits");
-
-        h.app.end_job(sync, vec![Text::new("job.stopped")]);
-        h.wait_indexed();
-        assert_eq!(h.app.vault.root(), Some(other.as_path()));
-    }
-
-    // ------------------------------------------------------------------------
-    #[test]
-    fn a_vault_switch_stops_the_reading_of_scans_too() {
-        let mut h = Harness::with_vault("switch-read", &[note_file(0)]);
-        let other = h.vault().parent().unwrap().join("other");
-        let (name, text) = note_file(1);
-        fs_write(&other.join(name), &text);
-
-        // Its watch and its AI account belong to the vault.
-        let read = h
-            .app
-            .start_job(&scans::READ, Text::new("email.fetching"), 2);
-        h.take();
-        api::switch_to(&mut h.app, other.clone());
-        h.run_queue();
-        assert_eq!(events(&h.take(), "job")[0]["state"], "stopping");
-        assert_eq!(h.app.vault.root(), Some(h.vault().as_path()));
-
-        h.app.end_job(read, vec![Text::new("job.stopped")]);
-        h.wait_indexed();
-        assert_eq!(h.app.vault.root(), Some(other.as_path()));
+        let first = start(&mut h, &calendar::SYNC);
+        let second = start(&mut h, &bank::IMPORT);
+        h.app.stop_vault_jobs(then);
+        assert!(h.app.job_stopping(first) && h.app.job_stopping(second));
+        h.app.end_job(first, Vec::new());
+        assert_eq!(ran(&mut h), 0, "one still runs");
+        h.app.end_job(second, Vec::new());
+        assert_eq!(ran(&mut h), 1);
+        h.app.end_job(indexing, Vec::new());
+        assert_eq!(ran(&mut h), 0, "once");
     }
 
     // ------------------------------------------------------------------------
@@ -965,7 +890,7 @@ mod tests {
             let (name, text) = note_file(i);
             fs_write(&root.join(name), &text);
         }
-        api::switch_to(&mut h.app, root.clone());
+        crate::api::switch_to(&mut h.app, root.clone());
         h.wait_indexed();
         let jobs = events(&h.take(), "job");
         let states: Vec<_> = jobs.iter().map(state).collect();
