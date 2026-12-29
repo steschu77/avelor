@@ -129,6 +129,7 @@ dependencies = [
  "gtk4",
  "libc",
  "log",
+ "miniz_oxide",
  "oxc",
  "pulldown-cmark",
  "serde",

@@ -38,7 +38,7 @@ events from Google Calendar, scanned pictures read by OCR.
 | Constraint | Consequence |
 |---|---|
 | Windows and Linux desktop, Rust host + WebView2 page (WebKitGTK on Linux) | Win32 window and message loop, COM, WinHTTP, DPAPI, WIC (`windows` crate); GTK4 and WebKitGTK 6.0 on Linux (`architecture.md#platforms`) |
-| Minimal dependencies | Only `serde`, `serde_json`, `serde_yaml_ng`, `log`, `pulldown-cmark`, `windows`, `webview2-com` (+ `oxc`, `embed-resource`, `static_vcruntime` at build time); on Linux `gtk4` (with the `gdk_pixbuf` it brings), `webkit6`, `soup3`, `gio`, `glib`, `glib-unix` and `libc` instead of `windows` and `webview2-com`. SQLite is the system's (`winsqlite3.dll`, libsqlite3), a library of the platform as WinHTTP and libsoup are, through a hand-written binding (`av-store`). UUIDv7, dates, the inflater (`av-utils`, from the author's `miniz-rs`) and PDFs (`av-pdf`) are hand-written |
+| Minimal dependencies | Only `serde`, `serde_json`, `serde_yaml_ng`, `log`, `pulldown-cmark`, `windows`, `webview2-com` (+ `oxc`, `embed-resource`, `miniz_oxide`, `static_vcruntime` at build time); on Linux `gtk4` (with the `gdk_pixbuf` it brings), `webkit6`, `soup3`, `gio`, `glib`, `glib-unix` and `libc` instead of `windows` and `webview2-com`. SQLite is the system's (`winsqlite3.dll`, libsqlite3), a library of the platform as WinHTTP and libsoup are, through a hand-written binding (`av-store`). UUIDv7, dates, the inflater (`av-utils`, from the author's `miniz-rs`) and PDFs (`av-pdf`) are hand-written |
 | No npm, no third-party bundler | ES modules, checked and bundled into one classic script by `app/build.rs` with `av-bundle` (`development.md#the-bundled-page`) |
 | Small executable | release profile for size (`architecture.md#build`), no async runtime, PNG icon frames, CSS minified; new code and dependencies are measured with a `bloat` profile (`development.md#measuring-size`) |
 | The vault is the source of truth | No database of record, no drafts (New makes an entity's file at once, `panel.md#new-entries`); every edit is written to the file; the index is built by an indexing; the catalog beside the vault is only a cache of the files (`vault.md#catalog`) |
@@ -487,6 +487,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `main.rs` | logger, panic hook, the config (`load_config`), the run's language (`texts::init`), a failed start's box with the log's folder |
 | `shell.rs` | what the main window decides on every platform: its state, the UI task loop (`run_tasks`) and the re-entrancy net, Close to `App` (`architecture.md#platforms`) |
 | `page.rs` | the page (`app/static/index.html`), the same on every platform, with its preferences, the shipped blueprints, the texts in the run's language, its own filled in (`worded`), the platform's `BRIDGE_JS`, and its content security policy (`with_policy`) |
+| `embedded.rs` | a text the build compressed into the exe, inflated (`text`): the page and the catalogs |
 | `texts.rs` | the catalogs the build wrote, the run's language (`init`, `locale`: its catalog and its tag), the texts the host shows or writes itself (`text`, `filled`, `of`, `Text::render`), a text the page shows (`Text`: a key and its arguments, a date or money among them); its tests |
 | `blueprints.rs` | the shipped blueprints (`app/blueprints/*.yaml`, `vault.md#project`): their facts with their types, checks and labels, read with `shipped`, as the page's data block (`json`), their words keys of the catalogs worded in the run's language; their tests |
 | `sys.rs` | the platform layer: what each backend provides (`architecture.md#platforms`) |
@@ -956,7 +957,8 @@ inlines both into `index.html` in `OUT_DIR`, with the icons of
 the page's sources or a shipped blueprint, or a reference to one that isn't
 there, fails the build), checks the catalogs against the keys the page
 and the host use and writes each language's texts for the host, which hands
-the page the run's (`localization.md#check`), and embeds the
+the page the run's (`localization.md#check`), compresses the page and the
+texts, which the host inflates as it needs them (`embedded.rs`), and embeds the
 manifest, the icon and the version (a VERSIONINFO from the workspace's
 version), on Windows; a manifest whose version isn't the workspace's
 fails the build (`development.md#ci`). On Linux the desktop entry and the icon are

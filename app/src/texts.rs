@@ -8,19 +8,20 @@ use av_utils::datetime::{Date, DateTime};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::embedded;
 use crate::sys;
 
 // ----------------------------------------------------------------------------
-/// A language's catalog, its texts over English's, as JSON (`read`). A formal
-/// one has only the texts that differ from its language's. `form` is how it
-/// addresses the user as the language itself calls it ("du", "Sie"), `says` a
-/// sentence in that form.
+/// A language's catalog, its texts over English's, as compressed JSON
+/// (`read`). A formal one has only the texts that differ from its language's.
+/// `form` is how it addresses the user as the language itself calls it ("du",
+/// "Sie"), `says` a sentence in that form.
 pub struct Catalog {
     pub language: &'static str,
     pub formal: bool,
     form: &'static str,
     says: &'static str,
-    json: &'static str,
+    json: &'static [u8],
 }
 
 include!(concat!(env!("OUT_DIR"), "/texts.rs"));
@@ -171,7 +172,7 @@ fn texts() -> &'static Map<String, Value> {
 /// `Catalog::over`).
 fn read(catalog: &Catalog) -> Map<String, Value> {
     let own = |catalog: &Catalog| -> Map<String, Value> {
-        serde_json::from_str(catalog.json).unwrap_or_default()
+        serde_json::from_str(&embedded::text(catalog.json)).unwrap_or_default()
     };
     let mut catalogs = CATALOGS.iter();
     let base = catalogs.find(|c| catalog.formal && !c.formal && c.language == catalog.language);

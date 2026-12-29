@@ -186,12 +186,22 @@ fn icon_sprite(static_dir: &Path, sources: &[&str]) -> String {
 }
 
 // ----------------------------------------------------------------------------
+/// Write `text` to `out_dir` as `name`, compressed as zlib, for the exe to
+/// embed (`embedded.rs`).
+fn write_compressed(out_dir: &Path, name: &str, text: &str) {
+    let level = 10; // the most miniz_oxide has
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(text.as_bytes(), level);
+    fs::write(out_dir.join(name), compressed).unwrap();
+}
+
+// ----------------------------------------------------------------------------
 /// The page, `index.html` with its CSS, its icons (those its sources and the
 /// shipped blueprints name) and the bundle of `app.js` inlined, and what the
 /// bundle's modules import (`page-deps.txt`); the catalogs the bundle's
 /// texts come from (`build_texts`); and the
 /// markdown selftest with its own bundle (`markdown.md#testing`), which
-/// opens from disk. All are written to `out_dir`. An export no module of the
+/// opens from disk. All are written to `out_dir`, the page also compressed
+/// (`index.html.z`), as the exe has it. An export no module of the
 /// two bundles imports fails the build.
 fn build_pages(root: &Path, out_dir: &Path) {
     let static_dir = root.join("static");
@@ -213,6 +223,7 @@ fn build_pages(root: &Path, out_dir: &Path) {
         "<script type=\"module\" src=\"./app.js\"></script>",
         &process_javascript(&page.js),
     );
+    write_compressed(out_dir, "index.html.z", &html);
     fs::write(out_dir.join("index.html"), html).unwrap();
 
     let selftest = bundle(&static_dir, "editor/markdown.selftest.js");
@@ -245,8 +256,8 @@ const FORM_SAYS: &str = "language.form_says";
 /// and the shipped `blueprints` use; a problem fails the build, each one
 /// listed. Written to `out_dir` as `texts.rs`,
 /// which `texts.rs` includes: each language's texts over English's as JSON,
-/// and of a formal catalog only its own, which the host lays over its
-/// language's (`texts::read`).
+/// compressed in a file of its own (`de.json.z`), and of a formal catalog only
+/// its own, which the host lays over its language's (`texts::read`).
 fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[String]) {
     let mut catalogs = Vec::new();
     for entry in fs::read_dir(root.join("texts")).expect("app has no texts folder") {
@@ -319,11 +330,13 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
             "{file}: no \"{FORM}\", what its language calls the formal address"
         );
         let embedded = if formal { catalog } else { &whole };
+        let name = format!("{}.json.z", catalog.language);
+        write_compressed(out_dir, &name, &embedded.to_json());
+        let json = format!("include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\"))");
         rows.push_str(&format!(
-            "    Catalog {{ language: {language:?}, formal: {formal}, form: {:?}, says: {:?}, json: {:?} }},\n",
+            "    Catalog {{ language: {language:?}, formal: {formal}, form: {:?}, says: {:?}, json: {json} }},\n",
             whole.plain(FORM).unwrap_or_default(),
             whole.plain(FORM_SAYS).unwrap_or_default(),
-            embedded.to_json(),
         ));
     }
     let out = format!("pub static CATALOGS: &[Catalog] = &[\n{rows}];\n");

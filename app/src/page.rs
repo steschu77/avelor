@@ -9,8 +9,13 @@ use av_utils::sha256::sha256;
 use crate::app::Prefs;
 use crate::blueprints;
 use crate::config::Theme;
+use crate::embedded;
 use crate::sys::BRIDGE_JS;
 use crate::texts;
+
+// ----------------------------------------------------------------------------
+/// The page as the build bundled it, compressed.
+const PAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index.html.z"));
 
 // ----------------------------------------------------------------------------
 /// The page's content security policy (`index.html`), empty.
@@ -48,7 +53,7 @@ const ROOT: &str = r#"<html lang="en">"#;
 /// escaped: a value can't end the script element. Last, its policy
 /// (`with_policy`).
 pub fn html(prefs: &Prefs, theme: Theme) -> String {
-    let html = worded(include_str!(concat!(env!("OUT_DIR"), "/index.html")));
+    let html = worded(&embedded::text(PAGE));
     let bridge = format!(r#"<script id="bridge">{BRIDGE_JS}</script>"#);
     let json = serde_json::to_string(prefs).unwrap_or_else(|_| "{}".to_string());
     let prefs = PREFS_BLOCK.replace("{}", &escaped(&json));
@@ -165,6 +170,13 @@ fn escaped(json: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn the_embedded_page_is_the_one_built() {
+        let built = include_str!(concat!(env!("OUT_DIR"), "/index.html"));
+        assert!(embedded::text(PAGE) == built);
+    }
 
     // ------------------------------------------------------------------------
     #[test]

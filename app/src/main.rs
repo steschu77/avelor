@@ -20,6 +20,7 @@ mod config;
 mod contacts;
 mod documents;
 mod email;
+mod embedded;
 mod google;
 mod indexing;
 mod jobs;
