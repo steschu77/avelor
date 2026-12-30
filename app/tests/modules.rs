@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::path::Path;
 
-/// `app` holds every feature's state and `protocol` names every feature's
-/// commands, and the features use both; `main` only declares the modules,
+/// `app` holds every feature's state, `commands` names every feature's
+/// commands and `protocol` runs them, and the features use all three; `main` only declares the modules,
 /// `testing` is for tests.
-const HUBS: [&str; 4] = ["app", "protocol", "main", "testing"];
+const HUBS: [&str; 5] = ["app", "commands", "protocol", "main", "testing"];
 
 const TESTS: &str = "#[cfg(test)]\nmod tests {";
 

@@ -35,11 +35,11 @@ mod import;
 mod previews;
 mod read;
 
-pub(crate) use import::{ImportRequest, scan_import};
-pub(crate) use previews::{PreviewRequest, scan_previews};
+pub(crate) use import::scan_import;
+pub(crate) use previews::scan_previews;
 #[cfg(test)]
 pub(crate) use read::READ;
-pub(crate) use read::{ReadRequest, scan_read};
+pub(crate) use read::scan_read;
 
 // ----------------------------------------------------------------------------
 /// What the app keeps for Import scans.

@@ -18,13 +18,11 @@ mod entities;
 mod fetch;
 mod preview;
 
-pub(crate) use auto_sync::{EmailAutoSync, SyncChange, set_email_sync, vault_opened};
+pub(crate) use auto_sync::{EmailAutoSync, set_email_sync, vault_opened};
 #[cfg(test)]
 pub(crate) use fetch::FETCH;
-pub(crate) use fetch::{FetchChange, FetchRequest, email_fetch, go_on, set_fetch_email};
-pub(crate) use preview::{
-    HeadersRequest, SearchRequest, email_headers, email_labels, email_search,
-};
+pub(crate) use fetch::{email_fetch, go_on, set_fetch_email};
+pub(crate) use preview::{email_headers, email_labels, email_search};
 /// The most matches Fetch email's search lists.
 const MATCH_CAP: usize = 2000;
 

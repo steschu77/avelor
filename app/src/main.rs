@@ -18,6 +18,7 @@ mod calendar;
 mod catalog;
 mod chat;
 mod close;
+mod commands;
 mod config;
 mod contacts;
 mod documents;

@@ -525,7 +525,8 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `catalog.rs` | the catalog's thread (`CatalogThread`, `vault.md#catalog`): `open`, the writes `put`, `forget`, `keep_only`, logged when they fail and leaving the catalog behind, `ask` for a worker; what it holds (`CatalogState::current`, `Unavailable`) |
 | `search.rs` | `search` (`vault.md#search`): an entity's words (`words_of`), the catalog's rows on its thread (`rows_holding`, the agent's `vault_search` too), one rule for them (`holds`), the excerpt; its dispatch tests |
 | `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, its batches into the index, the catalog and the page (`Vault::apply_indexed`, `keep_indexed`, `indexing_done`), `indexing`; then the jobs whose journals say what is left (`go_on`); its dispatch tests |
-| `protocol.rs` | the protocol: envelope, `Command`, router, `Req`; the dispatch tests |
+| `protocol.rs` | the protocol: envelope, `Req`; the dispatch tests |
+| `commands.rs` | the table of the page's commands (`COMMANDS`), their args, `run` |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` (with tools and tool calls too) |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
 | `jobs.rs` | the jobs helper: a job's kind (`JobKind`); start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, what waits for the end of the vault's jobs (`stop_vault_jobs`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
@@ -970,8 +971,8 @@ comes in:
   only when clicked, in the browser.
 - **The services' replies**: Google's and the AI providers' JSON, read
   into types (serde); a reply that doesn't fit is an error, not data.
-- **The page's messages**: each is decoded into a typed command
-  (`protocol.rs`), and names an entity by its id.
+- **The page's messages**: each command's `args` are decoded into a type
+  (`commands.rs`), and name an entity by its id.
 
 Secrets at rest are the system's to protect: DPAPI on Windows, a file only
 the user can read on Linux (`architecture.md#platforms`). The log holds
@@ -1095,5 +1096,5 @@ A feature calls another's functions; the state it keeps in `App` is changed
 only by its own module. The modules of `app/src` form no cycle, which
 `app/tests/modules.rs` checks: what two features need of each other goes
 into a module below both (`edits.rs`, `feature_settings.rs`), or is handed
-over by the caller. `app.rs` and `protocol.rs` are left out, as they name
-every feature and every feature uses them.
+over by the caller. `app.rs`, `commands.rs` and `protocol.rs` are left
+out, as they reach every feature and every feature uses them.

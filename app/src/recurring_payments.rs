@@ -22,8 +22,9 @@ use serde::Deserialize;
 
 use crate::app::App;
 use crate::bank_accounts;
+use crate::commands::TransactionRef;
 use crate::edits;
-use crate::protocol::{Req, TransactionRef};
+use crate::protocol::Req;
 use crate::texts::Text;
 
 /// How many days from an occurrence a transaction still pays it: a debit

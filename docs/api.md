@@ -21,9 +21,10 @@ host → page  {"re": 17, "ok": {…}}                          exactly one repl
              {"ev": "entity", "data": {…}}                  a push
 ```
 
-The host decodes a message in `protocol::on_message` into a `Command` (one
-enum variant per command) and routes it to its feature module's function,
-which answers through a `Req`.
+The host reads a message in `protocol::on_message` and finds its command in
+one table, `COMMANDS` (`app/src/commands.rs`): a name, and what decodes its
+`args` and calls its feature module's function, which answers through a
+`Req`.
 
 ## Rules <a id="rules"></a>
 
@@ -68,8 +69,8 @@ which answers through a `Req`.
   account).
 - The page sends **strings** (`JSON.stringify`), since the host reads with
   `TryGetWebMessageAsString`.
-- **Decoding is written by hand**: `Command::decode` matches on `cmd` and
-  reads each command's own small args struct (`serde_json::from_value`).
+- **No enum of all commands**: each entry of the table reads its command's
+  own small args struct (`serde_json::from_value`).
   serde's derive for an adjacently tagged enum cost more, built once
   through its `Content` buffer and once through `Value`.
 - **DTOs stay typed**: `App::post_event` writes the `{ev, data}`
