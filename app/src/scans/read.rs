@@ -12,7 +12,6 @@ use serde_json::json;
 
 use super::{Ocr, analysis_works, refuse, refuse_statements};
 use crate::ai;
-use crate::ai::accounts::Resolved;
 use crate::ai::policy::Reach;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
@@ -35,7 +34,7 @@ pub static READ: JobKind = JobKind {
     name: "Scan read",
     vault_bound: true,
     stop: Some(|app, _| stop_read(app)),
-    resume: Some(|app, _| resume(app)),
+    resume: Some(|app, _| pump(app)),
 };
 
 // ----------------------------------------------------------------------------
@@ -46,10 +45,8 @@ pub(super) struct ScanRead {
     /// The watch's folder, which the files' names are relative to.
     pub(super) root: PathBuf,
     pub(super) kind: WatchKind,
-    /// What its pick is called where it is refused.
-    what: Text,
-    engine: Engine,
-    /// The files by name, on the model's account if one reads.
+    /// The files by name, on the account of the last model that read, if one
+    /// did.
     pub(super) queue: AiQueue<String>,
     /// The files read.
     pub(super) read: usize,
@@ -152,21 +149,15 @@ fn post_page(app: &App, watch: Id, file: &str, status: &PageStatus) {
 /// answered at once, unless `again`. One read at a time: a request for the
 /// watch being read adds to it. Answers `{job}`, the read of this watch (null
 /// if there is none: every file was read before). Before each file the
-/// account's spend limit is checked; reached, the read stops.
+/// account's spend limit is checked; reached, the read pauses.
 pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
-    let (root, watch_name, picked, kind) = match app.watches.get(request.watch) {
+    let (root, watch_name, kind) = match app.watches.get(request.watch) {
         Ok(watch) => {
             let settings = watch.settings();
             if let Err((error, message)) = analysis_works(app, settings) {
                 return refuse(req, error, message);
             }
-            let picked = settings.model(READ_STEP).cloned();
-            (
-                settings.root(),
-                settings.display_name(),
-                picked,
-                settings.kind,
-            )
+            (settings.root(), settings.display_name(), settings.kind)
         }
         Err(e) => return req.err(e),
     };
@@ -176,44 +167,17 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
         let text = Text::new("scans.read_running");
         return refuse(req, Error::Unsupported { what }, text);
     }
-    let (what, reading) = match kind {
-        WatchKind::Images => (Text::new("feature.ocr"), Text::new("scans.reading")),
-        WatchKind::Pdf => (
-            Text::new("feature.scanned_pages"),
-            Text::new("scans.reading_pdfs"),
-        ),
+    let reading = match kind {
+        WatchKind::Images => Text::new("scans.reading"),
+        WatchKind::Pdf => Text::new("scans.reading_pdfs"),
         WatchKind::Statements => return refuse_statements(req),
     };
-    // A PDF watch reads text layers without a model. The files aren't in
-    // the vault yet: the vault's default classification decides whether a
-    // model off this PC may read them (`ai::policy`).
-    let default = app.settings.classification();
-    let kept = |r: &Resolved| {
-        let local = ai::policy::is_local(r.provider, &r.address, &r.model);
-        ai::policy::reach(&default, local) != Reach::Whole
-    };
-    let (engine, ai) = match app
-        .ai
-        .choose(picked.as_ref(), what.clone(), DateTime::now())
-    {
-        Ok(resolved) if kept(&resolved) => {
-            let class = ai::policy::class_text(&default);
-            let why = Text::new("scans.kept_local").arg("class", class);
-            if kind != WatchKind::Pdf {
-                let what = "a model off this PC".to_string();
-                return refuse(req, Error::Unsupported { what }, why);
-            }
-            (Engine::None { why }, None)
-        }
-        Ok(resolved) => {
-            let choice = resolved.choice();
-            (Engine::Ai(resolved), Some(choice))
-        }
-        Err(refusal) if kind == WatchKind::Pdf => {
-            let why = refusal.text;
-            (Engine::None { why }, None)
-        }
-        Err(refusal) => return refuse(req, refusal.error, refusal.text),
+    let ai = match engine_of(app, watch) {
+        Ok(Engine::Ai(ai)) => Some(ai.choice()),
+        Ok(Engine::None { .. }) => None,
+        // A PDF watch reads text layers without a model.
+        Err(_) if kind == WatchKind::Pdf => None,
+        Err((error, text)) => return refuse(req, error, text),
     };
 
     let mut queue = Vec::new();
@@ -247,9 +211,6 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
     if total == 0 {
         // Nothing new to read.
     } else if let Some(read) = &mut app.scans.read {
-        // The files not read yet take the newest pick.
-        read.engine = engine;
-        read.queue.pick(ai);
         read.queue.extend(queue);
         post_progress(app);
     } else {
@@ -261,8 +222,6 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
             watch,
             root,
             kind,
-            what,
-            engine,
             queue: AiQueue::new(ai, queue.into()),
             read: 0,
         });
@@ -272,7 +231,41 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
 }
 
 // ----------------------------------------------------------------------------
-/// Start reading the next file, or finish the read if none is left.
+/// What reads the files of `watch` now: the model it picked, if the vault's
+/// default classification lets that one read them, as the files aren't in the
+/// vault yet (`ai::policy`). A PDF watch whose files are kept from its model
+/// reads their text layers alone. Refused with why.
+fn engine_of(app: &App, watch: Id) -> Result<Engine, (Error, Text)> {
+    let settings = match app.watches.get(watch) {
+        Ok(watch) => watch.settings(),
+        Err(e) => return Err((e, Text::new("watch.gone"))),
+    };
+    let what = match settings.kind {
+        WatchKind::Pdf => Text::new("feature.scanned_pages"),
+        WatchKind::Images | WatchKind::Statements => Text::new("feature.ocr"),
+    };
+    let ai = (app.ai)
+        .choose(settings.model(READ_STEP), what, DateTime::now())
+        .map_err(|refusal| (refusal.error, refusal.text))?;
+    let default = app.settings.classification();
+    let local = ai::policy::is_local(ai.provider, &ai.address, &ai.model);
+    if ai::policy::reach(&default, local) == Reach::Whole {
+        return Ok(Engine::Ai(ai));
+    }
+    let class = ai::policy::class_text(&default);
+    let why = Text::new("scans.kept_local").arg("class", class);
+    if settings.kind == WatchKind::Pdf {
+        return Ok(Engine::None { why });
+    }
+    let what = "a model off this PC".to_string();
+    Err((Error::Unsupported { what }, why))
+}
+
+// ----------------------------------------------------------------------------
+/// Start reading the next file with the model the watch has picked now
+/// (`engine_of`), or finish the read if none is left, or stop it if the watch
+/// is gone. A refused pick, the spend limit among it, pauses the read; one of
+/// PDFs no model has read goes on with their text layers.
 fn pump(app: &mut App) {
     let Some(read) = &mut app.scans.read else {
         return;
@@ -283,21 +276,33 @@ fn pump(app: &mut App) {
     if read.queue.is_empty() {
         return finish(app);
     }
-    let job = read.job;
+    let (job, kind) = (read.job, read.kind);
     if app.job_rests(job) {
         return;
     }
     let Some(read) = &mut app.scans.read else {
         return;
     };
-    if let Err(text) = read.queue.check_limit(&app.ai) {
-        return app.hold_job(job, text);
+    let (watch, by_model) = (read.watch, read.queue.account().is_some());
+    let Ok(picked) = (app.watches.get(watch)).map(|w| w.settings().model(READ_STEP).is_some())
+    else {
+        return stop_read(app);
+    };
+    let engine = match engine_of(app, watch) {
+        Ok(engine) => engine,
+        Err((_, why)) if kind == WatchKind::Pdf && !(by_model && picked) => Engine::None { why },
+        Err((_, why)) => return app.hold_job(job, why),
+    };
+    let Some(read) = &mut app.scans.read else {
+        return;
+    };
+    if let Engine::Ai(ai) = &engine {
+        read.queue.pick(Some(ai.choice()));
     }
     let Some(name) = read.queue.start().cloned() else {
         return finish(app);
     };
-    let (watch, root) = (read.watch, read.root.clone());
-    let engine = read.engine.clone();
+    let root = read.root.clone();
     let kind = readable(read.kind, &name).unwrap_or(Kind::Image);
     post_page(app, watch, &name, &PageStatus::Reading { words: 0 });
 
@@ -462,22 +467,6 @@ fn stop_read(app: &mut App) {
         post_page(app, watch, name, &PageStatus::Stopped);
     }
     finish(app);
-}
-
-// ----------------------------------------------------------------------------
-/// Go on with the read, which was paused, with its account as it is now;
-/// paused again if that refuses.
-fn resume(app: &mut App) {
-    let Some(read) = &mut app.scans.read else {
-        return;
-    };
-    let job = read.job;
-    match read.engine.again(&app.ai, read.what.clone()) {
-        Ok(engine) => read.engine = engine,
-        Err(refusal) if !read.queue.is_busy() => return app.hold_job(job, refusal.text),
-        Err(_) => {} // the next file meets it
-    }
-    pump(app);
 }
 
 // ----------------------------------------------------------------------------

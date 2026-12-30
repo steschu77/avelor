@@ -18,8 +18,10 @@ use super::fetch::{LIMIT_WAITS, on_limit_waited, pump};
 use super::preview::KnownEmails;
 use crate::app::App;
 use crate::auto_sync::{answered, tick};
+use crate::email_filter::Origin;
 use crate::feature_settings::{Analysis, AnalysisLevel, AttachmentSettings};
 use crate::testing::Harness;
+use crate::testing::set_filter;
 use crate::testing::{CONNECTED, DISCONNECTED, parse, reply, shape, shown, with_google};
 use crate::texts::Text;
 use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
@@ -565,8 +567,6 @@ fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
         replace: HashSet::new(),
         origin: Origin::Manual,
         started: now,
-        analysis: None,
-        attachments: None,
     };
     start_fetch(&mut h.app, Text::new("email.fetching"), plan);
     tick::<EmailAutoSync>(&mut h.app, now);
@@ -648,8 +648,6 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
         replace: HashSet::new(),
         origin: Origin::Manual,
         started: now,
-        analysis: None,
-        attachments: None,
     };
     let manual = start_fetch(&mut h.app, Text::new("email.fetching"), plan);
     on_sync_listed(&mut h.app, account, root, now, Ok(vec!["g2".into()]));
@@ -709,8 +707,6 @@ fn an_email_that_keeps_failing_is_shown_once() {
         replace: HashSet::new(),
         origin: Origin::Manual,
         started: DateTime::now(),
-        analysis: None,
-        attachments: None,
     };
     start_fetch(&mut h.app, Text::new("email.fetching"), plan);
     on_sync_listed(
@@ -753,8 +749,6 @@ fn g2_fails_in_an_auto_sync(h: &mut Harness, account: Id) {
         replace: HashSet::new(),
         origin: Origin::AutoSync,
         started: DateTime::now(),
-        analysis: None,
-        attachments: None,
     };
     let job = start_fetch(&mut h.app, Text::new("email.syncing"), plan);
     // As `pump` started it.
@@ -780,8 +774,6 @@ fn fetching(h: &mut Harness, ids: &[&str]) -> Id {
         replace: HashSet::new(),
         origin: Origin::Manual,
         started: DateTime::now(),
-        analysis: None,
-        attachments: None,
     };
     let job = start_fetch(&mut h.app, Text::new("email.fetching"), plan);
     h.app.job_cancel(job).cancel();
@@ -898,8 +890,6 @@ fn a_complete_auto_sync_moves_its_start_on() {
         replace: HashSet::new(),
         origin: Origin::AutoSync,
         started,
-        analysis: None,
-        attachments: None,
     };
     start_fetch(&mut h.app, Text::new("email.fetching"), plan);
     finish(&mut h.app);
@@ -971,8 +961,6 @@ fn a_fetch_wrote_one_email(origin: Origin) {
         replace: HashSet::new(),
         origin,
         started: DateTime::now(),
-        analysis: None,
-        attachments: None,
     };
     start_fetch(&mut h.app, Text::new("email.fetching"), plan);
     h.app
@@ -1104,15 +1092,27 @@ fn a_fetch_takes_the_attachments_set() {
 }
 
 // ------------------------------------------------------------------------
+const MAIL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b29";
+
+fn a_mail() -> [(&'static str, String); 1] {
+    let text = format!("---\nid: {MAIL}\ntitle: Abschlag\nemail:\n  from: a@x\n---\nText\n");
+    [("Email/m.md", text)]
+}
+
+// ------------------------------------------------------------------------
 #[test]
 fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
-    let mut h = with_google("email-read-after", EMAIL, &[]);
+    let mut h = with_google("email-read-after", EMAIL, &a_mail());
     let account = connected_id();
     let lite = Analysis {
         level: AnalysisLevel::Lite,
         model: None,
     };
     let reading = json!({ "enabled": true, "patterns": ["*.pdf"], "read": true });
+    set_filter(&mut h.app, |f| {
+        f.analysis = Some(lite);
+        f.attachments = Some(serde_json::from_value(reading).unwrap());
+    });
     let client = h.app.google.connected(account).unwrap();
     let plan = FetchPlan {
         account,
@@ -1122,13 +1122,12 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
         replace: HashSet::new(),
         origin: Origin::Manual,
         started: DateTime::now(),
-        analysis: Some(lite),
-        attachments: Some(serde_json::from_value(reading).unwrap()),
     };
     start_fetch(&mut h.app, Text::new("email.fetching"), plan);
+    let email = Id::parse(MAIL).unwrap();
     let fetch = h.app.email.fetch.as_mut().unwrap();
-    fetch.counts.created.push(Id::generate());
-    fetch.counts.attachments.unread.push(Id::generate());
+    fetch.counts.created.push(email);
+    fetch.counts.attachments.unread.push(email);
     finish(&mut h.app);
     let sent = parse(&h.take());
     // No AI account in this vault: the reading says so, then the
@@ -1150,12 +1149,13 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
 // ------------------------------------------------------------------------
 #[test]
 fn a_finished_fetch_hands_its_new_mails_to_the_analysis() {
-    let mut h = with_google("email-analyse-after", EMAIL, &[]);
+    let mut h = with_google("email-analyse-after", EMAIL, &a_mail());
     let account = connected_id();
     let lite = Analysis {
         level: AnalysisLevel::Lite,
         model: None,
     };
+    set_filter(&mut h.app, |f| f.analysis = Some(lite));
     for stopped in [false, true] {
         let client = h.app.google.connected(account).unwrap();
         let plan = FetchPlan {
@@ -1166,12 +1166,10 @@ fn a_finished_fetch_hands_its_new_mails_to_the_analysis() {
             replace: HashSet::new(),
             origin: Origin::Manual,
             started: DateTime::now(),
-            analysis: Some(lite.clone()),
-            attachments: None,
         };
         let job = start_fetch(&mut h.app, Text::new("email.fetching"), plan);
         let fetch = h.app.email.fetch.as_mut().unwrap();
-        fetch.counts.created.push(Id::generate());
+        fetch.counts.created.push(Id::parse(MAIL).unwrap());
         if stopped {
             crate::jobs::stop(&mut h.app, job);
         } else {
@@ -1205,6 +1203,7 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
         level: AnalysisLevel::Lite,
         model: None,
     };
+    set_filter(&mut h.app, |f| f.analysis = Some(lite));
     for (replaced, asked) in [(sorted, false), (bare, true)] {
         let client = h.app.google.connected(account).unwrap();
         let plan = FetchPlan {
@@ -1215,8 +1214,6 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
             replace: HashSet::new(),
             origin: Origin::Manual,
             started: DateTime::now(),
-            analysis: Some(lite.clone()),
-            attachments: None,
         };
         start_fetch(&mut h.app, Text::new("email.fetching"), plan);
         let fetch = h.app.email.fetch.as_mut().unwrap();
@@ -1248,18 +1245,22 @@ fn with_fetched(name: &str, address: &str) -> Harness {
         (".avelor/accounts/ollama.yaml", ollama),
         ("Email/a.md", email),
     ];
-    with_google(name, EMAIL, &files)
+    let mut h = with_google(name, EMAIL, &files);
+    let model = json!({ "account": OLLAMA, "model": "m" });
+    let lite = json!({ "level": "lite", "model": model });
+    set_filter(&mut h.app, |f| {
+        f.analysis = Some(serde_json::from_value(lite).unwrap());
+    });
+    h
 }
 
 // ------------------------------------------------------------------------
 /// The journal of a fetch of two emails, one written (`FETCHED`), with Lite
 /// to follow; its id.
 fn fetch_journal(h: &Harness) -> Id {
-    let model = json!({ "account": OLLAMA, "model": "m" });
     let head = json!({ "work": { "fetch": {
         "account": CONNECTED, "ids": ["g1", "g2"], "origin": "manual",
         "started": "2026-12-18T09:00:00Z",
-        "analysis": { "level": "lite", "model": model },
     } } });
     let id = Id::generate();
     let lines = [
@@ -1328,12 +1329,10 @@ fn a_fetch_that_handed_on_goes_and_the_next_job_goes_on() {
         .start();
     let mut h = with_fetched("email-journal-after", &address);
     let fetch = fetch_journal(&h);
-    let model = json!({ "account": OLLAMA, "model": "m" });
+    let of =
+        json!({ "email": { "account": CONNECTED, "origin": "manual", "email": "a@example.com" } });
     let head = json!({
-        "work": { "analysis": {
-            "batch": { "of": { "email": { "email": "a@example.com" } }, "emails": [FETCHED] },
-            "analysis": { "level": "lite", "model": model },
-        } },
+        "work": { "analysis": { "of": of, "emails": [FETCHED] } },
         "after": fetch,
     });
     h.write_journal(Id::generate(), &[head.to_string()]);

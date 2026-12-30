@@ -413,9 +413,10 @@ whichever watch imported it.
   through `reader::read`, streaming from av-llm with `Part::Inline` images
   where a model reads; the words so far reach the page coalesced
   (`assistant.md#design` shows the shared streaming shape). The watch's
-  pick is checked once (`AiAccounts::choose`; a PDF watch without a usable
+  pick is looked up and checked before each file (`engine_of`,
+  `AiAccounts::choose`; a PDF watch without a usable
   one reads with `Engine::None`, its text layers only), the spend limit
-  checked before each file (`check_limit`), the read paused at it
+  too, the read paused at it
   (`architecture.md#jobs`). The read text is kept in
   memory while the app runs. Ollama runs the model with the
   context length of every request (`assistant.md#context`): a scanned page

@@ -2,6 +2,7 @@ use super::*;
 use av_vault::document::Document;
 use av_vault::envelope::DocumentType;
 use av_vault::shared::DocType;
+use av_vault::vault::SaveOutcome;
 use serde_json::Value;
 
 use super::answer::{
@@ -9,15 +10,17 @@ use super::answer::{
 };
 use super::apply::{apply_document, apply_lite, medium_messages};
 use super::context::{BODY_CHARS, Context, DocText, EmailText, context};
-use super::job::AnalysisWork;
 use super::request::{
     DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, LITE_SHAPE, LITE_TOKENS, MEDIUM_SHAPE, MEDIUM_TOKENS,
     again, document_request, request_for,
 };
 use crate::ai;
+use crate::app::App;
 use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
 use crate::testing::{FakeOllama, Harness, parse as parse_sent, shown};
+use crate::testing::{filter, set_filter};
 use crate::texts::Text;
+use crate::watches::WatchSettings;
 use av_vault::document::FileFormat;
 use av_vault::envelope::{Email, Roles, Source};
 use av_vault::shared::OneOrMany;
@@ -707,6 +710,27 @@ fn at(level: AnalysisLevel) -> Analysis {
 }
 
 // ------------------------------------------------------------------------
+/// The emails `emails` and the documents `documents` of Fetch email.
+fn emails(emails: Vec<Id>, documents: Vec<Id>) -> Batch {
+    Batch::email(filter(), emails, documents)
+}
+
+// ------------------------------------------------------------------------
+/// `batch` analysed with Fetch email set to `analysis`.
+fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
+    set_filter(app, |f| f.analysis = Some(analysis.clone()));
+    super::analyse(app, batch);
+}
+
+// ------------------------------------------------------------------------
+/// A watch of `kind` added, its analysis `analysis`.
+fn watch(h: &mut Harness, kind: WatchKind, analysis: Analysis) -> Id {
+    let mut settings = WatchSettings::new(kind, "/scans".to_string());
+    settings.analysis = Some(analysis);
+    h.app.watches.create(settings).unwrap()
+}
+
+// ------------------------------------------------------------------------
 /// What the page got until the job ended, parsed.
 fn until_done(h: &mut Harness) -> Vec<Value> {
     let ended = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
@@ -730,7 +754,7 @@ fn an_analysis_writes_the_title_labels_and_projects() {
     let ids = vec![Id::parse(EMAIL_ID).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", ids, Vec::new()),
+        emails(ids, Vec::new()),
         &at(AnalysisLevel::Lite),
     );
     let sent = until_done(&mut h);
@@ -785,7 +809,7 @@ fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
     let replaced = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(EMAIL_2).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", Vec::new(), Vec::new()).replaced(replaced),
+        emails(Vec::new(), Vec::new()).replaced(replaced),
         &at(AnalysisLevel::Medium),
     );
     let sent = until_done(&mut h);
@@ -834,7 +858,7 @@ fn a_email_its_classification_keeps_from_the_model_is_left_out_and_told() {
     let ids = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(&secret).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", ids, Vec::new()),
+        emails(ids, Vec::new()),
         &at(AnalysisLevel::Lite),
     );
     let sent = until_done(&mut h);
@@ -861,7 +885,7 @@ fn medium_writes_a_chat_linked_to_the_email() {
     let email = Id::parse(EMAIL_ID).unwrap();
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", vec![email], Vec::new()),
+        emails(vec![email], Vec::new()),
         &at(AnalysisLevel::Medium),
     );
     let sent = until_done(&mut h);
@@ -934,7 +958,7 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
     let email = vec![Id::parse(EMAIL_ID).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", email, vec![bill]),
+        emails(email, vec![bill]),
         &at(AnalysisLevel::Medium),
     );
     let sent = until_done(&mut h);
@@ -1013,8 +1037,11 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
         ),
     ];
     let mut h = Harness::with_vault("analysis-scan", &files);
-    let batch = Batch::scans(WatchKind::Images, "Scanner", vec![scan], vec![scan]);
-    analyse(&mut h.app, batch, &at(AnalysisLevel::Medium));
+    let medium = at(AnalysisLevel::Medium);
+    let watch = watch(&mut h, WatchKind::Images, medium);
+    let name = "Scanner".to_string();
+    let batch = Batch::scans(WatchKind::Images, watch, name, vec![scan], vec![scan]);
+    super::analyse(&mut h.app, batch);
     let sent = until_done(&mut h);
 
     let jobs = of(&sent, "job");
@@ -1054,16 +1081,20 @@ fn a_refused_scan_pick_is_told_in_the_watchs_words() {
         model: None,
     };
     let documents = || vec![Id::parse(EMAIL_ID).unwrap()];
-    let batch = Batch::scans(WatchKind::Images, "Scanner", documents(), Vec::new());
-    analyse(&mut h.app, batch, &unpicked);
+    let images = watch(&mut h, WatchKind::Images, unpicked.clone());
+    let name = "Scanner".to_string();
+    let batch = Batch::scans(WatchKind::Images, images, name, documents(), Vec::new());
+    super::analyse(&mut h.app, batch);
     let sent = parse_sent(&h.take());
     assert_eq!(
         shown(&sent[0]["data"]["text"]),
         "Scan analysis \u{b7} Scanner: For the scan analysis, pick a model."
     );
-    let batch = Batch::scans(WatchKind::Pdf, "Bills", documents(), Vec::new());
+    let pdfs = watch(&mut h, WatchKind::Pdf, unpicked);
+    let name = "Bills".to_string();
+    let batch = Batch::scans(WatchKind::Pdf, pdfs, name, documents(), Vec::new());
     assert_eq!(batch.label().render(), "Analysing PDFs \u{b7} Bills");
-    analyse(&mut h.app, batch, &unpicked);
+    super::analyse(&mut h.app, batch);
     let sent = parse_sent(&h.take());
     assert_eq!(
         shown(&sent[0]["data"]["text"]),
@@ -1079,11 +1110,7 @@ fn nothing_to_analyse_starts_nothing() {
         level: AnalysisLevel::Lite,
         model: None,
     };
-    analyse(
-        &mut h.app,
-        Batch::email("jan@example.com", Vec::new(), Vec::new()),
-        &unpicked,
-    );
+    analyse(&mut h.app, emails(Vec::new(), Vec::new()), &unpicked);
     assert!(h.take().is_empty(), "not even the refused pick");
 }
 
@@ -1096,7 +1123,7 @@ fn a_newsletter_gets_no_chat() {
     let ids = vec![Id::parse(EMAIL_ID).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", ids, Vec::new()),
+        emails(ids, Vec::new()),
         &at(AnalysisLevel::Medium),
     );
     let sent = until_done(&mut h);
@@ -1122,11 +1149,7 @@ fn an_unreadable_answer_is_asked_again() {
     let mut h = with_emails("analysis-again", &address, "");
     analyse(
         &mut h.app,
-        Batch::email(
-            "jan@example.com",
-            vec![Id::parse(EMAIL_ID).unwrap()],
-            Vec::new(),
-        ),
+        emails(vec![Id::parse(EMAIL_ID).unwrap()], Vec::new()),
         &at(AnalysisLevel::Lite),
     );
     let sent = until_done(&mut h);
@@ -1165,7 +1188,7 @@ fn a_cut_off_answer_is_not_asked_again() {
     let ids = vec![Id::parse(EMAIL_ID).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", ids, Vec::new()),
+        emails(ids, Vec::new()),
         &at(AnalysisLevel::Lite),
     );
     let sent = until_done(&mut h);
@@ -1197,7 +1220,7 @@ fn unreadable_answers_leave_the_mails_and_are_told_once() {
     let ids = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(EMAIL_2).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", ids, Vec::new()),
+        emails(ids, Vec::new()),
         &at(AnalysisLevel::Lite),
     );
     let sent = until_done(&mut h);
@@ -1242,7 +1265,7 @@ fn until_paused(h: &mut Harness) -> (Id, Vec<Value>) {
 // ------------------------------------------------------------------------
 fn two_emails() -> Batch {
     let ids = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(EMAIL_2).unwrap()];
-    Batch::email("jan@example.com", ids, Vec::new())
+    emails(ids, Vec::new())
 }
 
 // ------------------------------------------------------------------------
@@ -1376,7 +1399,7 @@ fn an_analysis_left_at_a_close_goes_on_when_its_vault_opens() {
     assert_eq!(journals.len(), 1);
     let lines = &journals[0];
     let head: Value = serde_json::from_str(&lines[0]).unwrap();
-    assert!(head["work"]["analysis"]["batch"]["of"]["email"].is_object());
+    assert!(head["work"]["analysis"]["of"]["email"].is_object());
     let begun_a = format!(r#"{{"begun":{{"item":"{EMAIL_ID}"}}}}"#);
     let done_a = format!(r#"{{"done":{{"item":"{EMAIL_ID}"}}}}"#);
     for line in [&begun_a, &done_a, r#""paused""#] {
@@ -1421,10 +1444,8 @@ fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
     fs::write(vault.join("Email/d.md"), email_file(EMAIL_3, "Mahnung", "")).unwrap();
 
     let ids = [EMAIL_ID, EMAIL_2, EMAIL_3].map(|id| Id::parse(id).unwrap());
-    let work = AnalysisWork {
-        batch: Batch::email("jan@example.com", ids.to_vec(), Vec::new()),
-        analysis: at(AnalysisLevel::Lite),
-    };
+    set_filter(&mut h.app, |f| f.analysis = Some(at(AnalysisLevel::Lite)));
+    let work = emails(ids.to_vec(), Vec::new());
     let head = crate::journal::Head {
         work: crate::journal::Work::Analysis(serde_json::to_value(work).unwrap()),
         after: None,
@@ -1476,11 +1497,7 @@ fn a_refused_pick_is_told_and_starts_nothing() {
     };
     analyse(
         &mut h.app,
-        Batch::email(
-            "jan@example.com",
-            vec![Id::parse(EMAIL_ID).unwrap()],
-            Vec::new(),
-        ),
+        emails(vec![Id::parse(EMAIL_ID).unwrap()], Vec::new()),
         &unpicked,
     );
     let sent = parse_sent(&h.take());
@@ -1502,7 +1519,7 @@ fn stop_ends_it_and_a_late_answer_is_dropped() {
     let ids = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(EMAIL_2).unwrap()];
     analyse(
         &mut h.app,
-        Batch::email("jan@example.com", ids, Vec::new()),
+        emails(ids, Vec::new()),
         &at(AnalysisLevel::Lite),
     );
     let job = *h.app.analysis.runs.keys().next().unwrap();
@@ -1515,4 +1532,206 @@ fn stop_ends_it_and_a_late_answer_is_dropped() {
     h.run_queue();
     let text = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
     assert!(text.contains("title: 'AW: [#4711] Abschlag'"), "{text}");
+}
+
+// ------------------------------------------------------------------------
+/// Both emails analysed with a server out of reach, so paused: the vault, the
+/// job, and the account's server at `address` from now on, which offers `m`
+/// and `n`.
+fn paused_then_at(name: &str, address: String) -> (Harness, Id) {
+    let mut h = with_emails(name, "http://127.0.0.1:9", "");
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
+    let (job, _) = until_paused(&mut h);
+    let set = h.app.ai.update(Id::parse(OLLAMA_ID).unwrap(), |s| {
+        s.address = Some(address);
+        s.offered = vec!["m".to_string(), "n".to_string()];
+    });
+    set.unwrap();
+    (h, job)
+}
+
+// ------------------------------------------------------------------------
+/// The questions among `requests`: before another model is asked, the last
+/// one is unloaded by a request without messages.
+fn asked(requests: &Mutex<Vec<Value>>) -> Vec<Value> {
+    let requests = requests.lock().unwrap();
+    let asks = |r: &&Value| r["messages"].as_array().is_some_and(|m| !m.is_empty());
+    requests.iter().filter(asks).cloned().collect()
+}
+
+// ------------------------------------------------------------------------
+/// `at(level)`, by the model `model`.
+fn by(level: AnalysisLevel, model: &str) -> Analysis {
+    let mut analysis = at(level);
+    analysis.model.as_mut().unwrap().model = model.to_string();
+    analysis
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_model_switched_while_paused_takes_the_rest_after_resume_or_a_restart() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    for restart in [false, true] {
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let address = FakeOllama::new(&["m", "n"])
+            .replying(&[answer])
+            .recording(&requests)
+            .start();
+        let (mut h, job) = paused_then_at(&format!("analysis-switched-{restart}"), address);
+        set_filter(&mut h.app, |f| {
+            f.analysis = Some(by(AnalysisLevel::Medium, "n"));
+        });
+        let summary = if restart {
+            let sent = parse_sent(&h.reopen_until(|sent| {
+                // Not the end of the one the vault's closing stopped.
+                sent.iter().any(|m| m.contains("count.analysed"))
+            }));
+            let jobs = of(&sent, "job");
+            let ended = jobs.iter().rfind(|job| {
+                job["label"]["key"] == "analysis.label.email" && job["state"] == "done"
+            });
+            shown(&ended.unwrap()["summary"])
+        } else {
+            resumed(&mut h, job)
+        };
+        assert_eq!(summary, "2 analysed", "restart: {restart}");
+        let requests = asked(&requests);
+        assert_eq!(requests.len(), 2);
+        for request in requests.iter() {
+            assert_eq!(request["model"], "n");
+            assert_eq!(request["options"]["num_predict"], MEDIUM_TOKENS);
+        }
+    }
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_model_switched_while_it_runs_takes_the_next_email() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m", "n"])
+        .replying(&[answer])
+        .recording(&requests)
+        .start();
+    let mut h = with_emails("analysis-switched-running", &address, "");
+    let account = Id::parse(OLLAMA_ID).unwrap();
+    let offered = vec!["m".to_string(), "n".to_string()];
+    let set = h.app.ai.update(account, |s| s.offered = offered);
+    set.unwrap();
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
+    set_filter(&mut h.app, |f| {
+        f.analysis = Some(by(AnalysisLevel::Lite, "n"));
+    });
+    until_done(&mut h);
+    let requests = asked(&requests);
+    let models: Vec<&str> = requests
+        .iter()
+        .filter_map(|r| r["model"].as_str())
+        .collect();
+    assert_eq!(models, ["m", "n"]);
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn one_switched_off_while_paused_ends_with_the_rest_left() {
+    let (mut h, job) = paused_then_at("analysis-off", "http://127.0.0.1:9".to_string());
+    set_filter(&mut h.app, |f| f.analysis = Some(at(AnalysisLevel::Off)));
+    assert_eq!(resumed(&mut h, job), "2 left");
+    assert!(h.journals().is_empty());
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn one_whose_watch_is_gone_ends() {
+    let mut h = with_emails("analysis-watch-gone", "http://127.0.0.1:9", "");
+    let watch = watch(&mut h, WatchKind::Images, at(AnalysisLevel::Lite));
+    let scans = vec![Id::parse(EMAIL_ID).unwrap()];
+    let name = "Scanner".to_string();
+    let batch = Batch::scans(WatchKind::Images, watch, name, scans, Vec::new());
+    super::analyse(&mut h.app, batch);
+    let (job, _) = until_paused(&mut h);
+    h.app.watches.remove(watch).unwrap();
+    assert_eq!(resumed(&mut h, job), "1 left");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_pick_refused_after_a_restart_pauses_it_until_another_is_picked() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let address = FakeOllama::new(&["m", "n"]).replying(&[answer]).start();
+    let (mut h, _) = paused_then_at("analysis-refused-restart", address);
+    set_filter(&mut h.app, |f| {
+        f.analysis = Some(by(AnalysisLevel::Lite, "gone"));
+    });
+    let sent = parse_sent(&h.reopen());
+    let held = *of(&sent, "job").last().unwrap();
+    assert_eq!(held["state"], "paused", "{sent:?}");
+    let why = shown(&held["why"]);
+    assert!(why.contains("gone"), "{why}");
+    let job: Id = serde_json::from_value(held["id"].clone()).unwrap();
+    set_filter(&mut h.app, |f| {
+        f.analysis = Some(by(AnalysisLevel::Lite, "n"));
+    });
+    assert_eq!(resumed(&mut h, job), "2 analysed");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_cloud_model_switched_to_gets_nothing_kept_for_this_pc() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m"])
+        .replying(&[answer])
+        .recording(&requests)
+        .start();
+    let account = format!(
+        "id: {OLLAMA_ID}\nollama:\n  address: http://127.0.0.1:9\n  offered: [m, 'big:cloud']\n"
+    );
+    let bill = format!(
+        "---\nid: {}\ntitle: Rechnung\nlinked-to: {EMAIL_ID}\nclassification: local\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\n---\nBetrag: 42,00 EUR\n",
+        Id::generate()
+    );
+    let files = [
+        (".avelor/accounts/ollama.yaml", account),
+        ("Email/a.md", email_file(EMAIL_ID, "Abschlag", "")),
+        (
+            "Email/b.md",
+            email_file(EMAIL_2, "Befund", "classification: local\n"),
+        ),
+        ("Attachments/r.md", bill),
+    ];
+    let mut h = Harness::with_vault("analysis-to-cloud", &files);
+    analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
+    let (job, _) = until_paused(&mut h);
+    let id = Id::parse(OLLAMA_ID).unwrap();
+    let set = h.app.ai.update(id, |s| s.address = Some(address));
+    set.unwrap();
+    set_filter(&mut h.app, |f| {
+        f.analysis = Some(by(AnalysisLevel::Lite, "big:cloud"));
+    });
+    let ended = |sent: &[String]| sent.iter().any(|m| m.contains("ai.kept_from"));
+    let sent = parse_sent(&h.call_until("resume_job", json!({ "id": job }), ended));
+    let summary = shown(&of(&sent, "job").last().unwrap()["summary"]);
+    assert_eq!(summary, "1 analysed");
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.len(), 1, "the local email isn't sent");
+    let request = requests[0].to_string();
+    assert!(!request.contains("Befund"), "{request}");
+    assert!(!request.contains("42,00"), "nor the attachment: {request}");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_title_changed_while_its_email_waits_stays() {
+    let answer = r#"{"title": "Abschlag Oktober"}"#;
+    let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
+    let (mut h, job) = paused_then_at("analysis-title-kept", address);
+    let id = Id::parse(EMAIL_2).unwrap();
+    let edited = h.app.edit(|index, changes| {
+        index.edit(&id, changes, |doc| doc.set_title("Mein Titel".to_string()))
+    });
+    assert_eq!(edited.unwrap(), SaveOutcome::Saved);
+    resumed(&mut h, job);
+    let text = fs::read_to_string(h.vault().join("Email/b.md")).unwrap();
+    assert!(text.contains("title: Mein Titel"), "{text}");
 }

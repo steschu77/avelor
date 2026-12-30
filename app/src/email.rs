@@ -8,7 +8,6 @@
 //! vault by their `remote:` block (vault.md#remote).
 
 use av_utils::id::Id;
-use serde::{Deserialize, Serialize};
 
 use crate::auto_sync::AutoSyncs;
 use fetch::EmailFetch;
@@ -44,15 +43,6 @@ impl EmailState {
     pub fn is_fetching(&self) -> bool {
         self.fetch.is_some()
     }
-}
-
-// ----------------------------------------------------------------------------
-/// Why a fetch runs: the page's Fetch, or an account's auto-sync.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Origin {
-    Manual,
-    AutoSync,
 }
 
 #[cfg(test)]

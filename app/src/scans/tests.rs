@@ -812,3 +812,77 @@ fn only_files_in_the_folder_open_and_stamps_tell_changes() {
     assert!(!escaped && !folder, "nothing outside, no folders");
     assert!(stamp == file.stamp() && stamp != changed.stamp());
 }
+
+// ------------------------------------------------------------------------
+/// A read of `a.jpg` and `b.jpg` paused by a server out of reach: its vault
+/// and job. The server is at `address` from now on, and offers `m` and `n`.
+fn paused_then_at(name: &str, address: String) -> (Harness, Id) {
+    let account =
+        format!("id: {OLLAMA_ID}\nollama:\n  address: http://127.0.0.1:9\n  offered: [m]\n");
+    let (mut h, _) = with_scans_and(name, &[(".avelor/accounts/ollama.yaml", account)]);
+    let args = json!({ "watch": WATCH_ID, "files": ["a.jpg", "b.jpg"] });
+    let paused = |sent: &[String]| sent.iter().any(|t| t.contains(r#""state":"paused""#));
+    h.call_until("scan_read", args, paused);
+    let set = h.app.ai.update(Id::parse(OLLAMA_ID).unwrap(), |s| {
+        s.address = Some(address);
+        s.offered = vec!["m".to_string(), "n".to_string()];
+    });
+    set.unwrap();
+    let job = h.app.scans.read.as_ref().unwrap().job;
+    (h, job)
+}
+
+// ------------------------------------------------------------------------
+/// `job` resumed and run to its end: its summary.
+fn resumed(h: &mut Harness, job: Id) -> String {
+    let ended = |sent: &[String]| sent.iter().any(|t| t.contains(r#""state":"done""#));
+    let sent = parse(&h.call_until("resume_job", json!({ "id": job }), ended));
+    let job = sent.iter().rfind(|m| m["ev"] == "job").unwrap();
+    shown(&job["data"]["summary"])
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_model_switched_while_paused_reads_the_rest() {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m", "n"])
+        .replying(&["# A"])
+        .recording(&requests)
+        .start();
+    let (mut h, job) = paused_then_at("scan-switched", address);
+    let pick = json!({ "read": { "account": OLLAMA_ID, "model": "n" } });
+    h.call("set_watch", json!({ "watch": WATCH_ID, "models": pick }));
+    assert_eq!(resumed(&mut h, job), "2 read");
+    let requests = requests.lock().unwrap();
+    let asks = |r: &&Value| r["messages"].as_array().is_some_and(|m| !m.is_empty());
+    let models: Vec<&Value> = requests.iter().filter(asks).map(|r| &r["model"]).collect();
+    assert_eq!(models, ["n", "n"]);
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_read_whose_watch_is_gone_ends() {
+    let (mut h, job) = paused_then_at("scan-watch-gone", "http://127.0.0.1:9".to_string());
+    h.call("remove_watch", json!({ "watch": WATCH_ID }));
+    assert_eq!(resumed(&mut h, job), "2 stopped");
+    assert!(h.app.scans.read.is_none());
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn scans_kept_for_this_pc_wait_for_a_model_here() {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m", "n"]).recording(&requests).start();
+    let (mut h, job) = paused_then_at("scan-to-cloud", address);
+    h.call("set_vault_settings", json!({ "classification": "local" }));
+    let id = Id::parse(OLLAMA_ID).unwrap();
+    let offered = vec!["big:cloud".to_string()];
+    h.app.ai.update(id, |s| s.offered = offered).unwrap();
+    let pick = json!({ "read": { "account": OLLAMA_ID, "model": "big:cloud" } });
+    h.call("set_watch", json!({ "watch": WATCH_ID, "models": pick }));
+    let sent = h.call("resume_job", json!({ "id": job }));
+    let last = sent.iter().rfind(|m| m["ev"] == "job").unwrap();
+    assert_eq!(last["data"]["state"], "paused", "{sent:?}");
+    assert_eq!(last["data"]["why"]["key"], "scans.kept_local");
+    assert!(requests.lock().unwrap().is_empty());
+}

@@ -18,7 +18,7 @@ use av_utils::text::normalize;
 use av_vault::{email, html, md_writer};
 
 use crate::ai;
-use crate::ai::accounts::{AiAccounts, Refusal, Resolved};
+use crate::ai::accounts::Resolved;
 use crate::ai::calls::Caller;
 use crate::app::App;
 use crate::texts::{self, Text};
@@ -101,15 +101,6 @@ impl Engine {
         match self {
             Engine::Ai(ai) => ai.provider.spec().pdf,
             Engine::None { .. } => false,
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    /// It with its account as it is now (`AiAccounts::again`).
-    pub fn again(&self, accounts: &AiAccounts, what: Text) -> Result<Engine, Refusal> {
-        match self {
-            Engine::Ai(ai) => accounts.again(ai, what).map(Engine::Ai),
-            Engine::None { .. } => Ok(self.clone()),
         }
     }
 }

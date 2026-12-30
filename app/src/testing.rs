@@ -19,6 +19,9 @@ use serde_json::{Value, json};
 use crate::ai::accounts::EnvKeys;
 use crate::app::{App, UiQueue, UiTask};
 use crate::config::load_config;
+use crate::email_filter::{FilterOf, Origin};
+use crate::feature_settings::FetchEmail;
+use crate::google::accounts::GoogleAccounts;
 use crate::google::oauth::GoogleClient;
 use crate::sys::Folders;
 use crate::vaults;
@@ -466,6 +469,35 @@ pub fn notes(name: &str, n: usize) -> (Harness, Vec<Id>) {
 /// disconnected.
 pub const CONNECTED: &str = "01a0e1cc-a24c-7490-82fe-e75669985b24";
 pub const DISCONNECTED: &str = "01a0e1cc-a24c-7490-82fe-e75669985b25";
+
+// ----------------------------------------------------------------------------
+/// Fetch email's filter of the account `CONNECTED`, as jan@example.com's.
+pub fn filter() -> FilterOf {
+    let account = Id::parse(CONNECTED).unwrap();
+    FilterOf::new(account, Origin::Manual, "jan@example.com".to_string())
+}
+
+// ----------------------------------------------------------------------------
+/// Change what Fetch email remembers for `CONNECTED`, which a vault without
+/// it gets first, not signed in.
+pub fn set_filter(app: &mut App, change: impl FnOnce(&mut FetchEmail)) {
+    let id = Id::parse(CONNECTED).unwrap();
+    if app.google.get(id).is_err() {
+        let folder = app.vault.root().unwrap().join(".avelor/accounts");
+        std::fs::create_dir_all(&folder).unwrap();
+        let secrets = app.config.dir().to_path_buf();
+        let text = format!("id: {id}\ngoogle:\n  email: jan@example.com\n");
+        let value = serde_yaml_ng::from_str(&text).unwrap();
+        let path = folder.join("google_jan.yaml");
+        let account = crate::google::accounts::load(&path, value, &secrets, &app.sign_in.oauth);
+        app.google = GoogleAccounts::new(folder, secrets, vec![account.unwrap()]);
+    }
+    let set = app.google.update(id, |account| {
+        change(account.fetch_email_mut());
+        true
+    });
+    set.unwrap();
+}
 
 // ----------------------------------------------------------------------------
 /// A harness whose vault has the Google accounts `CONNECTED` (with a token)

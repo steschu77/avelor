@@ -875,8 +875,8 @@ impl AiAccounts {
     }
 
     // ------------------------------------------------------------------------
-    /// As `choose`, whatever the account has spent: for a job that goes on
-    /// after a restart, which pauses at the limit as a running one does.
+    /// As `choose`, whatever the account has spent: for a file read without
+    /// asking the model.
     pub fn resolve(
         &self,
         choice: Option<&ModelChoice>,
@@ -916,21 +916,6 @@ impl AiAccounts {
             client: account.client().with_context(account.context(model)),
             provider: account.provider(),
             address: account.address().to_string(),
-        })
-    }
-
-    // ------------------------------------------------------------------------
-    /// `ai` as its account is now, with a new key or address, for a job that
-    /// goes on; refused as by `choose`. One that has left this PC stays as it
-    /// was: what the job's items may reach was decided for a model here.
-    pub fn again(&self, ai: &Resolved, what: Text) -> std::result::Result<Resolved, Refusal> {
-        let choice = ai.choice();
-        let local = |ai: &Resolved| policy::is_local(ai.provider, &ai.address, &ai.model);
-        let now = self.choose(Some(&choice), what, DateTime::now())?;
-        Ok(if local(ai) && !local(&now) {
-            ai.clone()
-        } else {
-            now
         })
     }
 

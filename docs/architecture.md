@@ -259,9 +259,19 @@ after the other keeps them in an `AiQueue` (`ai/queue.rs`), and asks it in
 turn (`architecture.md#model-calls`). Such a job can be paused (`pausable`,
 its kind has a `resume`: the reading of scans or attachments, an email
 analysis): `pause_job` lets the item under way finish and starts no other,
-as its `pump` asks `App::job_rests` first; `resume_job` goes on with the
-account as it is then (`AiAccounts::again`: a new key or address counts, but
-a job that read with a model on this PC never moves to one elsewhere). What
+as its `pump` asks `App::job_rests` first; `resume_job` goes on.
+
+A job keeps no copy of its settings: the email analysis and the reading of
+attachments or scans look up their level and model in the email filter
+(`email_filter::FilterOf`) or the watch before each item, as the fetch looks up
+which attachments to save. So a change counts from the next item on, whether
+the job runs, was paused or goes on after a restart; one switched off, or
+whose filter or watch is gone, ends, what is left counted. The model may be
+one elsewhere now, so each item's classification is checked for the model it
+is about to go to (`ai::policy`), and its text read from the vault only then;
+what is kept from it is left out, told in a notice as the job ends. Scans
+aren't in the vault yet: while its classification keeps them from the model
+picked, their read is paused. What
 would meet every item, not one, pauses it too, with the reason on its card
 and in a notice (`App::hold_job`): the spend limit reached, the server out
 of reach, the key refused, nothing left to pay with, the model gone, too
@@ -310,12 +320,12 @@ and the email analysis keep a journal (`journal.rs`), a file per job in
 the app's folder of this PC (`#storage`), named after the vault's path and
 the job. Not in the vault: another PC would do the same work again.
 
-- **What it holds**: first the work as the job began (`Work`: the account,
-  its settings, the items), then a line per item begun and done, the
+- **What it holds**: first the work as the job began (`Work`: the account or
+  the watch, the items), then a line per item begun and done, the
   user's Pause and Resume, and `closed` when the window closes or the
-  vault is left. Each line is on the disk before the job goes on. Ids and
-  settings, and the account's address for the job's name; never an
-  email's or a document's text: the items are read from the vault again,
+  vault is left. Each line is on the disk before the job goes on. Ids,
+  and the account's address or the watch's name for the job's; no settings
+  (`#jobs`), and never an email's or a document's text: the items are read from the vault again,
   so their classification is checked again too.
 - **`jobs.rs` keeps it**: a job started with its `Work` has one
   (`App::journal_job`), written and read by its feature alone; a feature
@@ -326,8 +336,7 @@ the job. Not in the vault: another PC would do the same work again.
   auto-syncs, each journal of the vault that no other Avelor holds (each
   is locked while it is open) starts its job again with what is left. One
   the user paused stays paused; one paused for a reason tries again, and
-  pauses at the spend limit as a running job does (`AiAccounts::resolve`);
-  any other refusal of its pick ends it. One fetch at a time: a second
+  pauses as a running job does if its pick is still refused. One fetch at a time: a second
   waits for the next opening.
 - **The chain**: a fetch's `done` names the email and the attachments it
   wrote, which the jobs after it take. A job hands its work on before it
@@ -549,8 +558,9 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `proposals.rs` | the tasks a reply proposes (`assistant.md#proposals`): `apply_proposals`, `drop_proposal`; their dispatch tests |
 | `ai/accounts.rs`, `ai.rs` | AI account files, key and spend file, the `AiAccounts` sub-state with `choose` and `check_limit` (a feature's model pick checked; the spend limit); the AI commands (connect, models, settings) and `account_used` |
 | `ai/calls.rs` | every call to a model (`App::call_model`): those to the models on this PC one at a time, one model in memory (`architecture.md#model-calls`); its tests |
-| `ai/queue.rs` | an AI job's queue (`AiQueue`): its items one after the other on one account, what a stop left, the spend limit, the failures and their notice; the email analysis's, the attachments' and the scans' reading; its tests |
+| `ai/queue.rs` | an AI job's queue (`AiQueue`): its items one after the other on one account, what a stop left, the failures and their notice; the email analysis's, the attachments' and the scans' reading; its tests |
 | `email.rs`, `email/` | Fetch email: `email_labels`, `email_search`, `email_headers`, `email_fetch`, `set_fetch_email`, `set_email_sync`; `EmailState`; the fetch job as plan → run → apply with its pure pieces (`plan_fetch`, `Downloaded::parse`, `attachment_wanted`, `fetch_action`, `email_entity`, `attachment_entity`); the attachments saved in the apply; the auto-sync (`auto_sync`, `sync_query`); a fetch's attachments handed to their reading, its new emails to the analysis; their tests; its parts in `email/`: `preview.rs`, `fetch.rs`, `entities.rs`, `apply.rs`, `auto_sync.rs`, the tests in `email/tests.rs` |
+| `email_filter.rs` | the email filter a job's emails came through (`FilterOf`): the account's Fetch email or its auto-sync (`Origin`), its analysis and attachments as they are set now (`architecture.md#jobs`); below `email`, `attachments` and `analysis` |
 | `attachments.rs` | the attachments' reading (`email.md#attachments`): what a document takes (`step_for`, pure), the read job one file at a time (`read`, `AttachmentState`), the text written while the body is empty, the analysis started at its end; its tests against a fake Ollama |
 | `analysis.rs`, `analysis/` | the email analysis (`email.md#analysis`): the vault's `context`, the request per level, its parser and its writes (pure: `request_for`, `parse`, `apply_lite`, `medium_messages`), a document's, an attachment or a scan (`document_request`, `parse_document`, `apply_document`), the analysis job one email or document at a time (`analyse`, named by its `Batch`, `AnalysisState`), whether an email filter's or a watch's `Analysis` can run (`Analysis::check`); its tests against a fake Ollama; its parts in `analysis/`: `context.rs`, `request.rs`, `answer.rs`, `apply.rs`, `job.rs`, the tests in `analysis/tests.rs` |
 | `calendar.rs`, `calendar/` | Google ⟷ vault event mapping (pure: `from_google`, `to_google`, `event_entity`, `exception_of`); an account's calendars listed and checked as sources (`list_calendars`, `set_calendar_source`); `calendar_sync` and `set_calendar_sync`; `CalendarState`; the sync job as plan → run → apply, with the trash's deletes; the auto-sync (`CalendarAutoSync`) and what waits for it (`waiting_push`, `waiting_delete`); their dispatch tests; its parts in `calendar/`: `sources.rs`, `mapping.rs`, `auto_sync.rs`, `plan.rs`, `apply.rs`, the tests in `calendar/tests.rs` |

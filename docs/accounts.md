@@ -477,7 +477,7 @@ a request; `aiModelOf(choice)` mirrors the check for its hints. Refused:
 - the spend limit reached: the assistant shows "has reached its spend
   limit" and takes no input; Import scans and the attachments' reading
   pause before their next file, the email analysis before its next email
-  (each with a notice; `check_limit` before each), and go on with Resume
+  (each with a notice; `AiAccounts::choose` before each), and go on with Resume
   once the limit allows (`architecture.md#jobs`); a call already running finishes (`Error::SpendLimit`);
 - under a spend limit, a model without a known price (`#spend-file`):
   "claude-opus-5-6 has no known price, so the spend limit can't count it;

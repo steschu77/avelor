@@ -14,13 +14,13 @@ use av_vault::envelope::DocumentType;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::Origin;
 use super::apply::{Saved, Stored, apply_email};
 use super::auto_sync::answer_saved;
 use super::entities::Downloaded;
 use crate::analysis::{self, Batch};
 use crate::app::App;
 use crate::attachments;
+use crate::email_filter::{FilterOf, Origin};
 use crate::feature_settings::{Analysis, AttachmentSettings, FetchFilter, READ_STEP};
 use crate::google;
 use crate::jobs::JobKind;
@@ -75,10 +75,6 @@ pub(super) struct EmailFetch {
     /// When the fetch (an auto-sync: its search) started: what it fetched
     /// covers the email up to then.
     pub(super) started: DateTime,
-    /// The analysis of the emails it creates, as the fetch's filter has it.
-    pub(super) analysis: Option<Analysis>,
-    /// The attachments it saves, as the fetch's filter has them; none: off.
-    pub(super) attachments: Option<AttachmentSettings>,
 }
 
 // ----------------------------------------------------------------------------
@@ -91,8 +87,6 @@ pub(super) struct FetchPlan {
     pub(super) replace: HashSet<String>,
     pub(super) origin: Origin,
     pub(super) started: DateTime,
-    pub(super) analysis: Option<Analysis>,
-    pub(super) attachments: Option<AttachmentSettings>,
 }
 
 // ----------------------------------------------------------------------------
@@ -108,10 +102,6 @@ pub struct FetchWork {
     replace: Vec<String>,
     origin: Origin,
     started: DateTime,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    analysis: Option<Analysis>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    attachments: Option<AttachmentSettings>,
 }
 
 // ----------------------------------------------------------------------------
@@ -221,11 +211,8 @@ pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
         Ok(client) => client,
         Err(e) => return google::refuse_account(req, e),
     };
-    let settings = app.google.get(account).ok().and_then(|a| a.fetch_email());
-    let analysis = settings.and_then(|s| s.analysis.clone());
-    let analysis = analysis.filter(Analysis::is_on);
-    let attachments = settings.and_then(|s| s.attachments.clone());
-    let attachments = attachments.filter(|a| a.enabled);
+    let filter = filter_of(app, account, Origin::Manual);
+    let (analysis, attachments) = (filter.analysis(app), filter.attachments(app));
     if let Some(analysis) = &analysis
         && let Err(refusal) = analysis.check(&app.ai, analysis::email_analysis())
     {
@@ -262,8 +249,6 @@ pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
         replace,
         origin: Origin::Manual,
         started: DateTime::now(),
-        analysis,
-        attachments,
     };
     let label = Text::new("email.fetching").arg("email", email.as_str());
     let job_id = start_fetch(app, label, plan);
@@ -288,8 +273,6 @@ pub(super) fn start_fetch(app: &mut App, label: Text, plan: FetchPlan) -> Id {
         replace: plan.replace.iter().cloned().collect(),
         origin: plan.origin,
         started: plan.started,
-        analysis: plan.analysis.clone(),
-        attachments: plan.attachments.clone(),
     };
     let job = start_job(app, label, plan, FetchCounts::default());
     app.journal_job(job, Work::Fetch, &work);
@@ -309,8 +292,6 @@ pub fn go_on(app: &mut App, work: FetchWork, going_on: GoingOn) {
         replace,
         origin,
         started,
-        analysis,
-        attachments,
     } = work;
     let replace: HashSet<String> = replace.into_iter().collect();
     let mut counts = FetchCounts {
@@ -341,9 +322,8 @@ pub fn go_on(app: &mut App, work: FetchWork, going_on: GoingOn) {
             app.notice(Text::new("job.notice").arg("job", label).arg("text", why));
             counts.failed += queue.len();
             let after = Some(going_on.journal.id());
-            app.hand_over_from(after, |app| {
-                hand_on(app, &email, counts, analysis, attachments);
-            });
+            let filter = filter_of(app, account, origin);
+            app.hand_over_from(after, |app| hand_on(app, filter, counts));
             return going_on.journal.remove();
         }
     };
@@ -355,8 +335,6 @@ pub fn go_on(app: &mut App, work: FetchWork, going_on: GoingOn) {
         replace,
         origin,
         started,
-        analysis,
-        attachments,
     };
     let label = Text::new("email.fetching").arg("email", email.as_str());
     let empty = plan.queue.is_empty();
@@ -397,8 +375,6 @@ fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> 
         },
         origin: plan.origin,
         started: plan.started,
-        analysis: plan.analysis,
-        attachments: plan.attachments,
     });
     if skipped + before > 0 {
         app.update_job(job_id, skipped + before, total);
@@ -438,6 +414,12 @@ pub(super) fn find_account_email(app: &App, account: Id) -> String {
 }
 
 // ----------------------------------------------------------------------------
+/// The filter a fetch of `account` runs with.
+fn filter_of(app: &App, account: Id, origin: Origin) -> FilterOf {
+    FilterOf::new(account, origin, find_account_email(app, account))
+}
+
+// ----------------------------------------------------------------------------
 /// What Fetch email remembers in the account.
 struct Remembered {
     pub(super) filter: FetchFilter,
@@ -463,7 +445,11 @@ fn remember_settings(app: &mut App, account: Id, remembered: Remembered) {
 /// Start downloads until `FETCH_PARALLEL` are in flight; none while the fetch
 /// waits for Gmail's limit.
 pub(super) fn pump(app: &mut App) {
-    let Some(fetch) = app.email.fetch.as_mut().filter(|f| !f.waiting) else {
+    let Some(fetch) = app.email.fetch.as_ref().filter(|f| !f.waiting) else {
+        return;
+    };
+    let attachments = filter_of(app, fetch.account, fetch.origin).attachments(app);
+    let Some(fetch) = app.email.fetch.as_mut() else {
         return;
     };
     let mut starting = Vec::new();
@@ -475,7 +461,6 @@ pub(super) fn pump(app: &mut App) {
         starting.push(id);
     }
     let (job, client) = (fetch.job_id, Arc::clone(&fetch.client));
-    let attachments = fetch.attachments.clone();
     for id in starting {
         app.job_begun(job, Begun::of(&id));
         let client = Arc::clone(&client);
@@ -697,15 +682,8 @@ pub(super) fn finish(app: &mut App) {
     // this one goes (`journal.rs`).
     if !stopped {
         let job = fetch.job_id;
-        let EmailFetch {
-            counts,
-            analysis,
-            attachments,
-            ..
-        } = fetch;
-        app.hand_over(job, |app| {
-            hand_on(app, &email, counts, analysis, attachments)
-        });
+        let filter = filter_of(app, fetch.account, origin);
+        app.hand_over(job, |app| hand_on(app, filter, fetch.counts));
         app.end_job_with(job, summary, answer);
     } else {
         app.end_job_with(fetch.job_id, summary, answer);
@@ -717,37 +695,19 @@ pub(super) fn finish(app: &mut App) {
 
 // ----------------------------------------------------------------------------
 /// What a fetch wrote (`counts`) handed on: the attachments it saved, and
-/// those of a replaced email without text, are read if its `attachments`
-/// say so, then the `analysis` starts on the emails it created, and on
+/// those of a replaced email without text, are read if `filter` is
+/// set so now, then its analysis starts on the emails it created, and on
 /// those it replaced for the type they lack (`Batch::replaced`).
-fn hand_on(
-    app: &mut App,
-    email: &str,
-    counts: FetchCounts,
-    analysis: Option<Analysis>,
-    attachments: Option<AttachmentSettings>,
-) {
+fn hand_on(app: &mut App, filter: FilterOf, counts: FetchCounts) {
     let FetchCounts {
         created,
         replaced,
         attachments: saved,
         ..
     } = counts;
-    let analysis = analysis.filter(Analysis::is_on);
-    let batch = Batch::email(email, created, Vec::new()).replaced(replaced);
-    let then = analysis.map(|analysis| (batch, analysis));
-    let reading = attachments.filter(|a| a.read);
     let to_read: Vec<Id> = saved.created.into_iter().chain(saved.unread).collect();
-    match reading {
-        Some(reading) if !to_read.is_empty() => {
-            attachments::read(app, email, to_read, reading.model(READ_STEP), then);
-        }
-        _ => {
-            if let Some((batch, analysis)) = then {
-                analysis::analyse(app, batch, &analysis);
-            }
-        }
-    }
+    let then = Batch::email(filter.clone(), created, Vec::new()).replaced(replaced);
+    attachments::read(app, filter, to_read, then);
 }
 
 // ----------------------------------------------------------------------------

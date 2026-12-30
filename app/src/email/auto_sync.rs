@@ -10,10 +10,10 @@ use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
 use serde::Deserialize;
 
-use super::Origin;
 use super::fetch::{FetchPlan, find_account_email, plan_fetch, pump, start_fetch};
 use crate::app::App;
 use crate::auto_sync::{AutoSyncs, Look, Source, Turn};
+use crate::email_filter::Origin;
 use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync};
 use crate::google;
 use crate::protocol::Req;
@@ -171,12 +171,6 @@ impl Source for EmailAutoSync {
     /// (`fetch::finish`).
     fn found(app: &mut App, account: &Id, Searched { ids, started }: Searched) -> Turn {
         let account = *account;
-        // As it is now: a change made while the search ran counts.
-        let sync = settings(app, &account);
-        let analysis = sync.and_then(|sync| sync.analysis.clone());
-        let attachments = sync
-            .and_then(|sync| sync.attachments.clone())
-            .filter(|a| a.enabled);
         let known = app
             .vault
             .index()
@@ -202,8 +196,6 @@ impl Source for EmailAutoSync {
             replace: HashSet::new(),
             origin: Origin::AutoSync,
             started,
-            analysis,
-            attachments,
         };
         start_fetch(app, Text::new("email.syncing").arg("email", email), plan);
         pump(app);

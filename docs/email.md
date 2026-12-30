@@ -114,7 +114,9 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
   another type stays unread; an encrypted PDF is marked, not read; one
   that fails keeps its document without text. A body is written only while
   it is still empty. The spend limit is checked before each file the model
-  reads, and the read pauses at it (`architecture.md#jobs`). The summary: "3 read · 1 failed · 1 unread · 1 encrypted · 2
+  reads, and the read pauses at it; the filter's model is looked up then too, and
+  Read switched off ends the read, on to the analysis
+  (`architecture.md#jobs`). The summary: "3 read · 1 failed · 1 unread · 1 encrypted · 2
   unchanged" (documents that got text meanwhile, or were removed); one
   notice names the first failure. Stop ends it; a vault switch leaves it
   for when the vault is open again (`architecture.md#journal`). The
@@ -168,7 +170,9 @@ feature picks its model (`accounts.md#model-choice`).
   Replace while it still lacks one (a reply has none). The
   section says so under the sentence of what is sent; Stop ends it; a
   vault switch leaves it for when the vault is open again
-  (`architecture.md#journal`). The spend limit is checked before each email and attachment; once
+  (`architecture.md#journal`). The filter's level and model are looked up before each email and
+  attachment, so a change counts from the next one on; Off ends the
+  analysis. The spend limit is checked then too; once
   it is reached, the analysis pauses, a notice says so, and Resume goes on
   (`architecture.md#jobs`).
   The summary counts the conversations Medium wrote and the tasks they
@@ -320,9 +324,10 @@ The fetch is plan → run → apply (`architecture.md#conventions`):
   document (pure, tested) and `Index::create_with_original` writing the
   file and the document, one vault edit each.
 
-The analysis (`analysis.rs`) is plan → run → apply as well: the plan picks
-the model and gathers the vault's context, each email's text with its
-attachments', and each attachment's on the UI thread; the run is one request at a time under the job's `Cancel`
+The analysis (`analysis.rs`) is plan → run → apply as well: the plan
+gathers the vault's context and what to ask about on the UI thread; each
+item's turn looks the level and the model up and reads its text, an email's
+with its attachments'; the run is one request at a time under the job's `Cancel`
 (streamed like the assistant's, the pieces unused); the apply reads the
 answer and writes it through the vault edit, Medium's conversation through
 `chat::create`, which also starts the assistant's conversations. Each analysis is

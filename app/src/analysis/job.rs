@@ -22,7 +22,8 @@ use crate::ai::calls::Caller;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
 use crate::chat;
-use crate::feature_settings::{Analysis, AnalysisLevel, WatchKind};
+use crate::email_filter::FilterOf;
+use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
 use crate::jobs::JobKind;
 use crate::jobs::count_summary;
 use crate::journal::{Begun, Done, GoingOn, Work};
@@ -43,20 +44,17 @@ pub static ANALYSIS: JobKind = JobKind {
     name: "Analysis",
     vault_bound: true,
     stop: Some(stop),
-    resume: Some(resume),
+    resume: Some(pump),
 };
 
 // ----------------------------------------------------------------------------
-/// One analysis: its model, the vault's context, what is left to ask about
+/// One analysis: what it takes, the vault's context, what is left to ask about
 /// and the one being asked about.
 pub(super) struct Run {
-    /// What its notices start with (`Batch::notices`).
-    pub(super) notices: Text,
-    /// `Batch::what`.
-    what: Text,
-    pub(super) ai: Resolved,
-    pub(super) level: AnalysisLevel,
-    pub(super) context: Context,
+    /// Its names, and where its settings are.
+    pub(super) batch: Batch,
+    context: Context,
+    /// On the model the last item was asked about with.
     queue: AiQueue<Ask>,
     counts: Counts,
     /// How many of how many failed, of what it analyses, for the failures'
@@ -65,14 +63,47 @@ pub(super) struct Run {
 }
 
 // ----------------------------------------------------------------------------
-/// An email or a document to ask about: which attempt this is, and the
-/// answer of the attempt before, which wasn't the JSON object.
+/// An email or a document to ask about, by its id: its text is read from the
+/// vault at its turn, for the model it goes to.
 struct Ask {
-    item: Item,
+    id: Id,
+    of: AskOf,
+    /// Its title and date when the analysis was planned: one the user changed
+    /// since stays (`write`).
+    title: String,
+    date: Option<DateTime>,
+    /// Which attempt this is, and the answer of the one before, which wasn't
+    /// the JSON object.
     attempt: u32,
-    unread: Option<String>,
+    unread: Option<Unread>,
     /// The id Medium's conversation about it gets.
     chat: Option<Id>,
+}
+
+// ----------------------------------------------------------------------------
+#[derive(Clone, Copy)]
+enum AskOf {
+    /// `EmailText::fill`.
+    Email { fill: bool },
+    /// `DocText::keep_title`.
+    Document { keep_title: bool },
+}
+
+// ----------------------------------------------------------------------------
+/// An answer that wasn't the JSON object, and who gave it: another level or
+/// model is asked anew.
+struct Unread {
+    answer: String,
+    level: AnalysisLevel,
+    model: ModelChoice,
+}
+
+// ----------------------------------------------------------------------------
+/// An item as it was asked about.
+struct Asked {
+    item: Item,
+    level: AnalysisLevel,
+    ai: Resolved,
 }
 
 // ----------------------------------------------------------------------------
@@ -84,9 +115,72 @@ enum Item {
     Document(DocText),
 }
 
+// ----------------------------------------------------------------------------
+/// What asking about an entity takes, for one model.
+enum Step {
+    /// It is gone, or a document without text.
+    Nothing,
+    /// Its classification keeps it from the model (`ai::policy`).
+    Kept,
+    Ask(Item),
+}
+
+impl Ask {
+    // ------------------------------------------------------------------------
+    /// The entity `id` of `index`, asked about as `of`; none if it isn't
+    /// there, or a document without text.
+    fn new(index: &Index, id: Id, of: AskOf) -> Option<Self> {
+        let doc = index.entry(&id)?.doc();
+        let empty = doc.content().trim().is_empty();
+        if empty && matches!(of, AskOf::Document { .. }) {
+            return None;
+        }
+        Some(Self {
+            id,
+            of,
+            title: doc.title().to_string(),
+            date: doc.date(),
+            attempt: 1,
+            unread: None,
+            chat: None,
+        })
+    }
+
+    // ------------------------------------------------------------------------
+    /// What asking about it takes now, by a model that may read what `reads`
+    /// says.
+    fn step(&self, index: &Index, reads: impl Fn(&Document) -> bool) -> Step {
+        let Some(entry) = index.entry(&self.id) else {
+            return Step::Nothing;
+        };
+        if !reads(entry.doc()) {
+            return Step::Kept;
+        }
+        Step::Ask(match self.of {
+            AskOf::Email { fill } => {
+                let mut email = EmailText::of(entry.doc());
+                email.title.clone_from(&self.title);
+                email.attachments = attachment_texts(index, self.id, reads);
+                email.fill = fill;
+                Item::Email(email)
+            }
+            AskOf::Document { .. } if entry.doc().content().trim().is_empty() => {
+                return Step::Nothing;
+            }
+            AskOf::Document { keep_title } => {
+                let mut doc = DocText::of(index, entry.doc());
+                doc.title.clone_from(&self.title);
+                doc.date = self.date;
+                doc.keep_title = keep_title;
+                Item::Document(doc)
+            }
+        })
+    }
+}
+
 impl Item {
     // ------------------------------------------------------------------------
-    pub(super) fn id(&self) -> Id {
+    fn id(&self) -> Id {
         match self {
             Item::Email(email) => email.id,
             Item::Document(doc) => doc.id,
@@ -95,7 +189,7 @@ impl Item {
 
     // ------------------------------------------------------------------------
     /// Its title when the analysis was planned.
-    pub(super) fn title(&self) -> &str {
+    fn title(&self) -> &str {
         match self {
             Item::Email(email) => &email.title,
             Item::Document(doc) => &doc.title,
@@ -154,6 +248,8 @@ struct Counts {
     tasks: usize,
     /// Emails the answer had nothing new for, or gone meanwhile.
     unchanged: usize,
+    /// Kept from the model by their classification.
+    kept: usize,
 }
 
 impl Counts {
@@ -174,7 +270,8 @@ impl Counts {
 }
 
 // ----------------------------------------------------------------------------
-/// What an analysis takes, and whose it is, which names its job and notices.
+/// What an analysis takes, and whose it is, which names its job and notices
+/// and has its settings. Its journal keeps it (`journal.rs`).
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Batch {
     of: BatchOf,
@@ -191,31 +288,25 @@ pub struct Batch {
 }
 
 // ----------------------------------------------------------------------------
-/// Whose a batch is: an email account's, or a watch's.
+/// Whose a batch is: an email filter's, or a watch's.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum BatchOf {
-    Email { email: String },
-    Scans { kind: WatchKind, watch: String },
-}
-
-// ----------------------------------------------------------------------------
-/// An analysis as its journal keeps it (`journal.rs`).
-#[derive(Serialize, Deserialize)]
-pub struct AnalysisWork {
-    pub(crate) batch: Batch,
-    pub(crate) analysis: Analysis,
+    Email(FilterOf),
+    Scans {
+        kind: WatchKind,
+        watch: Id,
+        name: String,
+    },
 }
 
 impl Batch {
     // ------------------------------------------------------------------------
-    /// The new emails `emails` of `email`'s account, then the attachments read
-    /// `documents`.
-    pub fn email(email: &str, emails: Vec<Id>, documents: Vec<Id>) -> Self {
+    /// The new emails `emails` that came through `filter`, then the
+    /// attachments read `documents`.
+    pub fn email(filter: FilterOf, emails: Vec<Id>, documents: Vec<Id>) -> Self {
         Self {
-            of: BatchOf::Email {
-                email: email.to_string(),
-            },
+            of: BatchOf::Email(filter),
             emails,
             replaced: Vec::new(),
             documents,
@@ -227,15 +318,15 @@ impl Batch {
     /// The job's label: "Analysing email · <email>".
     pub(super) fn label(&self) -> Text {
         match &self.of {
-            BatchOf::Email { email } => {
-                Text::new("analysis.label.email").arg("email", email.as_str())
+            BatchOf::Email(filter) => {
+                Text::new("analysis.label.email").arg("email", filter.email.as_str())
             }
-            BatchOf::Scans { kind, watch } => match kind {
+            BatchOf::Scans { kind, name, .. } => match kind {
                 WatchKind::Pdf => Text::new("analysis.label.pdfs"),
                 // A statements watch imports no documents to analyse.
                 WatchKind::Images | WatchKind::Statements => Text::new("analysis.label.scans"),
             }
-            .arg("watch", watch.as_str()),
+            .arg("watch", name.as_str()),
         }
     }
 
@@ -243,14 +334,14 @@ impl Batch {
     /// What its notices start with: "Email analysis · <email>".
     pub(super) fn notices(&self) -> Text {
         match &self.of {
-            BatchOf::Email { email } => {
-                Text::new("analysis.notices.email").arg("email", email.as_str())
+            BatchOf::Email(filter) => {
+                Text::new("analysis.notices.email").arg("email", filter.email.as_str())
             }
-            BatchOf::Scans { kind, watch } => match kind {
+            BatchOf::Scans { kind, name, .. } => match kind {
                 WatchKind::Pdf => Text::new("analysis.notices.pdfs"),
                 WatchKind::Images | WatchKind::Statements => Text::new("analysis.notices.scans"),
             }
-            .arg("watch", watch.as_str()),
+            .arg("watch", name.as_str()),
         }
     }
 
@@ -258,8 +349,21 @@ impl Batch {
     /// What it is called where its pick is refused (`AiAccounts::choose`).
     pub(super) fn what(&self) -> Text {
         match &self.of {
-            BatchOf::Email { .. } => email_analysis(),
+            BatchOf::Email(_) => email_analysis(),
             BatchOf::Scans { kind, .. } => scan_analysis(*kind),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Its level and model as they are set now, in its filter or watch; none
+    /// while they are off, or that is gone.
+    fn analysis(&self, app: &App) -> Option<Analysis> {
+        match &self.of {
+            BatchOf::Email(filter) => filter.analysis(app),
+            BatchOf::Scans { watch, .. } => {
+                let settings = app.watches.get(*watch).ok()?.settings();
+                settings.analysis.clone().filter(Analysis::is_on)
+            }
         }
     }
 
@@ -288,14 +392,17 @@ impl Batch {
     }
 
     // ------------------------------------------------------------------------
-    /// The documents `documents` imported from the watch `watch` of the type
-    /// `kind`, those in `titled` with the title the user gave.
-    pub fn scans(kind: WatchKind, watch: &str, documents: Vec<Id>, titled: Vec<Id>) -> Self {
+    /// The documents `documents` imported from the watch `watch`, called
+    /// `name`, of the type `kind`, those in `titled` with the title the user gave.
+    pub fn scans(
+        kind: WatchKind,
+        watch: Id,
+        name: String,
+        documents: Vec<Id>,
+        titled: Vec<Id>,
+    ) -> Self {
         Self {
-            of: BatchOf::Scans {
-                kind,
-                watch: watch.to_string(),
-            },
+            of: BatchOf::Scans { kind, watch, name },
             emails: Vec::new(),
             replaced: Vec::new(),
             documents,
@@ -305,24 +412,35 @@ impl Batch {
 }
 
 // ----------------------------------------------------------------------------
-/// Analyse `batch` as `analysis` says (its level and model) as a job: its
-/// emails, each with its attachments' text, then the replaced ones that lack a
-/// type, for that alone, then its documents (an attachment as Lite, a scan at
-/// the analysis' level). Nothing to analyse starts nothing; a refused pick is a
-/// notice; what is no longer in the vault, and a document without text, is left
-/// out, and so is what its classification keeps from the model (`ai::policy`),
-/// which a notice counts. Its journal keeps what is left (`journal.rs`).
-pub fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
-    start(app, batch, analysis, None);
+/// Analyse `batch` as its filter or watch is set, as a job: its emails, each
+/// with its attachments' text, then the replaced ones that lack a type, for
+/// that alone, then its documents (an attachment as Lite, a scan at the
+/// analysis' level). The settings are looked up before each (`pump`). Nothing
+/// to analyse, or the analysis off, starts nothing; a refused pick is a notice;
+/// what is no longer in the vault, and a document without text, is left out.
+/// Its journal keeps what is left (`journal.rs`).
+pub fn analyse(app: &mut App, batch: Batch) {
+    let asks = asks_of(app.vault.index(), &batch);
+    if asks.is_empty() {
+        return;
+    }
+    let Some(analysis) = batch.analysis(app) else {
+        return;
+    };
+    if let Err(refusal) = analysis.check(&app.ai, batch.what()) {
+        let notice = Text::new("job.notice").arg("job", batch.notices());
+        return app.notice(notice.arg("text", refusal.text));
+    }
+    start(app, batch, asks, None);
 }
 
 // ----------------------------------------------------------------------------
-/// Go on with the analysis `work`, of which `going_on` says what is left
+/// Go on with the analysis of `batch`, of which `going_on` says what is left
 /// (`indexing::go_on`). An email whose Medium conversation is in the vault
-/// was done, though its line didn't make it. The account's spend limit
-/// pauses it, as it would a running one; any other refusal of its pick
-/// ends it.
-pub fn go_on(app: &mut App, work: AnalysisWork, mut going_on: GoingOn) {
+/// was done, though its line didn't make it. The job starts even with nothing
+/// left, so that its end says what was left out; what refuses its pick now
+/// pauses it, as it would a running one.
+pub fn go_on(app: &mut App, batch: Batch, mut going_on: GoingOn) {
     let index = app.vault.index();
     let written = going_on.begun.iter();
     let written =
@@ -331,94 +449,36 @@ pub fn go_on(app: &mut App, work: AnalysisWork, mut going_on: GoingOn) {
     for done in written {
         going_on.mark_done(done);
     }
-    let batch = work.batch.without(|id| going_on.handled(&id.to_string()));
-    start(app, batch, &work.analysis, Some(going_on));
+    let batch = batch.without(|id| going_on.handled(&id.to_string()));
+    let asks = asks_of(app.vault.index(), &batch);
+    start(app, batch, asks, Some(going_on));
 }
 
 // ----------------------------------------------------------------------------
-/// `analyse`, or `go_on` with `going_on`: then the job starts even with
-/// nothing left, so that its end says what was left out, and goes on with
-/// its journal.
-fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<GoingOn>) {
-    let index = app.vault.index();
-    let refill: Vec<Id> = (batch.replaced.iter().copied())
+/// What `batch` asks about in `index`, in order.
+fn asks_of(index: &Index, batch: &Batch) -> VecDeque<Ask> {
+    let emails = batch.emails.iter().map(|id| (*id, false));
+    let refill = (batch.replaced.iter())
         .filter(|id| !batch.emails.contains(id))
         .filter(|id| index.entry(id).is_some_and(|entry| lacks_type(entry.doc())))
-        .collect();
-    let nothing = batch.emails.is_empty() && refill.is_empty() && batch.documents.is_empty();
-    if nothing && going_on.is_none() {
-        return;
-    }
-    let choice = analysis.model.as_ref();
-    let resolved = match &going_on {
-        Some(_) => app.ai.resolve(choice, batch.what()),
-        None => app.ai.choose(choice, batch.what(), DateTime::now()),
-    };
-    let resolved = match resolved {
-        Ok(resolved) => resolved,
-        Err(refusal) => {
-            if let Some(going_on) = going_on {
-                going_on.journal.remove();
-            }
-            let notice = Text::new("job.notice").arg("job", batch.notices());
-            return app.notice(notice.arg("text", refusal.text));
-        }
-    };
-    let index = app.vault.index();
-    let local = ai::policy::is_local(resolved.provider, &resolved.address, &resolved.model);
-    let default = app.settings.classification();
-    let reads = |doc: &Document| ai::policy::reads_whole(doc, &default, local);
-    let kept = batch
-        .emails
+        .map(|id| (*id, true));
+    let emails = (emails.chain(refill)).map(|(id, fill)| (id, AskOf::Email { fill }));
+    let documents = batch.documents.iter().map(|id| {
+        let keep_title = batch.titled.contains(id);
+        (*id, AskOf::Document { keep_title })
+    });
+    (emails.chain(documents))
+        .filter_map(|(id, of)| Ask::new(index, id, of))
+        .collect()
+}
+
+// ----------------------------------------------------------------------------
+/// The job of `analyse`, or of `go_on` with `going_on` and its journal.
+fn start(app: &mut App, batch: Batch, asks: VecDeque<Ask>, going_on: Option<GoingOn>) {
+    let total = asks.len();
+    let documents = asks
         .iter()
-        .chain(&refill)
-        .chain(&batch.documents)
-        .filter_map(|id| index.entry(id))
-        .filter(|entry| !reads(entry.doc()))
-        .count();
-    if kept > 0 {
-        let notice = Text::new("job.notice").arg("job", batch.notices());
-        app.notice(notice.arg("text", ai::policy::kept_from(kept)));
-    }
-    let index = app.vault.index();
-    let email_item = |id: &Id, fill: bool| {
-        let entry = index.entry(id).filter(|entry| reads(entry.doc()))?;
-        let mut email = EmailText::of(entry.doc());
-        email.attachments = attachment_texts(index, email.id, reads);
-        email.fill = fill;
-        Some(Item::Email(email))
-    };
-    let emails = (batch.emails.iter().map(|id| email_item(id, false)))
-        .chain(refill.iter().map(|id| email_item(id, true)))
-        .flatten();
-    let documents = batch
-        .documents
-        .iter()
-        .filter_map(|id| index.entry(id))
-        .filter(|entry| reads(entry.doc()))
-        .filter(|entry| !entry.doc().content().trim().is_empty())
-        .map(|entry| {
-            let mut doc = DocText::of(index, entry.doc());
-            doc.keep_title = batch.titled.contains(&doc.id);
-            Item::Document(doc)
-        });
-    let level = analysis.level;
-    let queue: VecDeque<Ask> = emails
-        .chain(documents)
-        .map(|item| Ask {
-            chat: item.medium(level).then(Id::generate),
-            item,
-            attempt: 1,
-            unread: None,
-        })
-        .collect();
-    if queue.is_empty() && going_on.is_none() {
-        return;
-    }
-    let total = queue.len();
-    let documents = queue
-        .iter()
-        .filter(|ask| matches!(ask.item, Item::Document(_)))
+        .filter(|ask| matches!(ask.of, AskOf::Document { .. }))
         .count();
     let failed = match (total - documents, documents) {
         (_, 0) => Text::new("ai.failed.emails"),
@@ -427,33 +487,22 @@ fn start(app: &mut App, batch: Batch, analysis: &Analysis, going_on: Option<Goin
     };
     let job = app.start_job(&ANALYSIS, batch.label(), total);
     log::info!(
-        "Analysis {job} ({}): {} emails and {documents} documents with {}, {:?}",
+        "Analysis {job} ({}): {} emails and {documents} documents",
         batch.label(),
-        total - documents,
-        resolved.model,
-        analysis.level
+        total - documents
     );
-    let mut queue = AiQueue::new(Some(resolved.choice()), queue);
+    let mut queue = AiQueue::new(None, asks);
     match going_on {
         Some(going_on) => {
             left_out(app.vault.index(), &going_on.out, &mut queue);
             app.keep_journal(job, going_on);
         }
-        None => {
-            let work = AnalysisWork {
-                batch: batch.clone(),
-                analysis: analysis.clone(),
-            };
-            app.journal_job(job, Work::Analysis, &work);
-        }
+        None => app.journal_job(job, Work::Analysis, &batch),
     }
     let run = Run {
-        notices: batch.notices(),
-        what: batch.what(),
-        queue,
-        ai: resolved,
-        level: analysis.level,
         context: context(app.vault.index()),
+        batch,
+        queue,
         counts: Counts::default(),
         failed,
     };
@@ -473,39 +522,95 @@ pub(crate) fn left_out<T>(index: &Index, out: &[String], queue: &mut AiQueue<T>)
 }
 
 // ----------------------------------------------------------------------------
-/// Send the next email or document of the analysis `job`, or finish it if
-/// none is left.
+/// Send the next email or document of the analysis `job`, at the level and to
+/// the model set now, or finish it if none is left, or the analysis is off
+/// now. A refused pick, the spend limit among it, pauses the job. What the
+/// classification keeps from the model is left out, and counted.
 fn pump(app: &mut App, job: Id) {
+    loop {
+        let Some(run) = app.analysis.runs.get(&job) else {
+            return;
+        };
+        if run.queue.is_busy() {
+            return;
+        }
+        if run.queue.is_empty() {
+            return finish(app, job);
+        }
+        if app.job_rests(job) {
+            return;
+        }
+        let Some(run) = app.analysis.runs.get(&job) else {
+            return;
+        };
+        let Some(analysis) = run.batch.analysis(app) else {
+            log::info!("Analysis {job}: off now");
+            if let Some(run) = app.analysis.runs.get_mut(&job) {
+                run.queue.stop();
+            }
+            return finish(app, job);
+        };
+        let level = analysis.level;
+        let choice = analysis.model.as_ref();
+        let ai = match app.ai.choose(choice, run.batch.what(), DateTime::now()) {
+            Ok(ai) => ai,
+            Err(refusal) => return app.hold_job(job, refusal.text),
+        };
+        let local = ai::policy::is_local(ai.provider, &ai.address, &ai.model);
+        let default = app.settings.classification();
+        let reads = |doc: &Document| ai::policy::reads_whole(doc, &default, local);
+        let index = app.vault.index();
+        let step = run.queue.front().map(|ask| ask.step(index, reads));
+        let Some(run) = app.analysis.runs.get_mut(&job) else {
+            return;
+        };
+        let item = match step {
+            Some(Step::Ask(item)) => item,
+            step => {
+                let kept = matches!(step, Some(Step::Kept));
+                run.counts.kept += usize::from(kept);
+                run.counts.unchanged += usize::from(!kept);
+                if let Some(ask) = run.queue.skip() {
+                    app.job_done(job, Done::of(ask.id));
+                }
+                continue;
+            }
+        };
+        return ask(app, job, Asked { item, level, ai });
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Ask about the next item of the analysis `job`, as `asked` says.
+fn ask(app: &mut App, job: Id, asked: Asked) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
     };
-    if run.queue.is_busy() {
-        return;
-    }
-    if run.queue.is_empty() {
-        return finish(app, job);
-    }
-    if app.job_rests(job) {
-        return;
-    }
-    let Some(run) = app.analysis.runs.get_mut(&job) else {
+    let Asked { item, level, ai } = &asked;
+    let model = ai.choice();
+    let mut request = item.request(*level, &ai.model, &run.context);
+    run.queue.pick(Some(model.clone()));
+    let Some(next) = run.queue.start() else {
         return;
     };
-    if let Err(text) = run.queue.check_limit(&app.ai) {
-        return app.hold_job(job, text);
+    match &next.unread {
+        Some(unread) if unread.level == *level && unread.model == model => {
+            request = again(request, &unread.answer, item.shape(*level));
+        }
+        Some(_) => {
+            next.attempt = 1;
+            next.unread = None;
+        }
+        None => {}
     }
-    let Some(ask) = run.queue.start() else {
-        return;
-    };
-    let mut request = ask.item.request(run.level, &run.ai.model, &run.context);
-    if let Some(answer) = &ask.unread {
-        request = again(request, answer, ask.item.shape(run.level));
+    if item.medium(*level) {
+        next.chat.get_or_insert_with(Id::generate);
     }
     let begun = Begun {
-        item: ask.item.id().to_string(),
-        chat: ask.chat,
+        item: next.id.to_string(),
+        chat: next.chat.filter(|_| item.medium(*level)),
     };
-    let ai = run.ai.clone();
+    let ai = ai.clone();
     let client = ai.client.clone();
     app.job_begun(job, begun);
     app.call_model(
@@ -514,7 +619,7 @@ fn pump(app: &mut App, job: Id) {
         // Streamed like every other call (the deltas aren't needed): one
         // code path per provider.
         move |cancel| client.chat_stream(cancel, &request, |_| {}),
-        move |app, result| on_answer(app, job, result),
+        move |app, result| on_answer(app, job, asked, result),
     );
 }
 
@@ -526,29 +631,33 @@ fn pump(app: &mut App, job: Id) {
 /// analysis, this one left for then (`ai::meets_all`). Every answer is
 /// logged whole with the model's reasoning, at debug level
 /// (`development.md#diagnosis`). Ignored if the run is gone (stopped).
-fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
+fn on_answer(app: &mut App, job: Id, asked: Asked, result: Result<ChatResponse>) {
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
     };
     let Some(ask) = run.queue.end() else {
         return;
     };
-    let (id, attempt) = (ask.item.id(), ask.attempt);
-    let account = run.ai.account;
+    let Asked { item, level, ai } = asked;
+    let (id, attempt, account) = (ask.id, ask.attempt, ai.account);
     let found = match result {
         Ok(response) => {
-            let found = ask.item.parse(&response.text, run.level, &run.context);
+            let found = item.parse(&response.text, level, &run.context);
             let (text, thinking) = (&response.text, &response.thinking);
             log::debug!(
-                "Analysis {job}: {id}, attempt {attempt}, found: {found:?}, text: {text:?}, reasoning: {thinking:?}"
+                "Analysis {job}: {id} by {}, {level:?}, attempt {attempt}, found: {found:?}, text: {text:?}, reasoning: {thinking:?}",
+                ai.model
             );
             let cut = response.stop == StopReason::MaxTokens;
             if found.is_err() && !cut && attempt < LITE_ATTEMPTS {
                 run.queue.again(Ask {
-                    item: ask.item,
                     attempt: attempt + 1,
-                    unread: Some(response.text),
-                    chat: ask.chat,
+                    unread: Some(Unread {
+                        answer: response.text,
+                        level,
+                        model: ai.choice(),
+                    }),
+                    ..ask
                 });
                 ai::account_used(app, account);
                 return pump(app, job);
@@ -560,7 +669,7 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
             })
         }
         Err(e) => {
-            let why = ai::chat_error(run.ai.provider, &run.ai.address, &e);
+            let why = ai::chat_error(ai.provider, &ai.address, &e);
             if ai::meets_all(&e) {
                 run.queue.again(ask);
                 return app.hold_job(job, why);
@@ -568,9 +677,8 @@ fn on_answer(app: &mut App, job: Id, result: Result<ChatResponse>) {
             Err(why)
         }
     };
-    let (item, chat) = (ask.item, ask.chat);
-    let by = (run.ai.model.clone(), account);
-    let written = found.and_then(|(lite, medium)| write(app, &item, lite, medium, by, chat));
+    let by = (ai.model, account);
+    let written = found.and_then(|(lite, medium)| write(app, &item, lite, medium, by, ask.chat));
     let mut done = Done::of(id);
     done.failed = written.is_err();
     app.job_done(job, done);
@@ -720,30 +828,22 @@ fn stop(app: &mut App, job: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// Go on with the analysis `job`, which was paused, with its account as it is
-/// now; paused again if that refuses.
-fn resume(app: &mut App, job: Id) {
-    let Some(run) = app.analysis.runs.get_mut(&job) else {
-        return;
-    };
-    match app.ai.again(&run.ai, run.what.clone()) {
-        Ok(ai) => run.ai = ai,
-        Err(refusal) if !run.queue.is_busy() => return app.hold_job(job, refusal.text),
-        Err(_) => {} // the next item meets it
-    }
-    pump(app, job);
-}
-
-// ----------------------------------------------------------------------------
-/// The analysis `job` is done or stopped: end the job with its summary,
-/// record what it spent, and tell the failures in one notice.
+/// The analysis `job` is done, stopped or off now: end the job with its
+/// summary, record what it spent, and tell what was kept from the model, and
+/// the failures in one notice.
 fn finish(app: &mut App, job: Id) {
     let Some(run) = app.analysis.runs.remove(&job) else {
         return;
     };
     app.end_job_with(job, run.counts.summary(&run.queue), None);
-    ai::account_used(app, run.ai.account);
-    if let Some(notice) = run.queue.failures(run.notices.clone(), run.failed.clone()) {
+    if let Some(account) = run.queue.account() {
+        ai::account_used(app, account);
+    }
+    if run.counts.kept > 0 {
+        let notice = Text::new("job.notice").arg("job", run.batch.notices());
+        app.notice(notice.arg("text", ai::policy::kept_from(run.counts.kept)));
+    }
+    if let Some(notice) = run.queue.failures(run.batch.notices(), run.failed) {
         app.notice(notice);
     }
 }

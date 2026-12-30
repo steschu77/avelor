@@ -15,7 +15,7 @@ use serde::Serialize;
 use super::{analysis_works, refuse, refuse_statements};
 use crate::analysis::{self, Batch};
 use crate::app::App;
-use crate::feature_settings::{Analysis, WatchKind};
+use crate::feature_settings::WatchKind;
 use crate::protocol::Req;
 use crate::texts::Text;
 use crate::watches::FolderFile;
@@ -72,7 +72,7 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     let Some(req) = app.once_indexed(req) else {
         return;
     };
-    let (watch, root, name, kind, keep, analysis) = match app.watches.get(request.watch) {
+    let (watch, root, name, kind, keep) = match app.watches.get(request.watch) {
         Ok(watch) => {
             let settings = watch.settings();
             if settings.kind == WatchKind::Statements {
@@ -81,7 +81,6 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
             if let Err((error, message)) = analysis_works(app, settings) {
                 return refuse(req, error, message);
             }
-            let analysis = settings.analysis.clone().filter(Analysis::is_on);
             let keep = settings.keep_original;
             (
                 watch.id(),
@@ -89,7 +88,6 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
                 settings.display_name(),
                 settings.kind,
                 keep,
-                analysis,
             )
         }
         Err(e) => return req.err(e),
@@ -120,10 +118,7 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     log::info!("Scan import of {watch}: {imported} imported, {not} failed");
     let documents: Vec<Id> = reply.imported.iter().map(|doc| doc.id).collect();
     req.ok(reply);
-    if let Some(analysis) = analysis {
-        let batch = Batch::scans(kind, &name, documents, titled);
-        analysis::analyse(app, batch, &analysis);
-    }
+    analysis::analyse(app, Batch::scans(kind, watch, name, documents, titled));
 }
 
 // ----------------------------------------------------------------------------

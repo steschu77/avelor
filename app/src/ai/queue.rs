@@ -5,10 +5,8 @@
 
 use std::collections::VecDeque;
 
-use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 
-use crate::ai::accounts::AiAccounts;
 use crate::feature_settings::ModelChoice;
 use crate::texts::Text;
 
@@ -96,20 +94,8 @@ impl<T> AiQueue<T> {
     }
 
     // ------------------------------------------------------------------------
-    /// Whether the account may take another item now: the items so far are
-    /// counted (`ai::account_used`). Refused by the spend limit, its words.
-    pub fn check_limit(&self, accounts: &AiAccounts) -> Result<(), Text> {
-        let Some(ai) = &self.ai else {
-            return Ok(());
-        };
-        accounts
-            .check_limit(ai, DateTime::now())
-            .map_err(|refusal| refusal.text)
-    }
-
-    // ------------------------------------------------------------------------
     /// The next item, now the model's.
-    pub fn start(&mut self) -> Option<&T> {
+    pub fn start(&mut self) -> Option<&mut T> {
         let item = self.waiting.pop_front()?;
         Some(self.current.insert(item))
     }
@@ -199,7 +185,7 @@ mod tests {
         let mut q = queue(&["a", "b", "c", "d"]);
         assert_eq!((q.done(), q.total()), (0, 4));
         assert_eq!(q.skip(), Some("a"));
-        assert_eq!(q.start(), Some(&"b"));
+        assert_eq!(q.start(), Some(&mut "b"));
         assert!(q.is_busy());
         assert_eq!(q.done(), 1, "the model's isn't done");
         let b = q.end().unwrap();
@@ -231,12 +217,5 @@ mod tests {
             q.failures(job(), failed()).unwrap().render(),
             "Reading attachments \u{b7} jan@example.com: 2 of 2 files couldn't be read; \u{201c}a.pdf\u{201d}: The file has no text."
         );
-    }
-
-    // ------------------------------------------------------------------------
-    #[test]
-    fn without_an_account_there_is_no_limit() {
-        let q = queue(&["a"]);
-        assert_eq!(q.check_limit(&AiAccounts::default()), Ok(()));
     }
 }
