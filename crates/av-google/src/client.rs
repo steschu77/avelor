@@ -11,7 +11,7 @@ use std::sync::{Mutex, PoisonError};
 
 use av_http::{Method, Request};
 use av_utils::cancel::Cancel;
-use av_utils::error::Result;
+use av_utils::error::{Error, Result};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -192,6 +192,19 @@ pub(crate) fn execute_empty(req: Request<'static>) -> Result<()> {
 }
 
 // ----------------------------------------------------------------------------
+/// `result`, a 404 or 410 as `None`: what it asked about is gone in Google,
+/// which keeps a deleted event or task only for a while.
+pub(crate) fn unless_gone<T>(result: Result<T>) -> Result<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(Error::Http {
+            status: 404 | 410, ..
+        }) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// Google's error bodies: `{"error": {...}}` from the APIs, or OAuth's
 /// `{"error": "invalid_grant", "error_description": "..."}`.
 #[derive(Deserialize)]
@@ -256,6 +269,22 @@ pub(crate) fn reason(body: &[u8]) -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_google_no_longer_has_is_gone_not_failed() {
+        let http = |status| {
+            Err::<(), _>(Error::Http {
+                status,
+                reason: String::new(),
+                msg: String::new(),
+            })
+        };
+        assert!(matches!(unless_gone(Ok(1)), Ok(Some(1))));
+        assert!(matches!(unless_gone(http(404)), Ok(None)));
+        assert!(matches!(unless_gone(http(410)), Ok(None)));
+        let failed = unless_gone(http(500));
+        assert!(matches!(failed, Err(Error::Http { status: 500, .. })));
+    }
 
     fn http_error(body: &str) -> (String, String) {
         reason(body.as_bytes()).expect("an error body")

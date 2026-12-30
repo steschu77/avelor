@@ -10,6 +10,7 @@ import { DATE_FORMAT, durationText, isoInstant, localDay, parseDate } from '../.
 import { addDays, daysBetween, timeFormatIn, zonedInstant, zonedTime } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { entities } from '../../model/entities.js';
+import { writableTaskList } from '../../model/calendar.js';
 import {
   LOCAL_ZONE, byNights, endZone, issueText, startZone, tripPlaces, zoneIssuesOf, zoneName,
 } from '../../model/trip.js';
@@ -213,4 +214,15 @@ export function calendarMenu(anchor, current, onPick, head = t('props.calendar')
     { label: t('watch.none'), checked: !current, run: () => onPick(null) },
     ...calendars.map(doc => ({ label: doc.title || t('untitled'), checked: current === doc.doc_id, run: () => onPick(doc.doc_id) })),
   ], { head });
+}
+
+// ----------------------------------------------------------------------------
+// The task lists a task made here can go into, the one it is in (`current`)
+// ticked, and None.
+export function taskListMenu(anchor, current, onPick) {
+  const lists = [...entities.values()].filter(doc => writableTaskList(doc.doc_id));
+  showMenu(anchor, [
+    { label: t('watch.none'), checked: !current, run: () => onPick(null) },
+    ...lists.map(doc => ({ label: doc.title || t('untitled'), checked: current === doc.doc_id, run: () => onPick(doc.doc_id) })),
+  ], { head: t('props.list') });
 }

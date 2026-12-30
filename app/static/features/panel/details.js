@@ -11,7 +11,7 @@ import { accEl } from '../../core/dom.js';
 import { DATE_FORMAT, amountText, fileSize, money, parseAmount, parseDate } from '../../core/format.js';
 import { TIME_FORMAT, isoInstant, localDay, relativeDay } from '../../core/format.js';
 import { addedBy, entities, parseContact } from '../../model/entities.js';
-import { TASK_STATUSES, googleKept, googleLocked, googleType, isOverdue } from '../../model/calendar.js';
+import { TASK_STATUSES, googleKept, googleLocked, googleType, isGoogleTask, isOverdue, takesStatus } from '../../model/calendar.js';
 import { addDays, sameDay } from '../../core/format.js';
 import { parentTask } from '../../model/links.js';
 import { t } from '../../core/text.js';
@@ -30,7 +30,7 @@ import { contactChip, dueTag, entityChip } from '../chips.js';
 import { openOriginal } from '../selection.js';
 import { classificationOf } from './classification.js';
 import { contactFields } from './contact-fields.js';
-import { calendarMenu, plainEventFields, statusField } from './event-fields.js';
+import { calendarMenu, plainEventFields, statusField, taskListMenu } from './event-fields.js';
 import { store } from '../../model/state.js';
 import { eventScheduleField, eventScheduleText, scheduleField, scheduleText } from './schedule-field.js';
 import { eventTypeField, meetsField, tripFields } from './trip-fields.js';
@@ -289,6 +289,10 @@ function scheduleRow(doc, edit) {
 // keeps as it is, `googleKept`), after the calendar's chip: a word, its
 // tooltip saying what it means; and for one Gmail made, that a change
 // replaces it.
+const TASK_LIST_ACCESS = {
+    'read-only': t('task.list_read_only_title'),
+    'not-synced': t('task.list_not_synced_title'),
+};
 const CALENDAR_ACCESS = {
     'two-way': [t('event.calendar_two_way'), t('event.calendar_two_way_title')],
     'read-only': [t('event.calendar_read_only'), t('event.calendar_read_only_title')],
@@ -309,14 +313,34 @@ function accessText(doc, calendar) {
 }
 
 // ----------------------------------------------------------------------------
-// The task a subtask is one of, and the task list of a task in one, as chips
-// that select them.
+// The task a subtask is one of, as a chip that selects it, and the task list
+// of a task: picked from a menu until Google has the task, which it keeps in
+// its list, and of a subtask, which goes with its parent; then as a chip, with
+// what becomes of a change there. No row while the vault has no list.
 function taskPlaceRows(doc, add) {
     const { task } = doc;
     const parent = parentTask(doc);
     if (parent) add(t('props.subtask_of'), entityChip(parent.doc_id, parent.title || t('untitled')));
     const list = entities.get(task.list);
-    if (list) add(t('props.list'), entityChip(task.list, list.title || t('untitled')));
+    const access = list?.access ? [accEl('span', 'meta', CALENDAR_ACCESS[list.access][0])] : [];
+    for (const el of access) el.title = TASK_LIST_ACCESS[list.access] ?? CALENDAR_ACCESS[list.access][1];
+    if (doc.writable && !isGoogleTask(doc) && !task['subtask-of']) {
+        const lists = [...entities.values()].some(other => other.kind === 'task-list');
+        if (lists) add(t('props.list'), taskListButton(doc, list), ...access);
+    } else if (list) {
+        add(t('props.list'), entityChip(task.list, list.title || t('untitled')), ...access);
+    }
+}
+
+// The task list `list` of the task `doc`, or None, as a button that opens the
+// menu of those it can go into.
+function taskListButton(doc, list) {
+    const btn = accEl('button', 'tool label', list?.title || (list ? t('untitled') : t('watch.none')));
+    btn.type = 'button';
+    btn.dataset.focusKey = 'list:pick';
+    btn.addEventListener('click', () => taskListMenu(btn, doc.task.list ?? null,
+        picked => editEntityLocal(doc.doc_id, { task: { list: picked } })));
+    return btn;
 }
 
 // ----------------------------------------------------------------------------
@@ -324,16 +348,30 @@ function taskPlaceRows(doc, add) {
 // (`editEntityLocal`): the status buttons (an unknown status as text after
 // them), the due date with when that is, the Overdue tag and an x to remove
 // it, the assignee typed in (a contact of the vault shown by its name), and
-// when it was done.
+// when it was done. One Google keeps as it is (`googleLocked`) has its due
+// date as text, and no way into Done or out of it.
 function taskFields(doc, add) {
     const { doc_id: id, task } = doc;
     const edit = change => editEntityLocal(id, { task: change });
 
-    const seg = accSeg(t('props.status'), TASK_STATUSES, task.status, status => edit({ status }));
+    const statuses = TASK_STATUSES.map(([status, label]) =>
+        [status, label, takesStatus(doc, status) ? {} : { disabled: true, title: t('task.list_read_only_title') }]);
+    const seg = accSeg(t('props.status'), statuses, task.status, status => edit({ status }));
     keyedSeg(seg, TASK_STATUSES, 'status');
     const known = TASK_STATUSES.some(([status]) => status === task.status);
     add(t('props.status'), seg, ...(task.status && !known ? [accEl('span', 'meta', task.status)] : []));
 
+    if (googleLocked(doc)) taskDueText(doc, add);
+    else taskDueField(doc, add, edit);
+
+    add(t('props.assignee'), contactField('assignee', task.assignee, t('task.nobody'), assignee => edit({ assignee })));
+    taskPlaceRows(doc, add);
+
+    if (!isNaN(doc.done)) add(t('props.done'), DATE_FORMAT.format(doc.done));
+}
+
+function taskDueField(doc, add, edit) {
+    const { task } = doc;
     const hasDue = !isNaN(doc.due);
     const due = fieldInput('date', 'due', hasDue ? localDay(doc.due) : '', 'form-input props__date');
     editField(due, day => edit({ due: day ? dueOn(day, doc) : null }));
@@ -351,11 +389,14 @@ function taskFields(doc, add) {
         dueParts.push(clear);
     }
     add(t('props.due'), ...dueParts);
+}
 
-    add(t('props.assignee'), contactField('assignee', task.assignee, t('task.nobody'), assignee => edit({ assignee })));
-    taskPlaceRows(doc, add);
-
-    if (!isNaN(doc.done)) add(t('props.done'), DATE_FORMAT.format(doc.done));
+// A task's due date as text; no row without one.
+function taskDueText(doc, add) {
+    if (isNaN(doc.due)) return;
+    const date = doc.task.due.length === 10 ? DATE_FORMAT.format(doc.due)
+        : `${DATE_FORMAT.format(doc.due)}, ${TIME_FORMAT.format(doc.due)}`;
+    add(t('props.due'), `${date} \u00b7 ${relativeDay(doc.due)}`, ...(isOverdue(doc) ? [dueTag(t('task.overdue'))] : []));
 }
 
 // The due date `day` (yyyy-mm-dd) of the task `doc`, at the time of day its
@@ -397,11 +438,7 @@ function authorField(doc) {
 function taskText(doc, add) {
     const { task } = doc;
     if (task.status) add(t('props.status'), Object.fromEntries(TASK_STATUSES)[task.status] ?? task.status);
-    if (!isNaN(doc.due)) {
-        const date = task.due.length === 10 ? DATE_FORMAT.format(doc.due)
-            : `${DATE_FORMAT.format(doc.due)}, ${TIME_FORMAT.format(doc.due)}`;
-        add(t('props.due'), `${date} \u00b7 ${relativeDay(doc.due)}`, ...(isOverdue(doc) ? [dueTag(t('task.overdue'))] : []));
-    }
+    taskDueText(doc, add);
     if (task.assignee) add(t('props.assignee'), contactChip(task.assignee));
     taskPlaceRows(doc, add);
     if (!isNaN(doc.done)) add(t('props.done'), DATE_FORMAT.format(doc.done));

@@ -12,7 +12,7 @@
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
-use av_vault::change::Change;
+use av_vault::change::{Change, TaskChange};
 use av_vault::envelope::Project;
 use av_vault::vault::SaveOutcome;
 use av_vault::vault::{Changes, Index};
@@ -24,6 +24,7 @@ use crate::calendar;
 use crate::documents;
 use crate::edits::{Conflict, answer, named, titled};
 use crate::protocol::Req;
+use crate::tasks;
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
@@ -54,6 +55,11 @@ pub fn create_entity(app: &mut App, req: Req, mut new: NewEntity) {
             Text::new("calendar.read_only"),
         );
     }
+    let list = new.roles.task.as_ref().and_then(|t| t.list);
+    if list.is_some_and(|id| tasks::read_only(app, &id)) {
+        let arg = "task.list".to_string();
+        return req.fail(Error::InvalidArgument { arg }, Text::new("tasks.read_only"));
+    }
     let step = Text::new("undo.create_entity").arg("title", titled(&new.title));
     let id = Id::generate();
     if new.title.trim().is_empty() {
@@ -80,7 +86,8 @@ pub struct NewCopy {
 
 // ----------------------------------------------------------------------------
 /// `duplicate_entity`: a copy of the entity `id`, titled `title`, an event's
-/// in `calendar` (`Index::duplicate`). It is known as new until its card is
+/// in `calendar`, a task's in the same list, unless that is read-only in
+/// Google (`Index::duplicate`). It is known as new until its card is
 /// left (`new_entries`), so no sync sends an event before.
 pub fn duplicate_entity(app: &mut App, req: Req, new: NewCopy) {
     if new.calendar.is_some_and(|id| calendar::read_only(app, &id)) {
@@ -91,10 +98,13 @@ pub fn duplicate_entity(app: &mut App, req: Req, new: NewCopy) {
         );
     }
     let step = Text::new("undo.create_entity").arg("title", titled(&new.title));
+    let source = app.vault.index().get(&new.id);
+    let list = source.and_then(|d| d.roles().task.as_ref()?.list);
     let copy = Copy {
         id: Id::generate(),
         title: new.title,
         calendar: new.calendar,
+        list: list.filter(|id| !tasks::read_only(app, id)),
     };
     let id = copy.id;
     app.new_entries.opened(id);
@@ -174,8 +184,8 @@ pub fn membership(
 // ----------------------------------------------------------------------------
 /// `set_title`: the title of `id`, any entity; an empty title removes it.
 pub fn set_title(app: &mut App, req: Req, id: Id, title: String) {
-    if let Some(err) = calendar::kept_by_google(app, &id, None) {
-        return req.fail(err, Text::new("calendar.read_only"));
+    if let Some((err, why)) = app.kept_by_google(&id, None) {
+        return req.fail(err, why);
     }
     let step = Text::new("undo.set_title").arg("title", named(app, &id, &title));
     let result = app.step(&req, step, |index, changes| {
@@ -297,14 +307,27 @@ struct Skipped {
 /// in one vault edit, every entity it wrote pushed before the answer. One
 /// that changed outside the app, can't be written or can't take the change
 /// is skipped and named, not asked about; an invalid change writes nothing.
-pub fn edit_entities(app: &mut App, req: Req, ids: Vec<Id>, change: Change) {
+/// A task takes its subtasks along into another list.
+pub fn edit_entities(app: &mut App, req: Req, mut ids: Vec<Id>, change: Change) {
     if let Err(err) = change.check() {
         return req.err(err);
     }
+    let list = match &change {
+        Change::Task(TaskChange::List(list)) => {
+            let index = app.vault.index();
+            let subtasks = ids.iter().flat_map(|id| index.subtasks_of(*id));
+            let subtasks = subtasks.map(|e| e.doc().id());
+            let subtasks: Vec<Id> = subtasks.filter(|id| !ids.contains(id)).collect();
+            ids.extend(subtasks);
+            *list
+        }
+        _ => None,
+    };
+    let list_kept = list.is_some_and(|list| tasks::read_only(app, &list));
     let now = DateTime::now();
     let (locked, ids): (Vec<Id>, Vec<Id>) = ids
         .into_iter()
-        .partition(|id| calendar::kept_by_google(app, id, Some(&change)).is_some());
+        .partition(|id| list_kept || app.kept_by_google(id, Some(&change)).is_some());
     let to = match &change {
         Change::Event(event) => event.calendar.flatten(),
         _ => None,
@@ -372,12 +395,15 @@ pub fn edit_entities(app: &mut App, req: Req, ids: Vec<Id>, change: Change) {
 /// fewer than two members are dissolved (`panel.md#structural-edits`), and a
 /// project's members leave it first. A task's subtasks go with it.
 pub fn delete_entity(app: &mut App, req: Req, id: Id) {
-    if let Some(err) = calendar::kept_by_google(app, &id, None) {
-        return req.fail(err, Text::new("calendar.read_only"));
+    let subtasks = app.vault.index().subtasks_of(id);
+    let subtasks: Vec<Id> = subtasks.map(|e| e.doc().id()).collect();
+    let mut deleted = subtasks.iter().chain([&id]);
+    if let Some((err, why)) = deleted.find_map(|id| app.kept_by_google(id, None)) {
+        return req.fail(err, why);
     }
     // A synced event's calendar deletes it in Google: due once it is gone.
     let calendar = calendar::waiting_delete(app, &id);
-    let step = match app.vault.index().subtasks_of(id).count() {
+    let step = match subtasks.len() {
         0 => Text::new("undo.delete_entity"),
         n => Text::new("undo.delete_with_subtasks").arg("n", n),
     };

@@ -2,8 +2,8 @@
 //! between Google's tasks and the vault's, and the app side of
 //! `av_google::tasks_sync`, as plan → run → apply like the calendars'
 //! (calendar.md#design): the job is built from the vault, the engine lists
-//! Google's changes on a worker, and its effects are applied through the
-//! vault edit. Nothing is written to Google.
+//! Google's changes and writes the vault's on a worker, and its effects are
+//! applied through the vault edit.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -12,10 +12,15 @@ use av_google::auth::ScopeAccess;
 use av_google::tasks_sync;
 use av_utils::error::Error;
 use av_utils::id::Id;
+use av_vault::change::{Change, TaskChange};
+use av_vault::document::Document;
+use av_vault::envelope::{DocumentType, Source};
+use av_vault::schema::remote::{TASK_ID, TASK_LIST_ID};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
+use crate::calendar::Access;
 use crate::google;
 use crate::jobs::JobKind;
 use crate::protocol::Req;
@@ -31,7 +36,8 @@ mod sources;
 pub(crate) use sources::{list_task_lists, set_task_list_source};
 
 // ----------------------------------------------------------------------------
-/// A task list's sync.
+/// A task list's sync. Stopped, it ends itself: its continuation runs with
+/// what the sync returned, and records what it already did.
 pub static SYNC: JobKind = JobKind {
     name: "Task list sync",
     vault_bound: true,
@@ -75,7 +81,7 @@ pub(crate) struct SyncRequest {
 
 // ----------------------------------------------------------------------------
 /// `task_list_sync {account, list}`: bring the checked list's changes into
-/// the vault as a job, answering `{job}` once it started. The job's events
+/// the vault, and with Full access the vault's to Google, as a job, answering `{job}` once it started. The job's events
 /// follow: an `entity` event (and `content`, for a changed body) per entity
 /// written, `entity_deleted` per task trashed, then the account (`account`,
 /// its `last_sync`) and the job's end with its summary. Refused before any
@@ -118,13 +124,15 @@ pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
         }
     };
 
-    let (job, tasks) = build_job(app, account, list, &source.id);
+    let push = client.scope().tasks == ScopeAccess::Full;
+    let (job, tasks) = build_job(app, account, list, &source.id, push);
     let label = Text::new("tasks.syncing").arg("name", source.name.as_str());
     let job_id = app.start_job(&SYNC, label, 1);
     log::info!(
-        "Task list sync {job_id}: {} of {account}, {} tasks",
+        "Task list sync {job_id}: {} of {account}, {} tasks, {}",
         source.id,
-        job.tasks.len()
+        job.tasks.len(),
+        if push { "two-way" } else { "pull only" }
     );
     app.tasks.sync = Some(TaskListSync {
         job_id,
@@ -140,6 +148,82 @@ pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
         move |app, result| apply(app, job_id, result),
     );
     req.ok(json!({ "job": job_id }));
+}
+
+// ----------------------------------------------------------------------------
+/// What becomes of a change to the tasks of the list entity `list` in Google,
+/// if it syncs with an account.
+pub fn access(app: &App, list: &Document) -> Option<Access> {
+    let Some(Source::Remote(remote)) = list.source() else {
+        return None;
+    };
+    let (account, list_id) = (remote.account?, remote.get(TASK_LIST_ID)?);
+    let Ok(google) = app.google.get(account) else {
+        return Some(Access::NotSynced);
+    };
+    let checked = google.task_lists().iter().any(|l| l.id == list_id);
+    Some(match google.scope().tasks {
+        ScopeAccess::ReadOnly if checked => Access::ReadOnly,
+        ScopeAccess::Full if checked && app.google.connected(account).is_ok() => Access::TwoWay,
+        _ => Access::NotSynced,
+    })
+}
+
+// ----------------------------------------------------------------------------
+/// Whether Google keeps the tasks of the list entity `list` as they are
+/// (`Access::ReadOnly`), so that none is made in it here.
+pub fn read_only(app: &App, list: &Id) -> bool {
+    let entry = app.vault.index().entry(list);
+    entry.is_some_and(|e| access(app, e.doc()) == Some(Access::ReadOnly))
+}
+
+// ----------------------------------------------------------------------------
+/// `NotWritable` if the entity `id` is one of Google's tasks in a list it
+/// keeps as it is (`read_only`), for a change of what it syncs: `change`
+/// given, one of its day, its list, or whether it is done; none, its title,
+/// its text or its delete.
+pub fn kept_by_google(app: &App, id: &Id, change: Option<&Change>) -> Option<Error> {
+    let entry = app.vault.index().entry(id)?;
+    let doc = entry.doc();
+    let task = doc.roles().task.as_ref()?;
+    if change.is_some_and(|c| !syncs(c, task.status.as_deref())) {
+        return None;
+    }
+    let googles = doc
+        .remote_from(None)
+        .is_some_and(|r| r.get(TASK_ID).is_some());
+    let kept = googles && task.list.is_some_and(|list| read_only(app, &list));
+    kept.then(|| Error::NotWritable {
+        path: entry.local().to_path_buf(),
+    })
+}
+
+// ----------------------------------------------------------------------------
+/// Whether `change` sets what a task of the status `status` syncs
+/// (`mapping::fields_of`).
+fn syncs(change: &Change, status: Option<&str>) -> bool {
+    match change {
+        Change::Task(TaskChange::Due(_) | TaskChange::List(_)) => true,
+        Change::Task(TaskChange::Status(to)) => {
+            (to.trim() == mapping::DONE) != (status == Some(mapping::DONE))
+        }
+        Change::Fields(fields) => fields.keys().any(|k| k == "task" || k.starts_with("task.")),
+        _ => false,
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Send the account `account`'s task lists to the page again, their access
+/// having changed with it.
+pub fn post_lists(app: &App, account: Id) {
+    let of_account = |doc: &Document| {
+        doc.kind() == DocumentType::TaskList
+            && matches!(doc.source(), Some(Source::Remote(r)) if r.account == Some(account))
+    };
+    let entries = app.vault.index().all();
+    for entry in entries.iter().filter(|e| of_account(e.doc())) {
+        app.post_entity(entry);
+    }
 }
 
 #[cfg(test)]

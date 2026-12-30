@@ -1,11 +1,13 @@
 use super::apply::apply;
-use super::mapping::{fields_of, from_google, take, task_entity};
+use super::mapping::{day_of, fields_of, from_google, take, task_entity};
 use super::plan::{build_job, find_list};
 use super::sources::take_lists;
 use super::*;
 
+use av_google::calendar_sync::Failure;
 use av_google::tasks::{Task as GoogleTask, TaskList};
-use av_google::tasks_sync::{Effect, LocalTask};
+use av_google::tasks_sync::{Effect, LocalTask, Report, SyncOutput};
+use av_utils::datetime::DateTime;
 use av_utils::error::Result;
 use av_vault::document::Document;
 use av_vault::schema::remote::{TASK_ID, UPDATED_MIN};
@@ -15,6 +17,8 @@ use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, show
 
 const READ: &str =
     "  scopes:\n    - tasks: read\n  task-lists:\n  - id: list1\n    name: Shopping\n";
+const FULL: &str =
+    "  scopes:\n    - tasks: full\n  task-lists:\n  - id: list1\n    name: Shopping\n";
 const LIST: &str = "01a0e1cc-a24c-7490-82fe-e75669985b60";
 const TASK: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
 const PATH: &str = "Tasks/Shopping/milk.tsk.md";
@@ -33,7 +37,7 @@ fn list_file() -> (&'static str, String) {
 /// two lines.
 fn task_file() -> (&'static str, String) {
     let text = format!(
-        "---\nid: {TASK}\ntitle: Milk\ndate: 2026-10-05T08:00:00Z\ntags:\n- kitchen\nremote:\n  account: {CONNECTED}\n  remote:\n  - task-list-id: list1\n  - task-id: t1\n  - etag: '\"1\"'\ntask:\n  list: {LIST}\n  status: in-progress\n  due: 2026-10-07T16:00:00Z\n---\nTwo litres  \nor three\n"
+        "---\nid: {TASK}\ntitle: Milk\ndate: 2026-10-05T08:00:00Z\ntags:\n- kitchen\nremote:\n  account: {CONNECTED}\n  remote:\n  - task-list-id: list1\n  - task-id: t1\n  - etag: '\"1\"'\ntask:\n  list: {LIST}\n  status: in-progress\n  due: 2026-10-07T10:30:00Z\n---\nTwo litres  \nor three\n"
     );
     (PATH, text)
 }
@@ -65,7 +69,7 @@ fn id(text: &str) -> Id {
 // ------------------------------------------------------------------------
 /// A sync of `LIST`, planned with the vault as it is; its job.
 fn begin(h: &mut Harness) -> Id {
-    let (_, tasks) = build_job(&h.app, connected(), id(LIST), "list1");
+    let (_, tasks) = build_job(&h.app, connected(), id(LIST), "list1", true);
     let job_id = h.app.start_job(&SYNC, Text::new("email.fetching"), 1);
     h.app.tasks.sync = Some(TaskListSync {
         job_id,
@@ -80,9 +84,17 @@ fn begin(h: &mut Harness) -> Id {
 }
 
 // ------------------------------------------------------------------------
+fn output(effects: Vec<Effect>) -> SyncOutput {
+    SyncOutput {
+        effects,
+        ..SyncOutput::default()
+    }
+}
+
+// ------------------------------------------------------------------------
 fn sync(h: &mut Harness, effects: Vec<Effect>) -> Vec<Value> {
     let job_id = begin(h);
-    apply(&mut h.app, job_id, Ok(effects));
+    apply(&mut h.app, job_id, Ok(output(effects)));
     parse(&h.take())
 }
 
@@ -152,8 +164,8 @@ fn a_checked_list_gets_its_entity_once_and_follows_its_name() {
     assert_eq!(sent[1]["data"]["task_lists"][0]["name"], "Shopping");
     let list = find_list(&h.app, connected(), "list1").expect("made");
 
-    assert_eq!(shape(&check(&mut h, false)), ["account", "reply"]);
-    assert_eq!(shape(&check(&mut h, true)), ["account", "reply"]);
+    assert_eq!(shape(&check(&mut h, false)), ["entity", "account", "reply"]);
+    assert_eq!(shape(&check(&mut h, true)), ["entity", "account", "reply"]);
     assert_eq!(find_list(&h.app, connected(), "list1"), Some(list));
 
     let listed = [TaskList {
@@ -180,7 +192,7 @@ fn a_sync_makes_tasks_in_the_lists_folder_with_their_subtasks() {
     let end = sent.iter().rev().find(|m| m["ev"] == "job").unwrap();
     assert_eq!(end["data"]["state"], "done");
 
-    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1");
+    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
     assert_eq!(job.updated_min.as_deref(), Some(LATER));
     assert_eq!(job.time_min, "2026-10-01T08:00:00Z");
     assert_eq!(job.tasks.len(), 2);
@@ -244,7 +256,7 @@ fn googles_version_takes_what_syncs_and_leaves_the_rest() {
     assert_eq!(role.done.unwrap().as_iso8601(), "2026-10-06T07:00:00Z");
     assert_eq!(
         role.due.unwrap().as_iso8601(),
-        "2026-10-07T16:00:00Z",
+        "2026-10-07T10:30:00Z",
         "the time of day stays while the day is the same"
     );
 
@@ -305,7 +317,7 @@ fn a_task_moved_in_google_changes_its_list_and_stays_the_same_task() {
         .replace(LIST, &other.to_string())
         .replace("task-list-id: list1", "task-list-id: list2");
     let mut h = with_google("tasks-moved", READ, &[list_file(), (path, text)]);
-    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1");
+    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
     assert!(job.tasks.is_empty());
     assert_eq!(job.elsewhere[0].remote_id.as_deref(), Some("t1"));
 
@@ -346,12 +358,12 @@ fn a_task_deleted_in_google_but_changed_here_stays_without_a_list() {
 // ------------------------------------------------------------------------
 #[test]
 fn a_task_changed_meanwhile_is_left_and_the_marker_stays() {
-    let mut h = with_google("tasks-meanwhile", READ, &[list_file(), task_file()]);
+    let mut h = with_google("tasks-meanwhile", FULL, &[list_file(), task_file()]);
     let job_id = begin(&mut h);
     let sent = h.call("set_title", json!({ "id": TASK, "title": "Mine" }));
     assert!(reply(&sent)["err"].is_null(), "{sent:?}");
     let effects = vec![Effect::Trash { path: PATH.into() }, marker()];
-    apply(&mut h.app, job_id, Ok(effects));
+    apply(&mut h.app, job_id, Ok(output(effects)));
     assert_eq!(doc(&h, &id(TASK)).title(), "Mine");
     assert!(!has_marker(&h));
 
@@ -393,4 +405,318 @@ fn a_google_task_becomes_a_task_that_snapshots_like_it() -> Result<()> {
     assert_eq!(fields.notes, notes, "Google's notes come back as they were");
     assert_eq!(fields.due.as_deref(), Some("2026-10-07"));
     Ok(())
+}
+
+// ------------------------------------------------------------------------
+/// `task_file` with what a sync recorded of it, so nothing is pending.
+fn synced_file() -> (&'static str, String) {
+    let (path, text) = task_file();
+    let snapshot = from_google(&google_task()).snapshot();
+    let etag = "  - etag: '\"1\"'\n";
+    assert!(text.contains(etag));
+    let with = format!("{etag}  - snapshot: {snapshot}\n");
+    (path, text.replace(etag, &with))
+}
+
+/// A subtask of `TASK`, `t2` in Google if `googles`.
+fn subtask_file(googles: bool) -> (&'static str, String) {
+    let (_, text) = task_file();
+    let text = text
+        .replace(TASK, SUB)
+        .replace("title: Milk", "title: Oat milk")
+        .replace(
+            "task-id: t1",
+            if googles { "task-id: t2" } else { "note: x" },
+        )
+        .replace("  status:", &format!("  subtask-of: {TASK}\n  status:"));
+    ("Tasks/Shopping/oat-milk.tsk.md", text)
+}
+
+const SUB: &str = "01a0e1cc-a24c-7490-82fe-e75669985b62";
+
+/// The code `sent`'s reply was refused with, or that of the first it skipped.
+fn refused(sent: &[Value]) -> Value {
+    let reply = reply(sent);
+    match &reply["err"]["code"] {
+        Value::Null => reply["ok"]["skipped"][0]["reason"].clone(),
+        code => code.clone(),
+    }
+}
+
+fn edit_task(h: &mut Harness, id: &str, change: Value) -> Value {
+    let args = json!({ "ids": [id], "change": { "task": change } });
+    refused(&h.call("edit_entities", args))
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_list_tells_what_becomes_of_a_change_in_it() {
+    for (name, google, access) in [
+        ("full", FULL, Access::TwoWay),
+        ("read", READ, Access::ReadOnly),
+        (
+            "off",
+            "  task-lists:\n  - id: list1\n    name: S\n",
+            Access::NotSynced,
+        ),
+    ] {
+        let h = with_google(&format!("tasks-access-{name}"), google, &[list_file()]);
+        assert_eq!(
+            super::access(&h.app, doc(&h, &id(LIST))),
+            Some(access),
+            "{name}"
+        );
+    }
+    let mut h = with_google("tasks-access-unchecked", FULL, &[list_file()]);
+    let list = json!({ "id": "list1", "name": "Shopping" });
+    let args = json!({ "account": CONNECTED, "list": list, "selected": false });
+    let sent = h.call("set_task_list_source", args);
+    assert_eq!(shape(&sent), ["entity", "account", "reply"], "{sent:?}");
+    assert_eq!(sent[0]["data"]["access"], "not-synced");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn under_read_a_google_task_keeps_what_syncs() {
+    let files = [list_file(), synced_file(), subtask_file(false)];
+    let mut h = with_google("tasks-locked", READ, &files);
+    let title = |id: &str| json!({ "id": id, "title": "Mine" });
+    let text = json!({ "id": TASK, "markdown": "Mine", "overwrite": false });
+    let locked = [
+        ("set_title", title(TASK)),
+        ("save_doc_content", text),
+        ("delete_entity", json!({ "id": TASK })),
+    ];
+    for (cmd, args) in locked {
+        let sent = h.call(cmd, args);
+        assert_eq!(refused(&sent), "not_writable", "{cmd}");
+        let said = shown(&reply(&sent)["err"]["text"]);
+        assert_eq!(said, "This task list is read-only in Google.");
+    }
+    let kept = json!("read_only_in_google");
+    let due = json!({ "due": "2026-10-09" });
+    assert_eq!(edit_task(&mut h, TASK, due.clone()), kept);
+    assert_eq!(edit_task(&mut h, TASK, json!({ "status": "done" })), kept);
+    assert_eq!(edit_task(&mut h, TASK, json!({ "list": null })), kept);
+    assert_eq!(
+        edit_task(&mut h, TASK, json!({ "status": "waiting" })),
+        Value::Null
+    );
+    assert_eq!(
+        edit_task(&mut h, TASK, json!({ "assignee": "Ann" })),
+        Value::Null
+    );
+    // One Google doesn't have is the vault's own.
+    assert_eq!(edit_task(&mut h, SUB, due), Value::Null);
+    assert_eq!(refused(&h.call("set_title", title(SUB))), Value::Null);
+    let new = json!({ "roles": { "task": { "list": LIST } }, "title": "New" });
+    assert_eq!(refused(&h.call("create_entity", new)), "invalid_argument");
+    let sent = h.call("duplicate_entity", json!({ "id": TASK, "title": "Copy" }));
+    assert!(sent[0]["data"]["task"].get("list").is_none(), "{sent:?}");
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_task_isnt_deleted_while_google_keeps_a_subtask() {
+    let (path, text) = subtask_file(true);
+    let (_, parent) = task_file();
+    let parent = parent.replace("  - task-id: t1\n", "");
+    let files = [list_file(), (PATH, parent), (path, text)];
+    let mut h = with_google("tasks-locked-subtask", READ, &files);
+    let before = h.files();
+    let sent = h.call("delete_entity", json!({ "id": TASK }));
+    assert_eq!(refused(&sent), "not_writable");
+    assert_eq!(h.files(), before);
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_task_gets_a_list_with_its_subtasks_until_google_has_it() {
+    let files = [list_file(), synced_file()];
+    let mut h = with_google("tasks-list", FULL, &files);
+    let make = |h: &mut Harness, title: &str, task: Value| {
+        let sent = h.call(
+            "create_entity",
+            json!({ "roles": { "task": task }, "title": title }),
+        );
+        reply(&sent)["ok"]["id"].as_str().unwrap().to_string()
+    };
+    let own = make(&mut h, "Own", json!({}));
+    let sub = make(&mut h, "Sub", json!({ "subtask-of": own }));
+    assert_eq!(
+        edit_task(&mut h, &own, json!({ "list": TASK })),
+        "invalid_argument"
+    );
+    assert_eq!(
+        edit_task(&mut h, &own, json!({ "list": LIST })),
+        Value::Null
+    );
+    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
+    let at = |t: &str| job.tasks.iter().find(|l| l.fields.title == t).unwrap();
+    assert_eq!(at("Sub").under.as_ref(), Some(&at("Own").path));
+    assert!(at("Own").under.is_none() && at("Milk").remote_id.is_some());
+
+    for of in [&own, &sub] {
+        let task = doc(&h, &id(of)).roles().task.clone().unwrap();
+        assert_eq!(task.list, Some(id(LIST)));
+    }
+    assert_eq!(
+        edit_task(&mut h, TASK, json!({ "list": null })),
+        "invalid_argument"
+    );
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_new_task_is_sent_once_its_card_is_left() {
+    let mut h = with_google("tasks-new", FULL, &[list_file()]);
+    let new = json!({ "roles": { "task": { "list": LIST } }, "title": "" });
+    let sent = h.call("create_entity", new);
+    let made = reply(&sent)["ok"]["id"].clone();
+    h.call("set_editing", json!({ "ids": [made] }));
+    h.call("set_title", json!({ "id": made, "title": "Eggs" }));
+    let count = |h: &Harness| {
+        let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
+        job.tasks.len()
+    };
+    assert_eq!(count(&h), 0);
+    h.call("set_editing", json!({ "ids": [] }));
+    assert_eq!(count(&h), 1);
+}
+
+// ------------------------------------------------------------------------
+/// The trash's file of the task `id` in the job, and whether there is one.
+fn in_trash(h: &Harness, title: &str) -> Option<LocalTask> {
+    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
+    let mut tasks = job.tasks.into_iter();
+    tasks.find(|t| t.deleted && t.fields.title == title)
+}
+
+#[test]
+fn a_deleted_task_is_googles_to_delete_and_new_once_restored() {
+    let files = [list_file(), synced_file(), subtask_file(true)];
+    let mut h = with_google("tasks-deleted", FULL, &files);
+    assert!(refused(&h.call("delete_entity", json!({ "id": TASK }))).is_null());
+    let (one_way, _) = build_job(&h.app, connected(), id(LIST), "list1", false);
+    assert!(one_way.tasks.is_empty());
+    let (milk, sub) = (
+        in_trash(&h, "Milk").unwrap(),
+        in_trash(&h, "Oat milk").unwrap(),
+    );
+    assert_eq!(sub.parent, milk.remote_id);
+    assert_eq!(milk.path, std::path::Path::new(".trash").join(PATH));
+
+    let report = Report {
+        deleted: 2,
+        ..Report::default()
+    };
+    let forget = |t: LocalTask| Effect::Forget { path: t.path };
+    let job_id = begin(&mut h);
+    let effects = vec![forget(sub), forget(milk)];
+    apply(&mut h.app, job_id, Ok(SyncOutput { effects, report }));
+    let sent = parse(&h.take());
+    let job = sent.iter().rfind(|e| e["ev"] == "job").unwrap();
+    assert_eq!(shown(&job["data"]["summary"]), "2 deleted");
+    assert!(in_trash(&h, "Milk").is_none(), "deleted once");
+
+    h.call("restore_entity", json!({ "path": PATH }));
+    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
+    assert_eq!(job.tasks.len(), 1);
+    assert!(job.tasks[0].remote_id.is_none() && !job.tasks[0].deleted);
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_deleted_task_google_changed_comes_back_with_its_version() {
+    let files = [list_file(), synced_file(), subtask_file(true)];
+    let mut h = with_google("tasks-back", FULL, &files);
+    h.call("delete_entity", json!({ "id": TASK }));
+    let path = |title| in_trash(&h, title).unwrap().path;
+    let remote = GoogleTask {
+        title: "Goat milk".into(),
+        ..google_task()
+    };
+    let effects = vec![
+        Effect::Restore {
+            path: path("Milk"),
+            remote: Some(remote),
+        },
+        Effect::Restore {
+            path: path("Oat milk"),
+            remote: None,
+        },
+    ];
+    sync(&mut h, effects);
+    let task = doc(&h, &id(TASK));
+    assert_eq!(task.title(), "Goat milk");
+    assert_eq!(task.labels(), ["kitchen"]);
+    assert_eq!(doc(&h, &id(SUB)).subtask_of(), Some(id(TASK)));
+    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
+    assert!(
+        job.tasks
+            .iter()
+            .all(|t| !t.deleted && t.remote_id.is_some())
+    );
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_written_task_is_recorded_and_what_wasnt_written_is_said() {
+    let mut h = with_google("tasks-written", FULL, &[list_file()]);
+    let new = json!({ "roles": { "task": { "list": LIST } }, "title": "Eggs" });
+    let sent = h.call("create_entity", new);
+    let made = id(reply(&sent)["ok"]["id"].as_str().unwrap());
+    let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
+    let effect = Effect::SetRemote {
+        path: job.tasks[0].path.clone(),
+        remote_id: "t9".into(),
+        etag: Some("e".into()),
+        snapshot: job.tasks[0].fields.snapshot(),
+    };
+    let report = Report {
+        pushed: 1,
+        too_long: vec!["Novel".into()],
+        failures: vec![Failure {
+            subject: "Bread".into(),
+            error: Error::NotFound,
+        }],
+        ..Report::default()
+    };
+    let job_id = begin(&mut h);
+    let effects = vec![effect];
+    apply(&mut h.app, job_id, Ok(SyncOutput { effects, report }));
+    let sent = parse(&h.take());
+    let notices = sent.iter().filter(|e| e["ev"] == "notice");
+    let said: Vec<_> = notices.map(|e| shown(&e["data"]["text"])).collect();
+    assert!(said[0].starts_with("“Novel” is too long"), "{said:?}");
+    assert_eq!(said[1], "Could not sync Bread.");
+    let job = sent.iter().rfind(|e| e["ev"] == "job").unwrap();
+    let summary = shown(&job["data"]["summary"]);
+    assert!(
+        summary.contains("1 pushed") && summary.contains("2 failed"),
+        "{summary}"
+    );
+
+    let remote = doc(&h, &made).remote_from(Some(&connected())).unwrap();
+    assert_eq!(remote.get(TASK_ID), Some("t9"));
+    assert_eq!(remote.get("task-list-id"), Some("list1"));
+    assert_eq!(
+        edit_task(&mut h, &made.to_string(), json!({ "list": null })),
+        "invalid_argument"
+    );
+}
+
+// ------------------------------------------------------------------------
+#[test]
+fn a_time_is_due_on_its_day_here() {
+    let day = |iso: &str, hours: i64| day_of(DateTime::from_iso8601(iso).unwrap(), hours * 3600);
+    let evening = "2026-10-08T02:30:00Z";
+    assert_eq!(day(evening, -7), "2026-10-07", "an evening in California");
+    assert_eq!(day(evening, 2), "2026-10-08");
+    assert_eq!(day("2026-10-07T23:30:00Z", 2), "2026-10-08");
+    assert_eq!(
+        day("2026-10-07", -7),
+        "2026-10-07",
+        "a plain day is that day"
+    );
 }

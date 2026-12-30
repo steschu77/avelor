@@ -599,7 +599,8 @@ Block: `task-list:`
 
 A task list is a YAML file without further fields. Its tasks name it in
 `list` (`vault.md#task`); its `remote:` block names the Google task list it
-syncs with.
+syncs with. A task made in the app goes there once its list syncs
+(`tasks.md#two-way`).
 
 ### Event <a id="event"></a>
 

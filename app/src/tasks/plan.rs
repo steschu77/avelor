@@ -74,19 +74,37 @@ pub(super) fn ensure_entities(app: &mut App, account: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// The job for the list entity `list`, Google's `list_id`; and the ids and
-/// snapshots by path of its tasks and of those synced with the account's
-/// other lists.
+/// The job for the list entity `list`, Google's `list_id`, two-way if `push`;
+/// and the ids and snapshots by path of its tasks and of those synced with the
+/// account's other lists, without a new one whose card is open
+/// (`new_entries`). Two-way, it also holds those in the trash that Google
+/// still has, to delete there, under their path in `.trash`.
 pub(super) fn build_job(
     app: &App,
     account: Id,
     list: Id,
     list_id: &str,
+    push: bool,
 ) -> (TaskListJob, PlannedTasks) {
+    let index = app.vault.index();
+    let trash = match push {
+        true => index.trashed(),
+        false => Vec::new(),
+    };
+    let trashed = trash.iter().filter_map(|t| {
+        let path = Path::new(layout::TRASH).join(&t.local);
+        Some((t.doc.as_ref().ok()?, path, true))
+    });
+    let trashed: Vec<_> = trashed
+        .filter(|(doc, ..)| property(doc, account, TASK_ID).is_some())
+        .collect();
+    let here = index.all().iter();
+    let here = here.filter(|e| !app.new_entries.is_open(&e.doc().id()));
+    let here = here.map(|e| (e.doc(), e.local().to_path_buf(), false));
+
     let mut planned = PlannedTasks::new();
     let (mut tasks, mut elsewhere) = (Vec::new(), Vec::new());
-    for entry in app.vault.index().all().iter() {
-        let doc = entry.doc();
+    for (doc, path, deleted) in here.chain(trashed.iter().cloned()) {
         let Some(of) = doc.roles().task.as_ref().and_then(|t| t.list) else {
             continue;
         };
@@ -94,9 +112,15 @@ pub(super) fn build_job(
             continue;
         }
         let fields = fields_of(doc);
-        let path = entry.local().to_path_buf();
         planned.insert(path.clone(), (doc.id(), fields.snapshot()));
         let own = |key| property(doc, account, key).map(str::to_string);
+        let parent = doc.subtask_of();
+        let entry = parent.and_then(|id| index.entry(&id));
+        let in_trash = || trashed.iter().find(|(d, ..)| Some(d.id()) == parent);
+        let parent = entry
+            .map(|e| e.doc())
+            .or_else(|| in_trash().map(|(d, ..)| *d));
+        let listed = |doc: &Document| doc.roles().task.as_ref()?.list;
         let side = if of == list {
             &mut tasks
         } else {
@@ -108,22 +132,30 @@ pub(super) fn build_job(
             stored_snapshot: own(SNAPSHOT),
             remote_id: own(TASK_ID),
             etag: own(ETAG),
-            parent: doc.subtask_of().and_then(|parent| {
-                let parent = app.vault.index().entry(&parent)?;
-                property(parent.doc(), account, TASK_ID).map(str::to_string)
-            }),
+            parent: parent
+                .and_then(|doc| property(doc, account, TASK_ID))
+                .map(str::to_string),
+            under: entry
+                .filter(|e| listed(e.doc()) == Some(list))
+                .map(|e| e.local().to_path_buf()),
+            deleted,
         });
     }
 
-    let entry = app.vault.index().entry(&list);
+    let checked = app.google.get(account).ok();
+    let checked = checked.iter().flat_map(|a| a.task_lists());
+    let other_lists = checked.map(|l| l.id.clone()).filter(|id| id != list_id);
+    let entry = index.entry(&list);
     let marker = |key| property(entry?.doc(), account, key).map(str::to_string);
     let job = TaskListJob {
         remote_list_id: list_id.to_string(),
         updated_min: marker(UPDATED_MIN),
         time_min: marker(TIME_MIN).unwrap_or_else(|| DateTime::now().as_iso8601()),
+        push,
         normalize: from_google,
         tasks,
         elsewhere,
+        other_lists: other_lists.collect(),
     };
     (job, planned)
 }

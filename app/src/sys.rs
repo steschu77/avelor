@@ -29,6 +29,8 @@
 //!   when there is no page.
 //! - `languages() -> Vec<String>`: the user's languages, the first first
 //!   (`texts::init`); the web view is given the run's (`texts::locale`).
+//! - `utc_offset(unix) -> i64`: how many seconds this PC's clock is ahead of
+//!   UTC at that moment.
 
 use std::path::PathBuf;
 
@@ -45,7 +47,7 @@ pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
 pub use win32::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 #[cfg(target_os = "windows")]
-pub use win32::{folders, languages, show_error};
+pub use win32::{folders, languages, show_error, utc_offset};
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -58,7 +60,7 @@ pub use linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]
 pub use linux::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 #[cfg(target_os = "linux")]
-pub use linux::{folders, languages, show_error};
+pub use linux::{folders, languages, show_error, utc_offset};
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 compile_error!("Windows and Linux only.");

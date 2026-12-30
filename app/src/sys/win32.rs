@@ -4,7 +4,11 @@ mod dialogs;
 mod images;
 mod paths;
 
+use windows::Win32::Foundation::FILETIME;
 use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+use windows::Win32::System::Time::{
+    FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime,
+};
 use windows::core::PWSTR;
 
 pub use dialogs::open_url;
@@ -34,4 +38,27 @@ pub fn languages() -> Vec<String> {
         .filter(|name| !name.is_empty())
         .map(String::from_utf16_lossy)
         .collect()
+}
+
+// ----------------------------------------------------------------------------
+/// How many seconds the local time is ahead of UTC at `unix`; 0 if unknown.
+pub fn utc_offset(unix: i64) -> i64 {
+    // FILETIME counts from 1601, in tenths of a microsecond.
+    let ticks = (unix + 11_644_473_600) * 10_000_000;
+    let time = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let (mut utc, mut local, mut back) = Default::default();
+    let read = unsafe {
+        FileTimeToSystemTime(&time, &mut utc)
+            .and_then(|()| SystemTimeToTzSpecificLocalTime(None, &utc, &mut local))
+            .and_then(|()| SystemTimeToFileTime(&local, &mut back))
+    };
+    if read.is_err() {
+        return 0;
+    }
+    let back: FILETIME = back;
+    let local = (i64::from(back.dwHighDateTime) << 32) | i64::from(back.dwLowDateTime);
+    (local - ticks) / 10_000_000
 }

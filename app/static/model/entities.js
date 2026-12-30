@@ -248,6 +248,13 @@ function taskListSourceKey(list) {
   return account && id ? `${account}\ntasks\n${id}` : null;
 }
 
+// The task list whose source is selected in the sidebar; null for none.
+export function selectedTaskList() {
+  const key = store.getState().selected_source;
+  if (!key) return null;
+  return [...entities.values()].find(doc => doc.kind === 'task-list' && taskListSourceKey(doc) === key)?.doc_id ?? null;
+}
+
 // The Google calendar a calendar entity syncs with, by its remote block's
 // `calendar-id`; null for one that doesn't.
 function remoteCalendarId(calendar) {
@@ -255,7 +262,7 @@ function remoteCalendarId(calendar) {
 }
 
 // The first value of `key` in an entity's remote block; null without one.
-function remoteProperty(doc, key) {
+export function remoteProperty(doc, key) {
   return doc?.source?.remote?.remote?.find(property => property?.[key])?.[key] ?? null;
 }
 

@@ -19,7 +19,7 @@ use av_utils::fnv::fnv1a_64;
 use serde::Serialize;
 
 use crate::calendar::{self, DeleteOutcome, Event, WriteOutcome};
-use crate::client::Client;
+use crate::client::{Client, unless_gone};
 
 // ----------------------------------------------------------------------------
 /// Change-detection snapshot: FNV-1a 64 over the pushable payload's JSON.
@@ -831,19 +831,6 @@ fn push_one(
 }
 
 // ----------------------------------------------------------------------------
-/// `result`, a 404 or 410 as `None`: the event is gone in Google, which keeps
-/// a deleted one only for a while.
-fn unless_gone<T>(result: Result<T>) -> Result<Option<T>> {
-    match result {
-        Ok(value) => Ok(Some(value)),
-        Err(Error::Http {
-            status: 404 | 410, ..
-        }) => Ok(None),
-        Err(e) => Err(e),
-    }
-}
-
-// ----------------------------------------------------------------------------
 /// Insert `l`, never synced, under the id its local id gives it
 /// (`google_id_for`).
 fn insert_one(
@@ -984,22 +971,6 @@ fn delete_one(
 mod tests {
     use super::*;
     use std::path::Path;
-
-    #[test]
-    fn an_event_google_no_longer_has_is_gone_not_failed() {
-        let http = |status| {
-            Err::<(), _>(Error::Http {
-                status,
-                reason: String::new(),
-                msg: String::new(),
-            })
-        };
-        assert!(matches!(unless_gone(Ok(1)), Ok(Some(1))));
-        assert!(matches!(unless_gone(http(404)), Ok(None)));
-        assert!(matches!(unless_gone(http(410)), Ok(None)));
-        let failed = unless_gone(http(500));
-        assert!(matches!(failed, Err(Error::Http { status: 500, .. })));
-    }
 
     #[test]
     fn a_failed_push_keeps_the_sync_token_back() {

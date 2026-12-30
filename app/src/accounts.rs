@@ -19,7 +19,6 @@ use serde_yaml_ng::Value;
 use crate::ai;
 use crate::ai::accounts::{AiAccount, AiAccountMeta, AiAccounts, EnvKeys};
 use crate::app::App;
-use crate::calendar;
 use crate::config::files::load_config_files;
 use crate::google;
 use crate::google::accounts::{Account, AccountMeta, GoogleAccounts};
@@ -156,7 +155,7 @@ pub fn remove_account(app: &mut App, req: Req, id: Id) {
     match &removed {
         Ok(()) => {
             app.post_event("account_removed", json!({ "id": id }));
-            calendar::post_calendars(app, id);
+            app.access_changed(id);
         }
         Err(e) => log::warn!("Could not remove account {id}: {e}"),
     }

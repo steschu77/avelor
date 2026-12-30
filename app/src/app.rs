@@ -27,14 +27,15 @@ use crate::new_entries::NewEntries;
 use crate::protocol::{self, Req};
 use crate::scans::ScanState;
 use crate::sys::Folders;
-use crate::tasks::TasksState;
+use crate::tasks::{self, TasksState};
 use crate::texts::Text;
 use crate::vault_settings::VaultSettings;
 use crate::vaults::VaultsState;
 use crate::watches::Watches;
 use av_utils::datetime::DateTime;
-use av_utils::error::Result;
+use av_utils::error::{Error, Result};
 use av_utils::id::Id;
+use av_vault::change::Change;
 use av_vault::envelope::{DocumentType, Roles, Source};
 use av_vault::shared::{Classification, DocType};
 use av_vault::vault::Changes;
@@ -88,8 +89,8 @@ pub struct EntityMeta {
     /// A record's own fields (vault.md#record), edited on its card.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fields: Option<BTreeMap<String, serde_yaml_ng::Value>>,
-    /// A synced calendar's: what becomes of a change to its events in Google
-    /// (`calendar::access`).
+    /// A synced calendar's or task list's: what becomes of a change to what is
+    /// in it in Google (`calendar::access`, `tasks::access`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub access: Option<calendar::Access>,
     #[serde(flatten)]
@@ -331,10 +332,24 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// What the account `id` may do has changed, or whether it is connected:
-    /// its calendar entities go to the page again, their access with them
-    /// (`calendar::access`).
+    /// its calendars and task lists go to the page again, their access with
+    /// them (`calendar::access`, `tasks::access`).
     pub fn access_changed(&self, id: Id) {
         calendar::post_calendars(self, id);
+        tasks::post_lists(self, id);
+    }
+
+    // ------------------------------------------------------------------------
+    /// Why the entity `id` can't take `change` -- none: a new title or text,
+    /// or its delete -- if it is one Google keeps as it is: an event
+    /// (`calendar::kept_by_google`), or a task (`tasks::kept_by_google`).
+    pub fn kept_by_google(&self, id: &Id, change: Option<&Change>) -> Option<(Error, Text)> {
+        let event = calendar::kept_by_google(self, id, change);
+        let event = event.map(|err| (err, Text::new("calendar.read_only")));
+        event.or_else(|| {
+            let task = tasks::kept_by_google(self, id, change)?;
+            Some((task, Text::new("tasks.read_only")))
+        })
     }
 
     // ------------------------------------------------------------------------
@@ -373,6 +388,9 @@ impl App {
                 .then(|| doc.envelope().map(|e| e.extra.clone()).unwrap_or_default()),
             access: (doc.kind() == DocumentType::Calendar)
                 .then(|| calendar::access(self, doc))
+                .or_else(|| {
+                    (doc.kind() == DocumentType::TaskList).then(|| tasks::access(self, doc))
+                })
                 .flatten(),
             roles: doc.roles().clone(),
         };

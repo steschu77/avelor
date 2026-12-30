@@ -7,6 +7,7 @@ use av_utils::id::Id;
 use serde::Serialize;
 
 use super::plan::ensure_entities;
+use super::post_lists;
 use crate::app::App;
 use crate::google;
 use crate::google::accounts::TaskListSource;
@@ -83,7 +84,8 @@ pub(super) fn take_lists(app: &mut App, id: Id, listed: &[TaskList]) -> Result<(
 // ----------------------------------------------------------------------------
 /// `set_task_list_source {account, list, selected}`: check or uncheck a task
 /// list (`{id, name}` of `list_task_lists`) as a source, one checked getting
-/// its entity in the vault (the `entity` event). The account follows as the
+/// its entity in the vault; the account's lists follow with their access (the
+/// `entity` event). The account follows as the
 /// `account` event, also when nothing changed.
 pub fn set_task_list_source(app: &mut App, req: Req, id: Id, list: TaskListSource, selected: bool) {
     log::info!(
@@ -93,6 +95,7 @@ pub fn set_task_list_source(app: &mut App, req: Req, id: Id, list: TaskListSourc
     );
     let set = app.google.update(id, |a| a.set_task_list(list, selected));
     if set.is_ok() {
+        post_lists(app, id);
         if selected {
             ensure_entities(app, id);
         }

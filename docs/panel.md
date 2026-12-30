@@ -103,7 +103,9 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
   through `edit_entities`' `fields`; the rest is read-only. An event of a
   calendar read-only in Google (`calendar.md#two-way-sync`,
   `googleLocked`) shows what it syncs as text, its title and its content
-  without the pen, and its Delete dim, the tooltip saying why;
+  without the pen, and its Delete dim, the tooltip saying why; so does a task
+  of a list read-only there (`tasks.md#two-way`), its status buttons without
+  a way into Done or out of it;
 - the blocks other modules add (`registerCardBlock`): after the head,
   after the details, or before the editing toolbar and the notes, a part of
   the card under a head of its own; each filled for the card's entity,
@@ -186,7 +188,8 @@ host may do now:
   "… (copy)", its card open as a new one's (`#new-entries`). What is typed
   in the card is saved first, so the copy has it. An event's goes into the
   same calendar, or, if that is read-only in Google, into the one picked for
-  new events, else into none. Dim while the host can't write the entity;
+  new events, else into none; a task's into the same task list, or, if that
+  is read-only in Google, into none. Dim while the host can't write the entity;
   in Go to too, for the card shown.
 - **Which models read it ▸**, what applies beside it: the entity's own
   classification, else the stricter of its kind's ("Masked · its type")
@@ -406,7 +409,8 @@ which covers it, closes.
   stays; an event today from 9:00 to 10:00 in this PC's zone, in that
   project's calendar (its `calendar` fact) if that is still in the vault and
   not read-only, else in the one picked for new events (`ui.md#settings`),
-  else in none (`newEntryArgs`).
+  else in none; a task in the task list selected in the sidebar, a subtask in
+  its parent's, unless that is read-only in Google (`newEntryArgs`).
 - **It is left** when the card shows something else -- another selection,
   another day, New again --, when the panel, the app or the vault is closed,
   and with Esc outside a field and the editor (`leaveNewCard`): a title or a
@@ -1117,11 +1121,14 @@ one shows them as text:
 - **Due**: a date input, then when that is from today (with the time of a
   due date that has one), the Overdue tag and an × that removes it. A new
   date keeps the time of day of the old one.
+- **List** (a task's, once the vault has a task list): a button that opens
+  those not read-only in Google, and None (`taskListMenu`), until Google has
+  the task; then, and on a subtask, which goes with its parent, a chip that
+  selects the list. Beside it what becomes of a change (`access`).
+- **Subtask of**: a chip that selects the task it is a subtask of.
 - **Assignee**: typed in, "Nobody" while there is none; a contact of the
   vault (`@id`) shows its name and stays the contact until the text is
   changed. Empty removes it.
-- **List**: the task list it is in, as a chip that selects it; no row for a
-  task in none. It is only shown (`tasks.md#syncing`).
 - **Done**: when the task was marked done (`task.done`), shown only.
 - **Date** (any entity's but an event's, whose start it is): its day
   typed in (`dateField`), a scan's or a mail's wrong date corrected; a

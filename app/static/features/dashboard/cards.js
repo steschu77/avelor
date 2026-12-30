@@ -28,7 +28,7 @@ import { editEntityLocal } from '../../model/structure.js';
 import {
   entities, isAiConversation, matchesFilter, projectNames,
 } from '../../model/entities.js';
-import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue } from '../../model/calendar.js';
+import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue, takesStatus } from '../../model/calendar.js';
 import {
   amountOn, bankScope, transactionInProject, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
   recurringPaymentsIn, recurringPaymentInProject, recurringPaymentOf,
@@ -272,11 +272,13 @@ function dragTask(el, id, status) {
   });
 }
 
-// The column of `status` takes a task dragged from another one: marked
-// while it is over it, the task dropped there gets its status.
+// The column of `status` takes a task dragged from another one that can have
+// it (`takesStatus`): marked while it is over it, the task dropped there gets
+// its status.
 function dropColumn(col, status) {
   dropTarget(col, {
-    over: e => (e.dataTransfer.types.includes(TASK_DRAG) && draggedTask?.status !== status ? { el: col } : null),
+    over: e => (e.dataTransfer.types.includes(TASK_DRAG) && draggedTask?.status !== status
+      && (!draggedTask || takesStatus(entities.get(draggedTask.id), status)) ? { el: col } : null),
     drop: (_at, e) => {
       const id = e.dataTransfer.getData(TASK_DRAG);
       draggedTask = null;

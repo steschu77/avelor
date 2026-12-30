@@ -63,6 +63,8 @@ pub struct Copy {
     pub title: String,
     /// The calendar an event's copy goes into; `None` for none.
     pub calendar: Option<Id>,
+    /// The task list a task's copy goes into; `None` for none.
+    pub list: Option<Id>,
 }
 
 // ----------------------------------------------------------------------------
@@ -153,8 +155,8 @@ impl Index {
     /// markdown, in the conventional folder of its type
     /// ([`layout`]). Its `date` is an event's start, else the one given,
     /// else now. Nothing is written if an event has no start or names a
-    /// calendar that isn't one of the vault's, one of `projects` isn't a
-    /// project, `linked_to` isn't in the vault, a task is to be a subtask of
+    /// calendar that isn't one of the vault's, a task a list that isn't
+    /// one, one of `projects` isn't a project, `linked_to` isn't in the vault, a task is to be a subtask of
     /// anything but a task that is none itself, a message block names threads
     /// (a thread's own command adds them), or its `fields` reach more than its
     /// own fields, or its `id` is in the vault.
@@ -181,6 +183,10 @@ impl Index {
         let calendar = new.roles.event.as_ref().and_then(|e| e.calendar);
         if calendar.is_some_and(|id| !is_a(&id, DocumentType::Calendar)) {
             return Err(invalid("event.calendar"));
+        }
+        let list = new.roles.task.as_ref().and_then(|t| t.list);
+        if list.is_some_and(|id| !is_a(&id, DocumentType::TaskList)) {
+            return Err(invalid("task.list"));
         }
         let is_project = |id: &Id| is_a(id, DocumentType::Project);
         if !new.projects.iter().all(is_project) {
@@ -235,7 +241,7 @@ impl Index {
     /// and exceptions, which are Google's, and isn't cancelled. `WrongKind`
     /// for another type (a contact's copy would be a second person with its
     /// emails), `NotWritable` for one the app can't write; nothing is written if
-    /// `calendar` isn't one of the vault's.
+    /// `calendar` or `list` isn't one of the vault's.
     pub fn duplicate(&mut self, id: &Id, copy: Copy, changes: &mut Changes) -> Result<Id> {
         let source = self.get(id).ok_or(Error::NotFound)?;
         let kind = source.kind();
@@ -244,14 +250,15 @@ impl Index {
         }
         let (_, folder) = made_in(kind).ok_or(Error::WrongKind)?;
         self.check_writable(id)?;
-        let is_calendar = |id: &Id| {
-            self.get(id)
-                .is_some_and(|d| d.kind() == DocumentType::Calendar)
-        };
-        if copy.calendar.is_some_and(|id| !is_calendar(&id)) {
-            return Err(Error::InvalidArgument {
-                arg: "calendar".into(),
-            });
+        let is_a = |id: &Id, kind| self.get(id).is_some_and(|d| d.kind() == kind);
+        let named = [
+            (copy.calendar, DocumentType::Calendar, "calendar"),
+            (copy.list, DocumentType::TaskList, "list"),
+        ];
+        for (id, kind, arg) in named {
+            if id.is_some_and(|id| !is_a(&id, kind)) {
+                return Err(Error::InvalidArgument { arg: arg.into() });
+            }
         }
 
         let mut doc = source.copied();
@@ -265,6 +272,7 @@ impl Index {
             if let Some(task) = &mut roles.task {
                 task.status = Some("todo".into());
                 task.done = None;
+                task.list = copy.list;
             }
             if let Some(event) = &mut roles.event {
                 event.calendar = copy.calendar;

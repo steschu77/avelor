@@ -22,3 +22,9 @@ pub fn languages() -> Vec<String> {
         .map(|name| name.to_string())
         .collect()
 }
+
+// ----------------------------------------------------------------------------
+/// How many seconds the local time is ahead of UTC at `unix`; 0 if unknown.
+pub fn utc_offset(unix: i64) -> i64 {
+    glib::DateTime::from_unix_local(unix).map_or(0, |time| time.utc_offset().as_seconds())
+}

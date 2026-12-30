@@ -10,9 +10,11 @@ use av_vault::envelope::{Bare, Remote, Roles, Source, Task};
 use av_vault::markdown;
 use av_vault::schema::remote::{ETAG, SNAPSHOT, TASK_ID, TASK_LIST_ID};
 
+use crate::sys;
+
 /// The statuses the sync writes; any but `done` is open for Google.
 const TODO: &str = "todo";
-const DONE: &str = "done";
+pub(super) const DONE: &str = "done";
 
 // ----------------------------------------------------------------------------
 /// The synced fields of Google's `task` as the vault would keep them.
@@ -21,7 +23,8 @@ pub(super) fn from_google(task: &GoogleTask) -> Fields {
     Fields {
         title: task.title.trim().to_string(),
         notes: notes_of(&body_of(task.notes.as_deref())),
-        due: task.due.as_ref().and_then(day).map(day_of),
+        // Google's day, whatever the time zone here.
+        due: task.due.as_ref().and_then(day).map(|t| t.date.as_iso8601()),
         done: task.is_done(),
     }
 }
@@ -33,14 +36,22 @@ pub(super) fn fields_of(doc: &Document) -> Fields {
     Fields {
         title: doc.title().to_string(),
         notes: notes_of(doc.content()),
-        due: task.due.map(day_of),
+        due: task
+            .due
+            .map(|due| day_of(due, sys::utc_offset(due.as_unix()))),
         done: task.status.as_deref() == Some(DONE),
     }
 }
 
 // ----------------------------------------------------------------------------
-fn day_of(time: DateTime) -> String {
-    time.date.as_iso8601()
+/// The day of `time` on a clock `offset` seconds ahead of UTC, which is what
+/// a time is in the vault; a plain date is its own.
+pub(super) fn day_of(time: DateTime, offset: i64) -> String {
+    let local = match time.time {
+        Some(_) => time.plus_seconds(offset),
+        None => time,
+    };
+    local.date.as_iso8601()
 }
 
 // ----------------------------------------------------------------------------
@@ -104,13 +115,15 @@ pub(super) fn record(doc: &mut Document, account: Id, list_id: &str, remote: &Go
 
 // ----------------------------------------------------------------------------
 /// Change `doc`'s `remote:` block from `account`, a fresh one if it has none
-/// from it.
+/// from it, which keeps by whom it was made.
 pub(super) fn set_bookkeeping(doc: &mut Document, account: Id, change: impl FnOnce(&mut Remote)) {
+    let by = doc.source().and_then(|source| source.by()).cloned();
     let mut remote = doc
         .remote_from(Some(&account))
         .cloned()
         .unwrap_or_else(|| Remote {
             account: Some(account),
+            by,
             ..Remote::default()
         });
     change(&mut remote);
@@ -118,13 +131,20 @@ pub(super) fn set_bookkeeping(doc: &mut Document, account: Id, change: impl FnOn
 }
 
 // ----------------------------------------------------------------------------
-/// Take `doc` out of its list: a task of the vault's own from then on.
-pub(super) fn detach(doc: &mut Document) {
+/// Google has no task for `doc` (anymore): it is new to the next sync, if it
+/// is in a list.
+pub(super) fn forget(doc: &mut Document) {
     let by = doc.source().and_then(|source| source.by()).cloned();
     doc.set_source(Some(Source::Created(Bare {
         by,
         ..Bare::default()
     })));
+}
+
+// ----------------------------------------------------------------------------
+/// Take `doc` out of its list: a task of the vault's own from then on.
+pub(super) fn detach(doc: &mut Document) {
+    forget(doc);
     doc.change_roles(|roles| {
         if let Some(task) = &mut roles.task {
             task.list = None;

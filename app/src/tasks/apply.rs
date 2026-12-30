@@ -1,10 +1,10 @@
-//! A task list sync's effects applied to the vault: tasks created, changed
-//! and trashed.
+//! A task list sync's effects applied to the vault: tasks created, changed,
+//! trashed and restored.
 
 use std::path::{Path, PathBuf};
 
 use av_google::tasks::Task as GoogleTask;
-use av_google::tasks_sync::Effect;
+use av_google::tasks_sync::{Effect, SyncOutput};
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::Document;
@@ -13,10 +13,10 @@ use av_vault::schema::layout;
 use av_vault::schema::remote::{ETAG, SNAPSHOT, TASK_ID, TASK_LIST_ID, TIME_MIN, UPDATED_MIN};
 
 use super::TaskListSync;
-use super::mapping::{detach, fields_of, record, set_bookkeeping, take, task_entity};
+use super::mapping::{detach, fields_of, forget, record, set_bookkeeping, take, task_entity};
 use super::plan::property;
 use crate::app::App;
-use crate::edits;
+use crate::edits::{self, titled};
 use crate::google;
 use crate::jobs::{self, Answer, Wrote};
 use crate::texts::Text;
@@ -28,7 +28,9 @@ struct Counts {
     created: usize,
     moved: usize,
     updated: usize,
+    pushed: usize,
     deleted: usize,
+    restored: usize,
     conflicts: usize,
     failed: usize,
 }
@@ -40,7 +42,9 @@ impl Counts {
             (self.created, Text::new("count.new")),
             (self.moved, Text::new("count.moved")),
             (self.updated, Text::new("count.updated")),
+            (self.pushed, Text::new("count.pushed")),
             (self.deleted, Text::new("count.deleted")),
+            (self.restored, Text::new("count.restored")),
             (self.conflicts, Text::new("count.conflicts")),
             (self.failed, Text::new("count.failed")),
         ];
@@ -49,19 +53,20 @@ impl Counts {
 
     // ------------------------------------------------------------------------
     fn wrote(&self) -> bool {
-        self.created + self.moved + self.updated + self.deleted + self.conflicts > 0
+        self.created + self.moved + self.updated + self.deleted + self.restored + self.conflicts > 0
     }
 }
 
 // ----------------------------------------------------------------------------
-/// The sync ran: apply its effects in order, and end the job. Ignored if the
-/// job is gone.
-pub(super) fn apply(app: &mut App, job_id: Id, result: Result<Vec<Effect>>) {
+/// The sync ran, or was stopped while it wrote to Google and returned what it
+/// did so far: apply its effects in order, and end the job. Ignored if the job
+/// is gone.
+pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
     let Some(sync) = app.tasks.sync.take_if(|s| s.job_id == job_id) else {
         return;
     };
-    let effects = match result {
-        Ok(effects) => effects,
+    let SyncOutput { effects, report } = match result {
+        Ok(output) => output,
         Err(Error::Cancelled) => return app.end_job(job_id, vec![Text::new("job.stopped")]),
         Err(e) => {
             log::warn!("Task list sync {job_id}: {e}");
@@ -73,7 +78,23 @@ pub(super) fn apply(app: &mut App, job_id: Id, result: Result<Vec<Effect>>) {
         }
     };
 
-    let mut counts = Counts::default();
+    let mut counts = Counts {
+        pushed: report.pushed,
+        deleted: report.deleted,
+        failed: report.too_long.len(),
+        ..Counts::default()
+    };
+    for title in &report.too_long {
+        app.notice(Text::new("tasks.too_long").arg("title", titled(title)));
+    }
+    for failure in &report.failures {
+        // What the stop cancelled isn't a failure; the next sync does it.
+        if !matches!(failure.error, Error::Cancelled) {
+            counts.failed += 1;
+            log::warn!("Writing a task to Google failed: {}", failure.error);
+            app.notice(Text::new("calendar.sync_failed").arg("subject", titled(&failure.subject)));
+        }
+    }
     // The marker only moves on once everything before it is applied.
     let mut clean = true;
     for effect in effects {
@@ -172,8 +193,16 @@ fn apply_effect(
             edit(app, id, detach)?;
             counts.updated += 1;
         }
+        Effect::Restore { path, remote } => return restore(app, sync, &path, remote, counts),
+        Effect::Forget { path } => {
+            let Some(&(id, _)) = sync.tasks.get(&path) else {
+                return Ok(false);
+            };
+            forget_trashed(app, id, &path)?;
+        }
         Effect::SetRemote {
             path,
+            remote_id,
             etag,
             snapshot,
         } => {
@@ -184,6 +213,8 @@ fn apply_effect(
             };
             edit(app, id, |doc| {
                 set_bookkeeping(doc, sync.account, |r| {
+                    r.set(TASK_LIST_ID, &sync.source);
+                    r.set(TASK_ID, &remote_id);
                     if let Some(etag) = &etag {
                         r.set(ETAG, etag);
                     }
@@ -237,6 +268,73 @@ fn take_remote(app: &mut App, sync: &TaskListSync, id: Id, remote: &GoogleTask) 
         take(doc, remote);
         record(doc, sync.account, &sync.source, remote);
     })
+}
+
+// ----------------------------------------------------------------------------
+/// A task deleted here, its file at `path` under `.trash`, comes back, with
+/// Google's version `remote`, if it changed. If the restore is refused (a file
+/// in its place, the file gone), Google's version is a new task.
+fn restore(
+    app: &mut App,
+    sync: &TaskListSync,
+    path: &Path,
+    remote: Option<GoogleTask>,
+    counts: &mut Counts,
+) -> Result<bool> {
+    let Some(&(id, _)) = sync.tasks.get(path) else {
+        return Ok(false);
+    };
+    let local = in_trash(path).to_path_buf();
+    match app.edit(|index, changes| index.restore(&local, changes)) {
+        Ok(restored) => {
+            if let Some(remote) = &remote {
+                edit(app, restored, |doc| {
+                    doc.change_roles(|roles| {
+                        if let Some(task) = &mut roles.task {
+                            task.list = Some(sync.list);
+                        }
+                    });
+                })?;
+                take_remote(app, sync, restored, remote)?;
+            }
+            counts.restored += 1;
+        }
+        Err(e) => {
+            log::info!("{}: not restored ({e})", path.display());
+            let Some(remote) = remote else {
+                return Ok(false);
+            };
+            create(app, sync, &remote)?;
+            forget_trashed(app, id, path)?;
+            counts.created += 1;
+        }
+    }
+    Ok(true)
+}
+
+// ----------------------------------------------------------------------------
+/// The trashed file of the task `id`, at `path` under `.trash`, forgets
+/// Google's task (`mapping::forget`). A file that left the trash meanwhile or
+/// holds another entity is left alone.
+fn forget_trashed(app: &App, id: Id, path: &Path) -> Result<()> {
+    let edited = app.vault.index().edit_trashed(in_trash(path), |doc| {
+        if doc.id() == id {
+            forget(doc);
+        }
+    });
+    match edited {
+        Err(Error::FileNotFound { .. }) => {
+            log::info!("{}: no longer in the trash", path.display());
+            Ok(())
+        }
+        edited => edited.map(|_| ()),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// `path` (under `.trash`) relative to the trash.
+fn in_trash(path: &Path) -> &Path {
+    path.strip_prefix(layout::TRASH).unwrap_or(path)
 }
 
 // ----------------------------------------------------------------------------

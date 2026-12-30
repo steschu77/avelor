@@ -1,18 +1,22 @@
 //! Thin typed client for the Google Tasks API v1 -- only the calls and
-//! fields the sync uses: the account's task lists, and a list's tasks.
+//! fields the sync uses: the account's task lists, and a list's tasks read,
+//! made, changed and deleted.
 
+use av_http::Method;
 use av_utils::cancel::Cancel;
 use av_utils::error::Result;
 use av_utils::url::encode_url_component;
 use serde::Deserialize;
+use serde_json::Value;
 
-use crate::client::{Client, Page};
+use crate::client::{Client, Page, execute, execute_empty, unless_gone};
 
 // ----------------------------------------------------------------------------
 const BASE: &str = "https://tasks.googleapis.com/tasks/v1";
 
-/// The status of a task that is done; an open one's is `needsAction`.
-const COMPLETED: &str = "completed";
+/// The status of a task that is done, and of an open one.
+pub(crate) const COMPLETED: &str = "completed";
+pub(crate) const NEEDS_ACTION: &str = "needsAction";
 
 // ----------------------------------------------------------------------------
 /// A task list of the account.
@@ -84,9 +88,75 @@ pub(crate) fn list_tasks(
     list_id: &str,
     updated_min: Option<&str>,
 ) -> Result<Vec<Task>> {
-    let url = format!("{BASE}/lists/{}/tasks", encode_url_component(list_id));
+    let url = tasks_url(list_id);
     let listed = client.list_all::<Items<Task>>(cancel, &url, &query(updated_min))?;
     Ok(listed.items)
+}
+
+// ----------------------------------------------------------------------------
+fn tasks_url(list_id: &str) -> String {
+    format!("{BASE}/lists/{}/tasks", encode_url_component(list_id))
+}
+
+// ----------------------------------------------------------------------------
+fn task_url(list_id: &str, task_id: &str) -> String {
+    format!("{}/{}", tasks_url(list_id), encode_url_component(task_id))
+}
+
+// ----------------------------------------------------------------------------
+/// The writes to one account's task lists, and the read before each; a task
+/// is named by its list's id and its own. A trait for the sync's tests.
+pub(crate) trait Tasks {
+    /// The task as Google has it; `None` if it isn't in the list (anymore).
+    fn get(&self, list: &str, task: &str) -> Result<Option<Task>>;
+    /// Make a task of `body`, a subtask of `parent`.
+    fn insert(&self, list: &str, parent: Option<&str>, body: &Value) -> Result<Task>;
+    /// Change what `body` names; `null` clears a field.
+    fn patch(&self, list: &str, task: &str, body: &Value) -> Result<Task>;
+    /// Delete the task, which deletes its subtasks.
+    fn delete(&self, list: &str, task: &str) -> Result<()>;
+    /// Make a subtask a task of its own.
+    fn unnest(&self, list: &str, task: &str) -> Result<()>;
+}
+
+// ----------------------------------------------------------------------------
+pub(crate) struct Api<'a> {
+    pub client: &'a Client,
+    pub cancel: &'a Cancel,
+}
+
+impl Tasks for Api<'_> {
+    fn get(&self, list: &str, task: &str) -> Result<Option<Task>> {
+        let url = task_url(list, task);
+        let got = unless_gone(self.client.get::<Task>(self.cancel, &url, &[]))?;
+        Ok(got.filter(|t| !t.deleted))
+    }
+
+    fn insert(&self, list: &str, parent: Option<&str>, body: &Value) -> Result<Task> {
+        let url = tasks_url(list);
+        let mut req = self.client.request(self.cancel, Method::Post, &url)?;
+        if let Some(parent) = parent {
+            req = req.query(&[("parent", parent)]);
+        }
+        execute(req.json(body)?)
+    }
+
+    fn patch(&self, list: &str, task: &str, body: &Value) -> Result<Task> {
+        let url = task_url(list, task);
+        let req = self.client.request(self.cancel, Method::Patch, &url)?;
+        execute(req.json(body)?)
+    }
+
+    fn delete(&self, list: &str, task: &str) -> Result<()> {
+        let url = task_url(list, task);
+        let req = self.client.request(self.cancel, Method::Delete, &url)?;
+        unless_gone(execute_empty(req)).map(|_| ())
+    }
+
+    fn unnest(&self, list: &str, task: &str) -> Result<()> {
+        let url = format!("{}/move", task_url(list, task));
+        execute_empty(self.client.request(self.cancel, Method::Post, &url)?)
+    }
 }
 
 // ----------------------------------------------------------------------------

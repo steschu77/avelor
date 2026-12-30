@@ -19,6 +19,7 @@ use serde_yaml_ng::Value;
 use crate::document::Document;
 use crate::envelope::{DocumentType, Event, Source};
 use crate::schedule::is_schedule;
+use crate::schema::remote::TASK_ID;
 #[cfg(test)]
 use crate::shared::Classification;
 use crate::shared::{ContactRef, DocType};
@@ -31,7 +32,7 @@ const STATUSES: [&str; 2] = ["confirmed", "tentative"];
 
 // ----------------------------------------------------------------------------
 /// The change, as the page sends it: `{"type": …}`, `{"task":
-/// {"status" | "due" | "assignee": …}}`, `{"event": {…}}`, `{"calendar":
+/// {"status" | "due" | "assignee" | "list": …}}`, `{"event": {…}}`, `{"calendar":
 /// {"work-of": …}}`, `{"fields": {path: …}}` or `{"date": …}`. A null or
 /// empty value removes the key; what can't be written at all is refused by
 /// [`Change::check`].
@@ -63,6 +64,9 @@ pub enum TaskChange {
     Due(Option<DateTime>),
     /// A contact of the vault (`@<uuid>`) or a name.
     Assignee(Option<String>),
+    /// A task list of the vault, for a task Google doesn't have yet
+    /// ([`Change::fits`]).
+    List(Option<Id>),
 }
 
 // ----------------------------------------------------------------------------
@@ -204,7 +208,8 @@ impl Change {
     // ------------------------------------------------------------------------
     /// Whether `doc` can take the change:
     /// - a type: a document or a mail;
-    /// - a task's field: a task;
+    /// - a task's field: a task; its list only while the task isn't one of
+    ///   Google's (`task-id`);
     /// - an event's: an event whose times stay in order (`in_order`; moving a
     ///   recurring event moves all its occurrences), a timed schedule given
     ///   with a zone, and a synced event kept in a calendar;
@@ -215,6 +220,13 @@ impl Change {
         let kind = doc.kind();
         match self {
             Change::DocType(_) => kind == DocumentType::Document || kind == DocumentType::Email,
+            Change::Task(TaskChange::List(_)) => {
+                let synced = match doc.source() {
+                    Some(Source::Remote(remote)) => remote.get(TASK_ID).is_some(),
+                    _ => false,
+                };
+                kind == DocumentType::Task && !synced
+            }
             Change::Task(_) => kind == DocumentType::Task,
             Change::Event(change) => {
                 let mut event = doc.roles().event.clone().unwrap_or_default();
@@ -250,6 +262,11 @@ impl Change {
             Change::Task(TaskChange::Assignee(assignee)) => {
                 doc.set_task_assignee(text(assignee).map(ContactRef::parse))
             }
+            Change::Task(TaskChange::List(list)) => doc.change_roles(|roles| {
+                if let Some(task) = &mut roles.task {
+                    task.list = *list;
+                }
+            }),
             Change::Event(change) => {
                 let mut event = doc.roles().event.clone().unwrap_or_default();
                 change.apply(&mut event);
@@ -341,6 +358,21 @@ mod tests {
         assert!(doc_type.fits(&document) && !doc_type.fits(&todo));
         let due = Change::Task(TaskChange::Due(None));
         assert!(due.fits(&todo) && !due.fits(&document));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_task_changes_its_list_until_google_has_it() {
+        let list = Id::generate();
+        let change = |list| Change::Task(TaskChange::List(list));
+        let mut own = task("  status: todo\n");
+        assert!(change(Some(list)).fits(&own));
+        change(Some(list)).apply(&mut own, date(NOW));
+        assert_eq!(own.roles().task.as_ref().unwrap().list, Some(list));
+        change(None).apply(&mut own, date(NOW));
+        assert_eq!(own.roles().task.as_ref().unwrap().list, None);
+        let synced = entity("remote:\n  remote:\n  - task-id: t1\ntask: {}\n");
+        assert!(!change(None).fits(&synced));
     }
 
     // ------------------------------------------------------------------------

@@ -7,24 +7,43 @@
 
 import { addDays, compareText, dayStart, parseDate, sameDay } from '../core/format.js';
 import { t } from '../core/text.js';
-import { entities, matchesFilter } from './entities.js';
+import { entities, matchesFilter, remoteProperty } from './entities.js';
 import { dayKey, scheduleStarts } from './schedule.js';
 import { savePrefs, store } from './state.js';
 
 // ----------------------------------------------------------------------------
-// Whether Google keeps the event `doc` as it is: in a calendar read-only in
-// Google (its entity's `access`, api.md#events), or of a kind Google keeps
-// (`googleKept`). What it syncs -- its title, text, times, place and status
-// -- is shown, not edited, and it isn't deleted.
+// Whether Google keeps the event or task `doc` as it is: in a calendar or
+// task list read-only in Google (its entity's `access`, api.md#events), or of
+// a kind Google keeps (`googleKept`). What it syncs -- an event's title, text,
+// times, place and status, a task's title, text, due day and whether it is
+// done -- is shown, not edited, and it isn't deleted.
 export function googleLocked(doc) {
+  if (doc?.task) return isGoogleTask(doc) && entities.get(doc.task.list)?.access === 'read-only';
   return Boolean(doc?.event) && (googleKept(doc) || entities.get(doc.event.calendar)?.access === 'read-only');
+}
+
+// Whether Google has the task `doc`, as its sync recorded it (`task-id`).
+export function isGoogleTask(doc) {
+  return Boolean(remoteProperty(doc, 'task-id'));
+}
+
+// Whether the task `doc` can be set to `status`: Google keeps whether one is
+// done, not which open status it has.
+export function takesStatus(doc, status) {
+  return !googleLocked(doc) || (status === 'done') === (doc.task.status === 'done');
+}
+
+// The task list `id` for a task made here, if it is one of the vault's and
+// Google doesn't keep it as it is; else none.
+export function writableTaskList(id) {
+  const list = id ? entities.get(id) : null;
+  return list?.kind === 'task-list' && list.access !== 'read-only' ? id : null;
 }
 
 // Google's kind of the event `doc` as its sync recorded it (`event-type`,
 // vault.md#remote): `fromGmail`, `birthday`, ...; null for a plain one.
 export function googleType(doc) {
-  const properties = doc?.source?.remote?.remote ?? [];
-  return properties.find(property => property['event-type'])?.['event-type'] ?? null;
+  return remoteProperty(doc, 'event-type');
 }
 
 // Whether the event `doc` is of a kind Google keeps as it is (av-google's

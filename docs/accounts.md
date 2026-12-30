@@ -1,10 +1,10 @@
 # Avelor — Accounts
 
-> The accounts the app works with: Google accounts (Gmail, Calendar; the
-> access to Contacts and Tasks has no use, `#access-levels`) and AI
+> The accounts the app works with: Google accounts (Gmail, Calendar,
+> Contacts, Tasks; `#access-levels`) and AI
 > providers (chat, OCR) — their files, secrets and states, the Accounts
 > page, and how a feature picks its AI model. What a Google account syncs
-> is in `email.md` and `calendar.md`; the assistant, `assistant.md`.
+> is in `email.md`, `calendar.md` and `tasks.md`; the assistant, `assistant.md`.
 
 ## Accounts in a vault <a id="vault-accounts"></a>
 
@@ -265,8 +265,8 @@ file (a service not listed is off), and `av_google::auth::ScopeAccess {
 None, ReadOnly, Full }` in the code. Full means read and write; for `email`
 it includes sending. Name and email address (identity) are always requested.
 Contacts are read by Import contacts (`#contacts`), at Read or Full;
-nothing writes them. Tasks are read too, at Read or Full (`tasks.md`), and
-nothing writes them either. Contacts and tasks are off for a new account.
+nothing writes them. Tasks are synced one way at Read and both ways at Full
+(`tasks.md#two-way`). Contacts and tasks are off for a new account.
 There is no Write or Send level; vocabulary elsewhere
 maps onto these three.
 

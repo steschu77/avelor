@@ -8,8 +8,8 @@ import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { serializeMarkdown } from '../editor/markdown.js';
 import { projectCalendar } from './blueprint.js';
-import { calendarDayOf, newEventCalendar, writableCalendar } from './calendar.js';
-import { entities, projectScope } from './entities.js';
+import { calendarDayOf, newEventCalendar, writableCalendar, writableTaskList } from './calendar.js';
+import { entities, projectScope, selectedTaskList } from './entities.js';
 import { trySave } from './documents.js';
 import { SELECTION, setSelection } from './selection.js';
 import { showError, store } from './state.js';
@@ -25,7 +25,8 @@ export function titleHint(kind) {
 // task, event, contact, list, record): in the project selected in the
 // sidebar, an event today from 9:00 to 10:00 in this PC's zone, in that
 // project's calendar if it can take new events, else in the one picked for
-// them (`newEventCalendar`). `prefill`: an event's `day`, or fields of its
+// them (`newEventCalendar`), a task in the task list selected there, a subtask
+// in its parent's, if Google lets it be changed (`writableTaskList`). `prefill`: an event's `day`, or fields of its
 // block (`event`: a gap's stay or journey, features/gaps.js); a contact's
 // `type`; the `project`
 // it starts in, in place of the selected one (a project's New here,
@@ -42,7 +43,10 @@ function newEntryArgs(kind, prefill = {}) {
 
 function rolesOf(kind, scope, { day, event, subtask_of, type = 'person' }) {
   if (kind === 'document') return { document: { type: 'note' } };
-  if (kind === 'task') return { task: { status: 'todo', ...(subtask_of && { 'subtask-of': subtask_of }) } };
+  if (kind === 'task') {
+    const list = writableTaskList(subtask_of ? entities.get(subtask_of)?.task?.list : selectedTaskList());
+    return { task: { status: 'todo', ...(list && { list }), ...(subtask_of && { 'subtask-of': subtask_of }) } };
+  }
   if (kind === 'contact') return { contact: { type } };
   if (kind === 'list') return { list: { items: [] } };
   if (kind === 'record') return { record: {} };
