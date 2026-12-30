@@ -144,7 +144,11 @@ fn apply_effect(
             let Some(id) = unchanged(app, sync, &path) else {
                 return Ok(false);
             };
-            edits::keep_conflict_copy(app, id, None, |_| {})?;
+            // Out of the list: a task linked to another of its list is a subtask.
+            edits::keep_conflict_copy(app, id, None, |copy| {
+                detach(copy);
+                copy.set_link(Some(id));
+            })?;
             take_remote(app, sync, id, &remote)?;
             counts.conflicts += 1;
         }

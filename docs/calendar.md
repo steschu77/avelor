@@ -58,7 +58,8 @@ vault's walk.
   editable: a change goes to Google once it syncs two-way again.
 - An event changed on both sides since the last sync is a conflict: the
   vault's version is kept as a new event beside it, labelled `conflict`
-  (without the recurring event's exceptions), and Google's version takes the file.
+  and linked to it (without the recurring event's exceptions), and Google's
+  version takes the file.
   With Full access, the next sync creates the kept version in Google, so
   neither is lost.
 - An event deleted in Google is kept with `status: cancelled` and no

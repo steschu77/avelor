@@ -39,7 +39,8 @@ list's tasks go into a folder named after it beside it, `Tasks/Shopping/`.
   still in the old one, as Google doesn't tell that list. Its file stays where
   it is.
 - **Changed on both sides**: Google's version takes the file, and the one
-  from here stays beside it, labelled `conflict`.
+  from here stays beside it as a copy, labelled `conflict`, linked to the task
+  (in place of a subtask's parent) and out of the list.
 - **Deleted in Google**: it goes into the trash, out of its list, so one
   restored is the vault's own. One changed here since the last sync stays
   instead, out of its list.

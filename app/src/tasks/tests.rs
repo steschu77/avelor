@@ -268,6 +268,8 @@ fn a_conflict_keeps_the_vaults_version_beside_googles() {
     let copy = entries.iter().find(|e| e.doc().title() == "Milk").unwrap();
     assert_eq!(copy.doc().labels(), ["kitchen", "conflict"]);
     assert!(copy.doc().remote_from(None).is_none(), "not Google's t1");
+    assert_eq!(copy.doc().linked_to(), Some(id(TASK)));
+    assert!(copy.doc().roles().task.as_ref().unwrap().list.is_none());
 }
 
 // ------------------------------------------------------------------------

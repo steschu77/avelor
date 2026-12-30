@@ -7,7 +7,7 @@ use std::path::Path;
 
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
-use av_vault::envelope::Roles;
+use av_vault::document::Document;
 use av_vault::vault::SaveOutcome;
 use serde::Serialize;
 use serde_json::Value;
@@ -110,20 +110,20 @@ pub(crate) fn titled(title: &str) -> Value {
 // ----------------------------------------------------------------------------
 /// Keep a version of `id` that a conflict would lose as a new entity beside
 /// it (`Document::copied`), labelled `conflict`: with `content` as its body
-/// (none: the entity's own), and its roles as `roles` leaves them. Calendar sync
-/// keeps the vault's version of an event Google changed too
-/// (`calendar::apply::keep_local_version`). The new entity's id.
+/// (none: the entity's own), and as `change` leaves it. The syncs keep the
+/// vault's version of an event or a task Google changed too, linked to it. The
+/// new entity's id.
 pub(crate) fn keep_conflict_copy(
     app: &mut App,
     id: Id,
     content: Option<String>,
-    roles: impl FnOnce(&mut Roles),
+    change: impl FnOnce(&mut Document),
 ) -> Result<Id> {
     let Some(entry) = app.vault.index().entry(&id) else {
         return Err(Error::NotFound);
     };
     let mut copy = entry.doc().copied();
-    copy.change_roles(roles);
+    change(&mut copy);
     if let Some(content) = content {
         copy.set_content(content);
     }

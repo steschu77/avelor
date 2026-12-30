@@ -8,7 +8,7 @@ use av_google::calendar_sync::{self, Effect, SyncOutput};
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::Document;
-use av_vault::envelope::{Event, Remote, Roles, Source};
+use av_vault::envelope::{Event, Remote, Source};
 use av_vault::filename;
 
 use super::mapping::{
@@ -504,17 +504,19 @@ fn restore_event(
 
 // ----------------------------------------------------------------------------
 /// Before a conflict lets the remote win: keep the local version of `id` as a
-/// new entity beside it, made here and labelled `conflict`, without the
-/// recurring event's exceptions. It belongs to the same calendar, so a two-way
+/// new entity beside it, made here, labelled `conflict` and linked to it,
+/// without the recurring event's exceptions. It belongs to the same calendar, so a two-way
 /// sync pushes it as a new event.
 pub(super) fn keep_local_version(app: &mut App, id: Id) -> Result<()> {
-    // Exceptions belong to Google's recurring event, not to the new event.
-    let roles = |roles: &mut Roles| {
-        if let Some(event) = &mut roles.event {
-            event.exceptions.clear();
-        }
-    };
-    edits::keep_conflict_copy(app, id, None, roles)?;
+    edits::keep_conflict_copy(app, id, None, |copy| {
+        copy.set_link(Some(id));
+        // Exceptions belong to Google's recurring event, not to the new event.
+        copy.change_roles(|roles| {
+            if let Some(event) = &mut roles.event {
+                event.exceptions.clear();
+            }
+        });
+    })?;
     Ok(())
 }
 
