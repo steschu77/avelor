@@ -46,11 +46,11 @@ const tlTypes = typeBar({ lens: 'timeline', el: $('tl-types'), pref: 'tl_hidden'
 $('tl-show-all').addEventListener('click', tlTypes.showAll);
 
 // ----------------------------------------------------------------------------
-// An entry: an entity with a date, but a calendar (dated when it was
+// An entry: an entity with a date, but a calendar or a task list (dated when it was
 // connected) and an event cancelled in Google. A recurring event shows once, on its
 // first start; a task on its own date.
 function isEntry(doc) {
-  return !isNaN(doc.date) && doc.kind !== 'calendar' && doc.event?.status !== 'cancelled';
+  return !isNaN(doc.date) && doc.kind !== 'calendar' && doc.kind !== 'task-list' && doc.event?.status !== 'cancelled';
 }
 
 // What a row tells of its entity after the title, by its kind: an event's

@@ -214,10 +214,13 @@ export function addedBy(doc) {
 // watch it came from (`watchSourceKey`, from `import.watch` or
 // `scan.watch`); as `accountSources` keys them, email and contacts by
 // their account, events by their calendar entity, whose remote block names
-// the Google calendar (`calendar-id`, vault.md#remote).
+// the Google calendar (`calendar-id`, vault.md#remote); tasks likewise by
+// their task list's.
 export function sourceKeyOf(doc) {
   const synced = doc.kind === 'event' && calendarSourceKey(entities.get(doc.event?.calendar));
   if (synced) return synced;
+  const listed = doc.kind === 'task' && taskListSourceKey(entities.get(doc.task?.list));
+  if (listed) return listed;
   if (sourceKind(doc.source) === 'created') return 'created';
   const own = doc.statement?.account ? accountWatch(doc.statement.account) : null;
   if (own) return watchSourceKey(own.id);
@@ -237,11 +240,23 @@ function calendarSourceKey(calendar) {
   return account && id ? `${account}\ncalendar\n${id}` : null;
 }
 
+// The key of the Google task list a task list entity syncs with; null for one
+// that doesn't.
+function taskListSourceKey(list) {
+  const account = list?.source?.remote?.account;
+  const id = remoteProperty(list, 'task-list-id');
+  return account && id ? `${account}\ntasks\n${id}` : null;
+}
+
 // The Google calendar a calendar entity syncs with, by its remote block's
 // `calendar-id`; null for one that doesn't.
 function remoteCalendarId(calendar) {
-  return calendar?.source?.remote?.remote
-    ?.find(property => property?.['calendar-id'])?.['calendar-id'] ?? null;
+  return remoteProperty(calendar, 'calendar-id');
+}
+
+// The first value of `key` in an entity's remote block; null without one.
+function remoteProperty(doc, key) {
+  return doc?.source?.remote?.remote?.find(property => property?.[key])?.[key] ?? null;
 }
 
 // The vault's calendar entity of the account's Google calendar

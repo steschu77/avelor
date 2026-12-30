@@ -145,8 +145,8 @@ the Vault page alone.
   (`features/projects.js`, `panel.md#projects`); a folder watch's Import
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Sources;
-  Email's Fetch email…, a calendar's Sync now, Contacts' Import
-  contacts…, then Auto-sync, a check,
+  Email's Fetch email…, a calendar's or a task list's Sync now, Contacts'
+  Import contacts…, then Auto-sync, a check, but for a task list,
   and Settings…, the account's pane under Sources, which has Fetch
   email… and each calendar's Sync now beside their Auto-sync, as a watch's
   pane has its Import. A refused auto-sync
@@ -170,10 +170,11 @@ the Vault page alone.
   import in its menu (`import.md#folder-watches`); per
   connected Google account an Email source (unless its access is off), a
   Contacts source (with contacts access, the contacts linked to the
-  account), one source per checked calendar. A source
+  account), one source per checked calendar and per checked task list. A source
   counts and filters the entities that came through it (`sourceKeyOf`),
   until its row goes (`features/sources.js`);
-  its menu syncs it: a calendar right away (`calendar.md`), Email
+  its menu syncs it: a calendar or a task list right away (`calendar.md`,
+  `tasks.md`), Email
   opens Fetch email (`email.md`), Contacts Import contacts
   (`#contacts-import`). While auto-sync
   is on, "auto" follows its name (`.nav-item__auto`); after it, Contacts
@@ -302,7 +303,7 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
   due selects its recurring payment; a transaction selects itself (`selectTransaction`), only
   its row marked.
 - **Recent files**: the six newest dated entities that aren't events,
-  tasks, calendars or conversations with an AI.
+  tasks, calendars, task lists or conversations with an AI.
 - **Recent conversations**: the four newest conversations with an AI, with their
   projects; + New conversation in the head starts one in the Assistant
   lens (`#assistant-lens`), about the project picked if one is.
@@ -408,7 +409,7 @@ so is the Timeline's.
   follow it: Documents (a `document` but a note, a `message`),
   Email, Notes (the type `note`), Conversations, Bank (bank accounts,
   statements and recurring payments), Lists, Records, Contacts, Tasks
-  and Events (with calendars), each a toggle with its count in the vault panel's filter,
+  (with task lists) and Events (with calendars), each a toggle with its count in the vault panel's filter,
   faint at none. Every type but Events and Bank, which have lenses of
   their own, is shown at first. The lens head says how many entities are
   shown and hidden ("62 entries · 34 hidden"), and its Types button
@@ -438,7 +439,7 @@ so is the Timeline's.
 `features/lenses/timeline.js`:
 the entities in the vault panel's filter with a date, each once on its
 day — a recurring event on its first start, a task on its own date — but calendars
-(dated when they were connected) and cancelled events.
+and task lists (dated when they were connected) and cancelled events.
 
 - **Types**: the Documents lens's bar (`#tl-types`, `typeBar`), with the
   lens's own selection, every type shown at first; each toggle counts its
@@ -823,7 +824,8 @@ of the others.
   new", "Imported from Shoebox · 4 documents" (the scans page's, which is
   no job; `informResult`). Its Show shows the one entry where it lives, or
   more as their source's: the vault panel filtered to it, in the lens they
-  live in, a bank account's in Bank, a calendar's in the Calendar, any
+  live in, a bank account's in Bank, a calendar's in the Calendar, a task
+  list's on the Dashboard, any
   other's in Documents (`sources.show`, `features/sources.js`). One that
   wrote nothing, "Imported into Checking account · No new statements",
   goes on its own; one that failed is an error, under the job's label.
@@ -963,7 +965,7 @@ was shown before, then the commands: the actions that have a group and apply now
 previous area), Filter, Window, Vault, Settings (a row of the page each,
 which it opens with the focus there) and Help. What the vault has brings its
 own: an enabled folder watch its import, an account's Email its Fetch email,
-a checked calendar its sync.
+a checked calendar or task list its sync.
 
 - **Shown before** are the entries and threads shown since the vault opened,
   without the one selected now: at most five, the last one first, so Enter
@@ -983,7 +985,7 @@ a checked calendar its sync.
     others), All Sources and each source, with its entries counted. A
     project or a source is the filter then, as a press on its row in the
     vault panel, and the lens stays.
-  - **Entries**: every entity but a calendar, and the threads. With a filter
+  - **Entries**: every entity but a calendar or a task list, and the threads. With a filter
     in the vault panel those in it come first, then, a step back and with
     their project, those elsewhere. A row at the end shows more of them.
   - **Commands**: those that are no place.

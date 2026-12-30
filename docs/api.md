@@ -49,7 +49,8 @@ which answers through a `Req`.
 - **Refused while the vault is being read** (`not_initialized`, "The vault is
   still being read; try again in a moment.", `App::once_indexed`): what
   looks up in the index whether the vault has an entity already, and would
-  make one not read yet a second time: `calendar_sync`, `email_search`,
+  make one not read yet a second time: `calendar_sync`, `task_list_sync`,
+  `email_search`,
   `email_fetch`, `statements_import`, `scan_list`, `scan_import`,
   `apply_proposals`, and `set_me`. The page dims what acts at once; Fetch email and Import scans
   say that they wait, and ask once the vault is open.
@@ -207,7 +208,7 @@ Host module: `trash.rs`. `vault.md#trash`.
 
 ### Google account commands <a id="google"></a>
 
-Host module: `google.rs`, `google/oauth.rs` (the client), `calendar/sources.rs` (the calendars), `accounts.rs` (both kinds). `accounts.md`.
+Host module: `google.rs`, `google/oauth.rs` (the client), `calendar/sources.rs` (the calendars), `tasks/sources.rs` (the task lists), `accounts.rs` (both kinds). `accounts.md`.
 
 | Command | Args | Reply and pushes |
 |---|---|---|
@@ -217,6 +218,8 @@ Host module: `google.rs`, `google/oauth.rs` (the client), `calendar/sources.rs` 
 | `load_google_client` | — | As `set_google_client`, with the client from the file Google hands out, picked in a dialog owned by the main window: a Desktop app's (`installed`); a web application's is `unsupported`, a file that isn't one `invalid_file_type` or `serde`. `null` when the dialog was cancelled too. |
 | `list_calendars` | `{ account }` | The account's calendars: `ok {calendars: [{id, name, color, primary, access}]}`, the primary calendar first, then by name; `access` is Google's for the account (`accounts.md#google-file`). Checked calendars take their current names, colors and access, and one without a calendar entity in the vault gets it (`calendar.md#syncing`): `entity` for each made, then `account` if the list changed any, are pushed first. `not_found`, `not_connected`, `unsupported` while the user's own client isn't given ("Add your Google client first."), or the request's error. |
 | `set_calendar_source` | `{ account, calendar: {id, name, color, access}, selected }` | Check or uncheck a calendar as a source, stored in the account file; one checked gets its calendar entity, if the vault has none (`calendar.md#syncing`). Pushes `entity` for one made, `account` (also when nothing changed), then `null`. |
+| `list_task_lists` | `{ account }` | The account's task lists: `ok {lists: [{id, name}]}`, in Google's order. Checked ones take their current names, and one without an entity in the vault gets it (`tasks.md#syncing`): `entity` for each made, then `account` if a name changed; the errors as `list_calendars`'. |
+| `set_task_list_source` | `{ account, list: {id, name}, selected }` | Check or uncheck a task list as a source, stored in the account file; one checked gets its entity, if the vault has none. Pushes `entity` for one made, `account` (also when nothing changed), then `null`. |
 | `disconnect_account` | `{ account }` | Either kind: a Google account's token is revoked at Google (best effort) and deleted, an AI account's key deleted; the account file stays, marked `disconnected` (`accounts.md#connection`). Pushes `account`, then `null`; a token or key file that can't be deleted fails the request after `account` all the same. |
 | `remove_account` | `{ account }` | Forget an account that isn't connected (`disconnected` or `reconnect`; an Ollama account in any state): its file and secret are deleted. Pushes `account_removed`, then `null`; `unsupported` for a connected account. |
 
@@ -291,6 +294,14 @@ Host module: `calendar.rs`. `calendar.md`.
 |---|---|---|
 | `calendar_sync` | `{ account, calendar }` | Sync the checked calendar `calendar` (Google's id) as a job (`calendar.md#syncing`), `ok {job}` once it started. Every entity written arrives as `entity`, a changed body also as `content`; each failed event as a `notice`; at the end `account` (`last_sync`), then the job's end with the summary ("3 new · 1 updated") or why it failed. Stopped (`cancel_job`), it still records what it did. Refused before any job: `unsupported` while another sync runs ("Another calendar sync is still running.") or for an account without calendar access, as while the user's own client isn't given, `not_found` (no such account), `not_connected`, `invalid_argument` for a calendar that isn't one of the account's sources. |
 | `set_calendar_sync` | `{ account, calendar, enabled }` | Switch the auto-sync of the account's checked calendar on or off (`calendar.md#auto-sync`), stored in the account file (`auto-sync: true`); switched on, the calendar is due at the clock's next tick. Pushes `account` (its `calendars[].auto_sync`), then `null`; `not_found`, `invalid_argument` for a calendar that isn't one of the account's sources, or the failed save ("Could not save the account."). |
+
+### Task list commands <a id="tasks"></a>
+
+Host module: `tasks.rs`. `tasks.md`.
+
+| Command | Args | Reply and pushes |
+|---|---|---|
+| `task_list_sync` | `{ account, list }` | Bring the changes of the checked task list `list` (Google's id) into the vault as a job (`tasks.md#syncing`), `ok {job}` once it started. Every entity written arrives as `entity`, a changed body also as `content`, a task trashed as `entity_deleted`; one that couldn't be written as a `notice`; at the end `account` (`last_sync`), then the job's end with the summary or why it failed. Refused before any job as `calendar_sync` is, for an account without tasks access or a list that isn't one of its sources. |
 
 ### Contacts commands <a id="contacts"></a>
 

@@ -118,6 +118,48 @@ pub(crate) fn read_inline(line: &str) -> (String, usize) {
 }
 
 // ----------------------------------------------------------------------------
+/// `text`, markdown typed line by line, with each line break inside a block
+/// a hard one, so that the lines stay lines; the rest as it is.
+/// `plain_breaks` undoes it.
+pub fn hard_breaks(text: &str) -> String {
+    rewrite_breaks(text, |event| {
+        matches!(event, Event::SoftBreak).then_some("  ")
+    })
+}
+
+// ----------------------------------------------------------------------------
+/// `markdown` with each hard break a plain line break, as text typed line by
+/// line has it (`hard_breaks`).
+pub fn plain_breaks(markdown: &str) -> String {
+    rewrite_breaks(markdown, |event| {
+        matches!(event, Event::HardBreak).then_some("")
+    })
+}
+
+// ----------------------------------------------------------------------------
+/// `markdown`, its lines ended by `\n`, with what stands before the newline
+/// of each break `mark` answers for (a backslash, spaces) replaced by its
+/// answer.
+fn rewrite_breaks(markdown: &str, mark: impl Fn(&Event) -> Option<&'static str>) -> String {
+    let markdown = markdown.replace("\r\n", "\n");
+    let mut out = String::with_capacity(markdown.len());
+    let mut done = 0;
+    for (event, range) in Parser::new_ext(&markdown, options()).into_offset_iter() {
+        let Some(mark) = mark(&event) else {
+            continue;
+        };
+        let Some(newline) = markdown[range.start..].find('\n') else {
+            continue;
+        };
+        out.push_str(&markdown[done..range.start]);
+        out.push_str(mark);
+        done = range.start + newline;
+    }
+    out.push_str(&markdown[done..]);
+    out
+}
+
+// ----------------------------------------------------------------------------
 /// The extensions the vault's markdown uses: tables, strikethrough, task
 /// lists.
 fn options() -> Options {
@@ -555,6 +597,24 @@ mod tests {
     }
 
     // --- safety ---
+
+    #[test]
+    fn lines_typed_one_by_one_stay_lines_and_come_back() {
+        let text = "Milk\nEggs\n\n- *one*\n- two\n  more\n\n> a\n> b\n\n```\nx\ny\n```";
+        let kept = hard_breaks(text);
+        assert_eq!(
+            kept,
+            "Milk  \nEggs\n\n- *one*\n- two  \n  more\n\n> a  \n> b\n\n```\nx\ny\n```"
+        );
+        assert_eq!(plain_breaks(&kept), text);
+        assert_eq!(plain_breaks("Milk\\\nEggs"), "Milk\nEggs");
+        assert_eq!(hard_breaks("Milk\r\nEggs"), "Milk  \nEggs");
+        assert_eq!(
+            hard_breaks("Milk\nEggs\n"),
+            crate::md_writer::plain_to_markdown("Milk\nEggs"),
+            "the form the vault writes"
+        );
+    }
 
     #[test]
     fn text_is_escaped() {

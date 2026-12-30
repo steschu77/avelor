@@ -16,7 +16,7 @@ use crate::close;
 use crate::contacts;
 use crate::documents;
 use crate::google;
-use crate::google::accounts::{CalendarSource, Level};
+use crate::google::accounts::{CalendarSource, Level, TaskListSource};
 use crate::kept;
 use crate::me;
 use crate::open;
@@ -27,6 +27,7 @@ use crate::search;
 use crate::settings;
 use crate::structure;
 use crate::sys::WindowStep;
+use crate::tasks;
 use crate::texts::Text;
 use crate::trash;
 use crate::undo;
@@ -147,6 +148,8 @@ enum Command {
     LoadGoogleClient,
     ListCalendars(OfAccount),
     SetCalendarSource(CalendarChoice),
+    ListTaskLists(OfAccount),
+    SetTaskListSource(TaskListChoice),
     // Google's contacts imported (`google::contacts`).
     ContactsRead(OfAccount),
     ContactsImport(google::contacts::ImportRequest),
@@ -191,6 +194,8 @@ enum Command {
     CalendarSync(calendar::SyncRequest),
     SetCalendarSync(calendar::SyncSetting),
     SetContactsSync(google::contacts::SyncSetting),
+    // The task lists' sync (`tasks`).
+    TaskListSync(tasks::SyncRequest),
     // The assistant's conversations (`chat`).
     ChatOpen(Target),
     ChatSend(chat::SendRequest),
@@ -425,6 +430,14 @@ struct CalendarChoice {
     selected: bool,
 }
 
+/// `{account, list: {id, name}, selected}`
+#[derive(Deserialize)]
+struct TaskListChoice {
+    account: Id,
+    list: TaskListSource,
+    selected: bool,
+}
+
 /// `{watch}`
 #[derive(Deserialize)]
 struct OfWatch {
@@ -508,6 +521,8 @@ impl Command {
             "load_google_client" => Command::LoadGoogleClient,
             "list_calendars" => Command::ListCalendars(from_value(args)?),
             "set_calendar_source" => Command::SetCalendarSource(from_value(args)?),
+            "list_task_lists" => Command::ListTaskLists(from_value(args)?),
+            "set_task_list_source" => Command::SetTaskListSource(from_value(args)?),
             "contacts_read" => Command::ContactsRead(from_value(args)?),
             "contacts_import" => Command::ContactsImport(from_value(args)?),
             "contacts_merge" => Command::ContactsMerge(from_value(args)?),
@@ -544,6 +559,7 @@ impl Command {
             "set_email_sync" => Command::SetEmailSync(from_value(args)?),
             "calendar_sync" => Command::CalendarSync(from_value(args)?),
             "set_calendar_sync" => Command::SetCalendarSync(from_value(args)?),
+            "task_list_sync" => Command::TaskListSync(from_value(args)?),
             "set_contacts_sync" => Command::SetContactsSync(from_value(args)?),
             "chat_open" => Command::ChatOpen(from_value(args)?),
             "chat_send" => Command::ChatSend(from_value(args)?),
@@ -684,6 +700,10 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::SetCalendarSource(a) => {
             calendar::set_calendar_source(app, req, a.account, a.calendar, a.selected)
         }
+        Command::ListTaskLists(a) => tasks::list_task_lists(app, req, a.account),
+        Command::SetTaskListSource(a) => {
+            tasks::set_task_list_source(app, req, a.account, a.list, a.selected)
+        }
         Command::ContactsRead(a) => google::contacts::contacts_read(app, req, a.account),
         Command::ContactsImport(a) => google::contacts::contacts_import(app, req, a),
         Command::ContactsMerge(a) => contacts::contacts_merge(app, req, a),
@@ -722,6 +742,7 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::SetEmailSync(a) => email::set_email_sync(app, req, a),
         Command::CalendarSync(a) => calendar::calendar_sync(app, req, a),
         Command::SetCalendarSync(a) => calendar::set_calendar_sync(app, req, a),
+        Command::TaskListSync(a) => tasks::task_list_sync(app, req, a),
         Command::SetContactsSync(a) => google::contacts::set_contacts_sync(app, req, a),
         Command::ChatOpen(a) => chat::chat_open(app, req, a.id),
         Command::ChatSend(a) => chat::chat_send(app, req, a),

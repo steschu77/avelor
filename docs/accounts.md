@@ -102,6 +102,8 @@ A Google account file also has:
       under Read access
     * `auto-sync`: `true` while the calendar syncs on its own
       (`calendar.md#auto-sync`); absent when off
+  * `task-lists`: the task lists chosen as sources, each with Google's `id`
+    and its `name`, refreshed whenever the lists are loaded
   * `connected`: when the account was first connected
   * `disconnected`: when the account was disconnected (`accounts.md#connection`)
   * `fetch-email`: what the email import remembers (`email.md`), written on each
@@ -263,9 +265,8 @@ file (a service not listed is off), and `av_google::auth::ScopeAccess {
 None, ReadOnly, Full }` in the code. Full means read and write; for `email`
 it includes sending. Name and email address (identity) are always requested.
 Contacts are read by Import contacts (`#contacts`), at Read or Full;
-nothing writes them, and nothing reads or writes tasks: their level only
-says what Google grants. `tasks` has no row on the account's pane and is
-off for a new account.
+nothing writes them. Tasks are read too, at Read or Full (`tasks.md`), and
+nothing writes them either. Contacts and tasks are off for a new account.
 There is no Write or Send level; vocabulary elsewhere
 maps onto these three.
 
@@ -347,7 +348,7 @@ who gave it:
 1. In the Google Cloud console, a new project.
 2. Under APIs & Services → Library, the Gmail API, the Google Calendar
    API, the Google Tasks API and the People API, each enabled; the Tasks
-   API is for tasks, which nothing uses (`#access-levels`).
+   API is for task lists (`tasks.md`).
 3. Under Google Auth Platform:
    - Branding: the app's name (Avelor), and the user's email as its
      support and developer contact.
@@ -397,7 +398,9 @@ may read sets the classification of what has none of its own
   check and filter (`email.md#email-auto-sync`), and Fetch email… beside
   them (`email.md#fetch-email`); the Contacts row, with access, Import
   contacts… (`ui.md#contacts-import`) and its Auto-sync check
-  (`#contacts-sync`).
+  (`#contacts-sync`); the Tasks row, with access, the account's task lists,
+  each checked one a source with its entity and Sync now
+  (`tasks.md#syncing`).
 - **AI providers**: the AI provider menu offers Anthropic, OpenAI, Mistral
   and Gemini with an API key, and Ollama by its address. A key or an
   address is checked by listing the provider's models before it is stored;
@@ -501,6 +504,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 | H3 | Reconnect / change access | same with the account id | as H2 with `{account, levels}`; must be the same email (`wrong_account`) | id and `remote:` links kept |
 | H4 | Cancel sign-in | Cancel | `cancel_connect` → `ok`; the connect answers `cancelled` | — |
 | H5 | Calendars as sources | account pane renders, once there is a client → `list_calendars`; checkbox → `set_calendar_source {account, calendar, selected}` | `ok {calendars}` (after `entity` per calendar entity made, `account` if names changed); `entity` for one made, `account`, `ok` | checked calendars become sources, each with its calendar entity |
+| H9 | Task lists as sources | account pane renders, once there is a client → `list_task_lists`; checkbox → `set_task_list_source {account, list, selected}` | as H5, with `ok {lists}` | checked lists become sources, each with its entity |
 | H6 | Disconnect / remove | two clicks within 3 s | `disconnect_account` (revoke on a worker, file marked `disconnected`, token deleted) → `account`, `ok`; `remove_account` (file and token deleted) → `account_removed`, `ok` | — |
 | H7 | A work calendar | a checked calendar's Work of → a contact, or Nobody → `editEntityLocal(id, {calendar: {"work-of": …}})` | `edit_entities` → `Index::edit_entities` → `entity` | the row names the owner; the calendar's events show Work on their cards |
 | H8 | Your own client | the client on the connect pane or an account's → Save, or Load Google's file… → `set_google_client` / `load_google_client` | the file picked in a dialog (`sys::pick_file`) and read → `auth::check_client` on a worker → `google.client` written, the accounts' `OAuth` set → `google_client`, `ok` | Sign in with Google |

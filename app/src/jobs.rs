@@ -146,6 +146,12 @@ impl Wrote {
     }
 
     // ------------------------------------------------------------------------
+    /// Entries of the Google task list `list` of the account `account`.
+    pub fn task_list(account: Id, list: &str) -> Self {
+        Wrote::Of(format!("{account}\ntasks\n{list}"))
+    }
+
+    // ------------------------------------------------------------------------
     /// Entries of the watch `watch`.
     pub fn watch(watch: Id) -> Self {
         Wrote::Of(format!("watch:{watch}"))

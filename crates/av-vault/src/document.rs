@@ -68,6 +68,7 @@ static NO_ROLES: Roles = Roles {
     project: None,
     thread: None,
     calendar: None,
+    task_list: None,
     bank_account: None,
     document: None,
     message: None,

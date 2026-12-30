@@ -23,7 +23,7 @@ It is a personal project, not a commercial product or a claim to have solved per
 Avelor is an early version, for people who don't mind building it and setting it up:
 
 - **Its file format can still change**, without a migration. Your files stay readable Markdown and YAML; keep a backup of the folder.
-- **Email, calendars, and contacts come from Google only**, through an OAuth client you make once in a Google Cloud project of your own ([how to make one](docs/accounts.md#own-client)). There is no IMAP, CalDAV, or Outlook, and Avelor sends no email.
+- **Email, calendars, contacts, and task lists come from Google only**, through an OAuth client you make once in a Google Cloud project of your own ([how to make one](docs/accounts.md#own-client)). There is no IMAP, CalDAV, or Outlook, and Avelor sends no email.
 - **AI is optional.** Without a model you can write, file, search, and link, sync with Google, and import PDFs that have a text layer. Reading scans, the analysis, and the assistant need a provider's API key or a local Ollama model.
 - **It runs on one PC**, with no phone app and no sync between devices of its own.
 - **It is made for a personal archive.** With 10,000 documents and more, the document list takes seconds to open.
@@ -41,7 +41,7 @@ Avelor is an early version, for people who don't mind building it and setting it
 
 ## What Leaves Your PC
 
-- **Google**, only for the accounts you add: their email, calendars, and contacts, as far as you allow each, through Google's APIs and your own OAuth client. Contacts are only read; Avelor writes nothing back to them. It reads no tasks.
+- **Google**, only for the accounts you add: their email, calendars, contacts, and tasks, as far as you allow each, through Google's APIs and your own OAuth client. Contacts and tasks are only read; Avelor writes nothing back to them.
 - **AI providers**, only the ones you set up, and only what a conversation or an analysis sends them. A local Ollama model keeps it on your PC.
 - **Nothing else.** No telemetry, no crash reports, no update check. The app's page loads nothing from the web, not even the images an email links to.
 
@@ -53,7 +53,7 @@ The window shows its page in the system's web view (WebView2 on Windows, WebKitG
 - **Lenses on your data.** A dashboard of cards (the week, tasks, upcoming events, payments, recent files), a document list, a timeline, a calendar, a bank view, and your contacts by circle, closest first, each following one filter by project, source, or words. One more lens is for chats about a project or the whole vault.
 - **Projects, threads, and links.** Documents are grouped into projects and threads, linked to each other (a task to its letter, a payment to its bill), and labeled.
 - **A WYSIWYG editor.** Lists, checklists, tables, code blocks, and links, written back to Markdown (an image from the web stays in the text, but isn't loaded); a change made to a file outside the app is taken in without losing yours.
-- **Google account sync.** Gmail and Google Calendar sync into the vault: email fetched by a filter or kept in sync automatically, its attachments saved and new email announced; calendars two-way with full access, an event changed on both sides kept as a copy, never overwritten. Contacts are imported once you have reviewed them, and read again every day if you like.
+- **Google account sync.** Gmail and Google Calendar sync into the vault: email fetched by a filter or kept in sync automatically, its attachments saved and new email announced; calendars two-way with full access, an event changed on both sides kept as a copy, never overwritten. Contacts are imported once you have reviewed them, and read again every day if you like. Google Tasks lists come in when you sync them.
 - **Imports.** Scans and PDFs are imported from folders on your PC, scanned pages arranged into documents, and an email's attachments are read with it. A PDF with a text layer is read on your PC without a model; images and image-based PDFs are read by an AI model's OCR. The original file can stay beside its document.
 - **Bank accounts.** comdirect's account statements, its CSV export, are imported into the bank view, transfers between your accounts paired; a recurring payment, set up from one of its transactions, finds the later ones. Other banks' exports aren't read.
 - **Project blueprints.** A project can start from a blueprint: the facts it needs, the documents and payments it expects, and checks that show what is missing and what comes next. The one shipped is for trips: a travel project shows its route, the days it could take, what it still lacks, and the travelers' ID documents.

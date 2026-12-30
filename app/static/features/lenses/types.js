@@ -37,6 +37,7 @@ const DOC_TYPES = [
 const KIND_TYPES = {
   message: 'documents', email: 'email', conversation: 'conversations', 'bank-account': 'bank',
   statement: 'bank', 'recurring-payment': 'bank', list: 'lists', record: 'records', contact: 'contacts', task: 'tasks',
+  'task-list': 'tasks',
   event: 'events', calendar: 'events',
 };
 

@@ -18,6 +18,9 @@ pub mod remote {
     pub const SNAPSHOT: &str = "snapshot";
     pub const EVENT_TYPE: &str = "event-type";
     pub const RESOURCE_NAME: &str = "resource-name";
+    pub const TASK_LIST_ID: &str = "task-list-id";
+    pub const TASK_ID: &str = "task-id";
+    pub const UPDATED_MIN: &str = "updated-min";
 }
 
 /// The folders the app writes entities into, relative to the vault's root
@@ -28,7 +31,8 @@ pub mod layout {
     pub const PROJECTS: &str = "Projects";
     /// Documents (notes) made in the app (`Index::create_new`).
     pub const DOCUMENTS: &str = "Documents";
-    /// Tasks made in the app.
+    /// Tasks made in the app; task lists, each one's tasks in a subfolder
+    /// named after it.
     pub const TASKS: &str = "Tasks";
     /// Events made in the app, in no calendar.
     pub const CREATED_EVENTS: &str = "Calendar/Created Here";

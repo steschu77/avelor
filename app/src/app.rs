@@ -27,6 +27,7 @@ use crate::new_entries::NewEntries;
 use crate::protocol::{self, Req};
 use crate::scans::ScanState;
 use crate::sys::Folders;
+use crate::tasks::TasksState;
 use crate::texts::Text;
 use crate::vault_settings::VaultSettings;
 use crate::vaults::VaultsState;
@@ -156,6 +157,8 @@ pub struct App {
     /// The calendar sync (`calendar`): the sync in progress, one at a
     /// time, and the auto-syncs' schedule.
     pub calendar: CalendarState,
+    /// The task lists' sync (`tasks`): the one in progress, one at a time.
+    pub tasks: TasksState,
 
     /// The daily reads of Google's contacts (`ContactsAutoSync`).
     pub contacts_sync: AutoSyncs<Id>,
@@ -213,6 +216,7 @@ impl App {
             new_entries: NewEntries::default(),
             email: EmailState::default(),
             calendar: CalendarState::default(),
+            tasks: TasksState::default(),
             contacts_sync: AutoSyncs::every(contacts::READ_EVERY),
             close: CloseState::default(),
             scans: ScanState::default(),

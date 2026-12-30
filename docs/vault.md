@@ -593,6 +593,14 @@ A calendar is a YAML file with the following additional fields:
 * `work-of`: ContactRef, whose work calendar it is: its events' `work`
   says on which days they are off or work remotely.
 
+### Task list <a id="task-list"></a>
+
+Block: `task-list:`
+
+A task list is a YAML file without further fields. Its tasks name it in
+`list` (`vault.md#task`); its `remote:` block names the Google task list it
+syncs with.
+
 ### Event <a id="event"></a>
 
 Block: `event:`
@@ -670,6 +678,7 @@ Block: `task:`
 
 A task is a markdown file with the following additional fields:
 
+* `list`: UUIDv7, the task list it is in (`vault.md#task-list`). Optional,
 * `status`: string,
 * `assignee`: ContactRef?,
 * `due`: Date, when the task is due. Optional,
@@ -901,6 +910,7 @@ thread member derives as `eml`.
 
 * if the entity has the `project` role: -> type-id: `prj`
 * if the entity has the `calendar` role: -> type-id: `cal`
+* if the entity has the `task-list` role: -> type-id: `tkl`
 * if the entity has the `thread` role: -> type-id: `thd`
 * if the entity has the `bank-account` role: -> type-id: `bnk`
 * if the entity has the `contact` role: -> type-id: `cnt`
@@ -964,6 +974,12 @@ Well-known properties (named in `av_vault::schema::remote`):
   its events belong to that source. On an event, the Google calendar it was
   last synced with; another than its calendar's is a move waiting to be
   pushed,
+* `task-list-id`: on a task list entity, the Google task list it syncs with;
+  on a task, the one it was last synced with,
+* `task-id`: a task's id in Google,
+* `updated-min`, `time-min`: on a task list entity, the newest change its
+  last sync saw, where the next one continues, and when it was first synced
+  (`tasks.md#design`),
 * `sync-token`, `time-min`: on a calendar entity, where the next sync
   continues (Google's sync token), and the start of the window its first
   sync covered,
@@ -971,10 +987,10 @@ Well-known properties (named in `av_vault::schema::remote`):
 * `resource-name`: a contact's id in the Google account (e.g.
   `"people/c1234"`), so a later import finds it (`accounts.md#contacts`);
   a contact merged with another holds the other's too,
-* `etag`: the version of the Google event or contact last seen; a
+* `etag`: the version of the Google event, task or contact last seen; a
   contact's follows the `resource-name` it belongs to,
-* `snapshot`: a hash of the event's synced fields at the last sync; an
-  event whose fields hash differently has been changed in the vault since,
+* `snapshot`: a hash of the event's or task's synced fields at the last sync;
+  one whose fields hash differently has been changed in the vault since,
 * `event-type`: Google's kind of the event, where it isn't a plain one:
   `fromGmail` (made from a mail), or one Google keeps as it is,
   `birthday`, `outOfOffice`, `workingLocation`, `focusTime`
@@ -1133,7 +1149,7 @@ Vault/
   Documents/           # *.md notes made with New
   Contacts/            # *.md per contact
   Records/             # *.yaml (IDs, passports, …)
-  Tasks/               # *.md per task
+  Tasks/               # *.md per task; *.yaml task lists + subfolders of *.md tasks each
   Lists/               # *.yaml
   Calendar/            # *.yaml calendar descriptors + subfolders of *.md events each
     Created Here/      # *.md events made with New, in no calendar
@@ -1151,7 +1167,8 @@ New in the app (`create_entity`, `Index::create_new`) writes a document into
 a contact into `Contacts/`, a list into `Lists/` and a record into
 `Records/`, each with its generated name (`vault.md#filenames`). A new
 thread goes beside its first member; calendar sync writes a calendar's
-events into `Calendar/<calendar>/`, and an email fetch its attachments into
+events into `Calendar/<calendar>/`, a task list's sync its tasks into
+`Tasks/<list>/`, and an email fetch its attachments into
 `Attachments/`, each document with its original (`email.md#attachments`). A
 bank account added under Sources is written into `Accounts/` with
 its statements watch, that watch's import the statements

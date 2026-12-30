@@ -30,7 +30,7 @@ import { dropTarget } from '../ui/dropzone.js';
 import { selectFilter } from './selection.js';
 import { openNewProject } from './header.js';
 import { projectMenu, toggleStar } from './projects.js';
-import { accountSources, addSourceItems, lensOf, syncCalendar, vaultSources } from './sources.js';
+import { accountSources, addSourceItems, lensOf, syncCalendar, syncTaskList, vaultSources } from './sources.js';
 import { onWaiting, waitingOf } from '../model/contacts-sync.js';
 import { openContactsImport } from './import/contacts.js';
 import { canImport, importLabel, importWatch, openWatch, renameWatch } from './workspace/folders.js';
@@ -376,8 +376,8 @@ function sourcePen({ watch }) {
 
 // The menu of the source `key`, as it is when it opens: first what gets new
 // things from it -- a watch's import (`importWatch`, dim while it can't,
-// `canImport`), an account's email or calendar sync (`syncSource`, a
-// calendar's dim while the vault is being read) or its Import contacts,
+// `canImport`), an account's email, calendar or task list sync (`syncSource`,
+// the last two dim while the vault is being read) or its Import contacts,
 // with its auto-sync -- then its settings, its pane under Sources.
 function sourceMenu(key) {
   const source = vaultSources().find(s => s.key === key);
@@ -389,13 +389,13 @@ function sourceMenu(key) {
       { label: t('sidebar.menu_settings'), run: () => openWatch(watch.id) },
     ];
   }
-  const waits = kind === 'calendar' && vaultIndexing();
+  const waits = (kind === 'calendar' || kind === 'tasks') && vaultIndexing();
   const gets = kind === 'contacts'
     ? { label: t('contacts_import.open'), run: () => openContactsImport(account) }
     : { label: kind === 'email' ? t('sidebar.menu_fetch') : t('sidebar.menu_sync_now'), dim: waits, run: waits ? undefined : () => syncSource(source) };
   return [
     gets,
-    { label: t('accounts.auto_sync'), checked: autoSync, run: () => setAutoSync(source, !autoSync) },
+    ...(kind === 'tasks' ? [] : [{ label: t('accounts.auto_sync'), checked: autoSync, run: () => setAutoSync(source, !autoSync) }]),
     { label: t('sidebar.menu_settings'), run: () => runAction('sources.open', account) },
   ];
 }
@@ -437,11 +437,12 @@ registerActions(() => [
 ].map(place => ({ ...place, when: vaultOpen })));
 
 // An account's source's sync, its menu's first entry and Go to's: Email
-// opens the Fetch email page (features/import/email.js); a calendar syncs
-// right away (`syncCalendar`).
+// opens the Fetch email page (features/import/email.js); a calendar and
+// a task list sync right away (`syncCalendar`, `syncTaskList`).
 function syncSource(source) {
   if (source.kind === 'email') return openEmailFetch(source.account);
   if (source.kind === 'calendar') return syncCalendar(source.account, source.calendar, source.name);
+  if (source.kind === 'tasks') return syncTaskList(source.account, source.list, source.name);
 }
 
 registerActions(() => [...accounts.values()].flatMap(accountSources).filter(source => source.kind !== 'contacts').map(source => ({

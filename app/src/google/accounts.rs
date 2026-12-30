@@ -11,6 +11,7 @@ use std::sync::Arc;
 use av_google::auth::{GoogleScope, OAuth, ScopeAccess};
 use av_google::calendar::CalendarListEntry;
 use av_google::client::Client;
+use av_google::tasks::TaskList;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
@@ -157,6 +158,9 @@ struct GoogleAccount {
     /// The calendars chosen as sources, in the order they were checked.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     calendars: Vec<CalendarSource>,
+    /// The task lists chosen as sources, in the order they were checked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    task_lists: Vec<TaskListSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     connected: Option<DateTime>,
     /// When the account was disconnected: it is meant to have no token.
@@ -228,6 +232,18 @@ impl CalendarSource {
     }
 }
 
+// ----------------------------------------------------------------------------
+/// A Google task list chosen as a source; its name is kept for showing it
+/// without asking Google.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TaskListSource {
+    /// Google's id of the list.
+    pub id: String,
+    pub name: String,
+    #[serde(flatten)]
+    rest: BTreeMap<String, Value>,
+}
+
 impl GoogleAccount {
     // ------------------------------------------------------------------------
     fn scope(&self) -> GoogleScope {
@@ -267,6 +283,7 @@ pub struct AccountMeta<'a> {
     pub last_sync: Option<DateTime>,
     pub status: ConnectionStatus,
     pub calendars: Vec<CalendarMeta<'a>>,
+    pub task_lists: Vec<TaskListMeta<'a>>,
     pub fetch_email: Option<FetchEmailMeta<'a>>,
     /// The contacts are read daily on their own (`ContactsImport`).
     pub contacts_auto_sync: bool,
@@ -294,6 +311,23 @@ impl<'a> From<&'a CalendarSource> for CalendarMeta<'a> {
 }
 
 // ----------------------------------------------------------------------------
+/// A task list source as the page gets it (see `TaskListSource`).
+#[derive(Debug, PartialEq, Serialize)]
+pub struct TaskListMeta<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+}
+
+impl<'a> From<&'a TaskListSource> for TaskListMeta<'a> {
+    fn from(source: &'a TaskListSource) -> Self {
+        Self {
+            id: &source.id,
+            name: &source.name,
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// The email settings as the page gets them (see `FetchEmail`).
 #[derive(Serialize)]
 pub struct FetchEmailMeta<'a> {
@@ -313,6 +347,7 @@ impl Account {
             email: Some(email.to_string()),
             scopes: Vec::new(),
             calendars: Vec::new(),
+            task_lists: Vec::new(),
             connected: Some(DateTime::now()),
             disconnected: None,
             fetch_email: None,
@@ -361,6 +396,12 @@ impl Account {
     /// The calendars chosen as sources.
     pub fn calendars(&self) -> &[CalendarSource] {
         &self.file.google.calendars
+    }
+
+    // ------------------------------------------------------------------------
+    /// The task lists chosen as sources.
+    pub fn task_lists(&self) -> &[TaskListSource] {
+        &self.file.google.task_lists
     }
 
     // ------------------------------------------------------------------------
@@ -426,6 +467,7 @@ impl Account {
             last_sync: self.file.last_sync,
             status: self.status(),
             calendars: self.calendars().iter().map(Into::into).collect(),
+            task_lists: self.task_lists().iter().map(Into::into).collect(),
             fetch_email: self.fetch_email().map(|email| FetchEmailMeta {
                 filter: &email.filter,
                 auto_update: email.auto_update,
@@ -486,6 +528,41 @@ impl Account {
                 source.name = entry.summary.clone();
                 source.color = color;
                 source.access = access;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    // ------------------------------------------------------------------------
+    /// Check (`selected`) or uncheck a task list as a source; whether that
+    /// changed anything. Unchecking only stops future syncs, as a
+    /// calendar's (`set_calendar`).
+    pub fn set_task_list(&mut self, source: TaskListSource, selected: bool) -> bool {
+        let lists = &mut self.file.google.task_lists;
+        let index = lists.iter().position(|l| l.id == source.id);
+        match (index, selected) {
+            (None, true) => lists.push(source),
+            (Some(i), false) => {
+                lists.remove(i);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    // ------------------------------------------------------------------------
+    /// Take the names of checked task lists from a fresh listing; whether
+    /// anything changed. One missing from it stays checked, as a calendar
+    /// does (`refresh_calendars`).
+    pub fn refresh_task_lists(&mut self, listed: &[TaskList]) -> bool {
+        let mut changed = false;
+        for source in &mut self.file.google.task_lists {
+            let Some(list) = listed.iter().find(|l| l.id == source.id) else {
+                continue;
+            };
+            if source.name != list.title {
+                source.name = list.title.clone();
                 changed = true;
             }
         }

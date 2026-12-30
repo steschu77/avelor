@@ -1116,6 +1116,8 @@ one shows them as text:
 - **Assignee**: typed in, "Nobody" while there is none; a contact of the
   vault (`@id`) shows its name and stays the contact until the text is
   changed. Empty removes it.
+- **List**: the task list it is in, as a chip that selects it; no row for a
+  task in none. It is only shown (`tasks.md#syncing`).
 - **Done**: when the task was marked done (`task.done`), shown only.
 - **Date** (any entity's but an event's, whose start it is): its day
   typed in (`dateField`), a scan's or a mail's wrong date corrected; a

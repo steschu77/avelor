@@ -36,7 +36,8 @@ export function readsContacts(account) {
 
 // Sources: what a connected account feeds into the vault. Email and contacts
 // follow the granted access; calendars are the ones checked on its
-// pane (`account.calendars`). `autoSync`: the host syncs it on its own.
+// pane (`account.calendars`), task lists likewise (`account.task_lists`,
+// synced only when asked). `autoSync`: the host syncs it on its own.
 export function accountSources(account) {
   if (account.kind !== 'google' || account.status !== 'connected') return [];
   const { id, scope = {}, email = t('sidebar.email') } = account;
@@ -65,6 +66,15 @@ export function accountSources(account) {
       });
     }
   }
+  if (scope.tasks && scope.tasks !== 'off') {
+    for (const list of account.task_lists ?? []) {
+      sources.push({
+        key: `${id}\ntasks\n${list.id}`, kind: 'tasks', account: id,
+        list: list.id, name: list.name, icon: KIND_ICONS['task-list'].icon,
+        also: t('sidebar.sync_tasks_also'),
+      });
+    }
+  }
   return sources;
 }
 
@@ -86,14 +96,24 @@ export function addSourceItems() {
 // `name`, now, from its source's menu or its row on the account's pane: a
 // job, whose result the status bar tells; a refused one is said there too.
 export function syncCalendar(account, calendar, name) {
-  rpcCall('calendar_sync', { account, calendar }).catch(e => {
+  syncNow('calendar_sync', { account, calendar }, name);
+}
+
+// The same for the account's task list `list` (Google's id).
+export function syncTaskList(account, list, name) {
+  syncNow('task_list_sync', { account, list }, name);
+}
+
+function syncNow(cmd, args, name) {
+  rpcCall(cmd, args).catch(e => {
     if (e.code !== 'cancelled') showError(t('sidebar.sync_failed', { name, error: e.message }));
   });
 }
 
 // The entries of the source `key` (a job's result, through the
 // `sources.show` action): the vault panel filtered to it, in the lens they
-// live in -- a bank account's in Bank, a calendar's in the Calendar, an
+// live in -- a bank account's in Bank, a calendar's in the Calendar, a
+// task list's on the Dashboard (its Tasks card), an
 // account's contacts in People, any other's in Documents.
 function showSource(key) {
   selectFilter({ selected_source: key, selected_lens: lensOf(key) });
@@ -104,6 +124,7 @@ export function lensOf(key) {
   const watch = watches.get(key.replace(/^watch:/, ''));
   if (watch?.type === 'statements') return 'bank';
   if (key.includes('\ncalendar\n')) return 'calendar';
+  if (key.includes('\ntasks\n')) return 'dashboard';
   return key.endsWith('\ncontacts') ? 'people' : 'documents';
 }
 // An account's source that has no row any more -- the account removed or

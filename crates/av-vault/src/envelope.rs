@@ -27,6 +27,7 @@ pub enum DocumentType {
     Project,
     Thread,
     Calendar,
+    TaskList,
     BankAccount,
     Document,
     Message,
@@ -49,6 +50,7 @@ impl DocumentType {
             DocumentType::Project => "prj",
             DocumentType::Thread => "thd",
             DocumentType::Calendar => "cal",
+            DocumentType::TaskList => "tkl",
             DocumentType::BankAccount => "bnk",
             DocumentType::Document => "doc",
             DocumentType::Message => "msg",
@@ -72,6 +74,7 @@ impl fmt::Display for DocumentType {
             DocumentType::Project => write!(f, "project"),
             DocumentType::Thread => write!(f, "thread"),
             DocumentType::Calendar => write!(f, "calendar"),
+            DocumentType::TaskList => write!(f, "task-list"),
             DocumentType::BankAccount => write!(f, "bank-account"),
             DocumentType::Document => write!(f, "document"),
             DocumentType::Message => write!(f, "message"),
@@ -310,6 +313,15 @@ pub struct Calendar {
     /// or work remotely.
     #[serde(rename = "work-of", default, skip_serializing_if = "Option::is_none")]
     pub work_of: Option<ContactRef>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+// ----------------------------------------------------------------------------
+/// A list of tasks (vault.md#task-list), which its tasks name
+/// (`Task::list`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TaskList {
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -610,6 +622,9 @@ pub struct Exception {
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Task {
+    /// The task list it is in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -931,6 +946,8 @@ pub struct Roles {
     pub thread: Option<Thread>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calendar: Option<Calendar>,
+    #[serde(rename = "task-list", default, skip_serializing_if = "Option::is_none")]
+    pub task_list: Option<TaskList>,
     #[serde(
         rename = "bank-account",
         default,
@@ -987,6 +1004,7 @@ impl Roles {
         let rules = [
             (self.project.is_some(), DocumentType::Project),
             (self.calendar.is_some(), DocumentType::Calendar),
+            (self.task_list.is_some(), DocumentType::TaskList),
             (self.thread.is_some(), DocumentType::Thread),
             (self.bank_account.is_some(), DocumentType::BankAccount),
             (self.contact.is_some(), DocumentType::Contact),
@@ -1932,6 +1950,7 @@ contact:
             "project",
             "thread",
             "calendar",
+            "task-list",
             "bank-account",
             "document",
             "message",

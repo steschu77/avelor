@@ -23,6 +23,7 @@
   "accounts.sends_item": "Su pregunta y las entradas de las que trata, según lo permita su clasificación",
   "accounts.sign_in_missing": "Falta el inicio de sesión de esta cuenta en este equipo. Conéctela para volver a usarla.",
   "accounts.start_then_test": "Inicie {name} y luego Probar.",
+  "accounts.task_lists_need_client": "Las listas de tareas aparecen en cuanto se guarde su cliente de Google.",
   "ai.add_provider": "Para {feature}, añada un proveedor de IA en Modelos de IA.",
   "ai.choose_provider": "Elija un proveedor de IA.",
   "ai.enter_key": "Introduzca la clave de la API.",

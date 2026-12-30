@@ -40,7 +40,7 @@ const BEFORE = 5;
 const MORE = 50;
 
 // Everything that has a name, as it is now: the entries (every entity but a
-// calendar, and the threads), each `here` while it is in the vault panel's
+// calendar or a task list, and the threads), each `here` while it is in the vault panel's
 // filter, if there is one; the places and the commands, the actions with one
 // (core/actions.js); the keys, in their groups.
 export function collect() {
@@ -49,7 +49,7 @@ export function collect() {
   const threadsHere = new Set();
   const entries = [];
   for (const doc of entities.values()) {
-    if (doc.kind === 'calendar') continue;
+    if (doc.kind === 'calendar' || doc.kind === 'task-list') continue;
     const here = !filtered || matchesFilter(doc, state);
     if (here) for (const id of doc.threads ?? []) threadsHere.add(id);
     entries.push({ ...prepare(doc.title || t('untitled'), doc.labels), id: doc.id, here, time: doc.date?.getTime() || 0 });

@@ -44,6 +44,7 @@ mod settings;
 mod shell;
 mod structure;
 mod sys;
+mod tasks;
 #[cfg(test)]
 mod testing;
 mod texts;

@@ -1,5 +1,5 @@
 // The Google accounts of the open vault (accounts.md): connecting one, the
-// access per service, the calendars and contacts read from it, its card and
+// access per service, the calendars, contacts and task lists read from it, its card and
 // its pane. The Email row's auto-sync is Fetch email's (`fillEmailSync`); a
 // synced calendar's Work of is its vault entity's (`workOf`); the user's own
 // Google client, in a build without one, is client.js's.
@@ -21,16 +21,16 @@ import { fillEmailSync } from '../import/email.js';
 import { openContactsImport } from '../import/contacts.js';
 import { googleClientPart, hasGoogleClient, ownGoogleClient } from './client.js';
 import { contactMenu } from '../facts.js';
-import { readsContacts, syncCalendar } from '../sources.js';
+import { readsContacts, syncCalendar, syncTaskList } from '../sources.js';
 import { accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
 import { sourceShown } from './source-shown.js';
 
-// The access rows shown; `tasks` stays in the account (and in every
-// reconnect request) without a row.
+// The access rows.
 const ACCOUNT_SERVICES = [
   { key: 'email', name: t('kind.email'), product: 'Gmail' },
   { key: 'calendar', name: t('kind.calendar'), product: 'Google Calendar' },
   { key: 'contacts', name: t('types.contacts'), product: 'Google Contacts' },
+  { key: 'tasks', name: t('types.tasks'), product: 'Google Tasks' },
 ];
 const ACCOUNT_LEVELS = ['off', 'read', 'full'];
 const ACCOUNT_LEVEL_NAMES = { off: t('access.off'), read: t('access.read'), full: t('access.full') };
@@ -38,10 +38,28 @@ const NEW_ACCOUNT_LEVELS = { email: 'read', calendar: 'read', contacts: 'off', t
 
 let pendingConnect = null; // { account } while the browser sign-in runs
 const accountDrafts = new Map(); // account id | 'new' -> edited levels
-// account id -> 'loading' | { error } | [{ id, name, color, primary, access }] (list_calendars)
-const accountCalendars = new Map();
-const calendarToggles = new Map(); // `${account}\n${calendar}` -> checked, until the host confirms
-// account id -> its status and calendar scope as last seen: every account
+// What an account lists to pick sources from: the command that lists it, its
+// answer's and the account's fields, its row and its words.
+const LISTED = {
+  calendars: {
+    cmd: 'list_calendars', items: 'calendars', checked: 'calendars', row: calendarRow,
+    shown: t('accounts.calendars_shown'), needsClient: t('accounts.calendars_need_client'),
+    loading: t('accounts.loading_calendars'), none: t('accounts.no_calendars'),
+    cancelled: t('accounts.calendars_cancelled'), failed: error => t('accounts.calendars_failed', { error }),
+  },
+  taskLists: {
+    cmd: 'list_task_lists', items: 'lists', checked: 'task_lists', row: taskListRow,
+    shown: t('accounts.task_lists_shown'), needsClient: t('accounts.task_lists_need_client'),
+    loading: t('accounts.loading_task_lists'), none: t('accounts.no_task_lists'),
+    cancelled: t('accounts.task_lists_cancelled'), failed: error => t('accounts.task_lists_failed', { error }),
+  },
+};
+// per kind, account id -> 'loading' | { error } | what was listed:
+// [{ id, name, color, primary, access }] (list_calendars),
+// [{ id, name }] (list_task_lists)
+const accountListed = { calendars: new Map(), taskLists: new Map() };
+const sourceToggles = new Map(); // `${account}\n${calendar or list}` -> checked, until the host confirms
+// account id -> its status, calendar and tasks scope as last seen: every account
 // the page knows
 const accountAccess = new Map();
 
@@ -64,20 +82,24 @@ rpcOn('account_removed', ({ id }) => onAccountRemoved(id));
 
 function onAccount(meta) {
   const id = meta.id;
-  // A (re)connect or disconnect can change which calendars are visible.
-  const access = `${meta.status}\n${meta.scope?.calendar}`;
-  if (accountAccess.get(id) !== access) accountCalendars.delete(id);
+  // A (re)connect or disconnect can change what is visible.
+  const access = `${meta.status}\n${meta.scope?.calendar}\n${meta.scope?.tasks}`;
+  if (accountAccess.get(id) !== access) forgetListed(id);
   accountAccess.set(id, access);
   accountDrafts.delete(id); // what was granted replaces any edit
-  for (const key of calendarToggles.keys()) {
-    if (key.startsWith(`${id}\n`)) calendarToggles.delete(key); // confirmed
+  for (const key of sourceToggles.keys()) {
+    if (key.startsWith(`${id}\n`)) sourceToggles.delete(key); // confirmed
   }
 }
 
 function onAccountRemoved(id) {
   accountAccess.delete(id);
   accountDrafts.delete(id);
-  accountCalendars.delete(id);
+  forgetListed(id);
+}
+
+function forgetListed(id) {
+  for (const listed of Object.values(accountListed)) listed.delete(id);
 }
 
 // ----------------------------------------------------------------------------
@@ -115,28 +137,37 @@ const ACCOUNT_STATUS_LABELS = {
   reconnect: t('accounts.status.reconnect'),
 };
 
-// Calendar ops report on the calendar list, not on the pane.
-function requestCalendars(account) {
-  accountCalendars.set(account, 'loading');
-  rpcCall('list_calendars', { account }).then(({ calendars }) => {
-    accountCalendars.set(account, calendars);
+// Listing the calendars or the task lists (`kind`, of `LISTED`) reports on
+// their list, not on the pane.
+function requestListed(kind, account) {
+  const { cmd, items, cancelled, failed } = LISTED[kind];
+  accountListed[kind].set(account, 'loading');
+  rpcCall(cmd, { account }).then(answer => {
+    accountListed[kind].set(account, answer[items]);
     render();
   }, e => {
-    const message = accountErrorText(e, account) ?? t('accounts.calendars_cancelled');
-    accountCalendars.set(account, { error: t('accounts.calendars_failed', { error: message }) });
+    const message = accountErrorText(e, account) ?? cancelled;
+    accountListed[kind].set(account, { error: failed(message) });
     render();
   });
 }
 
-// The host confirms with the account (`onAccount` clears the toggle), then
-// answers.
-function setCalendarSource(account, calendar, checked) {
-  const toggle = `${account}\n${calendar.id}`;
-  calendarToggles.set(toggle, checked);
+function setCalendarSource(account, calendar, selected) {
   const source = { id: calendar.id, name: calendar.name, color: calendar.color ?? null, access: calendar.access ?? null };
-  const args = { account, calendar: source, selected: checked };
-  rpcCall('set_calendar_source', args).catch(e => {
-    calendarToggles.delete(toggle);
+  setSource('set_calendar_source', account, calendar.id, { calendar: source, selected });
+}
+
+function setTaskListSource(account, { id, name }, selected) {
+  setSource('set_task_list_source', account, id, { list: { id, name }, selected });
+}
+
+// Check or uncheck the calendar or task list `id` by `cmd`. The host confirms
+// with the account (`onAccount` clears the toggle), then answers.
+function setSource(cmd, account, id, args) {
+  const toggle = `${account}\n${id}`;
+  sourceToggles.set(toggle, args.selected);
+  rpcCall(cmd, { account, ...args }).catch(e => {
+    sourceToggles.delete(toggle);
     const message = accountErrorText(e, account);
     if (message) setAccountError({ account, message });
     render();
@@ -198,8 +229,8 @@ function fillGoogleCard(card, account) {
 
 // Off / Read / Full per service; `account` is an id or 'new'. Under a
 // connected account's rows: its email's auto-sync (features/import/email.js),
-// its calendars, each of which can become a source, and its contacts'
-// import.
+// its calendars, each of which can become a source, its contacts' import, and
+// its task lists, sources likewise.
 function accessRows(account) {
   const el = accEl('div', 'accounts__access');
   const rows = ACCOUNT_SERVICES.map(({ key, name, product }) => {
@@ -213,6 +244,7 @@ function accessRows(account) {
   });
   let calendars = null;
   let contacts = null;
+  let taskLists = null;
   const fill = () => {
     const levels = accountLevels(account);
     const granted = accounts.get(account);
@@ -225,7 +257,7 @@ function accessRows(account) {
         nodes.push(fillEmailSync(granted, render));
       }
       if (key === 'calendar' && connected && granted.scope?.calendar !== 'off') {
-        calendars ??= calendarSources(account);
+        calendars ??= listedSources('calendars', account);
         calendars.fill();
         nodes.push(calendars.el);
       }
@@ -233,6 +265,11 @@ function accessRows(account) {
         contacts ??= contactsImport(account);
         contacts.fill();
         nodes.push(contacts.el);
+      }
+      if (key === 'tasks' && connected && (granted.scope?.tasks ?? 'off') !== 'off') {
+        taskLists ??= listedSources('taskLists', account);
+        taskLists.fill();
+        nodes.push(taskLists.el);
       }
     }
     placeChildren(el, nodes);
@@ -276,45 +313,91 @@ function setContactsSync(account, enabled) {
   });
 }
 
-// Checkboxes for the account's calendars: checked ones show as sources in
-// the sidebar, each with its Work of, its auto-sync and Sync now
-// (`syncCalendar`). Loaded once per account (and again after a reconnect),
-// once there is a Google client to ask with; a row is kept by calendar id.
-function calendarSources(account) {
+// Checkboxes for the account's calendars or task lists (`kind`, of `LISTED`):
+// checked ones show as sources in the sidebar. Loaded once per account (and
+// again after a reconnect), once there is a Google client to ask with; a row
+// is kept by its id.
+function listedSources(kind, account) {
+  const texts = LISTED[kind];
   const el = accEl('div', 'accounts__sub');
-  const label = accEl('span', 'label', t('accounts.calendars_shown'));
-  const needsClient = accEl('span', 'page-text', t('accounts.calendars_need_client'));
-  const loading = accEl('span', 'page-text', t('accounts.loading_calendars'));
-  const failed = keptFailedRetry(() => requestCalendars(account));
-  const none = accEl('span', 'page-text', t('accounts.no_calendars'));
-  const rows = keyedList(({ calendar }) => calendar.id, () => calendarRow(account));
-  const listed = calendars => {
-    // Checked calendars Google no longer lists stay, so they can be unchecked.
-    const checked = accounts.get(account)?.calendars ?? [];
-    const missing = checked.filter(c => !calendars.some(other => other.id === c.id));
-    const all = [...calendars, ...missing];
+  const label = accEl('span', 'label', texts.shown);
+  const needsClient = accEl('span', 'page-text', texts.needsClient);
+  const loading = accEl('span', 'page-text', texts.loading);
+  const failed = keptFailedRetry(() => requestListed(kind, account));
+  const none = accEl('span', 'page-text', texts.none);
+  const rows = keyedList(({ item }) => item.id, () => texts.row(account));
+  const listed = items => {
+    // Checked ones Google no longer lists stay, so they can be unchecked.
+    const checked = accounts.get(account)?.[texts.checked] ?? [];
+    const missing = checked.filter(c => !items.some(other => other.id === c.id));
+    const all = [...items, ...missing];
     if (!all.length) return [none];
-    return rows(all.map(calendar =>
-      ({ calendar, source: checked.find(c => c.id === calendar.id), missing: missing.includes(calendar) })));
+    return rows(all.map(item =>
+      ({ item, source: checked.find(c => c.id === item.id), missing: missing.includes(item) })));
   };
   const fill = () => {
-    let calendars = hasGoogleClient() ? accountCalendars.get(account) : null;
-    if (calendars === undefined) {
-      requestCalendars(account);
-      calendars = 'loading';
+    let items = hasGoogleClient() ? accountListed[kind].get(account) : null;
+    if (items === undefined) {
+      requestListed(kind, account);
+      items = 'loading';
     }
-    if (calendars?.error) failed.fill(calendars.error);
-    const shown = calendars === null ? [needsClient]
-      : calendars === 'loading' ? [loading]
-        : calendars.error ? [failed.el]
-          : listed(calendars);
+    if (items?.error) failed.fill(items.error);
+    const shown = items === null ? [needsClient]
+      : items === 'loading' ? [loading]
+        : items.error ? [failed.el]
+          : listed(items);
     placeChildren(el, [label, ...shown]);
   };
   return { el, fill };
 }
 
+// A row's Sync now, dim while the vault is being read (`fillSyncNow`).
+function syncNowButton(onClick) {
+  const now = accEl('button', 'btn', t('sidebar.menu_sync_now'));
+  now.type = 'button';
+  now.addEventListener('click', onClick);
+  return now;
+}
+
+function fillSyncNow(now) {
+  now.disabled = vaultIndexing();
+  if (now.disabled) now.title = t('vault.being_read');
+  else now.removeAttribute('title');
+}
+
+// A row's check, as it will be once the host has confirmed it.
+function fillPick(box, account, id, source) {
+  const toggle = `${account}\n${id}`;
+  box.checked = sourceToggles.get(toggle) ?? !!source;
+  box.disabled = sourceToggles.has(toggle);
+}
+
+// A task list's row: its check and its name; checked, Sync now
+// (`syncTaskList`).
+function taskListRow(account) {
+  const el = accEl('div', 'accounts__calendar');
+  const pick = accEl('label', 'accounts__pick');
+  const box = accEl('input', 'check');
+  box.type = 'checkbox';
+  const name = accEl('span');
+  const gone = accEl('span', 'label', t('accounts.not_on_google'));
+  let shown = null; // { item, source }
+  box.addEventListener('change', () => setTaskListSource(account, shown.item, box.checked));
+  const now = syncNowButton(() => syncTaskList(account, shown.source.id, shown.source.name));
+  now.classList.add('accounts__now');
+  const fill = ({ item, source, missing }) => {
+    shown = { item, source };
+    fillPick(box, account, item.id, source);
+    name.textContent = item.name;
+    fillSyncNow(now);
+    placeChildren(pick, [box, name, ...(missing ? [gone] : [])]);
+    placeChildren(el, [pick, ...(source && !box.disabled ? [now] : [])]);
+  };
+  return { el, fill };
+}
+
 // A calendar's row: its check, its swatch and name and what it is; checked,
-// its Work of, its auto-sync and Sync now. Its controls act on the calendar
+// its Work of, its auto-sync and Sync now (`syncCalendar`). Its controls act on the calendar
 // it was last filled with.
 function calendarRow(account) {
   const el = accEl('div', 'accounts__calendar');
@@ -331,28 +414,22 @@ function calendarRow(account) {
   let shown = null; // { calendar, source }
   box.addEventListener('change', () => setCalendarSource(account, shown.calendar, box.checked));
   const auto = syncCheck(() => setCalendarSync(account, shown.source.id, !shown.source.auto_sync));
-  const now = accEl('button', 'btn', t('sidebar.menu_sync_now'));
-  now.type = 'button';
-  now.addEventListener('click', () => syncCalendar(account, shown.source.id, shown.source.name));
+  const now = syncNowButton(() => syncCalendar(account, shown.source.id, shown.source.name));
 
-  const fill = ({ calendar, source, missing }) => {
+  const fill = ({ item: calendar, source, missing }) => {
     shown = { calendar, source };
-    const toggle = `${account}\n${calendar.id}`;
-    box.checked = calendarToggles.get(toggle) ?? !!source;
-    box.disabled = calendarToggles.has(toggle);
+    fillPick(box, account, calendar.id, source);
     swatch.style.background = calendar.color ?? '';
     name.textContent = calendar.name;
     const writes = ['owner', 'writer', undefined, null].includes(calendar.access ?? source?.access);
     placeChildren(pick, [box, swatch, name, ...(calendar.primary ? [primary] : []), ...(missing ? [gone] : []),
       ...(writes ? [] : [readOnly])]);
-    const synced = !!source && !calendarToggles.has(toggle);
+    const synced = !!source && !box.disabled;
     const entity = synced ? calendarEntityOf(account, source.id) : null;
     if (entity) work.fill(entity);
     if (synced) {
       fillSyncCheck(auto.check, !!source.auto_sync, t('accounts.sync_every'));
-      now.disabled = vaultIndexing();
-      if (now.disabled) now.title = t('vault.being_read');
-      else now.removeAttribute('title');
+      fillSyncNow(now);
     }
     placeChildren(el, [pick, ...(entity ? [work.el] : []), ...(synced ? [auto.el, now] : [])]);
   };

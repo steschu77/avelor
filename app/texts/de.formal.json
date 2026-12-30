@@ -21,6 +21,7 @@
   "accounts.sends_item": "Ihre Frage und die Einträge dazu, soweit ihre Klassifizierung es erlaubt",
   "accounts.sign_in_missing": "Die Anmeldung für dieses Konto fehlt auf diesem Computer. Verbinden Sie es, um es wieder zu nutzen.",
   "accounts.start_then_test": "Starten Sie {name}, dann Testen.",
+  "accounts.task_lists_need_client": "Die Aufgabenlisten erscheinen, sobald Ihr Google-Client gespeichert ist.",
   "ai.add_provider": "Für {feature} fügen Sie unter KI-Modelle einen KI-Anbieter hinzu.",
   "ai.choose_provider": "Wählen Sie einen KI-Anbieter.",
   "ai.enter_key": "Geben Sie den API-Schlüssel ein.",

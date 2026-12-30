@@ -308,6 +308,13 @@ function accessText(doc, calendar) {
 }
 
 // ----------------------------------------------------------------------------
+// The task list of a task in one, as a chip that selects it.
+function taskListRow(task, add) {
+    const list = entities.get(task.list);
+    if (list) add(t('props.list'), entityChip(task.list, list.title || t('untitled')));
+}
+
+// ----------------------------------------------------------------------------
 // A task's fields while the host can write it, each written by itself
 // (`editEntityLocal`): the status buttons (an unknown status as text after
 // them), the due date with when that is, the Overdue tag and an x to remove
@@ -341,6 +348,7 @@ function taskFields(doc, add) {
     add(t('props.due'), ...dueParts);
 
     add(t('props.assignee'), contactField('assignee', task.assignee, t('task.nobody'), assignee => edit({ assignee })));
+    taskListRow(task, add);
 
     if (!isNaN(doc.done)) add(t('props.done'), DATE_FORMAT.format(doc.done));
 }
@@ -390,6 +398,7 @@ function taskText(doc, add) {
         add(t('props.due'), `${date} \u00b7 ${relativeDay(doc.due)}`, ...(isOverdue(doc) ? [dueTag(t('task.overdue'))] : []));
     }
     if (task.assignee) add(t('props.assignee'), contactChip(task.assignee));
+    taskListRow(task, add);
     if (!isNaN(doc.done)) add(t('props.done'), DATE_FORMAT.format(doc.done));
 }
 
