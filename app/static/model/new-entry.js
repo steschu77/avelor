@@ -29,8 +29,8 @@ export function titleHint(kind) {
 // block (`event`: a gap's stay or journey, features/gaps.js); a contact's
 // `type`; the `project`
 // it starts in, in place of the selected one (a project's New here,
-// features/projects.js), or its `projects`; what it is `linked_to`; its body
-// as `html`; its `classification`.
+// features/projects.js), or its `projects`; what it is `linked_to`; the task
+// it is a `subtask_of`; its body as `html`; its `classification`.
 function newEntryArgs(kind, prefill = {}) {
   const scope = prefill.project ?? projectScope();
   const args = { roles: rolesOf(kind, scope, prefill), title: '', projects: prefill.projects ?? (scope ? [scope] : []), labels: [] };
@@ -40,9 +40,9 @@ function newEntryArgs(kind, prefill = {}) {
   return args;
 }
 
-function rolesOf(kind, scope, { day, event, type = 'person' }) {
+function rolesOf(kind, scope, { day, event, subtask_of, type = 'person' }) {
   if (kind === 'document') return { document: { type: 'note' } };
-  if (kind === 'task') return { task: { status: 'todo' } };
+  if (kind === 'task') return { task: { status: 'todo', ...(subtask_of && { 'subtask-of': subtask_of }) } };
   if (kind === 'contact') return { contact: { type } };
   if (kind === 'list') return { list: { items: [] } };
   if (kind === 'record') return { record: {} };

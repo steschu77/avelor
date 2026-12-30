@@ -679,6 +679,7 @@ Block: `task:`
 A task is a markdown file with the following additional fields:
 
 * `list`: UUIDv7, the task list it is in (`vault.md#task-list`). Optional,
+* `subtask-of`: UUIDv7, the task it is a subtask of. Optional,
 * `status`: string,
 * `assignee`: ContactRef?,
 * `due`: Date, when the task is due. Optional,
@@ -688,6 +689,12 @@ A task is a markdown file with the following additional fields:
 
 The `date` metadata field keeps its usual meaning (when the task was
 created); the due date lives in `due`.
+
+A subtask is a task of its own that belongs to another one, its parent, by
+`subtask-of`; `linked-to` stays free for anything else. There is one level: a
+subtask has no subtasks. Deleting a task deletes its subtasks with it
+(`panel.md#structural-edits`), and a `subtask-of` naming a task that isn't in
+the vault is kept and not shown.
 
 ### Thread <a id="thread"></a>
 

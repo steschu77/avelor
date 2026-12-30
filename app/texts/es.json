@@ -1727,6 +1727,7 @@
   "props.statement": "Extracto",
   "props.status": "Estado",
   "props.subject": "Asunto",
+  "props.subtask_of": "Subtarea de",
   "props.to": "A",
   "props.transactions": "Movimientos",
   "props.transfer": "Transferencia",
@@ -2167,9 +2168,11 @@
   "structure.read_only_in_google": "Google lo mantiene tal cual",
   "structure.save_failed": "No se pudo guardar el cambio en «{title}»: {reason}.",
   "task.add": "+ Tarea",
+  "task.add_subtask": "+ Subtarea",
   "task.done": "Hecha",
   "task.in_progress": "En curso",
   "task.no_due": "Sin fecha de vencimiento",
+  "task.no_subtasks": "Aún no hay subtareas.",
   "task.nobody": "Nadie",
   "task.none": "Aún no hay tareas enlazadas con esto.",
   "task.overdue": "Vencida",
@@ -2380,6 +2383,10 @@
   "undo.create_recurring_payment": "Pago recurrente {title} creado",
   "undo.create_thread": "Hilo {title} creado",
   "undo.delete_entity": "{title} eliminado",
+  "undo.delete_with_subtasks": {
+    "one": "{title} y su subtarea eliminados",
+    "other": "{title} y sus {n} subtareas eliminados"
+  },
   "undo.edit_entities": {
     "one": "{title} cambiado",
     "other": "{n} elementos cambiados"

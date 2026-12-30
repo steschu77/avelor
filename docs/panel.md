@@ -483,13 +483,16 @@ entry under its card (`#new-entries`, `coveredMode`,
 - **Conversation** — the assistant; the card's chat button opens the
   panel half-open on this tab (`assistant.md#conversations`). Nothing
   shown, the tab says to select an item.
-- **Tasks** — the tasks `linked-to` the selected card, else the shown
-  thread (`features/new.js`), as the dashboard's board orders and dates
+- **Tasks** — the subtasks of the selected card (`vault.md#task`), then the
+  tasks `linked-to` it, else to the shown
+  thread (`features/new.js`), each as the dashboard's board orders and dates
   them (`byDue`, `byDoneDesc`, `taskWhen`): the open ones by due date, an
   overdue one marked, then the done ones, struck through, the last done
   first; a row selects its task (the Linked tab's row, `linkedRow`).
   Under them, + Task makes a task linked to the card and in its projects,
   else the sidebar's (`projectsFor`), and opens it (`#new-entries`). The
+  On a task the button is + Subtask and makes one of its subtasks, in its
+  projects; a subtask has no button, as it can't have subtasks. The
   card's Task button (`openTaskTab`) selects the card, expands the panel
   and opens the tab, + Task focused. Nothing shown, the tab says to
   select a document.
@@ -1088,7 +1091,8 @@ from the selection. The edits:
   before the delete, so a failed delete loses no edit), then `delete_entity`
   is sent. The host (`Index::delete`) dissolves every thread the entity
   leaves with fewer than two members, as Remove from thread does, then moves
-  the entity's file to `.trash` unchanged — a restore brings it back as it
+  the entity's file to `.trash` unchanged, a task's subtasks before it in the same
+  step (all of them, or nothing is written), which the status bar counts — a restore brings it back as it
   was (`vault.md#trash`), but a dissolved thread stays dissolved. The
   selection follows `selectionWithout`; a deleted standalone entity leaves
   the panel empty. `onEntityDeleted` forgets the id everywhere (`entities`,
@@ -1418,7 +1422,7 @@ and save their bodies at once.
 | D3 | Edit | the content's pen (if `editable`) → `setMessageEditMode` | — | one card in edit mode at a time; the pen again or Esc leaves |
 | D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntityLocal` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
 | D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabelsLocal` | `set_labels` → `entity` | the card's chips follow |
-| D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `newTaskFor` → `makeNew('task')` | `create_entity`, a task `linked-to` the card → `entity`, `ok {id}`; `set_editing` | the task's card over the card, its title being typed, the Tasks tab listing it; left, the card shows again |
+| D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `newTaskFor`, + Subtask → `newSubtask` → `makeNew('task')` | `create_entity`, a task `linked-to` the card, or a task's `subtask-of` it → `entity`, `ok {id}`; `set_editing` | the task's card over the card, its title being typed, the Tasks tab listing it; left, the card shows again |
 | D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `set_link {id, to}` → `Index::set_link` → `entity` | the card's chips and the tab follow; an older link is replaced |
 | D10 | Unlink | × on a link chip or a Linked tab row → `setLinkLocal(id, null)` on the entity holding the link | `set_link {id, to: null}` → `entity` | the key removed |
 | D11 | Follow a link | a link chip, a Linked tab row, or an `id:` link in a preview or a reply (`openLink`) → `selectById` | — | the entity, thread, project or transaction selected |

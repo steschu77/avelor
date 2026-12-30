@@ -13,6 +13,7 @@ import { TIME_FORMAT, isoInstant, localDay, relativeDay } from '../../core/forma
 import { addedBy, entities, parseContact } from '../../model/entities.js';
 import { TASK_STATUSES, googleKept, googleLocked, googleType, isOverdue } from '../../model/calendar.js';
 import { addDays, sameDay } from '../../core/format.js';
+import { parentTask } from '../../model/links.js';
 import { t } from '../../core/text.js';
 import { PERIODS, eventRuleOf, eventScheduleLines, scheduleLine, periodOf } from '../../model/schedule.js';
 import {
@@ -308,8 +309,12 @@ function accessText(doc, calendar) {
 }
 
 // ----------------------------------------------------------------------------
-// The task list of a task in one, as a chip that selects it.
-function taskListRow(task, add) {
+// The task a subtask is one of, and the task list of a task in one, as chips
+// that select them.
+function taskPlaceRows(doc, add) {
+    const { task } = doc;
+    const parent = parentTask(doc);
+    if (parent) add(t('props.subtask_of'), entityChip(parent.doc_id, parent.title || t('untitled')));
     const list = entities.get(task.list);
     if (list) add(t('props.list'), entityChip(task.list, list.title || t('untitled')));
 }
@@ -348,7 +353,7 @@ function taskFields(doc, add) {
     add(t('props.due'), ...dueParts);
 
     add(t('props.assignee'), contactField('assignee', task.assignee, t('task.nobody'), assignee => edit({ assignee })));
-    taskListRow(task, add);
+    taskPlaceRows(doc, add);
 
     if (!isNaN(doc.done)) add(t('props.done'), DATE_FORMAT.format(doc.done));
 }
@@ -398,7 +403,7 @@ function taskText(doc, add) {
         add(t('props.due'), `${date} \u00b7 ${relativeDay(doc.due)}`, ...(isOverdue(doc) ? [dueTag(t('task.overdue'))] : []));
     }
     if (task.assignee) add(t('props.assignee'), contactChip(task.assignee));
-    taskListRow(task, add);
+    taskPlaceRows(doc, add);
     if (!isNaN(doc.done)) add(t('props.done'), DATE_FORMAT.format(doc.done));
 }
 

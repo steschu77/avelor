@@ -154,7 +154,8 @@ impl Index {
     /// ([`layout`]). Its `date` is an event's start, else the one given,
     /// else now. Nothing is written if an event has no start or names a
     /// calendar that isn't one of the vault's, one of `projects` isn't a
-    /// project, `linked_to` isn't in the vault, a message block names threads
+    /// project, `linked_to` isn't in the vault, a task is to be a subtask of
+    /// anything but a task that is none itself, a message block names threads
     /// (a thread's own command adds them), or its `fields` reach more than its
     /// own fields, or its `id` is in the vault.
     pub fn create_new(&mut self, new: NewEntity, changes: &mut Changes) -> Result<Id> {
@@ -187,6 +188,14 @@ impl Index {
         }
         if new.linked_to.is_some_and(|to| self.get(&to).is_none()) {
             return Err(invalid("linked_to"));
+        }
+        let parent = new.roles.task.as_ref().and_then(|t| t.subtask_of);
+        let takes_subtasks = |id| {
+            self.get(&id)
+                .is_some_and(|d| d.roles().task.is_some() && d.subtask_of().is_none())
+        };
+        if !parent.is_none_or(takes_subtasks) {
+            return Err(invalid("task.subtask-of"));
         }
 
         let mut doc = Document::create(
@@ -381,12 +390,15 @@ impl Index {
         }
     }
 
-    /// Whether an entity or a transaction of the vault is linked to `id`.
+    /// Whether an entity or a transaction of the vault is linked to `id`, or
+    /// a subtask of it.
     fn is_linked(&self, id: &Id) -> bool {
         self.documents.iter().any(|entry| {
             let statement = entry.doc.roles().statement.as_ref();
             let mut transactions = statement.iter().flat_map(|s| &s.transactions);
-            entry.doc.linked_to() == Some(*id) || transactions.any(|t| t.linked_to == Some(*id))
+            entry.doc.linked_to() == Some(*id)
+                || entry.doc.subtask_of() == Some(*id)
+                || transactions.any(|t| t.linked_to == Some(*id))
         })
     }
 

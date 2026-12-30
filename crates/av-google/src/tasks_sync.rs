@@ -52,6 +52,8 @@ pub struct LocalTask {
     /// Google's id of it; none for one never synced.
     pub remote_id: Option<String>,
     pub etag: Option<String>,
+    /// Google's id of the task it is a subtask of.
+    pub parent: Option<String>,
 }
 
 // ----------------------------------------------------------------------------
@@ -96,6 +98,11 @@ pub enum Effect {
         etag: Option<String>,
         snapshot: String,
     },
+    /// In Google it is a subtask of `parent` now, or of none.
+    Nest {
+        path: PathBuf,
+        parent: Option<String>,
+    },
     /// Where the next sync continues.
     SetMarker {
         updated_min: String,
@@ -137,14 +144,22 @@ fn list_from(updated_min: &str) -> String {
 /// One done before the list's first sync isn't taken: that sync brought only
 /// the open ones, and an old one is listed later when it is cleared. A
 /// refresh that would record what is recorded already is left out. The last
-/// of a task's changes counts.
+/// of a task's changes counts. Which task it is a subtask of follows Google
+/// beside all this, as it isn't changed here.
 pub(crate) fn plan(job: &TaskListJob, changes: &[Task]) -> Vec<Effect> {
     let (known, elsewhere) = (by_remote_id(&job.tasks), by_remote_id(&job.elsewhere));
     let last: BTreeMap<&str, &Task> = changes.iter().map(|t| (t.id.as_str(), t)).collect();
 
     let mut effects = Vec::new();
-    let mut new = Vec::new();
+    let (mut new, mut nested) = (Vec::new(), Vec::new());
     for (&id, &remote) in &last {
+        let local = known.get(id).or_else(|| elsewhere.get(id));
+        if let Some(local) = local.filter(|l| !remote.deleted && l.parent != remote.parent) {
+            nested.push(Effect::Nest {
+                path: local.path.clone(),
+                parent: remote.parent.clone(),
+            });
+        }
         if let Some(local) = known.get(id) {
             effects.extend(change_of(local, remote, job.normalize));
         } else if remote.deleted {
@@ -160,6 +175,8 @@ pub(crate) fn plan(job: &TaskListJob, changes: &[Task]) -> Vec<Effect> {
     // Google nests one level: the parents, then their subtasks.
     new.sort_by_key(|t| t.parent.is_some());
     effects.extend(new.into_iter().cloned().map(Effect::Create));
+    // Under a parent that may be new itself.
+    effects.extend(nested);
 
     let seen = changes.iter().filter_map(|t| t.updated.as_deref());
     let updated_min = seen
@@ -271,6 +288,7 @@ mod tests {
             stored_snapshot: Some(normalize(&remote(id, synced)).snapshot()),
             remote_id: Some(id.into()),
             etag: Some("old".into()),
+            parent: None,
         }
     }
 
@@ -410,6 +428,29 @@ mod tests {
             effects,
             [Effect::Create(remote("b", "Last")), Effect::Create(sub)]
         );
+    }
+
+    #[test]
+    fn a_task_nested_in_google_follows() {
+        let under = |parent: Option<&str>, of: Option<&str>| {
+            let task = LocalTask {
+                parent: parent.map(str::to_string),
+                etag: Some("new".into()),
+                ..local("a", "Old", "Old")
+            };
+            let change = Task {
+                parent: of.map(str::to_string),
+                ..remote("a", "Old")
+            };
+            planned(vec![task], &[change])
+        };
+        let nest = |parent: Option<&str>| Effect::Nest {
+            path: "a".into(),
+            parent: parent.map(str::to_string),
+        };
+        assert_eq!(under(None, Some("p")), [nest(Some("p"))]);
+        assert_eq!(under(Some("p"), None), [nest(None)]);
+        assert_eq!(under(Some("p"), Some("p")), []);
     }
 
     #[test]

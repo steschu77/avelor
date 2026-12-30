@@ -5,7 +5,7 @@ use crate::change::Change;
 use crate::envelope::Conversation;
 use crate::envelope::DocumentType;
 use crate::envelope::Transaction;
-use crate::envelope::{Bare, Project, Roles};
+use crate::envelope::{Bare, Project, Roles, Task};
 use crate::schema::layout;
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
@@ -1151,6 +1151,51 @@ fn deleting_a_project_writes_nothing_unless_every_member_can_leave() {
     assert!(changes.saved.is_empty() && changes.trashed.is_empty());
     assert_eq!(index.members_of(&project).len(), 2);
     assert!(index.entry(&project).unwrap().path.exists());
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_task_is_deleted_with_all_its_subtasks_or_not_at_all() {
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    let mut changes = Changes::default();
+    let mut task = |index: &mut Index, subtask_of: Option<Id>| {
+        let task = Task {
+            subtask_of,
+            ..Task::default()
+        };
+        let roles = Roles {
+            task: Some(task),
+            ..Roles::default()
+        };
+        let new = NewEntity {
+            roles,
+            title: "Task".into(),
+            ..NewEntity::default()
+        };
+        index.create_new(new, &mut changes).unwrap()
+    };
+    let parent = task(&mut index, None);
+    let sub = task(&mut index, Some(parent));
+    // Both in one thread, which their leaving dissolves.
+    let mut changes = Changes::default();
+    let members = [ids[0], parent, sub];
+    let created = index.create_thread("T".into(), &members, &mut changes);
+    assert_eq!(created.unwrap(), SaveOutcome::Saved);
+    let thread = changes.created[0];
+
+    let mut changes = Changes::default();
+    index.documents[index.by_id[&sub]].readonly = true;
+    let err = index.delete(&parent, &mut changes);
+    assert!(matches!(err, Err(Error::NotWritable { .. })));
+    assert!(changes.saved.is_empty() && changes.trashed.is_empty());
+
+    index.documents[index.by_id[&sub]].readonly = false;
+    let deleted = index.delete(&parent, &mut changes);
+    assert_eq!(deleted.unwrap(), SaveOutcome::Saved);
+    assert_eq!(changes.trashed, [thread, sub, parent]);
+    assert_eq!(changes.saved, [ids[0]]);
 
     fs::remove_dir_all(&root).ok();
 }

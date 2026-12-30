@@ -29,7 +29,7 @@ impl Index {
     ) -> Result<SaveOutcome> {
         self.check_thread(thread)?;
         self.check_writable(doc)?;
-        let dissolve = self.dissolving(thread, doc)?;
+        let dissolve = self.dissolving(thread, &[*doc])?;
         let rewritten = [
             std::slice::from_ref(doc),
             dissolve.as_deref().unwrap_or_default(),
@@ -69,11 +69,11 @@ impl Index {
         self.update(doc, changes, |d| d.leave_project(project))
     }
 
-    /// The members `thread` would be left with once `leaving` is gone, if
+    /// The members `thread` would be left with once `leaving` are gone, if
     /// that is fewer than two and so dissolves it; `None` if it survives. A
     /// dissolve rewrites those members, so they must be writable. A thread
     /// not in the index (a dangling reference) is never dissolved.
-    pub(super) fn dissolving(&self, thread: &Id, leaving: &Id) -> Result<Option<Vec<Id>>> {
+    pub(super) fn dissolving(&self, thread: &Id, leaving: &[Id]) -> Result<Option<Vec<Id>>> {
         if self.get(thread).is_none() {
             return Ok(None);
         }
@@ -81,7 +81,7 @@ impl Index {
             .thread_members(thread)
             .iter()
             .map(|e| e.doc.id())
-            .filter(|id| id != leaving)
+            .filter(|id| !leaving.contains(id))
             .collect();
         if remaining.len() >= 2 {
             return Ok(None);

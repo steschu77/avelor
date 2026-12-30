@@ -144,7 +144,6 @@ fn apply_effect(
             let Some(id) = unchanged(app, sync, &path) else {
                 return Ok(false);
             };
-            // Out of the list: a task linked to another of its list is a subtask.
             edits::keep_conflict_copy(app, id, None, |copy| {
                 detach(copy);
                 copy.set_link(Some(id));
@@ -156,6 +155,12 @@ fn apply_effect(
             let Some(id) = unchanged(app, sync, &path) else {
                 return Ok(false);
             };
+            // Their own changes in Google say what becomes of its subtasks.
+            let subtasks = app.vault.index().subtasks_of(id);
+            let subtasks: Vec<Id> = subtasks.map(|e| e.doc().id()).collect();
+            for subtask in subtasks {
+                edit(app, subtask, |doc| nest(doc, None))?;
+            }
             edit(app, id, detach)?;
             app.edit_written(|index, changes| index.delete(&id, changes))?;
             counts.deleted += 1;
@@ -185,6 +190,18 @@ fn apply_effect(
                     r.set(SNAPSHOT, &snapshot);
                 });
             })?;
+        }
+        Effect::Nest { path, parent } => {
+            let Some(&(id, _)) = sync.tasks.get(&path) else {
+                return Ok(false);
+            };
+            let under = parent
+                .as_deref()
+                .and_then(|of| find_task(app, sync.account, of));
+            // A parent that isn't here (done before the first sync) leaves it.
+            if under.is_some() || parent.is_none() {
+                edit(app, id, |doc| nest(doc, under))?;
+            }
         }
         Effect::SetMarker {
             updated_min,
@@ -223,7 +240,17 @@ fn take_remote(app: &mut App, sync: &TaskListSync, id: Id, remote: &GoogleTask) 
 }
 
 // ----------------------------------------------------------------------------
-/// A new task for `remote` in the list's folder; a subtask is linked to its
+/// Make the task `doc` a subtask of `parent`, or of none.
+fn nest(doc: &mut Document, parent: Option<Id>) {
+    doc.change_roles(|roles| {
+        if let Some(task) = &mut roles.task {
+            task.subtask_of = parent;
+        }
+    });
+}
+
+// ----------------------------------------------------------------------------
+/// A new task for `remote` in the list's folder; a subtask is one of its
 /// parent, if that is in the vault.
 fn create(app: &mut App, sync: &TaskListSync, remote: &GoogleTask) -> Result<()> {
     let parent = remote.parent.as_deref();

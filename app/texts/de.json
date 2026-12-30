@@ -1649,6 +1649,7 @@
   "props.statement": "Kontoauszug",
   "props.status": "Status",
   "props.subject": "Betreff",
+  "props.subtask_of": "Unteraufgabe von",
   "props.to": "Nach",
   "props.transactions": "Buchungen",
   "props.transfer": "Umbuchung",
@@ -2086,9 +2087,11 @@
   "structure.read_only_in_google": "Google lässt ihn unverändert",
   "structure.save_failed": "Die Änderung an „{title}“ konnte nicht gespeichert werden: {reason}.",
   "task.add": "+ Aufgabe",
+  "task.add_subtask": "+ Unteraufgabe",
   "task.done": "Erledigt",
   "task.in_progress": "In Arbeit",
   "task.no_due": "Kein Fälligkeitsdatum",
+  "task.no_subtasks": "Noch keine Unteraufgaben.",
   "task.nobody": "Niemand",
   "task.none": "Noch keine Aufgaben damit verknüpft.",
   "task.overdue": "Überfällig",
@@ -2299,6 +2302,10 @@
   "undo.create_recurring_payment": "Dauerzahlung {title} angelegt",
   "undo.create_thread": "Verlauf {title} angelegt",
   "undo.delete_entity": "{title} gelöscht",
+  "undo.delete_with_subtasks": {
+    "one": "{title} und die Unteraufgabe gelöscht",
+    "other": "{title} und {n} Unteraufgaben gelöscht"
+  },
   "undo.edit_entities": {
     "one": "{title} geändert",
     "other": "{n} Einträge geändert"

@@ -108,6 +108,10 @@ pub(super) fn build_job(
             stored_snapshot: own(SNAPSHOT),
             remote_id: own(TASK_ID),
             etag: own(ETAG),
+            parent: doc.subtask_of().and_then(|parent| {
+                let parent = app.vault.index().entry(&parent)?;
+                property(parent.doc(), account, TASK_ID).map(str::to_string)
+            }),
         });
     }
 

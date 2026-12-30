@@ -1,5 +1,5 @@
 import { equal, test } from './harness.js';
-import { linksOf } from '../../static/model/links.js';
+import { linksOf, parentTask, takesSubtasks } from '../../static/model/links.js';
 import { entities } from '../../static/model/entities.js';
 import { put, remove, vault } from './vault.js';
 
@@ -8,10 +8,10 @@ const from = id => linksOf(id).from;
 
 test('a link shows on both sides', () => {
   vault(doc('a', 'b'), doc('b'), doc('c'));
-  equal(linksOf('a'), { to: 'b', from: [], items: [] });
-  equal(linksOf('b'), { to: null, from: ['a'], items: [] });
-  equal(linksOf('c'), { to: null, from: [], items: [] });
-  equal(linksOf('nowhere'), { to: null, from: [], items: [] });
+  equal(linksOf('a'), { to: 'b', from: [], items: [], subtasks: [] });
+  equal(linksOf('b'), { to: null, from: ['a'], items: [], subtasks: [] });
+  equal(linksOf('c'), { to: null, from: [], items: [], subtasks: [] });
+  equal(linksOf('nowhere'), { to: null, from: [], items: [], subtasks: [] });
 });
 
 test('those that link to it come newest first, threads last', () => {
@@ -26,6 +26,14 @@ test('a link to a thread or a project counts, one to nothing in the vault does n
     doc('a', 't'), doc('b', 'p'), doc('c', 'gone'));
   equal(['a', 'b', 'c'].map(id => linksOf(id).to), ['t', 'p', null]);
   equal([from('t'), from('p')], [['a'], ['b']]);
+});
+
+test('a subtask is one of its task, and no link', () => {
+  const task = (id, of) => ({ id, kind: 'task', title: id, date: '2026-12-01', linked_to: null, task: { ...(of && { 'subtask-of': of }) } });
+  vault(task('move'), task('van', 'move'), task('lost', 'gone'), doc('a'));
+  equal(linksOf('move'), { to: null, from: [], items: [], subtasks: ['van'] });
+  equal(['move', 'van', 'lost', 'a'].map(id => parentTask(entities.get(id))?.doc_id ?? null), [null, 'move', null, null]);
+  equal(['move', 'van', 'lost', 'a'].map(id => takesSubtasks(entities.get(id))), [true, false, false, false]);
 });
 
 test('a transaction links its statement to what it names', () => {

@@ -370,14 +370,18 @@ pub fn edit_entities(app: &mut App, req: Req, ids: Vec<Id>, change: Change) {
 // ----------------------------------------------------------------------------
 /// `delete_entity`: move `id`'s file to `.trash`; threads it leaves with
 /// fewer than two members are dissolved (`panel.md#structural-edits`), and a
-/// project's members leave it first.
+/// project's members leave it first. A task's subtasks go with it.
 pub fn delete_entity(app: &mut App, req: Req, id: Id) {
     if let Some(err) = calendar::kept_by_google(app, &id, None) {
         return req.fail(err, Text::new("calendar.read_only"));
     }
     // A synced event's calendar deletes it in Google: due once it is gone.
     let calendar = calendar::waiting_delete(app, &id);
-    let step = Text::new("undo.delete_entity").arg("title", named(app, &id, ""));
+    let step = match app.vault.index().subtasks_of(id).count() {
+        0 => Text::new("undo.delete_entity"),
+        n => Text::new("undo.delete_with_subtasks").arg("n", n),
+    };
+    let step = step.arg("title", named(app, &id, ""));
     let result = app.step(&req, step, |index, changes| index.delete(&id, changes));
     if let (Ok(SaveOutcome::Saved), Some(key)) = (&result, calendar) {
         calendar::deleted(app, &id, key);
@@ -767,6 +771,50 @@ mod tests {
 
         let args = json!({ "roles": { "task": { "status": "todo" } }, "title": "Pay the rent" });
         undoes(&mut h, "create_entity", args);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn subtasks_are_one_level_deep_and_deleted_with_their_task() {
+        let (mut h, ids) = notes("subtasks", 1);
+        let make = |h: &mut Harness, title: &str, task: Value, linked: Option<&str>| {
+            let mut args = json!({ "roles": { "task": task }, "title": title });
+            if let Some(to) = linked {
+                args["linked_to"] = json!(to);
+            }
+            let sent = h.call("create_entity", args);
+            let reply = reply(&sent).clone();
+            let id = reply["ok"]["id"].as_str().map(str::to_string);
+            id.ok_or(reply["err"]["code"].clone())
+        };
+        let parent = make(&mut h, "Move", json!({}), None).unwrap();
+        let under = |id: &str| json!({ "subtask-of": id });
+        let first = make(&mut h, "Boxes", under(&parent), None).unwrap();
+        make(&mut h, "Van", under(&parent), None).unwrap();
+        let linked = make(&mut h, "Keys", json!({}), Some(&parent)).unwrap();
+        for not_a_parent in [
+            first.as_str(),
+            &ids[0].to_string(),
+            &Id::generate().to_string(),
+        ] {
+            let refused = make(&mut h, "Tape", under(not_a_parent), None);
+            assert_eq!(refused, Err(json!("invalid_argument")));
+        }
+        let change = json!({ "fields": { "task.subtask-of": null } });
+        let sent = h.call("edit_entities", json!({ "ids": [first], "change": change }));
+        assert_eq!(reply(&sent)["ok"]["changed"], json!([]), "{sent:?}");
+
+        let sent = undoes(&mut h, "delete_entity", json!({ "id": parent }));
+        let gone = sent.iter().filter(|m| m["ev"] == "entity_deleted");
+        assert_eq!(gone.count(), 3, "{sent:?}");
+        let linked = Id::parse(&linked).unwrap();
+        assert!(h.app.vault.index().entry(&linked).is_some());
+        let sent = h.call("undo", json!({}));
+        let said = sent.iter().find(|m| m["ev"] == "notice").unwrap();
+        assert_eq!(
+            shown(&said["data"]["text"]),
+            "Undone: Deleted Move and its 2 subtasks"
+        );
     }
 
     // ------------------------------------------------------------------------

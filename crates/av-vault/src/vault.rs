@@ -592,6 +592,14 @@ impl Index {
             .iter()
             .filter(move |e| e.doc.linked_to() == Some(id) && e.doc.original().is_some())
     }
+
+    // ------------------------------------------------------------------------
+    /// The subtasks of the task `id`, in the index's order.
+    pub fn subtasks_of(&self, id: Id) -> impl Iterator<Item = &Entry> {
+        self.documents
+            .iter()
+            .filter(move |e| e.doc.subtask_of() == Some(id))
+    }
 }
 
 // ----------------------------------------------------------------------------

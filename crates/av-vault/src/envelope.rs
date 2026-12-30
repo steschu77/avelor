@@ -625,6 +625,13 @@ pub struct Task {
     /// The task list it is in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list: Option<Id>,
+    /// The task it is a subtask of, which is none itself.
+    #[serde(
+        rename = "subtask-of",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub subtask_of: Option<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

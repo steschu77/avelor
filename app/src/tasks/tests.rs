@@ -5,7 +5,7 @@ use super::sources::take_lists;
 use super::*;
 
 use av_google::tasks::{Task as GoogleTask, TaskList};
-use av_google::tasks_sync::Effect;
+use av_google::tasks_sync::{Effect, LocalTask};
 use av_utils::error::Result;
 use av_vault::document::Document;
 use av_vault::schema::remote::{TASK_ID, UPDATED_MIN};
@@ -167,7 +167,7 @@ fn a_checked_list_gets_its_entity_once_and_follows_its_name() {
 
 // ------------------------------------------------------------------------
 #[test]
-fn a_sync_makes_tasks_in_the_lists_folder_with_subtasks_linked() {
+fn a_sync_makes_tasks_in_the_lists_folder_with_their_subtasks() {
     let mut h = with_google("tasks-create", READ, &[list_file()]);
     let sub = GoogleTask {
         id: "t2".into(),
@@ -194,7 +194,31 @@ fn a_sync_makes_tasks_in_the_lists_folder_with_subtasks_linked() {
         entries.iter().find(|e| of(e.doc())).unwrap().doc()
     };
     assert_eq!(made("t1").content(), "Two litres  \nor three\n");
-    assert_eq!(made("t2").linked_to(), Some(made("t1").id()));
+    assert_eq!(made("t2").subtask_of(), Some(made("t1").id()));
+    assert_eq!(made("t2").linked_to(), None);
+    let nested = |t: &&LocalTask| t.parent.as_deref() == Some("t1");
+    let sub = job.tasks.iter().find(nested).expect("under t1");
+    assert_eq!(sub.remote_id.as_deref(), Some("t2"));
+
+    let (parent, path) = (made("t1").id(), sub.path.clone());
+    let t1 = job.tasks.iter().find(|t| t.parent.is_none()).unwrap();
+    let t1 = t1.path.clone();
+    let made = made("t2").id();
+    let nest = |parent: Option<&str>| Effect::Nest {
+        path: path.clone(),
+        parent: parent.map(str::to_string),
+    };
+    sync(&mut h, vec![nest(None)]);
+    assert_eq!(doc(&h, &made).subtask_of(), None);
+    sync(&mut h, vec![nest(Some("t1"))]);
+    assert_eq!(doc(&h, &made).subtask_of(), Some(parent));
+    sync(&mut h, vec![nest(Some("unknown"))]);
+    assert_eq!(doc(&h, &made).subtask_of(), Some(parent));
+
+    // Deleted in Google; what became of the subtask is a change of its own.
+    sync(&mut h, vec![Effect::Trash { path: t1 }]);
+    assert!(h.app.vault.index().entry(&parent).is_none());
+    assert_eq!(doc(&h, &made).subtask_of(), None);
 }
 
 // ------------------------------------------------------------------------

@@ -140,15 +140,17 @@ export function renameSelected() {
 // standalone (null): the host moves its file to `.trash` and dissolves any
 // thread it leaves with fewer than two members. A card being edited is
 // saved first -- the save reaches the host before the delete, and if the
-// delete fails, no edit is lost. The delete is said with Undo, which selects
+// delete fails, no edit is lost. A task's subtasks go with it. The delete is said with Undo, which selects
 // the entity again where it was, in the lens shown.
 function deleteEntityLocal(doc_id, thread_id) {
   if (!entities.has(doc_id)) return;
   if (activeEditId === doc_id) setMessageEditMode(doc_id, false);
   const title = entities.get(doc_id).title || t('untitled');
+  const n = linksOf(doc_id).subtasks.length;
+  const said = n ? t('undo.delete_with_subtasks', { title, n }) : t('undo.delete_entity', { title });
   const group = newGroup('delete');
   structureCall('delete_entity', { id: doc_id }, selectionWithout(doc_id, thread_id), group).then(() =>
-    informUndoable(t('undo.delete_entity', { title }), group, { after: () => selectInLens(doc_id, thread_id) }));
+    informUndoable(said, group, { after: () => selectInLens(doc_id, thread_id) }));
 }
 
 // ----------------------------------------------------------------------------

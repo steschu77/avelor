@@ -1,8 +1,8 @@
 // New: a menu of the types the app makes -- at the vault panel's New, or
 // Ctrl+N -- each made at once, its card in the side panel (model/new-entry.js,
 // panel.md#new-entries); and the Tasks tab of the panel's context column, the
-// tasks linked to what the panel shows (a card's Task button opens it), whose
-// + Task makes a task linked to it. "+ Task from this" of an assistant reply
+// subtasks of what the panel shows and the tasks linked to it (a card's Task
+// button opens it), whose + Subtask or + Task makes one more. "+ Task from this" of an assistant reply
 // runs the `task.with` action (`newTaskWith`).
 
 import { $, accEl, oncePerFrame } from '../core/dom.js';
@@ -10,7 +10,7 @@ import { dayStart, localDay } from '../core/format.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store, vaultOpen } from '../model/state.js';
-import { linksOf } from '../model/links.js';
+import { linksOf, takesSubtasks } from '../model/links.js';
 import { makeNew } from '../model/new-entry.js';
 import { entities, projectsFor } from '../model/entities.js';
 import { docIcon } from '../ui/icons.js';
@@ -77,7 +77,8 @@ function showNewMenu(anchor) {
 }
 
 // ----------------------------------------------------------------------------
-// the Tasks tab: the tasks linked to what the panel shows, and + Task
+// the Tasks tab: the subtasks of what the panel shows, the tasks linked to
+// it, and + Subtask or + Task
 
 const taskTabEl = $('context-task');
 let tasksShown = null; // { target, els } of the target shown
@@ -95,8 +96,8 @@ const scheduleTaskList = oncePerFrame(() => {
 store.subscribe([state => state.entities_rev, state => state.cards_rev], scheduleTaskList);
 
 // Show the tasks of what the panel shows; the same target's part stays as
-// it is (and keeps the focus), only its list is drawn anew. `focus`:
-// + Task takes it.
+// it is (and keeps the focus), only its list and which button it has are
+// drawn anew. `focus`: the button takes it.
 function renderTaskTab(focus = false) {
   const target = contextTarget(store.getState());
   if (tasksShown?.target !== target) buildTaskTab(target);
@@ -104,7 +105,7 @@ function renderTaskTab(focus = false) {
   if (focus) tasksShown.els.add?.focus({ preventScroll: true });
 }
 
-// The part of `target` ('' for nothing shown): its list and + Task.
+// The part of `target` ('' for nothing shown): its list and the button.
 function buildTaskTab(target) {
   tasksShown = { target, els: {} };
   if (!target) {
@@ -115,26 +116,34 @@ function buildTaskTab(target) {
   els.list = accEl('div');
   els.add = accEl('button', 'tool label tasks__add', t('task.add'));
   els.add.type = 'button';
-  els.add.addEventListener('click', () => newTaskFor(target));
+  els.add.addEventListener('click', () => (entities.get(target)?.task ? newSubtask(target) : newTaskFor(target)));
   taskTabEl.replaceChildren(els.list, els.add);
 }
 
-// The tasks that link to the target shown, as the board orders them: the
-// open ones by due date, then the done ones, the last done first. A row
+// The subtasks of the target shown, then the tasks that link to it, each as
+// the board orders them: the open ones by due date, then the done ones, the
+// last done first. A task makes subtasks, a subtask none. A row
 // selects its task; one that is pressed stays until its click has run
 // (`drawRows`).
 function renderTaskList() {
   const target = tasksShown?.target;
   if (!target) return;
-  const tasks = linksOf(target).from.map(id => entities.get(id)).filter(doc => doc?.task);
+  const { from, subtasks } = linksOf(target);
+  const own = entities.get(target);
+  tasksShown.els.add.textContent = own?.task ? t('task.add_subtask') : t('task.add');
+  tasksShown.els.add.hidden = Boolean(own?.task) && !takesSubtasks(own);
   const done = doc => doc.task.status === 'done';
+  const ordered = ids => {
+    const tasks = ids.map(id => entities.get(id)).filter(doc => doc?.task);
+    return [...tasks.filter(doc => !done(doc)).sort(byDue), ...tasks.filter(done).sort(byDoneDesc)];
+  };
   const today = dayStart(new Date());
-  const rows = [...tasks.filter(doc => !done(doc)).sort(byDue), ...tasks.filter(done).sort(byDoneDesc)].map(doc => {
+  const rows = [...ordered(subtasks), ...ordered(from.filter(id => !subtasks.includes(id)))].map(doc => {
     const row = linkedRow(doc.doc_id, { key: doc.doc_id, meta: taskWhen(doc, done(doc), today) ?? accEl('span', 'meta') });
     row.classList.toggle('linked__row--done', done(doc));
     return [doc.doc_id, row];
   });
-  drawRows(tasksShown.els.list, rows.length ? rows : [['', accEl('div', 'meta linked__none', t('task.none'))]], renderTaskList);
+  drawRows(tasksShown.els.list, rows.length ? rows : [['', accEl('div', 'meta linked__none', takesSubtasks(own) ? t('task.no_subtasks') : t('task.none'))]], renderTaskList);
 }
 
 // A new task for `target` ('' for nothing shown): linked to it, in its
@@ -142,6 +151,12 @@ function renderTaskList() {
 // which shows again once the task's is left.
 function newTaskFor(target, prefill = {}) {
   makeNew('task', { linked_to: target, projects: projectsFor(target), beside: Boolean(target), ...prefill });
+}
+
+// A new subtask of the task `parent`, in its projects, its card over the
+// parent's.
+function newSubtask(parent) {
+  makeNew('task', { subtask_of: parent, projects: projectsFor(parent), beside: true });
 }
 
 // An assistant reply's "+ Task from this" (features/assistant/chat.js,

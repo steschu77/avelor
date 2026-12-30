@@ -304,6 +304,12 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
+    /// The task this one is a subtask of (`task.subtask-of`).
+    pub fn subtask_of(&self) -> Option<Id> {
+        self.roles().task.as_ref().and_then(|t| t.subtask_of)
+    }
+
+    // ------------------------------------------------------------------------
     /// The entity this one is linked to (`linked-to`).
     pub fn linked_to(&self) -> Option<Id> {
         self.envelope.as_ref().and_then(|e| e.linked_to)
@@ -761,6 +767,7 @@ impl Document {
             after.roles.document.get_or_insert_with(Default::default);
         }
         let core = |e: &Envelope| {
+            let task = e.roles.task.as_ref();
             (
                 e.id,
                 e.title.clone(),
@@ -769,6 +776,8 @@ impl Document {
                 e.labels.clone(),
                 e.linked_to,
                 (e.rename, e.starred, e.archived),
+                task.and_then(|t| t.list),
+                task.and_then(|t| t.subtask_of),
                 e.source.clone(),
             )
         };

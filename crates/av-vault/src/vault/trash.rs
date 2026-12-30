@@ -42,7 +42,8 @@ impl Index {
     /// unchanged, so a restore ([`Index::restore`]) brings it back as it was --
     /// with any change made outside the app. Every thread it leaves behind with
     /// fewer than two members is dissolved, as in [`Index::leave_thread`]; a
-    /// project's members leave it first, so nothing refers to it any more. The
+    /// project's members leave it first, so nothing refers to it any more, and
+    /// a task's subtasks are deleted with it. The
     /// files rewritten must be writable and unchanged on disk, or nothing is
     /// written. Threads aren't deleted this way -- they dissolve when their
     /// members leave.
@@ -54,21 +55,27 @@ impl Index {
         if kind == DocumentType::Thread {
             return Err(Error::InvalidArgument { arg: "id".into() });
         }
-        if !entry.is_deletable() {
-            return Err(Error::NotWritable {
-                path: entry.local.clone(),
-            });
+        let deleted: Vec<&Entry> = self.subtasks_of(*id).chain([entry]).collect();
+        let mut threads: Vec<Id> = Vec::new();
+        for entry in &deleted {
+            if !entry.is_deletable() {
+                return Err(Error::NotWritable {
+                    path: entry.local.clone(),
+                });
+            }
+            if entry.is_unsaved() {
+                return Err(Error::Unsaved);
+            }
+            if let Some(message) = &entry.doc.roles().message {
+                threads.extend(&message.threads);
+            }
         }
-        let threads = entry
-            .doc
-            .roles()
-            .message
-            .as_ref()
-            .map(|m| m.threads.clone())
-            .unwrap_or_default();
+        threads.sort_unstable();
+        threads.dedup();
+        let deleted: Vec<Id> = deleted.iter().map(|e| e.doc.id()).collect();
         let mut dissolve = Vec::new();
         for thread in threads {
-            if let Some(remaining) = self.dissolving(&thread, id)? {
+            if let Some(remaining) = self.dissolving(&thread, &deleted)? {
                 dissolve.push((thread, remaining));
             }
         }
@@ -102,7 +109,9 @@ impl Index {
                 return Ok(conflict);
             }
         }
-        self.trash(id, changes)?;
+        for id in &deleted {
+            self.trash(id, changes)?;
+        }
         Ok(SaveOutcome::Saved)
     }
 

@@ -30,8 +30,9 @@ list's tasks go into a folder named after it beside it, `Tasks/Shopping/`.
 - **The first sync** takes the open tasks. Later ones take every change; a
   task not here that was done before the first sync isn't taken, so clearing
   a list in Google doesn't bring in its old ones.
-- **A subtask** is a task of its own, linked to its parent (`linked-to`) when
-  it is made; a later move under another parent isn't followed.
+- **A subtask** is one of its parent here too (`subtask-of`, `vault.md#task`),
+  and follows a move under another parent, or out of it. One whose parent isn't
+  in the vault is a task without one.
 - **A repeating task** arrives as a task of its own each time, as Google
   tells no rule. Tasks assigned from Google Docs or Chat are left out.
 - **Moved to another list in Google**: with both lists checked, it stays the
@@ -39,11 +40,12 @@ list's tasks go into a folder named after it beside it, `Tasks/Shopping/`.
   still in the old one, as Google doesn't tell that list. Its file stays where
   it is.
 - **Changed on both sides**: Google's version takes the file, and the one
-  from here stays beside it as a copy, labelled `conflict`, linked to the task
-  (in place of a subtask's parent) and out of the list.
+  from here stays beside it as a copy, labelled `conflict`, linked to the task,
+  out of the list and nobody's subtask.
 - **Deleted in Google**: it goes into the trash, out of its list, so one
   restored is the vault's own. One changed here since the last sync stays
-  instead, out of its list.
+  instead, out of its list. Google deletes a task's subtasks with it and says
+  so of each, so the same goes for each of them.
 
 ## Flows
 

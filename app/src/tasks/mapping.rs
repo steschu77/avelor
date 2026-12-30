@@ -128,13 +128,14 @@ pub(super) fn detach(doc: &mut Document) {
     doc.change_roles(|roles| {
         if let Some(task) = &mut roles.task {
             task.list = None;
+            task.subtask_of = None;
         }
     });
 }
 
 // ----------------------------------------------------------------------------
-/// Google's `remote` as a new task of the list entity `list`, linked to its
-/// parent's entity `parent`, if it is a subtask of one.
+/// Google's `remote` as a new task of the list entity `list`, a subtask of
+/// its parent's entity `parent`, if it has one.
 pub(super) fn task_entity(
     remote: &GoogleTask,
     list: Id,
@@ -145,6 +146,7 @@ pub(super) fn task_entity(
     let roles = Roles {
         task: Some(Task {
             list: Some(list),
+            subtask_of: parent,
             status: Some(TODO.to_string()),
             ..Task::default()
         }),
@@ -159,6 +161,5 @@ pub(super) fn task_entity(
     );
     take(&mut doc, remote);
     record(&mut doc, account, list_id, remote);
-    doc.set_link(parent);
     doc
 }

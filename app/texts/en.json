@@ -1654,6 +1654,7 @@
   "props.statement": "Statement",
   "props.status": "Status",
   "props.subject": "Subject",
+  "props.subtask_of": "Subtask of",
   "props.to": "To",
   "props.transactions": "Transactions",
   "props.transfer": "Transfer",
@@ -2091,9 +2092,11 @@
   "structure.read_only_in_google": "Google keeps it as it is",
   "structure.save_failed": "Could not save the change to “{title}”: {reason}.",
   "task.add": "+ Task",
+  "task.add_subtask": "+ Subtask",
   "task.done": "Done",
   "task.in_progress": "In progress",
   "task.no_due": "No due date",
+  "task.no_subtasks": "No subtasks yet.",
   "task.nobody": "Nobody",
   "task.none": "No tasks linked to it yet.",
   "task.overdue": "Overdue",
@@ -2304,6 +2307,10 @@
   "undo.create_recurring_payment": "Created {title}",
   "undo.create_thread": "Made the thread {title}",
   "undo.delete_entity": "Deleted {title}",
+  "undo.delete_with_subtasks": {
+    "one": "Deleted {title} and its subtask",
+    "other": "Deleted {title} and its {n} subtasks"
+  },
   "undo.edit_entities": {
     "one": "Changed {title}",
     "other": "Changed {n} items"
