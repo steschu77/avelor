@@ -545,6 +545,22 @@ export async function leaveNewCard() {
   if (store.getState().selected_new === selected_new) setSelection({ selected_new: null });
 }
 
+// A sync the user asks for takes a new entity along: what is typed in its
+// card is saved, `send` tells the host, for which it is finished then, and it
+// stays selected, its card like any other's.
+export async function finishNewCard(send) {
+  const { selected_new } = store.getState();
+  if (!selected_new) return send();
+  endTyping(selected_new);
+  setMessageEditMode(selected_new, false);
+  const sent = send();
+  await reportEditing(selected_new);
+  if (store.getState().selected_new === selected_new) {
+    setSelection({ selected_entity: selected_new, selected_thread: null, selected_new: null });
+  }
+  return sent;
+}
+
 // ----------------------------------------------------------------------------
 // Tears down every rendered card -- its editor, content subscription, and
 // save state registration -- and empties the card containers.

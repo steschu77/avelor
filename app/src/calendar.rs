@@ -34,6 +34,7 @@ use crate::auto_sync::AutoSyncs;
 use crate::google;
 use crate::google::accounts::CalendarSource;
 use crate::jobs::JobKind;
+use crate::new_entries;
 use crate::protocol::Req;
 use crate::texts::Text;
 use apply::apply;
@@ -114,11 +115,13 @@ pub(crate) struct SyncRequest {
 /// the sync still records what it did so far. Refused before any job while
 /// another sync runs, while the vault is indexed, for an account that isn't
 /// connected or has no calendar access, and for a calendar that isn't one of
-/// its sources.
+/// its sources. It is the user's Sync now, so a new entity whose card is open
+/// counts as left (`new_entries`) and goes along.
 pub fn calendar_sync(app: &mut App, req: Req, request: SyncRequest) {
     let Some(req) = app.once_indexed(req) else {
         return;
     };
+    new_entries::leave_all(app);
     if app.calendar.sync.is_some() {
         let what = "a second calendar sync".to_string();
         return req.fail(

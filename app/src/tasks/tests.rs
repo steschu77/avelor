@@ -585,6 +585,37 @@ fn a_new_task_is_sent_once_its_card_is_left() {
 }
 
 // ------------------------------------------------------------------------
+#[test]
+fn sync_now_takes_a_new_task_along_and_an_untouched_one_back() {
+    let mut h = with_google("tasks-new-now", FULL, &[list_file()]);
+    // One running keeps this test's from asking Google.
+    begin(&mut h);
+    let make = |h: &mut Harness| {
+        let new = json!({ "roles": { "task": { "list": LIST } }, "title": "" });
+        let made = reply(&h.call("create_entity", new))["ok"]["id"].clone();
+        h.call("set_editing", json!({ "ids": [made] }));
+        made
+    };
+    let count = |h: &Harness| {
+        let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);
+        job.tasks.len()
+    };
+    let sync_now = |h: &mut Harness| {
+        let args = json!({ "account": CONNECTED, "list": "list1" });
+        h.call("task_list_sync", args)
+    };
+    let made = make(&mut h);
+    h.call("set_title", json!({ "id": made, "title": "Eggs" }));
+    assert_eq!(count(&h), 0);
+    sync_now(&mut h);
+    assert_eq!(count(&h), 1);
+
+    make(&mut h);
+    assert!(shape(&sync_now(&mut h)).contains(&"entity_deleted"));
+    assert_eq!(count(&h), 1);
+}
+
+// ------------------------------------------------------------------------
 /// The trash's file of the task `id` in the job, and whether there is one.
 fn in_trash(h: &Harness, title: &str) -> Option<LocalTask> {
     let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true);

@@ -11,6 +11,7 @@ import { t } from '../core/text.js';
 import { showError, store } from '../model/state.js';
 import { accounts, watchSourceKey, watches } from '../model/entities.js';
 import { KIND_ICONS } from '../ui/icons.js';
+import { finishNewCard } from './panel/panel.js';
 import { selectFilter } from './selection.js';
 import { watchName, watchType } from './workspace/folders.js';
 
@@ -94,7 +95,8 @@ export function addSourceItems() {
 
 // Sync the account `account`'s calendar `calendar` (Google's id), named
 // `name`, now, from its source's menu or its row on the account's pane: a
-// job, whose result the status bar tells; a refused one is said there too.
+// job, whose result the status bar tells; a refused one is said there too. A new
+// entity whose card is open is finished first (`finishNewCard`).
 export function syncCalendar(account, calendar, name) {
   syncNow('calendar_sync', { account, calendar }, name);
 }
@@ -105,7 +107,7 @@ export function syncTaskList(account, list, name) {
 }
 
 function syncNow(cmd, args, name) {
-  rpcCall(cmd, args).catch(e => {
+  finishNewCard(() => rpcCall(cmd, args)).catch(e => {
     if (e.code !== 'cancelled') showError(t('sidebar.sync_failed', { name, error: e.message }));
   });
 }

@@ -23,6 +23,7 @@ use crate::app::App;
 use crate::calendar::Access;
 use crate::google;
 use crate::jobs::JobKind;
+use crate::new_entries;
 use crate::protocol::Req;
 use crate::texts::Text;
 use apply::apply;
@@ -92,6 +93,7 @@ pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
     let Some(req) = app.once_indexed(req) else {
         return;
     };
+    new_entries::leave_all(app);
     if app.tasks.sync.is_some() {
         let what = "a second task list sync".to_string();
         return req.fail(Error::Unsupported { what }, Text::new("tasks.sync_running"));

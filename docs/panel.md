@@ -411,6 +411,7 @@ which covers it, closes.
   not read-only, else in the one picked for new events (`ui.md#settings`),
   else in none; a task in the task list selected in the sidebar, a subtask in
   its parent's, unless that is read-only in Google (`newEntryArgs`).
+- **Sync now** finishes it, its card staying open (`saving.md#new-entries`).
 - **It is left** when the card shows something else -- another selection,
   another day, New again --, when the panel, the app or the vault is closed,
   and with Esc outside a field and the editor (`leaveNewCard`): a title or a
@@ -494,7 +495,7 @@ entry under its card (`#new-entries`, `coveredMode`,
   overdue one marked, then the done ones, struck through, the last done
   first; a row selects its task (the Linked tab's row, `linkedRow`).
   Under them, + Task makes a task linked to the card and in its projects,
-  else the sidebar's (`projectsFor`), and opens it (`#new-entries`). The
+  else the sidebar's (`projectsFor`), and opens it (`#new-entries`).
   On a task the button is + Subtask and makes one of its subtasks, in its
   projects; a subtask has no button, as it can't have subtasks. The
   card's Task button (`openTaskTab`) selects the card, expands the panel

@@ -18,7 +18,7 @@ pub struct NewEntries {
 
 impl NewEntries {
     // ------------------------------------------------------------------------
-    /// Whether `id` is new and its card open: no calendar sync sends it yet.
+    /// Whether `id` is new and its card open: no sync sends it yet.
     pub fn is_open(&self, id: &Id) -> bool {
         self.open.contains(id)
     }
@@ -46,8 +46,10 @@ pub(crate) fn left(app: &mut App, ids: &[Id]) {
 }
 
 // ----------------------------------------------------------------------------
-/// No card is open any more, and the page can't say so: the session ends
-/// (`close::on_session_end`), another vault opens (`vaults::open_vault`).
+/// No card counts as open any more, without the page saying so: the session
+/// ends (`close::on_session_end`), another vault opens (`vaults::open_vault`),
+/// or the user syncs a calendar or a task list now (`calendar_sync`,
+/// `task_list_sync`).
 pub(crate) fn leave_all(app: &mut App) {
     let open: Vec<Id> = app.new_entries.open.iter().copied().collect();
     left(app, &open);

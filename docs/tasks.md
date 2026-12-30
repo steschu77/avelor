@@ -66,8 +66,9 @@ changed here since the last one:
 - **A task's list** is picked on its card (`panel.md#field-edits`) until Google
   has the task; its subtasks go along. From then on it changes in Google
   only. A new task starts in the list selected in the sidebar, a subtask in
-  its parent's. One in no list stays the vault's own. A new task is sent once
-  its card is left (`saving.md#new-entries`).
+  its parent's. One in no list stays the vault's own. A new task whose
+  card is still open is finished by Sync now and goes along
+  (`saving.md#new-entries`).
 - **Deleted together**: Google deletes a task's subtasks with it, as the vault
   does. If Google changed one of them meanwhile, or added a subtask, all come
   back. A subtask restored here on its own is made a task of its own in

@@ -136,8 +136,8 @@ An auto-synced calendar also syncs sooner:
   so a change made in Google never replaces text you are typing; it runs
   at the next tick after you leave edit mode. An event left in edit mode
   isn't synced until you leave it — there is no cap, and Sync now doesn't
-  wait. A new event isn't synced either until its card is left, nor by
-  Sync now (`saving.md#new-entries`).
+  wait. A new event isn't synced on its own either until its card is left;
+  Sync now finishes it and takes it along (`saving.md#new-entries`).
 - Switching back to the app syncs the calendars that haven't asked Google
   in the last 2 minutes, the first at once and one more with each tick, so
   a change just made in Google Calendar shows soon.

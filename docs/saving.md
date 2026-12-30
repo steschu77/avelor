@@ -201,8 +201,11 @@ opens, the host finishes it.
   its title from the first save on, as any file's (`vault.md#filenames`).
 - A copy (`duplicate_entity`) is new until its card is left too, but has a
   title or a text and stays, unless its entity has neither.
-- Until then no sync sends a new event to Google
-  (`calendar.md#sync-points`), and it goes to any calendar, or none
+- **Sync now finishes it**, of a calendar or a task list: what is typed is
+  saved, the host counts its card as left, and the card stays open as an
+  ordinary one (`finishNewCard`, `features/panel/panel.js`).
+- Until then no sync sends a new event or task to Google
+  (`calendar.md#sync-points`), and an event goes to any calendar, or none
   (`calendar.md#two-way-sync`).
 
 After a crash a new entity stays in the vault, untouched or not.
