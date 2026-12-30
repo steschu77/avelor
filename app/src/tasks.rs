@@ -7,9 +7,12 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use av_google::auth::ScopeAccess;
-use av_google::tasks_sync;
+use av_google::client::Client;
+use av_google::tasks_sync::{self, TaskListJob};
+use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::change::{Change, TaskChange};
@@ -20,8 +23,10 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
+use crate::auto_sync::AutoSyncs;
 use crate::calendar::Access;
 use crate::google;
+use crate::google::accounts::TaskListSource;
 use crate::jobs::JobKind;
 use crate::new_entries;
 use crate::protocol::Req;
@@ -30,10 +35,12 @@ use apply::apply;
 use plan::{build_job, list_entity};
 
 mod apply;
+mod auto_sync;
 mod mapping;
 mod plan;
 mod sources;
 
+pub(crate) use auto_sync::{TasksAutoSync, deleted, waiting_delete};
 pub(crate) use sources::{list_task_lists, set_task_list_source};
 
 // ----------------------------------------------------------------------------
@@ -52,10 +59,18 @@ pub static SYNC: JobKind = JobKind {
 type PlannedTasks = HashMap<PathBuf, (Id, String)>;
 
 // ----------------------------------------------------------------------------
-/// What the app keeps for the task lists' sync: the one in progress.
+/// A task list as a source: its account, and Google's id of it.
+type SourceKey = (Id, String);
+
+// ----------------------------------------------------------------------------
+/// What the app keeps for the task lists' sync.
 #[derive(Default)]
 pub struct TasksState {
+    /// The one in progress.
     sync: Option<TaskListSync>,
+    /// How many were started: what an auto-sync listed before one is old.
+    started: u64,
+    auto: AutoSyncs<SourceKey>,
 }
 
 // ----------------------------------------------------------------------------
@@ -70,6 +85,8 @@ struct TaskListSync {
     /// The vault's entity of the list.
     list: Id,
     tasks: PlannedTasks,
+    /// Started by the auto-sync.
+    auto_sync: bool,
 }
 
 /// `task_list_sync`'s args: Google's id of one of the account's checked task
@@ -82,8 +99,8 @@ pub(crate) struct SyncRequest {
 
 // ----------------------------------------------------------------------------
 /// `task_list_sync {account, list}`: bring the checked list's changes into
-/// the vault, and with Full access the vault's to Google, as a job, answering `{job}` once it started. The job's events
-/// follow: an `entity` event (and `content`, for a changed body) per entity
+/// the vault, and with Full access the vault's to Google, as a job, answering
+/// `{job}` once it started. The job's events follow: an `entity` event (and `content`, for a changed body) per entity
 /// written, `entity_deleted` per task trashed, then the account (`account`,
 /// its `last_sync`) and the job's end with its summary. Refused before any
 /// job while another list syncs, while the vault is indexed, for an account
@@ -107,16 +124,8 @@ pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
         let what = "a task list sync without tasks access".to_string();
         return req.fail(Error::Unsupported { what }, Text::new("tasks.no_access"));
     }
-    let checked = app.google.get(account).ok().and_then(|a| {
-        let mut lists = a.task_lists().iter();
-        lists.find(|l| l.id == list).cloned()
-    });
-    let Some(source) = checked else {
-        let arg = "list".to_string();
-        return req.fail(
-            Error::InvalidArgument { arg },
-            Text::new("tasks.not_a_source"),
-        );
+    let Some(source) = find_source(app, account, &list) else {
+        return refuse_source(req);
     };
     let list = match list_entity(app, account, &source) {
         Ok(list) => list,
@@ -127,15 +136,94 @@ pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
     };
 
     let push = client.scope().tasks == ScopeAccess::Full;
-    let (job, tasks) = build_job(app, account, list, &source.id, push);
+    let built = build_job(app, account, list, &source.id, push, None);
+    let job_id = start(app, client, account, list, source, built);
+    req.ok(json!({ "job": job_id }));
+}
+
+// ----------------------------------------------------------------------------
+/// The checked task list `list` (Google's id) of `account`.
+fn find_source(app: &App, account: Id, list: &str) -> Option<TaskListSource> {
+    let lists = app.google.get(account).ok()?.task_lists();
+    lists.iter().find(|l| l.id == list).cloned()
+}
+
+// ----------------------------------------------------------------------------
+fn refuse_source(req: Req) {
+    let arg = "list".to_string();
+    req.fail(
+        Error::InvalidArgument { arg },
+        Text::new("tasks.not_a_source"),
+    );
+}
+
+// ----------------------------------------------------------------------------
+/// `set_task_list_sync`'s args.
+#[derive(Deserialize)]
+pub(crate) struct SyncSetting {
+    account: Id,
+    list: String,
+    enabled: bool,
+}
+
+// ----------------------------------------------------------------------------
+/// `set_task_list_sync {account, list, enabled}`: switch the auto-sync of one
+/// of the account's checked task lists on or off. Switched on, it is due at
+/// the clock's next tick. Answered after the `account` event.
+pub fn set_task_list_sync(app: &mut App, req: Req, setting: SyncSetting) {
+    let SyncSetting {
+        account,
+        list,
+        enabled,
+    } = setting;
+    if let Err(e) = app.google.get(account) {
+        return req.err(e);
+    }
+    if find_source(app, account, &list).is_none() {
+        return refuse_source(req);
+    }
+    let updated = app
+        .google
+        .update(account, |a| a.set_task_list_sync(&list, enabled));
+    match updated {
+        Ok(_) => {
+            log::info!("Task list auto-sync of {list} ({account}): {enabled}");
+            if enabled {
+                app.tasks.auto.due(&(account, list));
+            }
+            google::post(app, account);
+            req.ok(());
+        }
+        Err(e) => req.save_failed(e, Text::new("save.account")),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Sync `source` with its list entity `list` as a job, run on a worker: the
+/// job built from the vault (`build_job`). One with changes listed already is
+/// an auto-sync's. The list's next auto-sync is then `SYNC_EVERY` away. The
+/// job's id.
+fn start(
+    app: &mut App,
+    client: Arc<Client>,
+    account: Id,
+    list: Id,
+    source: TaskListSource,
+    (job, tasks): (TaskListJob, PlannedTasks),
+) -> Id {
     let label = Text::new("tasks.syncing").arg("name", source.name.as_str());
     let job_id = app.start_job(&SYNC, label, 1);
+    let auto_sync = job.listed.is_some();
     log::info!(
-        "Task list sync {job_id}: {} of {account}, {} tasks, {}",
+        "Task list sync {job_id}: {} of {account}, {} tasks, {}{}",
         source.id,
         job.tasks.len(),
-        if push { "two-way" } else { "pull only" }
+        if job.push { "two-way" } else { "pull only" },
+        if auto_sync { ", auto-sync" } else { "" }
     );
+    let key = (account, source.id.clone());
+    app.tasks.auto.ran(key, DateTime::now());
+    app.tasks.started += 1;
     app.tasks.sync = Some(TaskListSync {
         job_id,
         account,
@@ -143,13 +231,21 @@ pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
         name: source.name,
         list,
         tasks,
+        auto_sync,
     });
     app.run_job(
         job_id,
         move |cancel| tasks_sync::run_sync(&client, cancel, &job),
         move |app, result| apply(app, job_id, result),
     );
-    req.ok(json!({ "job": job_id }));
+    job_id
+}
+
+// ----------------------------------------------------------------------------
+/// A vault opened: its task lists' auto-syncs are due as soon as its indexing
+/// has ended.
+pub(crate) fn vault_opened(app: &mut App) {
+    app.tasks.auto.clear();
 }
 
 // ----------------------------------------------------------------------------

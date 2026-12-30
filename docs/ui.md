@@ -146,9 +146,9 @@ the Vault page alone.
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Sources;
   Email's Fetch email…, a calendar's or a task list's Sync now, Contacts'
-  Import contacts…, then Auto-sync, a check, but for a task list,
+  Import contacts…, then Auto-sync, a check,
   and Settings…, the account's pane under Sources, which has Fetch
-  email… and each calendar's Sync now beside their Auto-sync, as a watch's
+  email… and each calendar's and task list's Sync now beside their Auto-sync, as a watch's
   pane has its Import. A refused auto-sync
   is said in the status bar. Created Here, All Projects, No project and
   All Sources have none and keep their count. A project's pen stands right

@@ -21,6 +21,7 @@ use crate::new_entries;
 use crate::open::reveal;
 use crate::protocol::Req;
 use crate::sys;
+use crate::tasks;
 use crate::texts::{self, Text};
 use crate::vault_settings;
 use crate::watches;
@@ -237,6 +238,7 @@ pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     vault_settings::open(app, root);
     email::vault_opened(app);
     calendar::vault_opened(app);
+    tasks::vault_opened(app);
     google::contacts::vault_opened(app);
     app.run_indexing(root.to_path_buf(), unreadable);
 }

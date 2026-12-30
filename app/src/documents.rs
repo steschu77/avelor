@@ -19,10 +19,11 @@ use serde::Serialize;
 
 use crate::app::App;
 use crate::auto_sync;
-use crate::calendar::{self, CalendarAutoSync};
+use crate::calendar::CalendarAutoSync;
 use crate::edits::{self, Conflict, keep_conflict_copy};
 use crate::new_entries;
 use crate::protocol::Req;
+use crate::tasks::TasksAutoSync;
 use crate::texts::Text;
 use av_utils::is_false;
 
@@ -137,8 +138,8 @@ pub fn load_doc_content(app: &mut App, req: Req, id: Id) {
 /// as the acknowledgment). A file changed outside the app is answered as a
 /// conflict and not written, unless `overwrite`, the dialog's Use ours.
 /// A refused save is held until a save of the document goes through or it
-/// is reloaded (`DocumentState::held`). A saved event may wait to be pushed
-/// to Google (`calendar::changed`, which waits for the end of edit mode). A
+/// is reloaded (`DocumentState::held`). A saved event or task may wait to be pushed
+/// to Google (`App::changed`, which waits for the end of edit mode). A
 /// failure is answered in the host's words. A step: the saves of one
 /// editing session, the page's group, are one (`saving.md#undo`).
 pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overwrite: bool) {
@@ -163,7 +164,7 @@ pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overw
         }
         Ok(SaveOutcome::Saved) => {
             app.documents.held.remove(&id);
-            calendar::changed(app, [&id]);
+            app.changed(&[id]);
             req.ok(Content::of(app, &id));
         }
         Ok(SaveOutcome::Unchanged) => {
@@ -207,7 +208,7 @@ pub(crate) fn vault_opened(app: &mut App) {
 /// them, sent after every change -- after the save that ends an edit, which
 /// so arrives first. A new entity is among them until its card is left
 /// (`new_entries`). A document that left edit mode is a sync point: an
-/// event waiting to be pushed syncs its calendar (`calendar::changed`),
+/// event or task waiting to be pushed syncs its source (`App::changed`),
 /// right away if it can.
 pub fn set_editing(app: &mut App, req: Req, ids: Vec<Id>) {
     let editing: HashSet<Id> = ids.into_iter().collect();
@@ -220,8 +221,9 @@ pub fn set_editing(app: &mut App, req: Req, ids: Vec<Id>) {
     app.documents.editing = editing;
     new_entries::left(app, &ended);
     if !ended.is_empty() {
-        calendar::changed(app, &ended);
+        app.changed(&ended);
         auto_sync::tick::<CalendarAutoSync>(app, DateTime::now());
+        auto_sync::tick::<TasksAutoSync>(app, DateTime::now());
     }
     req.ok(());
 }
@@ -279,8 +281,8 @@ fn refresh(app: &mut App, id: &Id) -> Option<Refresh> {
 // ----------------------------------------------------------------------------
 /// Send what reading `id`'s file again gave (`now`: the id the file has
 /// now, `None` if it is gone): the entity with its content, or
-/// `entity_deleted` -- both, if its `id` was changed by hand. An event
-/// taken in may wait to be pushed to Google (`calendar::changed`).
+/// `entity_deleted` -- both, if its `id` was changed by hand. An event or task
+/// taken in may wait to be pushed to Google (`App::changed`).
 pub(crate) fn post_taken_in(app: &mut App, id: &Id, now: Option<Id>) {
     if now != Some(*id) {
         app.post_entity_deleted(id);
@@ -290,7 +292,7 @@ pub(crate) fn post_taken_in(app: &mut App, id: &Id, now: Option<Id>) {
             app.post_entity(entry);
         }
         app.post_content(&now);
-        calendar::changed(app, [&now]);
+        app.changed(&[now]);
     }
 }
 

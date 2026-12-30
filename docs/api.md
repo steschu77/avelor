@@ -302,6 +302,7 @@ Host module: `tasks.rs`. `tasks.md`.
 | Command | Args | Reply and pushes |
 |---|---|---|
 | `task_list_sync` | `{ account, list }` | Bring the changes of the checked task list `list` (Google's id) into the vault, and with Full access the vault's to Google (`tasks.md#two-way`), as a job (`tasks.md#syncing`), `ok {job}` once it started. Every entity written arrives as `entity`, a changed body also as `content`, a task trashed as `entity_deleted`; one that couldn't be written, here or in Google, as a `notice`; stopped, it records what it wrote so far; at the end `account` (`last_sync`), then the job's end with the summary or why it failed. Refused before any job as `calendar_sync` is, for an account without tasks access or a list that isn't one of its sources. |
+| `set_task_list_sync` | `{ account, list, enabled }` | Switch the auto-sync of the account's checked task list on or off (`tasks.md#auto-sync`), stored in the account file (`auto-sync: true`); switched on, the list is due at the clock's next tick. Pushes `account` (its `task_lists[].auto_sync`), then `null`; refused as `set_calendar_sync` is. |
 
 ### Contacts commands <a id="contacts"></a>
 

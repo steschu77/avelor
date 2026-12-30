@@ -395,7 +395,7 @@ function sourceMenu(key) {
     : { label: kind === 'email' ? t('sidebar.menu_fetch') : t('sidebar.menu_sync_now'), dim: waits, run: waits ? undefined : () => syncSource(source) };
   return [
     gets,
-    ...(kind === 'tasks' ? [] : [{ label: t('accounts.auto_sync'), checked: autoSync, run: () => setAutoSync(source, !autoSync) }]),
+    { label: t('accounts.auto_sync'), checked: autoSync, run: () => setAutoSync(source, !autoSync) },
     { label: t('sidebar.menu_settings'), run: () => runAction('sources.open', account) },
   ];
 }
@@ -403,10 +403,13 @@ function sourceMenu(key) {
 // Auto-sync on or off, as the account's pane switches it; a refusal is said
 // in the status bar.
 function setAutoSync(source, enabled) {
-  const { kind, account, calendar } = source;
-  const [cmd, args] = kind === 'calendar'
-    ? ['set_calendar_sync', { account, calendar, enabled }]
-    : [kind === 'email' ? 'set_email_sync' : 'set_contacts_sync', { account, enabled }];
+  const { kind, account, calendar, list } = source;
+  const [cmd, args] = {
+    calendar: ['set_calendar_sync', { account, calendar, enabled }],
+    tasks: ['set_task_list_sync', { account, list, enabled }],
+    email: ['set_email_sync', { account, enabled }],
+    contacts: ['set_contacts_sync', { account, enabled }],
+  }[kind];
   rpcCall(cmd, args).catch(e => {
     if (e.code !== 'cancelled') showError(e.message);
   });

@@ -27,7 +27,7 @@ use crate::new_entries::NewEntries;
 use crate::protocol::{self, Req};
 use crate::scans::ScanState;
 use crate::sys::Folders;
-use crate::tasks::{self, TasksState};
+use crate::tasks::{self, TasksAutoSync, TasksState};
 use crate::texts::Text;
 use crate::vault_settings::VaultSettings;
 use crate::vaults::VaultsState;
@@ -327,6 +327,7 @@ impl App {
         let now = DateTime::now();
         auto_sync::tick::<EmailAutoSync>(self, now);
         auto_sync::tick::<CalendarAutoSync>(self, now);
+        auto_sync::tick::<TasksAutoSync>(self, now);
         auto_sync::tick::<ContactsAutoSync>(self, now);
     }
 
@@ -406,11 +407,14 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// The window is active again: the page looks at the files it shows
-    /// (the `activated` event, `saving.md#file-checks`), and the calendars that
-    /// haven't looked at Google for a while sync (`calendar::activated`).
+    /// (the `activated` event, `saving.md#file-checks`), and the calendars and
+    /// task lists that
+    /// haven't looked at Google for a while sync (`auto_sync::activated`).
     pub fn on_activated(&mut self) {
         self.post_event("activated", ());
-        calendar::activated(self, DateTime::now());
+        let now = DateTime::now();
+        auto_sync::activated::<CalendarAutoSync>(self, now);
+        auto_sync::activated::<TasksAutoSync>(self, now);
     }
 
     // ------------------------------------------------------------------------
@@ -439,7 +443,7 @@ impl App {
     /// the editor's own save, which is answered with what it wrote
     /// (`Vault::save_content`), and taking in a change made outside the app
     /// (`Vault::reload`, `Vault::refresh`) are not edits by the app. An
-    /// event it wrote may wait to be pushed to Google (`calendar::changed`).
+    /// event or task it wrote may wait to be pushed to Google (`changed`).
     /// A new entity's source names the user (`me::by`). The steps to undo
     /// follow the files it renamed.
     pub fn edit<R>(&mut self, f: impl FnOnce(&mut Index, &mut Changes) -> Result<R>) -> Result<R> {
@@ -449,8 +453,18 @@ impl App {
         };
         let result = self.vault.edit(f, &mut changes);
         self.post_changes(&changes);
-        calendar::changed(self, changes.created.iter().chain(&changes.saved));
+        self.changed(&[changes.created, changes.saved].concat());
         result
+    }
+
+    // ------------------------------------------------------------------------
+    /// The vault holds the entities `ids` differently now -- written by the
+    /// app (`edit`), saved from an editor, taken in from outside -- or they
+    /// left edit mode (`documents::set_editing`): what syncs on its own and
+    /// waits to be written to Google is due (`auto_sync::changed`).
+    pub(crate) fn changed(&mut self, ids: &[Id]) {
+        auto_sync::changed::<CalendarAutoSync>(self, ids);
+        auto_sync::changed::<TasksAutoSync>(self, ids);
     }
 
     // ------------------------------------------------------------------------

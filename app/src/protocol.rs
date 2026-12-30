@@ -196,6 +196,7 @@ enum Command {
     SetContactsSync(google::contacts::SyncSetting),
     // The task lists' sync (`tasks`).
     TaskListSync(tasks::SyncRequest),
+    SetTaskListSync(tasks::SyncSetting),
     // The assistant's conversations (`chat`).
     ChatOpen(Target),
     ChatSend(chat::SendRequest),
@@ -560,6 +561,7 @@ impl Command {
             "calendar_sync" => Command::CalendarSync(from_value(args)?),
             "set_calendar_sync" => Command::SetCalendarSync(from_value(args)?),
             "task_list_sync" => Command::TaskListSync(from_value(args)?),
+            "set_task_list_sync" => Command::SetTaskListSync(from_value(args)?),
             "set_contacts_sync" => Command::SetContactsSync(from_value(args)?),
             "chat_open" => Command::ChatOpen(from_value(args)?),
             "chat_send" => Command::ChatSend(from_value(args)?),
@@ -743,6 +745,7 @@ fn route(app: &mut App, req: Req, command: Command) {
         Command::CalendarSync(a) => calendar::calendar_sync(app, req, a),
         Command::SetCalendarSync(a) => calendar::set_calendar_sync(app, req, a),
         Command::TaskListSync(a) => tasks::task_list_sync(app, req, a),
+        Command::SetTaskListSync(a) => tasks::set_task_list_sync(app, req, a),
         Command::SetContactsSync(a) => google::contacts::set_contacts_sync(app, req, a),
         Command::ChatOpen(a) => chat::chat_open(app, req, a.id),
         Command::ChatSend(a) => chat::chat_send(app, req, a),

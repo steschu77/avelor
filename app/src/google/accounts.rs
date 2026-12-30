@@ -236,10 +236,14 @@ impl CalendarSource {
 /// A Google task list chosen as a source; its name is kept for showing it
 /// without asking Google.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub struct TaskListSource {
     /// Google's id of the list.
     pub id: String,
     pub name: String,
+    /// Synced every `SYNC_EVERY` (`TasksAutoSync`); written only when on.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub auto_sync: bool,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
 }
@@ -316,6 +320,7 @@ impl<'a> From<&'a CalendarSource> for CalendarMeta<'a> {
 pub struct TaskListMeta<'a> {
     pub id: &'a str,
     pub name: &'a str,
+    pub auto_sync: bool,
 }
 
 impl<'a> From<&'a TaskListSource> for TaskListMeta<'a> {
@@ -323,6 +328,7 @@ impl<'a> From<&'a TaskListSource> for TaskListMeta<'a> {
         Self {
             id: &source.id,
             name: &source.name,
+            auto_sync: source.auto_sync,
         }
     }
 }
@@ -549,6 +555,20 @@ impl Account {
             _ => return false,
         }
         true
+    }
+
+    // ------------------------------------------------------------------------
+    /// Switch the auto-sync of the checked task list `id` on or off; whether
+    /// that changed anything (false for a list that isn't checked).
+    pub fn set_task_list_sync(&mut self, id: &str, enabled: bool) -> bool {
+        let lists = &mut self.file.google.task_lists;
+        match lists.iter_mut().find(|l| l.id == id) {
+            Some(source) if source.auto_sync != enabled => {
+                source.auto_sync = enabled;
+                true
+            }
+            _ => false,
+        }
     }
 
     // ------------------------------------------------------------------------

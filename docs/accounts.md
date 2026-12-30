@@ -103,7 +103,9 @@ A Google account file also has:
     * `auto-sync`: `true` while the calendar syncs on its own
       (`calendar.md#auto-sync`); absent when off
   * `task-lists`: the task lists chosen as sources, each with Google's `id`
-    and its `name`, refreshed whenever the lists are loaded
+    and its `name`, refreshed whenever the lists are loaded, and
+    `auto-sync`: `true` while the list syncs on its own
+    (`tasks.md#auto-sync`); absent when off
   * `connected`: when the account was first connected
   * `disconnected`: when the account was disconnected (`accounts.md#connection`)
   * `fetch-email`: what the email import remembers (`email.md`), written on each
@@ -399,7 +401,7 @@ may read sets the classification of what has none of its own
   them (`email.md#fetch-email`); the Contacts row, with access, Import
   contacts… (`ui.md#contacts-import`) and its Auto-sync check
   (`#contacts-sync`); the Tasks row, with access, the account's task lists,
-  each checked one a source with its entity and Sync now
+  each checked one a source with its entity, its Auto-sync check and Sync now
   (`tasks.md#syncing`).
 - **AI providers**: the AI provider menu offers Anthropic, OpenAI, Mistral
   and Gemini with an API key, and Ollama by its address. A key or an

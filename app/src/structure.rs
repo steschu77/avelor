@@ -401,8 +401,9 @@ pub fn delete_entity(app: &mut App, req: Req, id: Id) {
     if let Some((err, why)) = deleted.find_map(|id| app.kept_by_google(id, None)) {
         return req.fail(err, why);
     }
-    // A synced event's calendar deletes it in Google: due once it is gone.
+    // Its calendar or task list deletes it in Google: due once it is gone.
     let calendar = calendar::waiting_delete(app, &id);
+    let task_list = tasks::waiting_delete(app, subtasks.iter().chain([&id]));
     let step = match subtasks.len() {
         0 => Text::new("undo.delete_entity"),
         n => Text::new("undo.delete_with_subtasks").arg("n", n),
@@ -411,6 +412,9 @@ pub fn delete_entity(app: &mut App, req: Req, id: Id) {
     let result = app.step(&req, step, |index, changes| index.delete(&id, changes));
     if let (Ok(SaveOutcome::Saved), Some(key)) = (&result, calendar) {
         calendar::deleted(app, &id, key);
+    }
+    if let (Ok(SaveOutcome::Saved), Some(key)) = (&result, task_list) {
+        tasks::deleted(app, &id, key);
     }
     answer(app, req, result, None);
 }

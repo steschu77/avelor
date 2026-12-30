@@ -86,6 +86,20 @@ assignee, labels, projects, links and which open status it has can. No task is
 made in such a list. While a list doesn't sync (unchecked, its account signed
 out), its tasks can be changed, and the changes wait.
 
+## Auto-sync <a id="auto-sync"></a>
+
+Each checked list in the account pane has an Auto-sync check, and so has its
+source's menu. Ticked, the list syncs on its own as a calendar does
+(`calendar.md#auto-sync`): every 15 minutes, first asking what changed, without
+a trace if there is nothing to do; one list at a time.
+
+It has a calendar's sync points too (`calendar.md#sync-points`). With Full
+access, a task changed or made here, or a synced one deleted, makes its list
+due, within a minute; a change to what stays in the vault (the assignee, a
+label, In progress) doesn't. While one of its tasks is in edit mode, or new
+with its card open, the list or that task waits. The window active again syncs
+each list 30 seconds after it last asked Google, at once if that is over.
+
 ## Flows
 
 | # | Flow | Trigger → page | Host → events | Result |
@@ -114,6 +128,11 @@ out), its tasks can be changed, and the changes wait.
   change is never missed and one seen twice does nothing. It moves on only
   once every effect is applied; not for a write that failed, as the task still
   differs from its snapshot.
+- **Auto-sync**: `TasksAutoSync` in the frame of `auto_sync.rs`
+  (`architecture.md#the-clock`): a quiet `list_changes`, and a job only if
+  `TaskListJob::has_work`. A marker alone is no work, as each sync lists its
+  own writes again. What was listed before another sync began is dropped
+  (`TasksState::started`): it may be older than what that one wrote.
 - **What changed** is told by `snapshot`, a hash of the synced fields
   (`Fields`) at the last sync, for Google's version as the vault would store
   it (`TaskListJob::normalize`), so a form the vault doesn't keep isn't a

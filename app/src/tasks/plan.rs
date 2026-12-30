@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use av_google::tasks::Task as GoogleTask;
 use av_google::tasks_sync::{LocalTask, TaskListJob};
 use av_utils::datetime::DateTime;
 use av_utils::error::Result;
@@ -78,13 +79,15 @@ pub(super) fn ensure_entities(app: &mut App, account: Id) {
 /// and the ids and snapshots by path of its tasks and of those synced with the
 /// account's other lists, without a new one whose card is open
 /// (`new_entries`). Two-way, it also holds those in the trash that Google
-/// still has, to delete there, under their path in `.trash`.
+/// still has, to delete there, under their path in `.trash`. `listed`:
+/// Google's changes, if an auto-sync listed them.
 pub(super) fn build_job(
     app: &App,
     account: Id,
     list: Id,
     list_id: &str,
     push: bool,
+    listed: Option<Vec<GoogleTask>>,
 ) -> (TaskListJob, PlannedTasks) {
     let index = app.vault.index();
     let trash = match push {
@@ -152,6 +155,7 @@ pub(super) fn build_job(
         updated_min: marker(UPDATED_MIN),
         time_min: marker(TIME_MIN).unwrap_or_else(|| DateTime::now().as_iso8601()),
         push,
+        listed,
         normalize: from_google,
         tasks,
         elsewhere,

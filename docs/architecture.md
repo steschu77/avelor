@@ -61,7 +61,7 @@ events from Google Calendar, scanned pictures read by OCR.
 | `accounts.md` | Google and AI accounts: files, secrets, states, the accounts' panes, AI uses and the spend limit |
 | `email.md` | Fetch email, the email auto-sync, attachments and notices, the email analysis |
 | `calendar.md` | calendar sync, its rules, auto-sync and sync points |
-| `tasks.md` | Google's task lists synced with the vault |
+| `tasks.md` | Google's task lists synced with the vault, the auto-sync |
 | `import.md` | folder watches and their panes, Import scans, reading PDFs, account statements |
 | `assistant.md` | the assistant: conversations, context, streaming |
 | `localization.md` | the app's texts: the catalogs, the page's and the host's, the run's language, the build's check, a new language |
@@ -352,20 +352,21 @@ the job. Not in the vault: another PC would do the same work again.
 Work the app starts on its own goes through `App::on_clock`: the
 window's timer (`SetTimer`, once a minute; on Linux a GLib timeout) queues it through the UI queue
 as `WM_ACTIVATE` queues `on_activated`, so it runs like every other way
-in, with no thread or handle of its own. It starts the email, calendar
-and contacts auto-syncs that are due; the end of an indexing calls it too.
+in, with no thread or handle of its own. It starts the email, calendar,
+task list and contacts auto-syncs that are due; the end of an indexing calls it too.
 What they do alike is written once, in `auto_sync.rs`: `tick` waits for the
 indexing and for a running fetch or sync, then has a worker look at the
 first source that is due, one look at a time; `answered` drops the look if
 another vault opened or the setting changed, says a failure once, and hands
 on what was found. A source (the trait `Source`: `EmailAutoSync`,
-`CalendarAutoSync`, `ContactsAutoSync`) brings its look, which writes
+`CalendarAutoSync`, `TasksAutoSync`, `ContactsAutoSync`) brings its look, which writes
 nothing, and what becomes of what it found: a job, or nothing. Its
 schedule is an `AutoSyncs`, every `SYNC_EVERY` or an interval of its own,
 the contacts' daily. The job, its journal and the marker of how far a sync
 came are the source's.
-A calendar is also made due by its sync points
-(`calendar.md#sync-points`).
+A calendar or a task list is also made due by its sync points
+(`calendar.md#sync-points`): a change here that waits to be written to
+Google (`App::changed`), the window active again (`activated`).
 
 ### Closing
 
@@ -533,7 +534,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `contacts.rs`, `contacts/` | two contacts made one (`contacts_merge`): the other's projects, labels, text and Google links joined, its id an alias (`contact.merged`) that `Index::entry` follows, until `contacts_tidy` names the kept contact wherever the alias was (`Document::rename_refs`, on the frontmatter as YAML) and drops it; the entries and fields a contact takes, shared with the contacts import; contacts' photos (`photos.rs`): chosen, dropped, pasted or Google's, made JPEGs of at most 512 x 512 (`sys::preview`, `preview_bytes`), set and removed as steps (`Index::set_photo`), sent as `data:` URLs; the tests in `contacts/tests.rs` |
 | `accounts.rs` | both kinds of account: the one pass over `.avelor/accounts/` on vault open, the events `accounts` / `account_removed`, `disconnect_account`, `remove_account`; their dispatch tests |
 | `google/accounts.rs`, `google/sign_in.rs`, `google/oauth.rs`, `google/contacts.rs`, `google.rs` | Google account files, scope levels, the `GoogleAccounts` sub-state; an account connected through the browser, or that cancelled (`SignIn`, `connect_google`); the OAuth client, the build's or the user's own (`google.client`); the contacts import (`contacts_read`, `contacts_import`, Google's contact as the vault's, its photo downloaded on Import, what was reviewed and what Google deleted) and its daily read (`set_contacts_sync`, `auto_sync`); disconnecting; `finish_sync`, the end of every sync of an account |
-| `auto_sync.rs` | what the auto-syncs share (`#the-clock`): a source (`Source`), its look (`tick`) and the look's answer (`answered`, `Turn`), the schedule (`AutoSyncs`, `SYNC_EVERY`); it knows no source; its tests, with a source of their own |
+| `auto_sync.rs` | what the auto-syncs share (`#the-clock`): a source (`Source`), its look (`tick`) and the look's answer (`answered`, `Turn`), the sync points (`changed`, `activated`), the schedule (`AutoSyncs`, `SYNC_EVERY`); it knows no source; its tests, with a source of their own |
 | `feature_settings.rs` | the settings several features share, as their files keep them: `ModelChoice`, `Analysis`, `WatchKind`, and an account's email import (`FetchEmail`, `FetchFilter`, `AttachmentSettings`, `AutoSync`); types only, it knows no feature |
 | `config/files.rs` | the config-file helpers (`accounts.md#design`): `SecretFile`, `ConnectionStatus`, `write_yaml`, `load_config_files`, `free_stem` |
 | `settings.rs` | what the Settings page sets: the language as `ready` tells it (`language`), `set_language`, `set_theme`; its dispatch tests |
@@ -552,8 +553,8 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `email.rs`, `email/` | Fetch email: `email_labels`, `email_search`, `email_headers`, `email_fetch`, `set_email_sync`; `EmailState`; the fetch job as plan → run → apply with its pure pieces (`plan_fetch`, `Downloaded::parse`, `attachment_wanted`, `fetch_action`, `email_entity`, `attachment_entity`); the attachments saved in the apply; the auto-sync (`auto_sync`, `sync_query`); a fetch's attachments handed to their reading, its new emails to the analysis; their tests; its parts in `email/`: `preview.rs`, `fetch.rs`, `entities.rs`, `apply.rs`, `auto_sync.rs`, the tests in `email/tests.rs` |
 | `attachments.rs` | the attachments' reading (`email.md#attachments`): what a document takes (`step_for`, pure), the read job one file at a time (`read`, `AttachmentState`), the text written while the body is empty, the analysis started at its end; its tests against a fake Ollama |
 | `analysis.rs`, `analysis/` | the email analysis (`email.md#analysis`): the vault's `context`, the request per level, its parser and its writes (pure: `request_for`, `parse`, `apply_lite`, `medium_messages`), a document's, an attachment or a scan (`document_request`, `parse_document`, `apply_document`), the analysis job one email or document at a time (`analyse`, named by its `Batch`, `AnalysisState`), whether an email filter's or a watch's `Analysis` can run (`Analysis::check`); its tests against a fake Ollama; its parts in `analysis/`: `context.rs`, `request.rs`, `answer.rs`, `apply.rs`, `job.rs`, the tests in `analysis/tests.rs` |
-| `calendar.rs`, `calendar/` | Google ⟷ vault event mapping (pure: `from_google`, `to_google`, `event_entity`, `exception_of`); an account's calendars listed and checked as sources (`list_calendars`, `set_calendar_source`); `calendar_sync` and `set_calendar_sync`; `CalendarState`; the sync job as plan → run → apply, with the trash's deletes; the auto-sync (`auto_sync`, `on_auto_listed`) and its sync points (`changed`, `activated`, `waiting_delete`); their dispatch tests; its parts in `calendar/`: `sources.rs`, `mapping.rs`, `auto_sync.rs`, `plan.rs`, `apply.rs`, the tests in `calendar/tests.rs` |
-| `tasks.rs`, `tasks/` | Google's task lists ↔ vault (`tasks.md`): the mapping (pure: `from_google`, `fields_of`, `task_entity`); the lists listed and checked as sources (`list_task_lists`, `set_task_list_source`); `task_list_sync`, the sync job as plan → run → apply; what becomes of a change (`access`, `kept_by_google`); `TasksState`; their dispatch tests; its parts in `tasks/`: `sources.rs`, `mapping.rs`, `plan.rs`, `apply.rs`, the tests in `tasks/tests.rs` |
+| `calendar.rs`, `calendar/` | Google ⟷ vault event mapping (pure: `from_google`, `to_google`, `event_entity`, `exception_of`); an account's calendars listed and checked as sources (`list_calendars`, `set_calendar_source`); `calendar_sync` and `set_calendar_sync`; `CalendarState`; the sync job as plan → run → apply, with the trash's deletes; the auto-sync (`CalendarAutoSync`) and what waits for it (`waiting_push`, `waiting_delete`); their dispatch tests; its parts in `calendar/`: `sources.rs`, `mapping.rs`, `auto_sync.rs`, `plan.rs`, `apply.rs`, the tests in `calendar/tests.rs` |
+| `tasks.rs`, `tasks/` | Google's task lists ↔ vault (`tasks.md`): the mapping (pure: `from_google`, `fields_of`, `task_entity`); the lists listed and checked as sources (`list_task_lists`, `set_task_list_source`); `task_list_sync`, the sync job as plan → run → apply; what becomes of a change (`access`, `kept_by_google`); the auto-sync (`set_task_list_sync`, `TasksAutoSync`); `TasksState`; their dispatch tests; its parts in `tasks/`: `sources.rs`, `mapping.rs`, `auto_sync.rs`, `plan.rs`, `apply.rs`, the tests in `tasks/tests.rs` |
 | `watches.rs`, `watches/folders.rs` | watch files in `.avelor/watches/` (`images` and `pdf` watches, with a watch's analysis and Keep original; `statements` watches with their bank account), the `Watches` sub-state, globbing, listing; the watch commands, the events `watches` / `watch` / `watch_removed`, their dispatch tests |
 | `bank.rs`, `bank/` | account statements (`import.md#statements`): the reader of comdirect's CSV export (`read`), what a statement adds to its account (`plan`) and the transfers it pairs (`pairs`), each pure; `statements_import` as a job, `set_bank_account`; their tests, the reader's on `data/statements`; its parts in `bank/`: `comdirect.rs`, `plan.rs`, the tests in `bank/tests.rs` |
 | `bank_accounts.rs` | the vault's bank accounts for the features that ask about one: `is_account`, `new_account`, `currency_of`, an amount as a model reads it (`money_text`), transactions by their statement (`by_statement`) |

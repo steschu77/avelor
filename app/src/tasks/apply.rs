@@ -74,7 +74,7 @@ pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
                 Error::Expired => Text::new("calendar.reconnect"),
                 e => Text::new("job.failed").arg("error", e.to_string()),
             };
-            return app.end_job_answering(job_id, vec![why], Some(answer(&sync, Wrote::Failed)));
+            return app.end_job_answering(job_id, vec![why], answer(&sync, Wrote::Failed));
         }
     };
 
@@ -84,15 +84,26 @@ pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
         failed: report.too_long.len(),
         ..Counts::default()
     };
+    // An auto-sync of a list that failed before says it only once.
+    let key = (sync.account, sync.source.clone());
+    let quiet = sync.auto_sync && app.tasks.auto.is_failing(&key);
+    let say = |app: &App, text: Text| {
+        if !quiet {
+            app.notice(text);
+        }
+    };
     for title in &report.too_long {
-        app.notice(Text::new("tasks.too_long").arg("title", titled(title)));
+        say(app, Text::new("tasks.too_long").arg("title", titled(title)));
     }
     for failure in &report.failures {
         // What the stop cancelled isn't a failure; the next sync does it.
         if !matches!(failure.error, Error::Cancelled) {
             counts.failed += 1;
             log::warn!("Writing a task to Google failed: {}", failure.error);
-            app.notice(Text::new("calendar.sync_failed").arg("subject", titled(&failure.subject)));
+            say(
+                app,
+                Text::new("calendar.sync_failed").arg("subject", titled(&failure.subject)),
+            );
         }
     }
     // The marker only moves on once everything before it is applied.
@@ -108,20 +119,28 @@ pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
                 clean = false;
                 counts.failed += 1;
                 log::warn!("Writing a synced task failed: {e}");
-                app.notice(Text::new("tasks.write_failed"));
+                say(app, Text::new("tasks.write_failed"));
             }
         }
     }
 
+    if counts.failed == 0 {
+        app.tasks.auto.worked(&key);
+    } else if sync.auto_sync {
+        app.tasks.auto.failed(key);
+    }
+
     google::finish_sync(app, sync.account, |_| {});
     let wrote = Wrote::task_list(sync.account, &sync.source).if_any(counts.wrote());
-    app.end_job_with(job_id, counts.summary(), Some(answer(&sync, wrote)));
+    app.end_job_with(job_id, counts.summary(), answer(&sync, wrote));
 }
 
 // ----------------------------------------------------------------------------
-fn answer(sync: &TaskListSync, wrote: Wrote) -> Answer {
+/// What a sync the user started tells once it ended, as `wrote` says; an
+/// auto-sync's tells nothing (`jobs::Answer`).
+fn answer(sync: &TaskListSync, wrote: Wrote) -> Option<Answer> {
     let done = Text::new("calendar.synced").arg("name", sync.name.as_str());
-    Answer { done, wrote }
+    (!sync.auto_sync).then_some(Answer { done, wrote })
 }
 
 // ----------------------------------------------------------------------------

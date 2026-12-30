@@ -18,7 +18,8 @@ use super::mapping::{
 };
 use super::plan::{build_job, calendar_entity, find_calendar, first_sync_start, local_event};
 use super::sources::take_calendars;
-use crate::auto_sync::{SYNC_EVERY, answered, tick};
+use crate::auto_sync::activated;
+use crate::auto_sync::{answered, tick};
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 use crate::testing::{trashed, words};
 use crate::texts::Text;
@@ -1399,25 +1400,19 @@ fn the_window_active_again_syncs_what_hasnt_looked_at_google_lately() {
     // Another list in flight keeps the run from going out in this test.
     h.app.calendar.auto.listing = Some(key.clone());
     let now = DateTime::now();
-
-    h.app
-        .calendar
-        .auto
-        .next
-        .insert(key.clone(), now.plus_seconds(SYNC_EVERY));
-    activated(&mut h.app, now);
-    let next = &h.app.calendar.auto.next;
-    assert!(next.contains_key(&key), "looked just now");
-
-    let three_minutes_ago = now.plus_seconds(SYNC_EVERY - 3 * 60);
-    h.app
-        .calendar
-        .auto
-        .next
-        .insert(key.clone(), three_minutes_ago);
-    activated(&mut h.app, now);
-    let next = &h.app.calendar.auto.next;
-    assert!(!next.contains_key(&key), "looked 3 minutes ago: due");
+    let auto = |h: &mut Harness, ran: i64| {
+        h.app.calendar.auto.ran(key.clone(), now.plus_seconds(-ran));
+        activated::<CalendarAutoSync>(&mut h.app, now);
+        let due_in = |seconds| {
+            let at = now.plus_seconds(seconds);
+            let keys = [key.clone()];
+            h.app.calendar.auto.first_due(keys, at).is_some()
+        };
+        (due_in(0), due_in(19), due_in(20))
+    };
+    assert_eq!(auto(&mut h, 40), (true, true, true), "40 seconds ago");
+    // The switch isn't lost: once the 30 seconds are over.
+    assert_eq!(auto(&mut h, 10), (false, false, true), "10 seconds ago");
 }
 
 // ------------------------------------------------------------------------

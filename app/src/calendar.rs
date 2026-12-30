@@ -46,7 +46,7 @@ mod mapping;
 mod plan;
 mod sources;
 
-pub(crate) use auto_sync::{CalendarAutoSync, activated, changed, deleted, waiting_delete};
+pub(crate) use auto_sync::{CalendarAutoSync, deleted, waiting_delete};
 pub(crate) use sources::{list_calendars, set_calendar_source};
 
 // ----------------------------------------------------------------------------

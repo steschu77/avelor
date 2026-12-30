@@ -175,9 +175,10 @@ function setSource(cmd, account, id, args) {
   render();
 }
 
-// Switch a checked calendar's auto-sync; the pane follows the account.
-function setCalendarSync(account, calendar, enabled) {
-  rpcCall('set_calendar_sync', { account, calendar, enabled }).catch(e => {
+// Switch the auto-sync of a checked calendar (`cmd` set_calendar_sync, its id
+// in `args`) or task list (set_task_list_sync); the pane follows the account.
+function setSourceSync(cmd, account, args) {
+  rpcCall(cmd, { account, ...args }).catch(e => {
     const message = accountErrorText(e, account);
     if (message) setAccountError({ account, message });
     render();
@@ -372,8 +373,8 @@ function fillPick(box, account, id, source) {
   box.disabled = sourceToggles.has(toggle);
 }
 
-// A task list's row: its check and its name; checked, Sync now
-// (`syncTaskList`).
+// A task list's row: its check and its name; checked, its auto-sync and Sync
+// now (`syncTaskList`).
 function taskListRow(account) {
   const el = accEl('div', 'accounts__calendar');
   const pick = accEl('label', 'accounts__pick');
@@ -384,14 +385,18 @@ function taskListRow(account) {
   let shown = null; // { item, source }
   box.addEventListener('change', () => setTaskListSource(account, shown.item, box.checked));
   const now = syncNowButton(() => syncTaskList(account, shown.source.id, shown.source.name));
-  now.classList.add('accounts__now');
+  const auto = syncCheck(() => setSourceSync('set_task_list_sync', account, { list: shown.source.id, enabled: !shown.source.auto_sync }));
   const fill = ({ item, source, missing }) => {
     shown = { item, source };
     fillPick(box, account, item.id, source);
     name.textContent = item.name;
-    fillSyncNow(now);
+    const synced = !!source && !box.disabled;
+    if (synced) {
+      fillSyncCheck(auto.check, !!source.auto_sync, t('accounts.sync_every'));
+      fillSyncNow(now);
+    }
     placeChildren(pick, [box, name, ...(missing ? [gone] : [])]);
-    placeChildren(el, [pick, ...(source && !box.disabled ? [now] : [])]);
+    placeChildren(el, [pick, ...(synced ? [auto.el, now] : [])]);
   };
   return { el, fill };
 }
@@ -413,7 +418,7 @@ function calendarRow(account) {
   const work = workOf();
   let shown = null; // { calendar, source }
   box.addEventListener('change', () => setCalendarSource(account, shown.calendar, box.checked));
-  const auto = syncCheck(() => setCalendarSync(account, shown.source.id, !shown.source.auto_sync));
+  const auto = syncCheck(() => setSourceSync('set_calendar_sync', account, { calendar: shown.source.id, enabled: !shown.source.auto_sync }));
   const now = syncNowButton(() => syncCalendar(account, shown.source.id, shown.source.name));
 
   const fill = ({ item: calendar, source, missing }) => {

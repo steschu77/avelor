@@ -16,13 +16,9 @@ use super::plan::{
 };
 use super::{SourceKey, find_source, start, two_way};
 use crate::app::App;
-use crate::auto_sync::{AutoSyncs, Look, SYNC_EVERY, Source as SyncSource, Turn, tick};
+use crate::auto_sync::{AutoSyncs, Look, Source as SyncSource, Turn, due};
 use crate::texts::Text;
 use av_vault::schema::remote::CALENDAR_ID;
-
-/// How long after it last looked at Google a calendar syncs when the
-/// window is active again, in seconds.
-const ACTIVATED_AFTER: i64 = 2 * 60;
 
 // ----------------------------------------------------------------------------
 /// The calendars whose auto-sync may run, in the accounts' order: switched
@@ -89,6 +85,11 @@ impl SyncSource for CalendarAutoSync {
     }
 
     // ------------------------------------------------------------------------
+    fn waiting_push(app: &App, id: &Id) -> Option<SourceKey> {
+        waiting_push(app, id)
+    }
+
+    // ------------------------------------------------------------------------
     fn failure(app: &App, (account, calendar_id): &SourceKey) -> Text {
         let source = find_source(app, *account, calendar_id);
         let name = source.map_or_else(|| calendar_id.clone(), |source| source.name);
@@ -130,35 +131,10 @@ impl SyncSource for CalendarAutoSync {
 }
 
 // ----------------------------------------------------------------------------
-/// Entities the vault now holds differently: written by the app
-/// (`App::edit`), saved from an editor, taken in from outside, or
-/// leaving edit mode (`documents::set_editing`). An event that waits to be
-/// pushed makes its calendar's auto-sync due -- unless it is in edit mode,
-/// or new and its card open, whose end is the sync point. Only for a
-/// calendar that syncs on its own, two-way.
-pub(crate) fn changed<'a>(app: &mut App, ids: impl IntoIterator<Item = &'a Id>) {
-    for id in ids {
-        if app.documents.is_editing(id) || app.new_entries.is_open(id) {
-            continue;
-        }
-        if let Some(key) = waiting_push(app, id) {
-            make_due(app, key, &format!("{id} waits to be pushed"));
-        }
-    }
-}
-
-// ----------------------------------------------------------------------------
 /// The event `id` was deleted, and its calendar would delete it in Google
 /// (`waiting_delete`, asked before): its auto-sync is due.
 pub(crate) fn deleted(app: &mut App, id: &Id, key: SourceKey) {
-    make_due(app, key, &format!("{id} was deleted"));
-}
-
-// ----------------------------------------------------------------------------
-/// The auto-sync of `key` is due now, for the reason `why`.
-fn make_due(app: &mut App, key: SourceKey, why: &str) {
-    log::info!("Calendar auto-sync of {}: due, {why}", key.1);
-    app.calendar.auto.due(&key);
+    due::<CalendarAutoSync>(app, &key, &format!("{id} was deleted"));
 }
 
 // ----------------------------------------------------------------------------
@@ -214,17 +190,4 @@ fn editing_sources(app: &App) -> HashSet<SourceKey> {
         .editing()
         .filter_map(|id| app.vault.index().entry(id));
     entries.filter_map(|e| source_of(app, e.doc())).collect()
-}
-
-// ----------------------------------------------------------------------------
-/// The window is active again (`App::on_activated`): a calendar whose
-/// auto-sync last looked at Google 2 minutes ago or more is due -- a change
-/// just made in Google Calendar shows soon -- and the first due runs now.
-pub(crate) fn activated(app: &mut App, now: DateTime) {
-    // Each look sets the next one `SYNC_EVERY` out (`tick`, `start`):
-    // one at least `ACTIVATED_AFTER` ago left the next one that much nearer.
-    let stale = now.plus_seconds(SYNC_EVERY - ACTIVATED_AFTER);
-    let sources = auto_sync_sources(app);
-    app.calendar.auto.due_if_older(&sources, stale);
-    tick::<CalendarAutoSync>(app, now);
 }

@@ -110,7 +110,7 @@ impl LocalTask {
     // ------------------------------------------------------------------------
     /// Whether a two-way sync has something of it to write, if Google changed
     /// nothing.
-    fn wants_push(&self) -> bool {
+    pub fn wants_push(&self) -> bool {
         match self.remote_id {
             Some(_) => self.deleted || self.changed(),
             None => !self.deleted,
@@ -144,6 +144,8 @@ pub struct TaskListJob {
     pub time_min: String,
     /// Write the vault's changes to Google; else they stay pending.
     pub push: bool,
+    /// Google's changes, if listed already (`list_changes`, an auto-sync's).
+    pub listed: Option<Vec<Task>>,
     /// A remote task's synced fields as the local side would store them.
     pub normalize: fn(&Task) -> Fields,
     pub tasks: Vec<LocalTask>,
@@ -154,6 +156,21 @@ pub struct TaskListJob {
     /// Google's ids of those lists that sync, where a task gone from this one
     /// may be.
     pub other_lists: Vec<String>,
+}
+
+impl TaskListJob {
+    // ------------------------------------------------------------------------
+    /// Whether running the job would change anything, given what was listed;
+    /// not listed yet counts as work, as does a first sync, which sets the
+    /// marker. A marker alone doesn't: every sync lists its own writes again.
+    pub fn has_work(&self) -> bool {
+        let (Some(changes), Some(_)) = (&self.listed, &self.updated_min) else {
+            return true;
+        };
+        let (effects, pushes) = plan(self, changes);
+        let marker = |e: &Effect| matches!(e, Effect::SetMarker { .. });
+        !pushes.is_empty() || !effects.iter().all(marker)
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -224,9 +241,26 @@ pub struct SyncOutput {
 /// List the changes of `job`'s list in Google, decide what they do here, and
 /// write the vault's (`TaskListJob::push`).
 pub fn run_sync(client: &Client, cancel: &Cancel, job: &TaskListJob) -> Result<SyncOutput> {
-    let since = job.updated_min.as_deref().map(list_from);
-    let changes = tasks::list_tasks(client, cancel, &job.remote_list_id, since.as_deref())?;
-    Ok(sync(&Api { client, cancel }, job, &changes))
+    let api = Api { client, cancel };
+    if let Some(changes) = &job.listed {
+        return Ok(sync(&api, job, changes));
+    }
+    let since = job.updated_min.as_deref();
+    let changes = list_changes(client, cancel, &job.remote_list_id, since)?;
+    Ok(sync(&api, job, &changes))
+}
+
+// ----------------------------------------------------------------------------
+/// What changed in Google's list `list_id` since `updated_min`, the marker of
+/// the last sync; its open tasks without one. Writes nothing.
+pub fn list_changes(
+    client: &Client,
+    cancel: &Cancel,
+    list_id: &str,
+    updated_min: Option<&str>,
+) -> Result<Vec<Task>> {
+    let since = updated_min.map(list_from);
+    tasks::list_tasks(client, cancel, list_id, since.as_deref())
 }
 
 // ----------------------------------------------------------------------------
@@ -679,6 +713,7 @@ mod tests {
             updated_min: Some(SEEN.into()),
             time_min: FIRST.into(),
             push: false,
+            listed: None,
             normalize,
             tasks,
             elsewhere: vec![],
@@ -970,6 +1005,7 @@ mod tests {
     ) -> (Vec<String>, Vec<Effect>, Report) {
         let job = TaskListJob {
             push: true,
+            listed: None,
             ..job(tasks)
         };
         let SyncOutput {
@@ -1218,6 +1254,7 @@ mod tests {
         let fake = Fake::with(std::slice::from_ref(&old));
         let job = TaskListJob {
             push: true,
+            listed: None,
             elsewhere: vec![local("a", "Old", "Mine")],
             ..job(vec![])
         };
@@ -1260,5 +1297,38 @@ mod tests {
         let mine = vec![local("a", "Old", "Mine")];
         let calls = two_way(&Fake::with(std::slice::from_ref(&echo)), mine, &[echo]).0;
         assert_eq!(calls, [r#"patch a {"title":"Mine"}"#]);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_job_has_work_only_if_something_would_change() {
+        let synced = || LocalTask {
+            etag: Some("new".into()),
+            ..local("t1", "Milk", "Milk")
+        };
+        let with = |tasks, listed| TaskListJob {
+            push: true,
+            listed,
+            ..job(tasks)
+        };
+        assert!(with(vec![synced()], None).has_work(), "not listed yet");
+        assert!(!with(vec![synced()], Some(vec![])).has_work());
+        let echo = Some(vec![remote("t1", "Milk")]);
+        assert!(!with(vec![synced()], echo).has_work(), "its own write");
+        let new = Some(vec![remote("t2", "Eggs")]);
+        assert!(with(vec![synced()], new).has_work());
+        let first = TaskListJob {
+            updated_min: None,
+            ..with(vec![], Some(vec![]))
+        };
+        assert!(first.has_work(), "the marker is set");
+
+        let changed = || vec![local("t1", "Milk", "Oat milk")];
+        assert!(with(changed(), Some(vec![])).has_work());
+        let one_way = TaskListJob {
+            push: false,
+            ..with(changed(), Some(vec![]))
+        };
+        assert!(!one_way.has_work(), "a change here waits under Read");
     }
 }

@@ -139,8 +139,9 @@ An auto-synced calendar also syncs sooner:
   wait. A new event isn't synced on its own either until its card is left;
   Sync now finishes it and takes it along (`saving.md#new-entries`).
 - Switching back to the app syncs the calendars that haven't asked Google
-  in the last 2 minutes, the first at once and one more with each tick, so
-  a change just made in Google Calendar shows soon.
+  in the last 30 seconds, the first at once and one more with each tick, and
+  the others once those 30 seconds are over, so a change just made in Google
+  Calendar shows soon.
 
 ## Flows
 
@@ -220,6 +221,6 @@ sequenceDiagram
   makes its auto-synced, two-way calendar due — when it leaves edit mode
   (`DocumentState::is_editing`, `saving.md#edit-mode`), or at once
   when written by the app (`App::edit`), saved outside edit mode or
-  taken in (`calendar::changed`); deleting a synced event makes it due
-  (`waiting_delete`); the window active again makes due the calendars that
-  last looked at Google 2+ minutes ago (`calendar::activated`).
+  taken in (`App::changed`); deleting a synced event makes it due
+  (`waiting_delete`); the window active again makes each calendar due
+  30 seconds after its last look at Google (`auto_sync::activated`).

@@ -37,8 +37,7 @@ export function readsContacts(account) {
 
 // Sources: what a connected account feeds into the vault. Email and contacts
 // follow the granted access; calendars are the ones checked on its
-// pane (`account.calendars`), task lists likewise (`account.task_lists`,
-// synced only when asked). `autoSync`: the host syncs it on its own.
+// pane (`account.calendars`), task lists likewise (`account.task_lists`). `autoSync`: the host syncs it on its own.
 export function accountSources(account) {
   if (account.kind !== 'google' || account.status !== 'connected') return [];
   const { id, scope = {}, email = t('sidebar.email') } = account;
@@ -73,6 +72,7 @@ export function accountSources(account) {
         key: `${id}\ntasks\n${list.id}`, kind: 'tasks', account: id,
         list: list.id, name: list.name, icon: KIND_ICONS['task-list'].icon,
         also: t('sidebar.sync_tasks_also'),
+        autoSync: !!list.auto_sync,
       });
     }
   }

@@ -1,6 +1,7 @@
 //! The auto-syncs (architecture.md#the-clock): when each may run next, its
 //! quiet look, and what every source does around it. A source (`Source`)
-//! brings its look and what becomes of what it found.
+//! brings its look, what becomes of what it found, and what of the vault waits
+//! for it (its sync points: `changed`, `activated`).
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
+use av_utils::id::Id;
 
 use crate::app::App;
 use crate::texts::Text;
@@ -17,6 +19,11 @@ use crate::texts::Text;
 // ----------------------------------------------------------------------------
 /// How often an auto-sync runs (an account's email, a calendar), in seconds.
 pub const SYNC_EVERY: i64 = 15 * 60;
+
+// ----------------------------------------------------------------------------
+/// How long after its last look at Google a source looks again once the
+/// window is active again (`activated`), in seconds.
+const ACTIVATED_AFTER: i64 = 30;
 
 // ----------------------------------------------------------------------------
 /// The auto-syncs of one kind (an account's email, a calendar, an account's
@@ -28,6 +35,8 @@ pub struct AutoSyncs<K> {
     /// When each may run next; none: at the next chance. Cleared when a
     /// vault opens.
     pub(crate) next: HashMap<K, DateTime>,
+    /// When each ran last.
+    ran: HashMap<K, DateTime>,
     /// The one whose list or search is in flight.
     pub(crate) listing: Option<K>,
     /// Those whose last auto-sync failed: only the first failure is shown.
@@ -39,6 +48,7 @@ impl<K> Default for AutoSyncs<K> {
         Self {
             every: SYNC_EVERY,
             next: HashMap::new(),
+            ran: HashMap::new(),
             listing: None,
             failing: HashSet::new(),
         }
@@ -87,7 +97,8 @@ impl<K: Eq + Hash + Clone> AutoSyncs<K> {
     // ------------------------------------------------------------------------
     /// `key` was synced at `at`: it runs next a run's interval later.
     pub fn ran(&mut self, key: K, at: DateTime) {
-        self.next.insert(key, at.plus_seconds(self.every));
+        self.next.insert(key.clone(), at.plus_seconds(self.every));
+        self.ran.insert(key, at);
     }
 
     // ------------------------------------------------------------------------
@@ -103,11 +114,13 @@ impl<K: Eq + Hash + Clone> AutoSyncs<K> {
     }
 
     // ------------------------------------------------------------------------
-    /// Those of `keys` whose next run was set before `stale` are due at
-    /// once.
-    pub fn due_if_older(&mut self, keys: &[K], stale: DateTime) {
-        self.next
-            .retain(|key, at| !keys.contains(key) || *at > stale);
+    /// Each runs again `seconds` after its last run, if not sooner.
+    pub fn due_after(&mut self, seconds: i64) {
+        for (key, at) in &mut self.next {
+            if let Some(ran) = self.ran.get(key) {
+                *at = (*at).min(ran.plus_seconds(seconds));
+            }
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -130,6 +143,7 @@ impl<K: Eq + Hash + Clone> AutoSyncs<K> {
     /// A vault opened: every auto-sync is due, and no failure said.
     pub fn clear(&mut self) {
         self.next.clear();
+        self.ran.clear();
         self.failing.clear();
     }
 }
@@ -178,6 +192,12 @@ pub trait Source: 'static {
     /// answered.
     fn is_on(app: &App, key: &Self::Key) -> bool;
 
+    /// The source the entity `id` waits to be written to, if its auto-sync is
+    /// on: a change here makes it due (`changed`).
+    fn waiting_push(_app: &App, _id: &Id) -> Option<Self::Key> {
+        None
+    }
+
     /// What the status bar says when the auto-sync of `key` failed.
     fn failure(app: &App, key: &Self::Key) -> Text;
 
@@ -208,6 +228,39 @@ pub fn tick<S: Source>(app: &mut App, now: DateTime) {
     app.run(look, move |app, result| {
         answered::<S>(app, key, root, result)
     });
+}
+
+// ----------------------------------------------------------------------------
+/// The vault holds the entities `ids` differently now, or they left edit mode
+/// (`App::changed`): one that waits to be written makes its source of `S` due
+/// -- unless it is in edit mode, or new and its card open, whose end is the
+/// sync point.
+pub(crate) fn changed<S: Source>(app: &mut App, ids: &[Id]) {
+    for id in ids {
+        if app.documents.is_editing(id) || app.new_entries.is_open(id) {
+            continue;
+        }
+        if let Some(key) = S::waiting_push(app, id) {
+            due::<S>(app, &key, &format!("{id} waits to be pushed"));
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The auto-sync of `key` is due now, for the reason `why`.
+pub(crate) fn due<S: Source>(app: &mut App, key: &S::Key, why: &str) {
+    log::info!("{} of {key:?}: due, {why}", S::NAME);
+    S::schedule(app).due(key);
+}
+
+// ----------------------------------------------------------------------------
+/// The window is active again (`App::on_activated`): each source of `S` is due
+/// 30 seconds after its last look at Google, so a change just made there shows
+/// soon, and switching to and fro doesn't ask each time. The first that is due
+/// already runs now, the others with the clock.
+pub(crate) fn activated<S: Source>(app: &mut App, now: DateTime) {
+    S::schedule(app).due_after(ACTIVATED_AFTER);
+    tick::<S>(app, now);
 }
 
 // ----------------------------------------------------------------------------
