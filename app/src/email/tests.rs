@@ -1008,14 +1008,19 @@ fn a_fetch_wrote_one_email(origin: Origin) {
 
 // ------------------------------------------------------------------------
 #[test]
-fn a_fetch_with_the_analysis_on_needs_a_model_and_remembers_it() {
+fn a_fetch_with_the_analysis_on_needs_a_model() {
     let mut h = with_google("email-fetch-analysis", EMAIL, &[]);
     let model = json!({ "account": Id::generate(), "model": "m" });
-    let fetch = |level: &str| {
+    let set = |h: &mut Harness, level: &str| {
         let analysis = json!({ "level": level, "model": model });
-        json!({ "account": CONNECTED, "ids": [], "analysis": analysis })
+        let args = json!({ "account": CONNECTED, "analysis": analysis });
+        let sent = h.call("set_fetch_email", args);
+        assert_eq!(shape(&sent), ["account", "reply"]);
+        assert_eq!(sent[0]["data"]["fetch_email"]["analysis"], analysis);
     };
-    let sent = h.call("email_fetch", fetch("lite"));
+    let fetch = json!({ "account": CONNECTED, "ids": [] });
+    set(&mut h, "lite");
+    let sent = h.call("email_fetch", fetch.clone());
     assert_eq!(shape(&sent), ["reply"], "nothing fetched: {sent:?}");
     assert_eq!(sent[0]["err"]["code"], "invalid_argument");
     assert_eq!(
@@ -1023,9 +1028,9 @@ fn a_fetch_with_the_analysis_on_needs_a_model_and_remembers_it() {
         "For the email analysis, the picked model\u{2019}s account is gone; pick another model."
     );
     let file = h.vault().join(".avelor/accounts/google_a.yaml");
-    assert!(!fs::read_to_string(&file).unwrap().contains("analysis"));
 
-    let sent = h.call("email_fetch", fetch("off"));
+    set(&mut h, "off");
+    let sent = h.call("email_fetch", fetch);
     assert!(sent.iter().any(|m| m["ok"]["job"].is_string()), "{sent:?}");
     h.run_queue();
     let text = fs::read_to_string(&file).unwrap();
@@ -1069,11 +1074,13 @@ fn the_auto_syncs_analysis_is_stored_as_given() {
 
 // ------------------------------------------------------------------------
 #[test]
-fn a_fetch_remembers_its_attachments() {
+fn a_fetch_takes_the_attachments_set() {
     let mut h = with_google("email-fetch-attachments", EMAIL, &[]);
     let attachments = json!({ "enabled": false, "patterns": ["*.pdf"], "max-size": 10 });
-    let args = json!({ "account": CONNECTED, "ids": [], "attachments": attachments });
-    let mut sent = h.call("email_fetch", args);
+    let args = json!({ "account": CONNECTED, "attachments": attachments });
+    h.call("set_fetch_email", args);
+    let fetch = json!({ "account": CONNECTED, "ids": [] });
+    let mut sent = h.call("email_fetch", fetch.clone());
     assert!(sent.iter().any(|m| m["ok"]["job"].is_string()), "{sent:?}");
     h.run_queue();
     sent.extend(parse(&h.take()));
@@ -1086,8 +1093,9 @@ fn a_fetch_remembers_its_attachments() {
     // Read on, the pick is checked first.
     let model = json!({ "account": Id::generate(), "model": "m" });
     let attachments = json!({ "enabled": true, "read": true, "models": { "read": model } });
-    let args = json!({ "account": CONNECTED, "ids": [], "attachments": attachments });
-    let sent = h.call("email_fetch", args);
+    let args = json!({ "account": CONNECTED, "attachments": attachments });
+    h.call("set_fetch_email", args);
+    let sent = h.call("email_fetch", fetch);
     assert_eq!(shape(&sent), ["reply"], "nothing fetched: {sent:?}");
     assert_eq!(
         shown(&sent[0]["err"]["text"]),

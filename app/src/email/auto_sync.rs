@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use av_google::gmail::{self, EmailFilter};
 use av_utils::datetime::DateTime;
-use av_utils::error::Error;
+use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
 use serde::Deserialize;
@@ -64,9 +64,16 @@ pub fn set_email_sync(app: &mut App, req: Req, change: SyncChange) {
         }
         true
     });
+    answer_saved(app, req, change.account, updated);
+}
+
+// ----------------------------------------------------------------------------
+/// Answer a change of the settings of `account`, saved or not (`updated`),
+/// after the `account` event.
+pub(super) fn answer_saved(app: &mut App, req: Req, account: Id, updated: Result<bool>) {
     match updated {
         Ok(_) => {
-            google::post(app, change.account);
+            google::post(app, account);
             req.ok(());
         }
         Err(Error::NotFound) => req.err(Error::NotFound),

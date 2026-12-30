@@ -16,6 +16,7 @@ use serde_json::json;
 
 use super::Origin;
 use super::apply::{Saved, Stored, apply_email};
+use super::auto_sync::answer_saved;
 use super::entities::Downloaded;
 use crate::analysis::{self, Batch};
 use crate::app::App;
@@ -162,24 +163,46 @@ pub(crate) struct FetchRequest {
     pub(super) filter: FetchFilter,
     #[serde(default)]
     auto_update: bool,
-    /// Remembered like the filter; with a level other than off, the new
-    /// emails are analysed after the fetch.
-    #[serde(default)]
-    pub(super) analysis: Option<Analysis>,
-    /// Remembered like the filter; enabled, the emails' attachments are saved.
-    #[serde(default)]
-    pub(super) attachments: Option<AttachmentSettings>,
 }
 
 // ----------------------------------------------------------------------------
-/// `email_fetch {account, ids, replace?, filter?, auto_update?, analysis?,
-/// attachments?}`: fetch the emails into the vault as a job, answering
+/// `set_fetch_email`'s args: the settings that change.
+#[derive(Deserialize)]
+pub(crate) struct FetchChange {
+    account: Id,
+    #[serde(default)]
+    analysis: Option<Analysis>,
+    #[serde(default)]
+    attachments: Option<AttachmentSettings>,
+}
+
+// ----------------------------------------------------------------------------
+/// `set_fetch_email {account, analysis?, attachments?}`: change what Fetch
+/// email does with the account's new emails; the picks are checked when it
+/// fetches. Answered after the `account` event.
+pub fn set_fetch_email(app: &mut App, req: Req, change: FetchChange) {
+    let updated = app.google.update(change.account, |account| {
+        let email = account.fetch_email_mut();
+        if let Some(analysis) = change.analysis {
+            email.analysis = Some(analysis);
+        }
+        if let Some(attachments) = change.attachments {
+            email.attachments = Some(attachments);
+        }
+        true
+    });
+    answer_saved(app, req, change.account, updated);
+}
+
+// ----------------------------------------------------------------------------
+/// `email_fetch {account, ids, replace?, filter?, auto_update?}`: fetch the
+/// emails into the vault as a job, answering
 /// `{job}` once it started. The job's events follow, an `entity` event per
 /// email and attachment written (with `content` for a replaced body), a
 /// `notice` per email that failed, and finally the account (`account`: its
-/// last fetch and sync). The filter, mode, analysis and attachments are
-/// remembered in the account first. With the analysis on, or the
-/// attachments read, their picks are checked first (`AiAccounts::choose`):
+/// last fetch and sync). The filter and mode are remembered in the account
+/// first. With its analysis on, or its attachments read
+/// (`set_fetch_email`), their picks are checked first (`AiAccounts::choose`):
 /// refused, nothing is fetched; else the attachments are read and the new
 /// emails analysed after the fetch. Refused while the vault is indexed.
 pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
@@ -198,13 +221,16 @@ pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
         Ok(client) => client,
         Err(e) => return google::refuse_account(req, e),
     };
-    let analysis = request.analysis.clone().filter(Analysis::is_on);
+    let settings = app.google.get(account).ok().and_then(|a| a.fetch_email());
+    let analysis = settings.and_then(|s| s.analysis.clone());
+    let analysis = analysis.filter(Analysis::is_on);
+    let attachments = settings.and_then(|s| s.attachments.clone());
+    let attachments = attachments.filter(|a| a.enabled);
     if let Some(analysis) = &analysis
         && let Err(refusal) = analysis.check(&app.ai, analysis::email_analysis())
     {
         return req.fail(refusal.error, refusal.text);
     }
-    let attachments = request.attachments.clone().filter(|a| a.enabled);
     if let Some(reading) = attachments.as_ref().filter(|a| a.read) {
         let picked = reading.model(READ_STEP);
         if let Err(refusal) = app
@@ -217,8 +243,6 @@ pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
     let remembered = Remembered {
         filter: request.filter,
         auto_update: request.auto_update,
-        analysis: request.analysis,
-        attachments: request.attachments,
     };
     remember_settings(app, account, remembered);
 
@@ -418,21 +442,16 @@ pub(super) fn find_account_email(app: &App, account: Id) -> String {
 struct Remembered {
     pub(super) filter: FetchFilter,
     auto_update: bool,
-    pub(super) analysis: Option<Analysis>,
-    pub(super) attachments: Option<AttachmentSettings>,
 }
 
 // ----------------------------------------------------------------------------
-/// Store the page's filter, mode, analysis and attachments in the account
-/// file (best effort: a failed save only costs the pre-filled form next
+/// Store the page's filter and mode in the account file (best effort: a failed save only costs the pre-filled form next
 /// time).
 fn remember_settings(app: &mut App, account: Id, remembered: Remembered) {
     let remembered = app.google.update(account, |account| {
         let email = account.fetch_email_mut();
         email.filter = remembered.filter;
         email.auto_update = remembered.auto_update;
-        email.analysis = remembered.analysis;
-        email.attachments = remembered.attachments;
         true
     });
     if let Err(e) = remembered {

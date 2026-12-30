@@ -63,9 +63,8 @@ export function openEmailFetch(account_id) {
 
   const saved = account.fetch_email;
   const filter = { labels: [], from: [], to: [], words: '', ...structuredClone(saved?.filter ?? {}) };
-  if (!saved || (filter.since === 'last' && !saved.last_fetch)) {
-    filter.since = saved?.last_fetch ? 'last' : 'week';
-  }
+  // Settings saved before the first fetch leave the filter without a date.
+  if (!saved?.last_fetch && (!filter.since || filter.since === 'last')) filter.since = 'week';
   const before = filter.before ? new Date(filter.before) : null;
   if (before) before.setDate(before.getDate() - 1); // stored exclusive, shown inclusive
 
@@ -77,8 +76,7 @@ export function openEmailFetch(account_id) {
       to: filter.since === 'custom' && before ? emailDateInput(before) : '',
     },
     auto: saved?.auto_update ?? true,
-    analysis: { ...AI_ANALYSIS_OFF, ...saved?.analysis },
-    attachments: { ...EMAIL_ATTACHMENTS_OFF, ...saved?.attachments },
+    ...emailSavedSettings(account),
     searching: false, // while a `email_search` / `email_headers` is answered
     error: null,
     matches: null, // [{ id, in_vault }] of the last search
@@ -338,6 +336,30 @@ function emailShowPage(page) {
   scheduleRenderEmailMatches();
 }
 
+// Fetch email's attachments and analysis as `account` has them.
+function emailSavedSettings(account) {
+  const saved = account?.fetch_email;
+  return {
+    analysis: { ...AI_ANALYSIS_OFF, ...saved?.analysis },
+    attachments: { ...EMAIL_ATTACHMENTS_OFF, ...saved?.attachments },
+  };
+}
+
+// Save `change` of the attachments or the analysis: the jobs of a fetch look
+// them up there. One that wasn't saved is taken back, with why under Fetch.
+function emailSetFetch(change) {
+  const m = email;
+  m.fetchError = null;
+  rpcCall('set_fetch_email', { account: m.account, ...change }).catch(e => {
+    if (email !== m) return;
+    Object.assign(m, emailSavedSettings(accounts.get(m.account)));
+    m.fetchError = e.message;
+    renderEmailAttachmentsSection();
+    renderEmailAnalysisSection();
+    scheduleRenderEmailMatches();
+  });
+}
+
 // The selected emails already in the vault: their bodies get replaced.
 function emailReplacing() {
   return email.matches?.filter(m => m.in_vault && email.selected.has(m.id)) ?? [];
@@ -364,8 +386,7 @@ function emailFetch() {
   const ids = m.matches.filter(match => m.selected.has(match.id)).map(match => match.id);
   const filter = m.listFilter ? JSON.parse(m.listFilter) : emailHostFilter();
   const args = {
-    account: m.account, ids, replace, filter, auto_update: m.auto, analysis: m.analysis,
-    attachments: m.attachments,
+    account: m.account, ids, replace, filter, auto_update: m.auto,
   };
   // Once the fetch runs, the page closes; the job card shows it.
   rpcCall('email_fetch', args).then(({ job }) => {
@@ -402,9 +423,11 @@ function renderEmailPage() {
   filter.append(renderEmailFilterForm(email.form));
   form.append(section, filter);
 
-  // the attachments and the analysis, each changed in `email` and filled
+  // the attachments and the analysis, each changed in `email`, saved at once
+  // and filled
   els.attachments = emailAttachmentsPart('email-fetch', attachments => {
     email.attachments = attachments;
+    emailSetFetch({ attachments });
     renderEmailAttachmentsSection();
     scheduleRenderEmailMatches();
   });
@@ -417,6 +440,7 @@ function renderEmailPage() {
 
   els.analysis = emailAnalysisPart(analysis => {
     email.analysis = analysis;
+    emailSetFetch({ analysis });
     renderEmailAnalysisSection();
     scheduleRenderEmailMatches();
   }, true);

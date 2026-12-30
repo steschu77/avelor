@@ -74,7 +74,7 @@ switched on, then since its last complete run.
 ## Attachments <a id="attachments"></a>
 
 A filter can save the files its emails bring: Fetch email's (section 2,
-Attachments, remembered with the filter as `fetch-email.attachments`) and each
+Attachments, saved at once as `fetch-email.attachments`) and each
 auto-sync's (under its filter, `fetch-email.auto-sync.attachments`;
 `accounts.md#google-file`). It is off by default; on, it takes the file
 types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
@@ -145,7 +145,7 @@ end on their job cards, so the fetch's notice is its one.
 ## Email analysis <a id="analysis"></a>
 
 A filter can have its new email analysed: Fetch email's (section 3,
-Analysis, remembered with the filter as `fetch-email.analysis`) and each
+Analysis, saved at once as `fetch-email.analysis`) and each
 auto-sync's (under its filter, `fetch-email.auto-sync.analysis`;
 `accounts.md#google-file`). It is off by default. A filter's analysis has
 a level, Off, Lite or Medium, and the model it runs with, picked as every
@@ -276,7 +276,7 @@ feature picks its model (`accounts.md#model-choice`).
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| G3 | Fetch email | Email source's Fetch email… → `openEmailFetch` (`features/import/email.js`) in the expanded vault area → `email_labels`; filter edits (500 ms debounce) → `email_search` (Auto-update; Manual: on Update); paging → `email_headers`; the attachments' types, size and reading, with its model; the analysis's level and model; Fetch or Ctrl+Enter → `email_fetch` | answers `{labels}`, `{matches, truncated, headers}`, `{headers}`; then `email_fetch` → `ok {job}` (page closes), job events, `entity` / `content` per email, `entity` per attachment, `account`; the job's end reads the matches again; then G7, G5 | emails in `Email/`, their attachments in `Attachments/`; filter remembered |
+| G3 | Fetch email | Email source's Fetch email… → `openEmailFetch` (`features/import/email.js`) in the expanded vault area → `email_labels`; filter edits (500 ms debounce) → `email_search` (Auto-update; Manual: on Update); paging → `email_headers`; the attachments' types, size and reading, with its model; the analysis's level and model, each saved at once (`set_fetch_email`); Fetch or Ctrl+Enter → `email_fetch` | answers `{labels}`, `{matches, truncated, headers}`, `{headers}`; then `email_fetch` → `ok {job}` (page closes), job events, `entity` / `content` per email, `entity` per attachment, `account`; the job's end reads the matches again; then G7, G5 | emails in `Email/`, their attachments in `Attachments/`; filter remembered |
 | G4 | Auto-sync email | Email row of the account pane → Auto-sync check, filter form (500 ms debounce), its attachments, its analysis | `set_email_sync {account, enabled?, filter?, analysis?, attachments?}` → `account`; later, on the clock: a quiet `list_message_ids` → for new email a "Syncing email" job, `entity` per email and attachment, `account`; then G7, G5 | emails in `Email/` on their own |
 | G6 | Open an attachment | the card's Attachments block: Open, or a double-click on a row; an attachment's card: its File row's Open → `openOriginal` (`features/selection.js`) | `open_file {id}` → `on_ui` → ShellExecute (a `FileLauncher` on Linux) | the file in its app |
 | G7 | Read attachments | a fetch or an auto-sync run with Read on ends with saved files, or a Replace's without text | `attachments::read` → `AiAccounts::choose` (refused: a `notice`) → job "Reading attachments"; per document `step_for`, for an image or a PDF `check_limit`, then `reader::read` on a worker (an image, or a PDF's scans or the whole file, by `reader::ask`; a PDF's text layer and a text file without a model); `set_content` through the vault edit → `entity`, `content`, `job`, `account`; at the end one `notice` for the failures, then G5 | the files' text in their documents |
