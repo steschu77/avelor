@@ -39,6 +39,7 @@ pub fn show_error(title: &str, text: &str) {
 /// The folder the user picks in a dialog owned by `owner`; `None` if the
 /// dialog was cancelled.
 pub fn pick_folder(owner: &Owner, title: &str) -> Option<PathBuf> {
+    // SAFETY: COM is up on the UI thread, which alone opens dialogs.
     unsafe {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
@@ -73,6 +74,7 @@ pub fn pick_file(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Optio
 
 // ----------------------------------------------------------------------------
 fn item_path(item: &IShellItem) -> Option<PathBuf> {
+    // SAFETY: the shell leaves freeing the string to us.
     unsafe {
         let raw = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
         let path = raw.to_string().ok().map(PathBuf::from);

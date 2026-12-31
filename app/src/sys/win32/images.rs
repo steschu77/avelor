@@ -48,6 +48,8 @@ impl Drop for ComThread {
     // ------------------------------------------------------------------------
     fn drop(&mut self) {
         if self.initialized {
+            // SAFETY: a worker keeps this in a local, so it ends on the
+            // thread `new` ran on.
             unsafe { CoUninitialize() };
         }
     }
@@ -58,6 +60,7 @@ impl Drop for ComThread {
 /// by its EXIF orientation, keeping its aspect; never scaled up. Needs COM
 /// on the thread (`ComThread`).
 pub fn preview(path: &Path, max_w: u32, max_h: u32) -> Result<Vec<u8>> {
+    // SAFETY: the caller has COM on this thread.
     unsafe {
         let factory: IWICImagingFactory =
             CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
@@ -112,6 +115,7 @@ pub fn preview_bytes(bytes: &[u8], max_w: u32, max_h: u32) -> Result<Vec<u8>> {
 /// The EXIF orientation of `frame` (`System.Photo.Orientation`, 1 to 8);
 /// 1, upright, if it has none.
 unsafe fn orientation(frame: &IWICBitmapFrameDecode) -> u16 {
+    // SAFETY: `vt` says which field of the union holds the value.
     unsafe {
         let Ok(reader) = frame.GetMetadataQueryReader() else {
             return 1;
@@ -161,6 +165,7 @@ unsafe fn encode(
     source: &IWICBitmapSource,
     format: &GUID,
 ) -> Result<Vec<u8>> {
+    // SAFETY: the caller has COM on this thread.
     unsafe {
         let stream = SHCreateMemStream(None).ok_or(windows::core::Error::from(E_OUTOFMEMORY))?;
         let encoder = factory.CreateEncoder(format, std::ptr::null())?;

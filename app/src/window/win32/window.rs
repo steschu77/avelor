@@ -100,6 +100,7 @@ impl UiSignal {
         if self.hwnd == 0 {
             return;
         }
+        // SAFETY: Windows refuses the handle of a window that is gone.
         unsafe {
             let hwnd = HWND(self.hwnd as *mut _);
             let _ = PostMessageW(Some(hwnd), msg, WPARAM(wparam), LPARAM(0));
@@ -172,6 +173,8 @@ impl WindowProc {
             failure: RefCell::new(None),
         });
 
+        // SAFETY: `window` lives as long as the window, whose messages read
+        // it (`WindowProc`).
         let hwnd = unsafe {
             CreateWindowExW(
                 Default::default(),
@@ -219,9 +222,10 @@ impl WindowProc {
     // ------------------------------------------------------------------------
     /// Run `f` with the window object of `hwnd`, unless the window is gone.
     pub fn with_window(hwnd: HWND, f: impl FnOnce(&WindowProc)) {
-        // Set from `WM_NCCREATE` to `WM_NCDESTROY`, while the object is
-        // alive: its owner keeps it until the message loop has ended.
         let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const WindowProc;
+        // SAFETY: `ptr` is set from `WM_NCCREATE` to `WM_NCDESTROY`, while
+        // the object is alive: its owner keeps it until the message loop has
+        // ended.
         if let Some(window) = unsafe { ptr.as_ref() } {
             f(window);
         }
@@ -420,6 +424,9 @@ impl WindowProc {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        // SAFETY: `WM_NCCREATE`'s `lparam` is a `CREATESTRUCTW` with the
+        // pointer `create` gave; until `WM_NCDESTROY` the window's data is
+        // that pointer, to an object that outlives it (`WindowProc`).
         unsafe {
             if msg == WM_NCCREATE {
                 let cs = lparam.0 as *const CREATESTRUCTW;
@@ -472,6 +479,8 @@ impl WindowProc {
             WM_SETTINGCHANGE => {
                 let area = PCWSTR(lparam.0 as *const u16);
                 if !area.is_null()
+                    // SAFETY: with `WM_SETTINGCHANGE`, `lparam` is null or a
+                    // string ended by a null.
                     && unsafe { area.to_string() }.is_ok_and(|a| a == "ImmersiveColorSet")
                 {
                     self.follow_theme();

@@ -1080,6 +1080,9 @@ abort. Where the bundle lands and how to measure the size:
   page the pieces named in `architecture.md#page` and `architecture.md#css`.
   A new shared helper replaces every existing copy of its pattern in the
   same change.
+- **Unsafe code** gets a `// SAFETY:` comment where it is sound for a reason
+  the code doesn't show: who frees a string, which thread it needs, what the
+  API promises, what callers must keep to.
 - **Formatting**: Rust code is rustfmt-formatted; `cargo fmt --all` is
   fine on any file at any time. The page's scripts have two spaces, single
   quotes and one `import` per module, which the bundler checks.

@@ -101,6 +101,7 @@ pub fn mark_downloaded(path: &Path) {
 
 // ----------------------------------------------------------------------------
 fn known_folder(id: &windows::core::GUID) -> Result<PathBuf> {
+    // SAFETY: the shell leaves freeing the string to us.
     unsafe {
         let path = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).map_err(Error::from)?;
         let result = path.to_string().map(PathBuf::from);

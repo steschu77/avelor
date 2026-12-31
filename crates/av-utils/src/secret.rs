@@ -29,6 +29,7 @@ fn input_blob(data: &[u8]) -> CRYPT_INTEGER_BLOB {
 /// Copy a DPAPI-allocated output blob into a Vec and free it.
 #[cfg(target_os = "windows")]
 unsafe fn take_output_blob(blob: CRYPT_INTEGER_BLOB) -> Vec<u8> {
+    // SAFETY: callers pass a blob DPAPI allocated, which is ours to free.
     unsafe {
         let bytes = std::slice::from_raw_parts(blob.pbData, blob.cbData as usize).to_vec();
         let _ = LocalFree(Some(HLOCAL(blob.pbData as *mut _)));

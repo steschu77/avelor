@@ -157,6 +157,8 @@ impl Db {
 
     // ------------------------------------------------------------------------
     fn error(&self, code: c_int) -> Error {
+        // SAFETY: the message is never null, and valid until the connection's
+        // next call.
         let msg = unsafe { CStr::from_ptr(sqlite3_errmsg(self.0.as_ptr())) };
         Error::Sqlite {
             code,
@@ -168,7 +170,7 @@ impl Db {
 impl Drop for Db {
     // ------------------------------------------------------------------------
     fn drop(&mut self) {
-        // Its statements borrow it, so they are finalized already.
+        // SAFETY: its statements borrow it, so they are finalized already.
         unsafe {
             sqlite3_close(self.0.as_ptr());
         }
@@ -186,6 +188,7 @@ pub(crate) struct Stmt<'db> {
 impl Stmt<'_> {
     // ------------------------------------------------------------------------
     pub(crate) fn bind_i64(&mut self, index: c_int, value: i64) -> Result<()> {
+        // SAFETY: SQLite refuses an index out of range.
         let code = unsafe { sqlite3_bind_int64(self.raw.as_ptr(), index, value) };
         self.db.check(code)
     }
@@ -227,6 +230,8 @@ impl Stmt<'_> {
 
     // ------------------------------------------------------------------------
     pub(crate) fn column_i64(&self, column: c_int) -> i64 {
+        // SAFETY: callers read a row's own columns, after `step` returned
+        // true.
         unsafe { sqlite3_column_int64(self.raw.as_ptr(), column) }
     }
 
@@ -241,6 +246,7 @@ impl Stmt<'_> {
         }
         let bytes = unsafe { sqlite3_column_bytes(self.raw.as_ptr(), column) };
         let bytes = usize::try_from(bytes).ok()?;
+        // SAFETY: SQLite keeps `text` until the statement's next call.
         let text = unsafe { std::slice::from_raw_parts(text, bytes) };
         String::from_utf8(text.to_vec()).ok()
     }

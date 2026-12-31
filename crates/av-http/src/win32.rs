@@ -73,6 +73,7 @@ impl Session {
 /// and body.
 pub(crate) fn send(request: &Request, cancel: Cancel) -> Result<(u16, Body)> {
     let target = crack_url(&request.url)?;
+    // SAFETY: `crack_url` ends `target.host` by a null.
     let connect = Handle::new(unsafe {
         WinHttpConnect(
             request.client.session.0.raw(),
@@ -86,6 +87,7 @@ pub(crate) fn send(request: &Request, cancel: Cancel) -> Result<(u16, Body)> {
     } else {
         WINHTTP_OPEN_REQUEST_FLAGS(0)
     };
+    // SAFETY: `crack_url` ends `target.object` by a null.
     let raw = unsafe {
         WinHttpOpenRequest(
             connect.raw(),
@@ -108,6 +110,8 @@ pub(crate) fn send(request: &Request, cancel: Cancel) -> Result<(u16, Body)> {
     let len = u32::try_from(request.body.len()).map_err(|_| Error::InvalidArgument {
         arg: format!("request body of {} bytes", request.body.len()),
     })?;
+    // SAFETY: WinHTTP reads the body until the response has arrived, which
+    // this function waits for.
     handle.call(|h| unsafe {
         WinHttpSendRequest(
             h,
@@ -232,7 +236,7 @@ impl Body {
 /// A request handle as its `Cancel` holds it (`Cancel::on_cancel`).
 struct Abort(*mut c_void);
 
-// WinHTTP handles may be closed from any thread.
+// SAFETY: a WinHTTP handle may be closed from any thread.
 unsafe impl Send for Abort {}
 
 impl Abort {
@@ -253,7 +257,7 @@ pub(crate) struct RequestHandle {
     hook: Hook,
 }
 
-// WinHTTP handles may be used and closed from any thread.
+// SAFETY: a WinHTTP handle may be used and closed from any thread.
 unsafe impl Send for RequestHandle {}
 
 impl RequestHandle {
@@ -305,8 +309,9 @@ impl Drop for RequestHandle {
 /// An owned WinHTTP session or connection handle, closed on drop.
 pub(crate) struct Handle(*mut c_void);
 
-// WinHTTP handles may be used and closed from any thread.
+// SAFETY: a WinHTTP handle may be used and closed from any thread.
 unsafe impl Send for Handle {}
+// SAFETY: as for `Send`, also by several at once.
 unsafe impl Sync for Handle {}
 
 impl Handle {
@@ -334,6 +339,7 @@ impl Drop for Handle {
 
 // ----------------------------------------------------------------------------
 pub(crate) fn close(raw: *mut c_void) {
+    // SAFETY: the callers own `raw` and close it once.
     unsafe {
         let _ = WinHttpCloseHandle(raw);
     }
@@ -372,6 +378,7 @@ pub(crate) fn crack_url(url: &str) -> Result<Target> {
         dwExtraInfoLength: u32::MAX,
         ..Default::default()
     };
+    // SAFETY: the pointers in `parts` go into `wide`, which outlives them.
     unsafe { WinHttpCrackUrl(&wide, 0, &mut parts) }.map_err(from_win)?;
 
     let piece = |ptr: PWSTR, len: u32| -> &[u16] {
