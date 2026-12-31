@@ -225,7 +225,7 @@ impl Index {
             .map(|found| Trashed {
                 doc: load(
                     found.path,
-                    found.local.clone(),
+                    untrashed(&found.local),
                     found.readonly,
                     found.format,
                 )

@@ -208,6 +208,17 @@ impl Index {
         // The entity whose file this is: at its path, or moved from another.
         let id = round.at.get(&local).copied();
         let known_here = id.is_some();
+        let own = fresh.doc.id();
+        if fresh.doc.adopted() && id != Some(own) {
+            let other = self.by_id.get(&own).map(|&i| &self.documents[i]);
+            let other = other.map(|entry| entry.local.clone());
+            if self.make_way(&own, changes)
+                && let Some(other) = other
+                && let Some(id) = changes.created.last()
+            {
+                round.at.insert(other, *id);
+            }
+        }
         let id = id.unwrap_or_else(|| fresh.doc.id());
         if !known_here && !matches!(FileStamp::read(&fresh.path), Ok(now) if now == stamp) {
             // Changed again, or the app moved or trashed it since.

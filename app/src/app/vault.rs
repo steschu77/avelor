@@ -1,6 +1,7 @@
 //! The open vault as `App` holds it: every change of its index goes through
 //! here, so that the catalog gets it too.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -76,15 +77,14 @@ impl Vault {
             _ => None,
         };
         let added = self.index.apply(event);
-        if added.is_some()
-            && let (Some((file, local)), Some((at, words))) = (text, read)
-        {
+        if let (Some(id), Some((file, local)), Some((at, words))) = (added, text, read) {
             let read = Read {
                 stamp: file.stamp,
                 at,
             };
             self.indexed.push(FileRow {
                 local,
+                id,
                 text: file.text,
                 read: Some(read),
                 words,
@@ -102,10 +102,12 @@ impl Vault {
         match &self.root {
             Some(root) if self.catalog.is_full() => {
                 let bytes = |row: &FileRow| row.text.len() + row.words.body.len();
+                let ids: HashMap<String, Id> =
+                    rows.iter().map(|row| (row.local.clone(), row.id)).collect();
                 let files = rows.into_iter().map(|row| (bytes(&row), row.local));
                 let files = files.map(|(bytes, local)| (local, bytes)).collect();
                 let root = root.clone();
-                let read = move |local: &str| read_row(&root, local);
+                let read = move |local: &str| read_row(&root, local, ids.get(local).copied());
                 self.catalog.put_later(files, read);
             }
             _ => self.catalog.put(rows),
@@ -203,6 +205,7 @@ impl Vault {
                 let entry = self.index.entry(id)?;
                 Some(FileRow {
                     local,
+                    id: entry.doc().id(),
                     text: entry.file_text().ok()?,
                     read: None,
                     words: search::words_of(entry.doc()),
@@ -268,8 +271,9 @@ impl Vault {
 }
 
 // ----------------------------------------------------------------------------
-/// The row of the file at `local` in `root`, read now.
-fn read_row(root: &Path, local: &str) -> Result<FileRow> {
+/// The row of the file at `local` in `root`, read now, which the index knows
+/// by `id`.
+fn read_row(root: &Path, local: &str, id: Option<Id>) -> Result<FileRow> {
     let (file, doc) = vault::read_document(root, Path::new(local))?;
     let read = Read {
         stamp: file.stamp,
@@ -277,6 +281,7 @@ fn read_row(root: &Path, local: &str) -> Result<FileRow> {
     };
     Ok(FileRow {
         local: local.to_string(),
+        id: id.unwrap_or(doc.id()),
         text: file.text,
         read: Some(read),
         words: search::words_of(&doc),
@@ -304,13 +309,13 @@ mod tests {
     fn a_row_read_later_is_the_one_the_indexing_would_keep() {
         let text = "\u{feff}---\r\ntitle: Rent\r\nlabels: [Flat]\r\n---\r\n*Due* soon\r\n";
         let h = Harness::with_vault("vault-read-row", &[("Notes/n.md", text)]);
-        let row = read_row(&h.vault(), "Notes/n.md").unwrap();
+        let row = read_row(&h.vault(), "Notes/n.md", None).unwrap();
         assert_eq!(row.text, text, "as read");
         let stamp = FileStamp::read(&h.vault().join("Notes/n.md")).unwrap();
         assert_eq!(row.read.map(|read| read.stamp), stamp);
         let entry = &h.app.vault.index().all()[0];
         assert_eq!(row.words, search::words_of(entry.doc()));
         assert_eq!(row.words.title, "Rent");
-        assert!(read_row(&h.vault(), "Notes/gone.md").is_err());
+        assert!(read_row(&h.vault(), "Notes/gone.md", None).is_err());
     }
 }

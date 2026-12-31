@@ -1607,9 +1607,12 @@ impl Envelope {
     // ------------------------------------------------------------------------
     /// What fits of a frontmatter that isn't Avelor's (vault.md#files): its
     /// title, date and tags. Any other key may mean something else there.
-    pub(crate) fn foreign(yaml: &str) -> Envelope {
-        let Ok(Value::Mapping(map)) = serde_yaml_ng::from_str(yaml) else {
-            return Envelope::default();
+    /// `None` if it isn't a map of keys.
+    pub(crate) fn foreign(yaml: &str) -> Option<Envelope> {
+        let map = match serde_yaml_ng::from_str(yaml).ok()? {
+            Value::Mapping(map) => map,
+            Value::Null => Mapping::new(),
+            _ => return None,
         };
         let word = |value: &Value| match value {
             Value::String(text) => Some(text.trim().to_string()).filter(|t| !t.is_empty()),
@@ -1617,7 +1620,7 @@ impl Envelope {
             _ => None,
         };
         let date = |value: &Value| serde_yaml_ng::from_value(value.clone()).ok();
-        Envelope {
+        Some(Envelope {
             title: map.get("title").and_then(word),
             date: map.get("date").and_then(date),
             labels: match map.get("tags") {
@@ -1626,7 +1629,7 @@ impl Envelope {
                 None => Vec::new(),
             },
             ..Envelope::default()
-        }
+        })
     }
 
     // ------------------------------------------------------------------------

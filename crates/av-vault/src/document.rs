@@ -100,8 +100,8 @@ enum State {
 /// changed through the setters, which keep the file's shape (vault.md#files).
 #[derive(Debug)]
 pub struct Document {
-    /// The entity's identity in the index: the envelope's `id`, or one made
-    /// up for a file without (a new one at every indexing).
+    /// The entity's identity in the index: the envelope's `id`, or for a file
+    /// without, the one the catalog knows it by, else one made up.
     id: Id,
     /// The frontmatter; `None` for a file without, or with a broken one.
     envelope: Option<Envelope>,
@@ -210,6 +210,19 @@ impl Document {
             disk: None,
             state: State::Entity,
         }
+    }
+
+    // ------------------------------------------------------------------------
+    /// A file not imported yet that gives no title goes by its file's name,
+    /// `name` (vault.md#titles); any other document stays as it is.
+    pub(crate) fn named_by_file(mut self, name: &str) -> Self {
+        if self.is_foreign() && self.title().is_empty() && !name.is_empty() {
+            self.envelope_mut().title = Some(name.to_string());
+            if let Some(disk) = &mut self.disk {
+                disk.envelope = self.envelope.clone();
+            }
+        }
+        self
     }
 
     // ------------------------------------------------------------------------
@@ -512,8 +525,8 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// Whether the file isn't imported yet: it has no `avelor` block, so its
-    /// id lasts until the vault opens again, and nothing may refer to it.
+    /// Whether the file isn't imported yet: it has no `avelor` block, so only
+    /// the catalog knows its id, and nothing may refer to it.
     pub fn is_foreign(&self) -> bool {
         matches!(self.state, State::Foreign)
     }
@@ -1068,7 +1081,8 @@ fn combine_markdown(yaml: Option<String>, body: &str) -> String {
 // ----------------------------------------------------------------------------
 /// The envelope and the body of a file's `text`, and which kind of file it is.
 /// One that isn't an entity keeps as its body what can't be shown otherwise: a
-/// broken one its whole text, and so does a record not imported yet.
+/// broken one its whole text, and so do a record not imported yet and a note
+/// whose first lines, though between two `---`, aren't a map of keys.
 fn parse_document(format: FileFormat, text: &str) -> (Option<Envelope>, &str, State) {
     let (yaml, content) = match format {
         FileFormat::Markdown => split_markdown(text),
@@ -1078,11 +1092,12 @@ fn parse_document(format: FileFormat, text: &str) -> (Option<Envelope>, &str, St
         return (None, text, State::Foreign);
     };
     if !has_own_block(yaml) {
+        let envelope = Envelope::foreign(yaml);
         let content = match format {
-            FileFormat::Markdown => content,
-            FileFormat::YAML => text,
+            FileFormat::Markdown if envelope.is_some() => content,
+            _ => text,
         };
-        return (Some(Envelope::foreign(yaml)), content, State::Foreign);
+        return (envelope, content, State::Foreign);
     }
     let read = Envelope::parse(yaml).and_then(|envelope| match envelope.id {
         Some(_) => Ok(envelope),
@@ -1289,7 +1304,11 @@ mod tests {
             let doc = load(yaml);
             assert!(doc.is_foreign() && doc.error().is_none(), "{yaml}");
             assert_eq!(doc.kind(), DocumentType::Document, "{yaml}");
-            assert_eq!(doc.content(), "Body\n", "{yaml}");
+            let shown = match yaml {
+                "a: b: c\n" => "---\na: b: c\n---\nBody\n",
+                _ => "Body\n",
+            };
+            assert_eq!(doc.content(), shown, "{yaml}");
             assert!(doc.source().is_none() && doc.date().is_none(), "{yaml}");
             assert!(!doc.starred() && !doc.archived(), "{yaml}");
         }

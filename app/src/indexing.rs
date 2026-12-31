@@ -6,11 +6,12 @@ use std::time::{Duration, Instant, SystemTime};
 
 use av_store::catalog::{CachedFile, Catalog, Words};
 use av_utils::cancel::Cancel;
+use av_utils::error::Result;
 use av_utils::id::Id;
 use av_vault::vault::{self, FileText, IndexControl, IndexEvent};
 use serde::Serialize;
 
-use crate::app::{App, Progress, Task};
+use crate::app::{App, Progress, Task, catalog_key};
 use crate::catalog::CatalogThread;
 use crate::jobs::JobKind;
 use crate::journal::{self, Work};
@@ -267,10 +268,18 @@ fn read_files(
             .remove(local)
     };
 
+    // Asked at the first file without an id, before the row of any such file
+    // is written anew.
+    let mut ids = None;
+    let id_of = |local: &Path| {
+        let ids = ids.get_or_insert_with(|| known_ids(root, catalog));
+        ids.get(&catalog_key(local)?).copied()
+    };
+
     let mut batch = Vec::new();
     let mut sent = Instant::now();
     let (mut total, mut unchanged) = (0, 0);
-    vault::index_vault(root, known, |event| {
+    vault::index_vault(root, known, id_of, |event| {
         let mut read = None;
         match &event {
             IndexEvent::Start { total: files, .. } => total = *files,
@@ -304,19 +313,33 @@ fn read_files(
 // ----------------------------------------------------------------------------
 /// The texts the catalog holds, by vault-relative path.
 fn known_texts(root: &Path, catalog: &CatalogThread) -> HashMap<PathBuf, FileText> {
-    match catalog
-        .ask(|catalog| catalog.map(Catalog::cached))
-        .flatten()
-    {
-        Some(Ok(files)) => files.into_iter().map(known_text).collect(),
+    let files = rows(root, catalog, Catalog::cached);
+    files.into_iter().map(known_text).collect()
+}
+
+// ----------------------------------------------------------------------------
+/// The id each path's file was last known by, by the catalog's key.
+fn known_ids(root: &Path, catalog: &CatalogThread) -> HashMap<String, Id> {
+    rows(root, catalog, Catalog::ids).into_iter().collect()
+}
+
+// ----------------------------------------------------------------------------
+/// What `read` gives of the catalog's rows; none if they can't be read.
+fn rows<T: Send + 'static>(
+    root: &Path,
+    catalog: &CatalogThread,
+    read: fn(&Catalog) -> Result<Vec<T>>,
+) -> Vec<T> {
+    match catalog.ask(move |catalog| catalog.map(read)).flatten() {
+        Some(Ok(rows)) => rows,
         Some(Err(err)) => {
             log::warn!(
                 "{}: the catalog's rows can't be read: {err}",
                 root.display()
             );
-            HashMap::new()
+            Vec::new()
         }
-        None => HashMap::new(),
+        None => Vec::new(),
     }
 }
 
@@ -631,6 +654,24 @@ mod tests {
         );
         assert_eq!(h.app.vault.catalog().locals(), notes(&["n.md"]));
         assert!(h.app.vault.catalog().cached().is_empty(), "no stamp");
+    }
+
+    // ------------------------------------------------------------------------
+    /// Another program removed the block while the app was closed.
+    #[test]
+    fn a_file_that_lost_its_block_keeps_its_id() {
+        let mut h = Harness::new("indexing-lost-block");
+        let root = h.vault();
+        let (id, path) = (Id::generate(), root.join("Notes/n.md"));
+        write_note(&path, id, "Note", SystemTime::now());
+        open(&mut h, &root);
+        fs::write(&path, "Just text\n").unwrap();
+        for _ in 0..2 {
+            open(&mut h, &root);
+            let doc = h.app.vault.index().get(&id).unwrap();
+            assert!(doc.is_foreign());
+            assert_eq!(doc.shown_title(), "n");
+        }
     }
 
     // ------------------------------------------------------------------------

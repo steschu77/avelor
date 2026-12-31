@@ -289,6 +289,7 @@ fn in_parts<T>(items: Vec<T>, bytes: impl Fn(&T) -> usize) -> Vec<(usize, Vec<T>
 mod tests {
     use av_store::catalog::Words;
     use av_utils::error::Error;
+    use av_utils::id::Id;
 
     use super::*;
 
@@ -310,6 +311,7 @@ mod tests {
     fn row(local: &str) -> FileRow {
         FileRow {
             local: local.to_string(),
+            id: Id::generate(),
             text: String::new(),
             read: None,
             words: Words::default(),

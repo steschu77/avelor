@@ -339,7 +339,10 @@ impl Index {
             fresh.doc.keep_id(*id); // a file without `id` keeps its entity
         }
         let fresh_id = fresh.doc.id();
-        if fresh_id != *id && self.by_id.contains_key(&fresh_id) {
+        if fresh_id != *id
+            && self.by_id.contains_key(&fresh_id)
+            && !self.make_way(&fresh_id, changes)
+        {
             log::warn!("{:?}: {fresh_id} is in the vault already", fresh.local);
             self.leave(id, changes);
             return None;
@@ -357,6 +360,25 @@ impl Index {
         }
         changes.content.push(fresh_id);
         Some(fresh_id)
+    }
+
+    // ------------------------------------------------------------------------
+    /// An entity with `id` in its block turned up: a file that is only known
+    /// by it (vault.md#files) gets another one. Whether `id` is free now.
+    fn make_way(&mut self, id: &Id, changes: &mut Changes) -> bool {
+        let Some(&i) = self.by_id.get(id) else {
+            return true;
+        };
+        if self.documents[i].doc.adopted() {
+            return false;
+        }
+        let new = Id::generate();
+        self.documents[i].doc.known_as(new);
+        self.by_id.remove(id);
+        self.by_id.insert(new, i);
+        changes.created.push(new);
+        changes.content.push(*id);
+        true
     }
 
     // ------------------------------------------------------------------------
@@ -748,7 +770,10 @@ fn parse_file(
     file: FileText,
 ) -> Entry {
     let (bom, crlf, text) = normalize(file.text);
-    let doc = Document::load(text, format).stamped(Some(file.stamp));
+    let name = local.file_stem().map(|stem| stem.to_string_lossy());
+    let doc = Document::load(text, format)
+        .named_by_file(&name.unwrap_or_default())
+        .stamped(Some(file.stamp));
     if let Some(e) = doc.error() {
         log::error!("{path:?}: {e}");
     }

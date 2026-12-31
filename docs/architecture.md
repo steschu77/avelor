@@ -482,8 +482,8 @@ knows neither: `app` turns the indexing's texts into its rows.
   read through accessors and changed through setters. `envelope` is an
   `Option` — a file without frontmatter, or with a broken one, has none, and
   is never written (`vault.md#files`) — and `Document` keeps its `id` beside
-  it, since such a file gets one made up per indexing. `OnDisk` holds what the file held at the last read or
-  write, with its stamp (`saving.md#the-stamp`); a conflict or a failed
+  it, since such a file goes by the catalog's, or one made up. `OnDisk`
+  holds what the file held at the last read or write, with its stamp (`saving.md#the-stamp`); a conflict or a failed
   write in `Index::write_change`, which `update` and `save_content` call,
   puts back a clone of envelope and body.
 

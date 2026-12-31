@@ -11,12 +11,13 @@ use std::{fs, io};
 use av_utils::error::Result;
 use av_utils::fnv::fnv1a_64;
 use av_utils::fs::FileStamp;
+use av_utils::id::Id;
 
 use crate::sqlite::{self, Db};
 
 /// The version of what a row holds, part of the file's name
 /// (`vault.md#catalog`, Formats).
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
 
 /// A file read sooner than this after its last change keeps no stamp
 /// (`vault.md#catalog`, The stamp).
@@ -29,6 +30,7 @@ const SCHEMA: &CStr = c"
     CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS files(
         local TEXT PRIMARY KEY,
+        id TEXT NOT NULL,
         modified INTEGER,
         size INTEGER,
         text TEXT NOT NULL
@@ -48,6 +50,8 @@ const FORGET_WORDS: &CStr =
 pub struct FileRow {
     /// The path below the vault's root.
     pub local: String,
+    /// The id the app knows the file by.
+    pub id: Id,
     /// As the app holds it: as read, its BOM and line endings kept, or as
     /// the app wrote it.
     pub text: String,
@@ -149,6 +153,18 @@ impl Catalog {
     }
 
     // ------------------------------------------------------------------------
+    /// The id each path's file was last known by.
+    pub fn ids(&self) -> Result<Vec<(String, Id)>> {
+        let mut select = self.db.prepare(c"SELECT local, id FROM files")?;
+        let mut ids = Vec::new();
+        while select.step()? {
+            let id = select.column_text(1).and_then(|id| Id::parse(&id).ok());
+            ids.extend(select.column_text(0).zip(id));
+        }
+        Ok(ids)
+    }
+
+    // ------------------------------------------------------------------------
     /// The paths of every row.
     pub fn locals(&self) -> Result<Vec<String>> {
         let mut select = self.db.prepare(c"SELECT local FROM files")?;
@@ -171,9 +187,10 @@ impl Catalog {
             // An update keeps the row's rowid, which its words go by; a
             // replace would give it a new one.
             let mut upsert = db.prepare(
-                c"INSERT INTO files(local, modified, size, text) VALUES(?1, ?2, ?3, ?4)
+                c"INSERT INTO files(local, modified, size, text, id) VALUES(?1, ?2, ?3, ?4, ?5)
                   ON CONFLICT(local) DO UPDATE SET
-                  modified = excluded.modified, size = excluded.size, text = excluded.text",
+                  modified = excluded.modified, size = excluded.size, text = excluded.text,
+                  id = excluded.id",
             )?;
             let mut forget_words = db.prepare(FORGET_WORDS)?;
             let mut insert_words = db.prepare(
@@ -193,6 +210,7 @@ impl Catalog {
                     }
                 }
                 upsert.bind_text(4, &file.text)?;
+                upsert.bind_text(5, &file.id.to_string())?;
                 upsert.step()?;
                 upsert.reset()?;
                 forget_words.bind_text(1, &file.local)?;
@@ -478,6 +496,7 @@ mod tests {
     fn read(local: &str, text: &str, modified: SystemTime) -> FileRow {
         FileRow {
             local: local.to_string(),
+            id: Id::generate(),
             text: text.to_string(),
             read: Some(Read {
                 stamp: FileStamp::new(modified, text.len() as u64),
@@ -578,6 +597,7 @@ mod tests {
         unsettled.read.as_mut().unwrap().at = at(11);
         let written = FileRow {
             local: "written.md".to_string(),
+            id: Id::generate(),
             text: "W".to_string(),
             read: None,
             words: Words::default(),
@@ -589,6 +609,11 @@ mod tests {
             sorted(catalog.locals().unwrap()),
             ["settled.md", "unsettled.md", "written.md"]
         );
+
+        // Each row has its id, whatever its stamp.
+        let ids = catalog.ids().unwrap();
+        assert_eq!(ids.len(), 3);
+        assert!(ids.contains(&("settled.md".to_string(), settled.id)));
 
         // A settled read of the same text caches it again.
         catalog.put(&[read("unsettled.md", "U", at(10))]).unwrap();

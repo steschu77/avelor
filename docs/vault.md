@@ -55,9 +55,11 @@ is (`State` in `av-vault/document.rs`):
   (`Document::is_foreign`). Its keys may mean anything, so only its `title`,
   `date` and `tags` are read, each if it fits; it has no role, source or
   star, and nothing is reported. It shows as a document, or a record for a
-  YAML file, whose text is the whole file. The app never writes it, but can
-  move it to the trash. Its id is made up at every indexing, so nothing may
-  name it: a link to it and a question about it are refused
+  YAML file, whose text is the whole file; without a `title`, by its file's
+  name (`#titles`). A frontmatter that doesn't parse, or isn't a map of keys,
+  shows as text. The app never writes the file, but can move it to the
+  trash. Only the catalog knows its id (`#identity`), so nothing may name
+  it: a link to it and a question about it are refused
   (`Index::check_named`, `unsupported`), and the page doesn't offer it.
 - **With the block, but broken**: the YAML doesn't parse, the block has no
   `id`, a key is there twice, or a value doesn't fit its key: a contact's
@@ -76,7 +78,7 @@ In these documents, **entity** means any vault file, markdown or YAML.
 **Document** refers to the `document` role (`vault.md#well-known-roles`) and its
 derived type-id `doc`.
 
-## Identity
+## Identity <a id="identity"></a>
 
 Every entity — markdown file or YAML record — carries a stable `id`.
 
@@ -88,8 +90,10 @@ Every entity — markdown file or YAML record — carries a stable `id`.
   (`vault.md#filenames`). Hand-renaming in any tool is always safe: identity
   is the `id` in the `avelor` block, never the path. The `id` never changes.
 - All references between entities use IDs.
-- A file without an `avelor` block gets a new random one on every indexing
-  (`#files`).
+- A file without an `avelor` block goes by the id the catalog last knew its
+  path by (`#catalog`), so links to a file whose block another program removed
+  go on working; without one, by a new random one. An entity with that id in its
+  block goes before it (`Index::make_way`), and the file gets a new one.
 
 ## Topics
 
@@ -1110,6 +1114,9 @@ shown with the first of these it has (`Document::shown_title`):
    extension,
 4. "Untitled".
 
+A file not imported yet (`#files`) without a `title` goes by its file's name,
+without the extension (`Document::named_by_file`).
+
 It is worked out whenever it is needed and never stored. The card shows it
 in grey where the title goes (`panel.md#titles`); lists, Go to and a search
 (`#search`) use it like a title. A model is told a text's first line only
@@ -1394,15 +1401,17 @@ The vault's files as the app holds them, a row per file of the index with
 the words a search reads (`vault.md#search`), in SQLite outside the vault
 (`av-store`'s `Catalog`, on a thread of its own, `catalog.rs`). What memory doesn't hold is looked up there before a file
 is read: an indexing takes a file unchanged since its row from the row. It
-holds nothing the files don't: deleting it costs one full read.
+holds nothing the files don't, but the ids of files without a block
+(`#identity`): deleting it costs one full read and those.
 
 - **Where**: an SQLite file per vault in the app's `catalog` folder
   (`architecture.md#platforms`), named by a hash of the vault's path and
   the format, `<fnv1a_64 in hex>-v<format>.db`. The path is kept inside: a file made
   for another vault under the same name starts empty. Not in the vault,
   where a sync service or git would carry it along (`vault.md#principles`).
-- **A row** is a file's vault-relative path, its parts joined by `/`, and
-  its text as the app holds it: as read, BOM and line endings kept, or as
+- **A row** is a file's vault-relative path, its parts joined by `/`, the id
+  the app knows it by, and its text as the app holds it: as read, BOM and
+  line endings kept, or as
   the app wrote it (`Entry::file_text`). A file whose path isn't Unicode
   can't have one, so the indexing reports it as unreadable (`vault_error`),
   and it isn't in the index either.

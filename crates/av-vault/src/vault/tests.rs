@@ -139,6 +139,7 @@ fn an_indexed_entry_the_index_already_has_is_skipped() {
     index_vault(
         &root,
         |_| None,
+        |_| None,
         |event| {
             added.extend(index.apply(event));
             IndexControl::Continue
@@ -165,6 +166,7 @@ fn indexing_ends_where_it_is_told_to_stop() {
     index_vault(
         &root,
         |_| None,
+        |_| None,
         |event| {
             events += 1;
             match event {
@@ -189,6 +191,7 @@ fn a_file_whose_name_isnt_unicode_fails_to_load() {
     let mut failed = Vec::new();
     index_vault(
         &root,
+        |_| None,
         |_| None,
         |event| {
             if let IndexEvent::Failed { path, error } = event {
@@ -218,6 +221,7 @@ fn a_folder_that_cant_be_read_fails_after_the_start() {
     let mut events = Vec::new();
     index_vault(
         &root,
+        |_| None,
         |_| None,
         |event| {
             events.push(match event {
@@ -251,6 +255,7 @@ fn build_failing(root: &Path) -> (Index, Vec<(PathBuf, String)>) {
     index_vault(
         root,
         |_| None,
+        |_| None,
         |event| {
             if let IndexEvent::Failed { path, error } = &event {
                 failed.push((path.clone(), error.clone()));
@@ -272,6 +277,7 @@ fn index_known(
     index_vault(
         root,
         |local| known.remove(local),
+        |_| None,
         |event| {
             if let IndexEvent::Entry { entry, read, .. } = event {
                 entries.push((entry, read));
@@ -398,6 +404,7 @@ fn only_the_files_found_are_asked_for() {
     index_vault(
         &root,
         |local| known.remove(local),
+        |_| None,
         |event| {
             done |= matches!(event, IndexEvent::Done);
             IndexControl::Continue
@@ -424,6 +431,7 @@ fn a_stopped_indexing_leaves_what_it_didnt_reach_known() {
     index_vault(
         &root,
         |local| known.remove(local),
+        |_| None,
         |event| match event {
             IndexEvent::Entry { .. } => IndexControl::Stop,
             _ => IndexControl::Continue,
@@ -2826,6 +2834,97 @@ fn a_file_not_imported_is_never_written_nor_linked_to() {
     assert!(matches!(made, Err(Error::Unsupported { .. })));
     assert!(changes.saved.is_empty());
     assert_eq!(fs::read_to_string(&path).unwrap(), "Just text\n");
+
+    fs::remove_dir_all(&root).ok();
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_file_not_imported_goes_by_its_name_unless_it_has_a_title() {
+    let (root, _) = thread_vault();
+    fs::write(root.join("Shopping.md"), "Milk\nBread\n").unwrap();
+    fs::write(root.join("a.b.md"), "---\ntitle: Own\n---\n# Head\n").unwrap();
+    fs::write(root.join("Rules.md"), "---\nJust text\n---\nMore\n").unwrap();
+    let mut index = Index::build(&root);
+    let at = |index: &Index, name: &str| {
+        let entry = index.all().iter().find(|e| e.local == Path::new(name));
+        let doc = entry.unwrap().doc();
+        (doc.id(), doc.shown_title().into_owned())
+    };
+    assert_eq!(at(&index, "a.b.md").1, "Own");
+    let (rules, title) = at(&index, "Rules.md");
+    assert_eq!(title, "Rules");
+    let whole = "---\nJust text\n---\nMore\n";
+    assert_eq!(index.get(&rules).unwrap().content(), whole);
+
+    let (id, title) = at(&index, "Shopping.md");
+    assert_eq!(title, "Shopping");
+    // Twice in the trash, the second with a prefix, which its name isn't.
+    let _ = index.delete(&id, &mut Changes::default()).unwrap();
+    fs::write(root.join("Shopping.md"), "Eggs\n").unwrap();
+    let mut index = Index::build(&root);
+    let (id, _) = at(&index, "Shopping.md");
+    let _ = index.delete(&id, &mut Changes::default()).unwrap();
+    let titles: Vec<String> = index
+        .trashed()
+        .iter()
+        .map(|t| t.doc.as_ref().unwrap().shown_title().into_owned())
+        .collect();
+    assert_eq!(titles, ["Shopping", "Shopping"]);
+
+    fs::remove_dir_all(&root).ok();
+}
+
+// ----------------------------------------------------------------------------
+/// `id`, by which a file without a block was known, belongs to the file that
+/// has it in its block: a note moved while its old place got a copy.
+#[test]
+fn an_id_in_a_block_goes_before_a_file_only_known_by_it() {
+    let (root, _) = thread_vault();
+    let id = Id::generate();
+    let owned = format!("---\navelor:\n  id: {id}\n---\nMine\n");
+    fs::write(root.join("a plain.md"), "Plain\n").unwrap();
+    let index_all = || {
+        let mut index = Index::default();
+        index.begin(&root);
+        index_vault(
+            &root,
+            |_| None,
+            |local| (local == Path::new("a plain.md")).then_some(id),
+            |event| {
+                index.apply(event);
+                IndexControl::Continue
+            },
+        );
+        index
+    };
+    let id_at = |index: &Index, name: &str| {
+        let entry = index.all().iter().find(|e| e.local == Path::new(name));
+        entry.unwrap().doc.id()
+    };
+    let mut index = index_all();
+    assert_eq!(id_at(&index, "a plain.md"), id);
+
+    // Added while the app runs.
+    let (known, left) = (index.files(), KnownFiles::new());
+    fs::write(root.join("z owner.md"), &owned).unwrap();
+    let mut seen = Vec::new();
+    look(&root, &known, &left, |file| {
+        seen.push(file);
+        IndexControl::Continue
+    });
+    let mut changes = Changes::default();
+    index.take_in(seen, &[], &mut changes);
+    let plain = id_at(&index, "a plain.md");
+    assert_ne!(plain, id);
+    assert_eq!(index.get(&id).unwrap().content(), "Mine\n");
+    assert_eq!(index.get(&plain).unwrap().content(), "Plain\n");
+    assert_eq!(changes.created, [plain, id]);
+
+    // Found by an indexing, after the file it goes before.
+    let index = index_all();
+    assert_ne!(id_at(&index, "a plain.md"), id);
+    assert_eq!(id_at(&index, "z owner.md"), id);
 
     fs::remove_dir_all(&root).ok();
 }

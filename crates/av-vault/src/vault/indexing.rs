@@ -56,6 +56,7 @@ impl Index {
         self::index_vault(
             root,
             |_| None,
+            |_| None,
             |event| {
                 index.apply(event);
                 IndexControl::Continue
@@ -83,7 +84,10 @@ impl Index {
     /// to drive progress reporting.
     pub fn apply(&mut self, event: IndexEvent) -> Option<Id> {
         match event {
-            IndexEvent::Entry { entry, .. } => {
+            IndexEvent::Entry { mut entry, .. } => {
+                if !entry.doc.adopted() && self.by_id.contains_key(&entry.doc.id()) {
+                    entry.doc.known_as(Id::generate());
+                }
                 let id = entry.doc.id();
                 if self.by_id.contains_key(&id) {
                     log::warn!("{:?}: {id} is in the vault already", entry.local);
@@ -114,9 +118,14 @@ impl Index {
 /// from that text, not read; a file read is sent with its text (`read`). It is
 /// asked once per file, after `Start`: where it takes the texts from may be
 /// slow to answer.
+///
+/// `id_of` gives the id a file without one of its own was known by before
+/// (vault.md#files). Such a file comes after all others, so that an entity
+/// with this `id` in its block has it (`Index::apply`).
 pub fn index_vault(
     root: &Path,
     mut known: impl FnMut(&Path) -> Option<FileText>,
+    mut id_of: impl FnMut(&Path) -> Option<Id>,
     mut on_event: impl FnMut(IndexEvent) -> IndexControl,
 ) {
     let Walk { files, failed, .. } = walk(root);
@@ -142,7 +151,9 @@ pub fn index_vault(
             return;
         }
     }
-    for (i, found) in files.into_iter().enumerate() {
+    let mut index = 0;
+    let mut last = Vec::new();
+    for found in files {
         let Found {
             path,
             local,
@@ -168,10 +179,19 @@ pub fn index_vault(
         let event = match file {
             Ok(file) => {
                 let read = read.then(|| file.clone());
+                let mut entry = parse_file(path, local, readonly, format, file);
+                if !entry.doc.adopted()
+                    && let Some(id) = id_of(&entry.local)
+                {
+                    entry.doc.known_as(id);
+                    last.push((entry, read));
+                    continue;
+                }
+                index += 1;
                 IndexEvent::Entry {
-                    index: i + 1,
+                    index,
                     total,
-                    entry: parse_file(path, local, readonly, format, file),
+                    entry,
                     read,
                 }
             }
@@ -179,6 +199,18 @@ pub fn index_vault(
                 path,
                 error: error.to_string(),
             },
+        };
+        if matches!(on_event(event), IndexControl::Stop) {
+            return;
+        }
+    }
+    for (entry, read) in last {
+        index += 1;
+        let event = IndexEvent::Entry {
+            index,
+            total,
+            entry,
+            read,
         };
         if matches!(on_event(event), IndexControl::Stop) {
             return;
