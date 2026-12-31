@@ -34,7 +34,7 @@ const ACCOUNT_SERVICES = [
 ];
 const ACCOUNT_LEVELS = ['off', 'read', 'full'];
 const ACCOUNT_LEVEL_NAMES = { off: t('access.off'), read: t('access.read'), full: t('access.full') };
-const NEW_ACCOUNT_LEVELS = { email: 'read', calendar: 'read', contacts: 'off', tasks: 'off' };
+const NEW_ACCOUNT_LEVELS = { email: 'read', calendar: 'read', contacts: 'read', tasks: 'read' };
 
 let pendingConnect = null; // { account } while the browser sign-in runs
 const accountDrafts = new Map(); // account id | 'new' -> edited levels

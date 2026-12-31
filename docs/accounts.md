@@ -268,7 +268,7 @@ None, ReadOnly, Full }` in the code. Full means read and write; for `email`
 it includes sending. Name and email address (identity) are always requested.
 Contacts are read by Import contacts (`#contacts`), at Read or Full;
 nothing writes them. Tasks are synced one way at Read and both ways at Full
-(`tasks.md#two-way`). Contacts and tasks are off for a new account.
+(`tasks.md#two-way`). A new account asks for all four at Read.
 There is no Write or Send level; vocabulary elsewhere
 maps onto these three.
 
