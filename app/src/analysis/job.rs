@@ -311,12 +311,12 @@ impl Batch {
     }
 
     // ------------------------------------------------------------------------
-    /// The documents of files the user picked, once they are read
-    /// (`with_read`).
-    pub fn files() -> Self {
+    /// The `emails` among files the user picked, and the documents once they
+    /// are read (`with_read`).
+    pub fn files(emails: Vec<Id>) -> Self {
         Self {
             of: BatchOf::Files,
-            emails: Vec::new(),
+            emails,
             replaced: Vec::new(),
             documents: Vec::new(),
         }

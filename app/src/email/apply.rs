@@ -6,13 +6,14 @@ use std::path::Path;
 
 use av_utils::error::Result;
 use av_utils::id::Id;
+use av_vault::document::Document;
 use av_vault::email;
 use av_vault::envelope::DocumentType;
 use av_vault::schema::layout;
 use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 use av_vault::vault::Index;
 
-use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
+use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity, email_remote};
 use crate::app::App;
 use crate::sys;
 
@@ -72,10 +73,10 @@ pub(super) fn existing_email(
 /// it had already whose text is still empty (to read), and the files that
 /// failed.
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Saved {
-    pub(super) created: Vec<Id>,
+pub(crate) struct Saved {
+    pub(crate) created: Vec<Id>,
     pub(super) unread: Vec<Id>,
-    pub(super) failed: usize,
+    pub(crate) failed: usize,
 }
 
 // ----------------------------------------------------------------------------
@@ -92,7 +93,8 @@ pub(super) fn apply_email(
 ) -> Result<(Stored, Saved)> {
     let existing = existing_email(app.vault.index(), account, gmail_id, &email.message_id);
     let parts = std::mem::take(&mut email.attachments);
-    let (message_id, date) = (email.message_id.clone(), email.date);
+    let remote = email_remote(account, gmail_id, &email.message_id);
+    let date = email.date;
     // A replaced body goes to the page with the entity (`App::edit`), so
     // a preview showing the old one loads it.
     let (stored, id) = match fetch_action(existing, replace) {
@@ -102,20 +104,23 @@ pub(super) fn apply_email(
             (Stored::Replaced(id), id)
         }
         Action::Create => {
-            let doc = email_entity(account, gmail_id, email);
-            let folder = Path::new(layout::EMAIL);
-            let id = app.edit(|index, changes| index.create(doc, folder, changes))?;
+            let id = create_email(app, email_entity(remote.clone(), Vec::new(), email))?;
             (Stored::Created(id), id)
         }
     };
     let to = AttachedTo {
         email: id,
-        account,
-        gmail_id,
-        message_id: &message_id,
+        remote: &remote,
         date,
     };
     Ok((stored, save_attachments(app, &to, parts)))
+}
+
+// ----------------------------------------------------------------------------
+/// Write the new email `doc` to `Email/`; its id.
+pub(super) fn create_email(app: &mut App, doc: Document) -> Result<Id> {
+    let folder = Path::new(layout::EMAIL);
+    app.edit(|index, changes| index.create(doc, folder, changes))
 }
 
 // ----------------------------------------------------------------------------
@@ -125,7 +130,11 @@ pub(super) fn apply_email(
 /// its own, the file marked as downloaded (`sys::mark_downloaded`). A part
 /// that fails is logged and counted; the others are still written. The
 /// documents `to.email` has already without text are named too.
-fn save_attachments(app: &mut App, to: &AttachedTo, parts: Vec<email::Attachment>) -> Saved {
+pub(super) fn save_attachments(
+    app: &mut App,
+    to: &AttachedTo,
+    parts: Vec<email::Attachment>,
+) -> Saved {
     let mut saved = Saved {
         unread: unread_originals(app.vault.index(), to.email),
         ..Saved::default()
@@ -152,7 +161,7 @@ fn save_attachments(app: &mut App, to: &AttachedTo, parts: Vec<email::Attachment
             }
             Err(e) => {
                 let name = &part.filename;
-                log::warn!("Could not save {name} of email {}: {e}", to.gmail_id);
+                log::warn!("Could not save {name} of email {}: {e}", to.email);
                 saved.failed += 1;
             }
         }

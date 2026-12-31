@@ -10,6 +10,7 @@ pub const VAULT_FORMAT: u32 = 1;
 pub mod remote {
     pub const MESSAGE_ID: &str = "message-id";
     pub const GMAIL_ID: &str = "gmail-id";
+    pub const SHA256: &str = "sha256";
     pub const CALENDAR_ID: &str = "calendar-id";
     pub const SYNC_TOKEN: &str = "sync-token";
     pub const TIME_MIN: &str = "time-min";

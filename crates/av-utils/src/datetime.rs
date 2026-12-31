@@ -414,6 +414,47 @@ impl DateTime {
     }
 
     // ------------------------------------------------------------------------
+    /// An email's `Date` header (RFC 5322) in UTC: `Thu, 28 Aug 2026 10:00:00
+    /// +0200`, the weekday and the seconds optional. Comments are dropped; the
+    /// old forms are read too: a year of two or three digits, a zone by its
+    /// name (one unknown or missing is UTC). Anything else is an error.
+    pub fn from_rfc5322(s: &str) -> Result<Self> {
+        let text = without_comments(s);
+        let mut words = text
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|word| !word.is_empty())
+            .peekable();
+        words.next_if(|word| !word.starts_with(|c: char| c.is_ascii_digit()));
+
+        let day = words.next().and_then(number);
+        let month = words.next().and_then(month_of);
+        let year = words.next();
+        let (Some(day), Some(month), Some(digits)) = (day, month, year) else {
+            return Err(Error::InvalidDate);
+        };
+        let year = match (digits.len(), number(digits).ok_or(Error::InvalidDate)?) {
+            (2, year @ 0..50) => year + 2000,
+            (2 | 3, year) => year + 1900,
+            (_, year) => year,
+        };
+        let date = Date::from_ymd(year as i32, month, day as i32)?;
+
+        let mut parts = words.next().ok_or(Error::InvalidTime)?.split(':');
+        let hour = parts.next().and_then(number);
+        let minute = parts.next().and_then(number);
+        let second = parts.next().map_or(Some(0), number);
+        let (Some(hour), Some(minute), Some(second), None) = (hour, minute, second, parts.next())
+        else {
+            return Err(Error::InvalidTime);
+        };
+        // A leap second is the last of its minute.
+        let second = if second == 60 { 59 } else { second };
+        let time = Some(Time::from_hms(hour, minute, second)?);
+        let offset = words.next().map_or(0, zone_offset);
+        Ok(Self { date, time }.plus_seconds(-offset))
+    }
+
+    // ------------------------------------------------------------------------
     pub fn as_iso8601(&self) -> String {
         let date = self.date.as_iso8601();
         match self.time.map(|t| t.to_hms()) {
@@ -432,6 +473,68 @@ impl DateTime {
             format!("{year:04}{month:02}{day:02}")
         }
     }
+}
+
+// ----------------------------------------------------------------------------
+/// `s`, a header's value, without its comments (in parentheses, nested).
+fn without_comments(s: &str) -> String {
+    let mut depth = 0usize;
+    s.chars()
+        .filter(|c| {
+            match c {
+                '(' => depth += 1,
+                ')' => {
+                    depth = depth.saturating_sub(1);
+                    return false;
+                }
+                _ => {}
+            }
+            depth == 0
+        })
+        .collect()
+}
+
+// ----------------------------------------------------------------------------
+/// The number `word` is, of one to four digits.
+fn number(word: &str) -> Option<u32> {
+    let digits = word.len() <= 4 && word.bytes().all(|b| b.is_ascii_digit());
+    digits.then(|| word.parse().ok()).flatten()
+}
+
+// ----------------------------------------------------------------------------
+/// The month (from 1) whose English name starts as `word` does.
+fn month_of(word: &str) -> Option<i32> {
+    const NAMES: [&str; 12] = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
+    let name = word.get(..3)?.to_ascii_lowercase();
+    let at = NAMES.iter().position(|month| *month == name)?;
+    Some(at as i32 + 1)
+}
+
+// ----------------------------------------------------------------------------
+/// The seconds the zone `word` of a `Date` header is ahead of UTC: `+0200`,
+/// or one of the names of RFC 822.
+fn zone_offset(word: &str) -> i64 {
+    let hours = match word.to_ascii_uppercase().as_str() {
+        "EDT" => -4,
+        "EST" | "CDT" => -5,
+        "CST" | "MDT" => -6,
+        "MST" | "PDT" => -7,
+        "PST" => -8,
+        _ => 0,
+    };
+    let numeric = || {
+        let (sign, digits) = match word.split_at_checked(1)? {
+            ("+", digits) => (1, digits),
+            ("-", digits) => (-1, digits),
+            _ => return None,
+        };
+        let digits = digits.replace(':', "");
+        let offset = number(&digits).filter(|_| digits.len() == 4)?;
+        Some(sign * i64::from(offset / 100 * 3600 + offset % 100 * 60))
+    };
+    numeric().unwrap_or(hours * 3600)
 }
 
 // ----------------------------------------------------------------------------
@@ -497,6 +600,43 @@ mod tests {
         let at = DateTime::from_iso8601("2026-03-09T07:05:00Z").unwrap();
         assert_eq!(at.as_iso8601(), "2026-03-09T07:05:00Z");
         assert_eq!(at.date.as_iso8601(), "2026-03-09");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_emails_date_is_read_in_utc() {
+        let read = |s: &str| DateTime::from_rfc5322(s).ok().map(|at| at.as_iso8601());
+        for (header, at) in [
+            ("Thu, 28 Aug 2026 10:00:00 +0200", "2026-08-28T08:00:00Z"),
+            ("28 Aug 2026 10:00 -0330", "2026-08-28T13:30:00Z"),
+            (
+                "Tue,  1 Sep 2026 00:30:00 +0200 (CEST)",
+                "2026-08-31T22:30:00Z",
+            ),
+            (
+                "(sent (late)) Fri, 1 jan 99 23:59:60 EST",
+                "1999-01-02T04:59:59Z",
+            ),
+            ("1 January 126 08:00:00 GMT", "2026-01-01T08:00:00Z"),
+            ("Mon, 5 Oct 26 08:00:00", "2026-10-05T08:00:00Z"),
+            ("Mon, 5 Oct 2026 08:00:00 +02:00", "2026-10-05T06:00:00Z"),
+        ] {
+            assert_eq!(read(header).as_deref(), Some(at), "{header}");
+        }
+        for broken in [
+            "",
+            "yesterday",
+            "Thu, 28 Aug 2026",
+            "31 Feb 2026 10:00:00 +0000",
+            "28 Foo 2026 10:00:00 +0000",
+            "28 \u{e4}\u{f6}\u{fc} 2026 10:00:00",
+            "28 Aug 2026 25:00:00 +0000",
+            "28 Aug 2026 10:00:00:00 +0000",
+            "2026-08-28T10:00:00Z",
+        ] {
+            assert_eq!(read(broken), None, "{broken}");
+        }
+        assert!(read("28 Aug 2026 10:00:00 \u{e4}200").is_some());
     }
 
     // ------------------------------------------------------------------------

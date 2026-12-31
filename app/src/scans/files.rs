@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
+use crate::email::{EmailFile, Keep, write_email};
 use crate::jobs::{Answer, JobKind, Wrote};
 use crate::protocol::Req;
 use crate::reader::Kind;
@@ -21,8 +22,9 @@ use crate::texts::{self, Text};
 use crate::watches::FolderFile;
 use crate::{attachments, sys};
 
-/// The files the dialog offers: what the reader takes as scans and PDFs.
-const PATTERNS: &str = "*.pdf;*.jpg;*.jpeg;*.png;*.webp;*.gif";
+/// The files the dialog offers: what the reader takes as scans and PDFs, and
+/// emails.
+const PATTERNS: &str = "*.pdf;*.jpg;*.jpeg;*.png;*.webp;*.gif;*.eml";
 
 // ----------------------------------------------------------------------------
 /// The import of picked files; stopped, it ends after the file under way.
@@ -37,7 +39,7 @@ pub static IMPORT: JobKind = JobKind {
 /// `import_files`' args.
 #[derive(Deserialize)]
 pub(crate) struct FilesRequest {
-    /// The topics the documents go into.
+    /// The topics the documents and emails go into.
     #[serde(default)]
     topics: Vec<Id>,
 }
@@ -49,17 +51,31 @@ struct FileImport {
     topics: Vec<Id>,
     left: std::vec::IntoIter<PathBuf>,
     total: usize,
+    /// The new documents and emails, in the files' order.
     imported: Vec<Id>,
-    /// The documents of the files that were in the vault already.
+    /// Those of `imported` that are emails.
+    emails: Vec<Id>,
+    /// The new documents of the emails' attachments.
+    attachments: Vec<Id>,
+    /// How many attachments couldn't be written.
+    attachments_failed: usize,
+    /// The entities of the files that were in the vault already.
     known: Vec<Id>,
     /// The files not imported, each with why.
     problems: Vec<Text>,
 }
 
 // ----------------------------------------------------------------------------
-/// A file as it was picked: its name, when it was made, and its bytes with
-/// their SHA-256.
-struct PickedFile {
+/// A picked file as it was read.
+enum Picked {
+    Scan(ScanFile),
+    Email(EmailFile),
+}
+
+// ----------------------------------------------------------------------------
+/// A PDF or an image: its name, when it was made, and its bytes with their
+/// SHA-256.
+struct ScanFile {
     name: String,
     taken: DateTime,
     bytes: Vec<u8>,
@@ -80,10 +96,11 @@ pub fn import_files(app: &mut App, req: Req, request: FilesRequest) {
 }
 
 // ----------------------------------------------------------------------------
-/// Import each of `paths` as a document in `topics` with the file beside it,
-/// as a job, "Importing files"; one in the vault already, by its content, is
-/// left out. Answers `{imported}`, the new documents' ids, once all are
-/// written; then they are read and analysed as the vault is set
+/// Import each of `paths` into `topics`, as a job, "Importing files": an email
+/// with its attachments, any other as a document with the file beside it. One in
+/// the vault already, by its content or its Message-ID, is left out. Answers
+/// `{imported}`, the ids of the new documents and emails, once all are written;
+/// then they are read and analysed as the vault is set
 /// (`attachments::read_files`).
 pub(super) fn import(app: &mut App, req: Req, paths: Vec<PathBuf>, topics: Vec<Id>) {
     if paths.is_empty() {
@@ -97,6 +114,9 @@ pub(super) fn import(app: &mut App, req: Req, paths: Vec<PathBuf>, topics: Vec<I
         left: paths.into_iter(),
         total,
         imported: Vec::new(),
+        emails: Vec::new(),
+        attachments: Vec::new(),
+        attachments_failed: 0,
         known: Vec::new(),
         problems: Vec::new(),
     };
@@ -125,15 +145,10 @@ fn next(app: &mut App, job: Id, mut import: FileImport) {
         },
         move |app, (read, name)| {
             if !app.job_stopping(job) {
-                let written = read.and_then(|file| write(app, &import.topics, file));
-                match written {
-                    Ok((id, true)) => import.imported.push(id),
-                    Ok((id, false)) => import.known.push(id),
-                    Err(why) => {
-                        log::info!("File import {job}: {name} not imported: {why}");
-                        let text = Text::new("files.problem").arg("file", name);
-                        import.problems.push(text.arg("problem", why));
-                    }
+                if let Err(why) = read.and_then(|file| write(app, &mut import, file)) {
+                    log::info!("File import {job}: {name} not imported: {why}");
+                    let text = Text::new("files.problem").arg("file", name);
+                    import.problems.push(text.arg("problem", why));
                 }
             }
             next(app, job, import);
@@ -143,8 +158,9 @@ fn next(app: &mut App, job: Id, mut import: FileImport) {
 
 // ----------------------------------------------------------------------------
 /// The file at `path`, called `name`; or why it can't be imported.
-fn read_file(path: &Path, name: &str) -> Result<PickedFile, Text> {
-    if !matches!(Kind::of(name), Some(Kind::Pdf | Kind::Image)) {
+fn read_file(path: &Path, name: &str) -> Result<Picked, Text> {
+    let kind = Kind::of(name);
+    if !matches!(kind, Some(Kind::Pdf | Kind::Image | Kind::Email)) {
         return Err(Text::new("files.other_type"));
     }
     let folder = path.parent().unwrap_or(Path::new(""));
@@ -155,18 +171,52 @@ fn read_file(path: &Path, name: &str) -> Result<PickedFile, Text> {
             Text::new("reader.unread")
         });
     let (taken, bytes) = read?;
-    Ok(PickedFile {
+    if kind == Some(Kind::Email) {
+        let email = EmailFile::parse(&bytes, taken, &Keep::All);
+        return email
+            .map(Picked::Email)
+            .ok_or_else(|| Text::new("files.no_email"));
+    }
+    Ok(Picked::Scan(ScanFile {
         name: name.to_string(),
         taken,
         hash: sha256_hex(&bytes),
         bytes,
-    })
+    }))
+}
+
+// ----------------------------------------------------------------------------
+/// Write `file` into the vault, unless it has it, and note in `import` what
+/// became of it.
+fn write(app: &mut App, import: &mut FileImport, file: Picked) -> Result<(), Text> {
+    let (id, new) = match file {
+        Picked::Scan(file) => write_scan(app, &import.topics, file)?,
+        Picked::Email(file) => {
+            let (id, saved) = write_email(app, &import.topics, file).map_err(|e| {
+                log::warn!("File import: could not write the email: {e}");
+                Text::new("files.email_failed")
+            })?;
+            let new = saved.is_some();
+            if let Some(saved) = saved {
+                import.emails.push(id);
+                import.attachments.extend(saved.created);
+                import.attachments_failed += saved.failed;
+            }
+            (id, new)
+        }
+    };
+    if new {
+        import.imported.push(id);
+    } else {
+        import.known.push(id);
+    }
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
 /// Write the document of `file` in `topics`, without text yet, and whether
 /// it is new: the one that has the file already, if the vault does.
-fn write(app: &mut App, topics: &[Id], file: PickedFile) -> Result<(Id, bool), Text> {
+fn write_scan(app: &mut App, topics: &[Id], file: ScanFile) -> Result<(Id, bool), Text> {
     let index = app.vault.index();
     if let Some(id) = index.scan_hashes().get(file.hash.as_str()) {
         return Ok((*id, false));
@@ -196,22 +246,34 @@ fn write(app: &mut App, topics: &[Id], file: PickedFile) -> Result<(Id, bool), T
 
 // ----------------------------------------------------------------------------
 /// End the job `job` with what became of its files, told in the status bar,
-/// and have the new documents read, unless it was stopped.
+/// and have what came in read and analysed, unless it was stopped.
 fn finish(app: &mut App, job: Id, import: FileImport) {
     let FileImport {
         req,
         imported,
+        emails,
+        attachments,
+        attachments_failed,
         known,
         problems,
         ..
     } = import;
-    let mut summary = Vec::new();
-    if !imported.is_empty() {
-        summary.push(Text::new("count.documents").arg("n", imported.len()));
-    }
-    if !known.is_empty() {
-        summary.push(Text::new("files.known").arg("n", known.len()));
-    }
+    let mut documents = imported.clone();
+    documents.retain(|id| !emails.contains(id));
+    let mut summary: Vec<Text> = [
+        (emails.len(), Text::new("count.emails")),
+        (documents.len(), Text::new("count.documents")),
+        (attachments.len(), Text::new("email.count.attachments")),
+        (
+            attachments_failed,
+            Text::new("email.count.attachments_failed"),
+        ),
+        (known.len(), Text::new("files.known")),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, text)| text.arg("n", n))
+    .collect();
     let done = if imported.is_empty() {
         Text::new("files.none_imported")
     } else {
@@ -229,6 +291,7 @@ fn finish(app: &mut App, job: Id, import: FileImport) {
     app.end_job_with(job, summary, Some(Answer { done, wrote }));
     req.ok(json!({ "imported": imported }));
     if !stopped {
-        attachments::read_files(app, imported);
+        documents.extend(attachments);
+        attachments::read_files(app, documents, emails);
     }
 }

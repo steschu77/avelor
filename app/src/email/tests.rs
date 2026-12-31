@@ -13,7 +13,9 @@ use serde_json::{Value, json};
 
 use super::apply::{Action, Saved, Stored, apply_email, existing_email, fetch_action};
 use super::auto_sync::{Searched, sync_query};
-use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
+use super::entities::{
+    AttachedTo, Downloaded, Keep, attachment_entity, email_entity, email_remote,
+};
 use super::fetch::{
     FetchPlan, LIMIT_WAITS, Origin, finish, new_email_notice, on_downloaded, on_limit_waited,
     plan_fetch, pump, start_fetch,
@@ -22,7 +24,7 @@ use super::preview::KnownEmails;
 use super::*;
 use crate::app::App;
 use crate::auto_sync::{answered, tick};
-use crate::feature_settings::{Analysis, AttachmentSettings, Reading};
+use crate::feature_settings::{Analysis, Reading};
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 use crate::texts::Text;
 
@@ -51,7 +53,7 @@ Content-Type: text/html; charset=utf-8\r\n\
 // ----------------------------------------------------------------------------
 fn downloaded(message_id: &str, body: &str) -> Downloaded {
     let date = DateTime::from_unix_millis(1_790_000_000_000);
-    let mut email = Downloaded::parse(RAW.as_bytes(), date, None);
+    let mut email = Downloaded::parse(RAW.as_bytes(), date, &Keep::Nothing);
     email.message_id = message_id.to_string();
     email.body = body.to_string();
     email
@@ -61,7 +63,7 @@ fn downloaded(message_id: &str, body: &str) -> Downloaded {
 #[test]
 fn a_raw_email_parses_into_its_parts() {
     let date = DateTime::from_unix_millis(1_790_000_000_000);
-    let email = Downloaded::parse(RAW.as_bytes(), date, None);
+    let email = Downloaded::parse(RAW.as_bytes(), date, &Keep::Nothing);
     assert_eq!(email.subject, "Nebenkosten 2026");
     assert_eq!(
         email.from,
@@ -82,7 +84,11 @@ fn a_raw_email_parses_into_its_parts() {
 #[test]
 fn a_email_becomes_an_email_entity() {
     let account = Id::parse(CONNECTED).unwrap();
-    let doc = email_entity(account, "g1", downloaded("<m1@x>", "Body"));
+    let doc = email_entity(
+        email_remote(account, "g1", "<m1@x>"),
+        Vec::new(),
+        downloaded("<m1@x>", "Body"),
+    );
     assert_eq!(
         (doc.title(), doc.shown_title().as_ref()),
         ("", "Nebenkosten 2026")
@@ -106,7 +112,7 @@ fn a_email_becomes_an_email_entity() {
     let mut untitled = downloaded("", "Body");
     untitled.subject = "  ".to_string();
     untitled.cc.clear();
-    let doc = email_entity(account, "g2", untitled);
+    let doc = email_entity(email_remote(account, "g2", ""), Vec::new(), untitled);
     assert_eq!((doc.title(), doc.shown_title().as_ref()), ("", "Body"));
     assert_eq!(doc.roles().email.as_ref().unwrap().cc, OneOrMany::None);
     let Some(Source::Remote(remote)) = doc.source() else {
@@ -225,17 +231,17 @@ UEsDBA==\r\n\
 
 // ----------------------------------------------------------------------------
 /// Attachment settings as the page sends them.
-fn keep(patterns: &[&str], max_size: u32) -> AttachmentSettings {
+fn keep(patterns: &[&str], max_size: u32) -> Keep {
     let settings = json!({ "enabled": true, "patterns": patterns, "max-size": max_size });
-    serde_json::from_value(settings).unwrap()
+    Keep::Matching(serde_json::from_value(settings).unwrap())
 }
 
 // ----------------------------------------------------------------------------
 #[test]
 fn the_wanted_attachments_are_kept_by_pattern_size_and_kind() {
     let date = DateTime::from_unix_millis(1_790_000_000_000);
-    let names = |keep: Option<&AttachmentSettings>| {
-        let email = Downloaded::parse(RAW_ATTACHED.as_bytes(), date, keep);
+    let names = |keep: Keep| {
+        let email = Downloaded::parse(RAW_ATTACHED.as_bytes(), date, &keep);
         let names: Vec<String> = email
             .attachments
             .iter()
@@ -243,21 +249,49 @@ fn the_wanted_attachments_are_kept_by_pattern_size_and_kind() {
             .collect();
         names
     };
-    assert!(names(None).is_empty(), "off: none kept");
-    assert_eq!(names(Some(&keep(&["*.PDF"], 10))), ["Abrechnung 2026.pdf"]);
+    assert!(names(Keep::Nothing).is_empty(), "off: none kept");
     assert_eq!(
-        names(Some(&keep(&["*.pdf", "*.zip", "*.png"], 10))),
+        names(Keep::All),
         ["Abrechnung 2026.pdf", "belege.zip"],
         "never the logo the HTML shows"
     );
-    assert!(
-        names(Some(&keep(&["*.pdf"], 0))).is_empty(),
-        "over the size"
+    assert_eq!(names(keep(&["*.PDF"], 10)), ["Abrechnung 2026.pdf"]);
+    assert_eq!(
+        names(keep(&["*.pdf", "*.zip", "*.png"], 10)),
+        ["Abrechnung 2026.pdf", "belege.zip"],
+        "never the logo the HTML shows"
     );
+    assert!(names(keep(&["*.pdf"], 0)).is_empty(), "over the size");
 
-    let email = Downloaded::parse(RAW_ATTACHED.as_bytes(), date, Some(&keep(&["*"], 10)));
+    let email = Downloaded::parse(RAW_ATTACHED.as_bytes(), date, &keep(&["*"], 10));
     assert_eq!(email.attachments[0].bytes, b"%PDF-1.7\n");
     assert!(email.body.contains("Attachments: "), "{}", email.body);
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_email_from_a_file_and_from_an_account_comes_once() {
+    let mut h = with_google("email-both-ways", EMAIL, &[]);
+    let account = connected_id();
+    let date = DateTime::from_unix_millis(1_790_000_000_000);
+    let file = |raw: &str| EmailFile::parse(raw.as_bytes(), date, &Keep::All).unwrap();
+
+    let (id, saved) = write_email(&mut h.app, &[], file(RAW)).unwrap();
+    assert_eq!(saved, Some(Saved::default()));
+    let known = KnownEmails::of(&h.app, account);
+    assert!(known.message.contains("<abc.123@krause.example>"));
+    let fetched = Downloaded::parse(RAW.as_bytes(), date, &Keep::Nothing);
+    let (stored, _) = apply_email(&mut h.app, account, "g1", fetched, false).unwrap();
+    assert_eq!(stored, Stored::Skipped);
+
+    let attached = Downloaded::parse(RAW_ATTACHED.as_bytes(), date, &Keep::Nothing);
+    let (stored, _) = apply_email(&mut h.app, account, "g2", attached, false).unwrap();
+    let Stored::Created(fetched) = stored else {
+        panic!("{stored:?}");
+    };
+    let again = write_email(&mut h.app, &[], file(RAW_ATTACHED)).unwrap();
+    assert_eq!(again, (fetched, None), "its attachments aren't added");
+    assert_ne!(id, fetched);
 }
 
 // ----------------------------------------------------------------------------
@@ -267,9 +301,7 @@ fn an_attachment_becomes_a_document_attached_to_its_email() {
     let date = DateTime::from_unix_millis(1_790_000_000_000);
     let to = AttachedTo {
         email,
-        account,
-        gmail_id: "g1",
-        message_id: "<m1@x>",
+        remote: &email_remote(account, "g1", "<m1@x>"),
         date,
     };
     let doc = attachment_entity(&to);
@@ -291,7 +323,7 @@ fn applying_saves_each_attachment_once_beside_its_document() {
     let mut h = with_google("email-attachments", EMAIL, &[]);
     let account = connected_id();
     let date = DateTime::from_unix_millis(1_790_000_000_000);
-    let attached = || Downloaded::parse(RAW_ATTACHED.as_bytes(), date, Some(&keep(&["*.pdf"], 10)));
+    let attached = || Downloaded::parse(RAW_ATTACHED.as_bytes(), date, &keep(&["*.pdf"], 10));
 
     let (stored, saved) = apply_email(&mut h.app, account, "g1", attached(), false).unwrap();
     let Stored::Created(email) = stored else {
@@ -330,7 +362,7 @@ fn applying_saves_each_attachment_once_beside_its_document() {
         ..Saved::default()
     };
     assert_eq!((stored, saved), (Stored::Replaced(email), unread));
-    let both = Some(&keep(&["*.pdf", "*.zip"], 10));
+    let both = &keep(&["*.pdf", "*.zip"], 10);
     let email = Downloaded::parse(RAW_ATTACHED.as_bytes(), date, both);
     let (_, saved) = apply_email(&mut h.app, account, "g1", email, true).unwrap();
     assert_eq!(

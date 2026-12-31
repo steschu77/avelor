@@ -21,6 +21,7 @@ use std::path::Path;
 
 use av_utils::base64::from_base64;
 use av_utils::charsets::{from_iso8859_15, from_utf8, from_windows1252};
+use av_utils::datetime::DateTime;
 use av_utils::mime::extension_for;
 use av_utils::text::normalize;
 
@@ -33,6 +34,8 @@ pub struct ParsedEmail {
     pub to: String,
     pub cc: String,
     pub subject: String,
+    /// The `Date` header, if it can be read.
+    pub date: Option<DateTime>,
     pub html: Option<String>,
     pub plain: Option<String>,
     pub message_id: String,
@@ -179,6 +182,7 @@ pub fn parse(bytes: &[u8]) -> ParsedEmail {
         to,
         cc,
         subject,
+        date: DateTime::from_rfc5322(&header("date")).ok(),
         html: sel.html,
         plain: sel.plain,
         message_id: header("message-id").trim().to_string(),
@@ -685,6 +689,8 @@ mod tests {
         let email = parse(src);
         assert_eq!(email.from, "Jane <jane@example.com>");
         assert_eq!(email.subject, "Contract");
+        let date = email.date.map(|at| at.as_iso8601());
+        assert_eq!(date.as_deref(), Some("2026-08-28T08:00:00Z"));
         assert!(email.html.is_none());
         assert_eq!(
             email.plain,

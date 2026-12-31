@@ -321,7 +321,7 @@ The fetch is plan → run → apply (`architecture.md#conventions`):
   `Downloaded::parse` — av-vault's MIME parser (`email.rs`), which hands
   out each part's bytes decoded, and its HTML → markdown converter
   (`av_vault::html::to_markdown`); the parts the filter's attachments want
-  are kept (`attachment_wanted`, pure), the others dropped there;
+  are kept (`Keep`, pure), the others dropped there;
 - **apply** on the UI thread: `fetch_action` decides create, replace or
   skip, and `email_entity` maps the email to an entity (pure, tested); the
   write goes through the vault edit. Then `save_attachments` writes each

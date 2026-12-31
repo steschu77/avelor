@@ -130,7 +130,7 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     let (unread, read) = (ids(unread), ids(read));
     req.ok(reply);
     analysis::analyse(app, Batch::scans(kind, name, read));
-    attachments::read_files(app, unread);
+    attachments::read_files(app, unread, Vec::new());
 }
 
 // ----------------------------------------------------------------------------

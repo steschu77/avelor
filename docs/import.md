@@ -33,9 +33,10 @@ Import, under New in the vault panel, brings files in without a folder
 watch (`features/import/files.js`); its menu's entries are in Go to too:
 
 - **File…** (`import_files`, `scans/files.rs`): the system's file dialog, for
-  one file or several, PDFs and images (JPEG, PNG, WebP, GIF) mixed. Each is
-  imported at once, a document of its own with the file beside it, as the job
-  "Importing files"; the card of a single one opens. The documents have no
+  one file or several, PDFs, images (JPEG, PNG, WebP, GIF) and emails (`.eml`,
+  below) mixed. Each is imported at once, a PDF or an image as a document of its
+  own with the file beside it, as the job "Importing files"; the card of a
+  single one opens. The documents have no
   text yet: "Reading files" then reads them as it does attachments
   (`email.md#attachments`), a PDF's text layer always, what takes a model with
   Auto-read on; the analysis follows with Auto-analysis on. So no model is
@@ -48,15 +49,26 @@ watch (`features/import/files.js`); its menu's entries are in Go to too:
   listed, until another vault is opened; picked again meanwhile, its page is as
   it was left.
 
-What comes in goes into the topic selected in the vault panel, as New's
-entries do, and stands under the source Files: a `scan:` block without a
-`watch` (`vault.md#scan`).
+**An email** (`email/files.rs`) becomes an entity in `Email/` as a fetched one
+does (`email.md#fetch-email`), its text converted, the `.eml` itself not kept.
+It is dated by its `Date` header, else as its file. Every file its sender
+attached is saved as Fetch email saves them (`email.md#attachments`), of any
+type and size; they are read first, then the email analysed with their text. A
+file with none of the headers From, Subject, Date and Message-ID is refused.
 
-**A file is known by its content**, the SHA-256 in that block: a copy of a
+What comes in goes into the topic selected in the vault panel, as New's
+entries do (an email's attachments don't), and stands under the
+source Files: `via` is a `scan` without a `watch` (`vault.md#scan`), an email's
+a `remote` without an `account` (`vault.md#remote`).
+
+**A file is known by its content**, the SHA-256 in that `scan`: a copy of a
 file imported before, from a watch too, isn't imported again, renamed or moved
 as it may be; an email's attachment isn't known so. File… says so in the status bar, with Show for its document; a
 picked folder's list counts it as in the vault, for which its files are read
-in full once. When the document is deleted, the file can come in again.
+in full once. An email is known by its Message-ID, so one fetched from an
+account isn't imported again, nor fetched after it was imported; one without
+is known by its file's SHA-256. When the document or email is deleted, the file
+can come in again.
 
 ## Notes of the vault <a id="notes"></a>
 
@@ -422,7 +434,7 @@ whichever watch imported it.
 | J2 | Edit | name, folder, subfolders, patterns, source on/off, collect → `watchSet` (optimistic) | `set_watch {watch, …change}` → `watch`, `null` | — |
 | J3 | Remove | two clicks within 3 s | `remove_watch {watch}` → `watch_removed`, `null` | imports stay |
 | J4 | Add a bank account | "Add a bank account" → a new account's name, number, type, bank, or a vault's account picked (`renderNewAccountPane`) → folder typed, Browse or none → Add account (`addAccount`) | `create_watch {type: statements, folder?, patterns, account \| new_account}` → folder checked if given → the new account's fields checked, it is written (`entity`) → `.avelor/watches/watch_statements[_n].yaml` → `watch`, `ok {id}` | the account's card and source |
-| J5 | Import files | Import → File… → `importFiles` (`features/import/files.js`) | `import_files {topics}` → `on_ui` → the file dialog → job "Importing files": per file read on a worker, looked for by its SHA-256, written → `entity`; the `notice`, `ok {imported}`; then `attachments::read_files` (G7's steps) | a document per file in `Scans/`, one alone shown |
+| J5 | Import files | Import → File… → `importFiles` (`features/import/files.js`) | `import_files {topics}` → `on_ui` → the file dialog → job "Importing files": per file read on a worker, looked for by its SHA-256 (an email by its Message-ID), written → `entity`; the `notice`, `ok {imported}`; then `attachments::read_files` (G7's steps) | a document per file in `Scans/`, an email in `Email/` with its attachments, one alone shown |
 | J6 | Import from a folder | Import → Images or PDFs from a folder… → `importFolder` (`features/import/scans.js`) | `scan_folder {title, type, patterns, collect?}` → `on_ui` → the folder dialog → `ok {watch}`, then K1 with its `id` | Import scans or Import PDFs on the folder |
 | K1 | Open Import scans | the watch source's Import scans… or the watch pane's Import → `openScanImport` (`features/import/scans.js`) | `scan_list {watch}` → `ok {listed, files, job}`; `scan_previews` → `scan_preview` per file | file list, large preview |
 | K2 | Read | per file or Read all → `scanRead` | `scan_read {watch, files, again}` → the host checks the vault's model for reading (a PDF watch reads on without one) → `ok {job}`; one file after another on workers through `reader::read` → `scan_page` queued / reading (words) / read (words, title, encrypted) / failed; job events; `account` | text per page |

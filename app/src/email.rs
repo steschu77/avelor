@@ -1,6 +1,7 @@
 //! The email import from Gmail (email.md, `email_*`): the Fetch-email page's
 //! labels, live query, match preview and paging, and the fetch job that
-//! downloads, converts, and writes the selected emails into `Email/`.
+//! downloads, converts, and writes the selected emails into `Email/`. And an
+//! email saved as a file (`files`), which `scans::import_files` brings in.
 //!
 //! The fetch as plan → run → apply, its attachments, and what it hands on to
 //! their reading and the analysis: email.md#design. The auto-sync:
@@ -16,12 +17,15 @@ mod apply;
 mod auto_sync;
 mod entities;
 mod fetch;
+mod files;
 mod preview;
 
 pub(crate) use self::auto_sync::{EmailAutoSync, set_email_sync, vault_opened};
+pub(crate) use self::entities::Keep;
 #[cfg(test)]
 pub(crate) use self::fetch::FETCH;
 pub(crate) use self::fetch::{email_fetch, go_on, set_fetch_email};
+pub(crate) use self::files::{EmailFile, write_email};
 pub(crate) use self::preview::{email_headers, email_labels, email_search};
 
 /// The most matches Fetch email's search lists.

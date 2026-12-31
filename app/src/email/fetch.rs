@@ -17,7 +17,7 @@ use serde_json::json;
 
 use super::apply::{Saved, Stored, apply_email};
 use super::auto_sync::answer_saved;
-use super::entities::Downloaded;
+use super::entities::{Downloaded, Keep};
 use crate::analysis::Batch;
 use crate::app::App;
 use crate::feature_settings::{AttachmentSettings, FetchFilter};
@@ -381,14 +381,19 @@ pub(super) fn find_account_email(app: &App, account: Id) -> String {
 
 // ----------------------------------------------------------------------------
 /// What a fetch of `account` that runs for `origin` does with the attachments
-/// now; none while they aren't saved, or the account gone.
-fn attachments_of(app: &App, account: Id, origin: Origin) -> Option<AttachmentSettings> {
-    let settings = app.google.get(account).ok()?.fetch_email()?;
-    let attachments = match origin {
-        Origin::Manual => &settings.attachments,
-        Origin::AutoSync => &settings.auto_sync.as_ref()?.attachments,
-    };
-    attachments.clone().filter(|a| a.enabled)
+/// now: nothing while they aren't saved, or the account is gone.
+fn attachments_of(app: &App, account: Id, origin: Origin) -> Keep {
+    let account = app.google.get(account).ok();
+    let attachments = account.and_then(|account| {
+        let settings = account.fetch_email()?;
+        match origin {
+            Origin::Manual => settings.attachments.clone(),
+            Origin::AutoSync => settings.auto_sync.as_ref()?.attachments.clone(),
+        }
+    });
+    attachments
+        .filter(|a| a.enabled)
+        .map_or(Keep::Nothing, Keep::Matching)
 }
 
 // ----------------------------------------------------------------------------
@@ -440,7 +445,7 @@ pub(super) fn pump(app: &mut App) {
         let attachments = attachments.clone();
         app.run_job(
             job,
-            move |cancel| download(&client, cancel, &gmail_id, attachments.as_ref()),
+            move |cancel| download(&client, cancel, &gmail_id, &attachments),
             move |app, result| on_downloaded(app, job, id, result),
         );
     }
@@ -449,12 +454,7 @@ pub(super) fn pump(app: &mut App) {
 // ----------------------------------------------------------------------------
 /// The run step: download the email `id` and parse it, dated when Gmail got
 /// it (now, if Gmail doesn't say), with the attachments `keep` wants.
-fn download(
-    client: &Client,
-    cancel: &Cancel,
-    id: &str,
-    keep: Option<&AttachmentSettings>,
-) -> Result<Downloaded> {
+fn download(client: &Client, cancel: &Cancel, id: &str, keep: &Keep) -> Result<Downloaded> {
     let raw = gmail::get_raw_message(client, cancel, id)?;
     let date = match raw.epoch_ms {
         0 => DateTime::now(),

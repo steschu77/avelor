@@ -200,10 +200,11 @@ pub fn read(app: &mut App, email: String, ids: Vec<Id>, then: Batch) {
 }
 
 // ----------------------------------------------------------------------------
-/// Read the documents `ids` of the files the user picked, then analyse them,
-/// as `read` does the attachments.
-pub fn read_files(app: &mut App, ids: Vec<Id>) {
-    read_new(app, ReadOf::Files, ids, Batch::files());
+/// Read the documents `ids` of the files the user picked, and of the
+/// attachments of the `emails` among them, then analyse them and the emails, as
+/// `read` does.
+pub fn read_files(app: &mut App, ids: Vec<Id>, emails: Vec<Id>) {
+    read_new(app, ReadOf::Files, ids, Batch::files(emails));
 }
 
 // ----------------------------------------------------------------------------

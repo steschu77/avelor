@@ -2,9 +2,12 @@ use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use av_utils::base64::to_base64;
 use av_utils::sha256::sha256_hex;
+use av_vault::document::Document;
 use av_vault::envelope::Source;
 use av_vault::markdown::first_title;
+use av_vault::schema::remote::{MESSAGE_ID, SHA256};
 use serde_json::{Value, json};
 
 use super::import::{ScanPage, scan_document};
@@ -949,7 +952,7 @@ fn picked_files_become_documents_of_their_own_without_a_model() {
     let told = notices(&sent);
     assert_eq!(
         shown(&told[0]["text"]),
-        "Files imported \u{b7} 2 documents \u{b7} 1 already in the vault \u{b7} notes.txt: Only PDFs and images (JPEG, PNG, GIF, WebP) can be imported."
+        "Files imported \u{b7} 2 documents \u{b7} 1 already in the vault \u{b7} notes.txt: Only PDFs, images (JPEG, PNG, GIF, WebP) and emails (.eml) can be imported."
     );
     assert_eq!(told[0]["source"], "files");
     let index = h.app.vault.index();
@@ -972,6 +975,150 @@ fn picked_files_become_documents_of_their_own_without_a_model() {
         let kept = index.original_path(&doc.id()).unwrap();
         assert_eq!(fs::read(kept).unwrap(), bytes);
     }
+}
+
+// ----------------------------------------------------------------------------
+/// An email as a mail program saves it, with `headers` (each ending its line),
+/// and `bytes` attached as `name`.
+fn eml(headers: &str, name: &str, bytes: &[u8]) -> Vec<u8> {
+    let file = to_base64(bytes);
+    let headers = headers.replace('\n', "\r\n");
+    let text = format!(
+        "{headers}Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSee the bill.\r\n--b\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename={name}\r\nContent-Transfer-Encoding: base64\r\n\r\n{file}\r\n--b--\r\n"
+    );
+    text.into_bytes()
+}
+
+// ----------------------------------------------------------------------------
+/// A harness with an open vault, and a folder beside it to pick files from.
+fn with_picked(name: &str) -> (Harness, PathBuf) {
+    let mut h = Harness::new(name);
+    let vault = h.vault();
+    crate::vaults::switch_to(&mut h.app, vault.clone());
+    h.wait_indexed();
+    h.take();
+    let dir = vault.with_file_name("picked");
+    fs::create_dir_all(&dir).unwrap();
+    (h, dir)
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn picked_emails_come_in_with_all_their_attachments() {
+    let (mut h, dir) = with_picked("files-emails");
+    let topic = Id::generate();
+    let bill = pdf_of(&[TestPage::Text(&["Stadtwerke Rechnung Nr. 4711"])]);
+    let named = "From: Stadtwerke <info@stadtwerke.example>\nTo: jan@example.com\nSubject: Rechnung\nDate: Thu, 1 Oct 2026 10:00:00 +0200\nMessage-ID: <bill@x>\n";
+    fs::write(dir.join("bill.eml"), eml(named, "bill.pdf", &bill)).unwrap();
+    fs::write(dir.join("copy.EML"), eml(named, "other.zip", b"zip")).unwrap();
+    let bare = eml("Subject: Notes\n", "data.zip", b"zip");
+    fs::write(dir.join("bare.eml"), &bare).unwrap();
+    fs::write(dir.join("again.eml"), &bare).unwrap();
+    fs::write(dir.join("noise.eml"), b"Just some text.").unwrap();
+    fs::write(dir.join("photo.jpg"), b"photo").unwrap();
+
+    let names = [
+        "bill.eml",
+        "copy.EML",
+        "bare.eml",
+        "again.eml",
+        "noise.eml",
+        "photo.jpg",
+    ];
+    let paths = names.iter().map(|name| dir.join(name)).collect();
+    let (answer, sent) = import_picked(&mut h, paths, vec![topic]);
+    assert_eq!(
+        shown(&notices(&sent)[0]["text"]),
+        "Files imported \u{b7} 2 emails \u{b7} 1 document \u{b7} 2 attachments \u{b7} 2 already in the vault \u{b7} noise.eml: This isn\u{2019}t an email."
+    );
+    let ids: Vec<Id> = serde_json::from_value(answer["imported"].clone()).unwrap();
+    let index = h.app.vault.index();
+    let docs: Vec<_> = ids.iter().map(|id| index.get(id).unwrap()).collect();
+    assert_eq!(docs.len(), 3, "the attachments aren't named");
+    let (first, second) = (docs[0], docs[1]);
+    assert_eq!(first.shown_title(), "Rechnung");
+    assert_eq!(first.date().unwrap().as_iso8601(), "2026-10-01T08:00:00Z");
+    assert!(first.content().contains("See the bill."));
+    let remote = |doc: &Document| match doc.source() {
+        Some(Source::Remote(remote)) => remote.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(remote(first).account, None);
+    assert_eq!(remote(first).get(MESSAGE_ID), Some("<bill@x>"));
+    assert_eq!(remote(first).get(SHA256), None);
+    assert_eq!(remote(second).get(SHA256), Some(&*sha256_hex(&bare)));
+    let made = FolderFile::read(&dir, "bare.eml").unwrap().taken;
+    assert_eq!(second.date(), Some(made), "without a date, its file's");
+    assert!(docs.iter().all(|doc| doc.topics() == [topic]));
+
+    let attached: Vec<_> = index.attachments_of(first.id()).collect();
+    assert_eq!(attached.len(), 1);
+    let attached = attached[0].doc();
+    assert_eq!(attached.content().trim(), "Stadtwerke Rechnung Nr. 4711");
+    assert!(attached.topics().is_empty());
+    assert_eq!(attached.date(), first.date());
+    assert_eq!(remote(attached), remote(first));
+    assert_eq!(index.attachments_of(second.id()).count(), 1, "a .zip too");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn an_email_in_a_file_that_isnt_imported_isnt_known() {
+    let foreign =
+        "---\nemail: {}\nvia:\n  remote:\n    remote:\n    - message-id: <m1@x>\n---\nText\n";
+    let known = foreign.replace(
+        "---\nText",
+        "avelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b30\n---\nText",
+    );
+    for (name, text, imported) in [
+        ("files-email-foreign", foreign, 1),
+        ("files-email-known", &*known, 0),
+    ] {
+        let mut h = Harness::with_vault(name, &[("Email/note.md", text.to_string())]);
+        let path = h.vault().with_file_name("m1.eml");
+        fs::write(&path, eml("Message-ID: <m1@x>\n", "a.zip", b"zip")).unwrap();
+        let (answer, _) = import_picked(&mut h, vec![path], Vec::new());
+        assert_eq!(answer["imported"].as_array().unwrap().len(), imported);
+    }
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_picked_email_is_analysed_once_its_attachment_is_read() {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let address = FakeOllama::new(&["m"])
+        .answering_in_turn(&[r#"{"type": "bill"}"#, r#"{"type": "bill"}"#])
+        .recording(&requests)
+        .start();
+    let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
+    let mut h = Harness::with_vault(
+        "files-email-analysis",
+        &[(".avelor/accounts/ollama.yaml", account)],
+    );
+    let model = json!({ "account": OLLAMA_ID, "model": "m" });
+    let settings = json!({ "analysis": { "model": model, "auto": true } });
+    let sent = h.call("set_vault_settings", settings);
+    assert!(!sent.iter().any(|m| m.get("error").is_some()), "{sent:?}");
+    let file = h.vault().with_file_name("bill.eml");
+    let bill = pdf_of(&[TestPage::Text(&["Betrag 42 EUR"])]);
+    fs::write(
+        &file,
+        eml("From: a@x\nSubject: Rechnung\n", "bill.pdf", &bill),
+    )
+    .unwrap();
+
+    let (answer, sent) = import_picked(&mut h, vec![file], Vec::new());
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.len(), 2, "{sent:?}");
+    let asked = requests[0]["messages"][1]["content"].as_str().unwrap();
+    assert!(asked.contains("Subject: Rechnung"), "{asked}");
+    assert!(asked.contains("Betrag 42 EUR"), "{asked}");
+    let id: Id = serde_json::from_value(answer["imported"][0].clone()).unwrap();
+    let email = h.app.vault.index().get(&id).unwrap();
+    assert_eq!(
+        email.roles().email.as_ref().unwrap().subject.as_deref(),
+        Some("Rechnung")
+    );
 }
 
 // ----------------------------------------------------------------------------
@@ -1039,7 +1186,8 @@ fn pick(h: &mut Harness, dir: &Path) -> Value {
 // ----------------------------------------------------------------------------
 /// The files `scan_list` lists of `watch`, with the document each is in.
 fn listed(h: &mut Harness, watch: &Value) -> Vec<(String, Value)> {
-    h.call("scan_list", json!({ "watch": watch }));
+    let request = json!({ "id": 1, "cmd": "scan_list", "args": { "watch": watch } });
+    h.app.on_web_message(request.to_string());
     let answered = |sent: &[String]| sent.iter().any(|m| m.contains(r#""re":1"#));
     let sent = parse(&h.wait_for(answered));
     let ok = &sent.iter().find(|m| m["re"] == 1).unwrap()["ok"];

@@ -492,9 +492,10 @@ gets the role for a type (on its card, or from the email analysis,
 the type when nothing else is in it; its kind stays a mail's
 (`vault.md#kind-derivation`).
 
-**Attached to** — an attachment names its email, and only the email fetch
-writes it (`email.md#attachments`); the other side, an email's attachments,
-is derived. It is a fact, not a link: what else the attachment belongs with,
+**Attached to** — an attachment names its email, and only
+Fetch email, the auto-sync and the import of an email write it
+(`email.md#attachments`, `import.md#files`); the other side, an email's
+attachments, is derived. It is a fact, not a link: what else the attachment belongs with,
 such as the contract a bill is for, goes into its `linked-to`. Deleting
 the email leaves its attachments and their `attached-to`.
 
@@ -1024,7 +1025,8 @@ imported (`import.md#notes`).
 
 In `remote`:
 
-* `account`: UUIDv7, ID of the account the entity was synchronized from,
+* `account`: UUIDv7, ID of the account the entity was synchronized from;
+  absent for an email imported from a file (`import.md#files`),
 * `remote`: list of properties to identify the entity inside the account.
 
 Well-known properties (named in `av_vault::schema::remote`):
@@ -1034,6 +1036,8 @@ Well-known properties (named in `av_vault::schema::remote`):
   so the import recognizes emails it already fetched without reading their
   headers. An email's attachments carry its `message-id` and `gmail-id` too;
   the import looks among emails only,
+* `sha256`: of an email imported from a file and without a Message-ID, the
+  file's SHA-256 in lower-case hex, which it is known by,
 * `calendar-id`: on a calendar entity, the Google calendar it syncs with;
   its events belong to that source. On an event, the Google calendar it was
   last synced with; another than its calendar's is a move waiting to be

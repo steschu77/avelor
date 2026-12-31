@@ -23,7 +23,7 @@ pub(super) struct Downloaded {
     pub(super) cc: Vec<String>,
     pub(super) date: DateTime,
     pub(super) body: String,
-    /// The attached files to save (`attachment_wanted`).
+    /// The attached files to save (`Keep`).
     pub(super) attachments: Vec<email::Attachment>,
 }
 
@@ -31,17 +31,19 @@ impl Downloaded {
     // ------------------------------------------------------------------------
     /// The email `raw` (RFC 822) as it is written: its headers, its body as
     /// markdown, dated `date`; with the attachments `keep` wants.
-    pub(super) fn parse(raw: &[u8], date: DateTime, keep: Option<&AttachmentSettings>) -> Self {
-        let email = email::parse(raw);
+    pub(super) fn parse(raw: &[u8], date: DateTime, keep: &Keep) -> Self {
+        Self::of(email::parse(raw), date, keep)
+    }
+
+    // ------------------------------------------------------------------------
+    /// `parse`, of an email parsed already.
+    pub(super) fn of(email: email::ParsedEmail, date: DateTime, keep: &Keep) -> Self {
         let body = email.to_markdown(texts::text("email.attachments"));
-        let attachments = match keep {
-            Some(keep) => email
-                .attachments
-                .into_iter()
-                .filter(|part| attachment_wanted(keep, part))
-                .collect(),
-            None => Vec::new(),
-        };
+        let attachments = email
+            .attachments
+            .into_iter()
+            .filter(|part| keep.wants(part))
+            .collect();
         Self {
             body,
             to: email::split_addresses(&email.to),
@@ -56,16 +58,33 @@ impl Downloaded {
 }
 
 // ----------------------------------------------------------------------------
-/// Whether `part` is a file `settings` saves: attached by the sender (not
-/// an image the HTML shows), matching one of its patterns, within its size.
-fn attachment_wanted(settings: &AttachmentSettings, part: &email::Attachment) -> bool {
-    let max = u64::from(settings.max_size) * 1024 * 1024;
-    !part.inline
-        && part.bytes.len() as u64 <= max
-        && settings
-            .patterns
-            .iter()
-            .any(|p| glob_match(p, &part.filename))
+/// Which of an email's files are saved; of those its sender attached, never an
+/// image the HTML shows.
+#[derive(Clone)]
+pub(crate) enum Keep {
+    Nothing,
+    All,
+    /// Those matching one of the patterns, within the size.
+    Matching(AttachmentSettings),
+}
+
+impl Keep {
+    // ------------------------------------------------------------------------
+    fn wants(&self, part: &email::Attachment) -> bool {
+        let wanted = match self {
+            Keep::Nothing => false,
+            Keep::All => true,
+            Keep::Matching(settings) => {
+                let max = u64::from(settings.max_size) * 1024 * 1024;
+                part.bytes.len() as u64 <= max
+                    && settings
+                        .patterns
+                        .iter()
+                        .any(|p| glob_match(p, &part.filename))
+            }
+        };
+        wanted && !part.inline
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -73,9 +92,8 @@ fn attachment_wanted(settings: &AttachmentSettings, part: &email::Attachment) ->
 pub(super) struct AttachedTo<'a> {
     /// The email's entity.
     pub(super) email: Id,
-    pub(super) account: Id,
-    pub(super) gmail_id: &'a str,
-    pub(super) message_id: &'a str,
+    /// Its source.
+    pub(super) remote: &'a Remote,
     pub(super) date: DateTime,
 }
 
@@ -88,7 +106,7 @@ pub(super) fn attachment_entity(to: &AttachedTo) -> Document {
         document: Some(Default::default()),
         ..Default::default()
     };
-    let source = Source::Remote(email_remote(to.account, to.gmail_id, to.message_id));
+    let source = Source::Remote(to.remote.clone());
     let mut doc = Document::create(
         roles,
         source,
@@ -102,9 +120,9 @@ pub(super) fn attachment_entity(to: &AttachedTo) -> Document {
 }
 
 // ----------------------------------------------------------------------------
-/// The `remote:` block of an email's entities (vault.md#remote): its
+/// The `remote:` block of a fetched email's entities (vault.md#remote): its
 /// account, Message-ID (if it has one) and Gmail id.
-fn email_remote(account: Id, gmail_id: &str, message_id: &str) -> Remote {
+pub(super) fn email_remote(account: Id, gmail_id: &str, message_id: &str) -> Remote {
     let mut remote = Remote {
         account: Some(account),
         ..Remote::default()
@@ -117,8 +135,8 @@ fn email_remote(account: Id, gmail_id: &str, message_id: &str) -> Remote {
 }
 
 // ----------------------------------------------------------------------------
-/// A new email entity for `email`, from `account`.
-pub(super) fn email_entity(account: Id, gmail_id: &str, email: Downloaded) -> Document {
+/// A new email entity for `email`, its source `remote`, in `topics`.
+pub(super) fn email_entity(remote: Remote, topics: Vec<Id>, email: Downloaded) -> Document {
     let addresses = |list: Vec<String>| {
         if list.is_empty() {
             OneOrMany::None
@@ -137,13 +155,11 @@ pub(super) fn email_entity(account: Id, gmail_id: &str, email: Downloaded) -> Do
         ..Default::default()
     };
 
-    let source = Source::Remote(email_remote(account, gmail_id, &email.message_id));
-
     let mut doc = Document::create(
         roles,
-        source,
+        Source::Remote(remote),
         String::new(),
-        Vec::new(),
+        topics,
         FileFormat::Markdown,
     );
     doc.set_date(email.date);

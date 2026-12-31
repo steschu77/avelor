@@ -109,7 +109,8 @@ test('the source of what was made in the app, and of what none brought', () => {
 });
 
 test("the source of an email is its account's", () => {
-  equal([sourceKeyOf({ kind: 'email', source: { remote: { account: 'g' } } }), sourceKeyOf({ kind: 'email', source: null })], ['g\nemail', null]);
+  equal([sourceKeyOf({ kind: 'email', source: { remote: { account: 'g' } } }), sourceKeyOf({ kind: 'email', source: { remote: {} } }),
+    sourceKeyOf({ kind: 'document', source: { remote: {} } }), sourceKeyOf({ kind: 'email', source: null })], ['g\nemail', 'files', null, null]);
 });
 
 test('the source of an event is the Google calendar its own syncs with', () => {
