@@ -162,35 +162,6 @@
   color: var(--c-label);
 }
 
-/* a shortcut, each key drawn as one */
-.keys {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.keys>.meta {
-  margin: 0 3px;
-}
-
-.key {
-  min-width: 18px;
-  height: 18px;
-  margin: 0;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--c-line);
-  border-bottom-color: var(--c-ink-faint);
-  background: var(--c-card);
-  font: 400 var(--fs-meta)/1 var(--f-chrome);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--c-ink);
-}
-
 .palette__none {
   padding: 14px var(--p-pane) 4px;
   font: italic 400 var(--fs-body)/1.4 var(--f-serif);

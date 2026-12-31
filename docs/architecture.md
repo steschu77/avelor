@@ -708,6 +708,7 @@ nothing imports `app.js`.
 | `ui/tab-strip.js` | a strip of tabs, the lens tabs and the context column's: one Tab stop, the arrow keys, Home and End (`tabStrip`), each tab tied to the part it shows (`tieTab`) |
 | `ui/face.js`, `model/photos.js` | a contact's face (`faceEl`, `ui.md#faces`), its photo when it has one; the photos asked of the host and kept (`photoOf`) |
 | `ui/proposal.js` | a proposal's row (`proposalRow`): its box, its icon, its title and why, what stands at its end; Set the dates' and the assistant's |
+| `ui/shortcuts.js` | shortcuts drawn as their keys (`keysEl`) |
 | `ui/marks.js` | the words of the vault panel's filter marked (`ui.md#words`): `termsRegex`, `markedNodes`, `excerptNodes` |
 | `ui/statusbar.js`, `ui/dropzone.js` | the snackbar of the store's notices, failed calls nobody handled among them, an info notice going on its own, one with Undo (`informUndoable`); what takes a drop and marks where it would land (`dropTarget`, one mark page-wide, every drop target of the page), and dragging an entity between the lenses and the panel (the drag preview, `MEMBER_DRAG` and the lenses that take it, the panel's drop zones) |
 | `features/selection.js`, `features/context.js` | the selection (`selectDocument`, in the lens shown: `selectInLens`, `selectById` (a transaction too), `selectDay`, a trip's leg: `selectLeg`, the filter, `openLink`, the marks on what shows the selected entity: `markSelection`; kept across restarts: `restoreSelection`); the context column's tabs and the card's buttons that open them |
@@ -729,7 +730,7 @@ nothing imports `app.js`.
 | `features/palette.js` | Go to (`ui.md#go-to`): the dialog; the hints naming a key |
 | `features/palette-found.js` | what Go to finds: the places, the entries, the commands and the keys, as blocks of rows |
 | `features/keys.js` | the keys that are no command, by where they work (Go to's Keys) |
-| `features/window.js` | the page's zoom and full screen as commands |
+| `features/window.js` | the page's zoom and full screen as commands, the zoom's event |
 | `features/history.js`, `model/history.js` | back and forward (`ui.md#back-and-forward`): the buttons, the keys and the mouse's buttons; the places shown, and the entries shown before (`shownBefore`) |
 | `features/undo.js` | Ctrl+Z and Ctrl+Y as the actions `undo` and `redo` |
 | `features/words.js` | the vault panel's words box (`ui.md#words`) |

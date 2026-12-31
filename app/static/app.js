@@ -123,7 +123,7 @@ store.subscribe(state => state.vault_state, vault_state => {
 
 // The page listens: the host opens the vault of the last session, and
 // says which (none: the welcome, which offers one it didn't open as its
-// opening wasn't shown), Google's client, the language, who the user is,
-// where a new vault goes, and what the commands need.
-rpcCall('ready').then(({ vault, unfinished, google_client, language, me, vaults_in, env_keys, needs }) =>
-  store.setState({ welcome: !vault, unfinished, google_client, language, me, vaults_in, env_keys, needs }));
+// opening wasn't shown), Google's client, the language, the zoom, who the
+// user is, where a new vault goes, and what the commands need.
+rpcCall('ready').then(({ vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs }) =>
+  store.setState({ welcome: !vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs }));

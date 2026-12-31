@@ -40,6 +40,7 @@ pub fn ready(app: &mut App, req: Req) {
         "unfinished": unfinished,
         "google_client": oauth::meta(app),
         "language": settings::language(app),
+        "zoom": app.config.zoom(),
         "me": app.config.me(),
         "vaults_in": vaults_in(),
         "env_keys": app.env_keys.meta(),
@@ -181,6 +182,18 @@ mod tests {
         let sent = h.call("window", json!({ "step": "close" }));
         assert_eq!(sent[0]["err"]["code"], "bad_request");
         assert!(h.ui.window_steps().is_empty());
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn the_page_is_told_the_zoom() {
+        let mut h = Harness::new("zoom");
+        assert_eq!(h.call("ready", json!({}))[0]["ok"]["zoom"], 100);
+        h.app.save_zoom(125);
+        let told = json!({ "ev": "zoom", "data": { "percent": 125 } });
+        assert_eq!(parse(&h.take()), [told]);
+        assert_eq!(h.call("ready", json!({}))[0]["ok"]["zoom"], 125);
+        assert_eq!(load_config(h.dir()).unwrap().zoom(), 125);
     }
 
     // ------------------------------------------------------------------------

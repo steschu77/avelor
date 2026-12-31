@@ -25,6 +25,7 @@ export const store = createStore({
   // features/workspace/settings.js): { picked, formal, run, run_formal,
   // system, all: [{ id, forms: [{ name, says }] }] }; always replaced
   language: null,
+  zoom: 100, // the page's zoom in percent (`ready`, the `zoom` event)
   // who the user is, contacts' ids, at most one per vault (`ready`,
   // `set_me`); `me()` (model/entities.js) is the open vault's
   me: [],

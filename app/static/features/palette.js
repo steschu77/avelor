@@ -6,12 +6,13 @@
 // it was.
 
 import { $, newEl } from '../core/dom.js';
-import { registerAction, runAction, shortcutHint, shortcutKeys, shortcutOf } from '../core/actions.js';
+import { registerAction, runAction, shortcutHint, shortcutOf } from '../core/actions.js';
 import { cutAtWords, wordsOf } from '../core/match.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { canRun, store } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
+import { keysEl } from '../ui/shortcuts.js';
 import { GO_TO } from './keys.js';
 import { collect, commandBlocks, foundBlocks, keyBlocks, startBlocks, textBlocks } from './palette-found.js';
 
@@ -197,16 +198,6 @@ function rowEl(row, words) {
 
 function markedNodes(words, text) {
   return cutAtWords(words, text).map(piece => (piece.hit ? newEl('mark', '', piece.text) : piece.text));
-}
-
-// Shortcuts as their keys, each drawn as one.
-function keysEl(shortcuts) {
-  const el = newEl('span', 'keys');
-  shortcuts.forEach((shortcut, i) => {
-    if (i) el.append(newEl('span', 'meta', t('palette.or')));
-    el.append(...shortcutKeys(shortcut).map(key => newEl('kbd', 'key', key)));
-  });
-  return el;
 }
 
 // The row Enter acts on, and what the keys do, in the foot.

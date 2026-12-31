@@ -13,6 +13,7 @@ import { entities, makeMe, me, setMe } from '../../model/entities.js';
 import { canRun, showError, store, vaultOpen } from '../../model/state.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
+import { keysEl } from '../../ui/shortcuts.js';
 import { tabStrip } from '../../ui/tab-strip.js';
 import {
   closeVaultArea, fillPartRow, focusOnPage, openVaultOp, partRow, partsPage, registerVaultPage, registerView,
@@ -31,8 +32,8 @@ let focusNext = null; // the focus key of the control to focus once drawn
 const render = registerView({
   id: 'settings',
   follows: [
-    state => state.language, state => state.vault_state, state => state.vault_name, state => state.entities_rev,
-    state => state.prefs, state => state.me,
+    state => state.language, state => state.zoom, state => state.vault_state, state => state.vault_name,
+    state => state.entities_rev, state => state.prefs, state => state.me,
   ],
   ready: state => !!state.language,
   build: buildSettings,
@@ -57,6 +58,10 @@ function buildSettings() {
   els.address = els.addressOf = null;
   els.themeSeg = settingSeg(t('settings.theme'), 'theme', THEMES, pickedTheme(), setTheme);
   els.theme = partRow(t('settings.theme'), [], els.themeSeg);
+  els.zoom = zoomButton('zoom_reset', t('window.zoom_reset'), '', 'tool settings__zoom');
+  els.zoom.setAttribute('aria-live', 'polite');
+  els.size = partRow(t('settings.size'), [t('settings.size_note'), ' ', keysEl(['Ctrl+Plus', 'Ctrl+Minus'])],
+    zoomButton('zoom_out', t('window.zoom_out'), '\u2212'), els.zoom, zoomButton('zoom_in', t('window.zoom_in'), '+'));
 
   els.whoBox = settingBox('who', box => {
     const id = me();
@@ -123,8 +128,9 @@ function button(label, key, run, className = 'btn') {
 
 function lookPart(language) {
   return {
-    title: t('settings.look'), scope: t('settings.every'), now: `${languageName(language.run)} \u00b7 ${shownTheme()}`,
-    rows: [languageRow(language), themeRow()],
+    title: t('settings.look'), scope: t('settings.every'),
+    now: [languageName(language.run), shownTheme(), ...(store.getState().zoom === 100 ? [] : [zoomText()])].join(' \u00b7 '),
+    rows: [languageRow(language), themeRow(), sizeRow()],
   };
 }
 
@@ -205,6 +211,24 @@ function setTheme(theme) {
 }
 
 systemDark.addEventListener('change', () => render());
+
+// The size of everything: the zoom, by the window's commands
+// (features/window.js), its percentage the way back to 100%. At either end
+// the buttons stay enabled: a disabled one would lose the focus.
+function zoomButton(step, title, label, className = 'icon-btn icon-btn--square') {
+  const el = button(label, step, () => runAction(`window.${step}`), className);
+  el.title = title;
+  if (label) el.setAttribute('aria-label', title);
+  return el;
+}
+
+const PERCENT = new Intl.NumberFormat(locale, { style: 'percent' });
+const zoomText = () => PERCENT.format(store.getState().zoom / 100);
+
+function sizeRow() {
+  if (els.zoom.textContent !== zoomText()) els.zoom.textContent = zoomText();
+  return els.size;
+}
 
 function setLanguage(change) {
   const language = { ...store.getState().language, ...change };
@@ -345,6 +369,7 @@ registerAction({
 for (const [id, title, also, control, when] of [
   ['language', t('settings.language'), t('settings.language_also'), () => 'language'],
   ['theme', t('settings.theme'), t('settings.theme_also'), () => `theme:${pickedTheme()}`],
+  ['size', t('settings.size'), t('settings.size_also'), () => 'zoom_in'],
   ['who', t('settings.who'), t('settings.who_also'), () => 'who', vaultOpen],
   ['calendar', t('settings.calendar'), t('settings.calendar_also'), () => 'calendar', vaultOpen],
   ['remove', t('settings.remove'), t('settings.remove_also'), () => 'remove'],

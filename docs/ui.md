@@ -1082,6 +1082,9 @@ start says so in the row.
     the next start.
   - **Theme**: System, Light or Dark, the page (`architecture.md#css`) and on
     Windows the title bar (`architecture.md#platforms`).
+  - **Size**: the page's zoom, a step smaller or larger, as the keys do
+    (`ui.md#keys-and-actions`), however it was changed; a press on the
+    percentage goes back to 100%. The list names it unless it is 100%.
 - **You in the vault**, in this vault, or none open and one to open:
   - **Who you are**: no one, or a contact of the vault; a name typed that no
     contact has makes one, of the household (`vault.md#contact`). `me` (`model/entities.js`, the host's `me.rs`)
@@ -1202,6 +1205,7 @@ the days as they were.
 | A12 | Remove Avelor's data | Settings → Remove…, Remove and quit | `remove_data` → a close (`saving.md#closing-the-app`) → `Shell::on_ended`, `kept::remove` | quit, and its data gone from this PC; a save that can't be made leaves both |
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
 | A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
+| A16 | Size | Settings → −, the percentage, + → the actions `window.zoom_…`; or the keys, Ctrl+wheel | `window {step}`; the web view's change (`Shell::on_zoom`) → `config.yaml` `zoom`, `zoom` | the page zoomed, the percentage in the row |
 | B1 | Filter by project | pill or No project → `selectProject` → `selected_project` (`NO_PROJECT` for No project) | — | lens, header, counts re-render |
 | B2 | Filter by source | source row → `selectSource(key)` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |

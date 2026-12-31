@@ -294,10 +294,12 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// Remember the page's zoom, in percent, in the app config.
+    /// Remember the page's zoom, in percent, in the app config, and tell the
+    /// page (the event `zoom`).
     pub fn save_zoom(&mut self, percent: u32) {
         let saved = self.config.set_zoom(percent);
         self.config_saved(saved);
+        self.post_event("zoom", serde_json::json!({ "percent": percent }));
     }
 
     // ------------------------------------------------------------------------

@@ -2,8 +2,12 @@
 // their keys before the page (`host`), and does the same for `window`.
 
 import { registerAction } from '../core/actions.js';
-import { rpcCall } from '../core/rpc.js';
+import { rpcCall, rpcOn } from '../core/rpc.js';
 import { t } from '../core/text.js';
+import { store } from '../model/state.js';
+
+// However it was zoomed: by the keys, Ctrl+wheel or a command.
+rpcOn('zoom', ({ percent }) => store.setState({ zoom: percent }));
 
 for (const [step, title, icon, shortcut, also] of [
   ['zoom_in', t('window.zoom_in'), '#i-search', 'Ctrl+Plus', t('window.zoom_in_also')],

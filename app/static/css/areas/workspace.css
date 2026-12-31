@@ -465,6 +465,12 @@
   color: var(--c-ink);
 }
 
+/* the zoom, between its two buttons */
+.settings__zoom {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+
 .part-row__control {
   flex: none;
   max-width: 100%;
