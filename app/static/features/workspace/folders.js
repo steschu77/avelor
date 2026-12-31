@@ -20,7 +20,7 @@ import { t } from '../../core/text.js';
 import { canRun, showError } from '../../model/state.js';
 import { entities, parseContact, watches } from '../../model/entities.js';
 import { ACCOUNT_TYPES, ledger, statementsOf } from '../../model/bank.js';
-import { setBankAccountLocal, structureCall } from '../../model/structure.js';
+import { editEntityLocal, setBankAccountLocal } from '../../model/structure.js';
 import { showMenu } from '../../ui/menu.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
@@ -728,7 +728,7 @@ function statementsParts(id, accountId) {
   };
 }
 
-// The account's name, the watch's too: renamed with `set_title`.
+// The account's name, which is the watch's too.
 function accountNamePart(id, accountId) {
   const field = penField(id, 'account', t('docs.name'));
   const fill = account => fillPenField(field, {
@@ -740,7 +740,7 @@ function accountNamePart(id, accountId) {
     byClick: true,
     onSave: title => {
       fieldEdits.delete(field.key);
-      structureCall('set_title', { id: accountId, title });
+      editEntityLocal(accountId, { title });
       render();
     },
     rerender: render,

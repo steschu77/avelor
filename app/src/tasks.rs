@@ -275,7 +275,7 @@ pub fn read_only(app: &App, list: &Id) -> bool {
 // ----------------------------------------------------------------------------
 /// `NotWritable` if the entity `id` is one of Google's tasks in a list it
 /// keeps as it is (`read_only`), for a change of what it syncs: `change`
-/// given, one of its day, its list, or whether it is done; none, its title,
+/// given, one of its title, its day, its list, or whether it is done; none,
 /// its text or its delete.
 pub fn kept_by_google(app: &App, id: &Id, change: Option<&Change>) -> Option<Error> {
     let entry = app.vault.index().entry(id)?;
@@ -298,7 +298,7 @@ pub fn kept_by_google(app: &App, id: &Id, change: Option<&Change>) -> Option<Err
 /// (`mapping::fields_of`).
 fn syncs(change: &Change, status: Option<&str>) -> bool {
     match change {
-        Change::Task(TaskChange::Due(_) | TaskChange::List(_)) => true,
+        Change::Title(_) | Change::Task(TaskChange::Due(_) | TaskChange::List(_)) => true,
         Change::Task(TaskChange::Status(to)) => {
             (to.trim() == mapping::DONE) != (status == Some(mapping::DONE))
         }

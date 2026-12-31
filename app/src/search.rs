@@ -425,7 +425,7 @@ mod tests {
         assert_eq!(ids(&mut h, "new"), [id.to_string()]);
         assert!(ids(&mut h, "old").is_empty());
 
-        h.call("set_title", json!({ "id": id, "title": "Zebra" }));
+        h.edit(id, json!({ "title": "Zebra" }));
         assert_eq!(ids(&mut h, "zebra new"), [id.to_string()]);
         assert!(ids(&mut h, "draft").is_empty());
     }

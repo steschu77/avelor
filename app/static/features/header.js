@@ -21,7 +21,7 @@ import {
   bindDocContent, editorRoots, onEdited, onTicked, trySave,
 } from '../model/documents.js';
 import { beginEditSession, endEditSession, reportEditing } from '../model/documents.js';
-import { setLabelsLocal, setLinkLocal, setProjectLocal, structureCall } from '../model/structure.js';
+import { setLabelsLocal, setLinkLocal, setProjectLocal, setTitleLocal } from '../model/structure.js';
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
@@ -182,7 +182,7 @@ function updateProjectDesc() {
 // under the head: its labels as a card's chips with an x and "+" (labels
 // only, `addChip`), its link as a chip with an x, or "+" that picks one
 // (`linkMenuChip`, offering entities beyond the project itself), while the
-// host can write the project (`set_labels`, `set_link`). The label chips
+// host can write the project (`setLabelsLocal`, `setLinkLocal`). The label chips
 // after the name are the filter's. Drawn as those (`drawRows`).
 const projectPropsEl = $('project-props');
 
@@ -229,7 +229,7 @@ function editProjectName() {
   const project_id = descProjectId;
   if (!project_id) return;
   editTextInPlace(projectNameEl, () => projects.get(project_id)?.name ?? '',
-    title => structureCall('set_title', { id: project_id, title }, () => store.getState()));
+    title => setTitleLocal(project_id, title));
 }
 
 // Folding while the description is edited saves it first.

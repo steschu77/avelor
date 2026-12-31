@@ -1,6 +1,7 @@
-//! One change to entities (`api.md#structure`'s `edit_entities`): a
-//! document's type, one of a task's fields, an event's fields, a
-//! calendar's, an entity's own fields by path (`Change::Fields`), or its
+//! One change to entities (`api.md#structure`'s `edit_entities`): what any
+//! entity has (its title, star, place in the archive, labels, link and
+//! projects), a document's type, one of a task's fields, an event's fields,
+//! a calendar's, an entity's own fields by path (`Change::Fields`), or its
 //! date.
 //! [`Index::edit_entities`] writes it to every entity named that can take
 //! it.
@@ -13,6 +14,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_utils::patch::present;
+use av_utils::text::unique_trimmed;
 use serde::Deserialize;
 use serde_yaml_ng::Value;
 
@@ -31,14 +33,24 @@ const TYPES: [&str; 4] = ["journey", "stay", "activity", "layover"];
 const STATUSES: [&str; 2] = ["confirmed", "tentative"];
 
 // ----------------------------------------------------------------------------
-/// The change, as the page sends it: `{"type": …}`, `{"task":
+/// The change, as the page sends it: `{"title": …}`, `{"starred": …}`,
+/// `{"archived": …}`, `{"labels": […]}`, `{"link": …}`, `{"project":
+/// {"join" | "leave": …}}`, `{"type": …}`, `{"task":
 /// {"status" | "due" | "assignee" | "list": …}}`, `{"event": {…}}`, `{"calendar":
-/// {"work-of": …}}`, `{"fields": {path: …}}` or `{"date": …}`. A null or
-/// empty value removes the key; what can't be written at all is refused by
-/// [`Change::check`].
+/// {"work-of": …}}`, `{"fields": {path: …}}` or `{"date": …}`. A null, false
+/// or empty value removes the key; what can't be written at all is refused
+/// by [`Change::check`].
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Change {
+    Title(String),
+    Starred(bool),
+    Archived(bool),
+    /// All the labels: each trimmed, empty ones and repeats dropped.
+    Labels(Vec<String>),
+    /// The `linked-to`: another entity of the vault.
+    Link(Option<Id>),
+    Project(Membership),
     /// A document's type (vault.md#document).
     #[serde(rename = "type")]
     DocType(Option<String>),
@@ -53,6 +65,15 @@ pub enum Change {
     /// An entity's date (vault.md#metadata), not an event's: its date is
     /// its start.
     Date(DateTime),
+}
+
+// ----------------------------------------------------------------------------
+/// Joining or leaving a project of the vault.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Membership {
+    Join(Id),
+    Leave(Id),
 }
 
 // ----------------------------------------------------------------------------
@@ -207,6 +228,8 @@ impl Change {
 
     // ------------------------------------------------------------------------
     /// Whether `doc` can take the change:
+    /// - a title, a star, the archive, labels, a project: any entity;
+    /// - a link: any entity but the one it names;
     /// - a type: a document or a mail;
     /// - a task's field: a task; its list only while the task isn't one of
     ///   Google's (`task-id`);
@@ -219,6 +242,12 @@ impl Change {
     pub(crate) fn fits(&self, doc: &Document) -> bool {
         let kind = doc.kind();
         match self {
+            Change::Title(_)
+            | Change::Starred(_)
+            | Change::Archived(_)
+            | Change::Labels(_)
+            | Change::Project(_) => true,
+            Change::Link(to) => *to != Some(doc.id()),
             Change::DocType(_) => kind == DocumentType::Document || kind == DocumentType::Email,
             Change::Task(TaskChange::List(_)) => {
                 let synced = match doc.source() {
@@ -252,6 +281,13 @@ impl Change {
     /// when a task is marked done.
     pub(crate) fn apply(&self, doc: &mut Document, now: DateTime) {
         match self {
+            Change::Title(title) => doc.set_title(title.clone()),
+            Change::Starred(starred) => doc.set_starred(*starred),
+            Change::Archived(archived) => doc.set_archived(*archived),
+            Change::Labels(labels) => doc.set_labels(unique_trimmed(labels.iter().cloned())),
+            Change::Link(to) => doc.set_link(*to),
+            Change::Project(Membership::Join(project)) => doc.join_project(*project),
+            Change::Project(Membership::Leave(project)) => doc.leave_project(project),
             Change::DocType(doc_type) => {
                 doc.set_doc_type(text(doc_type).map(DocType::parse));
             }

@@ -1,18 +1,18 @@
 //! The structural commands (`panel.md#saving-structure`): new entities,
-//! threads, projects, titles, stars, archiving, labels, links, deletes -- and
+//! threads, projects, the edits of what an entity has, deletes -- and
 //! `reload_entity`, the conflict dialog's Use theirs, which ends like
 //! them. Typed commands (`api.md#structure`): each edit goes through
 //! `App::step`, `App::edit` keeping the step to undo, which pushes every
 //! entity it wrote (`entity`, `entity_deleted`) before the answer:
 //! `ok {id}`, `ok {conflict: {id, changed}}` if a file changed outside
-//! the app (nothing is written), or an error. `edit_entities` -- a type,
-//! a task's field -- answers with the entities it wrote and those it
+//! the app (nothing is written), or an error. `edit_entities` -- a title,
+//! a type, a task's field -- answers with the entities it wrote and those it
 //! skipped instead.
 
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
-use av_vault::change::{Change, TaskChange};
+use av_vault::change::{Change, Membership, TaskChange};
 use av_vault::envelope::Project;
 use av_vault::vault::SaveOutcome;
 use av_vault::vault::{Changes, Index};
@@ -163,57 +163,23 @@ pub fn set_project(app: &mut App, req: Req, change: ProjectChange) {
 }
 
 // ----------------------------------------------------------------------------
-/// An entity joining or leaving a group -- a thread or a project; the
-/// answer names the group. Leaving a thread dissolves it below two members.
-/// The step `name` names both.
+/// An entity joining or leaving a thread; the answer names the thread.
+/// Leaving one dissolves it below two members. The step `name` names both.
 pub fn membership(
     app: &mut App,
     req: Req,
     id: Id,
-    group: Id,
+    thread: Id,
     name: Text,
     op: impl FnOnce(&mut Index, &Id, &Id, &mut Changes) -> Result<SaveOutcome>,
 ) {
     let step = name
         .arg("title", named(app, &id, ""))
-        .arg("group", named(app, &group, ""));
-    let result = app.step(&req, step, |index, changes| op(index, &id, &group, changes));
-    answer(app, req, result, Some(group));
-}
-
-// ----------------------------------------------------------------------------
-/// `set_title`: the title of `id`, any entity; an empty title removes it.
-pub fn set_title(app: &mut App, req: Req, id: Id, title: String) {
-    if let Some((err, why)) = app.kept_by_google(&id, None) {
-        return req.fail(err, why);
-    }
-    let step = Text::new("undo.set_title").arg("title", named(app, &id, &title));
+        .arg("group", named(app, &thread, ""));
     let result = app.step(&req, step, |index, changes| {
-        index.set_title(&id, title, changes)
+        op(index, &id, &thread, changes)
     });
-    answer(app, req, result, Some(id));
-}
-
-// ----------------------------------------------------------------------------
-/// `set_labels`: the labels of `id`, any entity (`Index::set_labels`); none
-/// removes the key.
-pub fn set_labels(app: &mut App, req: Req, id: Id, labels: Vec<String>) {
-    let step = Text::new("undo.set_labels").arg("title", named(app, &id, ""));
-    let result = app.step(&req, step, |index, changes| {
-        index.set_labels(&id, labels, changes)
-    });
-    answer(app, req, result, Some(id));
-}
-
-// ----------------------------------------------------------------------------
-/// `set_link`: link `id`, any entity, to `to`, another one in the vault
-/// (`Index::set_link`); none removes the key.
-pub fn set_link(app: &mut App, req: Req, id: Id, to: Option<Id>) {
-    let step = Text::new("undo.set_link").arg("title", named(app, &id, ""));
-    let result = app.step(&req, step, |index, changes| {
-        index.set_link(&id, to, changes)
-    });
-    answer(app, req, result, Some(id));
+    answer(app, req, result, Some(thread));
 }
 
 // ----------------------------------------------------------------------------
@@ -253,36 +219,6 @@ pub fn pair_transfer(app: &mut App, req: Req, id: Id, transaction: Id, with: Id,
 }
 
 // ----------------------------------------------------------------------------
-/// `set_starred`: star or unstar `id`, any entity; unstarring removes the
-/// key.
-pub fn set_starred(app: &mut App, req: Req, id: Id, starred: bool) {
-    let step = match starred {
-        true => Text::new("undo.set_starred"),
-        false => Text::new("undo.set_unstarred"),
-    };
-    let step = step.arg("title", named(app, &id, ""));
-    let result = app.step(&req, step, |index, changes| {
-        index.set_starred(&id, starred, changes)
-    });
-    answer(app, req, result, Some(id));
-}
-
-// ----------------------------------------------------------------------------
-/// `set_archived`: archive `id`, any entity, or take it out of the archive;
-/// unarchiving removes the key.
-pub fn set_archived(app: &mut App, req: Req, id: Id, archived: bool) {
-    let step = match archived {
-        true => Text::new("undo.set_archived"),
-        false => Text::new("undo.set_unarchived"),
-    };
-    let step = step.arg("title", named(app, &id, ""));
-    let result = app.step(&req, step, |index, changes| {
-        index.set_archived(&id, archived, changes)
-    });
-    answer(app, req, result, Some(id));
-}
-
-// ----------------------------------------------------------------------------
 /// The answer of `edit_entities`: the entities written, and those skipped.
 #[derive(Serialize)]
 struct Edited {
@@ -300,6 +236,36 @@ struct Skipped {
     reason: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     changed: Option<String>,
+}
+
+// ----------------------------------------------------------------------------
+/// What the step of `change` to `ids` is named: what was done to a single
+/// entity, or how many changed.
+fn edit_step(app: &App, ids: &[Id], change: &Change) -> Text {
+    let first = ids.first().map(|id| named(app, id, "")).unwrap_or_default();
+    let several = || Text::new("undo.edit_entities").arg("n", ids.len());
+    if ids.len() != 1 {
+        return several().arg("title", first);
+    }
+    let step = match change {
+        Change::Title(title) => {
+            return Text::new("undo.set_title").arg("title", named(app, &ids[0], title));
+        }
+        Change::Starred(true) => Text::new("undo.set_starred"),
+        Change::Starred(false) => Text::new("undo.set_unstarred"),
+        Change::Archived(true) => Text::new("undo.set_archived"),
+        Change::Archived(false) => Text::new("undo.set_unarchived"),
+        Change::Labels(_) => Text::new("undo.set_labels"),
+        Change::Link(_) => Text::new("undo.set_link"),
+        Change::Project(Membership::Join(project)) => {
+            Text::new("undo.join_project").arg("group", named(app, project, ""))
+        }
+        Change::Project(Membership::Leave(project)) => {
+            Text::new("undo.leave_project").arg("group", named(app, project, ""))
+        }
+        _ => several(),
+    };
+    step.arg("title", first)
 }
 
 // ----------------------------------------------------------------------------
@@ -335,10 +301,7 @@ pub fn edit_entities(app: &mut App, req: Req, mut ids: Vec<Id>, change: Change) 
     let (refused, ids): (Vec<Id>, Vec<Id>) = ids
         .into_iter()
         .partition(|id| to.is_some_and(|to| calendar::move_refused(app, id, &to)));
-    let first = ids.first().map(|id| named(app, id, "")).unwrap_or_default();
-    let step = Text::new("undo.edit_entities")
-        .arg("n", ids.len())
-        .arg("title", first);
+    let step = edit_step(app, &ids, &change);
     let edited = app.step(&req, step, |index, changes| {
         Ok(index.edit_entities(&ids, &change, now, changes))
     });
@@ -609,7 +572,7 @@ mod tests {
     #[test]
     fn a_title_is_written_pushed_and_then_answered() {
         let (mut h, ids) = notes("set-title", 1);
-        let sent = h.call("set_title", json!({ "id": ids[0], "title": "Renamed" }));
+        let sent = h.edit(ids[0], json!({ "title": "Renamed" }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         let entity = &sent[0]["data"];
         assert_eq!(entity["id"], ids[0].to_string());
@@ -617,7 +580,7 @@ mod tests {
             (&entity["title"], &entity["kind"]),
             (&json!("Renamed"), &json!("document"))
         );
-        assert_eq!(sent[1], json!({ "re": 1, "ok": { "id": ids[0] } }));
+        assert_eq!(sent[1]["ok"], json!({ "changed": [ids[0]], "skipped": [] }));
         let text = fs::read_to_string(h.vault().join("Notes/n0.md")).unwrap();
         assert!(text.contains("title: Renamed"), "{text}");
     }
@@ -628,8 +591,8 @@ mod tests {
         let (mut h, ids) = notes("undo-title", 1);
         undoes(
             &mut h,
-            "set_title",
-            json!({ "id": ids[0], "title": "Renamed" }),
+            "edit_entities",
+            json!({ "ids": [ids[0]], "change": { "title": "Renamed" } }),
         );
     }
 
@@ -714,11 +677,14 @@ mod tests {
         );
         fs::write(&path, &theirs).unwrap();
 
-        let sent = h.call("set_title", json!({ "id": ids[0], "title": "Ours" }));
+        let sent = h.edit(ids[0], json!({ "title": "Ours" }));
         assert_eq!(shape(&sent), ["reply"], "nothing written, nothing pushed");
-        let conflict = &sent[0]["ok"]["conflict"];
-        assert_eq!(conflict["id"], ids[0].to_string());
-        assert!(!conflict["changed"].as_str().unwrap().is_empty());
+        let skipped = &sent[0]["ok"]["skipped"][0];
+        assert_eq!(
+            (&skipped["id"], &skipped["reason"]),
+            (&json!(ids[0]), &json!("changed_outside"))
+        );
+        assert!(!skipped["changed"].as_str().unwrap().is_empty());
         assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
     }
 
@@ -726,7 +692,7 @@ mod tests {
     #[test]
     fn a_failed_edit_is_answered_in_the_hosts_words() {
         let (mut h, _) = notes("failed", 1);
-        let sent = h.call("set_title", json!({ "id": Id::generate(), "title": "X" }));
+        let sent = h.call("delete_entity", json!({ "id": Id::generate() }));
         assert_eq!(shape(&sent), ["reply"]);
         assert_eq!(sent[0]["err"]["code"], "not_found");
         assert_eq!(
@@ -766,8 +732,8 @@ mod tests {
         let project = sent[1]["ok"]["id"].as_str().unwrap().to_string();
         let sent = undoes(
             &mut h,
-            "set_title",
-            json!({ "id": project, "title": "Move" }),
+            "edit_entities",
+            json!({ "ids": [project], "change": { "title": "Move" } }),
         );
         let path = sent[0]["data"]["path"].as_str().unwrap();
         let files = h.files();
@@ -892,21 +858,28 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn joining_a_project_answers_with_the_project() {
+    fn a_project_is_joined_and_left() {
         let (mut h, ids) = notes("join-project", 1);
         let sent = h.call("create_project", json!({ "title": "Move" }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["kind"], "project");
         let project = sent[1]["ok"]["id"].clone();
 
-        let sent = h.call("join_project", json!({ "id": ids[0], "project": project }));
+        let sent = h.edit(ids[0], json!({ "project": { "join": project } }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["projects"], json!([project]));
-        assert_eq!(sent[1]["ok"]["id"], project);
+        assert_eq!(sent[1]["ok"]["changed"], json!([ids[0]]));
 
-        let args = json!({ "id": ids[0], "project": project });
-        undoes(&mut h, "leave_project", args.clone());
-        undoes(&mut h, "join_project", args);
+        for change in ["leave", "join"] {
+            let change = json!({ "project": { change: project } });
+            let args = json!({ "ids": [ids[0]], "change": change });
+            undoes(&mut h, "edit_entities", args);
+        }
+        for other in [ids[0], Id::generate()] {
+            let sent = h.edit(ids[0], json!({ "project": { "join": other } }));
+            assert_eq!(shape(&sent), ["reply"], "not a project of the vault");
+            assert_eq!(sent[0]["ok"]["skipped"][0]["reason"], "invalid_argument");
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -917,20 +890,20 @@ mod tests {
         assert_eq!(sent[0]["data"]["archived"], false);
         let project = sent[1]["ok"]["id"].clone();
 
-        let sent = h.call("set_archived", json!({ "id": project, "archived": true }));
+        let sent = h.edit(&project, json!({ "archived": true }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["archived"], true);
-        assert_eq!(sent[1]["ok"]["id"], project);
+        assert_eq!(sent[1]["ok"]["changed"], json!([project]));
 
         undoes(
             &mut h,
-            "set_archived",
-            json!({ "id": project, "archived": false }),
+            "edit_entities",
+            json!({ "ids": [project], "change": { "archived": false } }),
         );
         undoes(
             &mut h,
-            "set_starred",
-            json!({ "id": project, "starred": true }),
+            "edit_entities",
+            json!({ "ids": [project], "change": { "starred": true } }),
         );
     }
 
@@ -941,7 +914,7 @@ mod tests {
         let sent = h.call("create_project", json!({ "title": "Move" }));
         let project = sent[1]["ok"]["id"].clone();
         for id in &ids {
-            h.call("join_project", json!({ "id": id, "project": project }));
+            h.edit(id, json!({ "project": { "join": project } }));
         }
 
         let sent = h.call("delete_entity", json!({ "id": project }));
@@ -959,21 +932,18 @@ mod tests {
     #[test]
     fn labels_are_set_on_the_entity_and_pushed_before_the_answer() {
         let (mut h, ids) = notes("set-labels", 1);
-        let sent = h.call(
-            "set_labels",
-            json!({ "id": ids[0], "labels": ["bill", " paid "] }),
-        );
+        let sent = h.edit(ids[0], json!({ "labels": ["bill", " paid "] }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["labels"], json!(["bill", "paid"]));
         assert_eq!(sent[0]["data"]["writable"], true);
-        assert_eq!(sent[1], json!({ "re": 1, "ok": { "id": ids[0] } }));
+        assert_eq!(sent[1]["ok"], json!({ "changed": [ids[0]], "skipped": [] }));
         let text = fs::read_to_string(h.vault().join("Notes/n0.md")).unwrap();
         assert!(text.contains("- bill") && text.contains("- paid"), "{text}");
 
         undoes(
             &mut h,
-            "set_labels",
-            json!({ "id": ids[0], "labels": ["tax"] }),
+            "edit_entities",
+            json!({ "ids": [ids[0]], "change": { "labels": ["tax"] } }),
         );
     }
 
@@ -981,20 +951,24 @@ mod tests {
     #[test]
     fn a_link_is_written_pushed_and_removed() {
         let (mut h, ids) = notes("set-link", 2);
-        let sent = h.call("set_link", json!({ "id": ids[0], "to": ids[1] }));
+        let sent = h.edit(ids[0], json!({ "link": ids[1] }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["linked_to"], ids[1].to_string());
-        assert_eq!(sent[1], json!({ "re": 1, "ok": { "id": ids[0] } }));
+        assert_eq!(sent[1]["ok"], json!({ "changed": [ids[0]], "skipped": [] }));
         let text = fs::read_to_string(h.vault().join("Notes/n0.md")).unwrap();
         assert!(text.contains(&format!("linked-to: {}", ids[1])), "{text}");
 
-        let sent = h.call("set_link", json!({ "id": ids[0], "to": null }));
+        let sent = h.edit(ids[0], json!({ "link": null }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["linked_to"], json!(null));
         let text = fs::read_to_string(h.vault().join("Notes/n0.md")).unwrap();
         assert!(!text.contains("linked-to"), "{text}");
 
-        undoes(&mut h, "set_link", json!({ "id": ids[0], "to": ids[1] }));
+        undoes(
+            &mut h,
+            "edit_entities",
+            json!({ "ids": [ids[0]], "change": { "link": ids[1] } }),
+        );
     }
 
     // ------------------------------------------------------------------------
@@ -1002,10 +976,53 @@ mod tests {
     fn a_link_to_itself_or_outside_the_vault_is_refused() {
         let (mut h, ids) = notes("set-link-refused", 1);
         for to in [ids[0], Id::generate()] {
-            let sent = h.call("set_link", json!({ "id": ids[0], "to": to }));
+            let sent = h.edit(ids[0], json!({ "link": to }));
             assert_eq!(shape(&sent), ["reply"], "nothing written, nothing pushed");
-            assert_eq!(sent[0]["err"]["code"], "invalid_argument");
+            assert_eq!(sent[0]["ok"]["skipped"][0]["reason"], "invalid_argument");
         }
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_edits_step_says_what_was_done_to_one_entity_or_how_many_changed() {
+        let (mut h, ids) = notes("edit-steps", 2);
+        let sent = h.call("create_project", json!({ "title": "Move" }));
+        let project = sent[1]["ok"]["id"].clone();
+        let steps = [
+            (json!({ "title": "Lease" }), "Renamed Note 0"),
+            (json!({ "title": "" }), "Renamed Lease"),
+            (json!({ "title": "Note 0" }), "Renamed Note 0"),
+            (json!({ "starred": true }), "Starred Note 0"),
+            (json!({ "starred": false }), "Unstarred Note 0"),
+            (json!({ "archived": true }), "Archived Note 0"),
+            (json!({ "archived": false }), "Unarchived Note 0"),
+            (json!({ "labels": ["a"] }), "Changed the labels of Note 0"),
+            (json!({ "link": ids[1] }), "Changed the link of Note 0"),
+            (
+                json!({ "project": { "join": project } }),
+                "Added Note 0 to Move",
+            ),
+            (
+                json!({ "project": { "leave": project } }),
+                "Took Note 0 out of Move",
+            ),
+            (json!({ "type": "bill" }), "Changed Note 0"),
+        ];
+        let undone = |h: &mut Harness| {
+            let sent = h.call("undo", json!({}));
+            let said = sent.iter().find(|m| m["ev"] == "notice").unwrap();
+            shown(&said["data"]["text"])
+        };
+        for (change, step) in steps {
+            h.edit(ids[0], change.clone());
+            assert_eq!(undone(&mut h), format!("Undone: {step}"), "{change}");
+            h.call("redo", json!({}));
+        }
+
+        let args = json!({ "ids": ids, "change": { "starred": true } });
+        let sent = h.call("edit_entities", args);
+        assert_eq!(shape(&sent), ["entity", "entity", "reply"]);
+        assert_eq!(undone(&mut h), "Undone: Changed 2 items");
     }
 
     // ------------------------------------------------------------------------
@@ -1358,7 +1375,7 @@ Body
 
         let sent = h.call(
             "edit_entities",
-            json!({ "ids": [task], "change": { "starred": true } }),
+            json!({ "ids": [task], "change": { "color": "red" } }),
         );
         assert_eq!(shape(&sent), ["reply"]);
         assert!(sent[0]["err"].is_object(), "{}", sent[0]);

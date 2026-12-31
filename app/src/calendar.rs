@@ -212,8 +212,8 @@ pub fn read_only(app: &App, calendar: &Id) -> bool {
 /// `NotWritable` if the entity `id` is an event Google keeps as it is, of a
 /// calendar read-only in Google (`read_only`) or of a kind it keeps
 /// (`kept_kind`), for a change of what it syncs: `change` given,
-/// one that sets its times, zones, place, status, schedule or calendar (a
-/// trip's fields and `work` are the vault's own); none, its title, its body,
+/// one that sets its title, times, zones, place, status, schedule or
+/// calendar (a trip's fields and `work` are the vault's own); none, its body
 /// or its delete.
 pub fn kept_by_google(app: &App, id: &Id, change: Option<&Change>) -> Option<Error> {
     if change.is_some_and(|c| !syncs(c)) {
@@ -243,8 +243,10 @@ fn kept_kind(doc: &Document) -> bool {
 // ----------------------------------------------------------------------------
 /// Whether `change` sets what an event syncs with Google (`mapping::EventFields`).
 fn syncs(change: &Change) -> bool {
-    let Change::Event(event) = change else {
-        return false;
+    let event = match change {
+        Change::Title(_) => return true,
+        Change::Event(event) => event,
+        _ => return false,
     };
     event.start.is_some()
         || event.end.is_some()

@@ -135,7 +135,7 @@ export function joinProjectLocal(doc_id, project_id, step = undefined) {
   const doc = entities.get(doc_id);
   if (!doc || doc.projects?.includes(project_id)) return;
 
-  structureCall('join_project', { id: doc_id, project: project_id }, null, step);
+  editEntityLocal(doc_id, { project: { join: project_id } }, step);
 }
 
 // ----------------------------------------------------------------------------
@@ -144,7 +144,7 @@ export function leaveProjectLocal(doc_id, project_id) {
   const doc = entities.get(doc_id);
   if (!doc || !doc.projects?.includes(project_id)) return;
 
-  structureCall('leave_project', { id: doc_id, project: project_id });
+  editEntityLocal(doc_id, { project: { leave: project_id } });
 }
 
 // ----------------------------------------------------------------------------
@@ -166,19 +166,19 @@ export function createThreadLocal(target_id, dropped_id) {
 // Set `doc_id`'s labels to `labels`; the host writes them and pushes the
 // entity back, which the cards follow. Nothing is published.
 export function setLabelsLocal(doc_id, labels) {
-  structureCall('set_labels', { id: doc_id, labels });
+  editEntityLocal(doc_id, { labels });
 }
 
 // Link `id` to `to`, null to remove its link; the host writes it and pushes
 // the entity back, which the cards follow. Nothing is published.
 export function setLinkLocal(id, to, step = undefined) {
-  return structureCall('set_link', { id, to }, null, step);
+  return editEntityLocal(id, { link: to }, step);
 }
 
-// Title `id` `title`, an empty one removing it (`set_title`); the host
-// pushes it back, and the selection stays as it is.
+// Title `id` `title`, an empty one removing it; the host pushes it back.
+// `select` as `structureCall`'s: the selection as it is, published.
 export function setTitleLocal(id, title, select = () => store.getState()) {
-  structureCall('set_title', { id, title }, select);
+  editEntityLocal(id, { title }, undefined, select);
 }
 
 // Link the transaction `transaction` of the statement `statement` to `to`, null to
@@ -232,15 +232,17 @@ export function setProjectLocal(id, project, step = undefined) {
   structureCall('set_project', { id, project }, null, step);
 }
 
-// Write `change` to the entity `id` (`edit_entities`, api.md#structure): a
-// document's `{type}`, a task's `{task: {status | due | assignee}}`, an
-// event's fields `{event: {...}}` (a trip's, panel.md#trip-fields; a work
+// Write `change` to the entity `id` (`edit_entities`, api.md#structure): any
+// entity's `{title}`, `{starred}`, `{archived}`, `{labels}`, `{link}` or
+// `{project: {join | leave}}`, a document's `{type}`, a task's
+// `{task: {status | due | assignee}}`, an event's fields `{event: {...}}` (a trip's, panel.md#trip-fields; a work
 // calendar's `work`), or a calendar's `{calendar: {"work-of"}}` (the
 // Sources page), null removing it. The host pushes the entity back, which
 // the cards, the lenses and the dashboard follow; the selection stays as it
-// is. `step`: the group it is one step with (`newGroup`).
-export function editEntityLocal(id, change, step = undefined) {
-  structureCall('edit_entities', { ids: [id], change }, null, step);
+// is, published again only with `select` (`structureCall`). `step`: the group
+// it is one step with (`newGroup`).
+export function editEntityLocal(id, change, step = undefined, select = null) {
+  return structureCall('edit_entities', { ids: [id], change }, select, step);
 }
 
 // Write the entity `id`'s own `fields` by path (vault.md#record): `key`,

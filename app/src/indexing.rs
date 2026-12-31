@@ -613,10 +613,10 @@ mod tests {
         open(&mut h, &root);
         assert_eq!(h.app.vault.catalog().cached(), notes(&["n.md"]));
 
-        let args = serde_json::json!({ "id": id.to_string(), "title": "Mid" });
-        let sent = h.call("set_title", args);
+        let sent = h.edit(id, serde_json::json!({ "title": "Mid" }));
         assert!(
-            sent.iter().any(|m| m["re"] == 1 && m.get("ok").is_some()),
+            sent.iter()
+                .any(|m| m["re"] == 1 && m["ok"]["changed"][0] == id.to_string()),
             "{sent:?}"
         );
         assert_eq!(h.app.vault.catalog().locals(), notes(&["n.md"]));

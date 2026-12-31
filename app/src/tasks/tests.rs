@@ -363,8 +363,8 @@ fn a_task_deleted_in_google_but_changed_here_stays_without_a_list() {
 fn a_task_changed_meanwhile_is_left_and_the_marker_stays() {
     let mut h = with_google("tasks-meanwhile", FULL, &[list_file(), task_file()]);
     let job_id = begin(&mut h);
-    let sent = h.call("set_title", json!({ "id": TASK, "title": "Mine" }));
-    assert!(reply(&sent)["err"].is_null(), "{sent:?}");
+    let sent = h.edit(TASK, json!({ "title": "Mine" }));
+    assert_eq!(refused(&sent), Value::Null, "{sent:?}");
     let effects = vec![Effect::Trash { path: PATH.into() }, marker()];
     apply(&mut h.app, job_id, Ok(output(effects)));
     assert_eq!(doc(&h, &id(TASK)).title(), "Mine");
@@ -483,10 +483,8 @@ fn a_list_tells_what_becomes_of_a_change_in_it() {
 fn under_read_a_google_task_keeps_what_syncs() {
     let files = [list_file(), synced_file(), subtask_file(false)];
     let mut h = with_google("tasks-locked", READ, &files);
-    let title = |id: &str| json!({ "id": id, "title": "Mine" });
     let text = json!({ "id": TASK, "markdown": "Mine", "overwrite": false });
     let locked = [
-        ("set_title", title(TASK)),
         ("save_doc_content", text),
         ("delete_entity", json!({ "id": TASK })),
     ];
@@ -497,6 +495,8 @@ fn under_read_a_google_task_keeps_what_syncs() {
         assert_eq!(said, "This task list is read-only in Google.");
     }
     let kept = json!("read_only_in_google");
+    let title = json!({ "title": "Mine" });
+    assert_eq!(refused(&h.edit(TASK, title.clone())), kept);
     let due = json!({ "due": "2026-10-09" });
     assert_eq!(edit_task(&mut h, TASK, due.clone()), kept);
     assert_eq!(edit_task(&mut h, TASK, json!({ "status": "done" })), kept);
@@ -511,7 +511,7 @@ fn under_read_a_google_task_keeps_what_syncs() {
     );
     // One Google doesn't have is the vault's own.
     assert_eq!(edit_task(&mut h, SUB, due), Value::Null);
-    assert_eq!(refused(&h.call("set_title", title(SUB))), Value::Null);
+    assert_eq!(refused(&h.edit(SUB, title)), Value::Null);
     let new = json!({ "roles": { "task": { "list": LIST } }, "title": "New" });
     assert_eq!(refused(&h.call("create_entity", new)), "invalid_argument");
     let sent = h.call("duplicate_entity", json!({ "id": TASK, "title": "Copy" }));
@@ -577,7 +577,7 @@ fn a_new_task_is_sent_once_its_card_is_left() {
     let sent = h.call("create_entity", new);
     let made = reply(&sent)["ok"]["id"].clone();
     h.call("set_editing", json!({ "ids": [made] }));
-    h.call("set_title", json!({ "id": made, "title": "Eggs" }));
+    h.edit(made, json!({ "title": "Eggs" }));
     let count = |h: &Harness| {
         let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true, None);
         job.tasks.len()
@@ -608,7 +608,7 @@ fn sync_now_takes_a_new_task_along_and_an_untouched_one_back() {
         h.call("task_list_sync", args)
     };
     let made = make(&mut h);
-    h.call("set_title", json!({ "id": made, "title": "Eggs" }));
+    h.edit(made, json!({ "title": "Eggs" }));
     assert_eq!(count(&h), 0);
     sync_now(&mut h);
     assert_eq!(count(&h), 1);
@@ -810,11 +810,11 @@ fn a_lists_auto_sync_is_switched_and_kept_in_the_account_file() {
 #[test]
 fn a_change_that_waits_to_be_pushed_makes_its_list_due() {
     let mut h = with_google("tasks-due", FULL, &[synced_list(), synced_file()]);
-    h.call("set_title", json!({ "id": TASK, "title": "Goat milk" }));
+    h.edit(TASK, json!({ "title": "Goat milk" }));
     assert_eq!(waiting_push(&h.app, &id(TASK)), None, "auto-sync off");
     let key = switch_on(&mut h);
     assert_eq!(waiting_push(&h.app, &id(TASK)), Some(key.clone()));
-    h.call("set_title", json!({ "id": TASK, "title": "Milk" }));
+    h.edit(TASK, json!({ "title": "Milk" }));
     assert_eq!(waiting_push(&h.app, &id(TASK)), None, "as last synced");
 
     not_due(&mut h, &key);
@@ -844,7 +844,7 @@ fn a_change_that_waits_to_be_pushed_makes_its_list_due() {
     let new = json!({ "roles": { "task": { "list": LIST } }, "title": "" });
     let made = reply(&h.call("create_entity", new))["ok"]["id"].clone();
     h.call("set_editing", json!({ "ids": [made] }));
-    h.call("set_title", json!({ "id": made, "title": "Eggs" }));
+    h.edit(made, json!({ "title": "Eggs" }));
     assert!(!is_due(&h, &key), "its card is open");
     h.call("set_editing", json!({ "ids": [] }));
     assert!(is_due(&h, &key));

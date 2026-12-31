@@ -392,9 +392,11 @@ edit av-vault's `Index` and pushes every entity it wrote or trashed —
 also when it failed part-way:
 
 ```rust
-pub fn set_title(app: &mut App, req: Req, id: Id, title: String) {
-    let step = Text::new("undo.set_title").arg("title", named(app, &id, &title));
-    let result = app.step(&req, step, |index, changes| index.set_title(&id, title, changes));
+pub fn unpair_transfer(app: &mut App, req: Req, id: Id, transaction: Id) {
+    let step = Text::new("undo.unpair_transfer").arg("title", named(app, &id, ""));
+    let result = app.step(&req, step, |index, changes| {
+        index.unpair_transfer(&id, &transaction, changes)
+    });
     answer(app, req, result, Some(id));
 }
 ```
@@ -537,7 +539,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app (`post_taken_in`); `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the versions held, kept when nobody answers (`keep_held`); their dispatch tests |
 | `edits.rs` | what the commands that edit the vault share: an edit's answer (`answer`, with `Conflict`), what a step names an entity by (`named`), the copy a conflict leaves (`keep_conflict_copy`, calendar sync's too) |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |
-| `structure.rs` | the structural commands: `create_entity`, `duplicate_entity`, threads, projects (`create_project`, `set_project`), titles, stars, archiving, labels, links (a transaction's too), `edit_entities`, deletes, `reload_entity`; their answers; their dispatch tests |
+| `structure.rs` | the structural commands: `create_entity`, `duplicate_entity`, threads, projects (`create_project`, `set_project`), a transaction's link and transfer, `edit_entities` (titles, stars, archiving, labels, links, a project joined or left, each type's fields), deletes, `reload_entity`; their answers; their dispatch tests |
 | `new_entries.rs` | the new entities whose card is open (`saving.md#new-entries`): left untouched, one is taken back; its dispatch tests |
 | `undo.rs` | undo and redo (`saving.md#undo`): `History`, `App::step`, the commands `undo` and `redo`; their dispatch tests |
 | `config.rs` | `config.yaml` (`ConfigStore`: read through its getters, each setter writes the file) |

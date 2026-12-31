@@ -6,7 +6,7 @@ import { newGroup } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
 import { projects } from '../model/entities.js';
-import { structureCall } from '../model/structure.js';
+import { editEntityLocal, structureCall } from '../model/structure.js';
 import { informUndoable } from '../ui/statusbar.js';
 import { newTypeItems } from './new.js';
 
@@ -37,7 +37,7 @@ export function projectMenu(id, { more = [], beforeDelete = null } = {}) {
 // the filter and an open page stay.
 export function toggleStar(id) {
   const starred = !projects.get(id)?.starred;
-  structureCall('set_starred', { id, starred }, () => store.getState());
+  editEntityLocal(id, { starred }, undefined, () => store.getState());
 }
 
 // Archive: the host writes `archived` (unarchiving removes it) and pushes
@@ -45,7 +45,7 @@ export function toggleStar(id) {
 // archived projects. The selection stays.
 function toggleArchive(id) {
   const archived = !projects.get(id)?.archived;
-  structureCall('set_archived', { id, archived }, () => store.getState());
+  editEntityLocal(id, { archived }, undefined, () => store.getState());
 }
 
 // Delete: the host takes the project out of its members and moves its file

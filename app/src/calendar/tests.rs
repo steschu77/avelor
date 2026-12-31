@@ -307,7 +307,7 @@ fn an_edit_pushed_since_is_undone_keeping_the_push() {
         &[calendar_file(), event_file()],
     );
     let id = Id::parse(EV).unwrap();
-    h.call("set_title", json!({ "id": EV, "title": "Dentist at 11" }));
+    h.edit(EV, json!({ "title": "Dentist at 11" }));
     let path = PathBuf::from(event_file().0);
     let pushed = Effect::SetRemote {
         path: path.clone(),
@@ -729,10 +729,13 @@ fn a_read_only_calendars_event_keeps_googles_fields() {
         "invalid_argument"
     );
 
-    let sent = h.call("set_labels", json!({ "id": EV, "labels": ["dentist"] }));
-    assert!(reply(&sent).get("ok").is_some(), "{sent:?}");
-    let sent = h.call("set_title", json!({ "id": EV, "title": "Dentist at 11" }));
-    assert_eq!(reply(&sent)["err"]["code"], "not_writable");
+    let sent = h.edit(EV, json!({ "labels": ["dentist"] }));
+    assert_eq!(reply(&sent)["ok"]["changed"], json!([EV]), "{sent:?}");
+    let sent = h.edit(EV, json!({ "title": "Dentist at 11" }));
+    assert_eq!(
+        reply(&sent)["ok"]["skipped"][0]["reason"],
+        "read_only_in_google"
+    );
     let args = json!({ "id": EV, "markdown": "Other body\n", "overwrite": false });
     let sent = h.call("save_doc_content", args);
     assert_eq!(reply(&sent)["err"]["code"], "not_writable");
@@ -789,8 +792,8 @@ fn googles_kind_of_event_is_kept_and_a_kept_one_locked() {
     );
     let sent = h.call("delete_entity", json!({ "id": EV }));
     assert_eq!(reply(&sent)["err"]["code"], "not_writable");
-    let sent = h.call("set_labels", json!({ "id": EV, "labels": ["family"] }));
-    assert!(reply(&sent).get("ok").is_some(), "{sent:?}");
+    let sent = h.edit(EV, json!({ "labels": ["family"] }));
+    assert_eq!(reply(&sent)["ok"]["changed"], json!([EV]), "{sent:?}");
 
     let text = set_remote(&mut h, Some("default"));
     assert!(
@@ -903,7 +906,7 @@ fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
         let moved = edit(json!({ "event": { "calendar": to } }));
         assert_eq!(moved["changed"], json!([id]), "{to}");
     }
-    h.call("set_title", json!({ "id": id, "title": "Dentist" }));
+    h.edit(id, json!({ "title": "Dentist" }));
     let next = &h.app.calendar.auto.next;
     assert!(next.contains_key(&key), "not due while its card is open");
     assert!(planned(&h, true).0.calendar.events.is_empty());
@@ -1059,7 +1062,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
     let files = [calendar_file(), synced_event_file("calendar-back-0")];
     let mut h = with_google("calendar-back", FULL, &files);
     let id = Id::parse(EV).unwrap();
-    h.call("set_labels", json!({ "id": EV, "labels": ["dentist"] }));
+    h.edit(EV, json!({ "labels": ["dentist"] }));
     h.call("delete_entity", json!({ "id": EV }));
     let come_back = |h: &mut Harness| {
         let (job, events) = planned(h, true);
@@ -1287,11 +1290,11 @@ fn an_edit_that_waits_to_be_pushed_makes_the_calendar_due() {
     assert_eq!(waiting_push(&h.app, &id), None, "pushed already");
 
     not_due(&mut h, &key);
-    h.call("set_labels", json!({ "id": EV, "labels": ["dentist"] }));
+    h.edit(EV, json!({ "labels": ["dentist"] }));
     let next = &h.app.calendar.auto.next;
     assert!(next.contains_key(&key), "labels aren't pushed");
 
-    h.call("set_title", json!({ "id": EV, "title": "Dentist at 11" }));
+    h.edit(EV, json!({ "title": "Dentist at 11" }));
     assert_eq!(waiting_push(&h.app, &id), Some(key.clone()));
     let next = &h.app.calendar.auto.next;
     assert!(!next.contains_key(&key), "due: the title is pushed");
@@ -1304,7 +1307,7 @@ fn an_edit_undone_after_its_push_makes_the_calendar_due() {
     let mut h = with_google("calendar-due-undo", FULL, &files);
     let id = Id::parse(EV).unwrap();
     let key = switch_on(&mut h);
-    h.call("set_title", json!({ "id": EV, "title": "Dentist at 11" }));
+    h.edit(EV, json!({ "title": "Dentist at 11" }));
     let path = PathBuf::from(event_file().0);
     let doc = h.app.vault.index().entry(&id).unwrap().doc();
     let pushed = Effect::SetRemote {

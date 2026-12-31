@@ -213,7 +213,7 @@ mod tests {
         let sent = h.call("undo", json!({}));
         assert_eq!(notice(&sent), ("info".into(), "Nothing to undo".into()));
 
-        h.call("set_title", json!({ "id": ids[0], "title": "Renamed" }));
+        h.edit(ids[0], json!({ "title": "Renamed" }));
         let sent = h.call("undo", json!({}));
         assert_eq!(
             notice(&sent),
@@ -232,8 +232,8 @@ mod tests {
     #[test]
     fn a_notices_undo_takes_back_its_step_alone() {
         let (mut h, ids) = notes("undo-group", 1);
-        let args = json!({ "id": ids[0], "title": "Renamed" });
-        let request = json!({ "id": 2, "cmd": "set_title", "args": args, "step": "rename:1" });
+        let args = json!({ "ids": [ids[0]], "change": { "title": "Renamed" } });
+        let request = json!({ "id": 2, "cmd": "edit_entities", "args": args, "step": "rename:1" });
         h.send(&request.to_string());
         let sent = h.call("undo", json!({ "group": "rename:1" }));
         assert_eq!(notice(&sent).1, "Undone: Renamed Note 0");
@@ -243,10 +243,10 @@ mod tests {
     #[test]
     fn a_notices_undo_takes_nothing_back_after_another_step() {
         let (mut h, ids) = notes("undo-group-later", 2);
-        let args = json!({ "id": ids[0], "title": "A" });
-        let request = json!({ "id": 2, "cmd": "set_title", "args": args, "step": "rename:1" });
+        let args = json!({ "ids": [ids[0]], "change": { "title": "A" } });
+        let request = json!({ "id": 2, "cmd": "edit_entities", "args": args, "step": "rename:1" });
         h.send(&request.to_string());
-        h.call("set_title", json!({ "id": ids[1], "title": "B" }));
+        h.edit(ids[1], json!({ "title": "B" }));
         let before = h.files();
         let sent = h.call("undo", json!({ "group": "rename:1" }));
         let said = (
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn a_step_whose_file_changed_since_is_dropped() {
         let (mut h, ids) = notes("undo-changed", 1);
-        h.call("set_title", json!({ "id": ids[0], "title": "Renamed" }));
+        h.edit(ids[0], json!({ "title": "Renamed" }));
         let path = h.vault().join("Notes/n0.md");
         std::fs::write(&path, format!("---\nid: {}\ntitle: Theirs\n---\n", ids[0])).unwrap();
         let theirs = std::fs::read_to_string(&path).unwrap();
@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn rebuilding_the_index_forgets_the_steps() {
         let (mut h, ids) = notes("undo-rebuild", 1);
-        h.call("set_title", json!({ "id": ids[0], "title": "Renamed" }));
+        h.edit(ids[0], json!({ "title": "Renamed" }));
         h.call("rebuild_index", json!({}));
         h.wait_indexed();
         let sent = h.call("undo", json!({}));
@@ -290,9 +290,9 @@ mod tests {
     #[test]
     fn a_new_edit_drops_the_steps_to_redo() {
         let (mut h, ids) = notes("undo-new-edit", 2);
-        h.call("set_title", json!({ "id": ids[0], "title": "A" }));
+        h.edit(ids[0], json!({ "title": "A" }));
         h.call("undo", json!({}));
-        h.call("set_title", json!({ "id": ids[1], "title": "B" }));
+        h.edit(ids[1], json!({ "title": "B" }));
         let sent = h.call("redo", json!({}));
         assert_eq!(notice(&sent).1, "Nothing to redo");
     }
@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn opening_a_vault_forgets_its_steps() {
         let (mut h, ids) = notes("undo-reopened", 1);
-        h.call("set_title", json!({ "id": ids[0], "title": "Renamed" }));
+        h.edit(ids[0], json!({ "title": "Renamed" }));
         let root = h.vault();
         crate::vaults::switch_to(&mut h.app, root);
         h.wait_indexed();

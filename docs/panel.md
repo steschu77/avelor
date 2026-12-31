@@ -670,14 +670,15 @@ entity (`renderCardChips`, `features/panel/panel.js`).
   already has is left out. Typing keeps the entries that contain the text,
   and a text that names no label (in any case) adds "New label". Up and
   down move the highlight, Enter or a click picks, Esc closes.
-- A project picked joins it (`joinProjectLocal` → `join_project`), a label
-  is added (`setLabelsLocal` → `set_labels`); a label chip's × removes it.
+- A project picked joins it (`joinProjectLocal`), a label
+  is added (`setLabelsLocal`); a label chip's × removes it. Both are
+  `edit_entities`' changes.
 - The filter is `showMenu`'s (`ui/menu.js`), its `filter` option.
 
 ## Titles <a id="titles"></a>
 
-Every entity's title is set by the host through `set_title`
-(`Index::set_title`), whatever its kind (`architecture.md#conventions`):
+Every entity's title is set by the host through `edit_entities`'
+`{title}`, whatever its kind (`architecture.md#conventions`):
 an empty title removes the `title` key, the card then says "Untitled", and
 the file's name follows (`vault.md#filenames`). A synced event's new title waits to be pushed to
 Google like any other edit of it.
@@ -686,7 +687,7 @@ Google like any other edit of it.
   (`#thread-rename-btn`, `ui.md#the-pen`), a click on the thread's title
   and F2 make the title editable in place (`renameEntity`
   → `editTextInPlace`, `ui/field.js`, which the project header uses
-  too). It starts all selected. Enter or leaving it sends `set_title` if
+  too). It starts all selected. Enter or leaving it sends it if
   the text changed (whitespace runs, such as pasted line breaks, become
   one space), Esc cancels. The pushed `entity` renames the card, the thread
   header, and the chips and links that show the entity.
@@ -718,12 +719,12 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   `panel.md#titles`), a click on that name, or F2 (`ui.md#the-pen`), each
   while the host can write the project: the name
   becomes an input; Enter
-  or leaving it sends `set_title` if the text changed, Esc cancels. The
+  or leaving it sends the title if the text changed, Esc cancels. The
   pushed `entity` bumps `projects_rev`, so the header and the panel's
   project chips follow (`renameProjectChips`, without rebuilding the
   cards).
 - **Star**: the star at the start of a project's pill, or Star in its
-  menu (`toggleStar`, `features/projects.js`), sends `set_starred`;
+  menu (`toggleStar`, `features/projects.js`), sends `{starred}`;
   starred projects are listed first.
 - **New here**: the first entry of a project's menu, New's types
   (`newTypeItems`, `features/new.js`), each made in that project rather
@@ -731,9 +732,9 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
 - **Members**: an entity's row dropped on a project pill or on the
   project's row in the Documents lens (`ui.md#documents`), or a project
   picked in a card's "+" menu (`panel.md#labels`), joins the project
-  (`joinProjectLocal` → `join_project`); the × on a project chip of a
-  card (`projectChips`) leaves it (`leaveProjectLocal` →
-  `leave_project`). Only a pill is a valid target (`features/sidebar.js`),
+  (`joinProjectLocal`, `{project: {join}}`); the × on a project chip of a
+  card (`projectChips`) leaves it (`leaveProjectLocal`,
+  `{project: {leave}}`). Only a pill is a valid target (`features/sidebar.js`),
   highlighted (`.is-drop-target`) while dragged over. A card's head dragged
   out of a thread joins a project the same way.
 - **Ask**: before the header's menu (`#project-ask-btn`), the Assistant
@@ -772,11 +773,11 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   (`addChip`, `#labels`), and its link as a chip with ×, or "+" that picks
   one as a transaction's link does (`linkMenuChip`, `features/linked.js`), from
   the vault panel's filter without the project itself,
-  while the host can write the project (`set_labels`, `set_link`). The
+  while the host can write the project (`{labels}`, `{link}`). The
   label chips after the header's name are the filter's.
 - **Archive**: Archive in the project's menu, its pill's or its
   header's, Unarchive while it is archived (`toggleArchive`,
-  `features/projects.js`), sends `set_archived`;
+  `features/projects.js`), sends `{archived}`;
   the sidebar folds archived projects under an "Archived" row
   (`toggleArchived`, not kept across restarts).
 - **Delete**: the last entry of the project's menu, two presses (the
@@ -967,7 +968,7 @@ Berlin"):
 - A filter over them, which also finds any other event outside the trip by
   its title ("Other events").
 
-A picked event joins the trip (`join_project`); if it says no part of a
+A picked event joins the trip (`{project: {join}}`); if it says no part of a
 trip, it becomes the gap's (a stay, a journey, `edit_entities`), and of
 that kind it takes the place, or from and to, it lacks. Its card shows, to
 finish there (its journey, its zones).
@@ -1203,7 +1204,7 @@ one shows them as text:
 A field writes when Enter is pressed or it is left, if its value changed;
 Esc puts back what it held (`editField`, `ui/field.js`). A date input's
 change fires for every digit typed, so it isn't what writes. Each edit of
-a task, a type, an event's Work or a trip event is one `edit_entities`
+a title, the labels, the link, a project joined or left, a task, a type, an event's Work or a trip event is one `edit_entities`
 for the one entity (`editEntityLocal`, `model/structure.js`). It
 publishes no selection, nor do the labels, the link, a document's projects and a recurring payment's fields, so the cards aren't rebuilt: they follow the entity's push (`refreshCardChips`). That draws every row of a block anew but the one
 that is typed in, which stays until it is left, so what is typed and the
@@ -1373,7 +1374,7 @@ applies the edit:
 
 | | Content (`saving.md`) | Structure |
 |---|---|---|
-| The page sends | the full body (state) | an intent: `create_thread`, `join_thread`, `leave_thread`, `join_project`, `leave_project`, `set_title`, `edit_entities`, `delete_entity`, … |
+| The page sends | the full body (state) | an intent: `create_thread`, `join_thread`, `leave_thread`, `edit_entities`, `delete_entity`, … |
 | The host writes | `Index::save_content` → `Index::save`, only if dirty (`saving.md#messages`) | the matching `Index` op → the same `Index::save`; deletes move the file (`Index::trash`) |
 | The host answers | `ok {source, html}` with the saved source | `entity` / `entity_deleted` per changed entity, then the command's answer |
 | Stale-reply guard | `editSeq` (`saving.md#staleness`) | none needed: nothing is applied optimistically; the answer only says how to select |
@@ -1431,12 +1432,12 @@ and save their bodies at once.
 | D1 | Open | an entity's row in Documents → `selectDocument` (`features/selection.js`) → `openPanel`, `selected_entity` / `selected_thread` → `renderPanel` (`features/panel/panel.js`) → `panelMode` | — | one card, or the thread's cards |
 | D3 | Edit | the content's pen (if `editable`) → `setMessageEditMode` | — | one card in edit mode at a time; the pen again or Esc leaves |
 | D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntityLocal` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
-| D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabelsLocal` | `set_labels` → `entity` | the card's chips follow |
+| D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabelsLocal` | `edit_entities {labels}` → `entity` | the card's chips follow |
 | D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `newTaskFor`, + Subtask → `newSubtask` → `makeNew('task')` | `create_entity`, a task `linked-to` the card, or a task's `subtask-of` it → `entity`, `ok {id}`; `set_editing` | the task's card over the card, its title being typed, the Tasks tab listing it; left, the card shows again |
-| D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `set_link {id, to}` → `Index::set_link` → `entity` | the card's chips and the tab follow; an older link is replaced |
-| D10 | Unlink | × on a link chip or a Linked tab row → `setLinkLocal(id, null)` on the entity holding the link | `set_link {id, to: null}` → `entity` | the key removed |
+| D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `edit_entities {link}` → `entity` | the card's chips and the tab follow; an older link is replaced |
+| D10 | Unlink | × on a link chip or a Linked tab row → `setLinkLocal(id, null)` on the entity holding the link | `edit_entities {link: null}` → `entity` | the key removed |
 | D11 | Follow a link | a link chip, a Linked tab row, or an `id:` link in a preview or a reply (`openLink`) → `selectById` | — | the entity, thread, project or transaction selected |
-| D12 | Rename | the pen in a card's head or the thread header → `renameEntity` → `editTextInPlace`; Enter or blur | `set_title` → `entity` | the card's head, the thread header, chips and links follow; the file keeps its name |
+| D12 | Rename | the pen in a card's head or the thread header → `renameEntity` → `editTextInPlace`; Enter or blur | `edit_entities {title}` → `entity` | the card's head, the thread header, chips and links follow; the file keeps its name |
 | D13 | A task's field | a Status button; the Due input or the Assignee typed in, Enter or blur; the Due × → `editEntityLocal(id, {task: {…}})` | `edit_entities {ids: [id], change}` → `Index::edit_entities` (done also writes `task.done`) → `entity`, `ok {changed, skipped}` | the card, the lenses and the dashboard follow; the field keeps the focus; a skip as `changed_outside` opens the conflict dialog |
 | D14 | Type | the Type typed in, Enter or blur → `editEntityLocal(id, {type})` | `edit_entities` → `entity` | the card's icon and the rows' follow |
 | D15 | A transaction's link | a transaction's row in the Bank lens → `selectTransaction`; its card's "+" → a pick, or × → `setTransactionLinkLocal` | `set_transaction_link {id, transaction, to}` → `Index::set_transaction_link` → `entity` (the statement) | the card's link and projects, the lens's Linked to |
@@ -1452,16 +1453,16 @@ and save their bodies at once.
 | E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThreadLocal` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
 | C1 | Create a project | "+ Project" → the New project menu → Project (`addProject`) or a blueprint (`addBlueprintProject`) → `structureCall('create_project', {title, project?})` | `Index::create_project` in `Projects/` → `entity`, `ok {id}` | Project: the new pill in rename mode; a blueprint: the project the filter, its details unfolded, its name in rename mode |
-| C2 | Rename a project | pill pen or the header's pen → inline input, Enter/blur | `set_title` → `entity` | header and chips follow (`projects_rev`) |
-| C3 | Star | star icon, or Star in the pill's menu → `toggleStar` | `set_starred {starred}` → `entity` | starred first |
-| C4 | Add to a project | drag an entity's row onto a pill or a project's row in Documents, or a project in a card's "+" menu → `joinProjectLocal` | `join_project` → `entity` | the card's chips and the counts update |
-| C5 | Remove from a project | × on a project chip → `leaveProjectLocal` | `leave_project` → `entity` | chip gone, counts update |
+| C2 | Rename a project | pill pen or the header's pen → inline input, Enter/blur | `edit_entities {title}` → `entity` | header and chips follow (`projects_rev`) |
+| C3 | Star | star icon, or Star in the pill's menu → `toggleStar` | `edit_entities {starred}` → `entity` | starred first |
+| C4 | Add to a project | drag an entity's row onto a pill or a project's row in Documents, or a project in a card's "+" menu → `joinProjectLocal` | `edit_entities {project: {join}}` → `entity` | the card's chips and the counts update |
+| C5 | Remove from a project | × on a project chip → `leaveProjectLocal` | `edit_entities {project: {leave}}` → `entity` | chip gone, counts update |
 | C6 | Description | Details unfolded → the pen or "+ Description" → `#project-desc` editor via `bindDocContent` | `load_doc_content` / `save_doc_content` as D2/D4 (`saving.md#flows`) | project file body edited in place |
-| C7 | Archive | Archive in the pill's or the header's menu → `toggleArchive` | `set_archived {archived}` → `entity` | pill moves under the folded "Archived" row, or back |
+| C7 | Archive | Archive in the pill's or the header's menu → `toggleArchive` | `edit_entities {archived}` → `entity` | pill moves under the folded "Archived" row, or back |
 | C8 | Delete a project | Delete in the pill's or the header's menu, two presses within 3 s (the header's saves the description first) → `deleteProject` → `structureCall('delete_entity')` | `Index::delete`: members leave the project, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | filter back to all documents |
 | C9 | A trip's route | a stop of a dated route → `selectDocument` (its first stay) and `showWeeks`; a leg → `selectLeg` (its parts), one of one part `selectDocument`; a gap → `fillGap` (C11) | — | the card and its Meets; the Timeline kept to the stop's weeks; the gap's menu |
 | C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setProjectLocal(id, {…, sketch})` | `set_project {id, project}` → `entity` | the route follows |
-| C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinProjectLocal`, `editEntityLocal(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `join_project {id, project}`, `edit_entities {ids, change}` → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |
+| C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinProjectLocal`, `editEntityLocal(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `edit_entities {ids, change}`, twice → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |
 | C12 | A trip's When | When (the tab); a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D22) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
 | C13 | When's lanes edited | Change…: the window's days or the length typed in, Enter or blur → `writeSketch`; + Lane: a calendar or an event picked, a lane named and its days added; a lane's or a span's menu: how it counts, Rename, Add days, Edit, Remove, Leave out → `setProjectLocal(id, {…, lanes})` | `set_project {id, project}` → `entity` | the lanes, the fits and their costs follow |
 | C14 | A blueprint for a project | Blueprint ▸ (the header's menu, a project without one) → a shipped blueprint → `setProjectLocal(id, withBlueprint(…))` | `set_project {id, project}` → `entity` | the blueprint's block under the description, its facts and checks |

@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn one_left_untouched_is_taken_back_with_its_step() {
         let (mut h, ids) = notes("new-untouched", 1);
-        h.call("set_title", json!({ "id": ids[0], "title": "Renamed" }));
+        h.edit(ids[0], json!({ "title": "Renamed" }));
         for roles in [
             NOTE(),
             json!({ "task": { "status": "todo" } }),
@@ -136,8 +136,8 @@ mod tests {
     fn one_typed_into_and_emptied_again_is_taken_back_too() {
         let (mut h, _) = notes("new-emptied", 1);
         let id = opened(&mut h, NOTE(), json!({}));
-        h.call("set_title", json!({ "id": id, "title": "Shopping" }));
-        h.call("set_title", json!({ "id": id, "title": "" }));
+        h.edit(&id, json!({ "title": "Shopping" }));
+        h.edit(&id, json!({ "title": "" }));
         for markdown in ["Milk\n", ""] {
             let save = json!({ "id": id, "markdown": markdown, "overwrite": false });
             h.call("save_doc_content", save);
@@ -156,7 +156,7 @@ mod tests {
         let id = opened(&mut h, NOTE(), json!({ "date": "2026-10-06" }));
         let untitled = made(&h).remove(0);
         assert!(untitled.to_string_lossy().contains(".untitled."));
-        let sent = h.call("set_title", json!({ "id": id, "title": "Shopping list" }));
+        let sent = h.edit(id, json!({ "title": "Shopping list" }));
         let named = made(&h);
         assert_eq!(named.len(), 1);
         let name = named[0].file_name().unwrap().to_string_lossy().to_string();
@@ -194,7 +194,7 @@ mod tests {
     fn one_something_links_to_stays() {
         let (mut h, ids) = notes("new-linked", 1);
         let id = opened(&mut h, NOTE(), json!({}));
-        h.call("set_link", json!({ "id": ids[0], "to": id }));
+        h.edit(ids[0], json!({ "link": id }));
         assert_eq!(shape(&leave(&mut h)), ["reply"]);
         assert_eq!(made(&h).len(), 1);
     }

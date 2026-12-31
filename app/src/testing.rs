@@ -211,6 +211,12 @@ impl Harness {
     }
 
     // ------------------------------------------------------------------------
+    /// `call` of `edit_entities`: `change` to the entity `id`.
+    pub fn edit(&mut self, id: impl serde::Serialize, change: Value) -> Vec<Value> {
+        self.call("edit_entities", json!({ "ids": [id], "change": change }))
+    }
+
+    // ------------------------------------------------------------------------
     /// The vault's files with what they hold, by their path in the vault, a
     /// file not in UTF-8 as its bytes; not those in its dot-folders, the
     /// trash among them.

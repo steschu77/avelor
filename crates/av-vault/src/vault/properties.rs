@@ -2,7 +2,7 @@
 //! fields, its body.
 
 use super::{Changes, Index, SaveOutcome};
-use crate::change::{Change, TaskChange};
+use crate::change::{Change, Membership, TaskChange};
 use crate::document::Document;
 use crate::envelope::Conversation;
 use crate::envelope::DocumentType;
@@ -325,10 +325,15 @@ impl Index {
             .collect()
     }
 
-    /// Whether what `change` names is in the vault: an event's calendar a
-    /// calendar entity, a task's list a task list.
+    /// Whether what `change` names is in the vault: a link's target, a
+    /// project, an event's calendar a calendar entity, a task's list a task
+    /// list.
     fn reaches(&self, change: &Change) -> bool {
         let (named, kind) = match change {
+            Change::Link(to) => return to.is_none_or(|to| self.get(&to).is_some()),
+            Change::Project(Membership::Join(id) | Membership::Leave(id)) => {
+                (Some(*id), DocumentType::Project)
+            }
             Change::Event(event) => (event.calendar.flatten(), DocumentType::Calendar),
             Change::Task(TaskChange::List(list)) => (*list, DocumentType::TaskList),
             _ => return true,

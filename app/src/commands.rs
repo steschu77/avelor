@@ -250,45 +250,6 @@ const COMMANDS: &[Command] = &[
             )
         })
     }),
-    command("join_project", |c| {
-        c.with(|app, req, a: InProject| {
-            structure::membership(
-                app,
-                req,
-                a.id,
-                a.project,
-                Text::new("undo.join_project"),
-                Index::join_project,
-            )
-        })
-    }),
-    command("leave_project", |c| {
-        c.with(|app, req, a: InProject| {
-            structure::membership(
-                app,
-                req,
-                a.id,
-                a.project,
-                Text::new("undo.leave_project"),
-                Index::leave_project,
-            )
-        })
-    }),
-    command("set_title", |c| {
-        c.with(|app, req, a: Retitle| structure::set_title(app, req, a.id, a.title))
-    }),
-    command("set_starred", |c| {
-        c.with(|app, req, a: Star| structure::set_starred(app, req, a.id, a.starred))
-    }),
-    command("set_archived", |c| {
-        c.with(|app, req, a: Archive| structure::set_archived(app, req, a.id, a.archived))
-    }),
-    command("set_labels", |c| {
-        c.with(|app, req, a: Relabel| structure::set_labels(app, req, a.id, a.labels))
-    }),
-    command("set_link", |c| {
-        c.with(|app, req, a: Relink| structure::set_link(app, req, a.id, a.to))
-    }),
     command("set_transaction_link", |c| {
         c.with(|app, req, a: TransactionLink| {
             structure::set_transaction_link(app, req, a.id, a.transaction, a.to)
@@ -568,38 +529,10 @@ struct InThread {
     thread: Id,
 }
 
-/// `{id, project}`
-#[derive(Deserialize)]
-struct InProject {
-    id: Id,
-    project: Id,
-}
-
-/// `{id, title}`
-#[derive(Deserialize)]
-struct Retitle {
-    id: Id,
-    title: String,
-}
-
-/// `{id, labels}`
-#[derive(Deserialize)]
-struct Relabel {
-    id: Id,
-    labels: Vec<String>,
-}
-
 /// `{path}`: a file in the trash, relative to `.trash`.
 #[derive(Deserialize)]
 struct TrashPath {
     path: String,
-}
-
-/// `{id, to}`: `to` null removes the link.
-#[derive(Deserialize)]
-struct Relink {
-    id: Id,
-    to: Option<Id>,
 }
 
 /// `{id, transaction, to}`: the transaction `transaction` of the statement
@@ -632,20 +565,6 @@ pub(crate) struct PairRef {
 struct EditEntities {
     ids: Vec<Id>,
     change: Change,
-}
-
-/// `{id, starred}`
-#[derive(Deserialize)]
-struct Star {
-    id: Id,
-    starred: bool,
-}
-
-/// `{id, archived}`
-#[derive(Deserialize)]
-struct Archive {
-    id: Id,
-    archived: bool,
 }
 
 /// `{account?, levels}`: no `account` connects a new one.

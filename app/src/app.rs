@@ -341,8 +341,8 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// Why the entity `id` can't take `change` -- none: a new title or text,
-    /// or its delete -- if it is one Google keeps as it is: an event
+    /// Why the entity `id` can't take `change` -- none: a new text, or its
+    /// delete -- if it is one Google keeps as it is: an event
     /// (`calendar::kept_by_google`), or a task (`tasks::kept_by_google`).
     pub fn kept_by_google(&self, id: &Id, change: Option<&Change>) -> Option<(Error, Text)> {
         let event = calendar::kept_by_google(self, id, change);

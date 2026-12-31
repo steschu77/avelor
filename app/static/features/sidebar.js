@@ -19,7 +19,7 @@ import { NO_PROJECT, entities, projectsInOrder, projectsOf } from '../model/enti
 import { projects } from '../model/entities.js';
 import { accounts, sourceKeyOf } from '../model/entities.js';
 import { structureCall } from '../model/structure.js';
-import { joinProjectLocal } from '../model/structure.js';
+import { joinProjectLocal, setTitleLocal } from '../model/structure.js';
 import { BLUEPRINTS, newProjectBlock } from '../model/blueprint.js';
 import { iconEl } from '../ui/icons.js';
 import { KIND_ICONS } from '../ui/icons.js';
@@ -262,8 +262,7 @@ function sourceFilter(key) {
 // removes it) and pushes the project back as `entity`.
 function editProject(project_id, row) {
   const name = projects.get(project_id)?.name ?? '';
-  editSidebarName(row, name, title =>
-    structureCall('set_title', { id: project_id, title }, () => store.getState()));
+  editSidebarName(row, name, title => setTitleLocal(project_id, title));
 }
 
 // The project `addProject` created, to be renamed in place as soon as
@@ -357,7 +356,7 @@ function toggleArchived() {
 
 // The pen of a source whose name can be changed: a watch's, renamed with
 // `set_watch` (empty, its folder's name), and a bank account's, its
-// account's title (`set_title`, never empty); none while the account is
+// account's title (never empty); none while the account is
 // gone, nor for an email's or a calendar's, which are Google's.
 function sourcePen({ watch }) {
   if (!watch) return null;
@@ -369,7 +368,7 @@ function sourcePen({ watch }) {
   return {
     title: t('watch.rename_account'),
     onClick: row => editSidebarName(row, account.title ?? '', title => {
-      if (title) structureCall('set_title', { id: account.id, title }, () => store.getState());
+      if (title) setTitleLocal(account.id, title);
     }),
   };
 }
