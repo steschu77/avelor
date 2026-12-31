@@ -261,7 +261,7 @@ down every rendered card's controller (editor, content subscription,
 standalone card to the thread (or back; `renderedDocId` /
 `renderedMembers`) never leaves an entity's editor and content
 subscription twice. `renderEmpty()` is the `none` mode's builder:
-after the teardown it shows a placeholder ("No document selected",
+after the teardown it shows a placeholder ("Nothing selected",
 `.empty`) in `#doc-content`; the panel itself stays open. This is what a
 deleted standalone entity leaves behind: no card, and no controller that
 could still autosave the deleted id.

@@ -399,7 +399,7 @@ function amountEl(amount) {
 }
 
 // ----------------------------------------------------------------------------
-// Recent files: the newest dated entities that aren't events, tasks or
+// Recent: the newest dated entities that aren't events, tasks or
 // conversations with an AI, nor a calendar or a task list
 // (whose date is when it was connected).
 const FILES_SHOWN = 6;

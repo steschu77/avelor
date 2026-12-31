@@ -346,7 +346,7 @@
   text-decoration-color: var(--c-ink-faint);
 }
 
-/* Upcoming, Recent files and conversations: one-line rows on paper, the selected
+/* Upcoming, Recent and Recent conversations: one-line rows on paper, the selected
    one like the table's */
 .feed {
   display: flex;
