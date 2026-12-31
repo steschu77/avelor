@@ -147,6 +147,7 @@ impl Req {
 }
 
 impl Drop for Req {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         if !self.answered {
             self.send_error(&Error::Cancelled);

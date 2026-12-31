@@ -52,7 +52,7 @@ Content-Type: text/html; charset=utf-8\r\n\
 <p>Hello Jan, the bill is <a href=\"https://krause.example/bill\">here</a>.</p>\r\n\
 --b1--\r\n";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn downloaded(message_id: &str, body: &str) -> Downloaded {
     let date = DateTime::from_unix_millis(1_790_000_000_000);
     let mut email = Downloaded::parse(RAW.as_bytes(), date, None);
@@ -61,7 +61,7 @@ fn downloaded(message_id: &str, body: &str) -> Downloaded {
     email
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_raw_email_parses_into_its_parts() {
     let date = DateTime::from_unix_millis(1_790_000_000_000);
@@ -82,7 +82,7 @@ fn a_raw_email_parses_into_its_parts() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_email_becomes_an_email_entity() {
     let account = Id::parse(CONNECTED).unwrap();
@@ -116,7 +116,7 @@ fn a_email_becomes_an_email_entity() {
     assert_eq!(remote.get(MESSAGE_ID), None, "no Message-ID: none kept");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_plan_skips_known_mails_unless_replaced_and_actions_follow() {
     let set = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<HashSet<_>>();
@@ -132,7 +132,7 @@ fn the_plan_skips_known_mails_unless_replaced_and_actions_follow() {
     assert_eq!(fetch_action(Some(id), false), Action::Skip);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn applying_creates_skips_replaces_and_matches_by_message_id() {
     let known = format!(
@@ -224,14 +224,14 @@ Content-Transfer-Encoding: base64\r\n\
 UEsDBA==\r\n\
 --m--\r\n";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Attachment settings as the page sends them.
 fn keep(patterns: &[&str], max_size: u32) -> AttachmentSettings {
     let settings = json!({ "enabled": true, "patterns": patterns, "max-size": max_size });
     serde_json::from_value(settings).unwrap()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_wanted_attachments_are_kept_by_pattern_size_and_kind() {
     let date = DateTime::from_unix_millis(1_790_000_000_000);
@@ -261,7 +261,7 @@ fn the_wanted_attachments_are_kept_by_pattern_size_and_kind() {
     assert!(email.body.contains("Attachments: "), "{}", email.body);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_attachment_becomes_a_document_linked_to_its_email() {
     let (account, email) = (connected_id(), Id::generate());
@@ -297,7 +297,7 @@ fn an_attachment_becomes_a_document_linked_to_its_email() {
     assert_eq!(attachment_entity(&to, &nameless).title(), ".pdf");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn applying_saves_each_attachment_once_beside_its_document() {
     let mut h = with_google("email-attachments", EMAIL, &[]);
@@ -360,7 +360,7 @@ fn applying_saves_each_attachment_once_beside_its_document() {
     assert_eq!(known.gmail.len(), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn requests_need_a_connected_account() {
     let mut h = with_google("email-accounts", EMAIL, &[]);
@@ -387,7 +387,7 @@ fn requests_need_a_connected_account() {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_answers_its_job_and_finishes_the_accounts_sync() {
     let mut h = with_google("email-fetch", EMAIL, &[]);
@@ -444,12 +444,12 @@ fn a_fetch_answers_its_job_and_finishes_the_accounts_sync() {
     assert_eq!(account["fetch_email"]["auto_update"], Value::Bool(false));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn connected_id() -> Id {
     Id::parse(CONNECTED).unwrap()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Switch the connected account's auto-sync on, with `filter`.
 fn switch_on(h: &mut Harness, filter: Value) {
     let args = json!({ "account": CONNECTED, "enabled": true, "filter": filter });
@@ -457,7 +457,7 @@ fn switch_on(h: &mut Harness, filter: Value) {
     assert_eq!(reply(&sent)["ok"], Value::Null, "{sent:?}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_auto_sync_asks_for_the_email_since() {
     let since = DateTime::from_unix_millis(1_790_000_000_000);
@@ -477,7 +477,7 @@ fn an_auto_sync_asks_for_the_email_since() {
     assert_eq!(sync_query(&filter, since), expected.to_query());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn auto_sync_starts_from_now_and_switched_off_keeps_its_filter() {
     let mut h = with_google("email-sync-set", EMAIL, &[]);
@@ -531,7 +531,7 @@ fn auto_sync_starts_from_now_and_switched_off_keeps_its_filter() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// An auto-sync's search answered, begun at `started` in the vault `root`.
 fn on_sync_listed(
     app: &mut App,
@@ -544,7 +544,7 @@ fn on_sync_listed(
     answered::<EmailAutoSync>(app, account, root, result);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
     let mut h = with_google("email-sync-wait", EMAIL, &[]);
@@ -586,7 +586,7 @@ fn auto_sync_waits_for_its_time_a_fetch_and_the_vault_scan() {
     assert!(!h.app.indexing() && h.app.email.auto.listing.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn auto_sync_skips_an_account_without_a_client() {
     let mut h = with_google("email-sync-no-client", EMAIL, &[]);
@@ -602,7 +602,7 @@ fn auto_sync_skips_an_account_without_a_client() {
     assert!(h.take().is_empty(), "nothing is told");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     let known = format!(
@@ -658,7 +658,7 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     assert!(next <= DateTime::now(), "again at the next tick");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     let known = format!(
@@ -677,7 +677,7 @@ fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     assert!(next <= DateTime::now(), "again at the next tick");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_email_that_keeps_failing_is_shown_once() {
     let known = format!(
@@ -738,7 +738,7 @@ fn an_email_that_keeps_failing_is_shown_once() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// An auto-sync's fetch of the email `g2`, whose download fails.
 fn g2_fails_in_an_auto_sync(h: &mut Harness, account: Id) {
     let client = h.app.google.connected(account).unwrap();
@@ -761,7 +761,7 @@ fn g2_fails_in_an_auto_sync(h: &mut Harness, account: Id) {
     h.run_queue();
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A fetch of `ids` whose downloads have started, under a cancelled `Cancel`:
 /// they and the waits end at once, and nothing goes to Gmail. What they came
 /// to waits in the queue.
@@ -783,7 +783,7 @@ fn fetching(h: &mut Harness, ids: &[&str]) -> Id {
     job
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn over_limit() -> Error {
     Error::Http {
         status: 403,
@@ -792,7 +792,7 @@ fn over_limit() -> Error {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_email_over_gmails_limit_waits_and_is_tried_again() {
     let mut h = with_google("email-limit", EMAIL, &[]);
@@ -825,7 +825,7 @@ fn an_email_over_gmails_limit_waits_and_is_tried_again() {
     assert!(sent[0]["data"].get("waiting").is_none(), "{sent:?}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_over_gmails_limit_gives_up_after_its_waits() {
     let mut h = with_google("email-limit-stays", EMAIL, &[]);
@@ -856,7 +856,7 @@ fn a_fetch_over_gmails_limit_gives_up_after_its_waits() {
     assert_eq!(shown(&ended.unwrap()["data"]["summary"]), "2 failed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_stopped_while_it_waits_for_gmails_limit_ends_at_once() {
     let mut h = with_google("email-limit-stop", EMAIL, &[]);
@@ -874,7 +874,7 @@ fn a_fetch_stopped_while_it_waits_for_gmails_limit_ends_at_once() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_complete_auto_sync_moves_its_start_on() {
     let mut h = with_google("email-sync-finish", EMAIL, &[]);
@@ -910,7 +910,7 @@ fn a_complete_auto_sync_moves_its_start_on() {
     assert!(account["last_sync"].is_string());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn new_email_is_told_by_its_title_or_its_count() {
     let (a, b) = (Id::generate(), Id::generate());
@@ -935,7 +935,7 @@ fn new_email_is_told_by_its_title_or_its_count() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_that_wrote_email_tells_the_page_after_its_end() {
     for origin in [Origin::Manual, Origin::AutoSync] {
@@ -943,7 +943,7 @@ fn a_fetch_that_wrote_email_tells_the_page_after_its_end() {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// One email written by a fetch of `origin`: the user's fetch tells its end
 /// until dismissed, with the email; an auto-sync's says "New email".
 fn a_fetch_wrote_one_email(origin: Origin) {
@@ -995,7 +995,7 @@ fn a_fetch_wrote_one_email(origin: Origin) {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_with_the_analysis_on_needs_a_model() {
     let mut h = with_google("email-fetch-analysis", EMAIL, &[]);
@@ -1029,7 +1029,7 @@ fn a_fetch_with_the_analysis_on_needs_a_model() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_auto_syncs_analysis_is_stored_as_given() {
     let mut h = with_google("email-sync-analysis", EMAIL, &[]);
@@ -1061,7 +1061,7 @@ fn the_auto_syncs_analysis_is_stored_as_given() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_takes_the_attachments_set() {
     let mut h = with_google("email-fetch-attachments", EMAIL, &[]);
@@ -1092,15 +1092,16 @@ fn a_fetch_takes_the_attachments_set() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 const MAIL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b29";
 
+// ----------------------------------------------------------------------------
 fn a_mail() -> [(&'static str, String); 1] {
     let text = format!("---\nid: {MAIL}\ntitle: Abschlag\nemail:\n  from: a@x\n---\nText\n");
     [("Email/m.md", text)]
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
     let mut h = with_google("email-read-after", EMAIL, &a_mail());
@@ -1147,7 +1148,7 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
     assert!(notices[1].contains("For the email analysis, add an AI provider"));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_finished_fetch_hands_its_new_mails_to_the_analysis() {
     let mut h = with_google("email-analyse-after", EMAIL, &a_mail());
@@ -1186,7 +1187,7 @@ fn a_finished_fetch_hands_its_new_mails_to_the_analysis() {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
     let bare = Id::generate();
@@ -1230,11 +1231,11 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 const OLLAMA: &str = "01a0e1cc-a24c-7490-82fe-e75669985b27";
 const FETCHED: &str = "01a0e1cc-a24c-7490-82fe-e75669985b28";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A vault with the connected Google account, an Ollama account at
 /// `address`, and the email `FETCHED` a fetch wrote before the app ended.
 fn with_fetched(name: &str, address: &str) -> Harness {
@@ -1255,7 +1256,7 @@ fn with_fetched(name: &str, address: &str) -> Harness {
     h
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The journal of a fetch of two emails, one written (`FETCHED`), with Lite
 /// to follow; its id.
 fn fetch_journal(h: &Harness) -> Id {
@@ -1275,7 +1276,7 @@ fn fetch_journal(h: &Harness) -> Id {
     id
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn jobs_of(sent: &[Value]) -> Vec<(String, String)> {
     let jobs = sent.iter().filter(|m| m["ev"] == "job");
     let jobs = jobs.map(|m| {
@@ -1290,7 +1291,7 @@ fn jobs_of(sent: &[Value]) -> Vec<(String, String)> {
         .collect()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_cut_off_hands_on_what_it_wrote_when_its_vault_opens() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1321,7 +1322,7 @@ fn a_fetch_cut_off_hands_on_what_it_wrote_when_its_vault_opens() {
     assert!(h.journals().is_empty());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fetch_that_handed_on_goes_and_the_next_job_goes_on() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;

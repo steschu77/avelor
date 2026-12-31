@@ -18,6 +18,7 @@ const THIS: &str = "app/tests/docs.rs";
 
 type Ids = BTreeMap<String, usize>; // an id -> its line
 
+// ----------------------------------------------------------------------------
 #[test]
 fn the_docs_references_hold() {
     let found = problems(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."));
@@ -28,6 +29,7 @@ fn the_docs_references_hold() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn each_rule_is_found() {
     let root = std::env::temp_dir().join(format!("avelor-docs-{}", std::process::id()));
@@ -77,6 +79,7 @@ fn each_rule_is_found() {
     );
 }
 
+// ----------------------------------------------------------------------------
 // What the docs under `root` get wrong, a line each (`docs/panel.md:108: ...`).
 fn problems(root: &Path) -> Vec<String> {
     let mut files = Vec::new();
@@ -138,6 +141,7 @@ fn problems(root: &Path) -> Vec<String> {
     check.out
 }
 
+// ----------------------------------------------------------------------------
 struct Check<'a> {
     root: &'a Path,
     files: Vec<String>,
@@ -148,6 +152,7 @@ struct Check<'a> {
 }
 
 impl Check<'_> {
+    // ------------------------------------------------------------------------
     // A doc (`own` its name) or the README.
     fn doc(&mut self, file: &str, own: Option<&str>, text: &str) {
         if text.contains('\r') {
@@ -175,6 +180,7 @@ impl Check<'_> {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn reference(&mut self, at: &str, name: &str, id: &str) {
         match self.ids.get(name) {
             None => self.out.push(format!("{at}: no doc {name}")),
@@ -187,6 +193,7 @@ impl Check<'_> {
         }
     }
 
+    // ------------------------------------------------------------------------
     // A code span: a `#id` alone, a file name, a doc's name, or text that may
     // hold references.
     fn span(&mut self, at: &str, own: Option<&str>, code: &str) {
@@ -217,6 +224,7 @@ impl Check<'_> {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn link(&mut self, at: &str, file: &str, dest: &str) {
         if dest.contains("://") || dest.starts_with("mailto:") {
             return;
@@ -244,6 +252,7 @@ impl Check<'_> {
         }
     }
 
+    // ------------------------------------------------------------------------
     // `path` is the end of a file's path at a `/`, `src/` left out.
     fn has_file(&self, path: &str) -> bool {
         let tail = format!("/{path}");
@@ -257,6 +266,7 @@ impl Check<'_> {
     }
 }
 
+// ----------------------------------------------------------------------------
 // The ids at the end of `file`'s headings; one anywhere else is a problem.
 fn anchors(file: &str, text: &str, out: &mut Vec<String>) -> Ids {
     let starts = line_starts(text);
@@ -306,10 +316,12 @@ fn anchors(file: &str, text: &str, out: &mut Vec<String>) -> Ids {
     ids
 }
 
+// ----------------------------------------------------------------------------
 fn anchor(html: &str) -> Option<&str> {
     html.strip_prefix("<a id=\"")?.strip_suffix("\">")
 }
 
+// ----------------------------------------------------------------------------
 // The page's element ids: `id="..."` in its HTML, `.id = '...'` in a module.
 fn elements(root: &Path, files: &[String]) -> BTreeSet<String> {
     let mut ids = BTreeSet::new();
@@ -332,6 +344,7 @@ fn elements(root: &Path, files: &[String]) -> BTreeSet<String> {
     ids
 }
 
+// ----------------------------------------------------------------------------
 // Each `name.md#id` in `text`, with its offset.
 fn doc_refs(text: &str) -> Vec<(usize, &str, &str)> {
     let bytes = text.as_bytes();
@@ -355,6 +368,7 @@ fn doc_refs(text: &str) -> Vec<(usize, &str, &str)> {
     found
 }
 
+// ----------------------------------------------------------------------------
 // A code span naming a source file, with a `:line` or `:from-to` or not.
 fn source_path(code: &str) -> Option<&str> {
     let path = match code.split_once(':') {
@@ -379,6 +393,7 @@ fn source_path(code: &str) -> Option<&str> {
     .then_some(path)
 }
 
+// ----------------------------------------------------------------------------
 // `path`, relative to `file`'s folder, from the root.
 fn joined(file: &str, path: &str) -> String {
     let mut parts: Vec<&str> = file.split('/').collect();
@@ -395,44 +410,54 @@ fn joined(file: &str, path: &str) -> String {
     parts.join("/")
 }
 
+// ----------------------------------------------------------------------------
 fn is_source(file: &str) -> bool {
     SOURCES.iter().any(|ext| file.ends_with(ext))
 }
 
+// ----------------------------------------------------------------------------
 fn is_code(file: &str) -> bool {
     (file.starts_with("app/") || file.starts_with("crates/")) && is_source(file) && file != THIS
 }
 
+// ----------------------------------------------------------------------------
 fn is_id(id: &str) -> bool {
     id.len() <= 16 && id.starts_with(|c: char| c.is_ascii_lowercase()) && is_word(id)
 }
 
+// ----------------------------------------------------------------------------
 fn is_word(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(is_word_byte)
 }
 
+// ----------------------------------------------------------------------------
 fn is_word_byte(b: u8) -> bool {
     b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'
 }
 
+// ----------------------------------------------------------------------------
 fn is_name_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
 }
 
+// ----------------------------------------------------------------------------
 fn parse(text: &str) -> pulldown_cmark::OffsetIter<'_, pulldown_cmark::DefaultBrokenLinkCallback> {
     Parser::new_ext(text, Options::ENABLE_TABLES).into_offset_iter()
 }
 
+// ----------------------------------------------------------------------------
 fn line_starts(text: &str) -> Vec<usize> {
     std::iter::once(0)
         .chain(text.match_indices('\n').map(|(i, _)| i + 1))
         .collect()
 }
 
+// ----------------------------------------------------------------------------
 fn line_at(starts: &[usize], offset: usize) -> usize {
     starts.partition_point(|&start| start <= offset)
 }
 
+// ----------------------------------------------------------------------------
 // Every file under `dir` but the build's and git's, `/`-separated.
 fn walk(root: &Path, dir: &str, files: &mut Vec<String>) {
     let Ok(entries) = fs::read_dir(root.join(dir)) else {
@@ -457,6 +482,7 @@ fn walk(root: &Path, dir: &str, files: &mut Vec<String>) {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn read(root: &Path, file: &str) -> String {
     fs::read_to_string(root.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
 }

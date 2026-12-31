@@ -26,6 +26,7 @@ pub enum FileFormat {
 }
 
 impl FileFormat {
+    // ------------------------------------------------------------------------
     /// The format of a file with the extension `ext`, any case: `md`, `yaml`
     /// or `yml`; `None` for any other, which isn't an entity.
     pub(crate) fn of_extension(ext: &str) -> Option<Self> {
@@ -36,11 +37,13 @@ impl FileFormat {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The format of the file `path`, by its extension.
     pub(crate) fn of_path(path: &Path) -> Option<Self> {
         Self::of_extension(path.extension()?.to_str()?)
     }
 
+    // ------------------------------------------------------------------------
     /// The extension a new file of the format gets.
     pub(crate) fn extension(self) -> &'static str {
         match self {
@@ -803,6 +806,7 @@ impl Document {
         self.envelope.get_or_insert_default()
     }
 
+    // ------------------------------------------------------------------------
     /// The envelope to set a key in: made if missing when the key gets a
     /// value, else only one there already, so that setting nothing on a
     /// file without frontmatter doesn't write an empty one.
@@ -955,6 +959,7 @@ pub fn item_key(item: &Value, index: usize) -> String {
         .map_or_else(|| index.to_string(), str::to_string)
 }
 
+// ----------------------------------------------------------------------------
 /// The position of the list item that `key` names in a path, as
 /// [`item_key`] names it.
 pub fn item_position(items: &[Value], key: &str) -> Option<usize> {
@@ -1038,6 +1043,7 @@ mod tests {
     const DOC: &str = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntitle: Test\ntags: [a, b]\ncustom_key: kept\n---\nBody line.\n";
     const ID: &str = "01a06d07-2b70-708c-9c71-7ddfaa46c0f5";
 
+    // ------------------------------------------------------------------------
     #[test]
     fn splits_frontmatter_and_body() {
         let (yaml, body) = split_markdown(DOC);
@@ -1045,6 +1051,7 @@ mod tests {
         assert_eq!(body, "Body line.\n");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn frontmatter_with_whitespace() {
         let (yaml, body) = split_markdown("--- \ntitle: Test\n---\t\nbody\n---");
@@ -1052,6 +1059,7 @@ mod tests {
         assert_eq!(body, "body\n---");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn no_frontmatter_passes_through() {
         let (yaml, body) = split_markdown("just text\n---\nnot frontmatter");
@@ -1059,6 +1067,7 @@ mod tests {
         assert!(body.starts_with("just text"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn invalid_frontmatter_degrades_to_plain_document() {
         let text = "---\n: [ broken\n---\nbody\n";
@@ -1068,6 +1077,7 @@ mod tests {
         assert!(err.is_err());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn load_extracts_roles_and_keeps_unknown_extra() {
         let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\nevent:\n  status: confirmed\n  location: Office\ncustom_key: kept\n---\nAgenda\n";
@@ -1090,6 +1100,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn create_builds_a_dirty_adopted_entity() {
         let project = Id::generate();
@@ -1115,6 +1126,7 @@ mod tests {
         assert!(saved.contains(&project.to_string()));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_file_format_goes_by_its_extension() {
         assert_eq!(
@@ -1140,6 +1152,7 @@ mod tests {
         assert_eq!(yaml.kind(), DocumentType::Record);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_plain_text_is_the_body_then_the_envelopes_texts() {
         let text = "---\ntitle: Letter\ntags: [tax]\nevent:\n  location: Town hall\n---\n# Dear *Jane*\n\nThe deadline.\n";
@@ -1154,6 +1167,7 @@ mod tests {
         assert_eq!(plain.plain_text(), "Body");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn setting_nothing_writes_no_frontmatter() {
         let mut doc = Document::load("Body\n".into(), FileFormat::Markdown);
@@ -1172,6 +1186,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn set_type_requires_a_document() {
         let mut doc = Document::load("---\ntask: {}\n---\n".into(), FileFormat::Markdown);
@@ -1188,6 +1203,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_plain_document_gets_the_role_for_a_type_only() {
         let text = "---\ntitle: Plain\n---\nBody\n";
@@ -1203,6 +1219,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn done_is_written_with_the_status_done_and_removed_with_another() {
         let mut doc = Document::load(
@@ -1231,6 +1248,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn task_fields_change_only_on_a_task() {
         let mut doc = Document::load("---\ndocument: {}\n---\n".into(), FileFormat::Markdown);
@@ -1241,6 +1259,7 @@ mod tests {
         assert!(!doc.is_dirty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn joining_and_leaving_threads_manages_message_role() {
         let t1 = Id::generate();
@@ -1263,6 +1282,7 @@ mod tests {
         assert!(!doc.save().unwrap().contains("message"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn leaving_last_thread_keeps_message_with_sender() {
         let t = Id::generate();
@@ -1274,6 +1294,7 @@ mod tests {
         assert!(message.sender.is_some());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn leaving_a_project_updates_the_envelope() {
         let (p1, p2) = (Id::generate(), Id::generate());
@@ -1291,6 +1312,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn starring_round_trips_and_unstarring_drops_the_key() {
         let mut doc = Document::load("---\nproject: {}\n---\n".into(), FileFormat::Markdown);
@@ -1309,6 +1331,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn archiving_round_trips_and_unarchiving_drops_the_key() {
         let mut doc = Document::load("---\nproject: {}\n---\n".into(), FileFormat::Markdown);
@@ -1327,6 +1350,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_link_is_replaced_and_unlinking_drops_the_key() {
         let mut doc = Document::load("---\ntask: {}\n---\n".into(), FileFormat::Markdown);
@@ -1358,6 +1382,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn invalid_yaml_degrades_to_plain_document() {
         let text = ": [ broken\n";

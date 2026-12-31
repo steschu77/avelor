@@ -252,6 +252,7 @@ fn on_consent_redeemed(
     }
 }
 
+// ----------------------------------------------------------------------------
 /// `connect_google`'s answer.
 #[derive(Serialize)]
 struct Connected {

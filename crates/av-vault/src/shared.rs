@@ -17,11 +17,13 @@ pub enum OneOrMany<T> {
 
 // ----------------------------------------------------------------------------
 impl<T> OneOrMany<T> {
+    // ------------------------------------------------------------------------
     /// Whether nothing is given (the key is absent or `null`).
     pub fn is_none(&self) -> bool {
         matches!(self, Self::None)
     }
 
+    // ------------------------------------------------------------------------
     pub fn into_vec(self) -> Vec<T> {
         match self {
             Self::None => vec![],
@@ -30,6 +32,7 @@ impl<T> OneOrMany<T> {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The values, however many there are.
     pub fn as_slice(&self) -> &[T] {
         match self {
@@ -39,6 +42,7 @@ impl<T> OneOrMany<T> {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// `values` in the shortest form: nothing, one value, or a list.
     pub fn from_vec(mut values: Vec<T>) -> Self {
         match values.len() {
@@ -59,6 +63,7 @@ pub enum ContactRef {
 
 // ----------------------------------------------------------------------------
 impl Serialize for ContactRef {
+    // ------------------------------------------------------------------------
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             ContactRef::Id(id) => serializer.serialize_str(&format!("@{id}")),
@@ -81,6 +86,7 @@ impl ContactRef {
 
 // ----------------------------------------------------------------------------
 impl<'de> Deserialize<'de> for ContactRef {
+    // ------------------------------------------------------------------------
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = String::deserialize(deserializer)?;
         Ok(ContactRef::parse(&s))
@@ -109,6 +115,7 @@ impl ColorRef {
 
 // ----------------------------------------------------------------------------
 impl Serialize for ColorRef {
+    // ------------------------------------------------------------------------
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             ColorRef::Hex(hex) => serializer.serialize_str(hex),
@@ -119,6 +126,7 @@ impl Serialize for ColorRef {
 
 // ----------------------------------------------------------------------------
 impl<'de> Deserialize<'de> for ColorRef {
+    // ------------------------------------------------------------------------
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = String::deserialize(deserializer)?;
         Ok(ColorRef::parse(&s))
@@ -184,6 +192,7 @@ const WELL_KNOWN_TYPES: [(&str, DocType); 20] = [
 
 // ----------------------------------------------------------------------------
 impl DocType {
+    // ------------------------------------------------------------------------
     /// Map a label to a well-known type (case-insensitive), or `Other`.
     pub fn parse(s: &str) -> DocType {
         WELL_KNOWN_TYPES
@@ -193,6 +202,7 @@ impl DocType {
             .unwrap_or_else(|| DocType::Other(s.to_string()))
     }
 
+    // ------------------------------------------------------------------------
     /// The label as written to disk.
     pub fn as_str(&self) -> &str {
         match self {
@@ -205,6 +215,7 @@ impl DocType {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The well-known types' labels, as written to disk.
     pub fn well_known() -> impl Iterator<Item = &'static str> {
         WELL_KNOWN_TYPES.iter().map(|(name, _)| *name)
@@ -213,6 +224,7 @@ impl DocType {
 
 // ----------------------------------------------------------------------------
 impl Serialize for DocType {
+    // ------------------------------------------------------------------------
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(self.as_str())
     }
@@ -220,6 +232,7 @@ impl Serialize for DocType {
 
 // ----------------------------------------------------------------------------
 impl<'de> Deserialize<'de> for DocType {
+    // ------------------------------------------------------------------------
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = String::deserialize(deserializer)?;
         Ok(DocType::parse(&s))
@@ -250,6 +263,7 @@ const CLASSIFICATIONS: [(&str, Classification); 4] = [
 
 // ----------------------------------------------------------------------------
 impl Classification {
+    // ------------------------------------------------------------------------
     /// A known value (case-insensitive), or `Other`.
     pub(crate) fn parse(s: &str) -> Classification {
         CLASSIFICATIONS
@@ -259,6 +273,7 @@ impl Classification {
             .unwrap_or_else(|| Classification::Other(s.to_string()))
     }
 
+    // ------------------------------------------------------------------------
     /// The value as written to disk.
     pub(crate) fn as_str(&self) -> &str {
         match self {
@@ -271,6 +286,7 @@ impl Classification {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// How little it lets reach a model: `open` 0, `masked` 1 (a cloud
     /// model gets placeholders), `local` 2 (a local model only),
     /// `sealed` and anything unknown 3 (none). The stricter of two
@@ -284,6 +300,7 @@ impl Classification {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The stricter of `self` and `other`.
     pub(crate) fn stricter(self, other: Classification) -> Classification {
         if other.rank() > self.rank() {
@@ -296,6 +313,7 @@ impl Classification {
 
 // ----------------------------------------------------------------------------
 impl Serialize for Classification {
+    // ------------------------------------------------------------------------
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(self.as_str())
     }
@@ -303,6 +321,7 @@ impl Serialize for Classification {
 
 // ----------------------------------------------------------------------------
 impl<'de> Deserialize<'de> for Classification {
+    // ------------------------------------------------------------------------
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = String::deserialize(deserializer)?;
         Ok(Classification::parse(&s))
@@ -313,6 +332,7 @@ impl<'de> Deserialize<'de> for Classification {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_classification_keeps_what_it_doesnt_know_and_ranks_it_strictest() {
         assert_eq!(Classification::parse("MASKED"), Classification::Masked);
@@ -329,6 +349,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn contact_ref_round_trips_id() {
         let id = Id::generate();
@@ -339,6 +360,7 @@ mod tests {
         assert_eq!(back, ContactRef::Id(id));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn contact_ref_round_trips_name() {
         let refval = ContactRef::Name("Jane Doe".to_string());
@@ -347,6 +369,7 @@ mod tests {
         assert_eq!(back, refval);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn type_parses_case_insensitively_and_writes_lowercase() {
         let g: DocType = serde_yaml_ng::from_str("Contract").unwrap();
@@ -358,6 +381,7 @@ mod tests {
         assert_eq!(g.as_str(), "nda");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn type_keeps_unknown_labels_verbatim() {
         let g: DocType = serde_yaml_ng::from_str("Tax Return").unwrap();
@@ -365,6 +389,7 @@ mod tests {
         assert_eq!(serde_yaml_ng::to_string(&g).unwrap().trim(), "Tax Return");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_well_known_types_parse_as_themselves() {
         let names: Vec<&str> = DocType::well_known().collect();
@@ -375,6 +400,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn color_ref_round_trips_hex_and_name() {
         let hex: ColorRef = serde_yaml_ng::from_str("'#FF00FF'").unwrap();

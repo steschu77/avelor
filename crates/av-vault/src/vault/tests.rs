@@ -11,6 +11,7 @@ use crate::change::Change;
 use crate::envelope::{Bare, Conversation, DocumentType, Project, Roles, Task, Transaction};
 use crate::schema::layout;
 
+// ----------------------------------------------------------------------------
 fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
     let vault_id = Id::generate();
     let root = std::env::temp_dir().join(format!("av-vault-test-{vault_id}"));
@@ -66,6 +67,7 @@ fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
     (root, proj_id, doc_id, task_id, cont_id, rec_id, obs_id)
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn indexes_a_vault() {
     let (root, proj_id, doc_id, task_id, cont_id, rec_id, obs_id) = fixture_vault();
@@ -120,6 +122,7 @@ fn indexes_a_vault() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_indexed_entry_the_index_already_has_is_skipped() {
     let (root, proj_id, doc_id, ..) = fixture_vault();
@@ -151,6 +154,7 @@ fn an_indexed_entry_the_index_already_has_is_skipped() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn indexing_ends_where_it_is_told_to_stop() {
     let (root, ..) = fixture_vault();
@@ -171,6 +175,7 @@ fn indexing_ends_where_it_is_told_to_stop() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[cfg(unix)]
 #[test]
 fn a_file_whose_name_isnt_unicode_fails_to_load() {
@@ -197,6 +202,7 @@ fn a_file_whose_name_isnt_unicode_fails_to_load() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[cfg(unix)]
 #[test]
 fn a_folder_that_cant_be_read_fails_after_the_start() {
@@ -233,6 +239,7 @@ fn a_folder_that_cant_be_read_fails_after_the_start() {
     );
 }
 
+// ----------------------------------------------------------------------------
 /// `Index::build`, with the files and folders that couldn't be read.
 fn build_failing(root: &Path) -> (Index, Vec<(PathBuf, String)>) {
     let mut index = Index::default();
@@ -252,6 +259,7 @@ fn build_failing(root: &Path) -> (Index, Vec<(PathBuf, String)>) {
     (index, failed)
 }
 
+// ----------------------------------------------------------------------------
 /// An indexing of `root` given `known`: its entries, each with what it read.
 fn index_known(
     root: &Path,
@@ -271,6 +279,7 @@ fn index_known(
     entries
 }
 
+// ----------------------------------------------------------------------------
 /// What an entry shows, without its id: a file without one gets a new
 /// one per indexing.
 fn shown(
@@ -295,6 +304,7 @@ fn shown(
     )
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_known_text_with_the_files_stamp_is_loaded_instead_of_the_file() {
     let (root, _, doc_id, ..) = fixture_vault();
@@ -314,6 +324,7 @@ fn a_known_text_with_the_files_stamp_is_loaded_instead_of_the_file() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn indexing_given_its_own_reads_loads_the_same_without_reading() {
     let (root, ..) = fixture_vault();
@@ -345,6 +356,7 @@ fn indexing_given_its_own_reads_loads_the_same_without_reading() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_changed_stamp_has_the_file_read_again() {
     let (root, ..) = fixture_vault();
@@ -366,6 +378,7 @@ fn a_changed_stamp_has_the_file_read_again() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn only_the_files_found_are_asked_for() {
     let (root, ..) = fixture_vault();
@@ -395,6 +408,7 @@ fn only_the_files_found_are_asked_for() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_stopped_indexing_leaves_what_it_didnt_reach_known() {
     let (root, ..) = fixture_vault();
@@ -418,6 +432,7 @@ fn a_stopped_indexing_leaves_what_it_didnt_reach_known() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn added_unsaved_entity_is_indexed_but_not_saved() {
     use crate::envelope::{Bare, Roles, Thread};
@@ -443,6 +458,7 @@ fn added_unsaved_entity_is_indexed_but_not_saved() {
     assert!(matches!(index.save(&id, false), Err(Error::Unsaved)));
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn remove_keeps_the_other_entries_findable() {
     use crate::envelope::{Bare, Roles};
@@ -472,6 +488,7 @@ fn remove_keeps_the_other_entries_findable() {
     assert_eq!(index.all().len(), 2);
 }
 
+// ----------------------------------------------------------------------------
 fn thread_vault() -> (PathBuf, Vec<Id>) {
     let root = std::env::temp_dir().join(format!("av-vault-test-{}", Id::generate()));
     let ids: Vec<Id> = (0..3)
@@ -490,6 +507,7 @@ fn thread_vault() -> (PathBuf, Vec<Id>) {
     (root, ids)
 }
 
+// ----------------------------------------------------------------------------
 /// Create a thread of `members`, which must succeed; its id, the last of
 /// `changes.created`.
 fn new_thread(index: &mut Index, title: &str, members: &[Id], changes: &mut Changes) -> Id {
@@ -498,6 +516,7 @@ fn new_thread(index: &mut Index, title: &str, members: &[Id], changes: &mut Chan
     *changes.created.last().expect("created thread")
 }
 
+// ----------------------------------------------------------------------------
 fn threads_of(index: &Index, id: &Id) -> Vec<Id> {
     let doc = index.get(id).unwrap();
     doc.roles()
@@ -507,6 +526,7 @@ fn threads_of(index: &Index, id: &Id) -> Vec<Id> {
         .unwrap_or_default()
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn created_thread_and_membership_survive_reindexing() {
     let (root, ids) = thread_vault();
@@ -550,6 +570,7 @@ fn created_thread_and_membership_survive_reindexing() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn created_project_survives_reindexing() {
     let (root, _) = thread_vault();
@@ -591,6 +612,7 @@ fn created_project_survives_reindexing() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 /// The new entity `new`, which must be created; its id and its file's
 /// vault-relative path and text.
 fn create_new(index: &mut Index, new: NewEntity) -> (Id, PathBuf, String) {
@@ -602,11 +624,13 @@ fn create_new(index: &mut Index, new: NewEntity) -> (Id, PathBuf, String) {
     (id, entry.local.clone(), text)
 }
 
+// ----------------------------------------------------------------------------
 /// The roles of `yaml`, a frontmatter fragment.
 fn roles(yaml: &str) -> Roles {
     serde_yaml_ng::from_str(yaml).unwrap()
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_record_comes_with_its_own_fields_but_not_the_core() {
     let (root, _) = thread_vault();
@@ -635,6 +659,7 @@ fn a_new_record_comes_with_its_own_fields_but_not_the_core() {
     assert!(matches!(refused, Err(Error::InvalidArgument { .. })));
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_entity_takes_the_id_given_once() {
     let (root, _) = thread_vault();
@@ -655,6 +680,7 @@ fn a_new_entity_takes_the_id_given_once() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_document_comes_with_its_sender_but_joins_no_thread() {
     let (root, ids) = thread_vault();
@@ -681,6 +707,7 @@ fn a_new_document_comes_with_its_sender_but_joins_no_thread() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_task_lands_in_tasks_and_survives_reindexing() {
     let (root, ids) = thread_vault();
@@ -721,6 +748,7 @@ fn a_new_task_lands_in_tasks_and_survives_reindexing() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_list_is_yaml_with_its_items_and_no_body() {
     let (root, _) = thread_vault();
@@ -741,6 +769,7 @@ fn a_new_list_is_yaml_with_its_items_and_no_body() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_event_is_dated_by_its_start() {
     let (root, _) = thread_vault();
@@ -768,6 +797,7 @@ fn a_new_event_is_dated_by_its_start() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_entity_without_a_title_writes_none() {
     let (root, _) = thread_vault();
@@ -788,6 +818,7 @@ fn a_new_entity_without_a_title_writes_none() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 /// A new note titled `title` on 2026-10-06 in a vault of three hand-named
 /// notes; the vault, its index and the note's id.
 fn named_vault(title: &str) -> (PathBuf, Vec<Id>, Index, Id) {
@@ -803,11 +834,13 @@ fn named_vault(title: &str) -> (PathBuf, Vec<Id>, Index, Id) {
     (root, ids, index, id)
 }
 
+// ----------------------------------------------------------------------------
 fn file_name(index: &Index, id: &Id) -> String {
     let local = &index.entry(id).unwrap().local;
     local.file_name().unwrap().to_string_lossy().into_owned()
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_files_name_follows_its_title_and_an_undo() {
     let (root, _, mut index, id) = named_vault("Shopping");
@@ -836,6 +869,7 @@ fn a_files_name_follows_its_title_and_an_undo() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_name_not_generated_for_it_or_kept_stays() {
     let (root, ids, mut index, id) = named_vault("Shopping");
@@ -873,6 +907,7 @@ fn a_name_not_generated_for_it_or_kept_stays() {
     fs::remove_dir_all(&root2).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn new_refuses_other_types_and_unknown_references() {
     let (root, ids) = thread_vault();
@@ -923,6 +958,7 @@ fn new_refuses_other_types_and_unknown_references() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn leaving_dissolves_a_thread_below_two_members() {
     let (root, ids) = thread_vault();
@@ -956,6 +992,7 @@ fn leaving_dissolves_a_thread_below_two_members() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_read_only_member_refuses_the_whole_operation() {
     let (root, ids) = thread_vault();
@@ -982,6 +1019,7 @@ fn a_read_only_member_refuses_the_whole_operation() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn thread_ops_refuse_non_threads_and_unknown_ids() {
     let (root, ids) = thread_vault();
@@ -1007,6 +1045,7 @@ fn thread_ops_refuse_non_threads_and_unknown_ids() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn deleting_a_standalone_entity_trashes_it_unchanged() {
     let (root, ids) = thread_vault();
@@ -1034,6 +1073,7 @@ fn deleting_a_standalone_entity_trashes_it_unchanged() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn deleting_a_member_dissolves_only_threads_it_leaves_below_two() {
     let (root, ids) = thread_vault();
@@ -1065,6 +1105,7 @@ fn deleting_a_member_dissolves_only_threads_it_leaves_below_two() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn deleting_refuses_read_only_files_and_threads() {
     let (root, ids) = thread_vault();
@@ -1089,6 +1130,7 @@ fn deleting_refuses_read_only_files_and_threads() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn deleting_a_project_takes_it_out_of_its_members_first() {
     let (root, ids) = thread_vault();
@@ -1122,6 +1164,7 @@ fn deleting_a_project_takes_it_out_of_its_members_first() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn deleting_a_project_writes_nothing_unless_every_member_can_leave() {
     let (root, ids) = thread_vault();
@@ -1154,6 +1197,7 @@ fn deleting_a_project_writes_nothing_unless_every_member_can_leave() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_task_is_deleted_with_all_its_subtasks_or_not_at_all() {
     let (root, ids) = thread_vault();
@@ -1199,6 +1243,7 @@ fn a_task_is_deleted_with_all_its_subtasks_or_not_at_all() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_deleted_entity_is_listed_in_the_trash_and_restored_as_it_was() {
     let (root, ids) = thread_vault();
@@ -1236,6 +1281,7 @@ fn a_deleted_entity_is_listed_in_the_trash_and_restored_as_it_was() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_restore_drops_the_prefix_of_a_clash() {
     let (root, _) = thread_vault();
@@ -1257,6 +1303,7 @@ fn a_restore_drops_the_prefix_of_a_clash() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_restore_is_refused_when_its_place_or_id_is_taken() {
     let (root, ids) = thread_vault();
@@ -1293,6 +1340,7 @@ fn a_restore_is_refused_when_its_place_or_id_is_taken() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_trashed_file_is_rewritten_where_it_is() {
     let (root, ids) = thread_vault();
@@ -1329,6 +1377,7 @@ fn a_trashed_file_is_rewritten_where_it_is() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn trashed_files_are_deleted_one_by_one_or_all_at_once() {
     let (root, ids) = thread_vault();
@@ -1362,6 +1411,7 @@ fn trashed_files_are_deleted_one_by_one_or_all_at_once() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 /// An empty vault at a new temporary root, and a document `title` to
 /// write into it.
 fn original_vault(title: &str) -> (PathBuf, Index, Document) {
@@ -1383,6 +1433,7 @@ fn original_vault(title: &str) -> (PathBuf, Index, Document) {
     (root, index, doc)
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_mails_attachments_are_the_documents_linked_to_it_with_an_original() {
     let (root, mut index, email) = original_vault("Abschlag");
@@ -1413,6 +1464,7 @@ fn a_mails_attachments_are_the_documents_linked_to_it_with_an_original() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_document_is_written_with_its_original_and_trashed_with_it() {
     let (root, mut index, doc) = original_vault("Rechnung Oktober");
@@ -1477,6 +1529,7 @@ fn a_document_is_written_with_its_original_and_trashed_with_it() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_restore_is_refused_when_its_originals_place_is_taken() {
     let (root, mut index, doc) = original_vault("Photo");
@@ -1501,6 +1554,7 @@ fn a_restore_is_refused_when_its_originals_place_is_taken() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_undo_moves_the_original_with_its_document() {
     let (root, mut index, doc) = original_vault("Scan");
@@ -1535,6 +1589,7 @@ fn an_undo_moves_the_original_with_its_document() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_original_follows_its_documents_name_and_an_undo() {
     let (root, mut index, doc) = original_vault("Scan");
@@ -1598,6 +1653,7 @@ fn an_original_follows_its_documents_name_and_an_undo() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_original_is_only_a_plain_name_and_never_an_entity() {
     let (root, mut index, doc) = original_vault("Notes");
@@ -1635,6 +1691,7 @@ fn an_original_is_only_a_plain_name_and_never_an_entity() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn setting_a_title_rewrites_any_entity() {
     let (root, ids) = thread_vault();
@@ -1682,6 +1739,7 @@ fn setting_a_title_rewrites_any_entity() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn starring_rewrites_any_entity() {
     let (root, ids) = thread_vault();
@@ -1730,6 +1788,7 @@ fn starring_rewrites_any_entity() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn archiving_writes_the_flag_and_unarchiving_removes_it() {
     let (root, _) = thread_vault();
@@ -1762,6 +1821,7 @@ fn archiving_writes_the_flag_and_unarchiving_removes_it() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn leaving_a_project_rewrites_the_member() {
     let (root, ids) = thread_vault();
@@ -1792,6 +1852,7 @@ fn leaving_a_project_rewrites_the_member() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn joining_a_project_rewrites_the_member() {
     let (root, ids) = thread_vault();
@@ -1820,6 +1881,7 @@ fn joining_a_project_rewrites_the_member() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn labels_are_trimmed_kept_once_and_removed_with_the_last() {
     let (root, ids) = thread_vault();
@@ -1844,6 +1906,7 @@ fn labels_are_trimmed_kept_once_and_removed_with_the_last() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_link_is_set_replaced_and_removed_on_any_entity() {
     let (root, ids) = thread_vault();
@@ -1878,6 +1941,7 @@ fn a_link_is_set_replaced_and_removed_on_any_entity() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_transactions_link_is_set_and_removed_in_its_statement() {
     let (root, ids) = thread_vault();
@@ -1941,6 +2005,7 @@ statement:
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_transfer_is_paired_by_hand_in_both_statements() {
     let (root, _) = thread_vault();
@@ -2003,6 +2068,7 @@ fn a_transfer_is_paired_by_hand_in_both_statements() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_transfer_is_unpaired_in_both_statements() {
     let (root, _) = thread_vault();
@@ -2070,6 +2136,7 @@ statement:
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn transactions_join_a_recurring_payment_of_their_account() {
     let (root, _) = thread_vault();
@@ -2160,6 +2227,7 @@ statement:
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_write_keeps_the_byte_order_mark_and_the_line_endings() {
     let (root, ids) = thread_vault();
@@ -2179,6 +2247,7 @@ fn a_write_keeps_the_byte_order_mark_and_the_line_endings() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn read_only_and_broken_files_are_not_written() {
     let (root, ids) = thread_vault();
@@ -2206,6 +2275,7 @@ fn read_only_and_broken_files_are_not_written() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn remote_properties_find_imported_entities() {
     use crate::envelope::{Email, Remote};
@@ -2292,6 +2362,7 @@ fn remote_properties_find_imported_entities() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn scan_origins_name_the_files_imported_from_a_watch() {
     use crate::envelope::{Document as DocumentRole, Scan};
@@ -2347,6 +2418,7 @@ fn scan_origins_name_the_files_imported_from_a_watch() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn editing_writes_several_properties_at_once() {
     use crate::envelope::{Event, Remote};
@@ -2392,6 +2464,7 @@ fn editing_writes_several_properties_at_once() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_write_records_whether_it_changed_the_body() {
     let (root, ids) = thread_vault();
@@ -2420,6 +2493,7 @@ fn a_write_records_whether_it_changed_the_body() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_undo_records_whether_it_changed_the_body() {
     let (root, ids) = thread_vault();
@@ -2448,6 +2522,7 @@ fn an_undo_records_whether_it_changed_the_body() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_step_leaves_the_source_block_to_its_writer() {
     use crate::envelope::Remote;
@@ -2484,6 +2559,7 @@ fn a_step_leaves_the_source_block_to_its_writer() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn conversations_are_written_and_read_back() {
     use crate::envelope::ConversationMessage;
@@ -2543,6 +2619,7 @@ fn conversations_are_written_and_read_back() {
     assert_eq!(doc.linked_to(), Some(linked));
 }
 
+// ----------------------------------------------------------------------------
 /// Replace `id`'s file in `thread_vault` as another program would.
 fn edit_outside(root: &Path, i: usize, id: &Id, body: &str) -> PathBuf {
     let path = root.join(format!("Notes/n{i}.md"));
@@ -2551,6 +2628,7 @@ fn edit_outside(root: &Path, i: usize, id: &Id, body: &str) -> PathBuf {
     path
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_file_changed_outside_is_not_overwritten() {
     let (root, ids) = thread_vault();
@@ -2598,6 +2676,7 @@ fn a_file_changed_outside_is_not_overwritten() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_conflict_puts_back_everything_an_edit_changed() {
     use crate::envelope::Event;
@@ -2625,6 +2704,7 @@ fn a_conflict_puts_back_everything_an_edit_changed() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_frontmatter_that_cant_be_written_leaves_the_file() {
     use serde_yaml_ng::Value;
@@ -2652,6 +2732,7 @@ fn a_frontmatter_that_cant_be_written_leaves_the_file() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_file_without_frontmatter_gets_one_only_when_metadata_is_set() {
     let root = std::env::temp_dir().join(format!("av-vault-test-{}", Id::generate()));
@@ -2684,6 +2765,7 @@ fn a_file_without_frontmatter_gets_one_only_when_metadata_is_set() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_step_is_undone_and_redone() {
     let (root, ids) = thread_vault();
@@ -2731,6 +2813,7 @@ fn a_step_is_undone_and_redone() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_body_is_a_step_and_steps_join_into_one() {
     let (root, ids) = thread_vault();
@@ -2772,6 +2855,7 @@ fn a_body_is_a_step_and_steps_join_into_one() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_file_is_taken_away_and_made_again() {
     let (root, _) = thread_vault();
@@ -2829,6 +2913,7 @@ fn a_new_file_is_taken_away_and_made_again() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn undoing_a_title_keeps_the_text_written_since() {
     let (root, ids) = thread_vault();
@@ -2852,6 +2937,7 @@ fn undoing_a_title_keeps_the_text_written_since() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_file_written_twice_in_a_step_is_undone() {
     let (root, ids) = thread_vault();
@@ -2875,6 +2961,7 @@ fn a_file_written_twice_in_a_step_is_undone() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_entity_gone_since_is_the_conflict() {
     let (root, ids) = thread_vault();
@@ -2890,6 +2977,7 @@ fn an_entity_gone_since_is_the_conflict() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_file_without_an_id_comes_back_as_the_same_entity() {
     // No `id`, no frontmatter, frontmatter that doesn't parse.
@@ -2920,6 +3008,7 @@ fn a_file_without_an_id_comes_back_as_the_same_entity() {
     }
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_step_whose_file_changed_since_is_not_undone() {
     let (root, ids) = thread_vault();
@@ -2953,6 +3042,7 @@ fn a_step_whose_file_changed_since_is_not_undone() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn the_stamp_comes_from_the_read_and_follows_each_write() {
     let (root, ids) = thread_vault();
@@ -2974,6 +3064,7 @@ fn the_stamp_comes_from_the_read_and_follows_each_write() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_same_size_change_is_found_by_its_time() {
     let (root, ids) = thread_vault();
@@ -2996,6 +3087,7 @@ fn a_same_size_change_is_found_by_its_time() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_deleted_file_is_a_conflict_until_overwritten() {
     let (root, ids) = thread_vault();
@@ -3014,6 +3106,7 @@ fn a_deleted_file_is_a_conflict_until_overwritten() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_changed_member_stops_the_whole_operation() {
     let (root, ids) = thread_vault();
@@ -3048,6 +3141,7 @@ fn a_changed_member_stops_the_whole_operation() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn reloading_a_copy_of_another_entity_leaves_it_out() {
     let (root, ids) = thread_vault();
@@ -3067,6 +3161,7 @@ fn reloading_a_copy_of_another_entity_leaves_it_out() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn reloading_takes_in_what_the_file_holds() {
     let (root, ids) = thread_vault();
@@ -3111,6 +3206,7 @@ fn reloading_takes_in_what_the_file_holds() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn refreshing_takes_in_a_change_to_a_file_only_read() {
     let (root, ids) = thread_vault();
@@ -3141,6 +3237,7 @@ fn refreshing_takes_in_a_change_to_a_file_only_read() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn refreshing_leaves_a_change_over_the_apps_own_save_alone() {
     let (root, ids) = thread_vault();
@@ -3187,6 +3284,7 @@ fn refreshing_leaves_a_change_over_the_apps_own_save_alone() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 /// Look at the vault's files as the app does, and take in what is found.
 fn look_again(index: &mut Index, root: &Path, left: &KnownFiles) -> (Taken, Changes) {
     let mut seen = Vec::new();
@@ -3198,6 +3296,7 @@ fn look_again(index: &mut Index, root: &Path, left: &KnownFiles) -> (Taken, Chan
     (index.take_in(seen, &[], &mut changes), changes)
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_look_finds_a_file_that_only_got_a_new_stamp_unchanged() {
     let (root, ids) = thread_vault();
@@ -3219,6 +3318,7 @@ fn a_look_finds_a_file_that_only_got_a_new_stamp_unchanged() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_look_follows_a_moved_file_and_changes_it() {
     let (root, ids) = thread_vault();
@@ -3241,6 +3341,7 @@ fn a_look_follows_a_moved_file_and_changes_it() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_look_leaves_what_the_app_wrote() {
     let (root, ids) = thread_vault();
@@ -3262,6 +3363,7 @@ fn a_look_leaves_what_the_app_wrote() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_write_of_the_app_during_a_look_wins() {
     let (root, ids) = thread_vault();
@@ -3282,6 +3384,7 @@ fn a_write_of_the_app_during_a_look_wins() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_vault_that_went_away_keeps_its_entities() {
     let (root, _) = thread_vault();
@@ -3298,6 +3401,7 @@ fn a_vault_that_went_away_keeps_its_entities() {
     fs::remove_dir_all(&away).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[cfg(unix)]
 #[test]
 fn files_in_a_folder_that_cant_be_listed_are_not_gone() {
@@ -3316,6 +3420,7 @@ fn files_in_a_folder_that_cant_be_listed_are_not_gone() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn the_forged_recurring_payments_hold_their_transactions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/fixtures/accounts");
@@ -3353,6 +3458,7 @@ fn the_forged_recurring_payments_hold_their_transactions() {
     );
 }
 
+// ----------------------------------------------------------------------------
 /// The forged vault's thread with its members and what they link to
 /// (`data/fixtures/thread`, `forge.py --fixtures`) follows vault.md; every
 /// file must load cleanly and derive its intended type.
@@ -3412,6 +3518,7 @@ fn forged_vault_loads_with_multi_roles() {
     assert!(links.iter().all(|to| index.get(to).is_some()));
 }
 
+// ----------------------------------------------------------------------------
 /// The whole forged vault loads, once `python tools/forge/forge.py` has
 /// written it, as CI does: no file fails or breaks, each has its source,
 /// and its links point into the vault.
@@ -3440,6 +3547,7 @@ fn the_forged_vault_loads() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_edit_writes_each_entity_it_fits_and_refuses_the_others() {
     use crate::change::TaskChange;
@@ -3505,6 +3613,7 @@ fn an_edit_writes_each_entity_it_fits_and_refuses_the_others() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 /// A vault at a new temporary root with the contact `title` in it.
 fn contact_vault(title: &str) -> (PathBuf, Index, Id) {
     let root = std::env::temp_dir().join(format!("av-vault-test-{}", Id::generate()));
@@ -3528,10 +3637,12 @@ fn contact_vault(title: &str) -> (PathBuf, Index, Id) {
     (root, index, id)
 }
 
+// ----------------------------------------------------------------------------
 fn photo_named(index: &Index, id: &Id) -> Option<String> {
     index.get(id)?.roles().contact.as_ref()?.photo.clone()
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_contacts_photo_is_set_replaced_and_removed_each_with_an_undo() {
     let (root, mut index, id) = contact_vault("Gus Pappas");
@@ -3606,6 +3717,7 @@ fn a_contacts_photo_is_set_replaced_and_removed_each_with_an_undo() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_photo_follows_its_contacts_name_and_goes_to_the_trash_with_it() {
     let (root, mut index, id) = contact_vault("Gus");
@@ -3665,6 +3777,7 @@ fn a_photo_follows_its_contacts_name_and_goes_to_the_trash_with_it() {
     fs::remove_dir_all(&root).ok();
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_photo_is_only_a_contacts_and_never_over_another_file() {
     let (root, mut index, id) = contact_vault("Gus");

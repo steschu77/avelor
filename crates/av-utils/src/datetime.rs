@@ -25,6 +25,7 @@ pub enum Weekday {
 
 // ----------------------------------------------------------------------------
 impl From<Weekday> for i32 {
+    // ------------------------------------------------------------------------
     fn from(value: Weekday) -> i32 {
         value as i32
     }
@@ -34,6 +35,7 @@ impl From<Weekday> for i32 {
 impl TryFrom<i32> for Weekday {
     type Error = Error;
 
+    // ------------------------------------------------------------------------
     fn try_from(value: i32) -> Result<Self> {
         match value {
             0 => Ok(Weekday::Mon),
@@ -67,6 +69,7 @@ pub enum Month {
 
 // ----------------------------------------------------------------------------
 impl From<Month> for i32 {
+    // ------------------------------------------------------------------------
     fn from(value: Month) -> i32 {
         value as i32
     }
@@ -76,6 +79,7 @@ impl From<Month> for i32 {
 impl TryFrom<i32> for Month {
     type Error = Error;
 
+    // ------------------------------------------------------------------------
     fn try_from(value: i32) -> Result<Self> {
         match value {
             1 => Ok(Self::Jan),
@@ -97,6 +101,7 @@ impl TryFrom<i32> for Month {
 
 // ----------------------------------------------------------------------------
 impl fmt::Display for Month {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Delegate, so width/fill flags like `{month:02}` apply.
         let num: i32 = (*self).into();
@@ -431,6 +436,7 @@ impl DateTime {
 
 // ----------------------------------------------------------------------------
 impl<'a> Deserialize<'a> for DateTime {
+    // ------------------------------------------------------------------------
     fn deserialize<D: serde::Deserializer<'a>>(
         deserializer: D,
     ) -> std::result::Result<Self, D::Error> {
@@ -441,6 +447,7 @@ impl<'a> Deserialize<'a> for DateTime {
 
 // ----------------------------------------------------------------------------
 impl Serialize for DateTime {
+    // ------------------------------------------------------------------------
     fn serialize<S: serde::Serializer>(
         &self,
         serializer: S,
@@ -482,6 +489,7 @@ mod tests {
         (-719528,  0,  1,  1, Weekday::Sat), // (proleptic Gregorian start)
     ];
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_date_is_written_as_iso_8601() {
         let date = Date::from_ymd(2026, 3, 9).unwrap();
@@ -491,6 +499,7 @@ mod tests {
         assert_eq!(at.date.as_iso8601(), "2026-03-09");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn test_date_conversion() {
         for (days, year, month, day, weekday) in TEST_DATES.iter() {
@@ -507,12 +516,14 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn unix_timestamps_round_trip() {
         let dt = DateTime::from_unix_millis(1_790_503_530_999);
         assert_eq!(dt.as_unix(), 1_790_503_530);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn seconds_on_and_back() {
         let dt = DateTime::from_unix_millis(1_790_503_530_000);
@@ -527,6 +538,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn from_iso8601_parses_and_never_panics() {
         let dt = DateTime::from_iso8601("2026-09-27T10:05:30Z").unwrap();
@@ -540,6 +552,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn from_iso8601_converts_offsets_to_utc() {
         let utc = |s: &str| DateTime::from_iso8601(s).unwrap().as_iso8601();
@@ -552,6 +565,7 @@ mod tests {
         assert!(DateTime::from_iso8601("2026-09-24T10:10:00+0ä:00").is_err());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn from_iso8601_reads_minutes_without_seconds_and_checks_separators() {
         let utc = |s: &str| DateTime::from_iso8601(s).unwrap().as_iso8601();
@@ -573,6 +587,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn month_display_honors_width() {
         assert_eq!(format!("{:02}", Month::Mar), "03");

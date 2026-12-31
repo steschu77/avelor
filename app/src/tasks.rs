@@ -88,6 +88,7 @@ struct TaskListSync {
     auto_sync: bool,
 }
 
+// ----------------------------------------------------------------------------
 /// `task_list_sync`'s args: Google's id of one of the account's checked task
 /// lists.
 #[derive(Deserialize)]

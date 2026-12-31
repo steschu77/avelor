@@ -27,6 +27,7 @@ pub(crate) struct ImportRequest {
     pub(super) docs: Vec<NewDocument>,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 pub(crate) struct NewDocument {
     /// The title the user gave; empty: the first page's proposed title.
@@ -47,12 +48,14 @@ struct ImportReply<'a> {
     pub(super) failed: Vec<NotImported<'a>>,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Serialize)]
 pub(super) struct Imported<'a> {
     pub(super) files: &'a [String],
     pub(super) id: Id,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Serialize)]
 pub(super) struct NotImported<'a> {
     pub(super) files: &'a [String],

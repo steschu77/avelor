@@ -44,6 +44,7 @@ pub struct AutoSyncs<K> {
 }
 
 impl<K> Default for AutoSyncs<K> {
+    // ------------------------------------------------------------------------
     fn default() -> Self {
         Self {
             every: SYNC_EVERY,
@@ -177,6 +178,7 @@ pub trait Source: 'static {
 
     fn schedule(app: &mut App) -> &mut AutoSyncs<Self::Key>;
 
+    // ------------------------------------------------------------------------
     /// Whether something of its own runs that a look has to wait for.
     fn is_busy(_app: &App) -> bool {
         false
@@ -192,6 +194,7 @@ pub trait Source: 'static {
     /// answered.
     fn is_on(app: &App, key: &Self::Key) -> bool;
 
+    // ------------------------------------------------------------------------
     /// The source the entity `id` waits to be written to, if its auto-sync is
     /// on: a change here makes it due (`changed`).
     fn waiting_push(_app: &App, _id: &Id) -> Option<Self::Key> {
@@ -332,18 +335,22 @@ mod tests {
         type Key = Id;
         type Found = Id;
 
+        // --------------------------------------------------------------------
         fn schedule(app: &mut App) -> &mut AutoSyncs<Id> {
             &mut app.contacts_sync
         }
 
+        // --------------------------------------------------------------------
         fn is_busy(_: &App) -> bool {
             TOY.with_borrow(|toy| toy.busy)
         }
 
+        // --------------------------------------------------------------------
         fn keys(_: &App) -> Vec<Id> {
             TOY.with_borrow(|toy| toy.keys.clone())
         }
 
+        // --------------------------------------------------------------------
         fn look(_: &App, key: &Id, _: DateTime) -> Option<Look<Id>> {
             let (key, offline) = (*key, TOY.with_borrow(|toy| toy.offline));
             Some(Box::new(move |_| match offline {
@@ -352,14 +359,17 @@ mod tests {
             }))
         }
 
+        // --------------------------------------------------------------------
         fn is_on(_: &App, _: &Id) -> bool {
             TOY.with_borrow(|toy| !toy.off)
         }
 
+        // --------------------------------------------------------------------
         fn failure(_: &App, _: &Id) -> Text {
             Text::new("contacts_import.auto_sync_failed").arg("email", "toy")
         }
 
+        // --------------------------------------------------------------------
         fn found(_: &mut App, _: &Id, found: Id) -> Turn {
             TOY.with_borrow_mut(|toy| {
                 toy.found.push(found);
@@ -397,10 +407,12 @@ mod tests {
             .collect()
     }
 
+    // ------------------------------------------------------------------------
     fn set(change: impl FnOnce(&mut Toy)) {
         TOY.with_borrow_mut(change);
     }
 
+    // ------------------------------------------------------------------------
     fn found() -> Vec<Id> {
         TOY.with_borrow(|toy| toy.found.clone())
     }

@@ -65,6 +65,7 @@ struct Items<T> {
 
 impl<T: serde::de::DeserializeOwned> Page for Items<T> {
     type Item = T;
+    // ------------------------------------------------------------------------
     fn into_parts(self) -> (Vec<T>, Option<String>, Option<String>) {
         (self.items, self.next_page_token, None)
     }
@@ -126,12 +127,14 @@ pub(crate) struct Api<'a> {
 }
 
 impl Tasks for Api<'_> {
+    // ------------------------------------------------------------------------
     fn get(&self, list: &str, task: &str) -> Result<Option<Task>> {
         let url = task_url(list, task);
         let got = unless_gone(self.client.get::<Task>(self.cancel, &url, &[]))?;
         Ok(got.filter(|t| !t.deleted))
     }
 
+    // ------------------------------------------------------------------------
     fn insert(&self, list: &str, parent: Option<&str>, body: &Value) -> Result<Task> {
         let url = tasks_url(list);
         let mut req = self.client.request(self.cancel, Method::Post, &url)?;
@@ -141,18 +144,21 @@ impl Tasks for Api<'_> {
         execute(req.json(body)?)
     }
 
+    // ------------------------------------------------------------------------
     fn patch(&self, list: &str, task: &str, body: &Value) -> Result<Task> {
         let url = task_url(list, task);
         let req = self.client.request(self.cancel, Method::Patch, &url)?;
         execute(req.json(body)?)
     }
 
+    // ------------------------------------------------------------------------
     fn delete(&self, list: &str, task: &str) -> Result<()> {
         let url = task_url(list, task);
         let req = self.client.request(self.cancel, Method::Delete, &url)?;
         unless_gone(execute_empty(req)).map(|_| ())
     }
 
+    // ------------------------------------------------------------------------
     fn unnest(&self, list: &str, task: &str) -> Result<()> {
         let url = format!("{}/move", task_url(list, task));
         execute_empty(self.client.request(self.cancel, Method::Post, &url)?)
@@ -178,6 +184,7 @@ fn query(updated_min: Option<&str>) -> Vec<(&str, &str)> {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_page_of_tasks_is_read() {
         let page = r#"{"kind": "tasks#tasks", "nextPageToken": "p2", "items": [
@@ -198,6 +205,7 @@ mod tests {
         assert!(empty.into_parts().0.is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_first_list_asks_for_open_tasks_and_a_later_one_for_every_change() {
         assert!(query(None).contains(&("showCompleted", "false")));

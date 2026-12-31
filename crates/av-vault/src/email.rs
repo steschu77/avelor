@@ -252,6 +252,7 @@ fn transfer_decode(headers: &[(String, String)], raw: &[u8]) -> Vec<u8> {
 /// nests a few levels, and each level is a frame of the parse and the walk.
 const MAX_PART_DEPTH: usize = 32;
 
+// ----------------------------------------------------------------------------
 fn parse_part(bytes: &[u8], depth: usize) -> Part {
     let (head, body) = split_head_body(bytes);
     let headers = parse_headers(head);
@@ -381,6 +382,7 @@ fn get_header<'a>(headers: &'a [(String, String)], key: &str) -> Option<&'a str>
         .map(|(_, v)| v.as_str())
 }
 
+// ----------------------------------------------------------------------------
 /// Parse a `type/subtype; k=v; k="v"` header value into (lowercase main
 /// type, params). Also used for Content-Disposition, which has the same
 /// shape with "attachment"/"inline" in the main-type slot.
@@ -399,6 +401,7 @@ fn parse_params(value: &str) -> (String, HashMap<String, String>) {
     (main, params)
 }
 
+// ----------------------------------------------------------------------------
 /// `value` split at each `sep` outside double quotes.
 fn unquoted_split(value: &str, sep: char) -> Vec<&str> {
     let mut out = Vec::new();
@@ -636,6 +639,7 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn attachment(filename: &str, content_type: &str, bytes: &[u8]) -> Attachment {
         Attachment {
             filename: filename.to_string(),
@@ -645,12 +649,14 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_multipart_without_its_closing_delimiter_keeps_its_last_part() {
         let src = b"Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHello\r\n";
         assert_eq!(parse(src).plain.as_deref(), Some("Hello\n"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_quoted_parameter_keeps_its_semicolon() {
         let src = b"Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"Invoice; copy.pdf\"\r\n\r\n%PDF\r\n--b--\r\n";
@@ -658,6 +664,7 @@ mod tests {
         assert_eq!(email.attachments[0].filename, "Invoice; copy.pdf");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn parts_nested_too_deep_end_in_an_attachment() {
         let mut part = "Content-Type: text/plain\r\n\r\nDeep\r\n".to_string();
@@ -671,6 +678,7 @@ mod tests {
         assert_eq!(email.attachments.len(), 1, "the rest kept as it is");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn plain_quoted_printable_utf8() {
         let src = b"From: Jane <jane@example.com>\r\nTo: steffen@example.com\r\nSubject: Contract\r\nDate: Thu, 28 Aug 2026 10:00:00 +0200\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nHello,=0D=0A\r\nplease find attached =E2=82=AC500.\r\n";
@@ -688,6 +696,7 @@ mod tests {
         assert!(email.attachments.is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn base64_multipart_alternative() {
         let plain = String::from("Plain version");
@@ -703,6 +712,7 @@ mod tests {
         assert!(email.attachments.is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn windows1252_body_and_rfc2047_q_subject() {
         // Subject: "Café" with the 'é' Q-encoded from Windows-1252 (0xE9).
@@ -723,6 +733,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn nested_multipart_mixed_with_attachment() {
         let src = concat!(
@@ -754,6 +765,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn missing_boundary_degrades_to_a_single_leaf_without_panicking() {
         // No `boundary` param: falls back to treating the whole thing as an
@@ -773,6 +785,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn adjacent_encoded_words_join_without_extra_whitespace() {
         let src =
@@ -781,6 +794,7 @@ mod tests {
         assert_eq!(email.subject, "Hello");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn attached_text_files_are_not_body() {
         let src = concat!(
@@ -810,6 +824,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn several_body_parts_of_one_kind_are_joined() {
         let src = concat!(
@@ -833,6 +848,7 @@ mod tests {
         assert!(email.attachments[0].inline, "a Content-ID image is inline");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn filenames_are_decoded() {
         let src = concat!(
@@ -855,6 +871,7 @@ mod tests {
         assert_eq!(names, ["Rechnung M\u{e4}rz.pdf", "\u{dc}bergabe.pdf"]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_name_without_an_extension_takes_its_types() {
         let src = concat!(
@@ -882,6 +899,7 @@ mod tests {
         assert_eq!(email.attachments[1].bytes, b"Subject: Forwarded\n\nHi");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_part_without_headers_is_plain_text() {
         let src = "Content-Type: multipart/mixed; boundary=\"M\"\r\n\r\n--M\r\n\r\nJust: text\r\n--M--\r\n";
@@ -889,6 +907,7 @@ mod tests {
         assert_eq!(email.plain.as_deref(), Some("Just: text"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn charsets_beyond_utf8_and_1252() {
         let src = b"Subject: =?iso-8859-15?Q?Preis_=A4?=\r\nContent-Type: text/plain; charset=koi8-r\r\n\r\nabc\r\n";
@@ -900,6 +919,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn address_lists_split_outside_quotes_and_brackets() {
         let list = "\"Kramer, Jan\" <jan@example.com>, anna@example.com , <b,c@x.de> (Work, Inc), undisclosed-recipients:;";
@@ -914,6 +934,7 @@ mod tests {
         assert!(split_addresses("").is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn markdown_prefers_html_and_lists_attached_files() {
         let src = concat!(

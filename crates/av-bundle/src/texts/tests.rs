@@ -1,9 +1,11 @@
 use super::*;
 
+// ----------------------------------------------------------------------------
 fn catalog(language: &str, json: &str) -> Catalog {
     Catalog::parse(language, json).unwrap()
 }
 
+// ----------------------------------------------------------------------------
 fn used(page: &[&str], host: &[&str]) -> Used {
     Used {
         page: page.iter().map(|key| key.to_string()).collect(),

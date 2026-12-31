@@ -73,6 +73,7 @@ impl Response {
 }
 
 impl Read for Response {
+    // ------------------------------------------------------------------------
     // The `av_utils::error::Error` is the `io::Error`'s inner error.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.body.read(buf).map_err(io::Error::other)

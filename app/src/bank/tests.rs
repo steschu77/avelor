@@ -15,15 +15,17 @@ const DECEMBER_JSON: &str = include_str!("../../../data/statements/statement_202
 const ACCOUNT: &str = "01955b3b-ca80-7fef-afbe-46d15556d9a1";
 const WATCH: &str = "01a0e1cc-a24c-7490-82fe-e75669985b60";
 
+// ----------------------------------------------------------------------------
 fn day(text: &str) -> Date {
     DateTime::from_iso8601(text).unwrap().date
 }
 
+// ----------------------------------------------------------------------------
 fn december() -> Export {
     read(DECEMBER).unwrap()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_statement_has_its_balances_and_its_rows() {
     let statement = december();
@@ -44,7 +46,7 @@ fn a_statement_has_its_balances_and_its_rows() {
     assert_eq!(2_891_128 + posted, 2_932_622);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn rows_say_who_what_and_why() {
     let statement = december();
@@ -93,7 +95,7 @@ fn rows_say_who_what_and_why() {
     assert_eq!(row(-192_735).tx_type, Some("direct-debit"));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn memos_lose_the_banks_line_breaks() {
     let statement = december();
@@ -115,7 +117,7 @@ fn memos_lose_the_banks_line_breaks() {
     assert_eq!(checked, 12);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn cells_amounts_and_days_read_as_the_bank_writes_them() {
     assert_eq!(
@@ -137,7 +139,7 @@ fn cells_amounts_and_days_read_as_the_bank_writes_them() {
     assert_eq!(joined(&cut), format!("{}b", "a".repeat(35)));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn other_files_arent_statements() {
     let not = read(b"Name;Amount\nRent;-1150\n").unwrap_err();
@@ -150,7 +152,7 @@ fn other_files_arent_statements() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A posted row of `cents` on `posted`, with `reference`.
 fn posted(posted: &str, cents: i64, reference: &str) -> Row {
     Row {
@@ -163,6 +165,7 @@ fn posted(posted: &str, cents: i64, reference: &str) -> Row {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// A pending card payment of `cents`, the card used on `card`.
 fn pending(card: &str, cents: i64) -> Row {
     Row {
@@ -173,6 +176,7 @@ fn pending(card: &str, cents: i64) -> Row {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// `plan` as a known statement of the account.
 fn known_of(plan: Plan) -> Known {
     Known {
@@ -182,7 +186,7 @@ fn known_of(plan: Plan) -> Known {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_first_statement_brings_every_transaction() {
     let holder = ContactRef::Name("Alexander Yahnek".into());
@@ -219,7 +223,7 @@ fn a_first_statement_brings_every_transaction() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_transaction_is_imported_once() {
     let first = plan(None, &[], &december());
@@ -237,7 +241,7 @@ fn a_transaction_is_imported_once() {
     assert_eq!(again.skipped, 1, "the same day, amount and memo");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_newest_statement_replaces_the_pending_transactions() {
     let older = Export {
@@ -296,7 +300,7 @@ fn the_newest_statement_replaces_the_pending_transactions() {
     assert!(late.statement.transactions.iter().all(|t| !t.is_pending()));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn balances_that_dont_add_up_are_named() {
     let november = Export {
@@ -323,7 +327,7 @@ fn balances_that_dont_add_up_are_named() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_statement_is_named_by_its_months() {
     let (nov, dec, jan) = (day("2026-11-15"), day("2026-12-14"), day("2027-01-02"));
@@ -332,7 +336,7 @@ fn a_statement_is_named_by_its_months() {
     assert_eq!(period(dec, jan), "Dec 2026 \u{2013} Jan 2027");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn another_accounts_statement_is_told_by_its_number() {
     let statement = december();
@@ -348,7 +352,7 @@ fn another_accounts_statement_is_told_by_its_number() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A posted transaction of `cents` on `day`, to `iban` if given.
 fn half(day: &str, cents: i64, iban: Option<&str>) -> Transaction {
     Transaction {
@@ -361,6 +365,7 @@ fn half(day: &str, cents: i64, iban: Option<&str>) -> Transaction {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// An account numbered `number`, with a statement of `items`.
 fn other(number: &str, items: Vec<Transaction>) -> OtherAccount {
     let statement = Known {
@@ -376,7 +381,7 @@ fn other(number: &str, items: Vec<Transaction>) -> OtherAccount {
 
 const SAVINGS_IBAN: Option<&str> = Some("DE12 5001 0517 0042 7318 5539");
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_transfer_pairs_with_the_account_its_iban_names() {
     let nearest = half("2026-12-12", 50_000, None);
@@ -408,7 +413,7 @@ fn a_transfer_pairs_with_the_account_its_iban_names() {
     assert!(pairs(None, &into, &checking).is_empty(), "no number");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_transfer_pairs_once_within_its_days() {
     let savings = |items: Vec<Transaction>| [other("0042-7318-5539", items)];
@@ -437,7 +442,7 @@ fn a_transfer_pairs_once_within_its_days() {
     assert_eq!(found.len(), 1, "each half once");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A harness whose vault has the bank account `ACCOUNT` (number
 /// `number`) and a statements watch on the folder `bank` beside the
 /// vault, holding `files`; and that folder.
@@ -445,6 +450,7 @@ fn with_statements(name: &str, number: &str, files: &[(&str, &[u8])]) -> (Harnes
     with_vault(name, number, files, &[])
 }
 
+// ----------------------------------------------------------------------------
 /// As `with_statements`, the vault holding `more` too, each a file's path
 /// in it and its text.
 fn with_vault(
@@ -482,11 +488,13 @@ fn with_vault(
     (h, folder)
 }
 
+// ----------------------------------------------------------------------------
 /// Import the watch's statements; the job's summary.
 fn import(h: &mut Harness) -> String {
     import_from(h, &json!(WATCH))
 }
 
+// ----------------------------------------------------------------------------
 /// Import the statements of the watch `watch`; the job's summary.
 fn import_from(h: &mut Harness, watch: &Value) -> String {
     let done = |m: &String| m.contains(r#""state":"done""#);
@@ -500,17 +508,19 @@ fn import_from(h: &mut Harness, watch: &Value) -> String {
     shown(&ended["data"]["summary"]).to_string()
 }
 
+// ----------------------------------------------------------------------------
 fn account(h: &Harness) -> BankAccount {
     let id = Id::parse(ACCOUNT).unwrap();
     let doc = h.app.vault.index().get(&id).unwrap();
     doc.roles().bank_account.clone().unwrap()
 }
 
+// ----------------------------------------------------------------------------
 fn statements(h: &Harness) -> Vec<Known> {
     known(&h.app, Id::parse(ACCOUNT).unwrap())
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_statement_goes_into_its_account_once() {
     let files = [
@@ -549,7 +559,7 @@ fn a_statement_goes_into_its_account_once() {
     assert_eq!(statements(&h).len(), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_watch_added_again_knows_its_accounts_statements() {
     let files = [("statement_2026-12.csv", DECEMBER)];
@@ -564,7 +574,7 @@ fn a_watch_added_again_knows_its_accounts_statements() {
     assert_eq!(statements(&h).len(), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_file_with_nothing_new_writes_no_statement() {
     let files = [("statement_2026-12.csv", DECEMBER)];
@@ -579,7 +589,7 @@ fn a_file_with_nothing_new_writes_no_statement() {
     assert_eq!(statements(&h).len(), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_balance_that_cant_be_written_is_named() {
     let files = [("statement_2026-12.csv", DECEMBER)];
@@ -594,7 +604,7 @@ fn a_balance_that_cant_be_written_is_named() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn another_accounts_statement_is_left_out() {
     let files = [("statement_2026-12.csv", DECEMBER)];
@@ -608,9 +618,10 @@ fn another_accounts_statement_is_left_out() {
     assert_eq!(account(&h).balance, None);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 const SAVINGS: &str = "018572ff-1d80-78ca-9bbc-6ffd7edc2636";
 
+// ----------------------------------------------------------------------------
 /// A harness as `with_statements` makes it with the December statement,
 /// and the House fund beside the account: numbered as December's
 /// transfer to it names it, a statement of it holding that transfer's
@@ -632,6 +643,7 @@ fn with_house_fund(name: &str) -> (Harness, Id, Id) {
     (h, statement, half)
 }
 
+// ----------------------------------------------------------------------------
 /// The transfers of the statement `id`: each half's id, and the id of
 /// the half it names.
 fn transfers(h: &Harness, id: Id) -> Vec<(Id, Id)> {
@@ -641,7 +653,7 @@ fn transfers(h: &Harness, id: Id) -> Vec<(Id, Id)> {
     items.iter().filter_map(half).collect()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_transfer_is_paired_with_the_other_accounts_half() {
     let (mut h, fund, half) = with_house_fund("statements-pair");
@@ -683,7 +695,7 @@ fn a_transfer_is_paired_with_the_other_accounts_half() {
     assert_eq!(again[0]["err"]["code"], "invalid_argument");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_watch_may_leave_transfers_unpaired() {
     let (mut h, fund, _) = with_house_fund("statements-no-pair");
@@ -712,7 +724,7 @@ fn a_watch_may_leave_transfers_unpaired() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The forged vault's checking statements and recurring payments
 /// (`data/fixtures/accounts`, `forge.py --fixtures`), each a path in the
 /// vault and its text.
@@ -730,7 +742,7 @@ fn forged_checking() -> Vec<(String, String)> {
     files
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn decembers_transactions_join_the_forged_recurring_payments() {
     let forged = forged_checking();
@@ -786,7 +798,7 @@ fn decembers_transactions_join_the_forged_recurring_payments() {
     assert_eq!(joined(&h).1.len(), 3, "taken out by hand, it stays out");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_statements_watch_is_no_scans_watch() {
     let (mut h, _) = with_statements("statements-no-scans", "0042-7318-5520", &[]);
@@ -798,7 +810,7 @@ fn a_statements_watch_is_no_scans_watch() {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_watch_takes_an_account_or_makes_one() {
     let (mut h, folder) = with_statements("statements-create", "0042-7318-5520", &[]);
@@ -837,7 +849,7 @@ fn a_watch_takes_an_account_or_makes_one() {
     assert_eq!(sent[0]["err"]["code"], "not_found");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_account_needs_its_name_number_and_kind() {
     let (mut h, _) = with_statements("statements-new-account", "0042-7318-5520", &[]);
@@ -867,7 +879,7 @@ fn a_new_account_needs_its_name_number_and_kind() {
     assert_eq!(h.app.watches.iter().count(), 1, "no watch is saved");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_statements_watch_may_wait_for_its_folder() {
     let files = [("statement_2026-12.csv", DECEMBER)];
@@ -899,7 +911,7 @@ fn a_statements_watch_may_wait_for_its_folder() {
     assert_eq!(statements(&h).len(), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn set_bank_account_changes_the_fields_given() {
     let (mut h, _) = with_statements("statements-account", "0042-7318-5520", &[]);

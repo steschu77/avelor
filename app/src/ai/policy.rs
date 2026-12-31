@@ -20,6 +20,7 @@ use serde_yaml_ng::Value;
 
 use crate::texts::Text;
 
+// ----------------------------------------------------------------------------
 /// How much of an entity a model gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reach {
@@ -95,6 +96,7 @@ pub fn on_ollama_com(address: &str, model: &str) -> bool {
     is_cloud_tag(model) || host_of(address).eq_ignore_ascii_case("ollama.com")
 }
 
+// ----------------------------------------------------------------------------
 fn host_of(address: &str) -> &str {
     let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
     let authority = rest.split('/').next().unwrap_or_default();
@@ -104,12 +106,14 @@ fn host_of(address: &str) -> &str {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn is_loopback(address: &str) -> bool {
     let host = host_of(address);
     host.eq_ignore_ascii_case("localhost")
         || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
+// ----------------------------------------------------------------------------
 fn is_cloud_tag(model: &str) -> bool {
     let tag = model.rsplit_once(':').map_or(model, |(_, tag)| tag);
     tag == "cloud" || tag.ends_with("-cloud")
@@ -159,6 +163,7 @@ pub fn with_placeholders(
     Some(())
 }
 
+// ----------------------------------------------------------------------------
 /// One walk of `with_placeholders`: the placeholders named so far, and the
 /// path to the value at hand.
 struct Walk<'a> {
@@ -170,6 +175,7 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
+    // ------------------------------------------------------------------------
     /// Each value under `value` a placeholder, but the kept keys at the top
     /// and the ids that name list items (`item_key`).
     fn value(&mut self, value: &mut Value, item: bool) -> Option<()> {
@@ -208,6 +214,7 @@ impl Walk<'_> {
         Some(())
     }
 
+    // ------------------------------------------------------------------------
     /// A placeholder for the value at the path, named by the title and its
     /// key; the name the entity's value at that path already has.
     fn placeholder(&mut self) -> Option<Value> {
@@ -242,6 +249,7 @@ impl Walk<'_> {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// The value at `path` in `value`.
 fn value_mut<'a>(value: &'a mut Value, path: &[String]) -> Option<&'a mut Value> {
     let mut at = value;
@@ -258,6 +266,7 @@ fn value_mut<'a>(value: &'a mut Value, path: &[String]) -> Option<&'a mut Value>
     Some(at)
 }
 
+// ----------------------------------------------------------------------------
 /// Lowercase letters and digits, words joined by dashes.
 fn slug(text: &str) -> String {
     let words: Vec<String> = text
@@ -336,6 +345,7 @@ pub fn fill(text: &str, placeholders: &Placeholders, index: &Index) -> String {
     out
 }
 
+// ----------------------------------------------------------------------------
 /// The value `placeholder` names, as text: a transaction's as the agent's
 /// rows give it (`agent::money`), a contact's title, any other as it is.
 fn value_of(index: &Index, placeholder: &Placeholder) -> Option<String> {
@@ -358,6 +368,7 @@ fn value_of(index: &Index, placeholder: &Placeholder) -> Option<String> {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// A transaction's amount with two decimals and its account's currency, its
 /// date as its day; `path` is its id and the key.
 fn transaction_value(index: &Index, doc: &Document, path: &str) -> Option<String> {
@@ -380,6 +391,7 @@ mod tests {
     use super::*;
     use crate::testing::Harness;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_classification_reaches_as_far_as_it_says() {
         let all = [
@@ -396,6 +408,7 @@ mod tests {
         assert_eq!(cloud, [Whole, Placeholders, Nothing, Nothing, Nothing]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_model_is_local_on_a_loopback_ollama_but_never_a_cloud_tag() {
         let ollama = Provider::Ollama;
@@ -429,6 +442,7 @@ mod tests {
         assert!(!on_ollama_com("http://192.168.1.20:11434", "qwen3:8b"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn values_become_placeholders_and_the_title_stays() {
         let entity = Id::generate();
@@ -453,6 +467,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_id_documents_number_becomes_a_placeholder_named_by_holder_and_type() {
         let entity = Id::generate();
@@ -481,6 +496,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_list_item_is_named_by_its_id_and_too_many_values_are_none() {
         let entity = Id::generate();
@@ -498,6 +514,7 @@ mod tests {
         assert!(with_placeholders(&mut fm, entity, "Many", &mut Placeholders::new()).is_none());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_entity_with_a_value_a_placeholder_cant_name_is_left_out() {
         let entity = Id::generate();

@@ -156,6 +156,7 @@ struct ConversationView<'a> {
     messages: Vec<MessageView<'a>>,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Serialize)]
 struct MessageView<'a> {
     id: Id,
@@ -208,12 +209,14 @@ struct MessageView<'a> {
     personal: bool,
 }
 
+// ----------------------------------------------------------------------------
 /// `chat_open`'s answer.
 #[derive(Serialize)]
 struct Opened<'a> {
     conversation: ConversationView<'a>,
 }
 
+// ----------------------------------------------------------------------------
 /// `chat_send`'s answer.
 #[derive(Serialize)]
 struct Sent<'a> {
@@ -221,6 +224,7 @@ struct Sent<'a> {
     conversation: ConversationView<'a>,
 }
 
+// ----------------------------------------------------------------------------
 /// The `ai_delta` event: the reply `message` so far, rendered.
 #[derive(Serialize)]
 struct Delta {
@@ -1226,6 +1230,7 @@ mod tests {
     use super::*;
     use crate::testing::{self, FakeOllama, Harness, parse, shape};
 
+    // ------------------------------------------------------------------------
     fn message(
         id: Id,
         parent: Option<Id>,
@@ -1241,6 +1246,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Ids in creation order.
     fn ids<const N: usize>() -> [Id; N] {
         let mut ids = [(); N].map(|()| Id::generate());
@@ -1248,6 +1254,7 @@ mod tests {
         ids
     }
 
+    // ------------------------------------------------------------------------
     fn turns(request: &ChatRequest) -> Vec<(Role, String)> {
         request
             .messages
@@ -1760,6 +1767,7 @@ mod tests {
 
     const PROJECT: &str = "01a0e1cc-a24c-7490-82fe-e75669985b50";
 
+    // ------------------------------------------------------------------------
     /// The system text of a first question about `PROJECT` in a vault of
     /// `files`, the vault then, and the conversation's id.
     fn asked_about_project(name: &str, files: &[(String, String)]) -> (String, Harness, Id) {

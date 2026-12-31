@@ -21,6 +21,7 @@ enum Freq {
 }
 
 impl Freq {
+    // ------------------------------------------------------------------------
     /// The fewest days one step of it moves.
     fn min_days(self) -> i32 {
         match self {
@@ -32,6 +33,7 @@ impl Freq {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// A `BYDAY` entry: a weekday, Monday 0, and in a month the nth of them,
 /// counted from the end when negative; 0 for each.
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +42,7 @@ struct ByDay {
     nth: i32,
 }
 
+// ----------------------------------------------------------------------------
 /// An RRULE, as far as `occurrences` reads it.
 #[derive(Debug)]
 struct Rule {
@@ -103,6 +106,7 @@ fn rule(value: &str) -> Option<Rule> {
     (!yearly_without_months).then_some(rule)
 }
 
+// ----------------------------------------------------------------------------
 /// A `BYDAY` entry: `MO`, `2TU`, `-1FR`.
 fn by_day(entry: &str) -> Option<ByDay> {
     let split = entry.len().checked_sub(2)?;
@@ -112,6 +116,7 @@ fn by_day(entry: &str) -> Option<ByDay> {
     Some(ByDay { weekday, nth })
 }
 
+// ----------------------------------------------------------------------------
 /// The day of an iCalendar date (`20261005`) or date-time
 /// (`20261005T100000`, `…Z`).
 fn ical_day(text: &str) -> Option<Date> {
@@ -314,14 +319,17 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn day(text: &str) -> Date {
         DateTime::from_iso8601(text).unwrap().date
     }
 
+    // ------------------------------------------------------------------------
     fn days(texts: &[&str]) -> Vec<Date> {
         texts.iter().map(|text| day(text)).collect()
     }
 
+    // ------------------------------------------------------------------------
     fn every(rule: &str, from: &str, until: Option<&str>, last: &str) -> Option<Vec<Date>> {
         occurrences(
             &[format!("RRULE:{rule}")],

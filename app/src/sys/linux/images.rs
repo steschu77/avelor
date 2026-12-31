@@ -96,6 +96,7 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     /// The size of the image in `bytes`.
     fn size_of(bytes: &[u8]) -> (u32, u32) {
         let loader = PixbufLoader::new();
@@ -105,6 +106,7 @@ mod tests {
         (pixbuf.width() as u32, pixbuf.height() as u32)
     }
 
+    // ------------------------------------------------------------------------
     /// A gray `width` x `height` image file of `format` (`png`, `jpeg`).
     fn image(width: u32, height: u32, format: &str) -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
@@ -133,6 +135,7 @@ mod tests {
         assert!(missing.is_err());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_images_bytes_make_a_preview_too() {
         let path = image(1024, 768, "png");
@@ -144,6 +147,7 @@ mod tests {
         assert!(preview_bytes(b"no image", 512, 512).is_err());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_transparent_image_is_laid_on_white() {
         let pixbuf = Pixbuf::new(Colorspace::Rgb, true, 8, 64, 64).unwrap();

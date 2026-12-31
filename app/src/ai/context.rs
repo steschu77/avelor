@@ -158,20 +158,24 @@ struct Seen<'g> {
 }
 
 impl Seen<'_> {
+    // ------------------------------------------------------------------------
     /// How far `doc` reaches the model.
     fn reach(&self, doc: &Document) -> Reach {
         policy::reach(&self.class(doc), self.gate.local)
     }
 
+    // ------------------------------------------------------------------------
     fn class(&self, doc: &Document) -> Classification {
         policy::class_of(doc, self.gate.default)
     }
 
+    // ------------------------------------------------------------------------
     /// `doc` named as left out, and why.
     fn leave_out(&mut self, doc: &Document) {
         self.left_out.push(left_out(doc, self.gate));
     }
 
+    // ------------------------------------------------------------------------
     /// `doc` as the model gets it, its frontmatter and its body; `None`
     /// if it is left out.
     fn file<'a>(&mut self, index: &Index, doc: &'a Document) -> Option<(String, Cow<'a, str>)> {
@@ -214,6 +218,7 @@ impl Seen<'_> {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The body of `doc` as the model sees it: its text, then its
     /// attachments' (`Index::attachments_of`) that were read and reach the
     /// model, each under a line naming its file and title
@@ -396,6 +401,7 @@ custom: kept
 Please pay 40 EUR by Friday.
 ";
 
+    // ------------------------------------------------------------------------
     fn email() -> Document {
         Document::load(EMAIL.to_string(), FileFormat::Markdown)
     }

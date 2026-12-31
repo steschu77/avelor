@@ -179,6 +179,7 @@ fn bytes_under(dir: &Path) -> u64 {
     entries.flatten().map(bytes).sum()
 }
 
+// ----------------------------------------------------------------------------
 fn is_dir(entry: &fs::DirEntry) -> bool {
     entry.file_type().is_ok_and(|kind| kind.is_dir())
 }

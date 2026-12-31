@@ -162,6 +162,7 @@ fn placeholders(text: &Text) -> BTreeSet<String> {
     names
 }
 
+// ----------------------------------------------------------------------------
 fn is_name(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
@@ -185,6 +186,7 @@ pub fn page_keys(js: &str) -> Result<BTreeSet<String>, Vec<String>> {
     }
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Default)]
 struct KeyCalls {
     keys: BTreeSet<String>,
@@ -192,6 +194,7 @@ struct KeyCalls {
 }
 
 impl<'a> Visit<'a> for KeyCalls {
+    // ------------------------------------------------------------------------
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if let Expression::Identifier(callee) = &it.callee {
             if PAGE_CALLS.contains(&callee.name.as_str()) {
@@ -230,6 +233,7 @@ pub fn host_keys(rust: &str) -> Used {
     used
 }
 
+// ----------------------------------------------------------------------------
 /// The keys written out after each `call` in `code`.
 fn keys_after<'a>(code: &'a str, call: &'a str) -> impl Iterator<Item = String> + 'a {
     code.match_indices(call).filter_map(move |(at, _)| {

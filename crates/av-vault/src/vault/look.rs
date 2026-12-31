@@ -130,6 +130,7 @@ pub fn look(
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     /// The index's files, for a look at them ([`look`]).
     pub fn files(&self) -> KnownFiles {
         self.documents
@@ -139,6 +140,7 @@ impl Index {
             .collect()
     }
 
+    // ------------------------------------------------------------------------
     /// Take in what a look found, `changes` getting what became of the
     /// entities:
     /// - a file changed or gone that the app had only read: as it is now;
@@ -172,6 +174,7 @@ impl Index {
         round.taken
     }
 
+    // ------------------------------------------------------------------------
     fn take_in_gone(
         &mut self,
         local: PathBuf,
@@ -193,6 +196,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn take_in_file(
         &mut self,
         fresh: Entry,
@@ -260,6 +264,7 @@ struct Round<'a> {
 }
 
 impl Round<'_> {
+    // ------------------------------------------------------------------------
     /// Leave the file at `local`, stamped `stamp`, as it is: `asked`, its
     /// entity, if the user decides about it.
     fn leave(&mut self, local: PathBuf, stamp: Option<FileStamp>, asked: Option<Id>) {

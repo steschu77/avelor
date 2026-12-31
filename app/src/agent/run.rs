@@ -269,6 +269,7 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn tool(name: &str) -> Tool {
         Tool {
             name: name.to_string(),
@@ -277,6 +278,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn run(steps: usize) -> Run {
         let request = ChatRequest::new("m")
             .message(Message::user("What did we pay?"))
@@ -287,6 +289,7 @@ mod tests {
         Run::new(request, steps, Handles::default())
     }
 
+    // ------------------------------------------------------------------------
     fn answer(text: &str, calls: &[(&str, &str, Value)]) -> Event {
         let calls: Vec<ToolCall> = calls
             .iter()
@@ -313,6 +316,7 @@ mod tests {
         })
     }
 
+    // ------------------------------------------------------------------------
     fn done(call: &str, text: &str) -> Event {
         Event::Done {
             call: call.to_string(),
@@ -323,6 +327,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn calls(actions: &[Action]) -> Vec<&str> {
         actions
             .iter()
@@ -333,6 +338,7 @@ mod tests {
             .collect()
     }
 
+    // ------------------------------------------------------------------------
     /// The results the last request sends, as (call, text, failed).
     fn results(request: &ChatRequest) -> Vec<(String, String, bool)> {
         let last = request.messages.last().unwrap();
@@ -345,6 +351,7 @@ mod tests {
             .collect()
     }
 
+    // ------------------------------------------------------------------------
     fn the_call(actions: &[Action]) -> &ChatRequest {
         match actions {
             [Action::Call(request)] => request,
@@ -393,6 +400,7 @@ mod tests {
         assert_eq!(texts(&run), ["{october-amount}", "{october-amount-2}"]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_calls_run_and_their_results_go_back_together() {
         let mut run = run(8);

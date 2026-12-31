@@ -28,6 +28,7 @@ pub fn evaluate(
     Ok(result)
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Clone, Debug, PartialEq)]
 enum Token {
     Number(f64),
@@ -35,6 +36,7 @@ enum Token {
     Op(char),
 }
 
+// ----------------------------------------------------------------------------
 fn tokens(expr: &str) -> Result<Vec<Token>, String> {
     let mut out = Vec::new();
     let mut chars = expr.chars().peekable();
@@ -74,6 +76,7 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
+    // ------------------------------------------------------------------------
     fn op(&self, ops: &str) -> Option<char> {
         match self.tokens.get(self.at) {
             Some(Token::Op(c)) if ops.contains(*c) => Some(*c),
@@ -81,6 +84,7 @@ impl Parser<'_> {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn sum(&mut self) -> Result<f64, String> {
         let mut sum = self.product()?;
         while let Some(op) = self.op("+-") {
@@ -91,6 +95,7 @@ impl Parser<'_> {
         Ok(sum)
     }
 
+    // ------------------------------------------------------------------------
     fn product(&mut self) -> Result<f64, String> {
         let mut product = self.factor()?;
         while let Some(op) = self.op("*/") {
@@ -108,6 +113,7 @@ impl Parser<'_> {
         Ok(product)
     }
 
+    // ------------------------------------------------------------------------
     fn factor(&mut self) -> Result<f64, String> {
         self.depth += 1;
         if self.depth > DEPTH {
@@ -140,6 +146,7 @@ impl Parser<'_> {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     /// The value of `expr` in hundredths.
     fn run(expr: &str) -> Result<i64, String> {
         let value = evaluate(expr, &mut |name| match name {
@@ -151,6 +158,7 @@ mod tests {
         value.map(|v| (v * 100.0).round() as i64)
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn numbers_and_names_follow_the_usual_order() {
         assert_eq!(run("e1 + e2"), Ok(-115490));
@@ -163,6 +171,7 @@ mod tests {
         assert_eq!(run("0.5*4"), Ok(200));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn what_is_wrong_is_said_in_words() {
         assert_eq!(run("e9 + 1"), Err("e9 is no transaction.".to_string()));

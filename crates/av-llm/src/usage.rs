@@ -29,6 +29,7 @@ pub struct Usage {
 }
 
 impl AddAssign for Usage {
+    // ------------------------------------------------------------------------
     fn add_assign(&mut self, other: Self) {
         self.input += other.input;
         self.output += other.output;
@@ -79,11 +80,13 @@ const fn anthropic(input: f64, output: f64, cache_read: f64) -> Price {
     Price::new(input, output, cache_read, input * 1.25)
 }
 
+// ----------------------------------------------------------------------------
 /// No cache surcharge: writes cost the input price.
 const fn cached(input: f64, output: f64, cache_read: f64) -> Price {
     Price::new(input, output, cache_read, input)
 }
 
+// ----------------------------------------------------------------------------
 /// No cache discount either.
 const fn flat(input: f64, output: f64) -> Price {
     Price::new(input, output, input, input)

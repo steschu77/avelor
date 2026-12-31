@@ -45,6 +45,7 @@ pub(crate) fn original_renamed(file: &str, doc: &Document, name: &str) -> Option
     (new != file).then_some(new)
 }
 
+// ----------------------------------------------------------------------------
 fn name_with(date: &str, doc: &Document) -> String {
     format!(
         "{date}.{}.{}.{}.{}",
@@ -55,6 +56,7 @@ fn name_with(date: &str, doc: &Document) -> String {
     )
 }
 
+// ----------------------------------------------------------------------------
 /// The date part of `name` and what follows its type, if `name` has a
 /// generated name's parts and `doc`'s `id4`.
 fn generated_parts<'a>(name: &'a str, doc: &Document) -> Option<(&'a str, &'a str)> {
@@ -74,6 +76,7 @@ fn generated_parts<'a>(name: &'a str, doc: &Document) -> Option<(&'a str, &'a st
     (is_date && id == id4(doc)).then_some((date, rest))
 }
 
+// ----------------------------------------------------------------------------
 fn id4(doc: &Document) -> String {
     let id = doc.id().to_string();
     id[id.len() - 4..].to_string()
@@ -210,6 +213,7 @@ fn fn_date(d: &DateTime) -> String {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn slugs_fold_collapse_and_truncate() {
         assert_eq!(slug("ID Card Renewal"), "id-card-renewal");
@@ -227,6 +231,7 @@ mod tests {
         assert_eq!(slug("???"), "untitled");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn folder_names_stay_readable() {
         assert_eq!(folder_name("Personal"), "Personal");
@@ -241,6 +246,7 @@ mod tests {
         assert_eq!(folder_name(""), "untitled");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn folder_names_are_neither_hidden_nor_devices() {
         assert_eq!(folder_name(".Family"), "Family");
@@ -251,6 +257,7 @@ mod tests {
         assert_eq!(folder_name("Console"), "Console");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn names_follow_the_vault_formula() {
         let text = "id: 01a0c33f-4a20-7269-bc56-cf275a720bc1\ncreated: {}\nthread: {}\ntitle: \"ID Card Renewal\"\ndate: 2026-09-21T09:15:00Z\n";
@@ -265,6 +272,7 @@ mod tests {
         assert_eq!(generated_name(&doc), "20260827T0000.renew.c0f5.tsk.md");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_generated_name_follows_its_entity() {
         let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
@@ -292,6 +300,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_original_follows_its_documents_name() {
         let text =
@@ -313,6 +322,7 @@ mod tests {
         assert_eq!(by_hand, None, "its document named by hand");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_original_is_named_after_its_document() {
         let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntitle: Rechnung\ndate: 2026-10-12T09:30:00Z\n---\n";

@@ -150,6 +150,7 @@ struct CalendarList {
 
 impl Page for CalendarList {
     type Item = CalendarListEntry;
+    // ------------------------------------------------------------------------
     fn into_parts(self) -> (Vec<Self::Item>, Option<String>, Option<String>) {
         (self.items, self.next_page_token, None)
     }
@@ -167,6 +168,7 @@ struct EventList {
 
 impl Page for EventList {
     type Item = Event;
+    // ------------------------------------------------------------------------
     fn into_parts(self) -> (Vec<Self::Item>, Option<String>, Option<String>) {
         (self.items, self.next_page_token, self.next_sync_token)
     }
@@ -360,6 +362,7 @@ fn shape(body: &Value) -> String {
     fields.iter().map(named).collect::<Vec<_>>().join(", ")
 }
 
+// ----------------------------------------------------------------------------
 fn named_flat(key: &str, value: &Value) -> String {
     match value {
         Value::Null => format!("{key}=null"),

@@ -21,6 +21,7 @@ struct ListInfo<'a> {
     name: &'a str,
 }
 
+// ----------------------------------------------------------------------------
 /// `list_task_lists`' answer.
 #[derive(Serialize)]
 struct Lists<'a> {

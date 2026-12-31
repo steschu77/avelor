@@ -360,23 +360,28 @@ mod tests {
     use super::*;
     use crate::document::FileFormat;
 
+    // ------------------------------------------------------------------------
     fn task(text: &str) -> Document {
         Document::load(format!("---\ntask:\n{text}---\n"), FileFormat::Markdown)
     }
 
+    // ------------------------------------------------------------------------
     fn entity(yaml: &str) -> Document {
         Document::load(format!("---\n{yaml}---\n"), FileFormat::Markdown)
     }
 
+    // ------------------------------------------------------------------------
     /// An event's change, its fields as the page would send them.
     fn event_change(yaml: &str) -> Change {
         Change::Event(serde_yaml_ng::from_str(yaml).unwrap())
     }
 
+    // ------------------------------------------------------------------------
     fn calendar_change(yaml: &str) -> Change {
         Change::Calendar(serde_yaml_ng::from_str(yaml).unwrap())
     }
 
+    // ------------------------------------------------------------------------
     fn date(iso: &str) -> DateTime {
         DateTime::from_iso8601(iso).unwrap()
     }
@@ -683,6 +688,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_mail_gets_a_type_beside_its_email_block_and_stays_a_mail() {
         let mut mail = entity("title: Bill\nemail:\n  from: a@example.com\n");
@@ -699,6 +705,7 @@ mod tests {
         assert!(mail.roles().document.is_none(), "its block was its type's");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn what_came_with_a_mail_isnt_set() {
         let mail = entity("title: M\nemail:\n  from: a@example.com\n");
@@ -711,11 +718,13 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The fields change of `yaml`, keys to values as the page sends them.
     fn fields(yaml: &str) -> Change {
         Change::Fields(serde_yaml_ng::from_str(yaml).unwrap())
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn own_fields_are_set_and_removed_by_path() {
         let mut doc = entity(
@@ -750,6 +759,7 @@ mod tests {
         assert_eq!(born.unwrap().as_iso8601(), "1990-04-02");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_messages_sender_and_recipient_are_set_by_path() {
         let thread = "01a0e1cc-a24c-7490-82fe-e75669985b42";
@@ -794,6 +804,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_documents_first_sender_or_recipient_gives_it_a_message_block() {
         let city = fields("message.sender: City Hall");
@@ -814,6 +825,7 @@ mod tests {
         assert!(note.roles().message.is_none(), "nothing typed, no block");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn fields_dont_reach_what_has_its_own_command_or_doesnt_read() {
         let doc = entity("title: T\nmessage:\n  threads: []\nevent:\n  start: 2026-01-01\n");

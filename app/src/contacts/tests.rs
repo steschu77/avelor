@@ -15,6 +15,7 @@ const GOOGLE: &str = "01a0e1cc-a24c-7490-82fe-e75669985d09";
 const OTHER_GOOGLE: &str = "01a0e1cc-a24c-7490-82fe-e75669985d08";
 const PROJECT: &str = "01a0e1cc-a24c-7490-82fe-e75669985d07";
 
+// ----------------------------------------------------------------------------
 fn id(text: &str) -> Id {
     Id::parse(text).unwrap()
 }
@@ -57,10 +58,12 @@ fn vault(gus_source: &str) -> Vec<(&'static str, String)> {
 
 const CREATED: &str = "created:\n  by: Alex\n";
 
+// ----------------------------------------------------------------------------
 fn file(h: &Harness, path: &str) -> String {
     std::fs::read_to_string(h.vault().join(path)).unwrap()
 }
 
+// ----------------------------------------------------------------------------
 fn args(take: Value) -> Value {
     json!({ "keep": GUS, "other": GUS_P, "take": take })
 }
@@ -216,6 +219,7 @@ fn a_merge_of_a_contact_with_itself_or_with_another_entity_is_refused() {
 /// A PNG of two by two pixels, in base64.
 const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGM44OAARAwQCgAlDgUBrqS64gAAAABJRU5ErkJggg==";
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_photo_from_the_page_is_a_jpeg_beside_the_contact_with_an_undo() {
     let mut h = Harness::with_vault("contact-photo", &vault(CREATED));
@@ -244,6 +248,7 @@ fn a_photo_from_the_page_is_a_jpeg_beside_the_contact_with_an_undo() {
     assert!(!file(&h, "Contacts/Gus.md").contains("photo:"));
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_photo_is_an_image_of_a_contact() {
     let mut h = Harness::with_vault("contact-photo-refused", &vault(CREATED));
@@ -262,6 +267,7 @@ fn a_photo_is_an_image_of_a_contact() {
     assert_eq!(h.files(), before, "nothing written");
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn the_others_photo_goes_to_the_trash_with_it_and_comes_back_with_undo() {
     // Without Google's links: an undo keeps the source block they are in.
@@ -280,6 +286,7 @@ fn the_others_photo_goes_to_the_trash_with_it_and_comes_back_with_undo() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn the_kept_contact_takes_the_others_photo_when_picked_in_the_same_step() {
     let mut files = vault("");
@@ -305,6 +312,7 @@ fn the_kept_contact_takes_the_others_photo_when_picked_in_the_same_step() {
 // ----------------------------------------------------------------------------
 const TASK: &str = "01a0e1cc-a24c-7490-82fe-e75669985d10";
 
+// ----------------------------------------------------------------------------
 /// The vault with entries naming Gustav, merged into Gus P before, in each
 /// way an entry names a contact.
 fn naming_gustav() -> Vec<(&'static str, String)> {
@@ -422,6 +430,7 @@ fn an_alias_named_by_an_entry_it_cant_write_is_kept() {
 // ----------------------------------------------------------------------------
 const TRIP: &str = "01a0e1cc-a24c-7490-82fe-e75669985d11";
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_fact_and_a_key_the_app_keeps_unread_name_the_kept_contact_too() {
     let mut files = vault(CREATED);

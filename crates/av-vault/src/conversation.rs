@@ -121,6 +121,7 @@ impl Conversation {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn message(id: Id, parent: Option<Id>, model: Option<&str>) -> ConversationMessage {
         ConversationMessage {
             id: Some(id),
@@ -131,6 +132,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Ids in creation order.
     fn ids<const N: usize>() -> [Id; N] {
         let mut ids = [(); N].map(|()| Id::generate());

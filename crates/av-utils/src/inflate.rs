@@ -76,7 +76,7 @@ struct VarLenCode {
 
 type LookupTable = [VarLenCode; 512 + 512];
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[allow(clippy::comparison_chain)]
 fn generate_codes(codes: &mut [u16], lengths: &[u8]) -> Result<bool, Error> {
     const MAX_CODE_LENGTH: usize = 16;
@@ -125,14 +125,14 @@ fn generate_codes(codes: &mut [u16], lengths: &[u8]) -> Result<bool, Error> {
     Ok(true)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn fill_table(table: &mut [VarLenCode], num: usize, offset: usize, len: u8, code: u16) {
     for entry in table[offset..].iter_mut().step_by(1 << len).take(num) {
         *entry = VarLenCode { code, len };
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn make_lookup_table(lengths: &[u8]) -> Result<LookupTable, Error> {
     const TABLE_SIZE: usize = 1 << TABLE_BITS; // size of the first table
     const TABLE_MASK: u16 = (1 << TABLE_BITS) - 1;

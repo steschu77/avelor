@@ -93,10 +93,12 @@ pub struct WatchSettings {
     rest: BTreeMap<String, Value>,
 }
 
+// ----------------------------------------------------------------------------
 fn on_by_default() -> bool {
     true
 }
 
+// ----------------------------------------------------------------------------
 fn is_on(on: &bool) -> bool {
     *on
 }
@@ -497,6 +499,7 @@ folder-watch:
 note: top-level kept
 ";
 
+    // ------------------------------------------------------------------------
     fn temp_dir() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("avelor-watch-test-{}", Id::generate()));
         fs::create_dir_all(&dir).unwrap();

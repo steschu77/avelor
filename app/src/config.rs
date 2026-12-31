@@ -291,6 +291,7 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn temp_dir(name: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("avelor-config-{name}-{}", process::id()));
         println!("Temporary directory: {}", dir.display());
@@ -299,6 +300,7 @@ mod tests {
         dir
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_missing_config_loads_as_the_defaults() {
         let dir = temp_dir("missing");
@@ -309,6 +311,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_command_lines_vault_is_opened_not_remembered() {
         let dir = temp_dir("session");
@@ -324,6 +327,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_failed_write_changes_nothing() {
         let dir = temp_dir("unwritable");
@@ -343,6 +347,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_unreadable_config_is_left_in_place() {
         let dir = temp_dir("unreadable");
@@ -357,6 +362,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_broken_config_is_set_aside() {
         let broken_unopened = "window: unopened]\n";
@@ -388,6 +394,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_save_keeps_the_keys_it_doesnt_know() {
         let dir = temp_dir("unknown");

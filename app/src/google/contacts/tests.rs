@@ -18,6 +18,7 @@ const GUS: &str = "01a0e1cc-a24c-7490-82fe-e75669985c02";
 const DOM: &str = "01a0e1cc-a24c-7490-82fe-e75669985c03";
 const OTHER_ACCOUNT: &str = "01a0e1cc-a24c-7490-82fe-e75669985c09";
 
+// ----------------------------------------------------------------------------
 fn account() -> Id {
     Id::parse(CONNECTED).unwrap()
 }

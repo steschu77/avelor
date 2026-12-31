@@ -108,6 +108,7 @@ pub struct FetchEmail {
 }
 
 impl Default for FetchEmail {
+    // ------------------------------------------------------------------------
     fn default() -> Self {
         Self {
             filter: FetchFilter::default(),
@@ -121,6 +122,7 @@ impl Default for FetchEmail {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn auto_update_default() -> bool {
     true
 }
@@ -168,6 +170,7 @@ impl AttachmentSettings {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn max_size_default() -> u32 {
     10
 }

@@ -143,12 +143,14 @@ pub fn color_literals(css: &str) -> Vec<usize> {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn minifying_drops_comments_and_the_spaces_that_cant_matter() {
         let css = "/* the page */\na  >  b ,\nc {\n  color: red;\n  margin: 0 auto;\n}\n";
         assert_eq!(minify(css), "a>b,c{color:red;margin:0 auto}");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn minifying_keeps_the_spaces_that_mean_something() {
         assert_eq!(minify("a :hover { x: y }"), "a :hover{x:y}", "a descendant");
@@ -158,6 +160,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn minifying_copies_strings_and_escapes_as_they_are() {
         assert_eq!(
@@ -167,6 +170,7 @@ mod tests {
         assert_eq!(minify(".a\\:b { x: 'y  z' }"), ".a\\:b{x:'y  z'}");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_color_of_its_own_is_found_on_its_line() {
         let css =
@@ -174,6 +178,7 @@ mod tests {
         assert_eq!(color_literals(css), [2, 4, 5]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn tokens_names_and_selectors_are_no_colors() {
         let css = "#add-btn, a:hover #abc { color: var(--white); border: 1px solid var(--fg) }\n\

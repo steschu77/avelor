@@ -46,6 +46,7 @@ pub(crate) fn google_id_for(local_id: &str) -> String {
 // ----------------------------------------------------------------------------
 // job input (built on the caller's UI thread)
 
+// ----------------------------------------------------------------------------
 #[derive(Clone)]
 pub struct LocalEvent {
     pub local_id: String,
@@ -209,6 +210,7 @@ impl SyncJob {
 // ----------------------------------------------------------------------------
 // output (applied on the caller's UI thread)
 
+// ----------------------------------------------------------------------------
 pub enum Effect {
     /// A new event, with the instances Google reports of it if it is a
     /// recurring event.
@@ -604,6 +606,7 @@ fn is_cancelled(event: &Event) -> bool {
 // ----------------------------------------------------------------------------
 // execution (blocking — the caller picks the thread)
 
+// ----------------------------------------------------------------------------
 /// Run the job: pull the calendar (listing it, unless its changes were
 /// listed already), and push it unless the job is pull-only
 /// (`SyncJob::push`). `Err` only if the account can't authorize at all
@@ -877,6 +880,7 @@ enum Change {
     Pull,
 }
 
+// ----------------------------------------------------------------------------
 fn change_of(remote: &Event) -> Change {
     match remote.event_type.as_deref() {
         Some(calendar::FROM_GMAIL) => Change::Replace,
@@ -925,6 +929,7 @@ enum AfterMove {
     Conflict,
 }
 
+// ----------------------------------------------------------------------------
 fn after_move(l: &LocalEvent, moved: &Event, normalize: fn(&Event) -> Event) -> AfterMove {
     let remote = snapshot(&normalize(moved));
     if remote == l.snapshot {
@@ -973,6 +978,7 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_failed_push_keeps_the_sync_token_back() {
         let listed = || Some("next".to_string());
@@ -981,6 +987,7 @@ mod tests {
         assert_eq!(kept_token(None, 0), None);
     }
 
+    // ------------------------------------------------------------------------
     fn local(
         id: &str,
         remote: Option<&str>,
@@ -1006,6 +1013,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// An event synced as `remote` (with snapshot `h1`), deleted locally.
     fn trashed(id: &str, remote: &str) -> LocalEvent {
         LocalEvent {
@@ -1015,6 +1023,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// An instance of the recurring event `recurring`, starting at `original` there.
     fn instance(recurring: &str, original: &str, summary: &str) -> Event {
         Event {
@@ -1029,6 +1038,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// A local side that keeps of an instance whether it is cancelled, and
     /// its summary if it differs from the recurring event's.
     fn kept(instance: &Event, recurring: &Event) -> Event {
@@ -1043,6 +1053,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn delta(rid: &str, status: &str) -> Event {
         Event {
             id: Some(rid.into()),
@@ -1053,6 +1064,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn job(events: Vec<LocalEvent>) -> CalendarJob {
         CalendarJob {
             remote_calendar_id: "cal@remote".into(),
@@ -1064,6 +1076,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn sync_job(cal: CalendarJob, push: bool) -> SyncJob {
         SyncJob {
             time_min: "2026-01-01T00:00:00Z".into(),
@@ -1074,6 +1087,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn listed(deltas: Vec<Event>, full: bool) -> Option<Changes> {
         Some(Changes {
             deltas,
@@ -1083,11 +1097,13 @@ mod tests {
         })
     }
 
+    // ------------------------------------------------------------------------
     fn run_plan(cal: &CalendarJob, deltas: &[Event]) -> (SyncOutput, Vec<usize>) {
         let (out, pushes) = plan_with(cal, deltas, true, payload_of);
         (out, pushes.into_iter().map(|p| p.index).collect())
     }
 
+    // ------------------------------------------------------------------------
     fn plan_with(
         cal: &CalendarJob,
         deltas: &[Event],
@@ -1103,6 +1119,7 @@ mod tests {
         (out, pushes)
     }
 
+    // ------------------------------------------------------------------------
     /// `event` as the app would push it: without its identity and what only
     /// Google sets.
     fn payload_of(event: &Event) -> Event {
@@ -1117,6 +1134,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// A local side that doesn't keep attendees.
     fn without_attendees(event: &Event) -> Event {
         Event {
@@ -1125,6 +1143,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn attendee(email: &str) -> calendar::Attendee {
         calendar::Attendee {
             email: Some(email.into()),
@@ -1132,6 +1151,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn plans_the_four_pull_cases_and_pushes() {
         let cal = job(vec![
@@ -1172,6 +1192,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn remote_tombstones_cancel_or_conflict() {
         let cal = job(vec![
@@ -1204,6 +1225,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn equal_content_both_sides_refreshes_bookkeeping_only() {
         // The delta's payload hashes identically to the local content
@@ -1234,6 +1256,7 @@ mod tests {
         assert_eq!(out.report.pulled, 0);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_echo_of_our_push_never_conflicts_with_a_later_edit() {
         // Pushed with etag e2, edited locally since; the delta is our push.
@@ -1251,6 +1274,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_refresh_that_records_nothing_new_is_left_out() {
         // Synced with etag e2; the delta is that version again (the echo
@@ -1270,6 +1294,7 @@ mod tests {
         assert!(matches!(&out.effects[..], [Effect::SetRemote { .. }]));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn work_is_a_full_list_a_delta_to_apply_or_a_push() {
         let synced = || {
@@ -1305,6 +1330,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn remote_changes_the_local_side_drops_are_not_conflicts() {
         let base = delta("ra", "confirmed");
@@ -1346,6 +1372,7 @@ mod tests {
         assert_eq!(remote.attendees.as_ref().map(Vec::len), Some(1));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn pull_only_pushes_nothing() {
         let cal = job(vec![
@@ -1356,6 +1383,7 @@ mod tests {
         assert!(pushes.is_empty() && out.effects.is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn exceptions_skip_and_created_then_deleted_collapses() {
         // An instance of a recurring event the vault doesn't have.
@@ -1374,6 +1402,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_new_recurring_event_comes_with_its_instances() {
         let deltas = vec![
@@ -1397,6 +1426,7 @@ mod tests {
         assert_eq!(out.report.skipped_exceptions, 0);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn instances_are_pulled_only_when_they_change_what_is_kept() {
         let mut recurring = local("a", Some("ra"), "h1", Some("h1"), false);
@@ -1437,6 +1467,7 @@ mod tests {
         assert!(!sync_job(cal, true).has_work());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn instances_of_a_cancelled_recurring_event_are_left_out() {
         let deltas = [instance("ra", "d1", "x"), instance("rb", "d1", "x")];
@@ -1455,6 +1486,7 @@ mod tests {
         assert_eq!(out.report.skipped_exceptions, 0);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_local_delete_is_pushed_only_two_way() {
         let cal = job(vec![trashed("a", "ra")]);
@@ -1488,6 +1520,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_local_delete_follows_what_google_did_since() {
         let mut untouched = delta("rb", "confirmed");
@@ -1526,6 +1559,7 @@ mod tests {
         assert_eq!(exceptions.len(), 1, "with its instances");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_live_event_wins_over_a_deleted_one_with_its_remote_id() {
         let live = local("b", Some("ra"), "h1", Some("h1"), false);
@@ -1541,6 +1575,7 @@ mod tests {
         assert_eq!(path, Path::new("b.yaml"));
     }
 
+    // ------------------------------------------------------------------------
     /// A run inserted an event and stopped before recording it: the next
     /// list finds the insert under the id made from the local id, and takes
     /// it as that event's own -- never as a new event.
@@ -1605,6 +1640,7 @@ mod tests {
         assert_eq!(path, Path::new("b.yaml"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn snapshot_is_stable() {
         // Stored in vault files: the value for a given payload must never change.
@@ -1618,6 +1654,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_change_reaches_an_event_by_its_kind() {
         let of = |kind: Option<&str>| {
@@ -1634,6 +1671,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_move_alone_is_pushed() {
         let moved = LocalEvent {
@@ -1650,6 +1688,7 @@ mod tests {
         assert!(pushes.is_empty(), "pull only, the move waits");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_first_sync_pushes_an_event_moved_in() {
         let moved = LocalEvent {
@@ -1666,6 +1705,7 @@ mod tests {
         assert_eq!(remote.id.as_deref(), Some("rnew"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_event_moved_away_is_left_to_its_new_calendar() {
         let cal = CalendarJob {
@@ -1686,6 +1726,7 @@ mod tests {
         assert_eq!(remote.id.as_deref(), Some("rnew"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn after_a_move_the_moved_event_decides() {
         let payload = |summary: &str| Event {

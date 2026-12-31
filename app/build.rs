@@ -38,6 +38,7 @@ fn read_source(static_dir: &Path, path: &str) -> Result<String, String> {
     Ok(text)
 }
 
+// ----------------------------------------------------------------------------
 /// `read_source` for a file the page can't do without: a problem fails the
 /// build.
 fn source(static_dir: &Path, path: &str) -> String {
@@ -342,6 +343,7 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
     println!("cargo:rerun-if-changed=src");
 }
 
+// ----------------------------------------------------------------------------
 /// The catalogs' `problems`, listed; the build fails.
 fn failed(problems: &[String]) -> ! {
     for problem in problems {
@@ -350,6 +352,7 @@ fn failed(problems: &[String]) -> ! {
     panic!("the app's texts fail their check (localization.md#check)");
 }
 
+// ----------------------------------------------------------------------------
 /// The `.rs` files under `dir`, its folders' too.
 fn rust_files(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();

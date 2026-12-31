@@ -71,6 +71,7 @@ impl Id {
 
 // ----------------------------------------------------------------------------
 impl fmt::Display for Id {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.as_str())
     }
@@ -78,6 +79,7 @@ impl fmt::Display for Id {
 
 // ----------------------------------------------------------------------------
 impl fmt::Debug for Id {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.as_str())
     }
@@ -93,6 +95,7 @@ fn not_an_id(s: &str) -> crate::error::Error {
 
 // ----------------------------------------------------------------------------
 impl Serialize for Id {
+    // ------------------------------------------------------------------------
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&self.as_str())
     }
@@ -100,6 +103,7 @@ impl Serialize for Id {
 
 // ----------------------------------------------------------------------------
 impl<'de> Deserialize<'de> for Id {
+    // ------------------------------------------------------------------------
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = String::deserialize(deserializer)?;
         Id::parse(&s).map_err(D::Error::custom)

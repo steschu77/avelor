@@ -50,6 +50,7 @@ impl Level {
 }
 
 impl From<ScopeAccess> for Level {
+    // ------------------------------------------------------------------------
     fn from(access: ScopeAccess) -> Self {
         match access {
             ScopeAccess::None => Level::Off,
@@ -60,6 +61,7 @@ impl From<ScopeAccess> for Level {
 }
 
 impl From<Level> for ScopeAccess {
+    // ------------------------------------------------------------------------
     fn from(level: Level) -> Self {
         match level {
             Level::Off => ScopeAccess::None,
@@ -304,6 +306,7 @@ pub struct CalendarMeta<'a> {
 }
 
 impl<'a> From<&'a CalendarSource> for CalendarMeta<'a> {
+    // ------------------------------------------------------------------------
     fn from(source: &'a CalendarSource) -> Self {
         Self {
             id: &source.id,
@@ -324,6 +327,7 @@ pub struct TaskListMeta<'a> {
 }
 
 impl<'a> From<&'a TaskListSource> for TaskListMeta<'a> {
+    // ------------------------------------------------------------------------
     fn from(source: &'a TaskListSource) -> Self {
         Self {
             id: &source.id,
@@ -826,6 +830,7 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn oauth() -> OAuth {
         OAuth::new(Some(OAuthClient {
             id: "test.apps.googleusercontent.com".into(),
@@ -844,6 +849,7 @@ google:
 last-sync: 2026-09-27T10:30:00Z
 ";
 
+    // ------------------------------------------------------------------------
     struct Dirs {
         root: PathBuf,
         folder: PathBuf,
@@ -851,6 +857,7 @@ last-sync: 2026-09-27T10:30:00Z
     }
 
     impl Dirs {
+        // --------------------------------------------------------------------
         fn new() -> Self {
             let root = std::env::temp_dir().join(format!("av-google-test-{}", Id::generate()));
             let (folder, secrets) = (root.join("accounts"), root.join("config"));
@@ -863,6 +870,7 @@ last-sync: 2026-09-27T10:30:00Z
             }
         }
 
+        // --------------------------------------------------------------------
         /// The account file `name` with `text`, and its token if given.
         fn account(&self, name: &str, text: &str, token: Option<&str>) {
             fs::write(self.folder.join(name), text).unwrap();
@@ -873,23 +881,27 @@ last-sync: 2026-09-27T10:30:00Z
             }
         }
 
+        // --------------------------------------------------------------------
         fn load(&self, name: &str) -> Account {
             let path = self.folder.join(name);
             let value = serde_yaml_ng::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
             load(&path, value, &self.secrets, &oauth()).unwrap()
         }
 
+        // --------------------------------------------------------------------
         fn accounts(&self, names: &[&str]) -> GoogleAccounts {
             let list = names.iter().map(|name| self.load(name)).collect();
             GoogleAccounts::new(self.folder.clone(), self.secrets.clone(), list)
         }
 
+        // --------------------------------------------------------------------
         fn token(&self, id: Id) -> PathBuf {
             self.secrets.join(format!("{id}.token"))
         }
     }
 
     impl Drop for Dirs {
+        // --------------------------------------------------------------------
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.root);
         }

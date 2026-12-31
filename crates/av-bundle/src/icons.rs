@@ -91,12 +91,14 @@ mod tests {
                        xmlns=\"http://www.w3.org/2000/svg\">\n\
                        <path d=\"M10 2.5Z\" fill=\"#212121\"/>\n</svg>\n";
 
+    // ------------------------------------------------------------------------
     fn icons(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter()
             .map(|(name, svg)| (name.to_string(), svg.to_string()))
             .collect()
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_icon_is_a_symbol_of_its_shapes_without_their_fill() {
         let sprite = sprite(&icons(&[("add", ADD)]), &["<use href=\"#i-add\">"]).unwrap();
@@ -108,6 +110,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn an_unused_icon_a_missing_one_and_a_broken_file_are_problems() {
         let icons = icons(&[("add", ADD), ("star", "<svg>")]);
@@ -122,6 +125,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_reference_is_the_name_after_its_mark() {
         let found: Vec<String> = refs("a #i- b #i-arrow-up2. #i-x").collect();

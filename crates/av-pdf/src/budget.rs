@@ -28,6 +28,7 @@ pub(crate) struct Budget {
 }
 
 impl Default for Budget {
+    // ------------------------------------------------------------------------
     fn default() -> Budget {
         Budget::new([1 << 30, 8 << 20, 4 << 20])
     }

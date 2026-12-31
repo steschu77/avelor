@@ -115,6 +115,7 @@ pub struct FileStamp {
 }
 
 impl FileStamp {
+    // ------------------------------------------------------------------------
     /// The stamp of a file's `metadata`.
     pub fn of(metadata: &Metadata) -> Self {
         Self {
@@ -123,19 +124,23 @@ impl FileStamp {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// A stamp kept apart from its file (the app's catalog).
     pub fn new(modified: SystemTime, size: u64) -> Self {
         Self { modified, size }
     }
 
+    // ------------------------------------------------------------------------
     pub fn modified(&self) -> SystemTime {
         self.modified
     }
 
+    // ------------------------------------------------------------------------
     pub fn size(&self) -> u64 {
         self.size
     }
 
+    // ------------------------------------------------------------------------
     /// The stamp of the file at `path` now; `None` if there is no file.
     pub fn read(path: &Path) -> Result<Option<Self>> {
         match fs::metadata(path) {
@@ -153,6 +158,7 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("av-utils-{name}-{}", process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -160,6 +166,7 @@ mod tests {
         dir
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn write_atomic_creates_and_replaces_without_leftovers() {
         let dir = temp_dir("write-atomic");
@@ -179,6 +186,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[cfg(unix)]
     #[test]
     fn write_atomic_keeps_the_mode() {
@@ -194,6 +202,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[cfg(unix)]
     #[test]
     fn write_private_is_the_users_alone() {
@@ -218,6 +227,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn write_atomic_fails_without_folder() {
         let dir = temp_dir("write-atomic-missing");

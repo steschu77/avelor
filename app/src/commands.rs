@@ -32,6 +32,7 @@ struct Command {
     run: fn(Call),
 }
 
+// ----------------------------------------------------------------------------
 /// What a command needs of the vault; without it, it is refused before its
 /// `args` are decoded.
 #[derive(Clone, Copy, PartialEq)]
@@ -46,6 +47,7 @@ pub enum Needs {
 }
 
 impl Needs {
+    // ------------------------------------------------------------------------
     /// Why `app` can't run what needs this now; none if it can.
     pub fn missing(self, app: &App) -> Option<Text> {
         if self == Needs::Nothing {
@@ -60,17 +62,20 @@ impl Needs {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// A command that needs nothing, or checks for itself what it needs.
 const fn command(name: &'static str, run: fn(Call)) -> Command {
     let needs = Needs::Nothing;
     Command { name, needs, run }
 }
 
+// ----------------------------------------------------------------------------
 const fn in_vault(name: &'static str, run: fn(Call)) -> Command {
     let needs = Needs::Vault;
     Command { name, needs, run }
 }
 
+// ----------------------------------------------------------------------------
 const fn once_read(name: &'static str, run: fn(Call)) -> Command {
     let needs = Needs::Indexed;
     Command { name, needs, run }
@@ -85,6 +90,7 @@ struct Call<'a> {
 }
 
 impl Call<'_> {
+    // ------------------------------------------------------------------------
     /// `run` with the `args` decoded; those that don't decode are a bad
     /// request.
     fn with<A: DeserializeOwned>(self, run: impl FnOnce(&mut App, Req, A)) {
@@ -416,6 +422,7 @@ const COMMANDS: &[Command] = &[
     command("drop_proposal", |c| c.with(proposals::drop_proposal)),
 ];
 
+// ----------------------------------------------------------------------------
 /// `{path?, sure?}`: no `path` shows the folder picker; `sure`: opened
 /// without asking first.
 #[derive(Deserialize)]
@@ -426,6 +433,7 @@ struct SwitchTo {
     sure: bool,
 }
 
+// ----------------------------------------------------------------------------
 /// `{name, parent?}`: the new vault's folder name, and where it goes; none:
 /// the default (`vaults::vaults_in`).
 #[derive(Deserialize)]
@@ -435,24 +443,28 @@ struct NewVault {
     parent: Option<PathBuf>,
 }
 
+// ----------------------------------------------------------------------------
 /// `{prefs}`: the page's preferences, strings.
 #[derive(Deserialize)]
 struct PagePrefs {
     prefs: Prefs,
 }
 
+// ----------------------------------------------------------------------------
 /// `{url}`
 #[derive(Deserialize)]
 struct Url {
     url: String,
 }
 
+// ----------------------------------------------------------------------------
 /// `{step}`
 #[derive(Deserialize)]
 struct Step {
     step: WindowStep,
 }
 
+// ----------------------------------------------------------------------------
 /// `{message, at}`: an error the page didn't expect, and where it was
 /// thrown.
 #[derive(Deserialize)]
@@ -462,12 +474,14 @@ struct PageError {
     at: String,
 }
 
+// ----------------------------------------------------------------------------
 /// `{id}`: the entity or job the command is about.
 #[derive(Deserialize)]
 struct Target {
     id: Id,
 }
 
+// ----------------------------------------------------------------------------
 /// `{group?}`: `undo`'s, the group of the step to take back alone.
 #[derive(Deserialize)]
 struct Group {
@@ -475,6 +489,7 @@ struct Group {
     group: Option<String>,
 }
 
+// ----------------------------------------------------------------------------
 /// `{id, markdown, overwrite?}`: `overwrite` writes over a file changed
 /// outside the app (the conflict dialog's Use ours).
 #[derive(Deserialize)]
@@ -485,12 +500,14 @@ struct Save {
     overwrite: bool,
 }
 
+// ----------------------------------------------------------------------------
 /// `{ids}`
 #[derive(Deserialize)]
 struct Ids {
     ids: Vec<Id>,
 }
 
+// ----------------------------------------------------------------------------
 /// `{title, members}`
 #[derive(Deserialize)]
 struct NewThread {
@@ -498,6 +515,7 @@ struct NewThread {
     members: Vec<Id>,
 }
 
+// ----------------------------------------------------------------------------
 /// `{text, by}`
 #[derive(Deserialize)]
 struct Query {
@@ -505,6 +523,7 @@ struct Query {
     by: search::By,
 }
 
+// ----------------------------------------------------------------------------
 /// `{id, thread}`
 #[derive(Deserialize)]
 struct InThread {
@@ -512,12 +531,14 @@ struct InThread {
     thread: Id,
 }
 
+// ----------------------------------------------------------------------------
 /// `{path}`: a file in the trash, relative to `.trash`.
 #[derive(Deserialize)]
 struct TrashPath {
     path: String,
 }
 
+// ----------------------------------------------------------------------------
 /// `{id, transaction, to}`: the transaction `transaction` of the statement
 /// `id`; `to` null removes its link.
 #[derive(Deserialize)]
@@ -527,6 +548,7 @@ struct TransactionLink {
     to: Option<Id>,
 }
 
+// ----------------------------------------------------------------------------
 /// `{id, transaction}`: the transaction `transaction` of the statement `id`.
 #[derive(Deserialize)]
 pub(crate) struct TransactionRef {
@@ -534,6 +556,7 @@ pub(crate) struct TransactionRef {
     pub transaction: Id,
 }
 
+// ----------------------------------------------------------------------------
 /// `{id, transaction, other: {id, transaction}}`: a transaction and the one it
 /// pairs with as a transfer's other half.
 #[derive(Deserialize)]
@@ -543,6 +566,7 @@ pub(crate) struct PairRef {
     pub other: TransactionRef,
 }
 
+// ----------------------------------------------------------------------------
 /// `{ids, change}`: one change to every entity named.
 #[derive(Deserialize)]
 struct EditEntities {
@@ -550,6 +574,7 @@ struct EditEntities {
     change: Change,
 }
 
+// ----------------------------------------------------------------------------
 /// `{account?, levels}`: no `account` connects a new one.
 #[derive(Deserialize)]
 struct Connect {
@@ -558,6 +583,7 @@ struct Connect {
     levels: BTreeMap<String, Level>,
 }
 
+// ----------------------------------------------------------------------------
 /// `{id, secret}`: the user's own Google client.
 #[derive(Deserialize)]
 struct OwnClient {
@@ -565,6 +591,7 @@ struct OwnClient {
     secret: String,
 }
 
+// ----------------------------------------------------------------------------
 /// `{account?, provider?, key?, address?}`: no `account` connects a new
 /// one of `provider`.
 #[derive(Deserialize)]
@@ -579,18 +606,21 @@ struct ConnectAi {
     address: Option<String>,
 }
 
+// ----------------------------------------------------------------------------
 /// `{conversation}`
 #[derive(Deserialize)]
 struct OfConversation {
     conversation: Id,
 }
 
+// ----------------------------------------------------------------------------
 /// `{account}`
 #[derive(Deserialize)]
 struct OfAccount {
     account: Id,
 }
 
+// ----------------------------------------------------------------------------
 /// `{account, calendar: {id, name, color, access}, selected}`
 #[derive(Deserialize)]
 struct CalendarChoice {
@@ -599,6 +629,7 @@ struct CalendarChoice {
     selected: bool,
 }
 
+// ----------------------------------------------------------------------------
 /// `{account, list: {id, name}, selected}`
 #[derive(Deserialize)]
 struct TaskListChoice {
@@ -607,12 +638,14 @@ struct TaskListChoice {
     selected: bool,
 }
 
+// ----------------------------------------------------------------------------
 /// `{watch}`
 #[derive(Deserialize)]
 struct OfWatch {
     watch: Id,
 }
 
+// ----------------------------------------------------------------------------
 /// `{title, full?}`: the folder picker's heading; `full`: the folder's
 /// whole path, not as a watch stores it.
 #[derive(Deserialize)]

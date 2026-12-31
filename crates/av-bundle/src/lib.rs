@@ -179,6 +179,7 @@ struct Loader<'r, R> {
 }
 
 impl<R: Fn(&str) -> Result<String, String>> Loader<'_, R> {
+    // ------------------------------------------------------------------------
     /// The module at `path`, loaded with its imports; `stack` holds the
     /// modules being loaded, to name a cycle.
     fn visit(&mut self, path: &str, from: Option<&str>, stack: &mut Vec<usize>) -> Option<usize> {
@@ -542,6 +543,7 @@ fn emit(modules: &[Module], order: &[usize], entry: &str) -> String {
     js
 }
 
+// ----------------------------------------------------------------------------
 /// An object's field for `name`, taken from or given to `local`.
 fn field(name: &str, local: &str) -> String {
     if name == local {
@@ -553,6 +555,7 @@ fn field(name: &str, local: &str) -> String {
 
 // ----------------------------------------------------------------------------
 impl fmt::Display for Graph {
+    // ------------------------------------------------------------------------
     /// The report: a count, then each module in the order it runs, with the
     /// names it imports by the module they come from; a module imported for
     /// its side effects only stands alone.
@@ -599,6 +602,7 @@ mod tests {
 
     const LAYERS: &[&str] = &["core/", "ui/"];
 
+    // ------------------------------------------------------------------------
     fn try_bundle(files: &[(&str, &str)]) -> Result<Bundle, Vec<String>> {
         let files: HashMap<&str, &str> = files.iter().copied().collect();
         bundle("app.js", LAYERS, |path| {
@@ -609,10 +613,12 @@ mod tests {
         })
     }
 
+    // ------------------------------------------------------------------------
     fn bundled(files: &[(&str, &str)]) -> Bundle {
         try_bundle(files).unwrap_or_else(|problems| panic!("{problems:?}"))
     }
 
+    // ------------------------------------------------------------------------
     fn problems(files: &[(&str, &str)]) -> Vec<String> {
         match try_bundle(files) {
             Ok(_) => panic!("bundled"),
@@ -620,6 +626,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn order(bundle: &Bundle) -> Vec<&str> {
         bundle
             .graph

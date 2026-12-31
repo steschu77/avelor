@@ -294,6 +294,7 @@ impl Harness {
 }
 
 impl Drop for Harness {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         // Its file is held open until then.
         self.app.vault.catalog().close_waiting();

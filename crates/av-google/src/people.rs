@@ -204,6 +204,7 @@ struct Connections {
 
 impl Page for Connections {
     type Item = Person;
+    // ------------------------------------------------------------------------
     fn into_parts(self) -> (Vec<Self::Item>, Option<String>, Option<String>) {
         (self.connections, self.next_page_token, None)
     }
@@ -220,6 +221,7 @@ struct ContactGroups {
 
 impl Page for ContactGroups {
     type Item = ContactGroup;
+    // ------------------------------------------------------------------------
     fn into_parts(self) -> (Vec<Self::Item>, Option<String>, Option<String>) {
         (self.contact_groups, self.next_page_token, None)
     }
@@ -261,6 +263,7 @@ pub fn photo(url: &str, size: u32, cancel: &Cancel) -> Result<Vec<u8>> {
         .bytes()
 }
 
+// ----------------------------------------------------------------------------
 /// Whether `url` is one of Google's photos: `https://` on its photo host.
 fn is_photo_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
@@ -275,6 +278,7 @@ fn is_photo_url(url: &str) -> bool {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_page_of_connections_reads_what_the_import_uses() {
         let page: Connections = serde_json::from_str(
@@ -331,6 +335,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn only_googles_photos_are_fetched() {
         assert!(is_photo_url("https://lh3.googleusercontent.com/cm/AB=s100"));
@@ -345,6 +350,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_page_of_groups_reads_their_names_and_kinds() {
         let page: ContactGroups = serde_json::from_str(

@@ -12,6 +12,7 @@ use crate::error::{Error, Result};
 #[derive(Clone, Default)]
 pub struct Cancel(Arc<Mutex<State>>);
 
+// ----------------------------------------------------------------------------
 #[derive(Default)]
 struct State {
     cancelled: bool,
@@ -101,6 +102,7 @@ impl Hook {
 }
 
 impl Drop for Hook {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         self.release();
     }

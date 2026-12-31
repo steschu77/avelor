@@ -45,6 +45,7 @@ pub enum DocumentType {
 
 // ----------------------------------------------------------------------------
 impl DocumentType {
+    // ------------------------------------------------------------------------
     /// The three-letter code used in filenames (vault.md#filenames).
     pub(crate) fn type_id(&self) -> &'static str {
         match self {
@@ -70,6 +71,7 @@ impl DocumentType {
 
 // ----------------------------------------------------------------------------
 impl fmt::Display for DocumentType {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DocumentType::Project => write!(f, "project"),
@@ -396,6 +398,7 @@ pub struct Message {
 
 // ----------------------------------------------------------------------------
 impl Message {
+    // ------------------------------------------------------------------------
     /// Whether the block carries nothing and can be dropped.
     pub fn is_empty(&self) -> bool {
         self.threads.is_empty()
@@ -454,18 +457,22 @@ pub struct Transaction {
 }
 
 impl Transaction {
+    // ------------------------------------------------------------------------
     pub fn is_pending(&self) -> bool {
         self.status.as_deref() == Some("pending")
     }
 
+    // ------------------------------------------------------------------------
     pub fn day(&self) -> Option<Date> {
         self.date.map(|date| date.date)
     }
 
+    // ------------------------------------------------------------------------
     pub fn cents(&self) -> Option<i64> {
         self.amount.map(to_cents)
     }
 
+    // ------------------------------------------------------------------------
     /// The other side: who was paid for money out, who paid for money in.
     pub fn party(&self) -> Option<&ContactRef> {
         if self.amount.is_some_and(|amount| amount < 0.0) {
@@ -657,6 +664,7 @@ pub enum ContactType {
 
 // ----------------------------------------------------------------------------
 impl fmt::Display for ContactType {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ContactType::Person => write!(f, "person"),
@@ -724,6 +732,7 @@ pub struct Labeled {
     pub extra: Extra,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Serialize, Deserialize)]
 #[serde(untagged, expecting = "a text or a map of `value` and `label`")]
 enum LabeledForm {
@@ -731,6 +740,7 @@ enum LabeledForm {
     Map(LabeledMap),
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Serialize, Deserialize)]
 struct LabeledMap {
     value: String,
@@ -741,6 +751,7 @@ struct LabeledMap {
 }
 
 impl From<LabeledForm> for Labeled {
+    // ------------------------------------------------------------------------
     fn from(form: LabeledForm) -> Self {
         let (value, label, extra) = match form {
             LabeledForm::Text(value) => (value, None, Extra::new()),
@@ -755,6 +766,7 @@ impl From<LabeledForm> for Labeled {
 }
 
 impl From<Labeled> for LabeledForm {
+    // ------------------------------------------------------------------------
     fn from(entry: Labeled) -> Self {
         let Labeled {
             value,
@@ -999,11 +1011,13 @@ pub struct Roles {
 
 // ----------------------------------------------------------------------------
 impl Roles {
+    // ------------------------------------------------------------------------
     /// Whether no role block is present.
     pub fn is_empty(&self) -> bool {
         *self == Roles::default()
     }
 
+    // ------------------------------------------------------------------------
     /// The type derived from the roles, applying the ordered rules of
     /// vault.md#kind-derivation: specific roles win over the
     /// generic `record`, `document`, and `message`. `None` if there are no
@@ -1183,6 +1197,7 @@ impl Remote {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// The remote property `{key: value}`.
 fn property(key: &str, value: &str) -> serde_yaml_ng::Value {
     let mut map = serde_yaml_ng::Mapping::new();
@@ -1266,6 +1281,7 @@ impl Source {
         read.map(Some).map_err(|e| format!("{name}: {e}"))
     }
 
+    // ------------------------------------------------------------------------
     /// The source a block named `name` holds; `None` for a name that isn't a
     /// source's.
     fn read(name: &str, block: serde_yaml_ng::Value) -> Option<serde_yaml_ng::Result<Source>> {
@@ -1347,6 +1363,7 @@ pub struct Envelope {
 }
 
 impl Serialize for Envelope {
+    // ------------------------------------------------------------------------
     fn serialize<S: serde::Serializer>(
         &self,
         serializer: S,
@@ -1356,6 +1373,7 @@ impl Serialize for Envelope {
 }
 
 impl<'de> Deserialize<'de> for Envelope {
+    // ------------------------------------------------------------------------
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
         let mut envelope = Envelope::deserialize(deserializer)?;
         envelope.source = Source::take(&mut envelope.extra).map_err(serde::de::Error::custom)?;
@@ -1364,14 +1382,17 @@ impl<'de> Deserialize<'de> for Envelope {
 }
 
 impl Envelope {
+    // ------------------------------------------------------------------------
     pub(crate) fn parse(yaml: &str) -> Result<Envelope> {
         serde_yaml_ng::from_str(yaml).map_err(Error::from)
     }
 
+    // ------------------------------------------------------------------------
     pub fn compose(&self) -> Result<String> {
         serde_yaml_ng::to_string(self).map_err(Error::from)
     }
 
+    // ------------------------------------------------------------------------
     /// Which models may read the entity (vault.md#metadata): its own
     /// `classification`, else the stricter of its kind's (`masked` for a bank
     /// account and its statements) and the vault's `default`.
@@ -1385,11 +1406,13 @@ impl Envelope {
         default.clone()
     }
 
+    // ------------------------------------------------------------------------
     /// Set a non-standard key (stored via the flattened `extra` map).
     pub fn set_extra(&mut self, key: &str, value: impl Into<serde_yaml_ng::Value>) {
         self.extra.insert(key.into(), value.into());
     }
 
+    // ------------------------------------------------------------------------
     /// The texts a search reads besides the title, the labels and the body
     /// (`vault.md#search`): the roles' names, places, items and messages,
     /// then every string a record keeps in `extra`. Typed fields that are
@@ -1528,10 +1551,12 @@ message:
 custom_key: kept
 ";
 
+    // ------------------------------------------------------------------------
     fn roles(yaml: &str) -> Roles {
         Envelope::parse(yaml).unwrap().roles
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn parses_envelope_with_extras_preserved() {
         let env = Envelope::parse(DOC).unwrap();
@@ -1559,6 +1584,7 @@ custom_key: kept
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_contacts_id_documents_round_trip_with_their_own_fields() {
         let yaml = format!(
@@ -1601,6 +1627,7 @@ id-documents:
         assert!(!text.contains(&"C4X9K2L7P"), "the number isn't searched");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_classification_is_its_own_else_the_stricter_of_its_kinds_and_the_vaults() {
         let open = Classification::Open;
@@ -1628,6 +1655,7 @@ id-documents:
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn compose_round_trips() {
         let env1 = Envelope::parse(DOC).unwrap();
@@ -1636,6 +1664,7 @@ id-documents:
         assert_eq!(env1, env2);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn parses_multiple_roles_at_once() {
         let env = Envelope::parse(MULTI).unwrap();
@@ -1662,6 +1691,7 @@ id-documents:
         assert_eq!(env, env2);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_text_is_the_roles_words_and_the_records_strings() {
         let yaml = "id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5
@@ -1713,6 +1743,7 @@ service:
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_conversation_and_a_contact_give_their_texts() {
         let yaml = "conversation:
@@ -1743,6 +1774,7 @@ contact:
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_contacts_circle_is_one_of_four() {
         let contact = |circle: &str| Envelope::parse(&format!("contact:\n  circle: {circle}\n"));
@@ -1751,6 +1783,7 @@ contact:
         assert!(contact("friends").is_err());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_contacts_phone_is_a_text_or_has_a_label() {
         let phones = |yaml: &str| {
@@ -1780,6 +1813,7 @@ contact:
         assert!(phones("{label: work}").is_err());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn derives_type_by_precedence() {
         assert_eq!(roles(MULTI).derived_type(), Some(DocumentType::Email));
@@ -1811,6 +1845,7 @@ contact:
         assert!(roles("title: plain\n").is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn type_ids_are_three_letters() {
         assert_eq!(DocumentType::Thread.type_id(), "thd");
@@ -1823,6 +1858,7 @@ contact:
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_recurring_payment_and_its_transaction_round_trip() {
         let yaml = format!(
@@ -1848,6 +1884,7 @@ contact:
         assert_eq!(env.compose().unwrap(), transaction);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn sources_round_trip() {
         let cases = [
@@ -1868,6 +1905,7 @@ contact:
         assert_eq!(Envelope::parse("title: x\n").unwrap().source, None);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_source_is_known_by_its_shape() {
         let kept = [
@@ -1896,6 +1934,7 @@ contact:
         assert_eq!(composed, "scan:\n  origin: scan.jpg\ncreated: 2024-05-01\n");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_source_block_that_doesnt_fit_breaks_the_frontmatter() {
         let cases = [
@@ -1910,6 +1949,7 @@ contact:
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn who_made_an_entity_is_the_last_of_its_source() {
         let by = format!("  by: '@{ID}'\n");
@@ -1938,6 +1978,7 @@ contact:
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_by_that_isnt_a_text_leaves_its_source() {
         for by in ["3", "[a, b]", "{id: x}", "null", "true"] {
@@ -1953,6 +1994,7 @@ contact:
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_keys_of_a_role_the_app_doesnt_know_stay() {
         let roles = [
@@ -1982,12 +2024,14 @@ contact:
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_message_block_with_a_key_of_its_own_isnt_empty() {
         let env = Envelope::parse("message:\n  by-hand: 1\n").unwrap();
         assert!(!env.roles.message.unwrap().is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_keys_of_a_source_the_app_doesnt_know_stay() {
         let cases = [
@@ -2005,6 +2049,7 @@ contact:
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_messages_suggestions_round_trip() {
         let yaml = format!(
@@ -2023,6 +2068,7 @@ contact:
         assert!(!composed.contains("suggestions"), "{composed}");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_messages_proposals_round_trip() {
         let yaml = format!(
@@ -2037,6 +2083,7 @@ contact:
         assert!(env.text().is_empty(), "a search doesn't read them");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn remote_properties_are_read_and_set() {
         let yaml = "remote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n  remote: [{event-id: abc}, {etag: '\"1\"'}, {other: [1, 2]}]\n";
@@ -2054,6 +2101,7 @@ contact:
         assert_eq!(remote.remote.len(), 4, "unknown properties are kept");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_property_belongs_to_the_group_of_the_key_before_it() {
         let yaml = "remote:\n  remote: [{resource-name: a}, {etag: '1'}, {resource-name: b}]\n";
@@ -2078,6 +2126,7 @@ contact:
         assert_eq!(remote.remote.len(), 5);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_link_is_a_top_level_field() {
         let yaml = format!("tags:\n- a\nlinked-to: {ID}\ntask:\n  status: todo\n");
@@ -2094,6 +2143,7 @@ contact:
         assert_eq!(env.compose().unwrap(), other);
     }
 
+    // ------------------------------------------------------------------------
     /// Puts a key of the user's own into each map under `value`, its value
     /// the map's `path`; a map of names (`placeholders`) takes none itself.
     fn add_own_keys(value: &mut Value, path: &str, added: &mut Vec<String>) {
@@ -2117,6 +2167,7 @@ contact:
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_key_of_the_users_own_stays_in_every_block() {
         let date = "2026-12-01";
@@ -2163,6 +2214,7 @@ conversation:
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The values `add_own_keys` gave the keys still under `value`.
     fn own_keys(value: &Value, found: &mut Vec<String>) {
         match value {
@@ -2179,6 +2231,7 @@ conversation:
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn every_block_has_room_for_keys_of_the_users_own() {
         // A new type without `extra` would lose them with the next save.
@@ -2194,6 +2247,7 @@ conversation:
         assert_eq!(without, ["Roles"]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_projects_blueprint_round_trips_with_unknown_keys() {
         let yaml = format!(
@@ -2311,6 +2365,7 @@ project:
         assert_eq!(env.compose().unwrap(), yaml);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_project_without_a_blueprint_stays_empty() {
         let env = Envelope::parse("title: P\nproject: {}\n").unwrap();
@@ -2318,6 +2373,7 @@ project:
         assert_eq!(env.compose().unwrap(), "title: P\nproject: {}\n");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_trip_event_and_a_work_calendar_round_trip() {
         let yaml = format!(
@@ -2366,6 +2422,7 @@ project:
         assert_eq!(Envelope::parse(day).unwrap().compose().unwrap(), day);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn recurring_event_round_trip() {
         let yaml = "event:
@@ -2382,6 +2439,7 @@ project:
         assert_eq!(Envelope::parse(&env.compose().unwrap()).unwrap(), env);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn event_exceptions_round_trip() {
         let yaml = "event:
@@ -2408,6 +2466,7 @@ project:
         assert_eq!(env.compose().unwrap(), yaml);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn parses_conversation_tree() {
         let yaml = "conversation:
@@ -2433,6 +2492,7 @@ project:
         assert_eq!(conv.messages[1].model, None);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn ai_replies_name_their_model_and_account() {
         let yaml = "conversation:
@@ -2462,6 +2522,7 @@ project:
         assert_eq!(Envelope::parse(&composed).unwrap(), env);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_transaction_names_its_day_cents_and_other_side() {
         let shop = ContactRef::Name("Shop".into());

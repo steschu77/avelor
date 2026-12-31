@@ -26,6 +26,8 @@
   it, directly or through more (`architecture.md#ownership`). A failure
   names the way round, each use with its file: `bank -> watches (bank.rs) ->
   bank (watches/folders.rs)`.
+- The rule above every function and type (`app/tests/style.rs`,
+  `architecture.md#conventions`): a failure names each line that lacks it.
 - The page's modules (`app/tests/page.rs`): each test file of
   `app/tests/page`, bundled with the modules it imports as the page is, is
   run by node in three time zones. A test takes what a module exports; the

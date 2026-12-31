@@ -72,6 +72,7 @@ impl Index {
     // recording each file it wrote in `changes`. A failed save restores that
     // entity's in-memory state, so the index always matches the disk.
 
+    // ------------------------------------------------------------------------
     /// Create a new thread titled `title` with `members` as its members;
     /// its id is the first of `changes.created`. It has no projects of its own: its
     /// projects are its members' (vault.md#thread). The thread's file gets
@@ -120,6 +121,7 @@ impl Index {
         Ok(SaveOutcome::Saved)
     }
 
+    // ------------------------------------------------------------------------
     /// Create a new project titled `title`, its block `project` (a
     /// blueprint's, or empty). Its file gets its generated name
     /// (`filename::generated_name`) in `Projects/`, the conventional folder
@@ -145,6 +147,7 @@ impl Index {
         self.create(doc, Path::new(layout::PROJECTS), changes)
     }
 
+    // ------------------------------------------------------------------------
     /// Make the entity `new` (New in the app): a document, task, event,
     /// contact, list or record, as its roles derive -- the other types have
     /// flows of their own, and are refused. It is created here (`created:
@@ -231,6 +234,7 @@ impl Index {
         self.create(doc, Path::new(folder), changes)
     }
 
+    // ------------------------------------------------------------------------
     /// Copy the entity `id`, a document, task, event, list or record, as a
     /// new one made here ([`Document::copied`]) that is `copy`'s own, in the
     /// folder New makes its type in. Dated now, an event its start. It is
@@ -283,6 +287,7 @@ impl Index {
         self.create(doc, Path::new(folder), changes)
     }
 
+    // ------------------------------------------------------------------------
     /// Write the new entity `doc` to a file with its generated name in
     /// `folder` (vault-relative), never over an existing file, and add it to
     /// the index. Its source names who the operation is by (`changes.by`).
@@ -303,6 +308,7 @@ impl Index {
         Ok(id)
     }
 
+    // ------------------------------------------------------------------------
     /// Take back the making of a new entity, `made` its file's part in that
     /// step: its file is removed, not trashed, as if it had never been made
     /// (saving.md#new-entries). Whether it was taken back: only an entity
@@ -325,6 +331,7 @@ impl Index {
         Ok(true)
     }
 
+    // ------------------------------------------------------------------------
     /// After a save of `id`: its file gets the name its date, title and type
     /// give now ([`filename::renamed`]), if its name is one generated for
     /// it and it doesn't say `rename: false`. A rename that fails leaves the
@@ -356,6 +363,7 @@ impl Index {
         changes.renamed.push(*id);
     }
 
+    // ------------------------------------------------------------------------
     /// After a save of `id`, whose original was at `was` in its folder before
     /// it: the original gets the name that goes with its document's
     /// ([`filename::original_renamed`]), and `original.file` (a contact's
@@ -395,6 +403,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Whether an entity or a transaction of the vault is linked to `id`, or
     /// a subtask of it.
     fn is_linked(&self, id: &Id) -> bool {
@@ -407,6 +416,7 @@ impl Index {
         })
     }
 
+    // ------------------------------------------------------------------------
     /// Write the new entity `doc` to the file `local` (vault-relative),
     /// never over an existing file, and add it to the index.
     pub(super) fn create_at(&mut self, doc: Document, local: PathBuf) -> Result<Id> {
@@ -429,6 +439,7 @@ impl Index {
         Ok(id)
     }
 
+    // ------------------------------------------------------------------------
     /// Write the new document `doc` with its original (vault.md#document):
     /// `bytes`, the file that came as `name`. The file is written first,
     /// named after the document ([`filename::original_name`]), then the
@@ -463,6 +474,7 @@ impl Index {
         })
     }
 
+    // ------------------------------------------------------------------------
     /// Where `id`'s original is: its file next to the entity's
     /// ([`original_file`]); `None` without one.
     pub fn original_path(&self, id: &Id) -> Option<PathBuf> {

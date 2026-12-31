@@ -30,6 +30,7 @@ pub enum By {
 }
 
 impl By {
+    // ------------------------------------------------------------------------
     fn channel(self) -> &'static str {
         match self {
             By::Filter => "search",
@@ -66,6 +67,7 @@ struct Hit {
 }
 
 impl Hit {
+    // ------------------------------------------------------------------------
     fn new(id: Id, excerpt: Option<Excerpt>) -> Hit {
         let (excerpt, place) = excerpt.map_or((None, None), |e| (Some(e.text), e.place));
         Hit { id, excerpt, place }

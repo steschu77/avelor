@@ -388,14 +388,17 @@ mod tests {
     use super::*;
     use crate::testing::{Harness, parse, reply, shape, shown, undoes};
 
+    // ------------------------------------------------------------------------
     fn day(text: &str) -> Date {
         DateTime::from_iso8601(text).unwrap().date
     }
 
+    // ------------------------------------------------------------------------
     fn days(texts: &[&str]) -> Vec<Date> {
         texts.iter().map(|text| day(text)).collect()
     }
 
+    // ------------------------------------------------------------------------
     fn every(rule: &str, from: &str, until: Option<&str>, last: &str) -> Option<Vec<Date>> {
         occurrences(
             &[format!("RRULE:{rule}")],
@@ -440,6 +443,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn monthly(id: Id, names: &[&str], amount: i64, posted: &[&str]) -> Joinable {
         let firsts = every(
             "FREQ=MONTHLY;BYMONTHDAY=1",
@@ -550,6 +554,7 @@ mod tests {
     const RENT: &str = "01a05bdf-f8c0-72e2-9833-76b178de839f";
     const FEE: &str = "01a0d314-5440-7f08-9d18-a0c75bd9e696";
 
+    // ------------------------------------------------------------------------
     /// A vault with the checking account, a statement of it with the rent
     /// and a fee, and a document.
     fn with_account(name: &str) -> (Harness, Id) {
@@ -575,6 +580,7 @@ mod tests {
         (Harness::with_vault(name, &files), document)
     }
 
+    // ------------------------------------------------------------------------
     fn rent(account: &str) -> serde_json::Value {
         json!({
             "account": account,

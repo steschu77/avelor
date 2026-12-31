@@ -13,6 +13,7 @@ use crate::envelope::{Conversation, DocumentType, Transaction, to_cents};
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     /// Set the title of `id`, which may be any entity. An empty title removes
     /// it ([`Document::set_title`]). Only the file's content changes; the file
     /// is not renamed to match (vault.md#filenames).
@@ -26,6 +27,7 @@ impl Index {
         self.update(id, changes, |d| d.set_title(title))
     }
 
+    // ------------------------------------------------------------------------
     /// Set the labels (`tags`) of `id`, which may be any entity: each one
     /// trimmed, empty ones dropped, a repeated one kept once where it first
     /// appears. No labels removes the key.
@@ -40,6 +42,7 @@ impl Index {
         self.update(id, changes, |d| d.set_labels(labels))
     }
 
+    // ------------------------------------------------------------------------
     /// Link `id`, which may be any entity, to `to`, another entity in the
     /// vault, replacing an older link; `None` removes the `linked-to` key
     /// ([`Document::set_link`]). Deleting an entity leaves the links to it
@@ -55,6 +58,7 @@ impl Index {
         self.update(id, changes, |d| d.set_link(to))
     }
 
+    // ------------------------------------------------------------------------
     /// Link the transaction `transaction` of the statement `id` to `to`, an
     /// entity in the vault other than the statement, replacing an older link;
     /// `None` removes the transaction's `linked-to` key. A transaction is an
@@ -71,6 +75,7 @@ impl Index {
         self.edit_transaction(id, transaction, changes, |item| item.linked_to = to)
     }
 
+    // ------------------------------------------------------------------------
     /// Put the transactions `transactions` of the statement `id` into the
     /// recurring payment `to`, a recurring payment of the statement's account;
     /// `None` takes them out. The statement is written once.
@@ -98,6 +103,7 @@ impl Index {
         })
     }
 
+    // ------------------------------------------------------------------------
     /// Unpair the transfer whose half is the transaction `transaction` of the
     /// statement `id`: its `transfer` key is removed, and so is the other
     /// half's, in whichever statement of the vault holds it, while it names
@@ -139,6 +145,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Pair the transaction `transaction` of the statement `id` with the
     /// transaction `other` of the statement `with` as a transfer's two halves,
     /// each one's `transfer` naming the other: both posted and no half yet, in
@@ -189,6 +196,7 @@ impl Index {
         Ok(outcome.and(self.edit_transaction(with, other, changes, paired)?))
     }
 
+    // ------------------------------------------------------------------------
     /// The transaction `transaction` of the statement `id`; `invalid_argument`
     /// if the statement has none of that id.
     fn transaction(&self, id: &Id, transaction: &Id) -> Result<&Transaction> {
@@ -204,6 +212,7 @@ impl Index {
         })
     }
 
+    // ------------------------------------------------------------------------
     /// Apply `change` to the transaction `transaction` of the statement `id`,
     /// and write the statement: a transaction is an item of its statement's
     /// file.
@@ -217,6 +226,7 @@ impl Index {
         self.edit_transactions(id, std::slice::from_ref(transaction), changes, change)
     }
 
+    // ------------------------------------------------------------------------
     /// Apply `change` to the transactions `transactions` of the statement `id`,
     /// and write the statement once; `invalid_argument` if it lacks one of
     /// them.
@@ -246,6 +256,7 @@ impl Index {
         self.update(id, changes, |d| d.set_statement(Some(statement)))
     }
 
+    // ------------------------------------------------------------------------
     /// Star or unstar `id`, which may be any entity; unstarring removes the
     /// key ([`Document::set_starred`]). Nothing is written if it already is.
     pub fn set_starred(
@@ -258,6 +269,7 @@ impl Index {
         self.update(id, changes, |d| d.set_starred(starred))
     }
 
+    // ------------------------------------------------------------------------
     /// Archive `id`, which may be any entity, or take it out of the archive;
     /// unarchiving removes the key ([`Document::set_archived`]). Nothing is
     /// written if it already is.
@@ -271,6 +283,7 @@ impl Index {
         self.update(id, changes, |d| d.set_archived(archived))
     }
 
+    // ------------------------------------------------------------------------
     /// Replace the markdown body of `id`, keeping its frontmatter.
     pub fn set_content(
         &mut self,
@@ -282,6 +295,7 @@ impl Index {
         self.update(id, changes, |d| d.set_content(content))
     }
 
+    // ------------------------------------------------------------------------
     /// Apply `change` to `id`, which may be any entity, as one write: for
     /// edits that touch several properties at once (e.g. a synced event
     /// taking a remote version). Nothing is written if nothing changed.
@@ -295,6 +309,7 @@ impl Index {
         self.update(id, changes, change)
     }
 
+    // ------------------------------------------------------------------------
     /// Write `change` to each of `ids` as its own write: the outcome per
     /// id, in their order. An entity the change doesn't fit ([`Change::fits`])
     /// is refused (`InvalidArgument`), one that can't be written as by
@@ -323,6 +338,7 @@ impl Index {
             .collect()
     }
 
+    // ------------------------------------------------------------------------
     /// Whether what `change` names is in the vault: a link's target, a
     /// project, an event's calendar a calendar entity, a task's list a task
     /// list.
@@ -339,6 +355,7 @@ impl Index {
         named.is_none_or(|id| self.get(&id).is_some_and(|d| d.kind() == kind))
     }
 
+    // ------------------------------------------------------------------------
     /// Replace the `conversation` block of `id`, which may be any entity;
     /// `None` drops the role ([`Document::set_conversation`]).
     pub fn set_conversation(

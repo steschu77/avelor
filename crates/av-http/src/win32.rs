@@ -292,6 +292,7 @@ impl RequestHandle {
 }
 
 impl Drop for RequestHandle {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         // Closed already if `cancel` ran the abort.
         if self.hook.release() {
@@ -325,6 +326,7 @@ impl Handle {
 }
 
 impl Drop for Handle {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         close(self.0);
     }

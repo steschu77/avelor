@@ -222,12 +222,14 @@ impl Dict {
 }
 
 impl From<Dict> for Object {
+    // ------------------------------------------------------------------------
     fn from(dict: Dict) -> Object {
         Object::Dict(dict)
     }
 }
 
 impl From<Ref> for Object {
+    // ------------------------------------------------------------------------
     fn from(r: Ref) -> Object {
         Object::Ref(r)
     }

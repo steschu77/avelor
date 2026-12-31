@@ -1082,6 +1082,10 @@ abort. Where the bundle lands and how to measure the size:
   same change.
 - **Formatting**: Rust code is rustfmt-formatted; `cargo fmt --all` is
   fine on any file at any time.
+- **Rules**: `// ` and dashes up to column 79 above every function and type,
+  tests too, over its doc comment and attributes, so that each is seen where
+  it begins: a blank line stands inside functions as well. What is declared
+  without a body, or inside a function, has none (`app/tests/style.rs`).
 - **Imports**: three groups, each after a blank line: the standard
   library, other crates (`av_*` among them), then `crate`, `super` and the
   file's own modules, written `self::`, which rustfmt takes for other crates

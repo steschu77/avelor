@@ -113,6 +113,7 @@ fn rung(app: &mut App) {
     app.outside.rung = Some((last, task));
 }
 
+// ----------------------------------------------------------------------------
 /// When to look, the watch having rung at `first` and lately at `last`.
 fn look_at(first: Instant, last: Instant, rested: Option<Instant>) -> Instant {
     let quiet = (last + QUIET).min(first + LATEST);
@@ -151,6 +152,7 @@ pub fn indexed(app: &mut App) {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn look_again(app: &mut App) {
     if std::mem::take(&mut app.outside.again) {
         look(app);

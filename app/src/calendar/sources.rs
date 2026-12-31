@@ -24,6 +24,7 @@ struct CalendarInfo<'a> {
     access: Option<&'a str>,
 }
 
+// ----------------------------------------------------------------------------
 /// `list_calendars`' answer.
 #[derive(Serialize)]
 struct Calendars<'a> {

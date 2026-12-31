@@ -8,11 +8,13 @@ use std::ptr::{self, NonNull};
 
 use av_utils::error::{Error, Result};
 
+// ----------------------------------------------------------------------------
 #[repr(C)]
 struct Sqlite3 {
     _opaque: [u8; 0],
 }
 
+// ----------------------------------------------------------------------------
 #[repr(C)]
 struct Sqlite3Stmt {
     _opaque: [u8; 0],
@@ -164,6 +166,7 @@ impl Db {
 }
 
 impl Drop for Db {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         // Its statements borrow it, so they are finalized already.
         unsafe {
@@ -251,6 +254,7 @@ impl Stmt<'_> {
 }
 
 impl Drop for Stmt<'_> {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         unsafe {
             sqlite3_finalize(self.raw.as_ptr());

@@ -124,6 +124,7 @@ pub(crate) struct NewProject {
     project: Project,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 pub(crate) struct ProjectChange {
     id: Id,

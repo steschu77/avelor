@@ -316,6 +316,7 @@ pub struct PriceEntry {
 }
 
 impl From<Price> for PriceEntry {
+    // ------------------------------------------------------------------------
     fn from(price: Price) -> Self {
         PriceEntry {
             input: price.input,
@@ -962,6 +963,7 @@ openai:
 note: top-level kept
 ";
 
+    // ------------------------------------------------------------------------
     struct Dirs {
         root: PathBuf,
         folder: PathBuf,
@@ -969,6 +971,7 @@ note: top-level kept
     }
 
     impl Dirs {
+        // --------------------------------------------------------------------
         fn new() -> Self {
             let root = std::env::temp_dir().join(format!("avelor-ai-test-{}", Id::generate()));
             let (folder, secrets) = (root.join("accounts"), root.join("config"));
@@ -981,10 +984,12 @@ note: top-level kept
             }
         }
 
+        // --------------------------------------------------------------------
         fn load(&self, name: &str) -> AiAccount {
             self.load_with(name, &EnvKeys::default())
         }
 
+        // --------------------------------------------------------------------
         fn load_with(&self, name: &str, env: &EnvKeys) -> AiAccount {
             let path = self.folder.join(name);
             let text = fs::read_to_string(&path).unwrap();
@@ -995,12 +1000,14 @@ note: top-level kept
             load(&path, map, kind, &self.secrets, env).unwrap()
         }
 
+        // --------------------------------------------------------------------
         fn key(&self, id: Id) -> PathBuf {
             self.secrets.join(format!("{id}.key"))
         }
     }
 
     impl Drop for Dirs {
+        // --------------------------------------------------------------------
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.root);
         }
@@ -1259,10 +1266,12 @@ note: top-level kept
         account
     }
 
+    // ------------------------------------------------------------------------
     fn list(accounts: Vec<AiAccount>) -> AiAccounts {
         AiAccounts::new(PathBuf::new(), PathBuf::new(), accounts)
     }
 
+    // ------------------------------------------------------------------------
     fn pick(account: &AiAccount, model: &str) -> ModelChoice {
         ModelChoice {
             account: account.id(),

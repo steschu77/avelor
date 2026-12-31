@@ -196,6 +196,7 @@ pub(crate) fn free_stem(dir: &Path, base: &str, extensions: &[&str]) -> String {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn temp_dir() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("avelor-config-files-{}", Id::generate()));
         fs::create_dir_all(&dir).unwrap();

@@ -62,6 +62,7 @@ pub struct Language {
     forms: Vec<Form>,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Serialize)]
 struct Form {
     name: &'static str,
@@ -99,6 +100,7 @@ pub fn languages() -> Vec<Language> {
     informal.map(|catalog| language(catalog.language)).collect()
 }
 
+// ----------------------------------------------------------------------------
 fn language(id: &'static str) -> Language {
     let catalogs = CATALOGS.iter().filter(|catalog| catalog.language == id);
     let mut forms: Vec<Form> = catalogs
@@ -156,6 +158,7 @@ pub fn text(key: &'static str) -> &'static str {
     texts().get(key).and_then(Value::as_str).unwrap_or(key)
 }
 
+// ----------------------------------------------------------------------------
 /// The run's texts, read once.
 fn texts() -> &'static Map<String, Value> {
     static TEXTS: OnceLock<Map<String, Value>> = OnceLock::new();
@@ -254,6 +257,7 @@ impl Text {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// The text of `key` with `args`, as `Text::render` writes it.
 pub(crate) fn rendered(key: &str, args: &Map<String, Value>) -> String {
     let form = match args.get("n").and_then(Value::as_u64) {
@@ -297,6 +301,7 @@ pub(crate) fn rendered(key: &str, args: &Map<String, Value>) -> String {
 }
 
 impl From<Text> for Value {
+    // ------------------------------------------------------------------------
     fn from(text: Text) -> Value {
         serde_json::to_value(text).unwrap_or_default()
     }
@@ -304,6 +309,7 @@ impl From<Text> for Value {
 
 /// For the log: the key and what it is given.
 impl std::fmt::Display for Text {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}", self.key)?;
         if !self.args.is_empty() {
@@ -388,6 +394,7 @@ fn normalized(tag: &str) -> String {
         .collect()
 }
 
+// ----------------------------------------------------------------------------
 /// The language of `tag`, lowercase: `de` of `de-AT`.
 fn primary(tag: &str) -> String {
     let language = tag.split('-').next().unwrap_or_default();
@@ -398,6 +405,7 @@ fn primary(tag: &str) -> String {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn tags(tags: &[&str]) -> Vec<String> {
         tags.iter().map(|tag| tag.to_string()).collect()
     }

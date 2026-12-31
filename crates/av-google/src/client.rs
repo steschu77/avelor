@@ -214,6 +214,7 @@ struct ErrorBody {
     error_description: String,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum ErrorField {
@@ -221,6 +222,7 @@ enum ErrorField {
     OAuth(String),
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct ApiError {
@@ -233,6 +235,7 @@ struct ApiError {
     details: Vec<ErrorReason>,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct ErrorReason {
@@ -270,6 +273,7 @@ pub(crate) fn reason(body: &[u8]) -> Option<(String, String)> {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn what_google_no_longer_has_is_gone_not_failed() {
         let http = |status| {
@@ -286,6 +290,7 @@ mod tests {
         assert!(matches!(failed, Err(Error::Http { status: 500, .. })));
     }
 
+    // ------------------------------------------------------------------------
     fn http_error(body: &str) -> (String, String) {
         reason(body.as_bytes()).expect("an error body")
     }

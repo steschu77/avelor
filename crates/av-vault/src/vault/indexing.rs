@@ -47,6 +47,7 @@ pub enum IndexControl {
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     /// Convenience wrapper around [`index_vault`] for callers that don't need
     /// progress: indexes `root` and builds a complete `Index` synchronously.
     pub fn build(root: &Path) -> Index {
@@ -63,6 +64,7 @@ impl Index {
         index
     }
 
+    // ------------------------------------------------------------------------
     /// Reset the index and set its root, ready to receive indexing events via
     /// [`Index::apply`]. Call this before starting a new indexing.
     pub fn begin(&mut self, root: &Path) {
@@ -72,6 +74,7 @@ impl Index {
         self.aliases.clear();
     }
 
+    // ------------------------------------------------------------------------
     /// Apply one `IndexEvent` produced by [`index_vault`]: the id of the entry
     /// it added. An entry whose id the index already has is skipped: either the
     /// app made or restored that entity while the indexing walked the vault, so
@@ -230,6 +233,7 @@ pub(super) struct Walk {
     pub(super) failed: Vec<(PathBuf, String)>,
 }
 
+// ----------------------------------------------------------------------------
 /// Walk `root`, skipping every name that starts with a dot, files and
 /// folders (`.obsidian`, `.trash`, …).
 pub(super) fn walk(root: &Path) -> Walk {
@@ -238,6 +242,7 @@ pub(super) fn walk(root: &Path) -> Walk {
     found
 }
 
+// ----------------------------------------------------------------------------
 fn walk_folder(root: &Path, folder: &Path, found: &mut Walk) {
     let path = root.join(folder);
     let listed = match fs::read_dir(&path) {

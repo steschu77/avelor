@@ -23,6 +23,7 @@ use crate::jobs::{Answer, Wrote};
 use crate::texts::Text;
 use crate::{edits, google, jobs};
 
+// ----------------------------------------------------------------------------
 /// What a sync came to, for the job's summary.
 #[derive(Default)]
 pub(super) struct Counts {

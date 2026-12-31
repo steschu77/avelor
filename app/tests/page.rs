@@ -19,6 +19,7 @@ const LAYERS: &[&str] = &[
 // Ahead of UTC, behind it, and with its summer in December.
 const ZONES: [&str; 3] = ["Europe/Berlin", "America/Chicago", "Pacific/Auckland"];
 
+// ----------------------------------------------------------------------------
 #[test]
 fn the_pages_tests_pass() {
     if !has_node() {
@@ -38,6 +39,7 @@ fn the_pages_tests_pass() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_file_that_fails_is_told() {
     if !has_node() {
@@ -89,10 +91,12 @@ fn has_node() -> bool {
     found
 }
 
+// ----------------------------------------------------------------------------
 fn app() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
+// ----------------------------------------------------------------------------
 fn read(file: &str) -> String {
     fs::read_to_string(app().join("tests/page").join(file)).unwrap()
 }

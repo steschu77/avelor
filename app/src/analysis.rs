@@ -23,6 +23,7 @@ mod request;
 pub(crate) use self::job::ANALYSIS;
 pub(crate) use self::job::{Batch, analyse, go_on, left_out};
 
+// ----------------------------------------------------------------------------
 /// What the email analysis is called in a refused pick's words
 /// (`AiAccounts::choose`).
 pub fn email_analysis() -> Text {

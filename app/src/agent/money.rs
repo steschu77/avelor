@@ -36,6 +36,7 @@ struct Filter {
     query: String,
 }
 
+// ----------------------------------------------------------------------------
 enum Party {
     Contact(Id),
     Words(Vec<String>),
@@ -84,6 +85,7 @@ fn filter(ctx: &Ctx, args: &Value) -> Result<Filter, Outcome> {
     })
 }
 
+// ----------------------------------------------------------------------------
 fn words(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_lowercase).collect()
 }
@@ -390,6 +392,7 @@ pub fn calculate(ctx: &mut Ctx, args: &Value) -> Outcome {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn count(n: usize) -> String {
     if n == 1 {
         "1 transaction".to_string()

@@ -63,6 +63,7 @@ pub enum SaveOutcome {
 }
 
 impl SaveOutcome {
+    // ------------------------------------------------------------------------
     /// The outcome of this write followed by `next`: a conflict wins, then
     /// a write.
     pub fn and(self, next: SaveOutcome) -> SaveOutcome {
@@ -106,6 +107,7 @@ pub struct Entry {
 }
 
 impl Entry {
+    // ------------------------------------------------------------------------
     /// An entry for an entity created in the app that has no file yet (see
     /// [`Document::create`]): no path, so [`Index::save`] refuses it.
     pub fn unsaved(doc: Document) -> Self {
@@ -120,37 +122,44 @@ impl Entry {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Its file; empty while it has none ([`Entry::is_unsaved`]).
     pub fn path(&self) -> &Path {
         &self.path
     }
 
+    // ------------------------------------------------------------------------
     /// Its file, vault-relative; empty while it has none.
     pub fn local(&self) -> &Path {
         &self.local
     }
 
+    // ------------------------------------------------------------------------
     pub fn doc(&self) -> &Document {
         &self.doc
     }
 
+    // ------------------------------------------------------------------------
     /// The text the app writes to the entry's file: its document, with the
     /// file's BOM and line endings.
     pub fn file_text(&self) -> Result<String> {
         Ok(renormalize(&self.bom, self.crlf, self.doc.save()?))
     }
 
+    // ------------------------------------------------------------------------
     /// Whether this entry has no file yet.
     pub fn is_unsaved(&self) -> bool {
         self.path.as_os_str().is_empty()
     }
 
+    // ------------------------------------------------------------------------
     /// Whether the file changed (or went away) since the app last read or
     /// wrote it.
     pub(crate) fn changed_on_disk(&self) -> Result<bool> {
         Ok(FileStamp::read(&self.path)? != self.doc.stamp())
     }
 
+    // ------------------------------------------------------------------------
     /// Whether the WYSIWYG editor may edit this entry's content: a markdown
     /// file that is writable and whose frontmatter parsed. Broken documents
     /// and YAML records wait for the source editor.
@@ -158,6 +167,7 @@ impl Entry {
         !self.readonly && !self.doc.is_broken() && self.doc.format() == FileFormat::Markdown
     }
 
+    // ------------------------------------------------------------------------
     /// Whether this entry's frontmatter may be rewritten, e.g. for a thread
     /// membership change: it has a file, the file is writable, and its
     /// frontmatter parsed. Unlike [`Entry::is_editable`], YAML files count.
@@ -165,6 +175,7 @@ impl Entry {
         !self.readonly && !self.doc.is_broken() && !self.is_unsaved()
     }
 
+    // ------------------------------------------------------------------------
     /// Whether this entry's file may be moved to `.trash`: it has a file,
     /// and the file isn't read-only. Broken frontmatter doesn't matter,
     /// since the file isn't rewritten.
@@ -185,12 +196,14 @@ pub struct Index {
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     fn insert(&mut self, entry: Entry) {
         self.by_id.insert(entry.doc.id(), self.documents.len());
         self.documents.push(entry);
         self.note_aliases(self.documents.len() - 1);
     }
 
+    // ------------------------------------------------------------------------
     /// Take in the aliases of the entry at `i` afresh: those its contact
     /// lists, and none it listed before.
     fn note_aliases(&mut self, i: usize) {
@@ -203,6 +216,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Add an entry that didn't come from an indexing, e.g. an entity created
     /// in the app ([`Entry::unsaved`]).
     pub fn add(&mut self, entry: Entry) -> &Entry {
@@ -210,6 +224,7 @@ impl Index {
         &self.documents[self.documents.len() - 1]
     }
 
+    // ------------------------------------------------------------------------
     /// Drop `id`'s entry from the index and return it. Only the in-memory index
     /// changes: a file on disk stays, and comes back on the next indexing.
     pub(crate) fn remove(&mut self, id: &Id) -> Option<Entry> {
@@ -223,6 +238,7 @@ impl Index {
         Some(entry)
     }
 
+    // ------------------------------------------------------------------------
     /// Write `id`'s current in-memory content/envelope to disk (BOM/CRLF
     /// preserved) through a temporary file, then record what the file holds
     /// now (`Document::written`), so `Document::is_dirty` reflects "clean"
@@ -250,6 +266,7 @@ impl Index {
         Ok(SaveOutcome::Saved)
     }
 
+    // ------------------------------------------------------------------------
     /// Set `id`'s body content and write it to disk -- but only if that
     /// actually changed anything (`Document::is_dirty`); an unchanged
     /// document is never rewritten. On a conflict (see [`Index::save`]) or
@@ -270,6 +287,7 @@ impl Index {
         Ok(outcome)
     }
 
+    // ------------------------------------------------------------------------
     /// Read `id`'s file again and take in whatever it holds now: the
     /// user's answer to a conflict. Returns the id the file has now (a
     /// different one if its `id` was changed by hand), or `None` if the
@@ -301,6 +319,7 @@ impl Index {
         Ok(self.replace(id, fresh, changes))
     }
 
+    // ------------------------------------------------------------------------
     /// `fresh`, just read, is `id`'s file now ([`Index::reload`]): the id it
     /// has, or `None` if that is another entity's, and `id` leaves.
     fn replace(&mut self, id: &Id, mut fresh: Entry, changes: &mut Changes) -> Option<Id> {
@@ -329,6 +348,7 @@ impl Index {
         Some(fresh_id)
     }
 
+    // ------------------------------------------------------------------------
     /// `id`'s file is gone, or another entity's now: it leaves the index.
     fn leave(&mut self, id: &Id, changes: &mut Changes) {
         if let Some(entry) = self.remove(id) {
@@ -337,6 +357,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Look at `id`'s file and take in a change made outside the app when
     /// that loses nothing of the app's (saving.md#file-checks):
     /// if the app had only read the file, it is read again
@@ -356,6 +377,7 @@ impl Index {
         Ok(Refresh::TakenIn(self.reload(id, changes)?))
     }
 
+    // ------------------------------------------------------------------------
     /// Apply `change` to `id`'s document and save it if that changed
     /// anything ([`Index::write_change`]), recording a write in `changes`
     /// with its step.
@@ -383,6 +405,7 @@ impl Index {
         Ok(outcome)
     }
 
+    // ------------------------------------------------------------------------
     /// Apply `change` to `id`'s document and save it if that changed
     /// anything; also whether the body changed. On a conflict or a failed
     /// save the document's envelope and body -- all it holds -- are put back
@@ -413,6 +436,7 @@ impl Index {
         Ok((saved?, body_changed))
     }
 
+    // ------------------------------------------------------------------------
     fn check_writable(&self, id: &Id) -> Result<()> {
         match self.exact(id) {
             Some(e) if e.is_writable() => Ok(()),
@@ -423,6 +447,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The first of `ids` whose file changed outside the app since it was
     /// last read or written, so rewriting it would be a conflict.
     fn first_changed(&self, ids: &[Id]) -> Result<Option<Id>> {
@@ -437,6 +462,7 @@ impl Index {
         Ok(None)
     }
 
+    // ------------------------------------------------------------------------
     /// `id` may link to `to`: another entity in the vault.
     fn check_link(&self, id: &Id, to: Option<&Id>) -> Result<()> {
         match to {
@@ -447,6 +473,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn check_thread(&self, id: &Id) -> Result<()> {
         match self.get(id) {
             Some(doc) if doc.kind() == DocumentType::Thread => Ok(()),
@@ -455,6 +482,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The open vault's root: `InvalidPath` without one, as an index without
     /// a vault has an empty root.
     fn open_root(&self) -> Result<&Path> {
@@ -466,6 +494,7 @@ impl Index {
         Ok(&self.root)
     }
 
+    // ------------------------------------------------------------------------
     fn check_project(&self, id: &Id) -> Result<()> {
         match self.get(id) {
             Some(doc) if doc.kind() == DocumentType::Project => Ok(()),
@@ -487,12 +516,14 @@ impl Index {
         self.exact(id).or_else(|| self.exact(self.aliases.get(id)?))
     }
 
+    // ------------------------------------------------------------------------
     /// The entity `id` itself, never the contact an alias names: for writes,
     /// the trash and undo.
     pub fn exact(&self, id: &Id) -> Option<&Entry> {
         self.by_id.get(id).and_then(|&i| self.documents.get(i))
     }
 
+    // ------------------------------------------------------------------------
     /// Each contact merged into another, by its id: the kept one's.
     pub fn aliases(&self) -> &HashMap<Id, Id> {
         &self.aliases
@@ -626,6 +657,7 @@ pub(crate) fn sort_by_date(entries: &mut [&Entry]) {
     entries.sort_by_key(|e| (e.doc.date(), e.doc.id()));
 }
 
+// ----------------------------------------------------------------------------
 /// The values of the property `key` in `doc`'s `remote:` source block
 /// (vault.md#remote: a list of `{key: value}` maps), if it came
 /// from `account` (or any account, for `None`).
@@ -711,6 +743,7 @@ fn original_file(doc: &Document) -> Option<&str> {
     (plain && FileFormat::of_path(Path::new(file)).is_none()).then_some(file)
 }
 
+// ----------------------------------------------------------------------------
 /// Whether `doc` names an original ([`original_file`]), even one that
 /// isn't a plain name.
 fn names_original(doc: &Document) -> bool {
@@ -718,6 +751,7 @@ fn names_original(doc: &Document) -> bool {
     doc.original().is_some() || photo.is_some_and(Option::is_some)
 }
 
+// ----------------------------------------------------------------------------
 /// Name `file` as `doc`'s original, where [`original_file`] reads it.
 fn set_original_file(doc: &mut Document, file: String) {
     if let Some(mut original) = doc.original().cloned() {

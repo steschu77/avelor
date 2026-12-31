@@ -81,6 +81,7 @@ mod tests {
 
     use crate::testing::{Harness, notes, shape, shown};
 
+    // ------------------------------------------------------------------------
     /// Make an entity without a title of `roles`, with `more` of
     /// `create_entity`'s args, and open its card; its id.
     fn opened(h: &mut Harness, roles: Value, more: Value) -> String {
@@ -94,16 +95,19 @@ mod tests {
         id
     }
 
+    // ------------------------------------------------------------------------
     fn leave(h: &mut Harness) -> Vec<Value> {
         h.call("set_editing", json!({ "ids": [] }))
     }
 
+    // ------------------------------------------------------------------------
     /// The vault's files but the `n` notes it started with.
     fn made(h: &Harness) -> Vec<PathBuf> {
         let files = h.files().into_keys();
         files.filter(|path| !path.starts_with("Notes")).collect()
     }
 
+    // ------------------------------------------------------------------------
     fn trash(h: &Harness) -> bool {
         h.vault().join(".trash").exists()
     }

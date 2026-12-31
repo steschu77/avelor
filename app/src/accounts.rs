@@ -112,6 +112,7 @@ enum Meta<'a> {
     Ai(AiAccountMeta<'a>),
 }
 
+// ----------------------------------------------------------------------------
 /// The `accounts` event.
 #[derive(Serialize)]
 struct Accounts<'a> {
@@ -172,21 +173,25 @@ mod tests {
     const GOOGLE_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b24";
     const OPENAI_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b30";
 
+    // ------------------------------------------------------------------------
     fn google(id: &str, extra: &str) -> String {
         format!(
             "id: {id}\ngoogle:\n  email: someone@example.com\n  scopes:\n    - calendar: full\n{extra}  custom: kept\n"
         )
     }
 
+    // ------------------------------------------------------------------------
     fn openai(id: &str) -> String {
         format!("id: {id}\nopenai:\n  model: gpt-5-mini\n")
     }
 
+    // ------------------------------------------------------------------------
     fn write(path: &Path, text: impl AsRef<[u8]>) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
 
+    // ------------------------------------------------------------------------
     fn secret_file(secrets: &Path, name: &str, value: &str) {
         write(
             &secrets.join(name),

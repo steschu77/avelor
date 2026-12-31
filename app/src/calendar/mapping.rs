@@ -13,6 +13,7 @@ use av_vault::{html, markdown, md_writer};
 use super::CANCELLED;
 use super::apply::set_bookkeeping;
 
+// ----------------------------------------------------------------------------
 /// What the sync keeps of an event, both ways: exactly what `to_google` sends.
 /// Guests are only pulled (`guests_of`), and so are the occurrences of a
 /// recurring event that differ from it (`exception_of`). A trip's fields

@@ -60,6 +60,7 @@ pub fn decode_url_component(s: &str) -> String {
 /// The links that may open outside the app: web, email and phone.
 const LINK_SCHEMES: [&str; 4] = ["http://", "https://", "mailto:", "tel:"];
 
+// ----------------------------------------------------------------------------
 /// Whether `url` starts with one of `LINK_SCHEMES`, in any case.
 pub fn is_link(url: &str) -> bool {
     LINK_SCHEMES.iter().any(|scheme| {

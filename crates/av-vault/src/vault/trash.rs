@@ -28,6 +28,7 @@ pub struct Trashed {
 }
 
 impl Trashed {
+    // ------------------------------------------------------------------------
     /// The date of what it holds, if it could be read and has one.
     pub(crate) fn date(&self) -> Option<DateTime> {
         self.doc.as_ref().ok().and_then(Document::date)
@@ -36,6 +37,7 @@ impl Trashed {
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     /// Delete the entity `id`: its file moves to `.trash` ([`Index::trash`])
     /// unchanged, so a restore ([`Index::restore`]) brings it back as it was --
     /// with any change made outside the app. Every thread it leaves behind with
@@ -113,6 +115,7 @@ impl Index {
         Ok(SaveOutcome::Saved)
     }
 
+    // ------------------------------------------------------------------------
     /// Move `id`'s file to `<root>/.trash/<its vault-relative path>` and drop
     /// it from the index; its original goes along, next to it. The indexing
     /// skips dot-folders, so it stays gone until it is restored
@@ -126,6 +129,7 @@ impl Index {
         Ok(())
     }
 
+    // ------------------------------------------------------------------------
     /// `trash`'s move: where the file went.
     pub(super) fn move_to_trash(&mut self, id: &Id, changes: &mut Changes) -> Result<InTrash> {
         let Some(entry) = self.exact(id) else {
@@ -169,12 +173,14 @@ impl Index {
         Ok(InTrash { at, stamp })
     }
 
+    // ------------------------------------------------------------------------
     /// Whether a step's file is still in the trash as it went in.
     pub(super) fn in_trash(&self, trashed: &InTrash) -> bool {
         let path = self.root.join(&trashed.at);
         path.exists() && FileStamp::read(&path).ok().flatten() == trashed.stamp
     }
 
+    // ------------------------------------------------------------------------
     /// Whether the original of a step's file in the trash, if it has one
     /// there, can go back next to `local`: nothing is in its place.
     pub(super) fn original_free(&self, trashed: &InTrash, local: &Path) -> bool {
@@ -187,6 +193,7 @@ impl Index {
             .is_none_or(|(_, back)| !back.exists())
     }
 
+    // ------------------------------------------------------------------------
     /// Move a step's file, `id`'s, out of the trash to `local`,
     /// vault-relative, and into the index again, an undo or a redo of its
     /// move there.
@@ -208,6 +215,7 @@ impl Index {
         Ok(())
     }
 
+    // ------------------------------------------------------------------------
     /// The files in the trash, newest first: the markdown and YAML files
     /// under `<root>/.trash`, read as the indexing reads the vault.
     pub fn trashed(&self) -> Vec<Trashed> {
@@ -230,6 +238,7 @@ impl Index {
         files
     }
 
+    // ------------------------------------------------------------------------
     /// Move the trashed file `local` (relative to `.trash`, as
     /// [`Index::trashed`] lists it) back to where it was -- its name without
     /// the prefix [`Index::trash`] adds on a clash -- with its original, and
@@ -275,6 +284,7 @@ impl Index {
         Ok(id)
     }
 
+    // ------------------------------------------------------------------------
     /// Move the trashed file `from` back to its place, `entry`'s, with its
     /// `original` (`trashed_original`), and `entry`, read where it was, into
     /// the index: the move keeps its stamp. Folders it leaves empty in the
@@ -296,6 +306,7 @@ impl Index {
         Ok(())
     }
 
+    // ------------------------------------------------------------------------
     /// Apply `change` to the document of the trashed file `local` and write
     /// it back if that changed anything -- e.g. a calendar sync marking an
     /// event it deleted in Google. The file stays in the trash; a read-only
@@ -322,6 +333,7 @@ impl Index {
         Ok(SaveOutcome::Saved)
     }
 
+    // ------------------------------------------------------------------------
     /// Delete the trashed file `local` for good, also a read-only one, with
     /// its original, and the trash folders this leaves empty.
     pub fn delete_trashed(&self, local: &Path) -> Result<()> {
@@ -341,6 +353,7 @@ impl Index {
         Ok(())
     }
 
+    // ------------------------------------------------------------------------
     /// Delete every file [`Index::trashed`] lists for good, and the folders
     /// this leaves empty; anything else in the trash stays. Returns how many
     /// files were deleted, and stops at the first that can't be.
@@ -352,6 +365,7 @@ impl Index {
         Ok(files.len())
     }
 
+    // ------------------------------------------------------------------------
     /// The markdown and YAML files under `<root>/.trash`, as the indexing's
     /// walk finds them, `local` relative to the trash. None without a vault.
     fn trash_files(&self) -> Vec<Found> {
@@ -365,6 +379,7 @@ impl Index {
         files
     }
 
+    // ------------------------------------------------------------------------
     /// The trashed file `local` and its format: `local` must be a relative
     /// path that stays inside the trash ([`Error::InvalidPath`]) and name a
     /// markdown or YAML file ([`Error::InvalidFileType`]) that is there
@@ -449,6 +464,7 @@ pub(super) fn untrashed(local: &Path) -> PathBuf {
     local.with_file_name(&name[prefix.len()..])
 }
 
+// ----------------------------------------------------------------------------
 /// The `YYYYMMDD_hhmmss.` prefix [`Index::trash`] gives the trashed file
 /// `local` on a clash, with its dot; empty without one. The names the app
 /// gives files start `YYYYMMDDThhmm`, never like that.
@@ -463,6 +479,7 @@ pub(super) fn trash_prefix(local: &Path) -> &str {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// Whether `text` is a timestamp as [`DateTime::as_timestamp`] writes one
 /// for a moment: `YYYYMMDD_hhmmss`.
 fn is_trash_stamp(text: &str) -> bool {

@@ -134,6 +134,7 @@ pub fn check_client(cancel: &Cancel, client: &OAuthClient) -> Result<()> {
     known_client(client::execute_empty(req))
 }
 
+// ----------------------------------------------------------------------------
 /// `check_client`'s answer from the exchange's.
 fn known_client(exchanged: Result<()>) -> Result<()> {
     match exchanged {
@@ -311,6 +312,7 @@ pub(crate) fn refresh(cancel: &Cancel, oauth: &OAuth, refresh_token: &str) -> Re
     }
 }
 
+// ----------------------------------------------------------------------------
 /// A refresh's error: `Expired` where Google no longer takes the token,
 /// revoked or unused for months (`invalid_grant`), or issued to another
 /// client than the one it is refreshed with (`unauthorized_client`: the
@@ -620,6 +622,7 @@ pub struct SignInPages {
     pub outdated: (String, String),
 }
 
+// ----------------------------------------------------------------------------
 /// The page of `heading` and `line`, their text escaped.
 fn page((heading, line): &(String, String)) -> String {
     let escaped = |text: &str| {
@@ -678,6 +681,7 @@ const MAX_REQUEST_HEAD: usize = 64 * 1024;
 const READ_WITHIN: Duration = Duration::from_secs(10);
 const DRAIN_WITHIN: Duration = Duration::from_secs(2);
 
+// ----------------------------------------------------------------------------
 /// What is left until `deadline`, as a read timeout; `TimedOut` once it
 /// passed.
 fn time_left(deadline: Instant) -> std::io::Result<Duration> {

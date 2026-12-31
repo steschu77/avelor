@@ -16,6 +16,7 @@ const TESTS: &str = "#[cfg(test)]\nmod tests {";
 /// A module -> the modules it uses, each with the first file that does.
 type Uses = BTreeMap<String, BTreeMap<String, String>>;
 
+// ----------------------------------------------------------------------------
 #[test]
 fn the_hosts_modules_form_no_cycle() {
     let files = sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
@@ -27,6 +28,7 @@ fn the_hosts_modules_form_no_cycle() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn each_cycle_is_found() {
     let found = |files: &[(&str, &str)]| {
@@ -80,6 +82,7 @@ fn each_cycle_is_found() {
     assert_eq!(found(&none), [""; 0]);
 }
 
+// ----------------------------------------------------------------------------
 /// Every module's uses of another, the hubs left out.
 fn uses(files: &[(String, String)]) -> Uses {
     let modules: BTreeSet<&str> = files
@@ -105,6 +108,7 @@ fn uses(files: &[(String, String)]) -> Uses {
     uses
 }
 
+// ----------------------------------------------------------------------------
 /// The shortest cycle of each module that is in none named before.
 fn cycles(uses: &Uses) -> Vec<String> {
     let mut told = BTreeSet::new();
@@ -125,6 +129,7 @@ fn cycles(uses: &Uses) -> Vec<String> {
     out
 }
 
+// ----------------------------------------------------------------------------
 /// The shortest way from `start` along the uses back to it, both ends named.
 fn way_round<'a>(uses: &'a Uses, start: &'a String) -> Option<Vec<&'a String>> {
     let mut from: BTreeMap<&String, &String> = BTreeMap::new();
@@ -148,12 +153,14 @@ fn way_round<'a>(uses: &'a Uses, start: &'a String) -> Option<Vec<&'a String>> {
     None
 }
 
+// ----------------------------------------------------------------------------
 /// `watches/folders.rs` and `watches.rs` are `watches`.
 fn module(file: &str) -> &str {
     let first = file.split('/').next().unwrap_or(file);
     first.strip_suffix(".rs").unwrap_or(first)
 }
 
+// ----------------------------------------------------------------------------
 /// `text` without its comments and its tests.
 fn code(text: &str) -> String {
     let text = text.split(TESTS).next().unwrap_or(text);
@@ -163,6 +170,7 @@ fn code(text: &str) -> String {
         .join("\n")
 }
 
+// ----------------------------------------------------------------------------
 /// The names right after `crate::`, each of a group's.
 fn named(code: &str) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
@@ -190,12 +198,14 @@ fn named(code: &str) -> BTreeSet<String> {
     names
 }
 
+// ----------------------------------------------------------------------------
 fn word(text: &str) -> String {
     text.chars()
         .take_while(|c| c.is_alphanumeric() || *c == '_')
         .collect()
 }
 
+// ----------------------------------------------------------------------------
 /// Every source below `src`, its path from there and its text, in order.
 fn sources(src: &Path) -> Vec<(String, String)> {
     let mut files = Vec::new();
@@ -204,6 +214,7 @@ fn sources(src: &Path) -> Vec<(String, String)> {
     files
 }
 
+// ----------------------------------------------------------------------------
 fn walk(src: &Path, dir: &str, files: &mut Vec<(String, String)>) {
     for entry in fs::read_dir(src.join(dir)).unwrap() {
         let entry = entry.unwrap();

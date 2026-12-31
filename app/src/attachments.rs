@@ -21,6 +21,7 @@ use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::reader::{self, Engine, Kind, ReadError};
 use crate::texts::Text;
 
+// ----------------------------------------------------------------------------
 /// What the reading is called where its pick is refused
 /// (`AiAccounts::choose`).
 pub fn reading() -> Text {

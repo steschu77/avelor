@@ -195,11 +195,13 @@ struct MessageList {
     next_page_token: Option<String>,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 struct MessageRef {
     id: String,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 struct LabelList {
     #[serde(default)]
@@ -231,12 +233,14 @@ impl Message {
     }
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 struct Payload {
     #[serde(default)]
     headers: Vec<Header>,
 }
 
+// ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 struct Header {
     name: String,
@@ -383,6 +387,7 @@ pub fn is_over_limit(error: &Error) -> bool {
 mod tests {
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn query(filter: EmailFilter) -> String {
         filter.to_query()
     }

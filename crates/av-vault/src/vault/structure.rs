@@ -8,6 +8,7 @@ use super::{Changes, Index, SaveOutcome};
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     pub fn join_thread(
         &mut self,
         doc: &Id,
@@ -19,6 +20,7 @@ impl Index {
         self.update(doc, changes, |d| d.join_thread(*thread))
     }
 
+    // ------------------------------------------------------------------------
     /// Remove `doc` from the thread `thread`. A thread left with fewer than
     /// two members is dissolved: the remaining member leaves as well, and
     /// the thread's file is moved to `.trash` ([`Index::trash`]).
@@ -48,6 +50,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     pub fn join_project(
         &mut self,
         doc: &Id,
@@ -59,6 +62,7 @@ impl Index {
         self.update(doc, changes, |d| d.join_project(*project))
     }
 
+    // ------------------------------------------------------------------------
     pub fn leave_project(
         &mut self,
         doc: &Id,
@@ -70,6 +74,7 @@ impl Index {
         self.update(doc, changes, |d| d.leave_project(project))
     }
 
+    // ------------------------------------------------------------------------
     /// The members `thread` would be left with once `leaving` are gone, if
     /// that is fewer than two and so dissolves it; `None` if it survives. A
     /// dissolve rewrites those members, so they must be writable. A thread
@@ -93,6 +98,7 @@ impl Index {
         Ok(Some(remaining))
     }
 
+    // ------------------------------------------------------------------------
     /// Dissolve `thread`: `remaining` leave it, then its file is trashed.
     /// Stops at the first conflict, leaving the thread in place.
     pub(super) fn dissolve(

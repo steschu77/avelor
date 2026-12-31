@@ -49,6 +49,7 @@ struct ModelEntry {
     price: Option<PriceEntry>,
 }
 
+// ----------------------------------------------------------------------------
 /// `connect_ai`'s answer.
 #[derive(Serialize)]
 struct Connected {
@@ -56,6 +57,7 @@ struct Connected {
     models: Vec<ModelEntry>,
 }
 
+// ----------------------------------------------------------------------------
 /// `list_ai_models`' answer.
 #[derive(Serialize)]
 struct Models {

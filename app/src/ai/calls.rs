@@ -35,6 +35,7 @@ pub struct ReplyCalls {
 }
 
 impl PartialEq for Caller {
+    // ------------------------------------------------------------------------
     fn eq(&self, other: &Self) -> bool {
         self.id() == other.id()
     }

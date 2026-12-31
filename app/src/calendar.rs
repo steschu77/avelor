@@ -97,6 +97,7 @@ struct CalendarSync {
     auto_sync: bool,
 }
 
+// ----------------------------------------------------------------------------
 /// `calendar_sync`'s args: Google's id of one of the account's checked
 /// calendars.
 #[derive(Deserialize)]

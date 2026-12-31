@@ -53,6 +53,7 @@ struct Other {
 }
 
 impl Other {
+    // ------------------------------------------------------------------------
     fn of(doc: &Document) -> Self {
         let roles = doc.roles();
         Other {
@@ -315,6 +316,7 @@ struct Plan {
 }
 
 impl Plan {
+    // ------------------------------------------------------------------------
     fn of(index: &Index) -> Plan {
         let (own, aliases): (HashMap<Id, Id>, HashMap<Id, Id>) = index
             .aliases()
@@ -345,6 +347,7 @@ impl Plan {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The answer of a dry run.
     fn tidied(&self) -> Tidied {
         Tidied {
@@ -355,6 +358,7 @@ impl Plan {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The writable contacts the aliases name.
     fn keeping(&self, index: &Index) -> HashSet<Id> {
         let keeps = self.aliases.values().chain(self.own.values());
@@ -364,6 +368,7 @@ impl Plan {
             .collect()
     }
 
+    // ------------------------------------------------------------------------
     /// The aliases of `keep` to drop, as none of `kept`.
     fn gone(&self, keep: Id, kept: &HashSet<Id>) -> Vec<Id> {
         let aliases = self.aliases.iter().chain(&self.own);

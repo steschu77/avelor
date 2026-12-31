@@ -25,6 +25,7 @@ pub(crate) enum Photo {
 }
 
 impl Photo {
+    // ------------------------------------------------------------------------
     /// `entry`'s photo as it is on disk.
     pub(super) fn of(entry: &Entry) -> Result<Self> {
         let Some(path) = photo_path(entry) else {
@@ -40,12 +41,14 @@ impl Photo {
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     /// Where the photo of the contact `id` is, beside its file; `None`
     /// without one.
     pub fn photo_path(&self, id: &Id) -> Option<PathBuf> {
         photo_path(self.exact(id)?)
     }
 
+    // ------------------------------------------------------------------------
     /// Set the photo of the contact `id` to `jpeg`, written over the one it
     /// has or beside its file with its name and `.jpg`, and named in
     /// `contact.photo`; `None` removes it. A conflict writes nothing. Its
@@ -117,6 +120,7 @@ impl Index {
         Ok(SaveOutcome::Saved)
     }
 
+    // ------------------------------------------------------------------------
     /// Put `photo`, a step's, as `id`'s: written to the file its contact
     /// names, or the file it named before, at `was`, removed.
     pub(super) fn put_photo(
@@ -151,6 +155,7 @@ pub(super) fn photo_path(entry: &Entry) -> Option<PathBuf> {
     Some(entry.path.with_file_name(original_file(&entry.doc)?))
 }
 
+// ----------------------------------------------------------------------------
 /// The name of a photo of the contact whose file is `local`: its own with
 /// `jpg` for its extension, so the two sort together and the photo follows
 /// the contact's name (`filename::original_renamed`).
@@ -158,12 +163,14 @@ fn photo_name(local: &Path) -> Option<String> {
     Some(format!("{}.jpg", local.file_stem()?.to_str()?))
 }
 
+// ----------------------------------------------------------------------------
 fn name_photo(doc: &mut crate::document::Document, name: Option<String>) {
     let mut contact = doc.roles().contact.clone().unwrap_or_default();
     contact.photo = name;
     doc.set_contact(Some(contact));
 }
 
+// ----------------------------------------------------------------------------
 /// Remove the photo file at `path`, if it is there.
 fn remove_photo(path: &Path) -> Result<()> {
     match fs::remove_file(path) {

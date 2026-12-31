@@ -86,6 +86,7 @@ impl Method {
 }
 
 impl fmt::Display for Method {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str(self.as_str())
     }

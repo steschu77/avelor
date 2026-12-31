@@ -33,7 +33,7 @@ const FULL: &str =
 const CAL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b50";
 const EV: &str = "01a0e1cc-a24c-7490-82fe-e75669985b51";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn calendar_file() -> (&'static str, String) {
     let text = format!(
         "id: {CAL}\ntitle: Personal\nremote:\n  account: {CONNECTED}\n  remote:\n  - calendar-id: cal1\ncalendar: {{}}\n"
@@ -41,7 +41,7 @@ fn calendar_file() -> (&'static str, String) {
     ("Calendar/personal.cal.yaml", text)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn event_file() -> (&'static str, String) {
     let text = format!(
         "---\nid: {EV}\ntitle: Dentist at 10\ndate: 2026-10-05T08:00:00Z\nremote:\n  account: {CONNECTED}\n  remote:\n  - event-id: abc\n  - calendar-id: cal1\n  - etag: '\"1\"'\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\n---\nLocal body\n"
@@ -49,7 +49,7 @@ fn event_file() -> (&'static str, String) {
     ("Calendar/Personal/dentist.evt.md", text)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A weekly recurring event synced into `CAL`, its occurrence of Oct 12 moved
 /// to the 13th.
 fn recurring_file() -> (&'static str, String) {
@@ -59,12 +59,12 @@ fn recurring_file() -> (&'static str, String) {
     ("Calendar/Personal/dentist.evt.md", text)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn connected() -> Id {
     Id::parse(CONNECTED).unwrap()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The job's end among `sent`: the last `job` event; a sync the user
 /// started tells it in a `notice` after it.
 fn ended(sent: &[Value]) -> &Value {
@@ -74,7 +74,7 @@ fn ended(sent: &[Value]) -> &Value {
         .expect("the job's end")
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A sync of `CAL` that has started, planned with `events`; its job.
 fn begin(h: &mut Harness, events: HashMap<PathBuf, (Id, String)>) -> Id {
     let job_id = h
@@ -93,7 +93,7 @@ fn begin(h: &mut Harness, events: HashMap<PathBuf, (Id, String)>) -> Id {
     job_id
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The auto-sync of `cal1`, switched on.
 fn switch_on(h: &mut Harness) -> SourceKey {
     let args = json!({ "account": CONNECTED, "calendar": "cal1", "enabled": true });
@@ -102,7 +102,7 @@ fn switch_on(h: &mut Harness) -> SourceKey {
     (connected(), "cal1".to_string())
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn listed(full: bool) -> Result<Changes> {
     Ok(Changes {
         deltas: Vec::new(),
@@ -112,7 +112,7 @@ fn listed(full: bool) -> Result<Changes> {
     })
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_sync_is_refused_before_any_job() {
     let mut h = with_google("calendar-refused", FULL, &[]);
@@ -148,7 +148,7 @@ fn a_sync_is_refused_before_any_job() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_sync_writes_its_events_and_finishes_the_accounts_sync() {
     let mut h = with_google("calendar-apply", FULL, &[calendar_file()]);
@@ -209,7 +209,7 @@ fn a_sync_writes_its_events_and_finishes_the_accounts_sync() {
     assert!(h.app.calendar.sync.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_conflict_keeps_the_vault_version_beside_googles() {
     let mut h = with_google("calendar-conflict", FULL, &[calendar_file(), event_file()]);
@@ -252,7 +252,7 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
     assert_eq!(shown(&job["data"]["summary"]), "1 conflict");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Apply `effect` as the sync of `CAL` planned with the event `id` at `path`.
 fn sync_effect(h: &mut Harness, path: PathBuf, id: Id, effect: Effect) {
     let job_id = begin(h, HashMap::from([(path, (id, String::new()))]));
@@ -265,7 +265,7 @@ fn sync_effect(h: &mut Harness, path: PathBuf, id: Id, effect: Effect) {
     h.take();
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_event_pushed_first_stays_by_whom_it_was() {
     let text = format!(
@@ -294,7 +294,7 @@ fn an_event_pushed_first_stays_by_whom_it_was() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_edit_pushed_since_is_undone_keeping_the_push() {
     let mut h = with_google(
@@ -332,7 +332,7 @@ fn an_edit_pushed_since_is_undone_keeping_the_push() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_delete_pushed_since_is_not_undone() {
     let mut h = with_google(
@@ -360,7 +360,7 @@ fn a_delete_pushed_since_is_not_undone() {
     assert!(h.app.vault.index().get(&id).is_none(), "still in the trash");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_recurring_event_takes_googles_instances_and_its_conflict_copy_doesnt() {
     let mut h = with_google(
@@ -427,7 +427,7 @@ fn a_recurring_event_takes_googles_instances_and_its_conflict_copy_doesnt() {
     assert!(copy.exceptions.is_empty() && !copy.schedule.is_empty());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// An event file in the trash at `path`: synced from `account` as Google's
 /// `gone`, of the calendar entity `calendar`, with `status`.
 fn trashed_event(
@@ -443,7 +443,7 @@ fn trashed_event(
     (path, text)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The job for `cal1`, two-way if `push`, and its planned events.
 fn planned(h: &Harness, push: bool) -> (SyncJob, PlannedEvents) {
     let source = find_source(&h.app, connected(), "cal1").unwrap();
@@ -451,7 +451,7 @@ fn planned(h: &Harness, push: bool) -> (SyncJob, PlannedEvents) {
     build_job(&h.app, connected(), calendar, &source, push, None)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn two_way_jobs_take_the_calendars_deleted_events() {
     let other = Id::generate().to_string();
@@ -494,7 +494,7 @@ fn two_way_jobs_take_the_calendars_deleted_events() {
     assert!(job.calendar.events.is_empty(), "pull only: no deletes");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_calendar_google_lets_you_only_see_syncs_one_way() {
     let checked = |access: &str| {
@@ -517,7 +517,7 @@ fn a_calendar_google_lets_you_only_see_syncs_one_way() {
     assert!(waiting_push(&h.app, &id).is_some());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_calendar_entity_names_its_access() {
     let checked = |scope: &str, access: &str| {
@@ -554,7 +554,7 @@ fn a_calendar_entity_names_its_access() {
     assert_eq!(entity["data"]["access"], "two-way", "checked, posted again");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Check or uncheck the calendar `cal2`, Work, in the connected account.
 fn check_work(h: &mut Harness, selected: bool) -> Vec<Value> {
     let calendar = json!({ "id": "cal2", "name": "Work", "color": null, "access": "writer" });
@@ -562,13 +562,13 @@ fn check_work(h: &mut Harness, selected: bool) -> Vec<Value> {
     h.call("set_calendar_source", args)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn calendar_files(h: &Harness) -> usize {
     let is_calendar = |path: &&PathBuf| path.to_string_lossy().ends_with(".cal.yaml");
     h.files().keys().filter(is_calendar).count()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn checking_a_calendar_makes_its_entity_once() {
     let mut h = with_google("calendar-check", FULL, &[calendar_file()]);
@@ -597,7 +597,7 @@ fn checking_a_calendar_makes_its_entity_once() {
     assert_eq!(calendar_files(&h), 2, "no step");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_calendar_entity_that_cant_be_made_leaves_the_check() {
     let not_a_folder = ("Calendar", "a file".to_string());
@@ -610,7 +610,7 @@ fn a_calendar_entity_that_cant_be_made_leaves_the_check() {
     assert!(find_calendar(&h.app, connected(), "cal2").is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_calendar_checked_while_the_vault_is_indexed_isnt_made_twice() {
     let access = "  scopes:\n    - calendar: full\n";
@@ -626,7 +626,7 @@ fn a_calendar_checked_while_the_vault_is_indexed_isnt_made_twice() {
     assert_eq!(calendar_files(&h), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Move the event `EV` to `cal2`, checked but never synced; its entity.
 fn move_to_work(h: &mut Harness) -> Id {
     check_work(h, true);
@@ -637,7 +637,7 @@ fn move_to_work(h: &mut Harness) -> Id {
     work
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_event_moves_into_a_calendar_never_synced() {
     let files = [calendar_file(), event_file()];
@@ -654,7 +654,7 @@ fn an_event_moves_into_a_calendar_never_synced() {
     assert!(moved.wants_push("cal2"));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_move_pushed_since_is_undone_and_waits_to_be_moved_back() {
     let files = [calendar_file(), event_file()];
@@ -689,11 +689,11 @@ fn a_move_pushed_since_is_undone_and_waits_to_be_moved_back() {
     assert!(back.wants_push("cal1"), "its old calendar's sync moves it");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// An account whose `cal1` Google lets it only see.
 const READER: &str = "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n    access: reader\n";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_read_only_calendars_event_keeps_googles_fields() {
     let mut h = with_google("calendar-kept", READER, &[calendar_file(), event_file()]);
@@ -747,7 +747,7 @@ fn a_read_only_calendars_event_keeps_googles_fields() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn googles_kind_of_event_is_kept_and_a_kept_one_locked() {
     let mut h = with_google("calendar-kinds", FULL, &[calendar_file(), event_file()]);
@@ -800,7 +800,7 @@ fn googles_kind_of_event_is_kept_and_a_kept_one_locked() {
     assert_eq!(reply(&sent)["ok"]["changed"], json!([EV]));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_read_only_calendars_event_isnt_deleted_or_made() {
     let mut h = with_google(
@@ -818,7 +818,7 @@ fn a_read_only_calendars_event_isnt_deleted_or_made() {
     assert_eq!(reply(&sent)["err"]["code"], "invalid_argument");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_move_stays_between_the_accounts_two_way_calendars() {
     let accounts = "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n  - id: cal2\n    name: Work\n  - id: cal3\n    name: Holidays\n    access: reader\n";
@@ -867,7 +867,7 @@ fn a_move_stays_between_the_accounts_two_way_calendars() {
     assert!(local.wants_push("cal2"), "its new calendar's sync moves it");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
     let accounts = "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n  - id: cal3\n    name: Holidays\n    access: reader\n";
@@ -920,7 +920,7 @@ fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
     assert!(event.path.to_string_lossy().contains(".dentist."));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_copied_event_is_one_of_its_own_to_google_once_its_card_is_left() {
     let mut h = with_google("calendar-copy", FULL, &[calendar_file(), event_file()]);
@@ -956,7 +956,7 @@ fn a_copied_event_is_one_of_its_own_to_google_once_its_card_is_left() {
     assert!(reply(&sent)["ok"]["id"].is_string(), "{sent:?}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_event_moved_to_another_calendar_is_left_to_it() {
     let accounts = "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n  - id: cal2\n    name: Work\n";
@@ -998,7 +998,7 @@ fn an_event_moved_to_another_calendar_is_left_to_it() {
     assert!(job.calendar.elsewhere.is_empty());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_event_whose_file_is_deleted_outside_stays_in_google() {
     let (path, text) = synced_event_file("calendar-gone-0");
@@ -1010,7 +1010,7 @@ fn an_event_whose_file_is_deleted_outside_stays_in_google() {
     assert!(job.calendar.events.is_empty(), "nothing to delete there");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
     let files = [calendar_file(), synced_event_file("calendar-delete-0")];
@@ -1064,7 +1064,7 @@ fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
     assert_eq!(event.unwrap().status.as_deref(), Some(CANCELLED));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
     let files = [calendar_file(), synced_event_file("calendar-back-0")];
@@ -1111,7 +1111,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
     assert!(h.app.vault.index().entry(&id).is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_calendars_auto_sync_is_switched_on_and_off() {
     let mut h = with_google("calendar-auto-set", FULL, &[]);
@@ -1141,7 +1141,7 @@ fn a_calendars_auto_sync_is_switched_on_and_off() {
     assert_eq!(sent[0]["err"]["code"], "invalid_argument");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
     let mut h = with_google("calendar-auto-wait", FULL, &[calendar_file()]);
@@ -1178,7 +1178,7 @@ fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
     assert!(!h.app.indexing() && h.app.calendar.auto.listing.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     let synced = format!(
@@ -1221,7 +1221,7 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     assert!(next <= DateTime::now(), "again at the next tick");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     let mut h = with_google("calendar-auto-indexing", FULL, &[calendar_file()]);
@@ -1237,7 +1237,7 @@ fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     assert_eq!(calendar_files(&h), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_auto_syncs_failures_are_shown_until_a_run_succeeds() {
     let mut h = with_google("calendar-auto-failing", FULL, &[calendar_file()]);
@@ -1268,7 +1268,7 @@ fn an_auto_syncs_failures_are_shown_until_a_run_succeeds() {
     assert_eq!(run(&mut h, failed()), 1, "failing again");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `event_file` as last synced: its snapshot recorded (worked out in a
 /// vault of its own, `name`).
 fn synced_event_file(name: &str) -> (&'static str, String) {
@@ -1280,14 +1280,14 @@ fn synced_event_file(name: &str) -> (&'static str, String) {
     (path, text.replace("  - etag:", &recorded))
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The calendar's next auto-sync, put 10 minutes out.
 fn not_due(h: &mut Harness, key: &SourceKey) {
     let next = DateTime::now().plus_seconds(600);
     h.app.calendar.auto.next.insert(key.clone(), next);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_edit_that_waits_to_be_pushed_makes_the_calendar_due() {
     let files = [calendar_file(), synced_event_file("calendar-due-edit-0")];
@@ -1308,7 +1308,7 @@ fn an_edit_that_waits_to_be_pushed_makes_the_calendar_due() {
     assert!(!next.contains_key(&key), "due: the title is pushed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_edit_undone_after_its_push_makes_the_calendar_due() {
     let files = [calendar_file(), synced_event_file("calendar-due-undo-0")];
@@ -1339,7 +1339,7 @@ fn an_edit_undone_after_its_push_makes_the_calendar_due() {
     assert!(!next.contains_key(&key), "due: the undone title is pushed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_change_taken_in_that_waits_to_be_pushed_makes_the_calendar_due() {
     let files = [
@@ -1358,7 +1358,7 @@ fn a_change_taken_in_that_waits_to_be_pushed_makes_the_calendar_due() {
     assert!(!next.contains_key(&key), "due: the body is pushed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_event_in_edit_mode_is_synced_when_the_edit_ends() {
     let mut h = with_google("calendar-editing", FULL, &[calendar_file(), event_file()]);
@@ -1403,7 +1403,7 @@ fn an_event_in_edit_mode_is_synced_when_the_edit_ends() {
     assert!(!h.app.documents.is_editing(&ev), "a vault opened");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_window_active_again_syncs_what_hasnt_looked_at_google_lately() {
     let mut h = with_google("calendar-activated", FULL, &[calendar_file()]);
@@ -1426,7 +1426,7 @@ fn the_window_active_again_syncs_what_hasnt_looked_at_google_lately() {
     assert_eq!(auto(&mut h, 10), (false, false, true), "10 seconds ago");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_first_sync_reaches_back_a_year() {
     let now = DateTime::from_unix_millis(1_790_000_000_000);
@@ -1436,6 +1436,7 @@ fn a_first_sync_reaches_back_a_year() {
     );
 }
 
+// ----------------------------------------------------------------------------
 fn timed(date_time: &str, time_zone: &str) -> Option<EventTime> {
     Some(EventTime {
         date_time: Some(date_time.into()),
@@ -1444,6 +1445,7 @@ fn timed(date_time: &str, time_zone: &str) -> Option<EventTime> {
     })
 }
 
+// ----------------------------------------------------------------------------
 fn google_event() -> GoogleEvent {
     GoogleEvent {
         id: Some("abc".into()),
@@ -1477,6 +1479,7 @@ fn google_event() -> GoogleEvent {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// Google's instance of `google_event()` that it starts at `original`.
 fn google_instance(original: &str, start: &str, end: &str) -> GoogleEvent {
     GoogleEvent {
@@ -1490,6 +1493,7 @@ fn google_instance(original: &str, start: &str, end: &str) -> GoogleEvent {
     }
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn instances_keep_what_differs_from_their_recurring_event() {
     let recurring = from_google(&google_event());
@@ -1541,6 +1545,7 @@ fn instances_keep_what_differs_from_their_recurring_event() {
     assert!(exception_of(&no_original, &recurring).is_none());
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn all_day_instances_keep_dates() {
     let day = |date: &str| {
@@ -1570,6 +1575,7 @@ fn all_day_instances_keep_dates() {
     assert_eq!(back.start, day("2026-12-26"));
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn what_a_recurring_event_keeps_compares_equal_to_googles_instance() {
     let remote = google_event();
@@ -1586,6 +1592,7 @@ fn what_a_recurring_event_keeps_compares_equal_to_googles_instance() {
     assert_eq!(local.snapshot, calendar_sync::snapshot(&normalize(&remote)));
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_occurrences_own_keys_stay_whatever_google_says() {
     let original = "2026-10-12T10:00:00+02:00";
@@ -1628,6 +1635,7 @@ fn an_occurrences_own_keys_stay_whatever_google_says() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_schedule_with_an_end_goes_to_google_and_back() {
     for rule in [
@@ -1647,6 +1655,7 @@ fn a_schedule_with_an_end_goes_to_google_and_back() {
     }
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn google_events_map_to_utc_and_markdown() {
     let fields = from_google(&google_event());
@@ -1665,6 +1674,7 @@ fn google_events_map_to_utc_and_markdown() {
     assert_eq!(back.id, None, "a pushable payload");
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn an_arrival_in_another_zone_keeps_its_zone_both_ways() {
     let flight = GoogleEvent {
@@ -1694,6 +1704,7 @@ fn an_arrival_in_another_zone_keeps_its_zone_both_ways() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_pull_keeps_a_trips_fields() {
     let mut doc = event_entity(&google_event(), Id::generate(), connected(), "cal1");
@@ -1724,6 +1735,7 @@ fn a_pull_keeps_a_trips_fields() {
     assert_eq!(event.start.unwrap().as_iso8601(), "2026-10-05T09:00:00Z");
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn normalize_is_stable() {
     let once = normalize(&google_event());
@@ -1734,6 +1746,7 @@ fn normalize_is_stable() {
     );
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn markdown_bodies_survive_the_html_round_trip() {
     // What `html::to_markdown` keeps. Headings, code and tables come
@@ -1768,6 +1781,7 @@ fn markdown_bodies_survive_the_html_round_trip() {
     assert!(unstable.is_empty(), "{unstable:#?}");
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn plain_descriptions_keep_their_lines() {
     let event = GoogleEvent {
@@ -1783,6 +1797,7 @@ fn plain_descriptions_keep_their_lines() {
     assert!(looks_like_html("a<br>b"));
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn all_day_events_keep_dates() {
     let event = GoogleEvent {
@@ -1811,6 +1826,7 @@ fn all_day_events_keep_dates() {
     assert_eq!(end.date.as_deref(), Some("2026-12-25"), "a day long");
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn guests_are_only_pulled() {
     let names: Vec<String> = guests_of(&google_event())
@@ -1824,6 +1840,7 @@ fn guests_are_only_pulled() {
     assert_eq!(normalize(&google_event()).attendees, None, "never pushed");
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_google_event_becomes_an_event_entity_that_snapshots_like_it() {
     let remote = google_event();
@@ -1856,6 +1873,7 @@ fn a_google_event_becomes_an_event_entity_that_snapshots_like_it() {
     assert_eq!(reloaded.date(), from_google(&remote).start);
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn summaries_name_what_happened() {
     assert_eq!(words(&Counts::default().summary()), "nothing new");
@@ -1873,7 +1891,7 @@ fn summaries_name_what_happened() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_calendars_listed_make_the_checked_ones_entities() {
     let checked =

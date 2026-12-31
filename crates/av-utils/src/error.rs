@@ -186,6 +186,7 @@ impl Error {
 
 // ----------------------------------------------------------------------------
 impl std::fmt::Display for Error {
+    // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let err = format!("{:?}", self);
         f.write_str(&err)
@@ -197,6 +198,7 @@ impl std::error::Error for Error {}
 
 // ----------------------------------------------------------------------------
 impl From<std::io::Error> for Error {
+    // ------------------------------------------------------------------------
     fn from(err: std::io::Error) -> Self {
         Error::FileIo { err }
     }
@@ -204,6 +206,7 @@ impl From<std::io::Error> for Error {
 
 // ----------------------------------------------------------------------------
 impl From<std::string::FromUtf8Error> for Error {
+    // ------------------------------------------------------------------------
     fn from(err: std::string::FromUtf8Error) -> Self {
         Error::FromUtf8 { err }
     }
@@ -211,6 +214,7 @@ impl From<std::string::FromUtf8Error> for Error {
 
 // ----------------------------------------------------------------------------
 impl From<std::string::FromUtf16Error> for Error {
+    // ------------------------------------------------------------------------
     fn from(err: std::string::FromUtf16Error) -> Self {
         Error::FromUtf16 { err }
     }
@@ -218,6 +222,7 @@ impl From<std::string::FromUtf16Error> for Error {
 
 // ----------------------------------------------------------------------------
 impl From<serde_json::Error> for Error {
+    // ------------------------------------------------------------------------
     fn from(err: serde_json::Error) -> Self {
         Error::Serde {
             line: err.line(),
@@ -229,6 +234,7 @@ impl From<serde_json::Error> for Error {
 
 // ----------------------------------------------------------------------------
 impl From<serde_yaml_ng::Error> for Error {
+    // ------------------------------------------------------------------------
     fn from(err: serde_yaml_ng::Error) -> Self {
         let (line, column) = err.location().map_or((0, 0), |l| (l.line(), l.column()));
         Error::Serde {
@@ -242,6 +248,7 @@ impl From<serde_yaml_ng::Error> for Error {
 // ----------------------------------------------------------------------------
 #[cfg(target_os = "windows")]
 impl From<windows::core::Error> for Error {
+    // ------------------------------------------------------------------------
     fn from(err: windows::core::Error) -> Self {
         Error::Win32 { code: err.code().0 }
     }
@@ -250,6 +257,7 @@ impl From<windows::core::Error> for Error {
 // ----------------------------------------------------------------------------
 #[cfg(target_os = "linux")]
 impl From<glib::error::BoolError> for Error {
+    // ------------------------------------------------------------------------
     fn from(err: glib::error::BoolError) -> Self {
         Error::Gtk {
             msg: err.to_string(),

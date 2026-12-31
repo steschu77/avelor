@@ -20,7 +20,7 @@ const WATCH_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b40";
 const IMPORTED_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b41";
 const OLLAMA_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b42";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A harness whose vault has an images watch on the folder `scans`
 /// beside it, which holds `a.jpg`, `b.jpg` and `c.jpg`; `c.jpg` is in the
 /// vault already. And that folder.
@@ -28,7 +28,7 @@ fn with_scans(name: &str) -> (Harness, PathBuf) {
     with_scans_and(name, &[])
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `with_scans`, with the vault files `more` too (an AI account).
 fn with_scans_and(name: &str, more: &[(&str, String)]) -> (Harness, PathBuf) {
     let mut h = Harness::new(name);
@@ -60,7 +60,7 @@ fn with_scans_and(name: &str, more: &[(&str, String)]) -> (Harness, PathBuf) {
     (h, folder)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A harness whose vault has a PDF watch on the folder `pdfs` beside it,
 /// reading with the Ollama account `account` if given (else with no
 /// pick), which holds a bill with a text layer, a lease of two scanned
@@ -111,7 +111,7 @@ fn with_pdf_watch(name: &str, account: Option<String>) -> (Harness, PathBuf) {
     (h, folder)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Read `files` of the watch to the end: what the page got.
 fn read_all(h: &mut Harness, files: &[&str]) -> Vec<Value> {
     let args = json!({ "watch": WATCH_ID, "files": files });
@@ -121,14 +121,14 @@ fn read_all(h: &mut Harness, files: &[&str]) -> Vec<Value> {
     parse(&h.wait_for(|sent| sent.iter().any(ended)))
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The last `scan_page` of `file` in `sent`.
 fn last_page<'a>(sent: &'a [Value], file: &str) -> &'a Value {
     let mut pages = sent.iter().filter(|m| m["ev"] == "scan_page");
     &pages.rfind(|m| m["data"]["file"] == file).unwrap()["data"]
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Keep `text` as what the file `name` of `folder` read to.
 fn read_page(h: &mut Harness, folder: &Path, name: &str, text: &str) {
     let file = FolderFile::read(folder, name).unwrap();
@@ -142,7 +142,7 @@ fn read_page(h: &mut Harness, folder: &Path, name: &str, text: &str) {
     h.app.scans.cache.insert(file.path, ocr);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn pages_become_one_document() {
     let watch = Id::generate();
@@ -188,7 +188,7 @@ fn pages_become_one_document() {
     assert_eq!(doc.title(), "scan_0806", "the first file's name");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_import_keeps_a_single_image_and_hands_its_documents_to_the_analysis() {
     let answer = r#"{"title": "Brief der Stadtwerke", "date": "2020-03-01", "type": "letter"}"#;
@@ -259,7 +259,7 @@ fn an_import_keeps_a_single_image_and_hands_its_documents_to_the_analysis() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_pdf_watch_reads_text_layers_scans_by_page_and_imports_encrypted_pdfs() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -328,7 +328,7 @@ fn a_pdf_watch_reads_text_layers_scans_by_page_and_imports_encrypted_pdfs() {
     assert!(text.unwrap().ends_with("Seite eins\n\nSeite zwei\n"));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn without_a_model_a_pdf_watch_reads_text_layers_only() {
     let (mut h, _) = with_pdf_watch("scan-pdf-no-model", None);
@@ -343,7 +343,7 @@ fn without_a_model_a_pdf_watch_reads_text_layers_only() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn pages_read_again_replace_their_documents_text_only_whole() {
     let (mut h, folder) = with_scans("scan-replace");
@@ -387,7 +387,7 @@ fn pages_read_again_replace_their_documents_text_only_whole() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn import_waits_for_the_index() {
     let (mut h, folder) = with_scans("scan-import-indexing");
@@ -406,7 +406,7 @@ fn import_waits_for_the_index() {
     h.wait_indexed();
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_watch_whose_analysis_has_no_working_pick_neither_reads_nor_imports() {
     let (mut h, folder) = with_scans("scan-analysis-blocked");
@@ -432,7 +432,7 @@ fn a_watch_whose_analysis_has_no_working_pick_neither_reads_nor_imports() {
     assert!(!origins.contains_key("a.jpg"), "nothing imported");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_watch_reads_the_files_of_its_type() {
     assert_eq!(readable(WatchKind::Images, "a.JPG"), Ok(Kind::Image));
@@ -444,7 +444,7 @@ fn a_watch_reads_the_files_of_its_type() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A JPEG of a gray `width` x 100 frame, its headers only.
 fn jpeg(width: u16) -> Vec<u8> {
     let mut out = vec![0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 100];
@@ -453,7 +453,7 @@ fn jpeg(width: u16) -> Vec<u8> {
     out
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A gray PNG of one pixel.
 fn png() -> Vec<u8> {
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
@@ -471,7 +471,7 @@ fn png() -> Vec<u8> {
     out
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_document_of_several_images_keeps_them_as_one_pdf() {
     let (mut h, folder) = with_scans("scan-import-pdf-original");
@@ -497,7 +497,7 @@ fn a_document_of_several_images_keeps_them_as_one_pdf() {
     assert!(doc.page(2).unwrap().cover > 0.9, "the PNG's page");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn import_writes_read_pages_and_says_why_not_the_others() {
     let (mut h, folder) = with_scans("scan-import");
@@ -548,7 +548,7 @@ fn import_writes_read_pages_and_says_why_not_the_others() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_listing_tells_what_is_read_and_what_is_in_the_vault() {
     let (mut h, folder) = with_scans("scan-list");
@@ -567,7 +567,7 @@ fn the_listing_tells_what_is_read_and_what_is_in_the_vault() {
     assert_eq!(listing["job"], Value::Null, "nothing is being read");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_read_pauses_before_its_next_page_at_the_spend_limit() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -620,7 +620,7 @@ fn a_read_pauses_before_its_next_page_at_the_spend_limit() {
     assert_eq!(sent[0]["err"]["code"], "spend_limit");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_page_whose_answer_is_cut_off_fails() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -640,7 +640,7 @@ fn a_page_whose_answer_is_cut_off_fails() {
     assert_eq!(requests[0]["options"]["num_predict"], reader::PAGE_TOKENS);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn files_that_join_a_read_take_the_newest_pick() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -680,7 +680,7 @@ fn files_that_join_a_read_take_the_newest_pick() {
     assert_eq!(models, ["m", "n"]);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn requests_for_unknown_watches_accounts_and_files_are_refused() {
     let (mut h, folder) = with_scans("scan-refused");
@@ -729,7 +729,7 @@ fn requests_for_unknown_watches_accounts_and_files_are_refused() {
     assert_eq!(shown(&sent[0]["err"]["text"]), message);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn titles_come_from_the_first_heading_or_line() {
     let letter = "Stadtwerke Springfield\nMain Street 1\n\n## Rechnung Nr. 4711\n\nText";
@@ -741,7 +741,7 @@ fn titles_come_from_the_first_heading_or_line() {
     assert_eq!(title_of(""), "");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn statuses_and_summaries_read_well() {
     fn json(status: PageStatus) -> String {
@@ -785,7 +785,7 @@ fn statuses_and_summaries_read_well() {
     assert_eq!(words(&ReadCounts::default().summary()), "nothing to read");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn only_files_in_the_folder_open_and_stamps_tell_changes() {
     let dir = std::env::temp_dir().join(format!("avelor-scan-test-{}", Id::generate()));
@@ -814,7 +814,7 @@ fn only_files_in_the_folder_open_and_stamps_tell_changes() {
     assert!(stamp == file.stamp() && stamp != changed.stamp());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A read of `a.jpg` and `b.jpg` paused by a server out of reach: its vault
 /// and job. The server is at `address` from now on, and offers `m` and `n`.
 fn paused_then_at(name: &str, address: String) -> (Harness, Id) {
@@ -833,7 +833,7 @@ fn paused_then_at(name: &str, address: String) -> (Harness, Id) {
     (h, job)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `job` resumed and run to its end: its summary.
 fn resumed(h: &mut Harness, job: Id) -> String {
     let ended = |sent: &[String]| sent.iter().any(|t| t.contains(r#""state":"done""#));
@@ -842,7 +842,7 @@ fn resumed(h: &mut Harness, job: Id) -> String {
     shown(&job["data"]["summary"])
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_model_switched_while_paused_reads_the_rest() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -860,7 +860,7 @@ fn a_model_switched_while_paused_reads_the_rest() {
     assert_eq!(models, ["n", "n"]);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_read_whose_watch_is_gone_ends() {
     let (mut h, job) = paused_then_at("scan-watch-gone", "http://127.0.0.1:9".to_string());
@@ -869,7 +869,7 @@ fn a_read_whose_watch_is_gone_ends() {
     assert!(h.app.scans.read.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn scans_kept_for_this_pc_wait_for_a_model_here() {
     let requests = Arc::new(Mutex::new(Vec::new()));

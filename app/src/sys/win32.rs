@@ -75,10 +75,12 @@ pub fn release_memory() {}
 pub struct FolderWatch;
 
 impl FolderWatch {
+    // ------------------------------------------------------------------------
     pub fn new(_ring: impl Fn() + 'static) -> Self {
         Self
     }
 
+    // ------------------------------------------------------------------------
     pub fn set(&mut self, _folders: Vec<std::path::PathBuf>) -> bool {
         false
     }

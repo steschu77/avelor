@@ -508,6 +508,7 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     /// The app closes the window (`UiQueue::close_window`). Refused
     /// like `WM_CLOSE` while a dialog or a handler runs; closing again asks
     /// again.
@@ -520,6 +521,7 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     /// Windows asks whether the session may end: yes, at once -- the app
     /// never blocks it, and the page isn't asked
     /// (`architecture.md#principles`, principle 8).
@@ -531,6 +533,7 @@ impl WindowProc {
         LRESULT(1)
     }
 
+    // ------------------------------------------------------------------------
     /// Windows ends the session (`WM_ENDSESSION`), or doesn't after all:
     /// `App` keeps what only it has (`close::on_session_end`), without
     /// asking the page -- the UI thread never waits for it. A handler holding
@@ -546,6 +549,7 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     fn on_size(&self, maximized: bool, cx: i32, cy: i32) -> LRESULT {
         // Maximize and restore don't end a size/move drag, so
         // `WM_EXITSIZEMOVE` never sees them; save on the change itself.
@@ -570,6 +574,7 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     fn on_set_focus(&self) -> LRESULT {
         let controller = self.controller.borrow().clone();
         if let Some(controller) = controller {
@@ -578,6 +583,7 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     /// The window became active (or inactive). Back from another program,
     /// the page looks at the files it shows: one may have been changed
     /// there (`saving.md#held-saves`); so may a calendar in Google
@@ -589,6 +595,7 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     /// The clock ticked: the app starts what is due, from the UI queue
     /// like every other way in.
     fn on_clock(&self) -> LRESULT {
@@ -596,6 +603,7 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     /// A move or resize drag ended: save the new size once, rather than on
     /// every intermediate `WM_SIZE`.
     fn on_exit_size_move(&self) -> LRESULT {
@@ -603,12 +611,14 @@ impl WindowProc {
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     /// Run every queued task.
     fn on_task(&self) -> LRESULT {
         self.shell.run_tasks();
         LRESULT(0)
     }
 
+    // ------------------------------------------------------------------------
     /// Hand the window state to the shell, which persists it. The size is
     /// the restored (non-maximized) one from the window placement, so
     /// maximizing never overwrites it. Fullscreen isn't kept: the window

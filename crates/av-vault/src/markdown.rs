@@ -476,12 +476,14 @@ mod tests {
 
     // --- the editor's mapping table (mirrored in markdown.selftest.js) ---
 
+    // ------------------------------------------------------------------------
     #[test]
     fn paragraphs() {
         assert_eq!(to_html("text"), "<p>text</p>");
         assert_eq!(to_html("a\n\nb\n"), "<p>a</p><p>b</p>");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn inline_emphasis_and_code() {
         assert_eq!(to_html("**text**"), "<p><strong>text</strong></p>");
@@ -491,6 +493,7 @@ mod tests {
         assert_eq!(to_html("`text`"), "<p><code>text</code></p>");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn combined_emphasis() {
         // CommonMark (and pulldown-cmark) nest ***x*** as <em><strong>, the
@@ -508,6 +511,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn headings() {
         assert_eq!(to_html("# text"), "<h1>text</h1>");
@@ -519,12 +523,14 @@ mod tests {
         assert_eq!(to_html("##"), "<h2></h2>");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn bullet_list() {
         assert_eq!(to_html("- a\n- b"), "<ul><li>a</li><li>b</li></ul>");
         assert_eq!(to_html("* a\n* b"), "<ul><li>a</li><li>b</li></ul>");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn nested_lists_indented_to_marker_width() {
         assert_eq!(
@@ -537,6 +543,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn blockquote_paragraphs() {
         assert_eq!(
@@ -553,6 +560,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn fenced_code_block_is_bare_pre_with_br() {
         assert_eq!(
@@ -573,6 +581,7 @@ mod tests {
 
     // --- editor DOM invariants ---
 
+    // ------------------------------------------------------------------------
     #[test]
     fn no_whitespace_between_blocks() {
         let html = to_html("# Title\n\ntext\n\n- a\n\n> q\n");
@@ -583,12 +592,14 @@ mod tests {
         assert!(!html.contains(">\n<"));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn empty_input_renders_nothing() {
         assert_eq!(to_html(""), "");
         assert_eq!(to_html("\n\n"), "");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn line_breaks() {
         assert_eq!(to_html("a  \nb"), "<p>a<br>b</p>");
@@ -598,6 +609,7 @@ mod tests {
 
     // --- safety ---
 
+    // ------------------------------------------------------------------------
     #[test]
     fn lines_typed_one_by_one_stay_lines_and_come_back() {
         let text = "Milk\nEggs\n\n- *one*\n- two\n  more\n\n> a\n> b\n\n```\nx\ny\n```";
@@ -616,6 +628,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn text_is_escaped() {
         assert_eq!(
@@ -624,6 +637,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn raw_html_becomes_visible_text() {
         assert_eq!(
@@ -643,6 +657,7 @@ mod tests {
     // --- the rest of the mapping table: ordered, task and loose lists,
     // links and images, rules, strikethrough, tables ---
 
+    // ------------------------------------------------------------------------
     #[test]
     fn ordered_lists() {
         assert_eq!(to_html("1. a\n2. b"), "<ol><li>a</li><li>b</li></ol>");
@@ -652,6 +667,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn task_list() {
         assert_eq!(
@@ -661,6 +677,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn links_and_images() {
         assert_eq!(
@@ -681,12 +698,14 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn rule_and_strikethrough() {
         assert_eq!(to_html("a\n\n---\n\nb"), "<p>a</p><hr><p>b</p>");
         assert_eq!(to_html("~~x~~"), "<p><del>x</del></p>");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn table() {
         assert_eq!(
@@ -701,6 +720,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn loose_list_items_keep_paragraphs() {
         assert_eq!(
@@ -713,6 +733,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_mark_beside_a_letter_needs_one_at_its_end() {
         // Why the serializer takes punctuation out of a mark there.
@@ -727,6 +748,7 @@ mod tests {
 
     // --- what the serializer's escaping must read back as ---
 
+    // ------------------------------------------------------------------------
     #[test]
     fn escaped_literal_text_reads_back_as_plain_text() {
         // The webview's serializer escapes `\ ` * _ ~ [ ] <` everywhere and
@@ -753,6 +775,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn escaped_entities_and_underlines_read_back_as_text() {
         assert_eq!(
@@ -772,6 +795,7 @@ mod tests {
         assert_eq!(to_html("a  \n\\\nb"), "<p>a<br><br>b</p>");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn delimiters_longer_than_the_backticks_inside() {
         assert_eq!(to_html("``a`b``"), "<p><code>a`b</code></p>");
@@ -780,6 +804,7 @@ mod tests {
         assert_eq!(to_html("````\na\n```\nb\n````"), "<pre>a<br>```<br>b</pre>");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn targets_and_titles_as_the_serializer_writes_them() {
         assert_eq!(
@@ -800,6 +825,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn list_items_hold_other_blocks() {
         assert_eq!(

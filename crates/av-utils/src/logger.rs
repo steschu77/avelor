@@ -17,6 +17,7 @@ struct FileLogger {
 
 // ----------------------------------------------------------------------------
 impl FileLogger {
+    // ------------------------------------------------------------------------
     fn init(path: &std::path::Path, level: log::LevelFilter) -> Result<()> {
         let date_time = DateTime::now().as_timestamp();
         let file_name = path.join(format!("{date_time}.log"));
@@ -37,10 +38,12 @@ impl FileLogger {
 
 // ----------------------------------------------------------------------------
 impl Log for FileLogger {
+    // ------------------------------------------------------------------------
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         metadata.level() <= log::max_level()
     }
 
+    // ------------------------------------------------------------------------
     fn log(&self, record: &log::Record) {
         if self.enabled(record.metadata()) {
             if let Ok(mut file) = self.file.write() {
@@ -55,6 +58,7 @@ impl Log for FileLogger {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn flush(&self) {
         if let Ok(mut file) = self.file.write() {
             let _ = file.flush();

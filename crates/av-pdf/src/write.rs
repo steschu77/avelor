@@ -18,6 +18,7 @@ pub struct Writer {
 }
 
 impl Default for Writer {
+    // ------------------------------------------------------------------------
     fn default() -> Self {
         Self::new()
     }

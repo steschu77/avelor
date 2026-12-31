@@ -245,6 +245,7 @@ pub struct Progress<P> {
 }
 
 impl<P> Clone for Progress<P> {
+    // ------------------------------------------------------------------------
     fn clone(&self) -> Self {
         Self {
             ui: Arc::clone(&self.ui),

@@ -82,6 +82,7 @@ impl Fields {
 // ----------------------------------------------------------------------------
 // job input (built on the caller's UI thread)
 
+// ----------------------------------------------------------------------------
 #[derive(Debug, Default, Clone)]
 pub struct LocalTask {
     pub path: PathBuf,
@@ -176,6 +177,7 @@ impl TaskListJob {
 // ----------------------------------------------------------------------------
 // output (applied on the caller's UI thread)
 
+// ----------------------------------------------------------------------------
 #[derive(Debug, PartialEq)]
 pub enum Effect {
     /// A new task; a subtask comes after its parent.
@@ -730,6 +732,7 @@ mod tests {
         effects
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn each_change_does_what_the_table_says() {
         let path = || PathBuf::from("a");
@@ -775,6 +778,7 @@ mod tests {
         assert_eq!(planned(mine(), &[remote("a", "Mine")]), [refresh("Mine")]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_change_recorded_already_is_nothing_new() {
         let recorded = LocalTask {
@@ -784,6 +788,7 @@ mod tests {
         assert_eq!(planned(vec![recorded], &[remote("a", "Old")]), []);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_task_moved_from_another_list_stays_the_same_task() {
         let moved = |title: &str, change: Task| {
@@ -820,6 +825,7 @@ mod tests {
         assert!(moved("Old", done("a", FIRST)).contains(&here()));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_task_done_before_the_first_sync_isnt_taken() {
         let (before, since) = (done("a", "2026-09-30T08:00:00Z"), done("b", NOW));
@@ -833,6 +839,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn subtasks_come_after_their_parents_and_a_tasks_last_change_counts() {
         let sub = Task {
@@ -849,6 +856,7 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_task_nested_in_google_follows() {
         let under = |parent: Option<&str>, of: Option<&str>| {
@@ -872,6 +880,7 @@ mod tests {
         assert_eq!(under(Some("p"), Some("p")), []);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_marker_is_the_newest_change_seen() {
         let marker = |updated_min: Option<&str>, changes: &[Task]| {
@@ -911,6 +920,7 @@ mod tests {
     }
 
     impl Fake {
+        // --------------------------------------------------------------------
         fn with(tasks: &[Task]) -> Self {
             let fake = Self::default();
             for task in tasks {
@@ -919,11 +929,13 @@ mod tests {
             fake
         }
 
+        // --------------------------------------------------------------------
         fn put(&self, list: &str, task: Task) {
             let key = (list.to_string(), task.id.clone());
             self.tasks.borrow_mut().insert(key, task);
         }
 
+        // --------------------------------------------------------------------
         fn call(&self, call: String) -> Result<()> {
             self.calls.borrow_mut().push(call.clone());
             match self.fails {
@@ -936,6 +948,7 @@ mod tests {
             }
         }
 
+        // --------------------------------------------------------------------
         /// `task` with what `body` names.
         fn take(mut task: Task, body: &Value) -> Task {
             let text = |v: &Value| v.as_str().map(str::to_string);
@@ -955,11 +968,13 @@ mod tests {
     }
 
     impl Tasks for Fake {
+        // --------------------------------------------------------------------
         fn get(&self, list: &str, task: &str) -> Result<Option<Task>> {
             let key = (list.to_string(), task.to_string());
             Ok(self.tasks.borrow().get(&key).cloned())
         }
 
+        // --------------------------------------------------------------------
         fn insert(&self, list: &str, parent: Option<&str>, body: &Value) -> Result<Task> {
             let title = body["title"].as_str().unwrap();
             let under = parent.map(|p| format!(" under {p}")).unwrap_or_default();
@@ -975,6 +990,7 @@ mod tests {
             Ok(task)
         }
 
+        // --------------------------------------------------------------------
         fn patch(&self, list: &str, task: &str, body: &Value) -> Result<Task> {
             self.call(format!("patch {task} {body}"))?;
             let task = Self::take(self.get(list, task)?.unwrap(), body);
@@ -982,6 +998,7 @@ mod tests {
             Ok(task)
         }
 
+        // --------------------------------------------------------------------
         fn delete(&self, list: &str, task: &str) -> Result<()> {
             self.call(format!("delete {task}"))?;
             let mut tasks = self.tasks.borrow_mut();
@@ -991,6 +1008,7 @@ mod tests {
             Ok(())
         }
 
+        // --------------------------------------------------------------------
         fn unnest(&self, _: &str, task: &str) -> Result<()> {
             self.call(format!("unnest {task}"))
         }
@@ -1027,6 +1045,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn trashed(id: &str) -> LocalTask {
         LocalTask {
             deleted: true,
@@ -1034,6 +1053,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     fn recorded(path: &str, remote_id: &str, title: &str) -> Effect {
         Effect::SetRemote {
             path: path.into(),
@@ -1043,6 +1063,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_change_here_is_written_whether_google_lists_the_task_or_not() {
         let old = remote("a", "Old");
@@ -1068,6 +1089,7 @@ mod tests {
         assert!(plan(&job(mine()), &[]).1.is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_write_names_only_what_differs_and_clears_with_null() {
         let full = Fields {
@@ -1091,6 +1113,7 @@ mod tests {
         assert_eq!(full.body(&full), json!({}));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_new_task_is_made_before_its_subtasks() {
         let sub = |title: &str, parent: Option<&str>, under: &str| LocalTask {
@@ -1136,6 +1159,7 @@ mod tests {
         assert_eq!(calls.last().unwrap(), "insert Of a");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_task_made_by_a_run_that_was_stopped_isnt_made_again() {
         let there = remote("x", "New");
@@ -1161,6 +1185,7 @@ mod tests {
         assert_eq!(calls, ["insert New"]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_task_gone_when_written_leaves_its_list_unless_another_has_it() {
         let mine = || vec![local("a", "Old", "Mine")];
@@ -1172,6 +1197,7 @@ mod tests {
         assert!(calls.is_empty() && effects.is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_delete_here_is_written_unless_google_changed_the_task() {
         let forget = || Effect::Forget { path: "a".into() };
@@ -1210,6 +1236,7 @@ mod tests {
         assert!(two_way(&fake, vec![here, both], &[]).0.is_empty());
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn what_was_deleted_together_goes_or_comes_back_together() {
         let sub = |task: LocalTask| LocalTask {
@@ -1249,6 +1276,7 @@ mod tests {
         assert!(effects.contains(&own));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_task_moved_and_changed_here_is_written_in_its_new_list() {
         let old = remote("a", "Old");
@@ -1265,6 +1293,7 @@ mod tests {
         assert_eq!(effects[..2], [moved, recorded("a", "a", "Mine")]);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_task_too_long_or_refused_stays_pending_and_is_told() {
         let long = LocalTask {
@@ -1287,6 +1316,7 @@ mod tests {
         assert_eq!(report.failures[0].subject, "Bad");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn what_google_altered_of_a_write_isnt_a_change() {
         let echo = Task {

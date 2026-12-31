@@ -45,6 +45,7 @@ impl ComThread {
 }
 
 impl Drop for ComThread {
+    // ------------------------------------------------------------------------
     fn drop(&mut self) {
         if self.initialized {
             unsafe { CoUninitialize() };
@@ -205,10 +206,12 @@ mod tests {
 
     use super::*;
 
+    // ------------------------------------------------------------------------
     fn factory() -> IWICImagingFactory {
         unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).unwrap() }
     }
 
+    // ------------------------------------------------------------------------
     /// The size of the image in `bytes`.
     fn size_of(bytes: &[u8]) -> (u32, u32) {
         unsafe {
@@ -226,6 +229,7 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// A gray `width` x `height` PNG file.
     fn png(width: u32, height: u32) -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(

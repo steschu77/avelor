@@ -74,6 +74,7 @@ fn period(first: Date, last: Date) -> String {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// The name of the month `m`, 1 to 12, in the run's language.
 fn month(m: i32) -> &'static str {
     let names = [
@@ -93,6 +94,7 @@ fn month(m: i32) -> &'static str {
     names[m as usize - 1]
 }
 
+// ----------------------------------------------------------------------------
 /// The month `m`'s short name, 1 to 12, in the run's language.
 fn short_month(m: i32) -> &'static str {
     let names = [

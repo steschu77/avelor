@@ -49,6 +49,7 @@ pub struct Changes {
 }
 
 impl Changes {
+    // ------------------------------------------------------------------------
     /// Keep `step`, a file's part in the operation's step.
     pub(super) fn wrote(&mut self, step: FileStep) {
         FileStep::join(&mut self.files, step);
@@ -97,6 +98,7 @@ pub(crate) struct InTrash {
 }
 
 impl FileStep {
+    // ------------------------------------------------------------------------
     /// The file of `id` rewritten from `before` to `after`, as
     /// `Document::snapshot` takes them.
     pub(super) fn saved(
@@ -119,6 +121,7 @@ impl FileStep {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// This step, which wrote the file's photo from `before` to `after`.
     pub(super) fn with_photo(mut self, before: Photo, after: Photo) -> Self {
         for (place, photo) in [(&mut self.before, before), (&mut self.after, after)] {
@@ -129,6 +132,7 @@ impl FileStep {
         self
     }
 
+    // ------------------------------------------------------------------------
     /// The file of `doc` made at `local`.
     pub(super) fn created(local: PathBuf, doc: &Document) -> Self {
         FileStep {
@@ -139,6 +143,7 @@ impl FileStep {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The file of `id`, at `local` and holding `state`, moved to the trash
     /// at `trashed`.
     pub(super) fn trashed(id: Id, local: PathBuf, state: FileState, trashed: InTrash) -> Self {
@@ -150,6 +155,7 @@ impl FileStep {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The file of `id`, in the trash at `trashed`, moved back to `local`
     /// and holding `state`.
     pub(super) fn restored(id: Id, local: PathBuf, trashed: InTrash, state: FileState) -> Self {
@@ -161,22 +167,26 @@ impl FileStep {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The entity whose file it is.
     pub fn id(&self) -> &Id {
         &self.id
     }
 
+    // ------------------------------------------------------------------------
     /// Whether the step made the file.
     pub fn is_making(&self) -> bool {
         self.before == Place::Trash(None)
     }
 
+    // ------------------------------------------------------------------------
     /// The file was renamed since, to `local` (vault-relative): a step
     /// replayed puts it there.
     pub fn renamed(&mut self, local: &Path) {
         self.local = local.to_path_buf();
     }
 
+    // ------------------------------------------------------------------------
     /// Where `op` expects the file, and where it leaves it.
     pub(super) fn transition(&self, op: Op) -> (&Place, &Place) {
         match op {
@@ -185,6 +195,7 @@ impl FileStep {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Where `op` leaves the file, to note where in the trash it went.
     fn target_mut(&mut self, op: Op) -> &mut Place {
         match op {
@@ -193,6 +204,7 @@ impl FileStep {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// The steps `files` and `later` as one step: a file written in both
     /// goes from what it held before the first to what it held after the
     /// last, in the place of the first.
@@ -203,6 +215,7 @@ impl FileStep {
         files
     }
 
+    // ------------------------------------------------------------------------
     /// Add `step` to `files`: after the step of its file if `files` has one
     /// (`then`), else as one of its own.
     fn join(files: &mut Vec<FileStep>, step: FileStep) {
@@ -212,6 +225,7 @@ impl FileStep {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// This step of a file followed by `later`, the same file's.
     fn then(&mut self, later: FileStep) {
         self.local = later.local;
@@ -246,6 +260,7 @@ pub(crate) struct FileState {
 }
 
 impl FileState {
+    // ------------------------------------------------------------------------
     /// All `doc` holds: its frontmatter and its body.
     pub(super) fn of(doc: &Document) -> Self {
         let (envelope, body) = doc.snapshot();
@@ -256,12 +271,14 @@ impl FileState {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Whether `doc` holds this state, whatever its source block.
     fn held_by(&self, doc: &Document) -> bool {
         sourceless(doc.envelope()) == sourceless(self.envelope.as_deref())
             && self.body.as_ref().is_none_or(|body| body == doc.content())
     }
 
+    // ------------------------------------------------------------------------
     /// Put this state into `doc`; its body stays where the state has none,
     /// and its source block as it is.
     fn put(&self, doc: &mut Document) {
@@ -278,6 +295,7 @@ impl FileState {
     }
 }
 
+// ----------------------------------------------------------------------------
 /// `envelope` without its source block (`FileState`).
 fn sourceless(envelope: Option<&Envelope>) -> Option<Envelope> {
     envelope.map(|envelope| Envelope {
@@ -288,6 +306,7 @@ fn sourceless(envelope: Option<&Envelope>) -> Option<Envelope> {
 
 // ----------------------------------------------------------------------------
 impl Index {
+    // ------------------------------------------------------------------------
     /// Keep the step of the write of `id` in `changes`: from what it held
     /// `before` (`Document::snapshot`) to what it holds now.
     pub(super) fn keep_step(
@@ -338,6 +357,7 @@ impl Index {
         Ok(outcome)
     }
 
+    // ------------------------------------------------------------------------
     /// Whether `file` is at `place`, to go to `target`: in the vault holding
     /// its state, in memory and on disk, and writable, or deletable for the
     /// trash; or in the trash as it went in, its place in the vault free.
@@ -370,6 +390,7 @@ impl Index {
         }
     }
 
+    // ------------------------------------------------------------------------
     /// Move `file` from where `op` finds it to where it leaves it: within
     /// the vault, into the trash or out of it.
     fn move_file(
@@ -405,6 +426,7 @@ impl Index {
         moved
     }
 
+    // ------------------------------------------------------------------------
     /// Put `state` into `id`'s file, and its photo beside it.
     fn put_state(
         &mut self,

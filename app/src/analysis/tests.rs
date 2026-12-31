@@ -30,7 +30,7 @@ const EMAIL_2: &str = "01a0e1cc-a24c-7490-82fe-e75669985b62";
 const FLAT: &str = "01a0e1cc-a24c-7490-82fe-e75669985b63";
 const OLD: &str = "01a0e1cc-a24c-7490-82fe-e75669985b64";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn ctx() -> Context {
     Context {
         labels: vec![
@@ -53,14 +53,14 @@ fn ctx() -> Context {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn email_file(id: &str, subject: &str, labels: &str) -> String {
     format!(
         "---\nid: {id}\ntitle: '{subject}'\n{labels}email:\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
     )
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_context_holds_the_labels_in_use_and_the_active_projects() {
     let files = [
@@ -105,7 +105,7 @@ fn the_context_holds_the_labels_in_use_and_the_active_projects() {
     assert_eq!(ctx.types.last().map(String::as_str), Some("Steuerbescheid"));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_request_lists_the_choices_and_cuts_the_body() {
     let email = EmailText {
@@ -216,7 +216,7 @@ fn the_request_lists_the_choices_and_cuts_the_body() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The attachment `Rechnung.pdf` of the email "Abschlag", read to `body`,
 /// dated `date`.
 fn doc_text(body: &str, date: Option<DateTime>) -> DocText {
@@ -231,7 +231,7 @@ fn doc_text(body: &str, date: Option<DateTime>) -> DocText {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_attachment_is_asked_for_as_a_document() {
     let request = document_request(
@@ -269,7 +269,7 @@ fn an_attachment_is_asked_for_as_a_document() {
     assert!(reminder.contains(DOCUMENT_SHAPE), "{reminder}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_attachments_answer_takes_a_listed_type_and_its_own_date() {
     let email_date = DateTime::from_ymd_hms(2026, 10, 12, 9, 30, 0).unwrap();
@@ -319,7 +319,7 @@ fn an_attachments_answer_takes_a_listed_type_and_its_own_date() {
     assert!(parse_document("Sorry.", AnalysisLevel::Lite, &ctx(), &doc).is_err());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn applying_to_an_attachment_keeps_a_type_it_has() {
     let roles = Roles {
@@ -357,7 +357,7 @@ fn applying_to_an_attachment_keeps_a_type_it_has() {
     assert_eq!(doc_type(&doc), Some(DocType::Bill), "a type it has stays");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn applying_to_an_email_gives_it_a_type_unless_it_has_one() {
     let roles = Roles {
@@ -392,7 +392,7 @@ fn applying_to_an_email_gives_it_a_type_unless_it_has_one() {
     assert_eq!(doc_type(&doc), Some(DocType::Bill), "a type it has stays");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_answer_is_read_against_the_lists() {
     let answer = "Sure! ```json\n{\"title\": \"  Abschlag Oktober \", \"labels\": [\"rechnungen\", \"Unbekannt\", \"Rechnungen\", \"Umzug\", \"Steuer\", \"Bank\"], \"projects\": [\"wohnung köln\", \"Garten\", \"Auto\", \"Wohnung Köln\"]}\n``` Done.";
@@ -449,7 +449,7 @@ fn the_answer_is_read_against_the_lists() {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn medium_reads_the_points_the_reply_and_the_questions() {
     let medium = |answer: &str| {
@@ -490,7 +490,7 @@ fn medium_reads_the_points_the_reply_and_the_questions() {
     assert_eq!(medium(MEDIUM_SHAPE), None, "the request's own object");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn medium_messages_follow_each_other() {
     let account = Id::parse(OLLAMA_ID).unwrap();
@@ -526,7 +526,7 @@ fn medium_messages_follow_each_other() {
     assert_eq!(messages[0].suggestions, ["Warum?"]);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn medium_reads_the_tasks_with_a_day_the_email_can_mean() {
     let sent = DateTime::from_ymd_hms(2026, 11, 13, 1, 30, 0).unwrap();
@@ -583,7 +583,7 @@ fn medium_reads_the_tasks_with_a_day_the_email_can_mean() {
     assert_eq!(tasks("[]", "bill"), None);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_tasks_are_proposed_under_the_points() {
     let account = Id::parse(OLLAMA_ID).unwrap();
@@ -622,7 +622,7 @@ fn the_tasks_are_proposed_under_the_points() {
     assert_eq!(reply.parent, tasks.id);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
     let roles = Roles {
@@ -666,7 +666,7 @@ fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A vault with an Ollama account at `address` offering `m` (with
 /// `extra` lines in its block), two emails, an email with labels and a
 /// project.
@@ -692,7 +692,7 @@ fn with_emails(name: &str, address: &str, extra: &str) -> Harness {
     Harness::with_vault(name, &files)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The analysis at `level` with `m` of the Ollama account.
 fn at(level: AnalysisLevel) -> Analysis {
     let model = ModelChoice {
@@ -705,20 +705,20 @@ fn at(level: AnalysisLevel) -> Analysis {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The emails `emails` and the documents `documents` of Fetch email.
 fn emails(emails: Vec<Id>, documents: Vec<Id>) -> Batch {
     Batch::email(filter(), emails, documents)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `batch` analysed with Fetch email set to `analysis`.
 fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
     set_filter(app, |f| f.analysis = Some(analysis.clone()));
     super::analyse(app, batch);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A watch of `kind` added, its analysis `analysis`.
 fn watch(h: &mut Harness, kind: WatchKind, analysis: Analysis) -> Id {
     let mut settings = WatchSettings::new(kind, "/scans".to_string());
@@ -726,14 +726,14 @@ fn watch(h: &mut Harness, kind: WatchKind, analysis: Analysis) -> Id {
     h.app.watches.create(settings).unwrap()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// What the page got until the job ended, parsed.
 fn until_done(h: &mut Harness) -> Vec<Value> {
     let ended = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
     parse_sent(&h.wait_for(ended))
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn of<'a>(sent: &'a [Value], ev: &str) -> Vec<&'a Value> {
     sent.iter()
         .filter(|m| m["ev"] == ev)
@@ -741,7 +741,7 @@ fn of<'a>(sent: &'a [Value], ev: &str) -> Vec<&'a Value> {
         .collect()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_analysis_writes_the_title_labels_and_projects() {
     let answer = r#"{"title": "Abschlag Oktober", "labels": ["rechnungen"], "projects": ["Wohnung"], "reply": "Danke!"}"#;
@@ -776,7 +776,7 @@ fn an_analysis_writes_the_title_labels_and_projects() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
     let answer = r#"{"type": "bill", "title": "Abschlag Oktober", "labels": ["Rechnungen"], "projects": ["Wohnung"], "check": ["Den Betrag prüfen"], "reply": "Danke!"}"#;
@@ -835,7 +835,7 @@ fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_email_its_classification_keeps_from_the_model_is_left_out_and_told() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -872,7 +872,7 @@ fn a_email_its_classification_keeps_from_the_model_is_left_out_and_told() {
     assert!(!text.contains("Abschlag Oktober"), "untouched: {text}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn medium_writes_a_chat_linked_to_the_email() {
     let answer = r#"{"title": "Abschlag Oktober", "check": ["Der Betrag ist neu."], "reply": "Danke, ist bezahlt.", "questions": ["Warum ist er hoeher?"], "tasks": [{"title": "Dauerauftrag anpassen", "due": null, "why": "Ihre Abschlagszahlung ist fällig."}]}"#;
@@ -928,7 +928,7 @@ fn medium_writes_a_chat_linked_to_the_email() {
     assert_eq!(messages[1]["suggestions"], json!(["Warum ist er hoeher?"]));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_email_and_its_attachment_are_analysed_in_one_job() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -990,7 +990,7 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
     let doc = DocText {
@@ -1068,7 +1068,7 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
     assert_eq!(points.suggestions, ["Wann?"]);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_refused_scan_pick_is_told_in_the_watchs_words() {
     let mut h = with_emails("analysis-scan-no-pick", "http://127.0.0.1:9", "");
@@ -1098,7 +1098,7 @@ fn a_refused_scan_pick_is_told_in_the_watchs_words() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn nothing_to_analyse_starts_nothing() {
     let mut h = with_emails("analysis-nothing", "http://127.0.0.1:9", "");
@@ -1110,7 +1110,7 @@ fn nothing_to_analyse_starts_nothing() {
     assert!(h.take().is_empty(), "not even the refused pick");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_newsletter_gets_no_chat() {
     let answer = r#"{"type": "newsletter", "title": "Angebote", "check": ["Rabatt"], "reply": "Nein", "questions": ["Was?"]}"#;
@@ -1133,7 +1133,7 @@ fn a_newsletter_gets_no_chat() {
     assert!(!h.vault().join("Conversations").exists());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_unreadable_answer_is_asked_again() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -1171,7 +1171,7 @@ fn an_unreadable_answer_is_asked_again() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_cut_off_answer_is_not_asked_again() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -1203,7 +1203,7 @@ fn a_cut_off_answer_is_not_asked_again() {
     assert_eq!(requests[0]["options"]["num_predict"], LITE_TOKENS);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn unreadable_answers_leave_the_mails_and_are_told_once() {
     let requests = Arc::new(Mutex::new(Vec::new()));
@@ -1248,7 +1248,7 @@ fn unreadable_answers_leave_the_mails_and_are_told_once() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Both emails analysed as Lite with `m` at `address`, until the job is
 /// paused: its id, and what was sent.
 fn until_paused(h: &mut Harness) -> (Id, Vec<Value>) {
@@ -1258,13 +1258,13 @@ fn until_paused(h: &mut Harness) -> (Id, Vec<Value>) {
     (serde_json::from_value(job).unwrap(), sent)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn two_emails() -> Batch {
     let ids = vec![Id::parse(EMAIL_ID).unwrap(), Id::parse(EMAIL_2).unwrap()];
     emails(ids, Vec::new())
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `job` resumed and run to its end: its summary.
 fn resumed(h: &mut Harness, job: Id) -> String {
     let ended = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"done""#));
@@ -1272,7 +1272,7 @@ fn resumed(h: &mut Harness, job: Id) -> String {
     shown(&of(&sent, "job").last().unwrap()["summary"])
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_spend_limit_pauses_it_between_emails() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1308,7 +1308,7 @@ fn the_spend_limit_pauses_it_between_emails() {
     assert_eq!(resumed(&mut h, job), "2 analysed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_model_out_of_reach_pauses_it_and_its_new_address_counts() {
     let mut h = with_emails("analysis-unreachable", "http://127.0.0.1:9", "");
@@ -1328,7 +1328,7 @@ fn a_model_out_of_reach_pauses_it_and_its_new_address_counts() {
     assert_eq!(resumed(&mut h, job), "2 analysed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_pause_lets_the_email_under_way_finish() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1354,7 +1354,7 @@ fn a_pause_lets_the_email_under_way_finish() {
     assert_eq!(resumed(&mut h, job), "2 analysed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_paused_one_can_be_stopped() {
     let mut h = with_emails("analysis-pause-stop", "http://127.0.0.1:9", "");
@@ -1368,7 +1368,7 @@ fn a_paused_one_can_be_stopped() {
     assert_eq!(sent[0]["err"]["code"], "not_found");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The page's close, answered: the window closes (`close.rs`).
 fn close(h: &mut Harness) {
     crate::close::on_close(&mut h.app);
@@ -1379,7 +1379,7 @@ fn close(h: &mut Harness) {
     assert!(h.ui.window_closed());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_analysis_left_at_a_close_goes_on_when_its_vault_opens() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1418,7 +1418,7 @@ fn an_analysis_left_at_a_close_goes_on_when_its_vault_opens() {
     assert!(h.journals().is_empty(), "its work is done");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
     const EMAIL_3: &str = "01a0e1cc-a24c-7490-82fe-e75669985b65";
@@ -1483,7 +1483,7 @@ fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
     assert!(h.journals().is_empty());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_refused_pick_is_told_and_starts_nothing() {
     let mut h = with_emails("analysis-no-pick", "http://127.0.0.1:9", "");
@@ -1506,7 +1506,7 @@ fn a_refused_pick_is_told_and_starts_nothing() {
     assert!(h.app.analysis.runs.is_empty());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn stop_ends_it_and_a_late_answer_is_dropped() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1530,7 +1530,7 @@ fn stop_ends_it_and_a_late_answer_is_dropped() {
     assert!(text.contains("title: 'AW: [#4711] Abschlag'"), "{text}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// Both emails analysed with a server out of reach, so paused: the vault, the
 /// job, and the account's server at `address` from now on, which offers `m`
 /// and `n`.
@@ -1546,7 +1546,7 @@ fn paused_then_at(name: &str, address: String) -> (Harness, Id) {
     (h, job)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The questions among `requests`: before another model is asked, the last
 /// one is unloaded by a request without messages.
 fn asked(requests: &Mutex<Vec<Value>>) -> Vec<Value> {
@@ -1555,7 +1555,7 @@ fn asked(requests: &Mutex<Vec<Value>>) -> Vec<Value> {
     requests.iter().filter(asks).cloned().collect()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `at(level)`, by the model `model`.
 fn by(level: AnalysisLevel, model: &str) -> Analysis {
     let mut analysis = at(level);
@@ -1563,7 +1563,7 @@ fn by(level: AnalysisLevel, model: &str) -> Analysis {
     analysis
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_model_switched_while_paused_takes_the_rest_after_resume_or_a_restart() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1600,7 +1600,7 @@ fn a_model_switched_while_paused_takes_the_rest_after_resume_or_a_restart() {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_model_switched_while_it_runs_takes_the_next_email() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1627,7 +1627,7 @@ fn a_model_switched_while_it_runs_takes_the_next_email() {
     assert_eq!(models, ["m", "n"]);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn one_switched_off_while_paused_ends_with_the_rest_left() {
     let (mut h, job) = paused_then_at("analysis-off", "http://127.0.0.1:9".to_string());
@@ -1636,7 +1636,7 @@ fn one_switched_off_while_paused_ends_with_the_rest_left() {
     assert!(h.journals().is_empty());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn one_whose_watch_is_gone_ends() {
     let mut h = with_emails("analysis-watch-gone", "http://127.0.0.1:9", "");
@@ -1650,7 +1650,7 @@ fn one_whose_watch_is_gone_ends() {
     assert_eq!(resumed(&mut h, job), "1 left");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_pick_refused_after_a_restart_pauses_it_until_another_is_picked() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1671,7 +1671,7 @@ fn a_pick_refused_after_a_restart_pauses_it_until_another_is_picked() {
     assert_eq!(resumed(&mut h, job), "2 analysed");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_cloud_model_switched_to_gets_nothing_kept_for_this_pc() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
@@ -1716,7 +1716,7 @@ fn a_cloud_model_switched_to_gets_nothing_kept_for_this_pc() {
     assert!(!request.contains("42,00"), "nor the attachment: {request}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_title_changed_while_its_email_waits_stays() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;

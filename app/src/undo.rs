@@ -201,6 +201,7 @@ mod tests {
 
     use crate::testing::{notes, shown};
 
+    // ------------------------------------------------------------------------
     /// The notice the page got: its level and its text in English.
     fn notice(sent: &[Value]) -> (String, String) {
         let notice = sent.iter().find(|m| m["ev"] == "notice").expect("a notice");
@@ -208,6 +209,7 @@ mod tests {
         (level, shown(&notice["data"]["text"]))
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn undo_and_redo_say_what_they_did() {
         let (mut h, ids) = notes("undo-says", 1);
@@ -230,6 +232,7 @@ mod tests {
         assert_eq!(notice(&sent), ("info".into(), "Nothing to redo".into()));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_notices_undo_takes_back_its_step_alone() {
         let (mut h, ids) = notes("undo-group", 1);
@@ -241,6 +244,7 @@ mod tests {
         assert_eq!(sent.last().unwrap(), &json!({ "re": 1, "ok": true }));
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_notices_undo_takes_nothing_back_after_another_step() {
         let (mut h, ids) = notes("undo-group-later", 2);
@@ -259,6 +263,7 @@ mod tests {
         assert_eq!(h.files(), before);
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_step_whose_file_changed_since_is_dropped() {
         let (mut h, ids) = notes("undo-changed", 1);
@@ -278,6 +283,7 @@ mod tests {
         assert_eq!(notice(&sent).1, "Nothing to undo", "the step is gone");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn rebuilding_the_index_forgets_the_steps() {
         let (mut h, ids) = notes("undo-rebuild", 1);
@@ -288,6 +294,7 @@ mod tests {
         assert_eq!(notice(&sent).1, "Nothing to undo");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn a_new_edit_drops_the_steps_to_redo() {
         let (mut h, ids) = notes("undo-new-edit", 2);
@@ -298,6 +305,7 @@ mod tests {
         assert_eq!(notice(&sent).1, "Nothing to redo");
     }
 
+    // ------------------------------------------------------------------------
     #[test]
     fn opening_a_vault_forgets_its_steps() {
         let (mut h, ids) = notes("undo-reopened", 1);

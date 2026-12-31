@@ -261,6 +261,7 @@ mod tests {
     use crate::config::load_config;
     use crate::window::UiSignal;
 
+    // ------------------------------------------------------------------------
     #[test]
     fn the_window_opens_as_it_was_saved() {
         let dir = std::env::temp_dir().join(format!("avelor-shell-{}", std::process::id()));

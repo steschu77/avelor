@@ -25,7 +25,7 @@ const TASK: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
 const PATH: &str = "Tasks/Shopping/milk.tsk.md";
 const LATER: &str = "2026-10-06T08:00:00.000Z";
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn list_file() -> (&'static str, String) {
     let text = format!(
         "id: {LIST}\ntitle: Shopping\nremote:\n  account: {CONNECTED}\n  remote:\n  - task-list-id: list1\ntask-list: {{}}\n"
@@ -33,7 +33,7 @@ fn list_file() -> (&'static str, String) {
     ("Tasks/shopping.tkl.yaml", text)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The task `t1` of `LIST`, in progress and due at a time of day, its text
 /// two lines.
 fn task_file() -> (&'static str, String) {
@@ -43,7 +43,7 @@ fn task_file() -> (&'static str, String) {
     (PATH, text)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `t1` in Google as `task_file` has it.
 fn google_task() -> GoogleTask {
     GoogleTask {
@@ -58,16 +58,17 @@ fn google_task() -> GoogleTask {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn connected() -> Id {
     Id::parse(CONNECTED).unwrap()
 }
 
+// ----------------------------------------------------------------------------
 fn id(text: &str) -> Id {
     Id::parse(text).unwrap()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// A sync of `LIST`, planned with the vault as it is; its job.
 fn begin(h: &mut Harness) -> Id {
     let (_, tasks) = build_job(&h.app, connected(), id(LIST), "list1", true, None);
@@ -85,7 +86,7 @@ fn begin(h: &mut Harness) -> Id {
     job_id
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn output(effects: Vec<Effect>) -> SyncOutput {
     SyncOutput {
         effects,
@@ -93,19 +94,19 @@ fn output(effects: Vec<Effect>) -> SyncOutput {
     }
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn sync(h: &mut Harness, effects: Vec<Effect>) -> Vec<Value> {
     let job_id = begin(h);
     apply(&mut h.app, job_id, Ok(output(effects)));
     parse(&h.take())
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn doc<'a>(h: &'a Harness, id: &Id) -> &'a Document {
     h.app.vault.index().entry(id).expect("in the vault").doc()
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 fn marker() -> Effect {
     Effect::SetMarker {
         updated_min: LATER.into(),
@@ -113,12 +114,13 @@ fn marker() -> Effect {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn has_marker(h: &Harness) -> bool {
     let remote = doc(h, &id(LIST)).remote_from(Some(&connected()));
     remote.is_some_and(|r| r.get(UPDATED_MIN) == Some(LATER))
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_sync_is_refused_before_any_job() {
     let mut h = with_google("tasks-refused", READ, &[]);
@@ -151,7 +153,7 @@ fn a_sync_is_refused_before_any_job() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_checked_list_gets_its_entity_once_and_follows_its_name() {
     let mut h = with_google("tasks-check", "  scopes:\n    - tasks: read\n", &[]);
@@ -179,7 +181,7 @@ fn a_checked_list_gets_its_entity_once_and_follows_its_name() {
     assert_eq!(sent[0]["data"]["task_lists"][0]["name"], "Groceries");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_sync_makes_tasks_in_the_lists_folder_with_their_subtasks() {
     let mut h = with_google("tasks-create", READ, &[list_file()]);
@@ -235,7 +237,7 @@ fn a_sync_makes_tasks_in_the_lists_folder_with_their_subtasks() {
     assert_eq!(doc(&h, &made).subtask_of(), None);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn googles_version_takes_what_syncs_and_leaves_the_rest() {
     let mut h = with_google("tasks-overwrite", READ, &[list_file(), task_file()]);
@@ -276,7 +278,7 @@ fn googles_version_takes_what_syncs_and_leaves_the_rest() {
     assert!(role.done.is_none() && role.due.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_open_task_keeps_its_status_and_an_equal_one_everything() {
     let h = with_google("tasks-equal", READ, &[list_file(), task_file()]);
@@ -288,7 +290,7 @@ fn an_open_task_keeps_its_status_and_an_equal_one_everything() {
     assert_eq!(after.content(), before.content());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_conflict_keeps_the_vaults_version_beside_googles() {
     let mut h = with_google("tasks-conflict", READ, &[list_file(), task_file()]);
@@ -310,7 +312,7 @@ fn a_conflict_keeps_the_vaults_version_beside_googles() {
     assert!(copy.doc().roles().task.as_ref().unwrap().list.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_task_moved_in_google_changes_its_list_and_stays_the_same_task() {
     let other = Id::generate();
@@ -333,7 +335,7 @@ fn a_task_moved_in_google_changes_its_list_and_stays_the_same_task() {
     assert_eq!(shown(&job["data"]["summary"]), "1 moved");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_task_deleted_in_google_goes_into_the_trash_out_of_its_list() {
     let mut h = with_google("tasks-trash", READ, &[list_file(), task_file()]);
@@ -347,7 +349,7 @@ fn a_task_deleted_in_google_goes_into_the_trash_out_of_its_list() {
     assert!(task.roles().task.as_ref().unwrap().list.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_task_deleted_in_google_but_changed_here_stays_without_a_list() {
     let mut h = with_google("tasks-detach", READ, &[list_file(), task_file()]);
@@ -357,7 +359,7 @@ fn a_task_deleted_in_google_but_changed_here_stays_without_a_list() {
     assert!(task.roles().task.as_ref().unwrap().list.is_none());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_task_changed_meanwhile_is_left_and_the_marker_stays() {
     let mut h = with_google("tasks-meanwhile", FULL, &[list_file(), task_file()]);
@@ -373,7 +375,7 @@ fn a_task_changed_meanwhile_is_left_and_the_marker_stays() {
     assert!(has_marker(&h));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_sync_that_failed_or_was_stopped_writes_nothing() {
     let mut h = with_google("tasks-failed", READ, &[list_file(), task_file()]);
@@ -393,7 +395,7 @@ fn a_sync_that_failed_or_was_stopped_writes_nothing() {
     assert_eq!(h.files(), files);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_google_task_becomes_a_task_that_snapshots_like_it() -> Result<()> {
     let notes = "- one\n- two\n\nA line\nand *another*\n\n```\nx\n```";
@@ -409,7 +411,7 @@ fn a_google_task_becomes_a_task_that_snapshots_like_it() -> Result<()> {
     Ok(())
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// `task_file` with what a sync recorded of it, so nothing is pending.
 fn synced_file() -> (&'static str, String) {
     let (path, text) = task_file();
@@ -420,6 +422,7 @@ fn synced_file() -> (&'static str, String) {
     (path, text.replace(etag, &with))
 }
 
+// ----------------------------------------------------------------------------
 /// A subtask of `TASK`, `t2` in Google if `googles`.
 fn subtask_file(googles: bool) -> (&'static str, String) {
     let (_, text) = task_file();
@@ -436,6 +439,7 @@ fn subtask_file(googles: bool) -> (&'static str, String) {
 
 const SUB: &str = "01a0e1cc-a24c-7490-82fe-e75669985b62";
 
+// ----------------------------------------------------------------------------
 /// The code `sent`'s reply was refused with, or that of the first it skipped.
 fn refused(sent: &[Value]) -> Value {
     let reply = reply(sent);
@@ -445,12 +449,13 @@ fn refused(sent: &[Value]) -> Value {
     }
 }
 
+// ----------------------------------------------------------------------------
 fn edit_task(h: &mut Harness, id: &str, change: Value) -> Value {
     let args = json!({ "ids": [id], "change": { "task": change } });
     refused(&h.call("edit_entities", args))
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_list_tells_what_becomes_of_a_change_in_it() {
     for (name, google, access) in [
@@ -477,7 +482,7 @@ fn a_list_tells_what_becomes_of_a_change_in_it() {
     assert_eq!(sent[0]["data"]["access"], "not-synced");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn under_read_a_google_task_keeps_what_syncs() {
     let files = [list_file(), synced_file(), subtask_file(false)];
@@ -517,7 +522,7 @@ fn under_read_a_google_task_keeps_what_syncs() {
     assert!(sent[0]["data"]["task"].get("list").is_none(), "{sent:?}");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_task_isnt_deleted_while_google_keeps_a_subtask() {
     let (path, text) = subtask_file(true);
@@ -531,7 +536,7 @@ fn a_task_isnt_deleted_while_google_keeps_a_subtask() {
     assert_eq!(h.files(), before);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_task_gets_a_list_with_its_subtasks_until_google_has_it() {
     let files = [list_file(), synced_file()];
@@ -568,7 +573,7 @@ fn a_task_gets_a_list_with_its_subtasks_until_google_has_it() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_new_task_is_sent_once_its_card_is_left() {
     let mut h = with_google("tasks-new", FULL, &[list_file()]);
@@ -586,7 +591,7 @@ fn a_new_task_is_sent_once_its_card_is_left() {
     assert_eq!(count(&h), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn sync_now_takes_a_new_task_along_and_an_untouched_one_back() {
     let mut h = with_google("tasks-new-now", FULL, &[list_file()]);
@@ -617,7 +622,7 @@ fn sync_now_takes_a_new_task_along_and_an_untouched_one_back() {
     assert_eq!(count(&h), 1);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 /// The trash's file of the task `id` in the job, and whether there is one.
 fn in_trash(h: &Harness, title: &str) -> Option<LocalTask> {
     let (job, _) = build_job(&h.app, connected(), id(LIST), "list1", true, None);
@@ -625,6 +630,7 @@ fn in_trash(h: &Harness, title: &str) -> Option<LocalTask> {
     tasks.find(|t| t.deleted && t.fields.title == title)
 }
 
+// ----------------------------------------------------------------------------
 #[test]
 fn a_deleted_task_is_googles_to_delete_and_new_once_restored() {
     let files = [list_file(), synced_file(), subtask_file(true)];
@@ -658,7 +664,7 @@ fn a_deleted_task_is_googles_to_delete_and_new_once_restored() {
     assert!(job.tasks[0].remote_id.is_none() && !job.tasks[0].deleted);
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_deleted_task_google_changed_comes_back_with_its_version() {
     let files = [list_file(), synced_file(), subtask_file(true)];
@@ -692,7 +698,7 @@ fn a_deleted_task_google_changed_comes_back_with_its_version() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_written_task_is_recorded_and_what_wasnt_written_is_said() {
     let mut h = with_google("tasks-written", FULL, &[list_file()]);
@@ -739,7 +745,7 @@ fn a_written_task_is_recorded_and_what_wasnt_written_is_said() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_time_is_due_on_its_day_here() {
     let day = |iso: &str, hours: i64| day_of(DateTime::from_iso8601(iso).unwrap(), hours * 3600);
@@ -754,9 +760,10 @@ fn a_time_is_due_on_its_day_here() {
     );
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 // The auto-sync
 
+// ----------------------------------------------------------------------------
 /// `LIST`, synced before.
 fn synced_list() -> (&'static str, String) {
     let (path, text) = list_file();
@@ -764,6 +771,7 @@ fn synced_list() -> (&'static str, String) {
     (path, text.replace("- task-list-id: list1\n", marker))
 }
 
+// ----------------------------------------------------------------------------
 fn switch_on(h: &mut Harness) -> SourceKey {
     let args = json!({ "account": CONNECTED, "list": "list1", "enabled": true });
     let sent = h.call("set_task_list_sync", args);
@@ -772,17 +780,19 @@ fn switch_on(h: &mut Harness) -> SourceKey {
     (connected(), "list1".to_string())
 }
 
+// ----------------------------------------------------------------------------
 /// Not due for ten minutes.
 fn not_due(h: &mut Harness, key: &SourceKey) {
     let next = DateTime::now().plus_seconds(600);
     h.app.tasks.auto.next.insert(key.clone(), next);
 }
 
+// ----------------------------------------------------------------------------
 fn is_due(h: &Harness, key: &SourceKey) -> bool {
     !h.app.tasks.auto.next.contains_key(key)
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_lists_auto_sync_is_switched_and_kept_in_the_account_file() {
     let mut h = with_google("tasks-auto-switch", READ, &[synced_list()]);
@@ -805,7 +815,7 @@ fn a_lists_auto_sync_is_switched_and_kept_in_the_account_file() {
     assert!(auto_sync_sources(&h.app).is_empty());
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_change_that_waits_to_be_pushed_makes_its_list_due() {
     let mut h = with_google("tasks-due", FULL, &[synced_list(), synced_file()]);
@@ -849,7 +859,7 @@ fn a_change_that_waits_to_be_pushed_makes_its_list_due() {
     assert!(is_due(&h, &key));
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn a_delete_makes_its_list_due_if_google_has_the_task_or_a_subtask() {
     let (path, text) = task_file();
@@ -869,7 +879,7 @@ fn a_delete_makes_its_list_due_if_google_has_the_task_or_a_subtask() {
     assert!(!is_due(&h, &key), "nothing is written under Read");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_auto_sync_starts_a_job_only_for_something_to_do() {
     let files = [synced_list(), synced_file()];
@@ -916,7 +926,7 @@ fn an_auto_sync_starts_a_job_only_for_something_to_do() {
     assert!(next <= DateTime::now(), "again at the next tick");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn an_auto_syncs_failure_is_said_once() {
     let mut h = with_google("tasks-auto-failing", FULL, &[synced_list()]);
@@ -956,7 +966,7 @@ fn an_auto_syncs_failure_is_said_once() {
     assert!(too_long(false), "Sync now says it");
 }
 
-// ------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
 #[test]
 fn the_window_active_again_looks_at_a_list_not_seen_lately() {
     let mut h = with_google("tasks-activated", FULL, &[synced_list()]);
