@@ -1214,6 +1214,10 @@ pub struct Scan {
     /// when `watch` is given.
     #[serde(default, skip_serializing_if = "OneOrMany::is_none")]
     pub origin: OneOrMany<String>,
+    /// The files' SHA-256 (hex), in page order: they are known by it
+    /// whatever they are called.
+    #[serde(default, skip_serializing_if = "OneOrMany::is_none")]
+    pub hash: OneOrMany<String>,
     /// Who made the entity or brought it in (vault.md#sources).
     #[serde(
         default,

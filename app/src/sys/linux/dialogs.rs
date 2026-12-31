@@ -79,6 +79,28 @@ pub fn pick_folder(owner: &Owner, title: &str) -> Option<PathBuf> {
 /// `pattern` matches (`*.json`, several apart by `;`; an ending in any
 /// case), named `kind`; `None` if the dialog was cancelled.
 pub fn pick_file(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Option<PathBuf> {
+    let dialog = file_dialog(title, kind, pattern);
+    let picked = wait(|done| dialog.open(owner.0.as_ref(), None::<&gio::Cancellable>, done))?;
+    picked.ok()?.path()
+}
+
+// ----------------------------------------------------------------------------
+/// The files the user picks, one or several, as `pick_file`; none if the
+/// dialog was cancelled.
+pub fn pick_files(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Vec<PathBuf> {
+    let dialog = file_dialog(title, kind, pattern);
+    let picked =
+        wait(|done| dialog.open_multiple(owner.0.as_ref(), None::<&gio::Cancellable>, done));
+    let Some(Ok(files)) = picked else {
+        return Vec::new();
+    };
+    let files = files.iter::<gio::File>().flatten();
+    files.filter_map(|file| file.path()).collect()
+}
+
+// ----------------------------------------------------------------------------
+/// The dialog of `pick_file` and `pick_files`.
+fn file_dialog(title: &str, kind: &str, pattern: &str) -> gtk::FileDialog {
     let filter = gtk::FileFilter::new();
     filter.set_name(Some(kind));
     for pattern in pattern.split(';') {
@@ -87,13 +109,11 @@ pub fn pick_file(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Optio
             None => filter.add_pattern(pattern),
         }
     }
-    let dialog = gtk::FileDialog::builder()
+    gtk::FileDialog::builder()
         .title(title)
         .modal(true)
         .default_filter(&filter)
-        .build();
-    let picked = wait(|done| dialog.open(owner.0.as_ref(), None::<&gio::Cancellable>, done))?;
-    picked.ok()?.path()
+        .build()
 }
 
 // ----------------------------------------------------------------------------

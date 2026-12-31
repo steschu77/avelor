@@ -107,7 +107,7 @@
       <!-- the parts of Settings, each an op of its own (features/workspace/settings.js) -->
       <div class="tabs" id="settings-tabs" hidden>
         <button type="button" id="tab-general" data-t="settings.general"></button>
-        <button type="button" data-vault-op="sources" data-icon="#i-arrow-import" data-t-data-also="workspace.sources_also" data-t="workspace.sources"></button>
+        <button type="button" data-vault-op="sources" data-icon="#i-plug-connected" data-t-data-also="workspace.sources_also" data-t="workspace.sources"></button>
         <button type="button" data-vault-op="models" data-icon="#i-cloud" data-t-data-also="workspace.models_also" data-t="workspace.models"></button>
       </div>
       <span class="topbar__title" id="vault-area-title" hidden></span>
@@ -135,6 +135,11 @@
             <svg class="icon"><use href="#i-add" /></svg>
             <span data-t="sidebar.new"></span><kbd data-shortcut="new"></kbd>
           </a>
+          <!-- Import (features/import/files.js) -->
+          <a class="nav-item nav-item--compact" id="import-item" tabindex="0" role="button" aria-haspopup="menu" data-needs-vault>
+            <svg class="icon"><use href="#i-arrow-import" /></svg>
+            <span data-t="sidebar.import"></span>
+          </a>
           <!-- Go to (features/palette.js) -->
           <a class="nav-item nav-item--compact" id="goto-item" tabindex="0" role="button" aria-haspopup="dialog" data-t-title="palette.title">
             <svg class="icon"><use href="#i-arrow-right" /></svg>
@@ -159,7 +164,7 @@
 
           <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.sources"></span></div>
           <a class="nav-item nav-item--compact" id="all-sources" tabindex="0" role="button" data-needs-vault>
-            <svg class="icon nav-item__icon"><use href="#i-arrow-import" /></svg>
+            <svg class="icon nav-item__icon"><use href="#i-plug-connected" /></svg>
             <span data-t="sidebar.all_sources"></span>
             <span class="meta nav-item__count"></span>
           </a>

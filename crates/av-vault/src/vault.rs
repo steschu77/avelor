@@ -615,6 +615,21 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
+    /// The scanned files in the vault by their SHA-256 (the `hash`es of every
+    /// `scan:` block), each with the entity it went into.
+    pub fn scan_hashes(&self) -> HashMap<&str, Id> {
+        let mut hashes = HashMap::new();
+        for entry in &self.documents {
+            if let Some(Source::Scan(scan)) = entry.doc.source() {
+                for hash in scan.hash.as_slice() {
+                    hashes.insert(hash.as_str(), entry.doc.id());
+                }
+            }
+        }
+        hashes
+    }
+
+    // ------------------------------------------------------------------------
     /// The members of `thread_id` -- entities whose `message.threads` lists
     /// it -- in thread order: by `date`, ties broken by `id` (UUIDv7).
     pub fn thread_members(&self, thread_id: &Id) -> Vec<&Entry> {

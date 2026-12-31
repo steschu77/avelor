@@ -431,7 +431,7 @@ registerActions(() => [
   { id: 'place.all_projects', place: 'project', title: t('sidebar.all_projects'), icon: '#i-layer', run: () => selectFilter({ selected_project: null }) },
   { id: 'place.no_project', place: 'project', title: t('sidebar.no_project'), icon: KIND_ICONS.project.icon, run: () => selectFilter({ selected_project: NO_PROJECT }) },
   ...projectsInOrder().map(projectPlace),
-  { id: 'place.all_sources', place: 'source', title: t('sidebar.all_sources'), icon: IMPORT_ICON, run: () => selectFilter({ selected_source: null }) },
+  { id: 'place.all_sources', place: 'source', title: t('sidebar.all_sources'), icon: '#i-plug-connected', run: () => selectFilter({ selected_source: null }) },
   ...vaultSources().map(({ key, name, icon, also }) => ({
     id: `place.source.${key}`, place: 'source', title: name, icon, also,
     end: () => t('palette.source_n', { n: [...entities.values()].filter(doc => sourceKeyOf(doc) === key).length }),

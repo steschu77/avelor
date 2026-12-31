@@ -122,8 +122,8 @@ test('the source of an event is the Google calendar its own syncs with', () => {
   equal(['family', 'own', undefined].map(made), ['g\ncalendar\nfam@google', 'created', 'created']);
 });
 
-test('the source of a scan or an import is its folder watch', () => {
-  equal([sourceKeyOf({ source: { scan: { watch: 'w1' } } }), sourceKeyOf({ source: { scan: {} } })], ['watch:w1', null]);
+test('the source of a scan or an import is its folder watch, a scan without one is a file', () => {
+  equal([sourceKeyOf({ source: { scan: { watch: 'w1' } } }), sourceKeyOf({ source: { scan: {} } })], ['watch:w1', 'files']);
 });
 
 test("the source of a statement is its account's watch, whichever imported it", () => {

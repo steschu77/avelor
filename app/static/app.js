@@ -29,6 +29,7 @@ import './features/words.js';
 import './features/panel/find.js';
 import './features/conflict.js';
 import './features/workspace/sources-page.js';
+import './features/import/files.js';
 import './features/import/scans.js';
 import './features/import/email.js';
 import './features/merge-contacts.js';

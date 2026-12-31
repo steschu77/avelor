@@ -383,6 +383,7 @@ const COMMANDS: &[Command] = &[
         c.with(|app, req, a: PickFolder| watches::folders::pick_folder(app, req, a.title, a.full))
     }),
     // Import scans (`scans`).
+    in_vault("scan_folder", |c| c.with(scans::scan_folder)),
     once_read("scan_list", |c| {
         c.with(|app, req, a: OfWatch| scans::scan_list(app, req, a.watch))
     }),
@@ -390,6 +391,7 @@ const COMMANDS: &[Command] = &[
     command("scan_previews", |c| c.with(scans::scan_previews)),
     command("scan_open", |c| c.with(scans::scan_open)),
     once_read("scan_import", |c| c.with(scans::scan_import)),
+    once_read("import_files", |c| c.with(scans::import_files)),
     // Account statements (`bank`).
     once_read("statements_import", |c| {
         c.with(|app, req, a: OfWatch| bank::statements_import(app, req, a.watch))

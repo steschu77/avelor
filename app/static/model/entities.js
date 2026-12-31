@@ -212,7 +212,8 @@ export function addedBy(doc) {
 // made in the app, but an event in a Google calendar by that calendar, before
 // its first sync as after it; a statement by the statements watch of its
 // account, whichever watch imported it, else like a scan by the folder watch
-// it came from (`watchSourceKey`, from `import.watch` or `scan.watch`); as
+// it came from (`watchSourceKey`, from `import.watch` or `scan.watch`), a scan
+// from none as `files`; as
 // `accountSources` keys them, email and contacts by their account, events by
 // their calendar entity, whose remote block names the Google calendar
 // (`calendar-id`, vault.md#remote); tasks likewise by their task list's.
@@ -226,6 +227,7 @@ export function sourceKeyOf(doc) {
   if (own) return watchSourceKey(own.id);
   const watch = doc.source?.scan?.watch ?? doc.source?.import?.watch;
   if (watch) return watchSourceKey(watch);
+  if (sourceKind(doc.source) === 'scan') return 'files';
   const account = doc.source?.remote?.account;
   if (doc.kind === 'email' && account) return `${account}\nemail`;
   if (doc.kind === 'contact' && account) return `${account}\ncontacts`;

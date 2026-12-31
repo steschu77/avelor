@@ -1012,7 +1012,10 @@ Block: `scan:`
   (`import.md#folder-watches`); absent for a scan that came another way,
 * `origin`: string or list of strings, the scanned files (jpg, png, webp
   or pdf), in page order; relative to the watch's folder when `watch` is
-  given. The import knows a file as in the vault by its watch and origin.
+  given. The import from a watch knows a file as in the vault by both,
+* `hash`: string or list of strings, the files' SHA-256 in lower-case hex, in
+  page order: the import without a watch knows a file by it, whatever it is
+  called (`import.md#files`).
 
 ```yaml
 scan:
@@ -1020,6 +1023,9 @@ scan:
   origin:
   - scan_20260928T0801.jpg
   - scan_20260928T0802.jpg
+  hash:
+  - 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+  - 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
 ```
 
 ### Web

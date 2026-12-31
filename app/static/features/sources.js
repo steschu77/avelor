@@ -13,12 +13,14 @@ import { finishNewCard } from './panel/panel.js';
 import { selectFilter } from './selection.js';
 import { watchName, watchType } from './workspace/folders.js';
 
-// The sources as the vault panel lists them: what was made in the app; each
+// The sources as the vault panel lists them: what was made in the app; the
+// files imported without a watch (features/import/files.js); each
 // enabled folder watch's, under its name (a statements watch's is its bank
 // account's), what it imported; each connected account's.
 export function vaultSources() {
   return [
     { key: 'created', name: t('sidebar.created_here'), icon: '#i-home' },
+    { key: 'files', name: t('sidebar.files'), icon: KIND_ICONS.document.icon },
     ...[...watches.values()].filter(watch => watch.enabled).map(watch => {
       const { icon, also } = watchType(watch.type);
       return { key: watchSourceKey(watch.id), name: watchName(watch), icon, also, watch };

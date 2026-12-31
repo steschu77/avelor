@@ -138,7 +138,10 @@ the Vault page alone.
 
 - **Filter by words**: the box at the top (`ui.md#words`).
 
-- **Go to**: under New, places, entries, commands and keys by name
+- **Import**: under New, a menu of what brings files in without a folder
+  watch (`import.md#files`).
+
+- **Go to**: under Import, places, entries, commands and keys by name
   (`ui.md#go-to`).
 
 - **Marked** is a row while it narrows the list (`aria-current`): a
@@ -157,7 +160,7 @@ the Vault page alone.
   and Settings…, the account's pane under Sources, which has Fetch
   email… and each calendar's and task list's Sync now beside their Auto-sync, as a watch's
   pane has its Import. A refused auto-sync
-  is said in the status bar. Created Here, All Projects, No project and
+  is said in the status bar. Created Here, Files, All Projects, No project and
   All Sources have none and keep their count. A project's pen stands right
   after its name, shown with ⋯, and renames it in place; so does a
   watch's (`set_watch`, empty its folder's name) and a bank account's, its
@@ -171,7 +174,8 @@ the Vault page alone.
   (`projectsInOrder`). Creating and editing projects, and dropping rows on
   them, is `panel.md#projects`.
 - **Sources**: "Created Here" (what was made in the app, but an event in a
-  Google calendar, which is under that calendar at once); each enabled
+  Google calendar, which is under that calendar at once); "Files" (what
+  Import brought in without a watch, `import.md#files`); each enabled
   folder watch under its name, a statements watch under its account's
   (its account's statements, whichever watch imported them), with its
   import in its menu (`import.md#folder-watches`); per

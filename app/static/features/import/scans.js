@@ -1,6 +1,7 @@
 // Import scans (import.md#import-scans; api.md#scans): the import of a folder
 // watch, images or PDFs, opened by the Import button of its source or of its
-// pane (the `watch.import` action), and rendered into the expanded vault area
+// pane (the `watch.import` action), or of a folder picked for once
+// (`import.images`, `import.pdfs`, import.md#files), and rendered into the expanded vault area
 // while its op is "scans"; Esc and Ctrl+Enter through `registerVaultPage`.
 // Built as it opens, then filled on a change.
 
@@ -10,7 +11,7 @@ import { TIME_FORMAT, compareText, fileSize, pageDate, parseDate } from '../../c
 import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
 import { canRun, store } from '../../model/state.js';
-import { entities, vaultSettings, watchSourceKey, watches } from '../../model/entities.js';
+import { entities, projectsFor, vaultSettings, watchSourceKey, watches } from '../../model/entities.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
@@ -34,6 +35,13 @@ const SCAN_BEFORE_ICON = '#i-chevron-left';
 const SCAN_AFTER_ICON = '#i-chevron-right';
 
 let scan = null; // the page's state, see openScanImport
+// The folders picked in this vault: id -> as the `watch` event has a watch.
+const pickedFolders = new Map();
+
+// The watch or picked folder imported from.
+function scanWatch() {
+  return pickedFolders.get(scan.watch) ?? watches.get(scan.watch);
+}
 
 // ----------------------------------------------------------------------------
 // opening and closing
@@ -49,8 +57,9 @@ function openScanImport(watch_id) {
       listError: null,
       // file -> { file, size, taken, in_vault, read: { words, title,
       // encrypted } | null, status: 'queued' | 'reading' | 'failed' | null,
-      // words, error, again }: `again` while a file in the vault is read
-      // again, to replace its text
+      // words, error, again, unread }: `again` while a file in the vault is
+      // read again, to replace its text; `unread` once it is to be imported
+      // without its text
       files: new Map(),
       showInVault: false, // the files in the vault listed too
       // [{ key, title (as typed), pages: [file], checked, error }]
@@ -77,6 +86,24 @@ registerVaultPage('scans', {
   },
 });
 registerAction({ id: 'watch.import', title: t('scans.import_from_folder'), run: openScanImport });
+for (const [type, title] of [['images', t('import.images')], ['pdf', t('import.pdfs')]]) {
+  registerAction({
+    id: `import.${type}`, group: 'get', title, icon: IMPORT_ICON, page: true, when: () => canRun('scan_list'),
+    run: () => importFolder(type),
+  });
+}
+
+// Pick a folder and import its files of the watch type `type`, as a new watch
+// of that type would take them.
+function importFolder(type) {
+  const { patterns } = watchType(type);
+  const args = { title: t('import.pick_folder'), type, patterns, ...(type === 'images' && { collect: 'together' }) };
+  rpcCall('scan_folder', args).then(({ watch }) => {
+    if (!watch) return;
+    pickedFolders.set(watch.id, watch);
+    openScanImport(watch.id);
+  });
+}
 
 // ----------------------------------------------------------------------------
 // host answers and events
@@ -100,6 +127,7 @@ function onScanFiles(listing) {
       in_vault: f.in_vault,
       read: before?.again ? before.read : f.read,
       again: !!before?.again && !!f.in_vault,
+      unread: !!before?.unread,
       status: f.status ?? (failed ? 'failed' : null),
       words: before?.words ?? 0,
       error: failed ? before.error : null,
@@ -162,10 +190,11 @@ function onScanImported(reply) {
 // one shown where it lives, more as the watch's entries.
 function tellImported(imported) {
   if (!imported.length) return;
-  const watch = watches.get(scan.watch);
+  const watch = scanWatch();
+  const source = pickedFolders.has(scan.watch) ? 'files' : watchSourceKey(scan.watch);
   const text = [t('scans.imported_from', { watch: watch ? watchName(watch) : '' }),
     t('types.count_documents', { n: imported.length })].join(' \u00b7 ');
-  informResult(text, imported.length === 1 ? { entity: imported[0].id } : { source: watchSourceKey(scan.watch) });
+  informResult(text, imported.length === 1 ? { entity: imported[0].id } : { source });
 }
 
 // ----------------------------------------------------------------------------
@@ -173,17 +202,18 @@ function tellImported(imported) {
 
 // The type of the watch imported from (`watchType`).
 function scanType() {
-  return watchType(watches.get(scan.watch)?.type);
+  return watchType(scanWatch()?.type);
 }
 
 function scanFile(file) {
   return scan.files.get(file);
 }
 
-// A page that belongs in a document: read, and not in the vault yet, or
-// read again to replace its document's text.
+// A page that belongs in a document: read, or to be imported without its
+// text, and not in the vault yet; or read again to replace its document's
+// text.
 function scanReady(f) {
-  return !!f?.read && (!f.in_vault || !!f.again);
+  return f?.in_vault ? !!f.read && !!f.again : !!f?.read || !!f?.unread;
 }
 
 // Being read, or waiting for it.
@@ -252,7 +282,7 @@ function scanArrange() {
 // go by the time of their first page.
 function scanPlace(f) {
   const together = !!scanType()?.read.collect
-    && (watches.get(scan.watch)?.collect ?? 'together') === 'together';
+    && (scanWatch()?.collect ?? 'together') === 'together';
   // A page read again joins only the pages of its own document.
   const near = page => scanFile(page).in_vault === f.in_vault
     && Math.abs(scanFile(page).taken - f.taken) <= SCAN_GROUP_MS;
@@ -384,6 +414,17 @@ function scanRead(files, again = false) {
   });
 }
 
+// Import the files not read without their text: they join the documents.
+function scanSkipReading() {
+  for (const f of scanSkippable()) f.unread = true;
+  scanArrange();
+  scheduleRenderScans();
+}
+
+function scanSkippable() {
+  return scanReadable().filter(f => !f.in_vault && !f.unread);
+}
+
 // Stop the read: the file being read and those waiting report `stopped`.
 // A job that ended meanwhile needs no stop.
 function scanStop() {
@@ -415,7 +456,9 @@ function scanImport(docs) {
     watch: s.watch,
     docs: ready.map(doc => ({
       title: doc.title, files: doc.pages, replace: scanDocReplaces(doc) ?? undefined,
+      unread: doc.pages.some(page => !scanFile(page).read) || undefined,
     })),
+    projects: pickedFolders.has(s.watch) ? projectsFor('') : [],
   };
   rpcCall('scan_import', args).then(reply => {
     if (scan === s) onScanImported(reply);
@@ -504,7 +547,7 @@ const els = {};
 
 function renderScans() {
   if (!scan || scan.dragging || store.getState().vault_op !== 'scans') return;
-  const watch = watches.get(scan.watch);
+  const watch = scanWatch();
   if (!watch) return;
   const opening = els.of !== scan || !els.page.isConnected;
   if (opening) buildScans();
@@ -638,6 +681,9 @@ function buildScanRead() {
   r.readAll.type = 'button';
   r.readAll.append(iconEl(SCAN_READ_ICON), r.readAllText);
   r.readAll.addEventListener('click', () => scanRead(scanReadable().map(f => f.file)));
+  r.skip = newEl('button', 'btn', t('scans.skip_reading'));
+  r.skip.type = 'button';
+  r.skip.addEventListener('click', scanSkipReading);
   r.stop = newEl('button', 'btn', t('scans.stop_reading'));
   r.stop.type = 'button';
   r.stop.addEventListener('click', scanStop);
@@ -671,6 +717,7 @@ function fillScanRead() {
     r.readAll.disabled = scanReadBlocked();
     foot.push(r.readAll);
   }
+  if (scanSkippable().length) foot.push(r.skip);
   if ([...scan.files.values()].some(scanBusy)) foot.push(r.stop);
   aiModelPicker(scanReadModel(), scanPickModel, { button: r.picker });
   foot.push(r.by);
@@ -722,7 +769,7 @@ function fillScanFile(kept, { f, blocked, current }) {
   kept.date.textContent = pageDate(f.taken, true);
   kept.size.textContent = fileSize(f.size);
   const busy = scanBusy(f);
-  const ready = !busy && scanReady(f);
+  const ready = !busy && !!f.read && scanReady(f);
   if (busy) {
     kept.status.textContent = f.status === 'reading' ? t('scans.reading_words', { n: f.words }) : t('scans.queued');
   } else if (ready) {
@@ -985,8 +1032,10 @@ function fillScanPage(k, { doc, index, file, i, arranges }) {
   k.after.disabled = !(last && next);
 }
 
-// What the read file `f` read to: its words, or that it is encrypted.
+// What the file `f` read to: its words, or that it is encrypted; or that it
+// isn't read.
 function scanWords(f) {
+  if (!f.read) return t('scans.not_read_yet');
   return f.read.encrypted ? t('scans.encrypted') : t('scans.words', { n: f.read.words });
 }
 
@@ -1077,6 +1126,9 @@ store.subscribe(state => state.vault_state, vault_state => {
   else scheduleRenderScans();
 });
 
+// Another vault knows none of the picked folders.
+store.subscribe(state => state.vault_path, () => pickedFolders.clear());
+
 // Re-render while shown when the op, the watch (its folder, patterns,
 // Collect), the AI accounts or the vault's model for reading change. A removed watch takes
 // its page along.
@@ -1084,7 +1136,7 @@ store.subscribe(
   [state => state.vault_op, state => state.vault_expanded, state => state.watches_rev, state => state.accounts_rev,
     state => state.settings_rev],
   ([vault_op]) => {
-    if (scan && !watches.has(scan.watch)) {
+    if (scan && !scanWatch()) {
       scan = null;
       if (vault_op === 'scans') closeVaultArea();
       return;

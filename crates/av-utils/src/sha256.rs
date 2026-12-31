@@ -48,6 +48,12 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
     out
 }
 
+// ----------------------------------------------------------------------------
+/// The SHA-256 of `data` in lower-case hex.
+pub fn sha256_hex(data: &[u8]) -> String {
+    sha256(data).iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,5 +70,7 @@ mod tests {
         );
         let empty = sha256(b"");
         assert_eq!(empty[..4], [0xe3, 0xb0, 0xc4, 0x42]);
+        let hex = sha256_hex(b"abc");
+        assert_eq!((hex.len(), &hex[..8]), (64, "ba7816bf"));
     }
 }

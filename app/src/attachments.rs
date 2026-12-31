@@ -65,6 +65,8 @@ pub struct ReadWork {
 enum ReadOf {
     /// The attachments that came to the account of this address.
     Email(String),
+    /// The files the user picked (`scans::import_files`).
+    Files,
     /// The one document the user asked for, by the title it was shown with.
     Asked(String),
 }
@@ -75,6 +77,7 @@ impl ReadOf {
     fn label(&self) -> Text {
         match self {
             ReadOf::Email(email) => Text::new("attachments.reading").arg("email", email.as_str()),
+            ReadOf::Files => Text::new("attachments.reading_files"),
             ReadOf::Asked(title) => {
                 Text::new("attachments.reading_text").arg("title", edits::titled(title))
             }
@@ -193,7 +196,19 @@ fn step_of(index: &Index, id: &Id) -> Step {
 /// refused pick is a notice, and leaves them unread. With nothing to read the
 /// analysis starts at once. Its journal keeps what is left (`journal.rs`).
 pub fn read(app: &mut App, email: String, ids: Vec<Id>, then: Batch) {
-    let of = ReadOf::Email(email);
+    read_new(app, ReadOf::Email(email), ids, then);
+}
+
+// ----------------------------------------------------------------------------
+/// Read the documents `ids` of the files the user picked, then analyse them,
+/// as `read` does the attachments.
+pub fn read_files(app: &mut App, ids: Vec<Id>) {
+    read_new(app, ReadOf::Files, ids, Batch::files());
+}
+
+// ----------------------------------------------------------------------------
+/// The read of the documents `ids`, which came in as `of` says (`read`).
+fn read_new(app: &mut App, of: ReadOf, ids: Vec<Id>, then: Batch) {
     let ids = present(app, ids);
     let index = app.vault.index();
     let kinds: Vec<Kind> = (ids.iter())

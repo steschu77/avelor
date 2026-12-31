@@ -7,6 +7,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_utils::is_false;
+use av_utils::sha256::sha256_hex;
 use av_vault::markdown::first_title;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -346,8 +347,16 @@ pub(super) fn readable(kind: WatchKind, name: &str) -> Result<Kind, Text> {
 }
 
 // ----------------------------------------------------------------------------
+/// A file as it was read, its SHA-256 and its text.
+struct ReadFile {
+    file: FolderFile,
+    hash: String,
+    text: Result<String, ReadError>,
+}
+
+// ----------------------------------------------------------------------------
 /// Read the file `name` in `root`, of the kind `kind`, with `engine`
-/// (`reader::read`): the file as it was read, and its text. `on_words` gets
+/// (`reader::read`). `on_words` gets
 /// the words read so far.
 fn read_file(
     engine: &Engine,
@@ -356,12 +365,13 @@ fn read_file(
     name: &str,
     kind: Kind,
     on_words: impl FnMut(usize),
-) -> Result<(FolderFile, Result<String, ReadError>), Error> {
+) -> Result<ReadFile, Error> {
     // The file's facts first: a change while it is read makes the text stale.
     let file = FolderFile::read(root, name)?;
     let data = std::fs::read(&file.path)?;
+    let hash = sha256_hex(&data);
     let text = reader::read(engine, cancel, name, kind, data, on_words);
-    Ok((file, text))
+    Ok(ReadFile { file, hash, text })
 }
 
 // ----------------------------------------------------------------------------
@@ -380,18 +390,12 @@ fn on_progress(app: &mut App, job: Id, name: &str, words: usize) {
 /// then read the next. A failure that would meet every file pauses the read,
 /// this one queued again (`ReadError::meets_all`). Ignored if the read is
 /// gone (stopped).
-fn on_read(
-    app: &mut App,
-    job: Id,
-    name: String,
-    engine: &Engine,
-    result: Result<(FolderFile, Result<String, ReadError>), Error>,
-) {
+fn on_read(app: &mut App, job: Id, name: String, engine: &Engine, result: Result<ReadFile, Error>) {
     let Some(read) = app.scans.read.as_mut().filter(|r| r.job == job) else {
         return;
     };
     read.queue.end();
-    if let Ok((_, Err(e))) = &result
+    if let Ok(ReadFile { text: Err(e), .. }) = &result
         && e.meets_all()
     {
         let (watch, why) = (read.watch, e.words(engine));
@@ -400,9 +404,11 @@ fn on_read(
         return app.hold_job(job, why);
     }
     let page = match result {
-        Ok((file, Ok(text))) => Ok(page_of(file, text, false)),
-        Ok((file, Err(ReadError::Encrypted))) => Ok(page_of(file, String::new(), true)),
-        Ok((_, Err(e))) => Err(e.words(engine)),
+        Ok(ReadFile { file, hash, text }) => match text {
+            Ok(text) => Ok(page_of(file, hash, text, false)),
+            Err(ReadError::Encrypted) => Ok(page_of(file, hash, String::new(), true)),
+            Err(e) => Err(e.words(engine)),
+        },
         Err(e) => {
             log::warn!("Scan read {job}: could not read {name}: {e}");
             Err(Text::new("reader.unread"))
@@ -439,15 +445,16 @@ fn on_read(
 }
 
 // ----------------------------------------------------------------------------
-/// The page `file` read to, `text` (none for an `encrypted` PDF), by the
+/// The page `file` with the SHA-256 `hash` read to, `text` (none for an `encrypted` PDF), by the
 /// file's path.
-fn page_of(file: FolderFile, text: String, encrypted: bool) -> (PathBuf, Ocr) {
+fn page_of(file: FolderFile, hash: String, text: String, encrypted: bool) -> (PathBuf, Ocr) {
     let ocr = Ocr {
         stamp: file.stamp(),
         words: reader::word_count(&text),
         title: first_title(&text, TITLE_LEN),
         text,
         encrypted,
+        hash,
     };
     (file.path, ocr)
 }

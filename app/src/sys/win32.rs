@@ -12,7 +12,7 @@ use windows::Win32::System::Time::{
 use windows::core::PWSTR;
 
 pub use self::dialogs::{
-    Owner, open_path, open_url, pick_file, pick_folder, show_error, show_in_folder,
+    Owner, open_path, open_url, pick_file, pick_files, pick_folder, show_error, show_in_folder,
 };
 pub use self::images::{ComThread as ImageThread, preview, preview_bytes};
 pub use self::paths::{

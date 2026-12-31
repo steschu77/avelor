@@ -2,20 +2,21 @@ use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use av_utils::sha256::sha256_hex;
 use av_vault::envelope::Source;
 use av_vault::markdown::first_title;
 use serde_json::{Value, json};
 
 use super::import::{ScanPage, scan_document};
 use super::read::{PageEvent, PageStatus, ReadCounts, TITLE_LEN, readable};
-use super::*;
-use crate::ai;
+use super::{files, *};
 use crate::feature_settings::WatchKind;
 use crate::reader::{self, Kind};
 use crate::testing::{
     FakeOllama, Harness, TestPage, encrypted, parse, pdf_of, reply, shape, shown, words,
 };
 use crate::texts::Text;
+use crate::{ai, attachments};
 
 const WATCH_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b40";
 const IMPORTED_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b41";
@@ -147,6 +148,7 @@ fn read_page(h: &mut Harness, folder: &Path, name: &str, text: &str) {
         title: first_title(text, TITLE_LEN),
         text: text.to_string(),
         encrypted: false,
+        hash: sha256_hex(text.as_bytes()),
     };
     h.app.scans.cache.insert(file.path, ocr);
 }
@@ -164,18 +166,20 @@ fn pages_become_one_document() {
     let page = |text| ScanPage {
         file: &sub,
         taken: first,
-        text,
+        text: Some(text),
         encrypted: false,
+        hash: "0a".to_string(),
     };
     let second = ScanPage {
         file: "scan_0807.jpg",
         taken: later,
-        text: "Page two",
+        text: Some("Page two"),
         encrypted: false,
+        hash: "0b".to_string(),
     };
     let pages = [page("# Bill"), second];
 
-    let doc = scan_document(watch, "  ", &pages);
+    let doc = scan_document(Some(watch), "  ", &[], &pages);
     assert_eq!((doc.title(), doc.shown_title().as_ref()), ("", "Bill"));
     assert_eq!(doc.date(), Some(first));
     assert_eq!(doc.content(), "# Bill\n\nPage two\n");
@@ -189,9 +193,9 @@ fn pages_become_one_document() {
         [sub.clone(), "scan_0807.jpg".into()]
     );
 
-    let doc = scan_document(watch, " Taxes ", &pages);
+    let doc = scan_document(Some(watch), " Taxes ", &[], &pages);
     assert_eq!(doc.title(), "Taxes", "the title given, trimmed");
-    let doc = scan_document(watch, "", &[page("")]);
+    let doc = scan_document(Some(watch), "", &[], &[page("")]);
     assert_eq!(doc.title(), "");
     assert_eq!(doc.shown_title(), "scan_0806", "the first file's name");
 }
@@ -887,4 +891,229 @@ fn scans_kept_for_this_pc_wait_for_a_model_here() {
     assert_eq!(last["data"]["state"], "paused", "{sent:?}");
     assert_eq!(last["data"]["why"]["key"], "scans.kept_local");
     assert!(requests.lock().unwrap().is_empty());
+}
+
+// ----------------------------------------------------------------------------
+/// Import `paths` into `projects` as the picker hands them over, until the
+/// job and what it started have ended: the answer, and all the page got.
+fn import_picked(h: &mut Harness, paths: Vec<PathBuf>, projects: Vec<Id>) -> (Value, Vec<Value>) {
+    let req = h.app.req(1);
+    files::import(&mut h.app, req, paths, projects);
+    let ended = |sent: &[String]| {
+        let sent = parse(sent);
+        let mut jobs = HashMap::new();
+        for job in sent.iter().filter(|m| m["ev"] == "job") {
+            jobs.insert(
+                job["data"]["id"].to_string(),
+                job["data"]["state"] == "done",
+            );
+        }
+        sent.iter().any(|m| m["re"] == 1) && jobs.values().all(|done| *done)
+    };
+    let sent = parse(&h.wait_for(ended));
+    let answer = sent.iter().find(|m| m["re"] == 1).unwrap()["ok"].clone();
+    (answer, sent)
+}
+
+// ----------------------------------------------------------------------------
+/// The status bar's answers among `sent`.
+fn notices(sent: &[Value]) -> Vec<&Value> {
+    let notices = sent.iter().filter(|m| m["ev"] == "notice");
+    notices.map(|m| &m["data"]).collect()
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn picked_files_become_documents_of_their_own_without_a_model() {
+    let mut h = Harness::new("files-import");
+    let project = "01a0e1cc-a24c-7490-82fe-e75669985b43";
+    let vault = h.vault();
+    fs::create_dir_all(vault.join("Projects")).unwrap();
+    let text = format!("---\nid: {project}\ntitle: Flat\nproject: {{}}\n---\n");
+    fs::write(vault.join("Projects/flat.md"), text).unwrap();
+    crate::vaults::switch_to(&mut h.app, vault.clone());
+    h.wait_indexed();
+    h.take();
+    let dir = vault.with_file_name("picked");
+    fs::create_dir_all(&dir).unwrap();
+    let bill = pdf_of(&[TestPage::Text(&["Stadtwerke Rechnung Nr. 4711"])]);
+    fs::write(dir.join("bill.pdf"), &bill).unwrap();
+    fs::write(dir.join("copy.pdf"), &bill).unwrap();
+    fs::write(dir.join("photo.jpg"), b"photo").unwrap();
+    fs::write(dir.join("notes.txt"), b"notes").unwrap();
+    let paths = |names: &[&str]| names.iter().map(|name| dir.join(name)).collect::<Vec<_>>();
+
+    let picked = paths(&["bill.pdf", "copy.pdf", "photo.jpg", "notes.txt"]);
+    let (answer, sent) = import_picked(&mut h, picked, vec![Id::parse(project).unwrap()]);
+    let ids: Vec<Id> = serde_json::from_value(answer["imported"].clone()).unwrap();
+    let told = notices(&sent);
+    assert_eq!(
+        shown(&told[0]["text"]),
+        "Files imported \u{b7} 2 documents \u{b7} 1 already in the vault \u{b7} notes.txt: Only PDFs and images (JPEG, PNG, GIF, WebP) can be imported."
+    );
+    assert_eq!(told[0]["source"], "files");
+    let index = h.app.vault.index();
+    let docs: Vec<_> = ids.iter().map(|id| index.get(id).unwrap()).collect();
+    assert_eq!(docs.len(), 2);
+    assert_eq!(docs[0].content().trim(), "Stadtwerke Rechnung Nr. 4711");
+    assert_eq!((docs[1].content().trim(), docs[1].title()), ("", ""));
+    assert_eq!(docs[1].shown_title(), "photo");
+    assert!(attachments::is_unread(docs[1]), "Read text is offered");
+    let Some(Source::Scan(scan)) = docs[1].source() else {
+        panic!("{:?}", docs[1].source());
+    };
+    assert_eq!(
+        (scan.watch, scan.origin.as_slice()),
+        (None, &["photo.jpg".to_string()][..])
+    );
+    assert_eq!(scan.hash.as_slice(), [sha256_hex(b"photo")]);
+    for (doc, bytes) in docs.iter().zip([&bill[..], b"photo"]) {
+        assert_eq!(doc.projects(), [Id::parse(project).unwrap()]);
+        let kept = index.original_path(&doc.id()).unwrap();
+        assert_eq!(fs::read(kept).unwrap(), bytes);
+    }
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_file_in_the_vault_comes_in_again_only_once_its_document_is_deleted() {
+    let mut h = Harness::new("files-known");
+    let vault = h.vault();
+    crate::vaults::switch_to(&mut h.app, vault.clone());
+    h.wait_indexed();
+    h.take();
+    let dir = vault.with_file_name("picked");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("photo.jpg"), b"photo").unwrap();
+    fs::write(dir.join("renamed.jpg"), b"photo").unwrap();
+
+    let (first, _) = import_picked(&mut h, vec![dir.join("photo.jpg")], Vec::new());
+    let id = &first["imported"][0];
+    let (again, sent) = import_picked(&mut h, vec![dir.join("renamed.jpg")], Vec::new());
+    assert_eq!(again["imported"], json!([]));
+    let told = notices(&sent);
+    assert_eq!(
+        shown(&told[0]["text"]),
+        "Nothing imported \u{b7} 1 already in the vault"
+    );
+    assert_eq!(
+        &told[0]["entity"], id,
+        "Show shows the document that has it"
+    );
+
+    h.call("delete_entity", json!({ "id": id }));
+    let (after, _) = import_picked(&mut h, vec![dir.join("renamed.jpg")], Vec::new());
+    assert_eq!(after["imported"].as_array().map(Vec::len), Some(1));
+}
+
+// ----------------------------------------------------------------------------
+/// A vault without watches, and the folder `dir` beside it, holding `files`,
+/// picked to import images from: the harness, the folder and its id.
+fn with_picked_folder(name: &str, files: &[(&str, &[u8])]) -> (Harness, PathBuf, Value) {
+    let mut h = Harness::new(name);
+    let vault = h.vault();
+    crate::vaults::switch_to(&mut h.app, vault.clone());
+    h.wait_indexed();
+    h.take();
+    let dir = vault.with_file_name("dir");
+    fs::create_dir_all(&dir).unwrap();
+    for (file, bytes) in files {
+        fs::write(dir.join(file), bytes).unwrap();
+    }
+    let id = pick(&mut h, &dir);
+    (h, dir, id)
+}
+
+// ----------------------------------------------------------------------------
+/// Pick the folder `dir` for its images, as the dialog hands it over; its id.
+fn pick(h: &mut Harness, dir: &Path) -> Value {
+    let request = json!({ "title": "", "type": "images", "patterns": ["*.jpg", "*.webp"], "collect": "together" });
+    let req = h.app.req(1);
+    let request = serde_json::from_value(request).unwrap();
+    folder::take(&mut h.app, req, request, dir.to_path_buf());
+    let answered = |sent: &[String]| sent.iter().any(|m| m.contains(r#""re":1"#));
+    let sent = parse(&h.wait_for(answered));
+    sent.iter().find(|m| m["re"] == 1).unwrap()["ok"]["watch"]["id"].clone()
+}
+
+// ----------------------------------------------------------------------------
+/// The files `scan_list` lists of `watch`, with the document each is in.
+fn listed(h: &mut Harness, watch: &Value) -> Vec<(String, Value)> {
+    h.call("scan_list", json!({ "watch": watch }));
+    let answered = |sent: &[String]| sent.iter().any(|m| m.contains(r#""re":1"#));
+    let sent = parse(&h.wait_for(answered));
+    let ok = &sent.iter().find(|m| m["re"] == 1).unwrap()["ok"];
+    let files = ok["files"].as_array().unwrap().iter();
+    let mut files: Vec<_> = files
+        .map(|f| {
+            (
+                f["file"].as_str().unwrap().to_string(),
+                f["in_vault"].clone(),
+            )
+        })
+        .collect();
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    files
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_picked_folder_is_imported_without_a_watch_and_known_by_content() {
+    let files: [(&str, &[u8]); 3] = [("a.jpg", b"one"), ("b.jpg", b"two"), ("c.txt", b"three")];
+    let (mut h, dir, watch) = with_picked_folder("folder-import", &files);
+    assert_eq!(pick(&mut h, &dir), watch, "picked again, it is the same");
+    assert_eq!(h.app.watches.iter().count(), 0, "it is no watch");
+    let names = |files: &[(String, Value)]| files.iter().map(|f| f.0.clone()).collect::<Vec<_>>();
+    let before = listed(&mut h, &watch);
+    assert_eq!(names(&before), ["a.jpg", "b.jpg"]);
+
+    read_page(&mut h, &dir, "a.jpg", "# A");
+    let docs = json!([{ "files": ["a.jpg"] }, { "files": ["b.jpg"] }, { "files": ["b.jpg"], "unread": true }]);
+    let sent = h.call(
+        "scan_import",
+        json!({ "watch": watch, "docs": docs, "projects": [IMPORTED_ID] }),
+    );
+    let ok = &sent.iter().find(|m| m["re"] == 1).unwrap()["ok"];
+    assert_eq!(ok["imported"].as_array().map(Vec::len), Some(2), "{ok}");
+    let failed = shown(&ok["failed"][0]["error"]);
+    assert_eq!(failed, "b.jpg isn't read, or changed since; read it again.");
+
+    let index = h.app.vault.index();
+    let id = |at: usize| Id::parse(ok["imported"][at]["id"].as_str().unwrap()).unwrap();
+    let unread = index.get(&id(1)).unwrap();
+    assert_eq!((unread.content().trim(), &*unread.shown_title()), ("", "b"));
+    assert!(attachments::is_unread(unread));
+    assert_eq!(unread.projects(), [Id::parse(IMPORTED_ID).unwrap()]);
+    assert_eq!(
+        fs::read(index.original_path(&id(1)).unwrap()).unwrap(),
+        b"two"
+    );
+    let Some(Source::Scan(scan)) = unread.source() else {
+        panic!("{:?}", unread.source());
+    };
+    assert_eq!(
+        (scan.watch, scan.hash.as_slice()),
+        (None, &[sha256_hex(b"two")][..])
+    );
+
+    fs::rename(dir.join("b.jpg"), dir.join("z.jpg")).unwrap();
+    let after = listed(&mut h, &watch);
+    assert_eq!(names(&after), ["a.jpg", "z.jpg"]);
+    assert_eq!(
+        after[1].1,
+        json!(id(1)),
+        "renamed, it is still in the vault"
+    );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn unread_pages_that_no_pdf_can_keep_stay_out() {
+    let files: [(&str, &[u8]); 2] = [("a.webp", b"one"), ("b.webp", b"two")];
+    let (mut h, _, watch) = with_picked_folder("folder-unkept", &files);
+    let docs = json!([{ "files": ["a.webp", "b.webp"], "unread": true }]);
+    let sent = h.call("scan_import", json!({ "watch": watch, "docs": docs }));
+    let ok = &sent.iter().find(|m| m["re"] == 1).unwrap()["ok"];
+    assert_eq!(ok["imported"], json!([]));
+    assert!(shown(&ok["failed"][0]["error"]).contains("read them first"));
 }

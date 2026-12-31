@@ -8,7 +8,8 @@
 //! documents and imports them; the commands of the typed protocol
 //! (api.md#scans). What a file read to is kept in memory while the app runs.
 //! What an import writes and keeps, and its analysis: import.md#import-scans;
-//! the listing and the previews: import.md#design.
+//! the listing and the previews: import.md#design. Files picked one by one
+//! (`files`) come in at once, without the page: import.md#files.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,10 +29,14 @@ use crate::sys;
 use crate::texts::Text;
 use crate::watches::{self, FolderFile};
 
+mod files;
+mod folder;
 mod import;
 mod previews;
 mod read;
 
+pub(crate) use self::files::import_files;
+pub(crate) use self::folder::scan_folder;
 pub(crate) use self::import::scan_import;
 pub(crate) use self::previews::scan_previews;
 #[cfg(test)]
@@ -49,6 +54,8 @@ pub struct ScanState {
     /// Each file's preview, by its path: a JPEG `data:` URL, or empty if
     /// the file couldn't be decoded.
     previews: HashMap<PathBuf, (FileStamp, String)>,
+    /// The SHA-256 of the files of picked folders, by their path.
+    hashes: HashMap<PathBuf, (FileStamp, String)>,
     /// The previews being made; a newer request aborts them.
     preview_batch: Option<(Id, Task)>,
 }
@@ -67,6 +74,13 @@ impl ScanState {
     fn preview(&self, file: &FolderFile) -> Option<&str> {
         let (stamp, url) = self.previews.get(&file.path)?;
         (*stamp == file.stamp()).then_some(url.as_str())
+    }
+
+    // ------------------------------------------------------------------------
+    /// The SHA-256 of `file`, if it was taken of the file as it is now.
+    fn hash(&self, file: &FolderFile) -> Option<&str> {
+        let (stamp, hash) = self.hashes.get(&file.path)?;
+        (*stamp == file.stamp()).then_some(hash.as_str())
     }
 
     // ------------------------------------------------------------------------
@@ -111,6 +125,8 @@ struct Ocr {
     title: String,
     /// An encrypted PDF: no text, imported with the file beside it.
     encrypted: bool,
+    /// The SHA-256 of the file as it was read.
+    hash: String,
 }
 
 // ----------------------------------------------------------------------------
@@ -176,19 +192,37 @@ fn refuse_statements(req: Req) {
 // ----------------------------------------------------------------------------
 /// `scan_list {watch}`: list the watch's files on a worker. Answers
 /// `{listed, files, job}`, each file with what is known of it, and the job
-/// reading this watch's files, if one is running. Refused while the vault is
-/// indexed.
+/// reading this watch's files, if one is running. A picked folder's files are
+/// read in full once, to know them by their content. Refused while the vault
+/// is indexed.
 pub fn scan_list(app: &mut App, req: Req, id: Id) {
     let settings = match app.watches.get(id) {
         Ok(watch) => watch.settings().clone(),
         Err(e) => return req.err(e),
     };
+    let picked = app.watches.is_picked(id);
+    let hashed = if picked {
+        app.scans.hashes.clone()
+    } else {
+        HashMap::new()
+    };
     app.run(
-        move |_cancel| watches::list_files(&settings),
+        move |cancel| {
+            let files = watches::list_files(&settings)?;
+            let hashes = if picked {
+                folder::hash_files(&files, hashed, cancel)
+            } else {
+                HashMap::new()
+            };
+            Ok((files, hashes))
+        },
         move |app, result| match result {
             // Removed meanwhile, or another vault opened.
             Ok(_) if app.watches.get(id).is_err() => req.err(Error::NotFound),
-            Ok(files) => req.ok(listing(app, id, &files)),
+            Ok((files, hashes)) => {
+                app.scans.hashes.extend(hashes);
+                req.ok(listing(app, id, &files));
+            }
             Err(Error::FileNotFound { path }) => {
                 let text = Text::new("watch.no_folder").arg("path", path.display().to_string());
                 refuse(req, Error::FileNotFound { path }, text);
@@ -204,7 +238,7 @@ pub fn scan_list(app: &mut App, req: Req, id: Id) {
 // ----------------------------------------------------------------------------
 /// `scan_list`'s answer for the files of `watch`.
 fn listing<'a>(app: &'a App, watch: Id, files: &'a [FolderFile]) -> Listing<'a> {
-    let in_vault = app.vault.index().scan_origins(&watch);
+    let in_vault = folder::in_vault(app, watch, files);
     let scans = &app.scans;
     let files = files
         .iter()
@@ -213,7 +247,7 @@ fn listing<'a>(app: &'a App, watch: Id, files: &'a [FolderFile]) -> Listing<'a> 
             size: file.size,
             taken: file.taken,
             modified: DateTime::from_system_time(file.modified),
-            in_vault: in_vault.get(&file.name).copied(),
+            in_vault: in_vault.get(file.name.as_str()).copied(),
             read: scans.cached(file).map(|ocr| PageRead {
                 words: ocr.words,
                 title: &ocr.title,

@@ -1,9 +1,10 @@
-# Avelor — Import from folder watches
+# Avelor — Import
 
-> Folder watches and importing from them: the watch files, their
-> panes, Import scans and PDFs, reading a PDF, account statements. The
-> commands are `api.md#watches`, `api.md#scans` and `api.md#statements`;
-> the `scan:` source, `vault.md#scan`; a statement, `vault.md#statement`.
+> Import without a watch; folder watches and importing from them: the watch
+> files, their panes, Import scans and PDFs, reading a PDF, account
+> statements. The commands are `api.md#watches`, `api.md#scans` and
+> `api.md#statements`; the `scan:` source, `vault.md#scan`; a statement,
+> `vault.md#statement`.
 
 ## Overview
 
@@ -25,6 +26,37 @@ Nothing is imported without the user pressing Import; reading may cost money
 (an AI provider) or time (a local model), so it only runs on the files the
 user chose. An account statements watch reads its files as they are, each
 into the watch's bank account (`#statements`).
+
+## Import files <a id="files"></a>
+
+Import, under New in the vault panel, brings files in without a folder
+watch (`features/import/files.js`); its menu's entries are in Go to too:
+
+- **File…** (`import_files`, `scans/files.rs`): the system's file dialog, for
+  one file or several, PDFs and images (JPEG, PNG, WebP, GIF) mixed. Each is
+  imported at once, a document of its own with the file beside it, as the job
+  "Importing files"; the card of a single one opens. The documents have no
+  text yet: "Reading files" then reads them as it does attachments
+  (`email.md#attachments`), a PDF's text layer always, what takes a model with
+  Auto-read on; the analysis follows with Auto-analysis on. So no model is
+  needed, and Read text on the card reads what stayed unread.
+- **Images from a folder…**, **PDFs from a folder…** (`scan_folder`,
+  `scans/folder.rs`): the folder dialog, then Import scans or Import PDFs
+  (`#import-scans`) on that folder, with the file types a new watch of the type
+  has, its images within two minutes of each other one document, and the
+  original kept. The host keeps the folder as a watch that is neither saved nor
+  listed, until another vault is opened; picked again meanwhile, its page is as
+  it was left.
+
+What comes in goes into the project selected in the vault panel, as New's
+entries do, and stands under the source Files: a `scan:` block without a
+`watch` (`vault.md#scan`).
+
+**A file is known by its content**, the SHA-256 in that block: a copy of a
+file imported before, from a watch too, isn't imported again, renamed or moved
+as it may be; an email's attachment isn't known so. File… says so in the status bar, with Show for its document; a
+picked folder's list counts it as in the vault, for which its files are read
+in full once. When the document is deleted, the file can come in again.
 
 ## Folder watches <a id="folder-watches"></a>
 
@@ -169,7 +201,9 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   refused, and a PDF watch reads its text layers only.
   What a file read to is kept while the app runs, as long as the file
   doesn't change; reading it again replaces it. With nothing left to read
-  there is no Read; while the pick can't read (no provider, no key, its
+  there is no Read. "Go on without reading" takes the files not read into Check
+  as they are, to be imported without their text; Read still reads them there.
+  While the pick can't read (no provider, no key, its
   limit reached, no model picked), the step's button is what is missing,
   as the assistant's guide has it (`aiFix`, `assistant.md#conversations`).
 - **Check** groups the read pages into documents: with the
@@ -188,7 +222,8 @@ text, 3 · Check and 4 · Import, the last two once something is read:
 - **Import** (per document, or Import all for the ticked ones, also
   Ctrl+Enter) writes each document to `Scans/` in the vault: a `document`
   whose text is its pages' text in order, a blank line between them, dated
-  by its first page, with the source `scan: { watch, origin: [files] }`; an
+  by its first page, with the source `scan: { watch, origin: [files], hash:
+  [SHA-256] }`; a
   title is written only as typed (`vault.md#titles`). With Keep original, a document of
   one file (an image, a PDF) keeps it beside it as its original
   (`vault.md#document`), named as the file; one of several images keeps a
@@ -197,8 +232,11 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   A4, a JPEG turned by its EXIF orientation), named after the first file;
   one with another image (WebP, GIF, a PNG with alpha) keeps none. An
   encrypted PDF always keeps its file, marked `encrypted: true`,
-  and its body stays empty. A document whose pages aren't read (or
-  changed since), are no longer in the folder or are in the vault already,
+  and its body stays empty. So does that of a document with a page not read
+  ("Go on without reading"): it always keeps its file, and is read like the
+  files of File… (`#files`), or later by Read text on its card; several images
+  no PDF can keep must be read first. A document whose pages changed since they
+  were read, are no longer in the folder or are in the vault already,
   isn't written and shows why. Imported documents leave the page; their
   files count as in the vault from then on, and the status bar tells them
   (`informResult`, `ui.md#status-bar`). While the vault is being read,
@@ -211,7 +249,7 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   (`armedButton`, as Fetch email's Replace); a note says the texts are
   replaced and edits to them lost. Importing replaces the document's text
   (`replace`), only when its pages are all of the document's own
-  (`scan.origin`), else it shows why; its frontmatter and kept file stay,
+  (`scan.origin`; `scan.hash` for a picked folder's), else it shows why; its frontmatter and kept file stay,
   a title typed replaces its title, the encrypted mark follows the new
   read, and the analysis runs on it again.
 - **Analysis**: with the vault's Auto-analysis on (`accounts.md#model-choice`), the documents imported go to
@@ -348,6 +386,8 @@ whichever watch imported it.
 | J2 | Edit | name, folder, subfolders, patterns, source on/off, collect → `watchSet` (optimistic) | `set_watch {watch, …change}` → `watch`, `null` | — |
 | J3 | Remove | two clicks within 3 s | `remove_watch {watch}` → `watch_removed`, `null` | imports stay |
 | J4 | Add a bank account | "Add a bank account" → a new account's name, number, type, bank, or a vault's account picked (`renderNewAccountPane`) → folder typed, Browse or none → Add account (`addAccount`) | `create_watch {type: statements, folder?, patterns, account \| new_account}` → folder checked if given → the new account's fields checked, it is written (`entity`) → `.avelor/watches/watch_statements[_n].yaml` → `watch`, `ok {id}` | the account's card and source |
+| J5 | Import files | Import → File… → `importFiles` (`features/import/files.js`) | `import_files {projects}` → `on_ui` → the file dialog → job "Importing files": per file read on a worker, looked for by its SHA-256, written → `entity`; the `notice`, `ok {imported}`; then `attachments::read_files` (G7's steps) | a document per file in `Scans/`, one alone shown |
+| J6 | Import from a folder | Import → Images or PDFs from a folder… → `importFolder` (`features/import/scans.js`) | `scan_folder {title, type, patterns, collect?}` → `on_ui` → the folder dialog → `ok {watch}`, then K1 with its `id` | Import scans or Import PDFs on the folder |
 | K1 | Open Import scans | the watch source's Import scans… or the watch pane's Import → `openScanImport` (`features/import/scans.js`) | `scan_list {watch}` → `ok {listed, files, job}`; `scan_previews` → `scan_preview` per file | file list, large preview |
 | K2 | Read | per file or Read all → `scanRead` | `scan_read {watch, files, again}` → the host checks the vault's model for reading (a PDF watch reads on without one) → `ok {job}`; one file after another on workers through `reader::read` → `scan_page` queued / reading (words) / read (words, title, encrypted) / failed; job events; `account` | text per page |
 | K3 | Stop reading | Stop (or the job card's Stop) | `cancel_job {id: job}` → remaining pages `stopped`, job ends | — |
@@ -361,8 +401,9 @@ whichever watch imported it.
 
 - **Listing**: `watches.rs` matches a watch's files (patterns,
   subfolders, globbing); `scan_list` lists on a worker.
-  A scan counts as in the vault by its watch and origin (`scan.watch` +
-  `scan.origin`, `Index::scan_origins`), a statement by its account and
+  A watch's scan counts as in the vault by its watch and origin (`scan.watch` +
+  `scan.origin`, `Index::scan_origins`), a picked file and a picked folder's by
+  its content (`scan.hash`, `Index::scan_hashes`), a statement by its account and
   origin (`import.origin`, `bank::account_origins`).
 - **Statements**: the reader (`bank::comdirect::read`), what a statement adds to its
   account (`bank::plan`), the transfers it pairs (`bank::plan::pairs`) and the

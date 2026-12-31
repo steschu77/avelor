@@ -247,6 +247,9 @@ impl Watch {
 pub struct Watches {
     folder: PathBuf,
     list: Vec<Watch>,
+    /// The folders picked to import from once (`scans::scan_folder`): never
+    /// saved nor listed, gone with the vault.
+    picked: Vec<Watch>,
 }
 
 impl Watches {
@@ -255,7 +258,11 @@ impl Watches {
     /// go to `unreadable`.
     pub fn load(folder: PathBuf, unreadable: &mut Vec<(PathBuf, String)>) -> Self {
         let list = load_all(&folder, unreadable);
-        Self { folder, list }
+        Self {
+            folder,
+            list,
+            picked: Vec::new(),
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -271,12 +278,32 @@ impl Watches {
     }
 
     // ------------------------------------------------------------------------
-    /// The watch `id`; `NotFound` if there is none.
+    /// The watch `id`, or the picked folder; `NotFound` if there is none.
     pub fn get(&self, id: Id) -> Result<&Watch> {
-        self.list
-            .iter()
+        (self.list.iter())
+            .chain(&self.picked)
             .find(|w| w.id() == id)
             .ok_or(Error::NotFound)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether `id` is a picked folder.
+    pub fn is_picked(&self, id: Id) -> bool {
+        self.picked.iter().any(|w| w.id() == id)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Take a folder picked to import from once, as `settings` say; the one
+    /// there is if it was picked before.
+    pub fn pick(&mut self, settings: WatchSettings) -> &Watch {
+        let same = |w: &Watch| {
+            w.settings().kind == settings.kind && w.settings().folder == settings.folder
+        };
+        let at = self.picked.iter().position(same).unwrap_or_else(|| {
+            self.picked.push(Watch::new(&self.folder, settings));
+            self.picked.len() - 1
+        });
+        &self.picked[at]
     }
 
     // ------------------------------------------------------------------------

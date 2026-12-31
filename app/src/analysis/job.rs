@@ -291,6 +291,8 @@ enum BatchOf {
     Email(String),
     /// The watch's type and name.
     Scans { kind: WatchKind, name: String },
+    /// Files the user picked (`scans::import_files`).
+    Files,
     /// The one entity the user asked for, by the title it was shown with.
     Asked(String),
 }
@@ -305,6 +307,18 @@ impl Batch {
             emails,
             replaced: Vec::new(),
             documents,
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The documents of files the user picked, once they are read
+    /// (`with_read`).
+    pub fn files() -> Self {
+        Self {
+            of: BatchOf::Files,
+            emails: Vec::new(),
+            replaced: Vec::new(),
+            documents: Vec::new(),
         }
     }
 
@@ -331,6 +345,7 @@ impl Batch {
     pub(super) fn label(&self) -> Text {
         match &self.of {
             BatchOf::Email(email) => Text::new("analysis.label.email").arg("email", email.as_str()),
+            BatchOf::Files => Text::new("analysis.label.files"),
             BatchOf::Asked(title) => Text::new("analysis.label.asked").arg("title", titled(title)),
             BatchOf::Scans { kind, name, .. } => match kind {
                 WatchKind::Pdf => Text::new("analysis.label.pdfs"),
@@ -348,6 +363,7 @@ impl Batch {
             BatchOf::Email(email) => {
                 Text::new("analysis.notices.email").arg("email", email.as_str())
             }
+            BatchOf::Files => Text::new("analysis.notices.files"),
             BatchOf::Asked(title) => {
                 Text::new("analysis.notices.asked").arg("title", titled(title))
             }

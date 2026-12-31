@@ -48,7 +48,7 @@ pub use self::win32::open_url;
 #[cfg(target_os = "windows")]
 pub use self::win32::{FolderWatch, ImageThread, preview, preview_bytes};
 #[cfg(target_os = "windows")]
-pub use self::win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
+pub use self::win32::{Owner, open_path, pick_file, pick_files, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
 pub use self::win32::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 #[cfg(target_os = "windows")]
@@ -61,7 +61,7 @@ pub use self::linux::open_url;
 #[cfg(target_os = "linux")]
 pub use self::linux::{FolderWatch, ImageThread, preview, preview_bytes};
 #[cfg(target_os = "linux")]
-pub use self::linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
+pub use self::linux::{Owner, open_path, pick_file, pick_files, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]
 pub use self::linux::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 #[cfg(target_os = "linux")]

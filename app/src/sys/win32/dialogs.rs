@@ -5,8 +5,8 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, ILCreateFromPathW, ILFree, IShellItem,
-    SHOpenFolderAndSelectItems, SIGDN_FILESYSPATH, ShellExecuteW,
+    FOS_ALLOWMULTISELECT, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, ILCreateFromPathW,
+    ILFree, IShellItem, SHOpenFolderAndSelectItems, SIGDN_FILESYSPATH, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR};
@@ -57,6 +57,38 @@ pub fn pick_folder(owner: &Owner, title: &str) -> Option<PathBuf> {
 /// `pattern` matches (`*.json`), named `kind`; `None` if the dialog was
 /// cancelled.
 pub fn pick_file(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Option<PathBuf> {
+    let dialog = show_file_dialog(owner, title, kind, pattern, false)?;
+    unsafe { item_path(&dialog.GetResult().ok()?) }
+}
+
+// ----------------------------------------------------------------------------
+/// The files the user picks, one or several, as `pick_file`; none if the
+/// dialog was cancelled.
+pub fn pick_files(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Vec<PathBuf> {
+    let Some(dialog) = show_file_dialog(owner, title, kind, pattern, true) else {
+        return Vec::new();
+    };
+    unsafe {
+        let Ok(items) = dialog.GetResults() else {
+            return Vec::new();
+        };
+        let count = items.GetCount().unwrap_or(0);
+        (0..count)
+            .filter_map(|at| item_path(&items.GetItemAt(at).ok()?))
+            .collect()
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The dialog of `pick_file`, or with `several` of `pick_files`, once the user
+/// has picked; `None` if it was cancelled.
+fn show_file_dialog(
+    owner: &Owner,
+    title: &str,
+    kind: &str,
+    pattern: &str,
+    several: bool,
+) -> Option<IFileOpenDialog> {
     let (kind, pattern) = (HSTRING::from(kind), HSTRING::from(pattern));
     let types = [COMDLG_FILTERSPEC {
         pszName: PCWSTR(kind.as_ptr()),
@@ -67,8 +99,12 @@ pub fn pick_file(owner: &Owner, title: &str, kind: &str, pattern: &str) -> Optio
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetTitle(&HSTRING::from(title));
         let _ = dialog.SetFileTypes(&types);
+        if several {
+            let options = dialog.GetOptions().ok()?;
+            dialog.SetOptions(options | FOS_ALLOWMULTISELECT).ok()?;
+        }
         dialog.Show(Some(owner.0)).ok()?;
-        item_path(&dialog.GetResult().ok()?)
+        Some(dialog)
     }
 }
 
