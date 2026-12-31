@@ -142,74 +142,96 @@ export function menuOnRightClick(el, anchor, items) {
   });
 }
 
+function menuHead(text, separator = false) {
+  return newEl('div', 'label menu__head' + (separator ? ' menu__head--sep' : ''), text);
+}
+
+// A press on `it` (its element `el`; `keys`: by the keyboard): a
+// submenu's opens, an armed item asks first, the others run.
+function pressItem(it, el, keys) {
+  if (it.items) return openSubmenu(el, it.items, keys);
+  if (it.armed && armedItem?.el !== el) {
+    disarmItem();
+    const label = el.querySelector('.menu__label');
+    label.textContent = it.armed;
+    el.setAttribute('data-armed', '');
+    armedItem = {
+      el,
+      restore: () => {
+        label.textContent = it.label;
+        el.removeAttribute('data-armed');
+      },
+      timer: setTimeout(disarmItem, 3000),
+    };
+    return;
+  }
+  closeMenu();
+  it.run();
+}
+
+// The element of the item `it`; its menu has a column of `icons`, of `checks`.
+function menuItem(it, { icons, checks }) {
+  if (it.head) return menuHead(it.head, it.separator);
+  const mi = newEl('div', 'menu__item' + (it.separator ? ' menu__item--sep' : ''));
+  mi.id = `menu-item-${++itemIds}`;
+  mi.setAttribute('role', checks ? 'menuitemcheckbox' : 'menuitem');
+  if (checks) mi.setAttribute('aria-checked', String(!!it.checked));
+  if (it.dim) mi.setAttribute('aria-disabled', 'true');
+  if (it.items) {
+    mi.setAttribute('aria-haspopup', 'menu');
+    mi.setAttribute('aria-expanded', 'false');
+  }
+  if (checks) {
+    const check = newEl('span', it.checked ? 'menu__check is-checked' : 'menu__check');
+    mi.appendChild(check);
+  }
+  if (icons) mi.appendChild(iconEl(it.icon ?? ''));
+  const label = newEl('span', 'menu__label', it.label);
+  mi.appendChild(label);
+  if (it.hint) {
+    const hint = newEl('span', 'menu__hint', it.hint);
+    mi.appendChild(hint);
+  }
+  if (it.desc) mi.appendChild(newEl('span', 'note menu__desc', it.desc));
+  if (it.items) mi.appendChild(newEl('span', 'menu__more', '\u25b8'));
+  if (it.run || it.items) mi.addEventListener('click', () => pressItem(it, mi, false));
+  return mi;
+}
+
+function filterInput({ placeholder = '', value = '' }) {
+  const filter = newEl('input', 'input menu__filter');
+  filter.type = 'text';
+  filter.placeholder = placeholder;
+  filter.setAttribute('aria-label', placeholder);
+  filter.value = value;
+  return filter;
+}
+
+// What a menu of `items` shows for the filter's `text`: its `rows`, or the
+// items holding it, a head only over one of them, and the `extra` ones.
+function matchingItems(items, { extra, rows }, text) {
+  if (text && rows) return rows(text);
+  const needle = text.toLowerCase();
+  const kept = items.filter(it => it.head || it.label.toLowerCase().includes(needle));
+  const its = kept.filter((it, i) => !it.head || (kept[i + 1] && !kept[i + 1].head));
+  return [...its, ...(text && extra ? extra(text) : [])];
+}
+
 // A menu of `items` (see `showMenu`), not placed yet: the element, and what
 // takes its focus, and what highlights its first item. `sub`: a submenu's,
 // whose Left goes back.
 function buildMenu(items, options, sub) {
   const menu = newEl('div', 'menu');
   menu.setAttribute('role', 'menu');
-  const menuHead = (text, separator = false) =>
-    newEl('div', 'label menu__head' + (separator ? ' menu__head--sep' : ''), text);
   if (options.head) menu.appendChild(menuHead(options.head));
-  const icons = items.some(it => it.icon);
-  const checks = items.some(it => it.checked !== undefined);
-  let filter = null;
-
-  // A press on `it` (its element `el`; `keys`: by the keyboard): a
-  // submenu's opens, an armed item asks first, the others run.
-  const press = (it, el, keys) => {
-    if (it.items) return openSubmenu(el, it.items, keys);
-    if (it.armed && armedItem?.el !== el) {
-      disarmItem();
-      const label = el.querySelector('.menu__label');
-      label.textContent = it.armed;
-      el.setAttribute('data-armed', '');
-      armedItem = {
-        el,
-        restore: () => {
-          label.textContent = it.label;
-          el.removeAttribute('data-armed');
-        },
-        timer: setTimeout(disarmItem, 3000),
-      };
-      return;
-    }
-    closeMenu();
-    it.run();
-  };
-  const menuItem = it => {
-    if (it.head) return menuHead(it.head, it.separator);
-    const mi = newEl('div', 'menu__item' + (it.separator ? ' menu__item--sep' : ''));
-    mi.id = `menu-item-${++itemIds}`;
-    mi.setAttribute('role', checks ? 'menuitemcheckbox' : 'menuitem');
-    if (checks) mi.setAttribute('aria-checked', String(!!it.checked));
-    if (it.dim) mi.setAttribute('aria-disabled', 'true');
-    if (it.items) {
-      mi.setAttribute('aria-haspopup', 'menu');
-      mi.setAttribute('aria-expanded', 'false');
-    }
-    if (checks) {
-      const check = newEl('span', it.checked ? 'menu__check is-checked' : 'menu__check');
-      mi.appendChild(check);
-    }
-    if (icons) mi.appendChild(iconEl(it.icon ?? ''));
-    const label = newEl('span', 'menu__label', it.label);
-    mi.appendChild(label);
-    if (it.hint) {
-      const hint = newEl('span', 'menu__hint', it.hint);
-      mi.appendChild(hint);
-    }
-    if (it.desc) mi.appendChild(newEl('span', 'note menu__desc', it.desc));
-    if (it.items) mi.appendChild(newEl('span', 'menu__more', '\u25b8'));
-    if (it.run || it.items) mi.addEventListener('click', () => press(it, mi, false));
-    return mi;
-  };
+  const columns = { icons: items.some(it => it.icon), checks: items.some(it => it.checked !== undefined) };
+  const filter = options.filter ? filterInput(options.filter) : null;
 
   // The items shown, and of them the ones that run or open a submenu (the
   // highlight's); with a filter, they scroll below it in a list of their
   // own. Moving the highlight off an item takes back what it opened or
   // armed; the mouse on a submenu's item opens it.
-  const list = options.filter ? newEl('div') : menu;
+  const list = filter ? newEl('div') : menu;
   let shown = [];
   let runnable = [];
   let active = -1;
@@ -226,7 +248,7 @@ function buildMenu(items, options, sub) {
   };
   const fill = its => {
     for (const el of shown) el.remove();
-    shown = its.map(menuItem);
+    shown = its.map(it => menuItem(it, columns));
     list.append(...shown);
     runnable = its.map((it, i) => ({ it, el: shown[i] })).filter(({ it }) => (it.run || it.items) && !it.dim);
     active = -1;
@@ -234,7 +256,7 @@ function buildMenu(items, options, sub) {
       if (active !== i) highlight(i);
       if (it.items && openSub?.entry !== el) openSubmenu(el, it.items, false);
     }));
-    if (options.filter) highlight(0);
+    if (filter) highlight(0);
   };
   menu.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -244,7 +266,7 @@ function buildMenu(items, options, sub) {
       if (n) highlight(active < 0 ? (step > 0 ? 0 : n - 1) : (active + step + n) % n);
     } else if (e.key === 'Enter' || (e.key === ' ' && !filter)) {
       e.preventDefault();
-      if (runnable[active]) press(runnable[active].it, runnable[active].el, true);
+      if (runnable[active]) pressItem(runnable[active].it, runnable[active].el, true);
     } else if (e.key === 'ArrowRight' && !filter && runnable[active]?.it.items) {
       e.preventDefault();
       openSubmenu(runnable[active].el, runnable[active].it.items, true);
@@ -254,23 +276,11 @@ function buildMenu(items, options, sub) {
     }
   });
 
-  if (options.filter) {
+  if (filter) {
     menu.classList.add('menu--filter');
     menu.classList.toggle('menu--rows', !!options.filter.rows);
     list.className = 'menu__list';
-    filter = newEl('input', 'input menu__filter');
-    filter.type = 'text';
-    const { placeholder = '', extra, rows, value = '' } = options.filter;
-    filter.placeholder = placeholder;
-    filter.setAttribute('aria-label', placeholder);
-    filter.value = value;
-    const matching = text => {
-      if (text && rows) return rows(text);
-      const needle = text.toLowerCase();
-      const kept = items.filter(it => it.head || it.label.toLowerCase().includes(needle));
-      const its = kept.filter((it, i) => !it.head || (kept[i + 1] && !kept[i + 1].head));
-      return [...its, ...(text && extra ? extra(text) : [])];
-    };
+    const matching = text => matchingItems(items, options.filter, text);
     filter.addEventListener('input', () => fill(matching(filter.value.trim())));
     menu.append(filter, list);
     fill(matching(''));

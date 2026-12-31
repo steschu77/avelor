@@ -292,52 +292,60 @@ function spanMenu(anchor, { id }, lane, span, edit) {
 // lane's name; a span's days and note. Enter or leaving an input writes it.
 function editLine(ctx, when, edit) {
   const line = newEl('div', 'route__edit when__edit');
-  const { id } = ctx;
   const lane = editing.key ? when.lanes.find(l => l.key === editing.key) : null;
   const done = toolButton(t('id_documents.done'), t('when.close_edit'), () => edit(null));
-  if (editing.what === 'window') {
-    const window = ctx.project.sketch?.window ?? {};
-    const setWindow = (key, value) => writeSketch(id, sketch => {
-      const next = withKey(sketch.window ?? {}, key, value || null);
-      return withKey(sketch, 'window', Object.keys(next).length ? next : null);
-    });
-    const from = dateInput(window.from, t('props.from'), 'when:from');
-    editField(from, value => setWindow('from', value));
-    const to = dateInput(window.to, t('props.to'), 'when:to');
-    editField(to, value => setWindow('to', value));
-    const nights = editInput(ctx.project.sketch?.nights == null ? '' : String(ctx.project.sketch.nights), t('props.nights'), 'when:nights');
-    nights.title = t('when.nights_title');
-    nights.classList.add('route__nights-input');
-    editField(nights, typed => {
-      const text = typed.trim();
-      if (!text) writeSketch(id, sketch => withKey(sketch, 'nights', null));
-      else if (nightsOf(text)) writeSketch(id, sketch => withKey(sketch, 'nights', /^\d+$/.test(text) ? Number(text) : text));
-    });
-    line.append(newEl('span', 'label', t('when.window')), from, to, nights, done);
-    return line;
-  }
-  if (editing.what === 'new' || editing.what === 'name') {
-    if (editing.what === 'name' && !lane) return line;
-    const name = editInput(editing.draft?.name ?? lane?.name ?? '', t('docs.name'), 'when:name');
-    name.addEventListener('input', () => { editing.draft = { name: name.value }; });
-    editField(name, typed => {
-      const text = typed.trim();
-      if (editing?.what === 'new') {
-        if (!text) return;
-        const index = projects.get(id)?.project?.lanes?.length ?? 0;
-        writeLanes(id, lanes => [...lanes, { name: text }]);
-        editing = { id, what: 'span', key: `lane:${index}`, index: null };
-      } else {
-        setLane(id, lane, l => withKey(l, 'name', text || null));
-        editing = null;
-      }
-      name.blur();
-    });
-    focusOnce(name);
-    line.append(newEl('span', 'label', editing.what === 'new' ? t('when.new_lane') : t('when.lane')), name, done);
-    return line;
-  }
-  if (!lane) return line;
+  if (editing.what === 'window') fillWindow(line, ctx, done);
+  else if (editing.what === 'new' || (editing.what === 'name' && lane)) fillName(line, ctx, lane, done);
+  else if (editing.what === 'span' && lane) fillSpan(line, ctx, lane, edit, done);
+  return line;
+}
+
+// The line of the window's days and the length.
+function fillWindow(line, ctx, done) {
+  const { id } = ctx;
+  const window = ctx.project.sketch?.window ?? {};
+  const setWindow = (key, value) => writeSketch(id, sketch => {
+    const next = withKey(sketch.window ?? {}, key, value || null);
+    return withKey(sketch, 'window', Object.keys(next).length ? next : null);
+  });
+  const from = dateInput(window.from, t('props.from'), 'when:from');
+  editField(from, value => setWindow('from', value));
+  const to = dateInput(window.to, t('props.to'), 'when:to');
+  editField(to, value => setWindow('to', value));
+  const nights = editInput(ctx.project.sketch?.nights == null ? '' : String(ctx.project.sketch.nights), t('props.nights'), 'when:nights');
+  nights.title = t('when.nights_title');
+  nights.classList.add('route__nights-input');
+  editField(nights, typed => {
+    const text = typed.trim();
+    if (!text) writeSketch(id, sketch => withKey(sketch, 'nights', null));
+    else if (nightsOf(text)) writeSketch(id, sketch => withKey(sketch, 'nights', /^\d+$/.test(text) ? Number(text) : text));
+  });
+  line.append(newEl('span', 'label', t('when.window')), from, to, nights, done);
+}
+
+// The line of the name of `lane`, or of a new one.
+function fillName(line, { id }, lane, done) {
+  const name = editInput(editing.draft?.name ?? lane?.name ?? '', t('docs.name'), 'when:name');
+  name.addEventListener('input', () => { editing.draft = { name: name.value }; });
+  editField(name, typed => {
+    const text = typed.trim();
+    if (editing?.what === 'new') {
+      if (!text) return;
+      const index = projects.get(id)?.project?.lanes?.length ?? 0;
+      writeLanes(id, lanes => [...lanes, { name: text }]);
+      editing = { id, what: 'span', key: `lane:${index}`, index: null };
+    } else {
+      setLane(id, lane, l => withKey(l, 'name', text || null));
+      editing = null;
+    }
+    name.blur();
+  });
+  focusOnce(name);
+  line.append(newEl('span', 'label', editing.what === 'new' ? t('when.new_lane') : t('when.lane')), name, done);
+}
+
+// The line of a span of `lane`: one it has, or new days to add.
+function fillSpan(line, { id }, lane, edit, done) {
   const stored = editing.index === null ? null : projects.get(id)?.project?.lanes?.[lane.index]?.spans?.[editing.index];
   const draft = editing.draft ?? {};
   const from = dateInput(stored?.from ?? draft.from, t('props.from'), 'when:span-from');
@@ -351,7 +359,7 @@ function editLine(ctx, when, edit) {
     editField(to, value => setSpan('to', value));
     editField(note, typed => setSpan('note', typed.trim()));
     line.append(newEl('span', 'label', lane.name), from, to, note, done);
-    return line;
+    return;
   }
   // the blueprint isn't drawn again while an input has the focus
   const close = () => {
@@ -374,7 +382,6 @@ function editLine(ctx, when, edit) {
   }
   focusOnce(from);
   line.append(newEl('span', 'label', lane.name), from, to, note, add, done);
-  return line;
 }
 
 // Focus `input` as the edit line opens, not each time it is drawn anew: it

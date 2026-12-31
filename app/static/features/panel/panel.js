@@ -815,18 +815,9 @@ function renderDocument(doc) {
 }
 
 // ----------------------------------------------------------------------------
-// One card: its head with its actions, event details, chips, attachments,
-// the editor's toolbar, and its own editor.
-// `thread`: a member of the thread shown -- its head drags it out of the
-// thread, and its menu takes it out; `selectable`: a click selects its
-// entity, which only makes sense with other cards on screen (a thread, a
-// day); `occurrence`: a day card's occurrence of its event (`date`, `end`);
-// `onShown`: runs once its content shows (`bindDocContent`).
-function createCard(msg, { selectable = false, thread = false, occurrence = null, onShown = null } = {}) {
-  const doc_id = msg.doc_id;
-
-  const card = newEl('div', 'msg');
-
+// The head of the card `doc_id`, with its actions; `thread`: of a member of
+// the thread shown.
+function createCardHead(doc_id, thread) {
   const head = newEl('div', 'pane-section pane-section--ruled doc-head');
 
   const headTitle = newEl('div', 'doc-head__title');
@@ -855,17 +846,6 @@ function createCard(msg, { selectable = false, thread = false, occurrence = null
     anchor => cardMenu(doc_id, { anchor, thread: thread ? renderedThreadId : null }),
     () => deleteEntity(doc_id, thread ? renderedThreadId : null));
   head.appendChild(actsEl);
-  card.appendChild(head);
-  const headBlocks = cardBlocksAt('head', msg);
-  card.append(...headBlocks.map(block => block.el));
-
-  // An event's details (features/panel/details.js), refreshed with the
-  // chips.
-  const detailsEl = newEl('div', 'pane-section props');
-  renderCardDetails(detailsEl, msg, occurrence);
-  card.appendChild(detailsEl);
-  const detailBlocks = cardBlocksAt('details', msg);
-  card.append(...detailBlocks.map(block => block.el));
 
   // In a thread, the head drags the card: dropped on the Documents lens it
   // leaves the thread (features/lenses/documents.js); like a row there, on
@@ -879,6 +859,68 @@ function createCard(msg, { selectable = false, thread = false, occurrence = null
     });
     head.addEventListener('dragend', endDragPreview);
   }
+  return {
+    head, renameBtn, dirtyDot, iconEl: kindIconEl, photoBtn, titleEl, typeEl, threadsEl, chatBtn, deleteBtn, moreBtn,
+  };
+}
+
+// ----------------------------------------------------------------------------
+// The content, its pen at the end of its first line (ui.md#the-pen): it
+// toggles edit mode, pressed meanwhile; none where the card can't be
+// edited.
+function createCardContent(doc_id, toolbar) {
+  const editorRoot = newEl('div', 'pane-section editor prose');
+  const contentPen = penButton(t('panel.edit_text'), () => setCardEditMode(doc_id, !editor.isEditable()));
+  contentPen.classList.add('msg__pen');
+  const contentEl = newEl('div', 'msg__content');
+  contentEl.append(contentPen, editorRoot);
+
+  const editor = createEditor(editorRoot, {
+    name: t('editor.text'),
+    toolbar,
+    // the focus back on the pen it came from, not the page's start
+    onEscape: () => {
+      setCardEditMode(doc_id, false);
+      contentPen.focus();
+    },
+    onChange: () => onEdited(doc_id),
+    onTick: () => onTicked(doc_id),
+    onLinkClick: openLink,
+    pickLink: (link, actions) => runAction('linked.text', link, actions, { target: doc_id }),
+  });
+
+  editorRoots.set(doc_id, editorRoot);
+
+  contentPen.hidden = !getMeta(doc_id)?.editable || googleLocked(getMeta(doc_id));
+  editor.setTickable(!contentPen.hidden);
+  return { contentEl, contentPen, editor, editorRoot };
+}
+
+// ----------------------------------------------------------------------------
+// One card: its head with its actions, event details, chips, attachments,
+// the editor's toolbar, and its own editor.
+// `thread`: a member of the thread shown -- its head drags it out of the
+// thread, and its menu takes it out; `selectable`: a click selects its
+// entity, which only makes sense with other cards on screen (a thread, a
+// day); `occurrence`: a day card's occurrence of its event (`date`, `end`);
+// `onShown`: runs once its content shows (`bindDocContent`).
+function createCard(msg, { selectable = false, thread = false, occurrence = null, onShown = null } = {}) {
+  const doc_id = msg.doc_id;
+
+  const card = newEl('div', 'msg');
+
+  const { head, ...headParts } = createCardHead(doc_id, thread);
+  card.appendChild(head);
+  const headBlocks = cardBlocksAt('head', msg);
+  card.append(...headBlocks.map(block => block.el));
+
+  // An event's details (features/panel/details.js), refreshed with the
+  // chips.
+  const detailsEl = newEl('div', 'pane-section props');
+  renderCardDetails(detailsEl, msg, occurrence);
+  card.appendChild(detailsEl);
+  const detailBlocks = cardBlocksAt('details', msg);
+  card.append(...detailBlocks.map(block => block.el));
 
   const chipsEl = newEl('div', 'pane-section msg__chips');
   renderCardChips(doc_id, chipsEl);
@@ -897,41 +939,15 @@ function createCard(msg, { selectable = false, thread = false, occurrence = null
   const editorToolbar = createEditorToolbar();
   card.appendChild(editorToolbar);
 
-  // The content, its pen at the end of its first line (ui.md#the-pen): it
-  // toggles edit mode, pressed meanwhile; none where the card can't be
-  // edited.
-  const editorRoot = newEl('div', 'pane-section editor prose');
-  const contentPen = penButton(t('panel.edit_text'), () => setCardEditMode(doc_id, !editor.isEditable()));
-  contentPen.classList.add('msg__pen');
-  const contentEl = newEl('div', 'msg__content');
-  contentEl.append(contentPen, editorRoot);
+  const { contentEl, contentPen, editor, editorRoot } = createCardContent(doc_id, editorToolbar);
   card.appendChild(contentEl);
-
-  const editor = createEditor(editorRoot, {
-    name: t('editor.text'),
-    toolbar: editorToolbar,
-    // the focus back on the pen it came from, not the page's start
-    onEscape: () => {
-      setCardEditMode(doc_id, false);
-      contentPen.focus();
-    },
-    onChange: () => onEdited(doc_id),
-    onTick: () => onTicked(doc_id),
-    onLinkClick: openLink,
-    pickLink: (link, actions) => runAction('linked.text', link, actions, { target: doc_id }),
-  });
-
-  editorRoots.set(doc_id, editorRoot);
-
-  contentPen.hidden = !getMeta(doc_id)?.editable || googleLocked(getMeta(doc_id));
-  editor.setTickable(!contentPen.hidden);
 
   const shown = { setHTML: html => keepSelectedInPlace(card, () => editor.setHTML(html)) };
   const unsubscribeContent = bindDocContent(doc_id, shown, editorRoot, onShown);
 
   const controller = {
-    doc_id, card, editor, contentPen, renameBtn, dirtyDot, editorRoot, iconEl: kindIconEl, photoBtn, titleEl, typeEl,
-    detailsEl, chipsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
+    doc_id, card, editor, contentPen, editorRoot, ...headParts,
+    detailsEl, chipsEl, linksEl, attachmentsEl, occurrence, unsubscribeContent,
     blocks: [...headBlocks, ...detailBlocks, ...partBlocks],
   };
   shownCards.set(doc_id, controller);

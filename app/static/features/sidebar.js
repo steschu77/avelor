@@ -183,26 +183,27 @@ function buildSourceRow({ source }) {
   return { el, fill };
 }
 
-function renderSidebar() {
-  if (sidebarEditing) return;
-  const projectCounts = new Map();
-  let noProjectCount = 0;
-  const sourceCounts = new Map();
+// How many entities each project and each source has, and how many no project.
+function sidebarCounts() {
+  const byProject = new Map();
+  const bySource = new Map();
+  let noProject = 0;
   for (const doc of entities.values()) {
-    for (const id of doc.projects ?? []) projectCounts.set(id, (projectCounts.get(id) ?? 0) + 1);
-    if (!projectsOf(doc).length) noProjectCount++;
+    for (const id of doc.projects ?? []) byProject.set(id, (byProject.get(id) ?? 0) + 1);
+    if (!projectsOf(doc).length) noProject++;
     const key = sourceKeyOf(doc);
-    if (key) sourceCounts.set(key, (sourceCounts.get(key) ?? 0) + 1);
+    if (key) bySource.set(key, (bySource.get(key) ?? 0) + 1);
   }
+  return { byProject, bySource, noProject };
+}
 
-  const { selected_project, selected_source } = store.getState();
-
-  // Starred projects first; otherwise in the order they arrived, so a new
-  // project's pill stays last while it is renamed in place. The archived
-  // ones follow, folded under an "Archived" row (`archivedUnfolded`).
+// Starred projects first; otherwise in the order they arrived, so a new
+// project's pill stays last while it is renamed in place. The archived
+// ones follow, folded under an "Archived" row (`archivedUnfolded`).
+function renderProjectRows(byProject, selected) {
   const inOrder = projectsInOrder();
   const rows = projectRow(inOrder.map(({ id, name, starred, archived }) =>
-    ({ id, name, starred, archived, count: projectCounts.get(id) ?? 0, current: id === selected_project })));
+    ({ id, name, starred, archived, count: byProject.get(id) ?? 0, current: id === selected })));
   const projectRows = rows.filter((_, i) => !inOrder[i].archived);
   const archivedRows = rows.filter((_, i) => inOrder[i].archived);
   if (archivedRows.length) {
@@ -218,14 +219,20 @@ function renderSidebar() {
     editProjectId = null;
     editProject(editRow.dataset.id, editRow);
   }
+}
 
+function renderSidebar() {
+  if (sidebarEditing) return;
+  const { byProject, bySource, noProject } = sidebarCounts();
+  const { selected_project, selected_source } = store.getState();
+  renderProjectRows(byProject, selected_project);
   placeChildren(sourcesContainer, sourceRow(vaultSources().map(source =>
-    ({ source, count: sourceCounts.get(source.key) ?? 0, current: source.key === selected_source }))));
+    ({ source, count: bySource.get(source.key) ?? 0, current: source.key === selected_source }))));
 
   // a row is marked while it narrows the list; All Projects and All Sources,
   // the default, never are
   updateNavItem(allProjectsEl, entities.size, false);
-  updateNavItem(noProjectEl, noProjectCount, selected_project === NO_PROJECT);
+  updateNavItem(noProjectEl, noProject, selected_project === NO_PROJECT);
   updateNavItem(allSourcesEl, entities.size, false);
 }
 

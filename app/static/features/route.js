@@ -225,57 +225,68 @@ function openPart(part, el, id) {
 // to a stop; the place of a stop to add, which Enter adds.
 function editLine({ id }, route, pick) {
   const line = newEl('div', 'route__edit');
-  const stops = route.parts.filter(part => part.type === 'stop');
   if (picked.adding !== undefined) {
-    const place = editInput('', t('props.place'), 'route:new');
-    editField(place, typed => {
-      if (!typed.trim()) return;
-      const at = picked.adding;
-      writeSketch(id, sketch => {
-        const all = sketch.stops ?? [];
-        return { ...sketch, stops: [...all.slice(0, at), { place: typed.trim() }, ...all.slice(at)] };
-      });
-      picked = { id, type: 'stop', index: at };
-      place.blur();
-    });
-    line.append(newEl('span', 'label', t('route.new_stop')), place, toolButton(t('field.cancel'), t('route.add_no_stop'), () => pick(null)));
-    // once, as the line opens: drawn anew it would take the focus back
-    if (!picked.focused) {
-      picked.focused = true;
-      queueMicrotask(() => place.focus());
-    }
+    fillNewStop(line, id, pick);
     return line;
   }
   const { type, index } = picked;
   const part = route.parts.find(p => p.type === type && p.index === index);
   if (!part) return line;
-  if (type === 'stop') {
-    const stop = part;
-    const setStop = (key, value) => writeSketch(id, sketch => ({
-      ...sketch, stops: (sketch.stops ?? []).map((s, i) => (i === index ? withKey(s, key, value) : s)),
-    }));
-    const place = editInput(stop.place ?? '', t('props.place'), 'route:place');
-    editField(place, typed => setStop('place', typed.trim() || null));
-    const nights = editInput(stop.count ? countValue(stop) : '', t('props.nights'), 'route:nights');
-    nights.title = t('when.nights_title');
-    nights.classList.add('route__nights-input');
-    editField(nights, typed => {
-      const text = typed.trim();
-      if (!text) setStop('nights', null);
-      else if (nightsOf(text)) setStop('nights', /^\d+$/.test(text) ? Number(text) : text);
+  if (type === 'stop') fillStop(line, id, part, pick);
+  else fillLeg(line, id, part, index === route.parts.filter(p => p.type === 'stop').length);
+  return line;
+}
+
+// The line of a stop to add.
+function fillNewStop(line, id, pick) {
+  const place = editInput('', t('props.place'), 'route:new');
+  editField(place, typed => {
+    if (!typed.trim()) return;
+    const at = picked.adding;
+    writeSketch(id, sketch => {
+      const all = sketch.stops ?? [];
+      return { ...sketch, stops: [...all.slice(0, at), { place: typed.trim() }, ...all.slice(at)] };
     });
-    const note = editInput(stop.note ?? '', t('when.note'), 'route:note');
-    editField(note, typed => setStop('note', typed.trim() || null));
-    line.append(newEl('span', 'label', t('route.stop')), place, nights, note,
-      toolButton(t('route.add_stop'), t('route.add_stop_after'), () => pick({ adding: index + 1 })),
-      toolButton(t('id_documents.remove'), t('route.remove_stop'), () => {
-        writeSketch(id, sketch => ({ ...sketch, stops: (sketch.stops ?? []).filter((_, i) => i !== index) }));
-        pick(null);
-      }));
-    return line;
+    picked = { id, type: 'stop', index: at };
+    place.blur();
+  });
+  line.append(newEl('span', 'label', t('route.new_stop')), place, toolButton(t('field.cancel'), t('route.add_no_stop'), () => pick(null)));
+  // once, as the line opens: drawn anew it would take the focus back
+  if (!picked.focused) {
+    picked.focused = true;
+    queueMicrotask(() => place.focus());
   }
-  const leg = part;
-  const back = index === stops.length;
+}
+
+// The line of `stop`, a stop of the trip `id`.
+function fillStop(line, id, stop, pick) {
+  const { index } = stop;
+  const setStop = (key, value) => writeSketch(id, sketch => ({
+    ...sketch, stops: (sketch.stops ?? []).map((s, i) => (i === index ? withKey(s, key, value) : s)),
+  }));
+  const place = editInput(stop.place ?? '', t('props.place'), 'route:place');
+  editField(place, typed => setStop('place', typed.trim() || null));
+  const nights = editInput(stop.count ? countValue(stop) : '', t('props.nights'), 'route:nights');
+  nights.title = t('when.nights_title');
+  nights.classList.add('route__nights-input');
+  editField(nights, typed => {
+    const text = typed.trim();
+    if (!text) setStop('nights', null);
+    else if (nightsOf(text)) setStop('nights', /^\d+$/.test(text) ? Number(text) : text);
+  });
+  const note = editInput(stop.note ?? '', t('when.note'), 'route:note');
+  editField(note, typed => setStop('note', typed.trim() || null));
+  line.append(newEl('span', 'label', t('route.stop')), place, nights, note,
+    toolButton(t('route.add_stop'), t('route.add_stop_after'), () => pick({ adding: index + 1 })),
+    toolButton(t('id_documents.remove'), t('route.remove_stop'), () => {
+      writeSketch(id, sketch => ({ ...sketch, stops: (sketch.stops ?? []).filter((_, i) => i !== index) }));
+      pick(null);
+    }));
+}
+
+// The line of `leg`, a journey of the trip `id`; `back`: the one home.
+function fillLeg(line, id, leg, back) {
+  const { index } = leg;
   const setMeans = means => writeSketch(id, sketch => {
     const by = means.length > 1 ? means : means[0] ?? null;
     if (back) return withKey(sketch, 'back', withKey(sketch.back ?? {}, 'by', by));
@@ -307,7 +318,6 @@ function editLine({ id }, route, pick) {
     overnight.setAttribute('aria-pressed', String(leg.nights.length > 0));
     line.append(overnight);
   }
-  return line;
 }
 
 // A sketched stop's nights as typed: `6`, `~6`, `2-3`.
