@@ -53,10 +53,10 @@ function, which answers through a `Req`.
   moment."), for what looks up in the index whether the vault has an entity
   already, and would make one not read yet a second time. The table says
   which; `ready` tells the page the names (`needs`), and the page asks
-  `canRun(cmd)` (`model/state.js`): it dims what acts at once; Fetch email
-  and Import scans say that they wait, and ask once the vault is open.
-  Commands about an entity or an account need neither: without a vault they
-  answer `not_found`.
+  `canRun(cmd)` (`model/state.js`): it dims what acts at once; Fetch email,
+  Import scans and Import contacts say that they wait, and ask once the
+  vault is open. Commands about an entity or an account need neither:
+  without a vault they answer `not_found`.
 - **Long operations answer once they have started**: a job (email fetch,
   calendar sync, scan read) with `{job}`, then reports through `job`
   events; `chat_send` once the user's message is written, its reply

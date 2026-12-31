@@ -18,7 +18,7 @@ import { circleOfLabels, importOf, labelsOfNews, reviewOf, tickedFirst } from '.
 import { keepRead, reviewed } from '../../model/contacts-sync.js';
 import { accounts } from '../../model/entities.js';
 import { CIRCLES, circleOf, contactFits, entryText } from '../../model/people.js';
-import { store, vaultOpen } from '../../model/state.js';
+import { canRun, store, vaultOpen } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
@@ -82,10 +82,12 @@ export function openContactsImport(account) {
   readContacts(m);
 }
 
+// While the vault is being read this waits for its end (below).
 function readContacts(m) {
   m.read = null;
   m.error = null;
   render();
+  if (!canRun('contacts_read')) return;
   rpcCall('contacts_read', { account: m.account }).then(read => {
     if (imp !== m) return;
     m.read = read;
@@ -100,6 +102,10 @@ function readContacts(m) {
     render();
   });
 }
+
+store.subscribe(state => state.vault_state, vault_state => {
+  if (vault_state === 'open' && imp && !imp.read && !imp.error) readContacts(imp);
+});
 
 // Leaving the page (another op) forgets it.
 store.subscribe(state => state.vault_op, vault_op => {
@@ -222,6 +228,7 @@ function render() {
   const account = accounts.get(m.account);
   const where = [account?.email ?? t('accounts.google_account'), 'Google Contacts', ACCESS[account?.scope?.contacts]];
   els.where.textContent = where.filter(Boolean).join(' \u00b7 ');
+  els.reading.textContent = canRun('contacts_read') ? t('contacts_import.reading') : t('email.waiting');
   placeChildren(els.page, [els.head, ...(m.error ? [errorEl(m)] : m.read ? fillRead(m) : [els.reading])]);
   if (opening) replaceVaultPage(els.page);
 }
@@ -236,7 +243,7 @@ function build(m) {
   els.head = accEl('div', 'page-head');
   els.where = accEl('span', 'meta cimp__where');
   els.head.append(accEl('span', 'page-title', t('contacts_import.title')), els.where);
-  els.reading = accEl('div', 'page-text', t('contacts_import.reading'));
+  els.reading = accEl('div', 'page-text');
   els.intro = accEl('div', 'page-text');
   els.labels = { ...part(t('contacts_import.labels'), t('contacts_import.labels_note')), rows: keyedList(({ label }) => label ?? '', labelRow) };
   els.nothing = accEl('div', 'page-text', t('contacts_import.nothing_new'));

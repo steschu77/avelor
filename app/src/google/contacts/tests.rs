@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use crate::auto_sync::answered;
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
+use crate::vaults;
 
 /// The accounts' access (`with_google`).
 const READ: &str = "  scopes:\n    - contacts: read\n";
@@ -486,6 +487,61 @@ fn a_contact_imported_before_is_found_and_not_made_twice() {
     let sent = h.call("contacts_import", again);
     assert_eq!(reply(&sent)["ok"]["created"], 0, "{sent:?}");
     assert_eq!(imported(&h.app, account()).get("people/c7"), Some(&hilde));
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn nothing_is_read_or_imported_until_the_vault_is_read() {
+    let mut h = with_google("contacts-import-reading", READ, &contacts());
+    h.call("contacts_import", import_args());
+    let before = h.files();
+    let root = h.vault();
+    vaults::switch_to(&mut h.app, root);
+    let read = json!({ "id": 7, "cmd": "contacts_read", "args": { "account": CONNECTED } });
+    h.app.on_web_message(read.to_string());
+    let import = json!({ "id": 8, "cmd": "contacts_import", "args": import_args() });
+    h.app.on_web_message(import.to_string());
+    h.wait_indexed();
+    let sent = parse(&h.take());
+    assert_eq!(h.files(), before, "made twice");
+    for id in [7, 8] {
+        let refused = sent.iter().find(|m| m["re"] == id).unwrap();
+        assert_eq!(refused["err"]["text"]["key"], "vault.being_read");
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The vault opened again while the photos were downloaded, or another.
+#[test]
+fn an_import_whose_vault_is_no_longer_read_writes_nothing() {
+    for other in [false, true] {
+        let mut h = with_google("contacts-import-switched", READ, &contacts());
+        let before = h.files();
+        let mut root = h.vault();
+        if other {
+            root = h.dir().join("other");
+            std::fs::create_dir_all(&root).unwrap();
+        }
+        vaults::switch_to(&mut h.app, root.clone());
+        if other {
+            h.wait_indexed();
+        }
+        h.take();
+        let req = h.app.req(8);
+        let request = serde_json::from_value(import_args()).unwrap();
+        write_import(&mut h.app, req, request, HashMap::new());
+        h.wait_indexed();
+        let sent = parse(&h.take());
+        let reply = sent.iter().find(|m| m["re"] == 8).unwrap();
+        let code = if other {
+            "not_found"
+        } else {
+            "not_initialized"
+        };
+        assert_eq!(reply["err"]["code"], code, "{reply}");
+        assert_eq!(h.files(), before);
+        assert!(!root.join("Contacts/Hilde Wagner.md").exists());
+    }
 }
 
 // ----------------------------------------------------------------------------

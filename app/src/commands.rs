@@ -53,7 +53,7 @@ struct Command {
 /// What a command needs of the vault; without it, it is refused before its
 /// `args` are decoded.
 #[derive(Clone, Copy, PartialEq)]
-enum Needs {
+pub enum Needs {
     Nothing,
     /// A vault open, or being read.
     Vault,
@@ -65,7 +65,7 @@ enum Needs {
 
 impl Needs {
     /// Why `app` can't run what needs this now; none if it can.
-    fn missing(self, app: &App) -> Option<Text> {
+    pub fn missing(self, app: &App) -> Option<Text> {
         if self == Needs::Nothing {
             None
         } else if app.vault.root().is_none() {
@@ -372,10 +372,10 @@ const COMMANDS: &[Command] = &[
         })
     }),
     // Google's contacts imported (`google::contacts`).
-    command("contacts_read", |c| {
+    once_read("contacts_read", |c| {
         c.with(|app, req, a: OfAccount| google::contacts::contacts_read(app, req, a.account))
     }),
-    command("contacts_import", |c| {
+    once_read("contacts_import", |c| {
         c.with(google::contacts::contacts_import)
     }),
     // Two contacts made one, and contacts' photos (`contacts`).

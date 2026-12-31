@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::App;
 use crate::auto_sync::{AutoSyncs, Look, Source as SyncSource, Turn};
+use crate::commands::Needs;
 use crate::contacts::join_contact;
 use crate::contacts::photos::SIZE;
 use crate::google;
@@ -506,7 +507,9 @@ struct Imported {
 /// Google's photos, and the contacts Google deleted unlinked or moved to
 /// the trash, as one step to undo; the circles and what was reviewed kept
 /// in the account's file. A contact an earlier import wrote isn't made
-/// twice. The photos are downloaded first, on workers.
+/// twice; refused while the vault is indexed, as is `contacts_read`, which
+/// says what is in the vault already. The photos are downloaded first, on
+/// workers.
 pub fn contacts_import(app: &mut App, req: Req, request: ImportRequest) {
     if let Err(e) = app.google.get(request.account) {
         return req.err(e);
@@ -561,6 +564,13 @@ fn write_import(
     request: ImportRequest,
     mut photos: HashMap<String, Vec<u8>>,
 ) {
+    // The vault may have been opened again meanwhile, or another.
+    if let Some(why) = Needs::Indexed.missing(app) {
+        return req.fail(Error::NotInitialized, why);
+    }
+    if let Err(e) = app.google.get(request.account) {
+        return req.err(e);
+    }
     let ImportRequest {
         account,
         circles,
