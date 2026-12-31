@@ -352,6 +352,19 @@ impl SyncOutput {
     }
 
     // ------------------------------------------------------------------------
+    /// Only `l`'s bookkeeping moves to the delta `d`, `snapshot` what counts
+    /// as synced: nothing if it is recorded already.
+    fn refresh(&mut self, cal: &CalendarJob, l: &LocalEvent, d: &Event, snapshot: String) {
+        let recorded = d.etag.is_some()
+            && d.etag == l.etag
+            && l.stored_snapshot.as_ref() == Some(&snapshot)
+            && l.remote_calendar_id.as_ref() == Some(&cal.remote_calendar_id);
+        if let Some(rid) = d.id.clone().filter(|_| !recorded) {
+            self.set_remote(cal, l, rid, snapshot, d.clone());
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// Record `remote` (the server's current version) as `l`'s remote.
     fn set_remote(
         &mut self,
@@ -409,19 +422,7 @@ pub(crate) struct Push {
 /// local version, so local wins, as `push_one`'s adopt does -- and is never
 /// created a second time.
 ///
-/// For a matched delta, "untouched" means nothing the local side keeps
-/// changed remotely since the last sync: the etag is the one recorded
-/// (e.g. the echo of our own push), or the normalized delta hashes to the
-/// stored snapshot (e.g. only an attendee answered). A refresh that would
-/// record what is recorded already (the same etag, snapshot and calendar)
-/// is left out: Google changes the etag with any change, attendees too.
-///
-/// | remote               | local unchanged  | local changed           |
-/// |----------------------|------------------|-------------------------|
-/// | cancelled            | cancel (refresh) | conflict, remote gone   |
-/// | equal to local       | refresh          | refresh                 |
-/// | untouched            | refresh          | push with delta's etag  |
-/// | otherwise            | overwrite        | conflict                |
+/// What a matched delta does is `decide`'s.
 pub(crate) fn plan(job: &SyncJob, deltas: &[Event], out: &mut SyncOutput) -> Vec<Push> {
     let (cal, push, normalize) = (&job.calendar, job.push, job.normalize);
     let locals = &cal.events;
@@ -471,12 +472,11 @@ pub(crate) fn plan(job: &SyncJob, deltas: &[Event], out: &mut SyncOutput) -> Vec
     let mut matched = HashSet::new();
     let mut pushes = Vec::new();
     for (&rid, &d) in &last {
-        let remote_cancelled = is_cancelled(d);
         let Some(idx) = find(rid) else {
             // New remotely, with its instances; created-then-deleted within
             // the window is a no-op.
             let exceptions = instances.remove(rid).unwrap_or_default();
-            if !remote_cancelled {
+            if !is_cancelled(d) {
                 out.pulled(Effect::CreateLocal {
                     remote: d.clone(),
                     remote_calendar_id: cal.remote_calendar_id.clone(),
@@ -487,74 +487,30 @@ pub(crate) fn plan(job: &SyncJob, deltas: &[Event], out: &mut SyncOutput) -> Vec
         };
         matched.insert(idx);
         let l = &locals[idx];
-        if l.deleted {
-            // Deleted locally: gone in Google too, deleted there now, or
-            // back if Google changed it since.
-            let remote = snapshot(&normalize(d));
-            if remote_cancelled {
-                out.cancel_trashed(l, d.etag.clone());
-            } else if l.untouched_by(d, &remote) || remote == l.snapshot {
-                pushes.push(Push {
-                    index: idx,
-                    etag: d.etag.clone(),
-                    found: None,
-                });
-            } else {
-                let exceptions = instances.remove(rid).unwrap_or_default();
-                out.restore(
-                    cal,
-                    l,
-                    d.clone(),
-                    exceptions.into_values().cloned().collect(),
-                );
-            }
-            continue;
-        }
-        // Only the bookkeeping moves; `snapshot` is what counts as synced.
-        let refresh = |out: &mut SyncOutput, snapshot: String| {
-            let recorded = d.etag.is_some()
-                && d.etag == l.etag
-                && l.stored_snapshot.as_ref() == Some(&snapshot)
-                && l.remote_calendar_id.as_ref() == Some(&cal.remote_calendar_id);
-            if !recorded {
-                out.set_remote(cal, l, rid.to_string(), snapshot, d.clone());
-            }
-        };
-        if remote_cancelled {
-            if l.cancelled {
-                refresh(out, l.snapshot.clone());
-            } else if !l.changed() {
-                out.pulled(Effect::CancelLocal {
-                    path: l.path.clone(),
-                    etag: d.etag.clone(),
-                });
-            } else {
-                out.conflict(cal, l, None);
-            }
-            continue;
-        }
-        let remote = snapshot(&normalize(d));
-        let own_insert = l.remote_event_id.is_none();
-        let untouched = own_insert || l.untouched_by(d, &remote);
-        if remote == l.snapshot || (untouched && !l.changed()) {
-            refresh(out, l.snapshot.clone());
-        } else if untouched && push {
-            pushes.push(Push {
+        match decide(l, d, push, normalize) {
+            Decision::Refresh(snapshot) => out.refresh(cal, l, d, snapshot),
+            Decision::Push => pushes.push(Push {
                 index: idx,
                 etag: d.etag.clone(),
-                found: own_insert.then(|| rid.to_string()),
-            });
-        } else if untouched {
-            // Pull only: the local change stays pending.
-            refresh(out, l.stored_snapshot.clone().unwrap_or_default());
-        } else if !l.changed() {
-            out.pulled(Effect::OverwriteLocal {
+                found: l.remote_event_id.is_none().then(|| rid.to_string()),
+            }),
+            Decision::Overwrite => out.pulled(Effect::OverwriteLocal {
                 path: l.path.clone(),
                 remote: d.clone(),
                 remote_calendar_id: cal.remote_calendar_id.clone(),
-            });
-        } else {
-            out.conflict(cal, l, Some(d.clone()));
+            }),
+            Decision::Conflict => out.conflict(cal, l, Some(d.clone())),
+            Decision::Cancel => out.pulled(Effect::CancelLocal {
+                path: l.path.clone(),
+                etag: d.etag.clone(),
+            }),
+            Decision::ConflictGone => out.conflict(cal, l, None),
+            Decision::CancelTrashed => out.cancel_trashed(l, d.etag.clone()),
+            Decision::Restore => {
+                let exceptions = instances.remove(rid).unwrap_or_default();
+                let exceptions = exceptions.into_values().cloned().collect();
+                out.restore(cal, l, d.clone(), exceptions);
+            }
         }
     }
 
@@ -595,6 +551,69 @@ pub(crate) fn plan(job: &SyncJob, deltas: &[Event], out: &mut SyncOutput) -> Vec
     }
     pushes.sort_by_key(|p| p.index);
     pushes
+}
+
+// ----------------------------------------------------------------------------
+/// What a change in Google does to the local event it is of (`decide`).
+#[derive(Debug, PartialEq)]
+enum Decision {
+    /// Only the bookkeeping moves, this snapshot what counts as synced.
+    Refresh(String),
+    /// The local event goes to Google, with the delta's etag.
+    Push,
+    /// Google's version takes the file.
+    Overwrite,
+    /// Google's version takes the file, the local one is kept beside it.
+    Conflict,
+    /// Cancelled locally as it is in Google.
+    Cancel,
+    /// Cancelled in Google, changed locally.
+    ConflictGone,
+    /// Deleted locally, cancelled in Google: its trashed file says so.
+    CancelTrashed,
+    /// Deleted locally, changed in Google since: it comes back.
+    Restore,
+}
+
+// ----------------------------------------------------------------------------
+/// What the delta `d` does to `l`, the event it is of; `push`: the sync is
+/// two-way.
+///
+/// "Untouched" means nothing the local side keeps changed remotely since the
+/// last sync: the etag is the one recorded (e.g. the echo of our own push), or
+/// the normalized delta hashes to the stored snapshot (e.g. only an attendee
+/// answered). So does an event never synced, found by its own earlier insert.
+///
+/// | remote         | local unchanged  | local changed          | local deleted   |
+/// |----------------|------------------|------------------------|-----------------|
+/// | cancelled      | cancel (refresh) | conflict, remote gone  | cancel the file |
+/// | equal to local | refresh          | refresh                | push (a delete) |
+/// | untouched      | refresh          | push with delta's etag | push (a delete) |
+/// | otherwise      | overwrite        | conflict               | restore         |
+///
+/// Cancelled on both sides is a refresh. Pulling only, an untouched event
+/// changed locally is one too, to the snapshot stored: its change stays
+/// pending.
+fn decide(l: &LocalEvent, d: &Event, push: bool, normalize: fn(&Event) -> Event) -> Decision {
+    let remote = snapshot(&normalize(d));
+    let equal = remote == l.snapshot;
+    let untouched = l.remote_event_id.is_none() || l.untouched_by(d, &remote);
+    match (is_cancelled(d), l.deleted) {
+        (true, true) => Decision::CancelTrashed,
+        (true, false) if l.cancelled => Decision::Refresh(l.snapshot.clone()),
+        (true, false) if !l.changed() => Decision::Cancel,
+        (true, false) => Decision::ConflictGone,
+        (false, true) if equal || untouched => Decision::Push,
+        (false, true) => Decision::Restore,
+        (false, false) if equal => Decision::Refresh(l.snapshot.clone()),
+        (false, false) if untouched && !l.changed() => Decision::Refresh(l.snapshot.clone()),
+        (false, false) if untouched && push => Decision::Push,
+        (false, false) if untouched => {
+            Decision::Refresh(l.stored_snapshot.clone().unwrap_or_default())
+        }
+        (false, false) if !l.changed() => Decision::Overwrite,
+        (false, false) => Decision::Conflict,
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -1732,6 +1751,80 @@ mod tests {
             panic!("expected one CreateLocal");
         };
         assert_eq!(remote.id.as_deref(), Some("rnew"));
+    }
+
+    // ------------------------------------------------------------------------
+    /// `decide`'s table, row by row: local unchanged, changed, deleted.
+    #[test]
+    fn a_delta_decides_by_what_changed_on_each_side() {
+        let payload = |summary: &str| Event {
+            summary: Some(summary.into()),
+            ..Event::default()
+        };
+        let snap = |summary: &str| snapshot(&payload(summary));
+        let synced = |now: &str| LocalEvent {
+            payload: payload(now),
+            snapshot: snap(now),
+            stored_snapshot: Some(snap("old")),
+            ..local("a", Some("ra"), "", None, false)
+        };
+        let deleted = || LocalEvent {
+            deleted: true,
+            ..synced("old")
+        };
+        let remote = |summary: &str| Event {
+            etag: Some("\"e2\"".into()),
+            ..payload(summary)
+        };
+        let gone = || Event {
+            status: Some("cancelled".into()),
+            ..remote("old")
+        };
+        let refresh = |summary: &str| Decision::Refresh(snap(summary));
+        let both = |l: &LocalEvent, d: &Event| decide(l, d, true, payload_of);
+        let pull = |l: &LocalEvent, d: &Event| decide(l, d, false, payload_of);
+
+        // cancelled
+        assert_eq!(both(&synced("old"), &gone()), Decision::Cancel);
+        assert_eq!(both(&synced("mine"), &gone()), Decision::ConflictGone);
+        assert_eq!(both(&deleted(), &gone()), Decision::CancelTrashed);
+        let cancelled = LocalEvent {
+            cancelled: true,
+            ..synced("old")
+        };
+        assert_eq!(both(&cancelled, &gone()), refresh("old"));
+
+        // equal to local, though both changed
+        assert_eq!(both(&synced("same"), &remote("same")), refresh("same"));
+
+        // untouched, by the snapshot or by the etag
+        assert_eq!(both(&synced("old"), &remote("old")), refresh("old"));
+        assert_eq!(both(&synced("mine"), &remote("old")), Decision::Push);
+        assert_eq!(both(&deleted(), &remote("old")), Decision::Push);
+        let echo = Event {
+            etag: Some("\"e1\"".into()),
+            ..remote("theirs")
+        };
+        assert_eq!(both(&synced("mine"), &echo), Decision::Push);
+        assert_eq!(pull(&synced("mine"), &remote("old")), refresh("old"));
+
+        // otherwise
+        assert_eq!(both(&synced("old"), &remote("theirs")), Decision::Overwrite);
+        assert_eq!(both(&synced("mine"), &remote("theirs")), Decision::Conflict);
+        assert_eq!(both(&deleted(), &remote("theirs")), Decision::Restore);
+
+        // its own insert, never recorded
+        let inserted = LocalEvent {
+            remote_event_id: None,
+            stored_snapshot: None,
+            etag: None,
+            ..synced("mine")
+        };
+        assert_eq!(both(&inserted, &remote("older")), Decision::Push);
+        assert_eq!(
+            pull(&inserted, &remote("older")),
+            Decision::Refresh(String::new())
+        );
     }
 
     // ------------------------------------------------------------------------
