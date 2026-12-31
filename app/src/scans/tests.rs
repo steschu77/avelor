@@ -894,11 +894,11 @@ fn scans_kept_for_this_pc_wait_for_a_model_here() {
 }
 
 // ----------------------------------------------------------------------------
-/// Import `paths` into `projects` as the picker hands them over, until the
+/// Import `paths` into `topics` as the picker hands them over, until the
 /// job and what it started have ended: the answer, and all the page got.
-fn import_picked(h: &mut Harness, paths: Vec<PathBuf>, projects: Vec<Id>) -> (Value, Vec<Value>) {
+fn import_picked(h: &mut Harness, paths: Vec<PathBuf>, topics: Vec<Id>) -> (Value, Vec<Value>) {
     let req = h.app.req(1);
-    files::import(&mut h.app, req, paths, projects);
+    files::import(&mut h.app, req, paths, topics);
     let ended = |sent: &[String]| {
         let sent = parse(sent);
         let mut jobs = HashMap::new();
@@ -926,11 +926,11 @@ fn notices(sent: &[Value]) -> Vec<&Value> {
 #[test]
 fn picked_files_become_documents_of_their_own_without_a_model() {
     let mut h = Harness::new("files-import");
-    let project = "01a0e1cc-a24c-7490-82fe-e75669985b43";
+    let topic = "01a0e1cc-a24c-7490-82fe-e75669985b43";
     let vault = h.vault();
-    fs::create_dir_all(vault.join("Projects")).unwrap();
-    let text = format!("---\nid: {project}\ntitle: Flat\nproject: {{}}\n---\n");
-    fs::write(vault.join("Projects/flat.md"), text).unwrap();
+    fs::create_dir_all(vault.join("Topics")).unwrap();
+    let text = format!("---\nid: {topic}\ntitle: Flat\ntopic: {{}}\n---\n");
+    fs::write(vault.join("Topics/flat.md"), text).unwrap();
     crate::vaults::switch_to(&mut h.app, vault.clone());
     h.wait_indexed();
     h.take();
@@ -944,7 +944,7 @@ fn picked_files_become_documents_of_their_own_without_a_model() {
     let paths = |names: &[&str]| names.iter().map(|name| dir.join(name)).collect::<Vec<_>>();
 
     let picked = paths(&["bill.pdf", "copy.pdf", "photo.jpg", "notes.txt"]);
-    let (answer, sent) = import_picked(&mut h, picked, vec![Id::parse(project).unwrap()]);
+    let (answer, sent) = import_picked(&mut h, picked, vec![Id::parse(topic).unwrap()]);
     let ids: Vec<Id> = serde_json::from_value(answer["imported"].clone()).unwrap();
     let told = notices(&sent);
     assert_eq!(
@@ -968,7 +968,7 @@ fn picked_files_become_documents_of_their_own_without_a_model() {
     );
     assert_eq!(scan.hash.as_slice(), [sha256_hex(b"photo")]);
     for (doc, bytes) in docs.iter().zip([&bill[..], b"photo"]) {
-        assert_eq!(doc.projects(), [Id::parse(project).unwrap()]);
+        assert_eq!(doc.topics(), [Id::parse(topic).unwrap()]);
         let kept = index.original_path(&doc.id()).unwrap();
         assert_eq!(fs::read(kept).unwrap(), bytes);
     }
@@ -1071,7 +1071,7 @@ fn a_picked_folder_is_imported_without_a_watch_and_known_by_content() {
     let docs = json!([{ "files": ["a.jpg"] }, { "files": ["b.jpg"] }, { "files": ["b.jpg"], "unread": true }]);
     let sent = h.call(
         "scan_import",
-        json!({ "watch": watch, "docs": docs, "projects": [IMPORTED_ID] }),
+        json!({ "watch": watch, "docs": docs, "topics": [IMPORTED_ID] }),
     );
     let ok = &sent.iter().find(|m| m["re"] == 1).unwrap()["ok"];
     assert_eq!(ok["imported"].as_array().map(Vec::len), Some(2), "{ok}");
@@ -1083,7 +1083,7 @@ fn a_picked_folder_is_imported_without_a_watch_and_known_by_content() {
     let unread = index.get(&id(1)).unwrap();
     assert_eq!((unread.content().trim(), &*unread.shown_title()), ("", "b"));
     assert!(attachments::is_unread(unread));
-    assert_eq!(unread.projects(), [Id::parse(IMPORTED_ID).unwrap()]);
+    assert_eq!(unread.topics(), [Id::parse(IMPORTED_ID).unwrap()]);
     assert_eq!(
         fs::read(index.original_path(&id(1)).unwrap()).unwrap(),
         b"two"

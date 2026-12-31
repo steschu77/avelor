@@ -1,7 +1,7 @@
 /* The Documents lens (features/lenses/documents.js). */
 
 /* features/lenses/documents.js: the bar of type toggles, then the table of
-   the rows under their projects and threads, then what the types hide. */
+   the rows under their topics and threads, then what the types hide. */
 .table {
   display: flex;
   flex-direction: column;
@@ -89,24 +89,24 @@
   --cols: minmax(0, 1fr) 84px;
 }
 
-/* a row scrolled to stays clear of the sticky head, and in a project of
+/* a row scrolled to stays clear of the sticky head, and in a topic of
    its group row */
 .docs .table__row {
   scroll-margin-top: var(--h-table-head);
 }
 
-.docs__projects .table__row {
+.docs__topics .table__row {
   scroll-margin-top: calc(var(--h-table-head) + var(--h-group));
 }
 
-/* the projects' groups, then the entities in no project after a gap and a
+/* the topics' groups, then the entities in no topic after a gap and a
    rule */
-.docs__projects:not(:last-child) {
+.docs__topics:not(:last-child) {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--c-line);
 }
 
-/* a project's or thread's row an entity is dragged over, which it would
+/* a topic's or thread's row an entity is dragged over, which it would
    join */
 .docs .list-row.is-drop-target {
   background: var(--c-card);
@@ -118,7 +118,7 @@
 }
 
 /* a row's name: its fold (or the gap of one), icon and title; one level
-   deeper under a project's group, two under a thread in it */
+   deeper under a topic's group, two under a thread in it */
 .docs__cell {
   min-width: 0;
   display: flex;
@@ -204,7 +204,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* a project's group, stuck under the head while its rows scroll */
+/* a topic's group, stuck under the head while its rows scroll */
 .group-row {
   position: sticky;
   top: var(--h-table-head);

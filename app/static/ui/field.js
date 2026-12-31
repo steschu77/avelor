@@ -49,7 +49,7 @@ export function onEditEnd(el, finish) {
 // changed, Esc cancels. Either way `el` shows `current()` again, until the
 // host's push renames it. A draggable ancestor (a thread card's head)
 // stops dragging meanwhile, so the mouse selects text. `focus`: the options
-// it is focused with. `text`: what it starts with, if not `current()`. The project header's, a card's and the thread
+// it is focused with. `text`: what it starts with, if not `current()`. The topic header's, a card's and the thread
 // header's title.
 export function editTextInPlace(el, current, commit, focus = undefined, text = current()) {
   const dragged = el.closest('[draggable="true"]');
@@ -120,7 +120,7 @@ export function contactField(key, ref, placeholder, write) {
 
 // ----------------------------------------------------------------------------
 // A block of rows drawn anew on every change (a card's details and its
-// parts, its chips, a project's blueprint), but for the row one types in or
+// parts, its chips, a topic's blueprint), but for the row one types in or
 // presses: that one stays in the page until it is left, so what is typed,
 // the caret and the button pressed stay (the host's answer to a field
 // written comes as the next one has the focus). Its other inputs take the

@@ -1,14 +1,14 @@
 // A transaction's card in the panel's transaction view:
-// panel.md#transaction-card. Its projects have no x: they come from what it
+// panel.md#transaction-card. Its topics have no x: they come from what it
 // links to, or from its recurring payment.
 
 import { $, newEl, titled } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_MONTH_YEAR, amountText, parseDate, signedAmount, signedMoney } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { store } from '../../model/state.js';
-import { entities, projects, projectsInOrder } from '../../model/entities.js';
+import { entities, topics, topicsInOrder } from '../../model/entities.js';
 import {
-  TRANSACTION_TYPES, amountOn, howOften, ledger, linkProjects, pairCandidates, pairOf, partyName, partyNames,
+  TRANSACTION_TYPES, amountOn, howOften, ledger, linkTopics, pairCandidates, pairOf, partyName, partyNames,
   partyRef, recurringPaymentEnded, recurringPaymentOf, recurringPaymentsIn, similarNames, transactionDay,
   transactionName, transactionOf,
 } from '../../model/bank.js';
@@ -17,13 +17,13 @@ import { pairTransfer, setTransactionLink, setTransactionRecurringPayment, unpai
 import { armedButton } from '../../ui/confirm.js';
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
-import { contactChip, entityChip, linkChip, linkTarget, pairChip, projectChips } from '../chips.js';
+import { contactChip, entityChip, linkChip, linkTarget, pairChip, topicChips } from '../chips.js';
 import { linkMenuChip, replacing } from '../linked.js';
 import { newRecurringPayment } from './recurring-payment.js';
 
 const cardEl = $('transaction-card');
 
-// Drawn again while it is shown, whenever an entity, project or thread
+// Drawn again while it is shown, whenever an entity, topic or thread
 // changes: the link set comes back as the statement's `entity` event.
 function renderTransactionCard(state) {
   if (panelMode(state) !== 'transaction') return;
@@ -53,13 +53,13 @@ function renderTransactionCard(state) {
   card.append(head, sum, renderProps(statement, transaction, account, pair));
 
   const to = transaction['linked-to'] ?? null;
-  const through = linkProjects(transaction);
+  const through = linkTopics(transaction);
   if (through.length) {
     const row = newEl('div', 'pane-section msg__chips');
     const via = to ?? transaction['recurring-payment'];
-    const how = projects.has(to) ? t('transaction.linked_project')
+    const how = topics.has(to) ? t('transaction.linked_topic')
       : t('transaction.through', { name: linkTarget(via)?.title || t('transaction.its_link') });
-    row.append(...projectChips(through, null), newEl('span', 'meta', how));
+    row.append(...topicChips(through, null), newEl('span', 'meta', how));
     card.append(row);
   }
   const links = newEl('div', 'pane-section msg__chips');
@@ -193,24 +193,24 @@ function renderPair(statement, transaction, pair) {
 }
 
 // The "+" after the link: a menu with a filter of what the transaction can be
-// linked to -- the active projects, then the likeliest entities and
+// linked to -- the active topics, then the likeliest entities and
 // threads in the vault panel's filter (`linkedResults`), the search finding
 // the others -- but its statement and what it links to. A pick replaces the
 // link, which is said with Undo (`replacing`).
 function addLinkChip(statement, transaction) {
   const current = transaction['linked-to'] ?? null;
   const link = to => replacing(current, to, step => setTransactionLink(statement.doc_id, transaction.id, to, step));
-  const projectItems = () => projectsInOrder().filter(p => !p.archived && p.id !== current)
-    .map(p => ({ label: p.name, icon: KIND_ICONS.project.icon, run: () => link(p.id) }));
+  const topicItems = () => topicsInOrder().filter(p => !p.archived && p.id !== current)
+    .map(p => ({ label: p.name, icon: KIND_ICONS.topic.icon, run: () => link(p.id) }));
   return linkMenuChip(current ? t('transaction.link_else') : t('transaction.link_paid_for'), {
     target: statement.doc_id,
     current,
-    before: () => [{ head: t('sidebar.projects') }, ...projectItems()],
+    before: () => [{ head: t('sidebar.topics') }, ...topicItems()],
     onPick: link,
   });
 }
 
 store.subscribe([
   state => state.selected_lens, state => state.selected_entity, state => state.selected_transaction,
-  state => state.entities_rev, state => state.projects_rev, state => state.cards_rev,
+  state => state.entities_rev, state => state.topics_rev, state => state.cards_rev,
 ], (_values, state) => renderTransactionCard(state));

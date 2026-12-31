@@ -13,8 +13,7 @@ use serde_yaml_ng::Value;
 
 use crate::envelope::{
     BankAccount, Bare, Calendar, Contact, Conversation, DocumentType, Email, Envelope, Event,
-    IdDocument, Message, Original, Project, RecurringPayment, Remote, Roles, Source, Statement,
-    Task,
+    IdDocument, Message, Original, RecurringPayment, Remote, Roles, Source, Statement, Task, Topic,
 };
 use crate::markdown;
 use crate::shared::{Classification, ContactRef, DocType};
@@ -60,7 +59,7 @@ impl FileFormat {
 // ----------------------------------------------------------------------------
 /// The roles of a document without frontmatter.
 static NO_ROLES: Roles = Roles {
-    project: None,
+    topic: None,
     thread: None,
     calendar: None,
     task_list: None,
@@ -145,7 +144,7 @@ impl Document {
         roles: Roles,
         source: Source,
         title: String,
-        projects: Vec<Id>,
+        topics: Vec<Id>,
         format: FileFormat,
     ) -> Self {
         let id = Id::generate();
@@ -153,7 +152,7 @@ impl Document {
             id: Some(id),
             title: Some(title),
             date: Some(DateTime::now()),
-            projects,
+            topics,
             source: Some(source),
             roles,
             ..Default::default()
@@ -348,8 +347,8 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    pub fn projects(&self) -> &[Id] {
-        self.envelope.as_ref().map_or(&[], |e| &e.projects)
+    pub fn topics(&self) -> &[Id] {
+        self.envelope.as_ref().map_or(&[], |e| &e.topics)
     }
 
     // ------------------------------------------------------------------------
@@ -653,9 +652,9 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// Set the entity's `project` block; `None` drops the role.
-    pub fn set_project(&mut self, project: Option<Project>) {
-        self.envelope_mut().roles.project = project;
+    /// Set the entity's `topic` block; `None` drops the role.
+    pub fn set_topic(&mut self, topic: Option<Topic>) {
+        self.envelope_mut().roles.topic = topic;
     }
 
     // ------------------------------------------------------------------------
@@ -767,19 +766,19 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// Add the entity to `project`.
-    pub fn join_project(&mut self, project: Id) {
-        let projects = &mut self.envelope_mut().projects;
-        if !projects.contains(&project) {
-            projects.push(project);
+    /// Add the entity to `topic`.
+    pub fn join_topic(&mut self, topic: Id) {
+        let topics = &mut self.envelope_mut().topics;
+        if !topics.contains(&topic) {
+            topics.push(topic);
         }
     }
 
     // ------------------------------------------------------------------------
-    /// Remove the entity from `project`.
-    pub(crate) fn leave_project(&mut self, project: &Id) {
+    /// Remove the entity from `topic`.
+    pub(crate) fn leave_topic(&mut self, topic: &Id) {
         if let Some(envelope) = &mut self.envelope {
-            envelope.projects.retain(|p| p != project);
+            envelope.topics.retain(|p| p != topic);
         }
     }
 
@@ -788,12 +787,12 @@ impl Document {
     /// an item id the list lacks adds the item. `None` if a path leads
     /// nowhere, if the result doesn't read as an envelope, or if it changes
     /// the fields that stay. The `message`, `thread`, `conversation`,
-    /// `project` and `event` blocks have their own commands, and the `email`
+    /// `topic` and `event` blocks have their own commands, and the `email`
     /// block is as the mail came: their paths are refused, but for the
     /// sender and recipient of a document or of a message that isn't a mail
     /// (vault.md#message).
     pub(crate) fn with_fields(&self, fields: &BTreeMap<String, Value>) -> Option<Envelope> {
-        const OWN_COMMANDS: [&str; 5] = ["message", "thread", "conversation", "project", "event"];
+        const OWN_COMMANDS: [&str; 5] = ["message", "thread", "conversation", "topic", "event"];
         let roles = self.roles();
         let letter = roles.email.is_none()
             && (roles.message.is_some() || self.kind() == DocumentType::Document);
@@ -826,7 +825,7 @@ impl Document {
                 e.id,
                 e.title.clone(),
                 e.date,
-                e.projects.clone(),
+                e.topics.clone(),
                 e.labels.clone(),
                 e.linked_to,
                 (e.rename, e.starred, e.archived),
@@ -1147,7 +1146,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn create_builds_a_dirty_adopted_entity() {
-        let project = Id::generate();
+        let topic = Id::generate();
         let roles = Roles {
             thread: Some(crate::envelope::Thread::default()),
             ..Default::default()
@@ -1156,7 +1155,7 @@ mod tests {
             roles,
             Source::Created(Bare::default()),
             "New thread".into(),
-            vec![project],
+            vec![topic],
             FileFormat::YAML,
         );
 
@@ -1167,7 +1166,7 @@ mod tests {
         assert!(saved.contains(&format!("id: {}", doc.id())));
         assert!(saved.contains("created: {}"));
         assert!(saved.contains("thread: {}"));
-        assert!(saved.contains(&project.to_string()));
+        assert!(saved.contains(&topic.to_string()));
     }
 
     // ------------------------------------------------------------------------
@@ -1340,18 +1339,18 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn leaving_a_project_updates_the_envelope() {
+    fn leaving_a_topic_updates_the_envelope() {
         let (p1, p2) = (Id::generate(), Id::generate());
-        let text = format!("---\ndocument: {{}}\nprojects: [{p1}, {p2}]\n---\n");
+        let text = format!("---\ndocument: {{}}\ntopics: [{p1}, {p2}]\n---\n");
         let mut doc = Document::load(text, FileFormat::Markdown);
-        doc.leave_project(&p1);
-        assert_eq!(doc.projects(), [p2]);
+        doc.leave_topic(&p1);
+        assert_eq!(doc.topics(), [p2]);
         assert!(doc.is_dirty());
         let saved = doc.save().unwrap();
         assert!(saved.contains(&p2.to_string()) && !saved.contains(&p1.to_string()));
-        doc.leave_project(&p2);
+        doc.leave_topic(&p2);
         assert!(
-            !doc.save().unwrap().contains("projects"),
+            !doc.save().unwrap().contains("topics"),
             "empty list is omitted"
         );
     }
@@ -1359,7 +1358,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn starring_round_trips_and_unstarring_drops_the_key() {
-        let mut doc = Document::load("---\nproject: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::load("---\ntopic: {}\n---\n".into(), FileFormat::Markdown);
         assert!(!doc.starred());
 
         doc.set_starred(true);
@@ -1378,7 +1377,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn archiving_round_trips_and_unarchiving_drops_the_key() {
-        let mut doc = Document::load("---\nproject: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::load("---\ntopic: {}\n---\n".into(), FileFormat::Markdown);
         assert!(!doc.archived());
 
         doc.set_archived(true);

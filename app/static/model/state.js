@@ -45,15 +45,15 @@ export const store = createStore({
   // the panel's cards are built anew: bumped at the end of every structural
   // edit, failed ones too (model/selection.js)
   cards_rev: 0,
-  // *_rev: bumped on every change on projects, accounts, folder watches, entities,
+  // *_rev: bumped on every change on topics, accounts, folder watches, entities,
   // the vault's settings, and on every body an editor saved
-  projects_rev: 0,
+  topics_rev: 0,
   accounts_rev: 0,
   watches_rev: 0,
   entities_rev: 0,
   settings_rev: 0,
   saved_rev: 0,
-  selected_project: null, // project filter: one, NO_PROJECT (in none) or null (all), see matchesFilter
+  selected_topic: null, // topic filter: one, NO_TOPIC (in none) or null (all), see matchesFilter
   selected_source: null, // source filter: one or none (all), keyed as `sourceKeyOf`
   vault_op: null, // the Workspace op shown in the expanded vault area ("accounts", "email", "trash")
   vault_expanded: false, // the vault area is open

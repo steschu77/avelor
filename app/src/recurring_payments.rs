@@ -44,14 +44,14 @@ pub(crate) struct NewRecurringPayment {
     #[serde(default)]
     linked_to: Option<Id>,
     #[serde(default)]
-    projects: Vec<Id>,
+    topics: Vec<Id>,
     #[serde(default)]
     labels: Vec<String>,
 }
 
 // ----------------------------------------------------------------------------
 /// `create_recurring_payment {title, recurring_payment, linked_to?,
-/// projects?, labels?}`: a new recurring payment in `Accounts/`, dated its
+/// topics?, labels?}`: a new recurring payment in `Accounts/`, dated its
 /// first occurrence. Answers `{id}`; `invalid_argument` names what is missing
 /// or wrong (`check`), or `linked_to` for an entity the vault doesn't have.
 pub fn create_recurring_payment(app: &mut App, req: Req, new: NewRecurringPayment) {
@@ -79,7 +79,7 @@ pub fn create_recurring_payment(app: &mut App, req: Req, new: NewRecurringPaymen
         ..Roles::default()
     };
     let source = Source::Created(Bare::default());
-    let mut doc = Document::create(roles, source, title, new.projects, FileFormat::YAML);
+    let mut doc = Document::create(roles, source, title, new.topics, FileFormat::YAML);
     doc.set_labels(new.labels);
     doc.set_link(new.linked_to);
     if let Some(from) = from {

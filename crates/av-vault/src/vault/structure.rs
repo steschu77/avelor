@@ -1,4 +1,4 @@
-//! Membership in threads and projects, and dissolving what is left with one
+//! Membership in threads and topics, and dissolving what is left with one
 //! member.
 
 use av_utils::error::Result;
@@ -51,27 +51,27 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    pub fn join_project(
+    pub fn join_topic(
         &mut self,
         doc: &Id,
-        project: &Id,
+        topic: &Id,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
-        self.check_project(project)?;
+        self.check_topic(topic)?;
         self.check_writable(doc)?;
-        self.update(doc, changes, |d| d.join_project(*project))
+        self.update(doc, changes, |d| d.join_topic(*topic))
     }
 
     // ------------------------------------------------------------------------
-    pub fn leave_project(
+    pub fn leave_topic(
         &mut self,
         doc: &Id,
-        project: &Id,
+        topic: &Id,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
-        self.check_project(project)?;
+        self.check_topic(topic)?;
         self.check_writable(doc)?;
-        self.update(doc, changes, |d| d.leave_project(project))
+        self.update(doc, changes, |d| d.leave_topic(topic))
     }
 
     // ------------------------------------------------------------------------

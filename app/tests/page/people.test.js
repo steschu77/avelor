@@ -1,11 +1,11 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
-import { NO_PROJECT, entities } from '../../static/model/entities.js';
+import { NO_TOPIC, entities } from '../../static/model/entities.js';
 import { store } from '../../static/model/state.js';
 import { wordsOf } from '../../static/core/match.js';
 import { circleOf, contactFits, contactInScope, contactOf, entriesOf, entriesOfContacts, entryText, peopleOf } from '../../static/model/people.js';
 
-const FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
+const FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 const contact = (id, title, fields = {}, more = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields }, ...more });
 const mail = (id, date, fields, more = {}) => ({ id, kind: 'document', title: id, date, email: fields, ...more });
 const day = date => date && [date.getFullYear(), date.getMonth() + 1, date.getDate()];
@@ -66,9 +66,9 @@ test("a contact's entries as a list: the newest first, one without a date last, 
     mail('m2', '2027-01-04', { from: 'Anna Berg <anna@berg.de>' }));
   const listed = () => entriesOf('anna').map(({ doc, transaction }) => transaction?.id ?? doc.doc_id);
   equal(listed(), ['t1', 'm2', 'm1', 'task']);
-  store.setState({ selected_project: NO_PROJECT, selected_labels: ['x'] });
+  store.setState({ selected_topic: NO_TOPIC, selected_labels: ['x'] });
   equal(listed(), ['t1', 'm2', 'm1', 'task']);
-  store.setState({ selected_project: null, selected_labels: [] });
+  store.setState({ selected_topic: null, selected_labels: [] });
   equal(entriesOf('bob'), []);
 });
 
@@ -78,17 +78,17 @@ test("an organization's people: the persons whose organization names it, by name
   equal(peopleOf('firm').map(doc => doc.doc_id), ['amy', 'carl']);
 });
 
-test("a contact is in a project's scope without one or in it, and counts the scope's entries", () => {
+test("a contact is in a topic's scope without one or in it, and counts the scope's entries", () => {
   vault(
-    { id: 'p1', kind: 'project', title: 'P1' }, { id: 'p2', kind: 'project', title: 'P2' },
-    contact('free', 'Free'), contact('in1', 'In One', {}, { projects: ['p1'] }), contact('in2', 'In Two', {}, { projects: ['p2'] }),
-    { id: 'n1', kind: 'note', title: 'n1', date: '2027-01-01', linked_to: 'free', projects: ['p1'] },
-    { id: 'n2', kind: 'note', title: 'n2', date: '2027-01-02', linked_to: 'free', projects: ['p2'] },
+    { id: 'p1', kind: 'topic', title: 'P1' }, { id: 'p2', kind: 'topic', title: 'P2' },
+    contact('free', 'Free'), contact('in1', 'In One', {}, { topics: ['p1'] }), contact('in2', 'In Two', {}, { topics: ['p2'] }),
+    { id: 'n1', kind: 'note', title: 'n1', date: '2027-01-01', linked_to: 'free', topics: ['p1'] },
+    { id: 'n2', kind: 'note', title: 'n2', date: '2027-01-02', linked_to: 'free', topics: ['p2'] },
     { id: 'n3', kind: 'note', title: 'n3', date: '2027-01-03', linked_to: 'free' });
-  equal(shown({ selected_project: 'p1' }, 'free', 'in1', 'in2'), ['free', 'in1']);
-  equal(shown({ selected_project: NO_PROJECT }, 'free', 'in1', 'in2'), ['free']);
+  equal(shown({ selected_topic: 'p1' }, 'free', 'in1', 'in2'), ['free', 'in1']);
+  equal(shown({ selected_topic: NO_TOPIC }, 'free', 'in1', 'in2'), ['free']);
   equal(shown({}, 'free', 'in1', 'in2'), ['free', 'in1', 'in2']);
-  equal(counts({ ...FILTER, selected_project: 'p1' }), { free: [1, [2027, 1, 1]] });
+  equal(counts({ ...FILTER, selected_topic: 'p1' }), { free: [1, [2027, 1, 1]] });
   equal(counts(), { free: [3, [2027, 1, 3]] });
 });
 

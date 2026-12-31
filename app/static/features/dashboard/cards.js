@@ -25,12 +25,12 @@ import {
 import { savePrefs, store } from '../../model/state.js';
 import { editEntity } from '../../model/structure.js';
 import {
-  entities, isAiConversation, matchesFilter, projectNames,
+  entities, isAiConversation, matchesFilter, topicNames,
 } from '../../model/entities.js';
 import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue, takesStatus } from '../../model/calendar.js';
 import {
-  amountOn, bankScope, transactionInProject, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
-  recurringPaymentsIn, recurringPaymentInProject, recurringPaymentOf,
+  amountOn, bankScope, transactionInTopic, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
+  recurringPaymentsIn, recurringPaymentInTopic, recurringPaymentOf,
 } from '../../model/bank.js';
 import { KIND_ICONS, transactionIcon, docIcon, iconEl } from '../../ui/icons.js';
 import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
@@ -154,7 +154,7 @@ const DONE_SHOWN = 3;
 let doneUnfolded = false;
 
 // A task dragged by its card carries its id as this type, which only the
-// board's columns take; as `text/plain` too, so a project pill in the vault
+// board's columns take; as `text/plain` too, so a topic pill in the vault
 // panel takes it like a table row.
 const TASK_DRAG = 'application/x-avelor-task';
 let draggedTask = null; // { id, status } of the task being dragged
@@ -237,14 +237,14 @@ export function taskWhen(task, done, today) {
 }
 
 // A task on the board in its column's `status`: its title, when
-// (`taskWhen`), its projects.
+// (`taskWhen`), its topics.
 function taskCard(task, status, today) {
   const done = status === 'done';
   const el = entityEl('div', done ? 'task task--done' : 'task', task.doc_id);
   const meta = newEl('span', 'task__meta');
   const when = taskWhen(task, done, today);
   if (when) meta.append(when);
-  const names = projectNames(task);
+  const names = topicNames(task);
   if (names) meta.append(newEl('span', 'meta', names));
   el.append(newEl('span', 'task__title', task.title), meta);
   if (task.writable) dragTask(el, task.doc_id, status);
@@ -318,8 +318,8 @@ function renderUpcoming({ today, shown }) {
 
 // ----------------------------------------------------------------------------
 // Payments: what the recurring payments (vault.md#recurring) of the bank
-// accounts in the filter (`bankScope`; under a project, the recurring
-// payments in it, `recurringPaymentInProject`) are due to pay or bring -- the
+// accounts in the filter (`bankScope`; under a topic, the recurring
+// payments in it, `recurringPaymentInTopic`) are due to pay or bring -- the
 // running ones' missed occurrences first, Overdue, then those no transaction
 // pays yet to the end of next month (`expectedOf`, `horizonOf`), soonest
 // first -- over the newest transactions in the filter, transfers between the
@@ -333,7 +333,7 @@ function renderPayments({ today }) {
   const scope = bankScope(state);
   const horizon = horizonOf(scope.accounts, today);
   const recurringPayments = recurringPaymentsIn(new Set(scope.accounts.map(doc => doc.id)))
-    .filter(doc => recurringPaymentInProject(doc, state.selected_project));
+    .filter(doc => recurringPaymentInTopic(doc, state.selected_topic));
   const missed = recurringPayments.filter(doc => !recurringPaymentEnded(doc, today))
     .flatMap(doc => occurrences(doc).filter(entry => entry.state === 'missed')
       .map(entry => ({ recurringPayment: doc, day: entry.day, amount: amountOn(doc, entry.day) ?? 0 })))
@@ -343,7 +343,7 @@ function renderPayments({ today }) {
   for (const statement of scope.statements) {
     for (const transaction of statement.statement.transactions ?? []) {
       const date = parseDate(transaction.date);
-      if (date && !pairOf(transaction) && transactionInProject(transaction, state.selected_project)) {
+      if (date && !pairOf(transaction) && transactionInTopic(transaction, state.selected_topic)) {
         posted.push({ statement, transaction, date });
       }
     }
@@ -422,7 +422,7 @@ function renderFiles() {
 
 // ----------------------------------------------------------------------------
 // Recent conversations: the newest conversations with an AI, with their
-// projects; + New conversation starts one about the project picked, else
+// topics; + New conversation starts one about the topic picked, else
 // about nothing, in the Assistant lens (`chat.in_lens`,
 // features/lenses/assistant.js).
 const CHATS_SHOWN = 4;
@@ -439,7 +439,7 @@ function renderConversations() {
     row.append(
       iconEl(docIcon(doc), 'table__icon'),
       newEl('span', 'row-title', doc.title),
-      newEl('span', 'meta', [projectNames(doc), when].filter(Boolean).join(' \u00b7 ')));
+      newEl('span', 'meta', [topicNames(doc), when].filter(Boolean).join(' \u00b7 ')));
     return row;
   });
   return { head: [newChatBtn], body: [feed(rows, t('dash.no_conversations'))] };

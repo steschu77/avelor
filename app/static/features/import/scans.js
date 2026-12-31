@@ -11,7 +11,7 @@ import { TIME_FORMAT, compareText, fileSize, pageDate, parseDate } from '../../c
 import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
 import { canRun, store } from '../../model/state.js';
-import { entities, projectsFor, vaultSettings, watchSourceKey, watches } from '../../model/entities.js';
+import { entities, topicsFor, vaultSettings, watchSourceKey, watches } from '../../model/entities.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
@@ -458,7 +458,7 @@ function scanImport(docs) {
       title: doc.title, files: doc.pages, replace: scanDocReplaces(doc) ?? undefined,
       unread: doc.pages.some(page => !scanFile(page).read) || undefined,
     })),
-    projects: pickedFolders.has(s.watch) ? projectsFor('') : [],
+    topics: pickedFolders.has(s.watch) ? topicsFor('') : [],
   };
   rpcCall('scan_import', args).then(reply => {
     if (scan === s) onScanImported(reply);

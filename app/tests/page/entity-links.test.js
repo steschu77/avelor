@@ -21,8 +21,8 @@ test('those that link to it come newest first, threads last', () => {
   equal(linksOf('t').to, 'a');
 });
 
-test('a link to a thread or a project counts, one to nothing in the vault does not', () => {
-  vault({ id: 't', kind: 'thread', title: 'Mails' }, { id: 'p', kind: 'project', title: 'House' },
+test('a link to a thread or a topic counts, one to nothing in the vault does not', () => {
+  vault({ id: 't', kind: 'thread', title: 'Mails' }, { id: 'p', kind: 'topic', title: 'House' },
     doc('a', 't'), doc('b', 'p'), doc('c', 'gone'));
   equal(['a', 'b', 'c'].map(id => linksOf(id).to), ['t', 'p', null]);
   equal([from('t'), from('p')], [['a'], ['b']]);

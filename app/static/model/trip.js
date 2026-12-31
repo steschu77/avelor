@@ -5,7 +5,7 @@
 // what it lacks (`tripGaps`).
 
 import { DATE_FORMAT, DAY_MONTH, WEEKDAY, addDays, dayStart, daysBetween, localDay, parseDate, timeFormatIn, zonedTime } from '../core/format.js';
-import { entities, parseContact, projects, projectsOf } from './entities.js';
+import { entities, parseContact, topics, topicsOf } from './entities.js';
 import { idDocumentState, idDocumentsOf } from './id-documents.js';
 import { t } from '../core/text.js';
 
@@ -44,9 +44,9 @@ export const startZone = event => event?.tz ?? null;
 export const endZone = event => event?.['end-tz'] ?? event?.tz ?? null;
 
 // ----------------------------------------------------------------------------
-// The trips the entity `doc` is in: its projects of the `travel` blueprint.
+// The trips the entity `doc` is in: its topics of the `travel` blueprint.
 function tripsOf(doc) {
-  return (doc?.projects ?? []).filter(id => projects.get(id)?.project?.blueprint === 'travel');
+  return (doc?.topics ?? []).filter(id => topics.get(id)?.topic?.blueprint === 'travel');
 }
 
 // Whether `doc` is a trip's event: it says what part of one it is, or it is
@@ -141,7 +141,7 @@ export function nightsText(days) {
 }
 
 // ----------------------------------------------------------------------------
-// A sketch's nights (vault.md#project): `n`, about `~n`, a range `n-m`, as
+// A sketch's nights (vault.md#topic): `n`, about `~n`, a range `n-m`, as
 // `{ min, max, about }`; null if it names none.
 export function nightsOf(value) {
   if (typeof value === 'number') return { min: value, max: value, about: false };
@@ -152,7 +152,7 @@ export function nightsOf(value) {
 }
 
 // ----------------------------------------------------------------------------
-// The route of the trip `id`, its block `project`: from home and back, a
+// The route of the trip `id`, its block `topic`: from home and back, a
 // stop per run of nights at one place and a leg between two stops. While
 // its dates are set (the Days fact), it comes from its events: every night
 // is covered by a stay or by a leg that runs over it, and every change of
@@ -173,14 +173,14 @@ export function nightsOf(value) {
 // as it arrived (`meetings`).
 // The states: `booked`, `planned` (tentative), `missing` (a night without a
 // stay, a change of place without a leg), `partial` (a stop with nights
-// missing), `idea` (sketched). Null for a project that is no trip.
-export function routeOf(id, project) {
-  if (project?.blueprint !== 'travel') return null;
-  const home = project.facts?.home ? String(project.facts.home) : null;
-  const from = parseDate(project.facts?.days?.from);
-  const to = parseDate(project.facts?.days?.to);
+// missing), `idea` (sketched). Null for a topic that is no trip.
+export function routeOf(id, topic) {
+  if (topic?.blueprint !== 'travel') return null;
+  const home = topic.facts?.home ? String(topic.facts.home) : null;
+  const from = parseDate(topic.facts?.days?.from);
+  const to = parseDate(topic.facts?.days?.to);
   if (from && to && to > from) return { home, sketched: false, from, to, parts: datedParts(id, home, from, to) };
-  return { home, sketched: true, from: null, to: null, parts: sketchedParts(home, project.sketch) };
+  return { home, sketched: true, from: null, to: null, parts: sketchedParts(home, topic.sketch) };
 }
 
 // A trip's days, `{ from, to }`, as its facts show them: from and to with
@@ -193,17 +193,17 @@ export function daysText(days) {
 }
 
 // A trip in a line: its days, its nights and its route's places, its home
-// first, at most four; null for a project that is no trip.
-export function tripLine(id, project) {
-  const route = routeOf(id, project);
+// first, at most four; null for a topic that is no trip.
+export function tripLine(id, topic) {
+  const route = routeOf(id, topic);
   if (!route) return null;
-  const from = parseDate(project.facts?.days?.from);
-  const to = parseDate(project.facts?.days?.to);
+  const from = parseDate(topic.facts?.days?.from);
+  const to = parseDate(topic.facts?.days?.to);
   const places = [route.home, ...route.parts.filter(part => part.type === 'stop').map(stop => stop.name)]
     .filter(Boolean).filter((place, i, all) => place !== all[i - 1]);
   const shown = places.length > 4 ? [...places.slice(0, 4), '\u2026'] : places;
   return [
-    daysText(project.facts?.days),
+    daysText(topic.facts?.days),
     from && to && to > from ? t('trip.nights', { n: daysBetween(from, to) }) : null,
     places.length > 1 ? shown.join(' \u2192 ') : null,
   ].filter(Boolean).join(' \u00b7 ');
@@ -239,7 +239,7 @@ function zoneAt(doc, end) {
 // The events of the trip `id` that say what part of it they are.
 function tripEvents(id) {
   return [...entities.values()].filter(doc => doc.kind === 'event' && doc.event?.type
-    && doc.event.status !== 'cancelled' && !isNaN(doc.date) && projectsOf(doc).includes(id));
+    && doc.event.status !== 'cancelled' && !isNaN(doc.date) && topicsOf(doc).includes(id));
 }
 
 function datedParts(id, home, from, to) {
@@ -431,7 +431,7 @@ function sketchedParts(home, sketch) {
 // those it covers itself; null if the route doesn't take it.
 export function routeSpot(doc) {
   for (const id of tripsOf(doc)) {
-    const route = routeOf(id, projects.get(id).project);
+    const route = routeOf(id, topics.get(id).topic);
     if (!route || route.sketched) continue;
     const legs = route.parts.filter(part => part.type === 'leg');
     const stops = route.parts.filter(part => part.type === 'stop');
@@ -460,7 +460,7 @@ export function routeSpot(doc) {
 export function zoneIssuesOf(doc) {
   const found = {};
   for (const id of tripsOf(doc)) {
-    const route = routeOf(id, projects.get(id).project);
+    const route = routeOf(id, topics.get(id).topic);
     for (const part of route?.parts ?? []) {
       for (const issue of part.issues ?? []) {
         if (issue.kind !== 'zones') continue;
@@ -473,8 +473,8 @@ export function zoneIssuesOf(doc) {
 }
 
 // ----------------------------------------------------------------------------
-// What the trip `id` (its block `project`) lacks, by the check that finds
-// it (vault.md#project, panel.md#blueprint), in the order of its route:
+// What the trip `id` (its block `topic`) lacks, by the check that finds
+// it (vault.md#topic, panel.md#blueprint), in the order of its route:
 // - `nights`: a run of a stop's nights without a stay (`night`: `stop`,
 //   `place`, `from`, the morning after `to`), an event of the trip outside
 //   its days (`outside`: `doc`);
@@ -492,12 +492,12 @@ export function zoneIssuesOf(doc) {
 // documents all hold `[holding, all]`. While its days are open nothing is
 // missing yet but the ID documents, against the window's end: `later`, the
 // nights (about) and the journeys the sketch will need.
-export function tripGaps(id, project) {
-  const route = routeOf(id, project);
+export function tripGaps(id, topic) {
+  const route = routeOf(id, topic);
   if (!route) return null;
-  const idDocuments = idDocumentGaps(project, tripEndOf(project));
+  const idDocuments = idDocumentGaps(topic, tripEndOf(topic));
   if (route.sketched) {
-    return { gaps: idDocuments.gaps, progress: { 'id-documents': idDocuments.progress }, later: laterOf(project.sketch) };
+    return { gaps: idDocuments.gaps, progress: { 'id-documents': idDocuments.progress }, later: laterOf(topic.sketch) };
   }
   const gaps = [];
   const nights = [0, 0];
@@ -543,20 +543,20 @@ export function tripGaps(id, project) {
 
 // The trip's last day: its days', else, while they are open, its sketch's
 // window's; none without either.
-export function tripEndOf(project) {
-  const end = parseDate(project?.facts?.days?.to ?? project?.sketch?.window?.to);
+export function tripEndOf(topic) {
+  const end = parseDate(topic?.facts?.days?.to ?? topic?.sketch?.window?.to);
   return end && !isNaN(end) ? end : null;
 }
 
 // The travelers' ID documents that run out before `until` (`id-document` gaps),
 // and of the travelers with any those whose all hold (`[holding, all]`,
 // null without one).
-function idDocumentGaps(project, until) {
+function idDocumentGaps(topic, until) {
   const gaps = [];
   let holding = 0;
   let all = 0;
   if (!until) return { gaps, progress: null };
-  for (const ref of [].concat(project.facts?.travelers ?? []).map(String)) {
+  for (const ref of [].concat(topic.facts?.travelers ?? []).map(String)) {
     const planned = idDocumentsOf(ref);
     if (!planned?.items.length) continue;
     all++;
@@ -569,15 +569,15 @@ function idDocumentGaps(project, until) {
 
 // The trips the contact `id` travels on, not over by `today`, whose ID
 // documents check finds one of its ID documents running out before they end:
-// by the item's id, `[{ trip, end, task }]` (`trip` of `projects`), the
+// by the item's id, `[{ trip, end, task }]` (`trip` of `topics`), the
 // soonest end first.
 export function tripsShortOf(id, today = dayStart(new Date())) {
   const short = new Map();
-  for (const trip of projects.values()) {
-    if (trip.archived || !(trip.project?.checks ?? []).includes('id-documents')) continue;
-    const end = tripEndOf(trip.project);
+  for (const trip of topics.values()) {
+    if (trip.archived || !(trip.topic?.checks ?? []).includes('id-documents')) continue;
+    const end = tripEndOf(trip.topic);
     if (!end || end < today) continue;
-    for (const { holder, item, task } of idDocumentGaps(trip.project, end).gaps) {
+    for (const { holder, item, task } of idDocumentGaps(trip.topic, end).gaps) {
       if (holder.doc_id !== id || item.id == null) continue;
       const key = String(item.id);
       short.set(key, [...(short.get(key) ?? []), { trip, end, task }]);
@@ -629,7 +629,7 @@ function hasTicket(doc) {
 }
 
 // ----------------------------------------------------------------------------
-// What setting the dates `{ from, to }` of the trip `id` (its block `project`)
+// What setting the dates `{ from, to }` of the trip `id` (its block `topic`)
 // proposes from its sketch (ui.md#set-the-dates), each a row `{ key, title,
 // event, why, from, to }` (the event's block, planned; `to` the morning after):
 // - `journeys`: a journey per means of each leg, a day only on its day, from where
@@ -642,12 +642,12 @@ function hasTicket(doc) {
 //   each traveler who has one (`work-of`).
 // `calendar`: the trip's (its events'). `nights`: how many the days have,
 // `sketched` what the sketch said (`nightsOf`).
-export function setDatesProposal(id, project, days, calendar) {
+export function setDatesProposal(id, topic, days, calendar) {
   const from = parseDate(days.from);
   const to = parseDate(days.to);
-  const sketch = project.sketch ?? {};
+  const sketch = topic.sketch ?? {};
   const stops = sketch.stops ?? [];
-  const home = project.facts?.home ? String(project.facts.home) : null;
+  const home = topic.facts?.home ? String(topic.facts.home) : null;
   const planned = block => ({ ...(calendar && { calendar }), status: 'tentative', ...block });
   const journeys = [];
   const stays = [];
@@ -701,8 +701,8 @@ export function setDatesProposal(id, project, days, calendar) {
   });
   if (stops.length) journeyRows(sketch.back?.by, stops.at(-1).place ? String(stops.at(-1).place) : home, home, to, false);
 
-  const off = workCalendarsOf(project).map(({ calendar: calendarDoc, traveler }) => ({
-    key: `off:${calendarDoc.doc_id}`, title: t('trip.off', { name: projects.get(id)?.name ?? t('trip.the_trip') }),
+  const off = workCalendarsOf(topic).map(({ calendar: calendarDoc, traveler }) => ({
+    key: `off:${calendarDoc.doc_id}`, title: t('trip.off', { name: topics.get(id)?.name ?? t('trip.the_trip') }),
     event: { calendar: calendarDoc.doc_id, status: 'tentative', start: localDay(from), end: localDay(addDays(to, 1)), work: 'off' },
     why: t('trip.work_calendar_of', { traveler, title: calendarDoc.title || t('untitled') }),
     from, to: addDays(to, 1),
@@ -712,8 +712,8 @@ export function setDatesProposal(id, project, days, calendar) {
 
 // The work calendars of the trip's travelers (`work-of`,
 // vault.md#calendar), `{ calendar, traveler }`, the traveler by name.
-export function workCalendarsOf(project) {
-  const travelers = [].concat(project.facts?.travelers ?? []).map(String);
+export function workCalendarsOf(topic) {
+  const travelers = [].concat(topic.facts?.travelers ?? []).map(String);
   const found = [];
   for (const calendar of entities.values()) {
     const owner = calendar.kind === 'calendar' ? calendar.calendar?.['work-of'] : null;

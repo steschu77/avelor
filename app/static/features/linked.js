@@ -14,7 +14,7 @@ import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
 import {
-  entities, likelyFirst, matchesFilter, projectsInOrder, threadMatchesFilter, threads,
+  entities, likelyFirst, matchesFilter, threadMatchesFilter, threads, topicsInOrder,
 } from '../model/entities.js';
 import { linksOf } from '../model/links.js';
 import { setLink } from '../model/structure.js';
@@ -29,7 +29,7 @@ import {
 import { linkTarget } from './chips.js';
 
 const LINKED_RESULTS = 20; // the search shows at most this many
-const NO_FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
+const NO_FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 
 const linkedTabEl = $('context-linked');
 let linkedShown = null; // { target, query, els } of the target shown
@@ -46,7 +46,7 @@ const scheduleLinkedLists = oncePerFrame(() => {
   if (shownContextTab() === 'linked') renderLinkedLists();
 });
 store.subscribe([
-  state => state.entities_rev, state => state.cards_rev, state => state.selected_project,
+  state => state.entities_rev, state => state.cards_rev, state => state.selected_topic,
   state => state.selected_source, state => state.selected_labels, state => state.word_filter,
 ], scheduleLinkedLists);
 
@@ -152,9 +152,9 @@ export function replacing(was, to, send) {
   send(group).then(() => informUndoable(t('linked.replaced', { to: title(to), was: title(was) }), group));
 }
 
-// The entities and threads in the vault panel's filter (project, source,
+// The entities and threads in the vault panel's filter (topic, source,
 // labels: `matchesFilter`; a thread while one of its members is; `scope`
-// makes it another, a project's link's without the project) whose title holds
+// makes it another, a topic's link's without the topic) whose title holds
 // `query` (any case), the likeliest for `target` first (`likelyFirst`), at
 // most LINKED_RESULTS -- but `target`, what it links to (`current`, the
 // target's own link by default; a transaction's card passes its
@@ -212,7 +212,7 @@ function pickItem(id, onPick) {
 
 // The menu that sets, changes or removes a link in a text (an editor's
 // `pickLink`, editor.md#links): an address typed in, or the entities,
-// threads and projects of the whole vault, whatever the vault panel filters
+// threads and topics of the whole vault, whatever the vault panel filters
 // by, the likeliest for `target` first. `vault` false: addresses only, the
 // chat's, as a title there reaches the model.
 export function showTextLinkMenu({ anchor, at, href, text }, { pick, remove, refocus }, { target = null, vault = true } = {}) {
@@ -226,7 +226,7 @@ export function showTextLinkMenu({ anchor, at, href, text }, { pick, remove, ref
     const link = linkFrom(typed);
     const q = typed.toLowerCase();
     const found = !vault ? [] : [
-      ...projectsInOrder().map(project => project.id)
+      ...topicsInOrder().map(topic => topic.id)
         .filter(id => id !== target && id !== linked && linkTarget(id).title.toLowerCase().includes(q)),
       ...linkedResults(target, typed, options),
     ].map(item);

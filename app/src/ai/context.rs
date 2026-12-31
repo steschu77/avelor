@@ -12,7 +12,7 @@ use std::fmt::Display;
 use av_utils::id::Id;
 use av_utils::text::cut_marked;
 use av_vault::document::Document;
-use av_vault::envelope::Envelope;
+use av_vault::envelope::{DocumentType, Envelope};
 use av_vault::shared::Classification;
 use av_vault::vault::Index;
 
@@ -64,7 +64,7 @@ pub struct Described {
 
 // ----------------------------------------------------------------------------
 /// What the AI is told about the entity `id` a conversation is linked to:
-/// a thread's members, or the entity itself (a project its own
+/// a thread's members, or the entity itself (a topic its own
 /// description), each body with its attachments' (`Seen::body_of`), as far
 /// as `gate` lets each reach; `None` if it is gone. Its placeholders are
 /// named apart from the `known` ones, which it holds too.
@@ -77,8 +77,10 @@ pub fn describe(index: &Index, id: Id, gate: &Gate, known: &Placeholders) -> Opt
     };
     let mut text = if doc.roles().thread.is_none() {
         match seen.file(index, doc) {
-            Some((frontmatter, body)) => document_context(doc.kind(), &frontmatter, &body, BUDGET),
-            None => left_out_context(doc.kind()),
+            Some((frontmatter, body)) => {
+                document_context(kind_word(doc.kind()), &frontmatter, &body, BUDGET)
+            }
+            None => left_out_context(kind_word(doc.kind())),
         }
     } else {
         let members = index.thread_members(&id);
@@ -179,8 +181,8 @@ impl Seen<'_> {
     /// `doc` as the model gets it, its frontmatter and its body; `None`
     /// if it is left out.
     fn file<'a>(&mut self, index: &Index, doc: &'a Document) -> Option<(String, Cow<'a, str>)> {
-        let projects: Vec<String> = doc
-            .projects()
+        let topics: Vec<String> = doc
+            .topics()
             .iter()
             .filter_map(|p| index.entry(p))
             .map(|e| e.doc().stored_name().to_string())
@@ -188,7 +190,7 @@ impl Seen<'_> {
         match self.reach(doc) {
             Reach::Whole if !self.gate.local && doc.roles().id_documents.is_some() => {
                 let mut value =
-                    serde_yaml_ng::to_value(given(doc, &doc.shown_title(), &projects)).ok()?;
+                    serde_yaml_ng::to_value(given(doc, &doc.shown_title(), &topics)).ok()?;
                 let stem = doc.stored_name();
                 policy::with_id_numbers(&mut value, doc.id(), stem, &mut self.placeholders);
                 let text = Text::new("ai.left_out_id_numbers").arg("title", doc.shown_title());
@@ -196,10 +198,10 @@ impl Seen<'_> {
                 let frontmatter = serde_yaml_ng::to_string(&value).unwrap_or_default();
                 Some((frontmatter, self.body_of(index, doc)))
             }
-            Reach::Whole => Some((frontmatter(doc, &projects), self.body_of(index, doc))),
+            Reach::Whole => Some((frontmatter(doc, &topics), self.body_of(index, doc))),
             Reach::Placeholders => {
                 let mut value =
-                    serde_yaml_ng::to_value(given(doc, doc.stored_name(), &projects)).ok()?;
+                    serde_yaml_ng::to_value(given(doc, doc.stored_name(), &topics)).ok()?;
                 let named = policy::with_placeholders(
                     &mut value,
                     doc.id(),
@@ -266,19 +268,29 @@ fn with_attachments<'a>(text: &'a str, attached: &[(String, Cow<str>, &str)]) ->
 }
 
 // ----------------------------------------------------------------------------
+/// The word for `kind` in what a model reads: the instructions and the tools
+/// say project for a topic.
+pub fn kind_word(kind: DocumentType) -> String {
+    match kind {
+        DocumentType::Topic => "project".to_string(),
+        kind => kind.to_string(),
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// The entity's frontmatter as the model sees it (`given`), as YAML.
-fn frontmatter(doc: &Document, projects: &[String]) -> String {
-    given(doc, &doc.shown_title(), projects)
+fn frontmatter(doc: &Document, topics: &[String]) -> String {
+    given(doc, &doc.shown_title(), topics)
         .compose()
         .unwrap_or_default()
 }
 
 // ----------------------------------------------------------------------------
 /// The entity's frontmatter as the model sees it: `title` as its title, date, labels, the
-/// projects by title, its role blocks and other keys -- without what only
+/// topics by title, its role blocks and other keys -- without what only
 /// the app reads (`id`, `linked-to`, the source block with its remote ids,
 /// the flags, thread ids and a conversation).
-fn given(doc: &Document, title: &str, projects: &[String]) -> Envelope {
+fn given(doc: &Document, title: &str, topics: &[String]) -> Envelope {
     let mut envelope: Envelope = doc.envelope().cloned().unwrap_or_default();
     envelope.title = Some(title.to_string()).filter(|title| !title.is_empty());
     envelope.id = None;
@@ -287,9 +299,9 @@ fn given(doc: &Document, title: &str, projects: &[String]) -> Envelope {
     envelope.starred = None;
     envelope.archived = None;
     envelope.source = None;
-    envelope.projects.clear();
-    if !projects.is_empty() {
-        envelope.set_extra("projects", projects.to_vec());
+    envelope.topics.clear();
+    if !topics.is_empty() {
+        envelope.set_extra("topics", topics.to_vec());
     }
     let roles = &mut envelope.roles;
     roles.conversation = None;
@@ -387,7 +399,7 @@ id: 01a0e1cc-a24c-7490-82fe-e75669985b50
 title: Telekom invoice
 date: 2026-09-12T08:00:00Z
 tags: [bills]
-projects: [01a0e1cc-a24c-7490-82fe-e75669985b51]
+topics: [01a0e1cc-a24c-7490-82fe-e75669985b51]
 linked-to: 01a0e1cc-a24c-7490-82fe-e75669985b52
 starred: true
 remote:

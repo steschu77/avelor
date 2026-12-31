@@ -3,7 +3,7 @@
 // thing that limits them (`whenOf`, model/when.js); under them the windows
 // that fit, one chosen, its band shading the lanes; then each window's
 // days, why and cost, and Set the dates from the one chosen (`openSetDates`,
-// features/set-dates.js). Edited in place, each through `set_project`: the
+// features/set-dates.js). Edited in place, each through `set_topic`: the
 // window and the length in an edit line under the head; + Lane adds a
 // calendar's, an event's or days typed in; a lane's name opens its menu
 // (what it comes from, how its days count, Rename, Add days, Leave out),
@@ -12,10 +12,10 @@
 import { newEl, pressable } from '../core/dom.js';
 import { DAY_MONTH, DAY_SHORT_MONTH, WEEKDAY, addDays, daysBetween, localDay } from '../core/format.js';
 import { t } from '../core/text.js';
-import { projectCalendar } from '../model/blueprint.js';
+import { topicCalendar } from '../model/blueprint.js';
 import { writableCalendar } from '../model/calendar.js';
-import { projects } from '../model/entities.js';
-import { setProject } from '../model/structure.js';
+import { topics } from '../model/entities.js';
+import { setTopic } from '../model/structure.js';
 import { setDatesProposal, nightsOf } from '../model/trip.js';
 import { COUNTS } from '../model/when.js';
 import { editField } from '../ui/field.js';
@@ -41,7 +41,7 @@ const SPAN_CLASS = { cant: 'is-block', worse: 'is-soft', reason: 'is-mark' };
 const dayText = day => `${WEEKDAY.format(day)} ${DAY_MONTH.format(day)}`;
 const rangeText = (from, to) => (daysBetween(from, to) ? `${dayText(from)} \u2013 ${dayText(to)}` : dayText(from));
 
-// When of the trip `ctx` (`{ id, project, writable }`), `when` its
+// When of the trip `ctx` (`{ id, topic, writable }`), `when` its
 // `whenOf`; `render()` draws the blueprint again.
 export function whenEls(ctx, when, render) {
   if (editing?.id !== ctx.id || !ctx.writable) editing = null;
@@ -224,7 +224,7 @@ function footEl(ctx, fit) {
   btn.disabled = !ctx.writable;
   btn.title = t('when.set_dates_title', { days: rangeText(fit.from, fit.to) });
   btn.addEventListener('click', () => openSetDates(ctx.id, days));
-  const { journeys, stays, off } = setDatesProposal(ctx.id, ctx.project, days, writableCalendar(projectCalendar(ctx.id)));
+  const { journeys, stays, off } = setDatesProposal(ctx.id, ctx.topic, days, writableCalendar(topicCalendar(ctx.id)));
   const what = [stays.length && t('when.planned_stays', { n: stays.length }), journeys.length && t('when.planned_journeys', { n: journeys.length }),
     off.length && t('when.the_days_off')].filter(Boolean).join(', ');
   foot.append(btn, newEl('span', 'meta', what ? t('when.then_proposes', { what }) : t('when.nothing_before_apply')));
@@ -241,7 +241,7 @@ function addLaneMenu(anchor, { id }, when, edit) {
     { label: t('when.an_event'), icon: '#i-calendar', run: () => eventMenu(anchor, {
       head: t('when.lane_from_event'), near: t('when.in_window'), none: t('when.no_event_in_window'),
       from: when.from, to: addDays(when.to, 1),
-      skip: doc => (doc.projects ?? []).includes(id),
+      skip: doc => (doc.topics ?? []).includes(id),
       pick: doc => addLane(id, { event: doc.doc_id, counts: 'cant' }),
     }) },
     { label: t('when.days_typed_in'), icon: '#i-keyboard', run: () => edit({ what: 'new' }) },
@@ -303,7 +303,7 @@ function editLine(ctx, when, edit) {
 // The line of the window's days and the length.
 function fillWindow(line, ctx, done) {
   const { id } = ctx;
-  const window = ctx.project.sketch?.window ?? {};
+  const window = ctx.topic.sketch?.window ?? {};
   const setWindow = (key, value) => writeSketch(id, sketch => {
     const next = withKey(sketch.window ?? {}, key, value || null);
     return withKey(sketch, 'window', Object.keys(next).length ? next : null);
@@ -312,7 +312,7 @@ function fillWindow(line, ctx, done) {
   editField(from, value => setWindow('from', value));
   const to = dateInput(window.to, t('props.to'), 'when:to');
   editField(to, value => setWindow('to', value));
-  const nights = editInput(ctx.project.sketch?.nights == null ? '' : String(ctx.project.sketch.nights), t('props.nights'), 'when:nights');
+  const nights = editInput(ctx.topic.sketch?.nights == null ? '' : String(ctx.topic.sketch.nights), t('props.nights'), 'when:nights');
   nights.title = t('when.nights_title');
   nights.classList.add('route__nights-input');
   editField(nights, typed => {
@@ -331,7 +331,7 @@ function fillName(line, { id }, lane, done) {
     const text = typed.trim();
     if (editing?.what === 'new') {
       if (!text) return;
-      const index = projects.get(id)?.project?.lanes?.length ?? 0;
+      const index = topics.get(id)?.topic?.lanes?.length ?? 0;
       writeLanes(id, lanes => [...lanes, { name: text }]);
       editing = { id, what: 'span', key: `lane:${index}`, index: null };
     } else {
@@ -346,7 +346,7 @@ function fillName(line, { id }, lane, done) {
 
 // The line of a span of `lane`: one it has, or new days to add.
 function fillSpan(line, { id }, lane, edit, done) {
-  const stored = editing.index === null ? null : projects.get(id)?.project?.lanes?.[lane.index]?.spans?.[editing.index];
+  const stored = editing.index === null ? null : topics.get(id)?.topic?.lanes?.[lane.index]?.spans?.[editing.index];
   const draft = editing.draft ?? {};
   const from = dateInput(stored?.from ?? draft.from, t('props.from'), 'when:span-from');
   const to = dateInput(stored?.to ?? draft.to, t('props.to'), 'when:span-to');
@@ -402,10 +402,10 @@ function dateInput(value, label, key) {
 // The trip `id`'s lanes as `change(lanes)` makes them, from its block as
 // the host last pushed it; none left, the key goes.
 function writeLanes(id, change) {
-  const project = projects.get(id)?.project;
-  if (!project) return;
-  const lanes = change(project.lanes ?? []);
-  setProject(id, withKey(project, 'lanes', lanes.length ? lanes : null));
+  const topic = topics.get(id)?.topic;
+  if (!topic) return;
+  const lanes = change(topic.lanes ?? []);
+  setTopic(id, withKey(topic, 'lanes', lanes.length ? lanes : null));
 }
 
 // A lane shown changed: a work calendar not listed is listed with it.

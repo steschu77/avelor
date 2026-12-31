@@ -6,7 +6,7 @@ SONNET = 'claude-sonnet-5-5'
 
 
 def build(f):
-    def conversation(key, title, source, messages, *, linked=None, active=None, projects=(),
+    def conversation(key, title, source, messages, *, linked=None, active=None, topics=(),
                      tags=(), id=None, ids=None, proposals=None):
         """messages: (name, parent name or None, who, when, text); who is 'me', a model
         (AI, through `account`) as ('model', account), or a sender's name (imports);
@@ -35,7 +35,7 @@ def build(f):
             made.append(m)
         conv = {'messages': made, 'active': by_name[active or messages[-1][0]]}
         return f.ent(key, 'Conversations', title, f.t(messages[0][3]), source,
-                     {'conversation': conv}, fmt='yaml', projects=projects, tags=tags,
+                     {'conversation': conv}, fmt='yaml', topics=topics, tags=tags,
                      linked=linked, id=id)
 
     claude = (SONNET, 'ai:anthropic')
@@ -65,7 +65,7 @@ def build(f):
         ('a4', 'q4', claude, '2026-09-21 10:08:37',
          "That isn't in your documents yet. The office will usually send a letter once the "
          'card is ready, and it should say whether pickup needs an appointment.'),
-    ], linked='eml:booked', projects=['prj:adult'], tags=['authority'],
+    ], linked='eml:booked', topics=['tpc:adult'], tags=['authority'],
         id='01a0c36d-10e0-7fa8-bbcb-e140e48265ed',
         ids=['01a0c36d-37f0-7254-8ff5-db84b32e57d8', '01a0c36d-5730-70b5-8f32-ec65cc4c3bb0',
              '01a0c36e-0310-7378-9d96-040166efe58a', '01a0c36e-1e68-773a-9434-07da79b765c9',
@@ -92,7 +92,7 @@ def build(f):
          'pricing method.'),
         ('q3', 'a3', 'me', '2026-09-16 21:05:50', 'I know what I have.'),
         ('a4', 'q3', claude, '2026-09-16 21:05:53', 'You do. You have a $48,000 car.'),
-    ], linked='rec:eleanor', projects=['prj:eleanor'], tags=['eleanor'])
+    ], linked='rec:eleanor', topics=['tpc:eleanor'], tags=['eleanor'])
 
     # -- C3 DreamJobz ---------------------------------------------------------------------
     conversation('cvn:dreamjobz', 'Is DreamJobz legit?', f.ai(), [
@@ -105,7 +105,7 @@ def build(f):
          '4. Seven exclamation marks and a rocket.\n\nDon\'t reply, and don\'t click anything.'),
         ('q2', 'a1', 'me', '2026-10-02 08:32:15', "They said we're like a family here."),
         ('a2', 'q2', claude, '2026-10-02 08:32:19', "Families don't ask for your bank login."),
-    ], linked='eml:dreamjobz', projects=['prj:job'], tags=['sus'])
+    ], linked='eml:dreamjobz', topics=['tpc:job'], tags=['sus'])
 
     # -- C4 Cover letter: the first reply was stopped ----------------------------------------
     conversation('cvn:cover', 'Cover letter for Cogsworth', f.ai(), [
@@ -120,7 +120,7 @@ def build(f):
          'Dear Ms. Cogsworth,\n\nI fix old cars, and I fix them right. I kept a \'67 Fastback '
          'alive for eleven years with parts from four states and one very patient wife.\n\n'
          "I'd like to do that for your customers.\n\nAlexander Yahnek"),
-    ], linked='web:jobad', projects=['prj:job'])
+    ], linked='web:jobad', topics=['tpc:job'])
 
     # -- C5 Inspection, then the haunting ----------------------------------------------------
     conversation('cvn:inspection', 'What does the inspection say?', f.ai(), [
@@ -145,7 +145,7 @@ def build(f):
         ('a4', 'q4', claude, '2026-11-03 07:15:44',
          'Done: "Call pest control about the attic (raccoons, NOT ghosts)", linked to the '
          'inspection report.'),
-    ], linked='doc:inspection', projects=['prj:pit'])
+    ], linked='doc:inspection', topics=['tpc:pit'])
 
     # -- C6 Deposit: the first prompt was edited ---------------------------------------------
     conversation('cvn:deposit', 'Reply to Shady Pines', f.ai(), [
@@ -157,7 +157,7 @@ def build(f):
         ('q1b', None, 'me', '2026-11-10 15:58:20',
          "Write a polite but firm letter to Shady Pines. Nail holes are normal wear and tear."),
         ('a2', 'q1b', claude, '2026-11-10 15:58:33', DEPOSIT_TEXT),
-    ], linked='thd:deposit', projects=['prj:pit'])
+    ], linked='thd:deposit', topics=['tpc:pit'])
 
     # -- C7 Lisa, on the local model ----------------------------------------------------------
     qwen = ('qwen3', 'ai:ollama')
@@ -172,7 +172,7 @@ def build(f):
         ('q2', 'a2', 'me', '2026-11-08 19:32:05', 'this is so sus'),
         ('a3', 'q2', qwen, '2026-11-08 19:32:30',
          'Question 1 is still waiting. Take your time. Your dad says dinner is at 7.'),
-    ], projects=['prj:lisa'], tags=['school'])
+    ], topics=['tpc:lisa'], tags=['school'])
 
     # -- C8 Warranty -----------------------------------------------------------------------------
     conversation('cvn:warranty', 'Do I need the extended warranty?', f.ai(), [
@@ -200,7 +200,7 @@ def build(f):
         ('q3', 'a2', 'me', '2026-12-05 06:27:00', 'Snow. Oma walked to school in snow.'),
         ('a3', 'q3', claude, '2026-12-05 06:27:04',
          "Uphill both ways, according to [the family chat](id:{{cvn:yahnekhq}}). The airport didn't."),
-    ], linked='eml:cancel1', projects=['prj:oma'], tags=['oma'])
+    ], linked='eml:cancel1', topics=['tpc:oma'], tags=['oma'])
 
     # -- C10 Diesel's pickup ------------------------------------------------------------------------
     conversation('cvn:golfcart', 'Is an electric car just a golf cart?', f.ai(), [
@@ -214,7 +214,7 @@ def build(f):
          'any car battery. Leave the orange cables alone: that\'s the high-voltage side.'),
         ('q2', 'a1', 'me', '2026-12-03 21:31:30', "So it's a golf cart with a mortgage."),
         ('a2', 'q2', claude, '2026-12-03 21:31:33', 'A golf cart with a mortgage and an app.'),
-    ], linked='rec:pickup', projects=['prj:volt'])
+    ], linked='rec:pickup', topics=['tpc:volt'])
 
     # -- C11 The readme's script, read by the AI ------------------------------------------------------
     conversation('cvn:script', 'Would my deposit script have fired?', f.ai(), [
@@ -229,7 +229,7 @@ def build(f):
         ('a2', 'q2', claude, '2026-11-23 18:01:10',
          "Not from the script. To fire on the total, it would add up Shady Pines' refunds "
          'first. Or you tell her yourself.'),
-    ], linked='prj:pit', projects=['prj:pit'])
+    ], linked='tpc:pit', topics=['tpc:pit'])
 
     # -- C12 Oma, on the local model ------------------------------------------------------------------
     conversation('cvn:waschbaer', 'Ist der Waschbär gefährlich?', f.ai(), [
@@ -346,7 +346,7 @@ def build(f):
         ('2026-09-28 19:36:00', 'Dom', "Good. I don't want a movie car. I want a family car."),
         ('2026-10-10 15:02:00', 'Dom', 'Transfer is out.'),
         ('2026-10-10 15:03:00', 'Alex', 'Take care of her.'),
-    ], projects=['prj:eleanor'], tags=['eleanor'])
+    ], topics=['tpc:eleanor'], tags=['eleanor'])
     chat('cvn:gus', 'Gus Pappas', 'Signal/gus-pappas.txt', [
         ('2026-09-14 22:10:00', 'Gus', "heard you're selling Eleanor"),
         ('2026-09-14 22:11:00', 'Alex', 'Gotta. The house.'),
@@ -384,7 +384,7 @@ def build(f):
         ('2026-12-13 21:16:00', 'Alex', 'First rule.'),
         ('2026-12-30 17:40:00', 'Diesel', 'Scottsdale. I drive. A charging stop every 250 miles.'),
         ('2026-12-30 17:41:00', 'Alex', 'Gus says F.'),
-    ], projects=['prj:volt'])
+    ], topics=['tpc:volt'])
 
 
 DEPOSIT_TEXT = """Dear Mrs. Petrillo,

@@ -44,7 +44,7 @@ pub enum Error {
     /// or it is gone.
     NotFound,
     /// The id names something of another kind than the command takes (a
-    /// task where a project is expected, a reply where the user's own
+    /// task where a topic is expected, a reply where the user's own
     /// message is).
     WrongKind,
     /// A 2xx answer whose content can't be used.

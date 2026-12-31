@@ -48,7 +48,7 @@ watch (`features/import/files.js`); its menu's entries are in Go to too:
   listed, until another vault is opened; picked again meanwhile, its page is as
   it was left.
 
-What comes in goes into the project selected in the vault panel, as New's
+What comes in goes into the topic selected in the vault panel, as New's
 entries do, and stands under the source Files: a `scan:` block without a
 `watch` (`vault.md#scan`).
 
@@ -256,7 +256,7 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   "Analysing scans · <watch>" ("Analysing PDFs · <watch>" for a PDF watch;
   `analysis::analyse`), the email analysis's job
   and request for a document (`email.md#analysis`): a clean title, the
-  date the document carries, a type, labels and projects, written at
+  date the document carries, a type, labels and topics, written at
   once; a title typed before the import stays. At Medium a document also
   gets its points to check, questions and proposed tasks, as a conversation
   "Document analysis · <title>" linked to it, as no email carries them. A document without text
@@ -386,7 +386,7 @@ whichever watch imported it.
 | J2 | Edit | name, folder, subfolders, patterns, source on/off, collect → `watchSet` (optimistic) | `set_watch {watch, …change}` → `watch`, `null` | — |
 | J3 | Remove | two clicks within 3 s | `remove_watch {watch}` → `watch_removed`, `null` | imports stay |
 | J4 | Add a bank account | "Add a bank account" → a new account's name, number, type, bank, or a vault's account picked (`renderNewAccountPane`) → folder typed, Browse or none → Add account (`addAccount`) | `create_watch {type: statements, folder?, patterns, account \| new_account}` → folder checked if given → the new account's fields checked, it is written (`entity`) → `.avelor/watches/watch_statements[_n].yaml` → `watch`, `ok {id}` | the account's card and source |
-| J5 | Import files | Import → File… → `importFiles` (`features/import/files.js`) | `import_files {projects}` → `on_ui` → the file dialog → job "Importing files": per file read on a worker, looked for by its SHA-256, written → `entity`; the `notice`, `ok {imported}`; then `attachments::read_files` (G7's steps) | a document per file in `Scans/`, one alone shown |
+| J5 | Import files | Import → File… → `importFiles` (`features/import/files.js`) | `import_files {topics}` → `on_ui` → the file dialog → job "Importing files": per file read on a worker, looked for by its SHA-256, written → `entity`; the `notice`, `ok {imported}`; then `attachments::read_files` (G7's steps) | a document per file in `Scans/`, one alone shown |
 | J6 | Import from a folder | Import → Images or PDFs from a folder… → `importFolder` (`features/import/scans.js`) | `scan_folder {title, type, patterns, collect?}` → `on_ui` → the folder dialog → `ok {watch}`, then K1 with its `id` | Import scans or Import PDFs on the folder |
 | K1 | Open Import scans | the watch source's Import scans… or the watch pane's Import → `openScanImport` (`features/import/scans.js`) | `scan_list {watch}` → `ok {listed, files, job}`; `scan_previews` → `scan_preview` per file | file list, large preview |
 | K2 | Read | per file or Read all → `scanRead` | `scan_read {watch, files, again}` → the host checks the vault's model for reading (a PDF watch reads on without one) → `ok {job}`; one file after another on workers through `reader::read` → `scan_page` queued / reading (words) / read (words, title, encrypted) / failed; job events; `account` | text per page |

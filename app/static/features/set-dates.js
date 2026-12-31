@@ -4,11 +4,11 @@ import { newEl, placeChildren } from '../core/dom.js';
 import { DAY_MONTH, WEEKDAY, addDays, daysBetween, parseDate } from '../core/format.js';
 import { newGroup, rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { projectCalendar, withFact } from '../model/blueprint.js';
+import { topicCalendar, withFact } from '../model/blueprint.js';
 import { writableCalendar } from '../model/calendar.js';
-import { projects } from '../model/entities.js';
+import { topics } from '../model/entities.js';
 import { store } from '../model/state.js';
-import { setProject } from '../model/structure.js';
+import { setTopic } from '../model/structure.js';
 import { setDatesProposal } from '../model/trip.js';
 import { docIcon, iconEl } from '../ui/icons.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
@@ -30,9 +30,9 @@ const dayText = day => `${WEEKDAY.format(day)} ${DAY_MONTH.format(day)}`;
 
 // Open Set the dates for the days `days` (`{ from, to }`) of the trip `id`.
 export function openSetDates(id, days) {
-  const project = projects.get(id)?.project;
-  if (!project) return;
-  const proposal = setDatesProposal(id, project, days, writableCalendar(projectCalendar(id)));
+  const topic = topics.get(id)?.topic;
+  if (!topic) return;
+  const proposal = setDatesProposal(id, topic, days, writableCalendar(topicCalendar(id)));
   // the op is published before the area expands, which the listener below
   // takes for leaving the page: the state comes after
   openVaultOp('set-dates', t('set_dates.head'));
@@ -75,7 +75,7 @@ function build() {
   const { sketched, nights } = proposal;
   const differs = sketched && (nights < sketched.min || nights > sketched.max);
   const line = newEl('p', 'set-dates__days');
-  line.append(newEl('span', 'label', projects.get(id)?.name ?? t('set_dates.the_trip')), `${dayText(from)} \u2013 ${dayText(to)}`,
+  line.append(newEl('span', 'label', topics.get(id)?.name ?? t('set_dates.the_trip')), `${dayText(from)} \u2013 ${dayText(to)}`,
     newEl('span', 'meta', [t('trip.nights', { n: nights }), differs ? t('trip.sketch_said', { sketched: rangeText(sketched) }) : null]
       .filter(Boolean).join(' \u00b7 ')));
   els.body = [head, line];
@@ -190,7 +190,7 @@ async function apply() {
   try {
     for (const row of rowsOf(state.proposal)) {
       if (!state.ticked.has(row.key) || state.made.has(row.key)) continue;
-      await rpcCall('create_entity', { roles: { event: row.event }, title: row.title, projects: [state.id], labels: [] }, { step });
+      await rpcCall('create_entity', { roles: { event: row.event }, title: row.title, topics: [state.id], labels: [] }, { step });
       state.made.add(row.key);
     }
   } catch (e) {
@@ -199,11 +199,11 @@ async function apply() {
     if (setDates === state) render();
     return;
   }
-  const project = projects.get(state.id)?.project;
-  if (project) {
-    const next = withFact(project, 'days', state.days);
+  const topic = topics.get(state.id)?.topic;
+  if (topic) {
+    const next = withFact(topic, 'days', state.days);
     delete next.sketch;
-    setProject(state.id, next, step);
+    setTopic(state.id, next, step);
   }
   if (setDates === state) closeVaultArea();
 }

@@ -2,7 +2,7 @@
 // `linked-to`, and the other side, derived; and a task's subtasks
 // (vault.md#task), the other side of their `subtask-of`.
 
-import { entities, entityById, projects, threads } from './entities.js';
+import { entities, entityById, threads, topics } from './entities.js';
 import { store } from './state.js';
 
 const NONE = { from: [], items: [], subtasks: [] };
@@ -22,7 +22,7 @@ export function linksOf(id) {
     indexRev = entities_rev;
   }
   const to = (entities.get(id) ?? threads.get(id))?.linked_to;
-  const known = to && (entityById(to) || threads.has(to) || projects.has(to));
+  const known = to && (entityById(to) || threads.has(to) || topics.has(to));
   return { to: known ? named(to) : null, ...index.get(id) ?? NONE };
 }
 

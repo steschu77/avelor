@@ -4,7 +4,7 @@
 import { rpcOn } from '../core/rpc.js';
 import { NO_WORDS, store } from './state.js';
 import {
-  accounts, aliases, entities, entityOf, keepAliases, projects, setVaultSettings, threads, watchSourceKey,
+  accounts, aliases, entities, entityOf, keepAliases, setVaultSettings, threads, topics, watchSourceKey,
   watches,
 } from './entities.js';
 import { forgetDocument, forgetDocuments, onActivated, onDocContent, onFilesChanged } from './documents.js';
@@ -54,14 +54,14 @@ function raiseWaiting() {
 }
 
 // ----------------------------------------------------------------------------
-// A project as it is now, with its own labels and link and its block
-// (vault.md#project): its blueprint, facts, checks, ...
-function onProject(id, meta, paced) {
+// A topic as it is now, with its own labels and link and its block
+// (vault.md#topic): its blueprint, facts, checks, ...
+function onTopic(id, meta, paced) {
   const { title: name, path, starred, archived, writable, deletable } = meta;
   const { labels = [], linked_to = null } = meta;
-  const project = meta.project ?? {};
-  projects.set(id, { id, name, path, starred, archived, writable, deletable, labels, linked_to, project });
-  raise('projects_rev', paced);
+  const topic = meta.topic ?? {};
+  topics.set(id, { id, name, path, starred, archived, writable, deletable, labels, linked_to, topic });
+  raise('topics_rev', paced);
 }
 
 // ----------------------------------------------------------------------------
@@ -80,11 +80,11 @@ function onThread(thread_id, meta, paced) {
 // One new after the indexing -- made with New, restored from the trash -- is
 // one more file; the indexing's are counted by its start, and shown paced.
 rpcOn('entity', meta => {
-  const known = entities.has(meta.id) || threads.has(meta.id) || projects.has(meta.id);
+  const known = entities.has(meta.id) || threads.has(meta.id) || topics.has(meta.id);
   const { vault_state, files_total } = store.getState();
   if (!known && vault_state === 'open') store.setState({ files_total: files_total + 1 });
   const paced = !known && vault_state === 'indexing';
-  if (meta.kind === 'project') onProject(meta.id, meta, paced);
+  if (meta.kind === 'topic') onTopic(meta.id, meta, paced);
   else if (meta.kind === 'thread') onThread(meta.id, meta, paced);
   else onDocMeta(meta.id, meta, paced);
 });
@@ -102,20 +102,20 @@ function onDocMeta(doc_id, meta, paced) {
 // ----------------------------------------------------------------------------
 // An edit moved `id` to `.trash` (panel.md#structural-edits), or its file is
 // gone: forget it everywhere. Its card goes with the panel rebuild the
-// edit's answer triggers (`structureCall`); a deleted project that was
+// edit's answer triggers (`structureCall`); a deleted topic that was
 // the filter leaves it, back to all documents.
 function onEntityDeleted(id) {
   keepAliases(id, null);
   entities.delete(id);
   threads.delete(id);
-  const project = projects.delete(id);
+  const topic = topics.delete(id);
   forgetDocument(id);
-  const { entities_rev, files_total, projects_rev, selected_project } = store.getState();
+  const { entities_rev, files_total, topics_rev, selected_topic } = store.getState();
   store.setState({
     entities_rev: entities_rev + 1,
     files_total: Math.max(0, files_total - 1),
-    ...(project && { projects_rev: projects_rev + 1 }),
-    ...(selected_project === id && { selected_project: null }),
+    ...(topic && { topics_rev: topics_rev + 1 }),
+    ...(selected_topic === id && { selected_topic: null }),
   });
   forgetNew(id);
 }
@@ -185,13 +185,13 @@ function forgetVault() {
 
   entities.clear();
   aliases.clear();
-  projects.clear();
+  topics.clear();
   threads.clear();
 
-  const { projects_rev, cards_rev, entities_rev } = store.getState();
+  const { topics_rev, cards_rev, entities_rev } = store.getState();
   setSelection({ selected_entity: null, selected_thread: null }, {
-    selected_project: null, selected_source: null, selected_labels: [], ...NO_WORDS,
-    projects_rev: projects_rev + 1, cards_rev: cards_rev + 1, entities_rev: entities_rev + 1,
+    selected_topic: null, selected_source: null, selected_labels: [], ...NO_WORDS,
+    topics_rev: topics_rev + 1, cards_rev: cards_rev + 1, entities_rev: entities_rev + 1,
   });
 }
 

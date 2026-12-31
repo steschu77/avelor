@@ -53,7 +53,7 @@ RELATIVES = [OMA.replace('Ingrid Brenner', 'Ingrid'), ALEX, MAYA,
 
 def build(f):
     def mail(key, account, subject, when, frm, to, body, *, cc=(), bcc=(), threads=(),
-             projects=(), tags=(), starred=None, id=None, msgid=None, answers=None,
+             topics=(), tags=(), starred=None, id=None, msgid=None, answers=None,
              linked=None, files=()):
         """answers: the mail it replies to, one written above; files: what is
         attached, each as (its name, its bytes)."""
@@ -74,7 +74,7 @@ def build(f):
         if threads:
             roles['message'] = {'threads': [Ref(t) for t in threads]}
         f.ent(key, 'Email', None, date, f.remote(account, *props), roles, body,
-              projects=projects, tags=tags, starred=starred, id=id, linked=linked)
+              topics=topics, tags=tags, starred=starred, id=id, linked=linked)
         for name, data in files:
             f.ent(f'{key}/{name}', 'Attachments', None, date,
                   f.remote(account, *props), {'document': {}}, linked=key, original=(name, data))
@@ -88,7 +88,7 @@ def build(f):
          ['Registration Office Springfield <registration@springfield.example>'],
          'Dear sir/madam,\n\nI need to renew my ID card. Could you tell me how to book an '
          'appointment and what I need to bring?\n\nYour sincerely,  \nAlexander Yahnek',
-         threads=['thd:id'], projects=['prj:adult'], tags=['authority'],
+         threads=['thd:id'], topics=['tpc:adult'], tags=['authority'],
          id='01a0c33f-4a20-74d4-bcd3-7cf22e58f379',
          msgid='<20260921091500.f379@example.com>')
     mail('eml:idreply', a, 'ID Card Renewal', '2026-09-21 09:18',
@@ -97,7 +97,7 @@ def build(f):
          'use our booking system at https://www.springfield.example/appointments to select a '
          'suitable date and time.\n\nPlease bring your current ID card and a current biometric '
          'passport photo.\n\nRegards,  \nRegistration Office Springfield',
-         threads=['thd:id'], projects=['prj:adult'], tags=['authority'],
+         threads=['thd:id'], topics=['tpc:adult'], tags=['authority'],
          id='01a0c342-0940-7ad5-b11e-91446123a44c', answers='eml:idrequest',
          msgid='<20260921091800.a44c@springfield.example>')
     mail('eml:booked', a, 'Appointment booked', '2026-09-21 09:29',
@@ -106,7 +106,7 @@ def build(f):
          '- Thursday, Sep 24, at 10:10,\n- at the Registration Office Springfield, Main Street '
          '123, 12345 Springfield.\n\nPlease arrive a few minutes early.\n\nRegards,  \n'
          'Springfield Registration Office',
-         threads=['thd:id'], projects=['prj:adult'], tags=['authority'],
+         threads=['thd:id'], topics=['tpc:adult'], tags=['authority'],
          id='01a0c34c-1b60-7b34-b197-750699eb1136',
          msgid='<20260921092900.1136@springfield.example>')
 
@@ -118,12 +118,12 @@ def build(f):
          'payment of $45,000 in full. Please make sure the funds are available two business '
          'days before.\n\nKind regards,  \nFirst Bank of Springfield, Mortgage Team\n\n'
          '[www.firstbank-springfield.example](https://www.firstbank-springfield.example)',
-         cc=[MAYA], projects=['prj:pit'])
+         cc=[MAYA], topics=['tpc:pit'])
     mail('eml:powerlight', a, 'Welcome to your new home!', '2026-10-30 09:00',
          'Springfield Power & Light <hello@springfield-power-light.example>', [ALEX],
          'Hi Alexander,\n\nYour electricity at 1313 Mockingbird Lane is on from October 30. '
          'Your first bill comes in November.\n\nTip of the month: an old house loses most of its '
-         'heat through the attic.\n\nSpringfield Power & Light', projects=['prj:pit'])
+         'heat through the attic.\n\nSpringfield Power & Light', topics=['tpc:pit'])
 
     # -- Eleanor: ClassicWheels, lowballers, warranty ----------------------------------
     lowballers = [
@@ -140,11 +140,11 @@ def build(f):
              f'{who} writes:\n\n> {text}\n\nReply on ClassicWheels: '
              'https://classicwheels.example/messages\n\nYou are receiving this because you '
              'listed a vehicle on ClassicWheels.',
-             projects=['prj:eleanor'], tags=['eleanor'])
+             topics=['tpc:eleanor'], tags=['eleanor'])
     mail('eml:iknow', m, "Re: $500 and my cousin's jet ski?", '2026-09-17 23:59', MUSTANG,
          ['JetSkiDave <reply-4471@classicwheels.example>'], 'I know what I have.',
          answers='eml:lowball2',
-         projects=['prj:eleanor'], tags=['eleanor'])
+         topics=['tpc:eleanor'], tags=['eleanor'])
     for key, when, subject in [
             ('eml:warranty1', '2026-09-18 10:00', "FINAL NOTICE: Your vehicle's extended warranty"),
             ('eml:warranty2', '2026-10-09 10:00', "FINAL FINAL NOTICE: Your vehicle's extended warranty"),
@@ -161,58 +161,58 @@ def build(f):
          'and I don\'t have a jet ski.\n\nOne question. Is she the real Eleanor? Because I don\'t '
          'want a movie car. I want a family car. My dad had a \'67 Fastback, I learned to drive '
          'in it.\n\nCould I see her on Saturday?\n\nDom',
-         threads=['thd:dom'], projects=['prj:eleanor'], tags=['eleanor'])
+         threads=['thd:dom'], topics=['tpc:eleanor'], tags=['eleanor'])
     mail('eml:dom2', a, "She's home.", '2026-10-14 20:15',
          DOM, [ALEX],
          'Alex,\n\nShe made it home. My kids already fight about who sits in the back.\n\nI\'ll '
          'send you a photo every year on October 10. Promise.\n\nDom\n\nAttached: '
          'eleanor-home.jpg',
-         threads=['thd:dom'], projects=['prj:eleanor'], tags=['eleanor'])
+         threads=['thd:dom'], topics=['tpc:eleanor'], tags=['eleanor'])
 
     # -- Mission: Employable ---------------------------------------------------------
     mail('eml:fastlane', a, "We'll be in touch.", '2026-09-30 18:20',
          'Fast Lane Auto <jobs@fastlane-auto.example>', [ALEX],
          'Thank you for applying to Fast Lane Auto. We\'ll be in touch.\n\nThis is an '
-         'automatic message.', projects=['prj:job'], tags=['waiting'])
+         'automatic message.', topics=['tpc:job'], tags=['waiting'])
     mail('eml:apply', a, 'Application: Restoration Mechanic', '2026-10-01 21:40', ALEX, [RITA],
          'Dear Ms. Cogsworth,\n\nI fix old cars, and I fix them right. I kept a \'67 Fastback '
          'alive for eleven years with parts from four states and one very patient wife.\n\n'
          'I\'d like to do that for your customers. My résumé is attached.\n\nAlexander Yahnek  \n'
          '+1-555-0167\n\nAttached: alexander-yahnek-resume.pdf',
          files=[('alexander-yahnek-resume.pdf', pdf(RESUME))],
-         threads=['thd:cogs'], projects=['prj:job'])
+         threads=['thd:cogs'], topics=['tpc:job'])
     mail('eml:autoreply', a, 'Thanks for your application!', '2026-10-01 21:40',
          'Cogsworth Classic Restoration <jobs@cogsworth-restoration.example>', [ALEX],
          'Thanks for your application! Rita reads every one herself, usually on Sundays, '
          'usually with coffee.\n\nCogsworth Classic Restoration  \nWe restore time.', answers='eml:apply',
-         threads=['thd:cogs'], projects=['prj:job'])
+         threads=['thd:cogs'], topics=['tpc:job'])
     mail('eml:dreamjobz', a, 'Exciting opportunity!!! 🚀', '2026-10-02 08:13',
          'Brad (Talent Ninja) <brad@dreamjobz.example>', [ALEX],
          'Hi Alexander!!!\n\nWe saw your profile and LOVE it!!! We have an exciting opportunity '
          'for a Senior Automotive Rockstar!!! 🚀\n\nWe\'re like a family here.\n\nTo set up '
          'payroll, please reply with your bank login and password.\n\nBrad  \nTalent Ninja, '
-         'DreamJobz', projects=['prj:job'], tags=['sus'])
+         'DreamJobz', topics=['tpc:job'], tags=['sus'])
     mail('eml:invite', a, 'Interview invitation', '2026-10-06 10:02', RITA, [ALEX],
          'Hi Alexander,\n\nLiked your letter. Short ones are rare.\n\nCome by on Tuesday, '
          'October 13, at 2 pm. There is a skills test: you rebuild a four-barrel carburetor '
          'while I watch. Bring your own 7/16 wrench.\n\nRita', answers='eml:apply',
-         threads=['thd:cogs'], projects=['prj:job'])
+         threads=['thd:cogs'], topics=['tpc:job'])
     mail('eml:skills', a, 'Skills test', '2026-10-13 18:30', RITA, [ALEX],
          '47 minutes. My record is 46.\n\nYou\'ll hear from me next week.\n\nRita',
-         threads=['thd:cogs'], projects=['prj:job'])
+         threads=['thd:cogs'], topics=['tpc:job'])
     mail('eml:accept', a, 'Re: Offer — Restoration Mechanic', '2026-10-22 08:05', ALEX, [RITA],
-         'Yes.\n\nAlso: yes.\n\nAlex', threads=['thd:cogs'], projects=['prj:job'])
+         'Yes.\n\nAlso: yes.\n\nAlex', threads=['thd:cogs'], topics=['tpc:job'])
     mail('eml:bill', a, 'Re: Resignation', '2026-10-23 11:47',
          BILL, [ALEX],
          'Alex,\n\nYeahhh... if you could go ahead and work through Thanksgiving, that\'d be '
          'great.\n\nAlso, did you get the memo about the TPS reports?\n\nBill',
-         threads=['thd:plant'], projects=['prj:job'])
+         threads=['thd:plant'], topics=['tpc:job'])
     mail('eml:exit', a, 'Your exit checklist', '2026-10-26 09:00',
          'Power Station HR <hr@springfield-power.example>', [ALEX],
          'Hello Alexander,\n\nYour last day is Friday, November 27. Before you leave, please '
          'return:\n\n- your badge\n- the forklift keys (all four sets)\n- the red stapler\n\n'
          'We wish you all the best.\n\nPower Station HR',
-         threads=['thd:plant'], projects=['prj:job'])
+         threads=['thd:plant'], topics=['tpc:job'])
 
     # -- Couch vs. Stairs --------------------------------------------------------------
     mail('eml:pivotbooked', a, 'Booking confirmed: Oct 31, 08:00', '2026-10-19 14:22',
@@ -220,35 +220,35 @@ def build(f):
          'Hi Alexander,\n\nYour move is booked: Saturday, October 31. Your crew arrives at 08:00.'
          '\n\nCrew: 3 movers, 1 truck. Crew lead: Ross.\n\nDeposit received: $250.00\n\n'
          'Pivot! Movers  \nWe get it around the corner.', linked='doc:quote',
-         threads=['thd:couch'], projects=['prj:pit'])
+         threads=['thd:couch'], topics=['tpc:pit'])
     mail('eml:claim', a, 'Damage claim: sofa', '2026-11-02 21:10', ALEX, [PIVOT],
          'Hello,\n\nOn Saturday your crew moved our sofa up the stairs at 1313 Mockingbird Lane. '
          'It used to be one couch. It is now two couches.\n\nYour crew lead yelled "pivot" '
          'about forty times. I counted from the twelfth.\n\nI\'d like to file a damage claim. '
          'Photos are attached.\n\nAlexander Yahnek\n\nAttached: couch-1.jpg, couch-2.jpg',
-         cc=[MAYA], threads=['thd:couch'], projects=['prj:pit'])
+         cc=[MAYA], threads=['thd:couch'], topics=['tpc:pit'])
     mail('eml:pivotreply', a, 'Re: Damage claim: sofa', '2026-11-05 11:30', PIVOT, [ALEX],
          'Dear Mr. Yahnek,\n\nThank you for your message. Our crew reports that the sofa was '
          'already "like that".\n\nAlso, the crew yelled "pivot" as per our training.\n\nWe have '
          'closed your claim.\n\nPivot! Movers, Customer Care', answers='eml:claim',
-         threads=['thd:couch'], projects=['prj:pit'], tags=['waiting'])
+         threads=['thd:couch'], topics=['tpc:pit'], tags=['waiting'])
     mail('eml:exhibit', a, 'Re: Re: Damage claim: sofa', '2026-11-06 08:45', ALEX, [PIVOT],
          'Hello,\n\nExhibit A: the sofa on October 30, in one piece (photo 1).\n\nExhibit B: '
          'the sofa on October 31, in two pieces (photo 2).\n\nPlease reopen the claim.\n\n'
          'Alexander Yahnek\n\nAttached: exhibit-a.jpg, exhibit-b.jpg', answers='eml:pivotreply',
-         threads=['thd:couch'], projects=['prj:pit'], tags=['waiting'])
+         threads=['thd:couch'], topics=['tpc:pit'], tags=['waiting'])
 
     # -- Deposit, raccoons ---------------------------------------------------------------
     mail('eml:dispute', a, 'Security deposit: deductions disputed', '2026-11-10 16:20', ALEX,
          [SHADY], DISPUTE, cc=[MAYA],
          bcc=["Springfield Tenants' Union <help@springfield-tenants.example>"],
-         threads=['thd:deposit'], projects=['prj:pit', 'prj:adult'], tags=['waiting'])
+         threads=['thd:deposit'], topics=['tpc:pit', 'tpc:adult'], tags=['waiting'])
     mail('eml:critters', a, 'Who you gonna call? Your appointment on Nov 12', '2026-11-04 13:05',
          CRITTERS, [ALEX],
          'Hi Alexander,\n\nWho you gonna call? You called us. Good choice.\n\nYour appointment: '
          'Thursday, November 12, 8:00 am, attic inspection and humane removal.\n\nPlease note: '
          'we remove animals. We do not remove ghosts.\n\nRay  \nCritter Busters',
-         threads=['thd:raccoon'], projects=['prj:pit'])
+         threads=['thd:raccoon'], topics=['tpc:pit'])
 
     # -- Family and school ---------------------------------------------------------------
     mail('eml:chain', a, 'FW: FW: FW: WICHTIG!!! Wenn du das nicht an 10 Leute schickst…',
@@ -274,32 +274,32 @@ def build(f):
          'Dear parents,\n\nOur field trip to the Springfield Science Museum is on Thursday, '
          'October 29. Signed permission slips are due on Tuesday, October 20. No slip, no bus.'
          '\n\nCarpe diem,  \nJohn Keating, Science, 8B',
-         projects=['prj:lisa'], tags=['school'])
+         topics=['tpc:lisa'], tags=['school'])
     mail('eml:fair', a, 'Science fair results', '2026-10-22 21:00',
          KEATING, [ALEX, MAYA],
          'Dear Mr. and Mrs. Yahnek,\n\nCongratulations: Lisa\'s project "Does the five-second '
          'rule hold up?" won second place. Her answer (it doesn\'t) was very well argued, and '
          'nothing exploded, which after last year I count as a personal win.\n\nCarpe diem,  \n'
-         'John Keating', projects=['prj:lisa'], tags=['school'])
+         'John Keating', topics=['tpc:lisa'], tags=['school'])
     mail('eml:registryfail', a, 'Registration failed', '2026-11-18 19:40', FOUNDPAWS, [ALEX],
          'Hello,\n\nWe could not register microchip 985141000012345. The pet name "Pickles: the '
          'goodest boy" contains a character we don\'t accept (:).\n\nPlease use letters, '
          'numbers and spaces.\n\nFound Paws Microchip Registry',
-         projects=['prj:lisa'], tags=['pickles'])
+         topics=['tpc:lisa'], tags=['pickles'])
     mail('eml:registryok', a, 'Registration complete: Pickles the goodest boy',
          '2026-11-18 19:52', FOUNDPAWS, [ALEX],
          'Hello,\n\nMicrochip 985141000012345 is now registered.\n\n| | |\n| --- | --- |\n'
          '| Pet | Pickles the goodest boy |\n| Owner | Alexander Yahnek |\n'
          '| Address | 1313 Mockingbird Lane, Springfield 12345 |\n\nFound Paws Microchip Registry',
-         projects=['prj:lisa'], tags=['pickles'])
+         topics=['tpc:lisa'], tags=['pickles'])
     mail('eml:keating2', a, 'Thank you for coming', '2026-11-20 08:10', KEATING, [ALEX, MAYA],
          'Dear Mr. and Mrs. Yahnek,\n\nThank you for coming yesterday. Lisa is doing very well, '
          'and her application for the STEM track has my full support.\n\nFor the record: we '
          'don\'t talk about the volcano.\n\nCarpe diem,  \nJohn Keating',
-         projects=['prj:lisa'], tags=['school'])
+         topics=['tpc:lisa'], tags=['school'])
 
     # -- Summer with Oma 2027 ------------------------------------------------------------------
-    trip = dict(projects=['prj:summer'], tags=['travel'])
+    trip = dict(topics=['tpc:summer'], tags=['travel'])
     mail('eml:hanseconf', a, 'Hanseflug: Ihre Buchungsbestätigung', '2026-11-27 21:14', HANSE,
          [ALEX], HANSE_CONF, **trip)
     mail('eml:spreeblick', a, 'Hotel Spreeblick: Ihre Reservierung', '2026-11-29 16:02',
@@ -326,25 +326,25 @@ def build(f):
     mail('eml:couchfollow', a, 'Re: Re: Re: Damage claim: sofa', '2026-11-20 09:00', ALEX,
          [PIVOT],
          'Hello,\n\nFollowing up on my claim of November 2. The couch is still two couches.\n\n'
-         'Alexander Yahnek', answers='eml:exhibit', threads=['thd:couch'], projects=['prj:pit'])
+         'Alexander Yahnek', answers='eml:exhibit', threads=['thd:couch'], topics=['tpc:pit'])
     mail('eml:pivotross', a, 'Re: Re: Re: Damage claim: sofa', '2026-11-23 14:00', PIVOT, [ALEX],
          'Dear Mr. Yahnek,\n\nWe have reopened your claim. Ross will come by on Wednesday, '
          'December 2, at 5:30 pm. Ross says he knows exactly what to do.\n\nPivot! Movers, '
-         'Customer Care', answers='eml:couchfollow', threads=['thd:couch'], projects=['prj:pit'])
+         'Customer Care', answers='eml:couchfollow', threads=['thd:couch'], topics=['tpc:pit'])
     mail('eml:pivotresolved', a, 'Claim resolved: your sofa', '2026-12-02 19:10', PIVOT, [ALEX],
          'Dear Mr. Yahnek,\n\nRoss reports that your sofa is now a sectional. Sectionals are '
          'very popular this year.\n\nNo charge. We have closed your claim.\n\nPivot! Movers, '
          'Customer Care  \nWe get it around the corner.',
-         threads=['thd:couch'], projects=['prj:pit'])
+         threads=['thd:couch'], topics=['tpc:pit'])
     mail('eml:shadyrefund', a, 'Re: Security deposit: deductions disputed', '2026-11-23 10:05',
          SHADY, [ALEX],
          'Dear Mr. Yahnek,\n\nAfter review, we have refunded the remaining $375.00 to your '
          'account today.\n\nPlease note that light bulbs remain the tenant\'s responsibility.\n\n'
          'Regards,  \nMrs. Petrillo, Property Manager', answers='eml:dispute',
-         threads=['thd:deposit'], projects=['prj:pit', 'prj:adult'])
+         threads=['thd:deposit'], topics=['tpc:pit', 'tpc:adult'])
     mail('eml:stapler', a, 'About that stapler', '2026-12-04 10:30', BILL, [ALEX],
          'Alex,\n\nYeahhh... I\'m gonna need you to go ahead and bring back that red stapler. '
-         'That\'d be great.\n\nBill', threads=['thd:plant'], projects=['prj:job'])
+         'That\'d be great.\n\nBill', threads=['thd:plant'], topics=['tpc:job'])
 
     # -- Planes, Trains & Oma ------------------------------------------------------------------
     mail('eml:bagdelay', a, 'WG: Ihr Gepäck: Verspätung / Your baggage is delayed',
@@ -354,18 +354,18 @@ def build(f):
          'nicht mit Ihrem Flug HF 228 befördert. Wir liefern es an die Adresse aus Ihrer '
          'Verlustmeldung:\n>\n> 400 Pine Street, Unit 4B, Springfield 12345\n>\n'
          '> Ihr Hanseflug-Gepäckservice',
-         threads=['thd:suitcase'], projects=['prj:oma'], tags=['oma'])
+         threads=['thd:suitcase'], topics=['tpc:oma'], tags=['oma'])
     mail('eml:bagdelivered', a, 'WG: Ihr Gepäck wurde zugestellt / Your baggage has been delivered',
          '2026-11-28 16:20', OMA, [ALEX],
          'Wer ist Petrillo???\n\nOma\n\n> Sehr geehrte Frau Brenner,\n>\n> Ihr Gepäckstück '
          '(Aktenzeichen HF-04471) wurde zugestellt.\n>\n> Zugestellt an: 400 Pine Street, Unit '
          '4B, Springfield 12345  \n> Empfangen von: Petrillo\n>\n> Ihr Hanseflug-Gepäckservice',
-         threads=['thd:suitcase'], projects=['prj:oma'], tags=['oma'])
+         threads=['thd:suitcase'], topics=['tpc:oma'], tags=['oma'])
     mail('eml:shadysuitcase', a, "Your guest's suitcase", '2026-11-30 09:15', SHADY, [ALEX],
          'Dear Mr. Yahnek,\n\nA suitcase addressed to Unit 4B was delivered to our office on '
          'November 28. As you no longer live here, we have stored it for you.\n\nStorage fee: '
          '$75.00, including labor.\n\nOffice hours: 9 am to 6 pm.\n\nRegards,  \nMrs. Petrillo, '
-         'Property Manager', threads=['thd:suitcase'], projects=['prj:oma'], tags=['oma'])
+         'Property Manager', threads=['thd:suitcase'], topics=['tpc:oma'], tags=['oma'])
     mail('eml:cancel1', a, 'Annullierung Ihres Fluges HF 229 am 5. Dezember', '2026-12-05 06:10',
          HANSE, [ALEX],
          'Sehr geehrter Herr Yahnek,\n\nleider müssen wir den Flug HF 229 von Springfield nach '
@@ -374,53 +374,53 @@ def build(f):
          'um. Der nächste freie Platz: HF 229 am 17. Dezember. Bitte bestätigen Sie bis zum '
          '7. Dezember, oder beantragen Sie eine Erstattung.\n\nWir bitten um Ihr Verständnis.'
          '\n\nMit freundlichen Grüßen  \nIhr Hanseflug-Team',
-         threads=['thd:flight'], projects=['prj:oma'], tags=['oma'])
+         threads=['thd:flight'], topics=['tpc:oma'], tags=['oma'])
     mail('eml:rebook1', a, 'Umbuchungsbestätigung: HF 229 am 17. Dezember', '2026-12-07 09:40',
          HANSE, [ALEX], REBOOKED.format(date='17. Dezember', extra=''),
-         threads=['thd:flight'], projects=['prj:oma'], tags=['oma'])
+         threads=['thd:flight'], topics=['tpc:oma'], tags=['oma'])
     mail('eml:cancel2', a, 'Streik: Annullierung Ihres Fluges HF 229 am 17. Dezember',
          '2026-12-16 17:30', HANSE, [ALEX],
          'Sehr geehrter Herr Yahnek,\n\nwegen eines Streiks an den deutschen Flughäfen müssen '
          'wir den Flug HF 229 am 17. Dezember annullieren (Reisende: Ingrid Brenner).\n\nDer '
          'nächste freie Platz: HF 229 am 2. Januar. Bitte bestätigen Sie bis zum 18. Dezember.'
          '\n\nWir bitten erneut um Ihr Verständnis.\n\nMit freundlichen Grüßen  \n'
-         'Ihr Hanseflug-Team', threads=['thd:flight'], projects=['prj:oma'], tags=['oma'])
+         'Ihr Hanseflug-Team', threads=['thd:flight'], topics=['tpc:oma'], tags=['oma'])
     mail('eml:rebook2', a, 'Umbuchungsbestätigung: HF 229 am 2. Januar', '2026-12-17 08:20',
          HANSE, [ALEX], REBOOKED.format(date='2. Januar', extra='Frohe Festtage!\n\n'),
-         threads=['thd:flight'], projects=['prj:oma'], tags=['oma'])
+         threads=['thd:flight'], topics=['tpc:oma'], tags=['oma'])
     mail('eml:kindergarten', a, "FW: Concerns about Friday's story time", '2026-12-14 20:05',
          MAYA, [ALEX],
          'My mother. 😐\n\n> Dear Maya,\n>\n> Several parents have asked about Friday\'s story '
          'time. We were delighted to welcome Mrs. Brenner, and the children loved her accent.'
          '\n>\n> Next year, perhaps a story in which nobody is put in an oven.\n>\n'
          '> Warm regards,  \n> Mrs. Dalrymple, Little Sprouts Kindergarten',
-         projects=['prj:oma'], tags=['oma'])
+         topics=['tpc:oma'], tags=['oma'])
 
     # -- Cogsworth, Volt Club, raccoons, Eleanor -----------------------------------------------
     mail('eml:welcome', a, 'Welcome aboard', '2026-12-01 07:45', RITA, [ALEX],
          'Hi Alex,\n\nCoffee is in the back. Your bench is the one by the window.\n\nFridays at '
          'four: the carburetor clock. You try until you beat 46 minutes.\n\nRita',
-         projects=['prj:job'])
+         topics=['tpc:job'])
     mail('eml:rita1', a, 'Volt Club', '2026-12-16 18:20', RITA, [ALEX],
          'Alex,\n\nA customer tells me my new mechanic fixes electric cars behind a gas '
          'station.\n\nOver my dead carburetor.\n\nRita', threads=['thd:volt'],
-         projects=['prj:volt'])
+         topics=['tpc:volt'])
     mail('eml:rita2', a, "My mother's scooter", '2026-12-22 07:55', RITA, [ALEX],
          'Alex,\n\nMy mother has an electric scooter. It beeps and won\'t go.\n\nCould you look '
          'at it? Don\'t tell anyone I asked.\n\nRita', threads=['thd:volt'],
-         projects=['prj:volt'])
+         topics=['tpc:volt'])
     mail('eml:record', a, '45:58', '2026-12-23 19:30', RITA, [ALEX],
          '45:58.\n\nMerry Christmas. Don\'t get used to it. Again in January.\n\nRita',
-         projects=['prj:job'])
+         topics=['tpc:job'])
     mail('eml:critters2', a, 'Who you gonna call? Again.', '2026-12-11 08:30', CRITTERS, [ALEX],
          'Hi Alexander,\n\nWho you gonna call? Us. Again.\n\nYour appointment: Tuesday, December '
          '15, 8:00 am, attic, humane removal of one (1) raccoon.\n\nPlease don\'t feed the '
          'raccoon. Especially not cookies.\n\nRay  \nCritter Busters',
-         threads=['thd:raccoon'], projects=['prj:pit'])
+         threads=['thd:raccoon'], topics=['tpc:pit'])
     mail('eml:domxmas', a, 'Merry Christmas from Eleanor', '2026-12-24 11:00', DOM, [ALEX],
          'Alex,\n\nShe started at minus five this morning. First try. The kids put a bow on '
          'her.\n\nMerry Christmas to you and yours.\n\nDom\n\nAttached: eleanor-xmas.jpg',
-         threads=['thd:dom'], projects=['prj:eleanor'], tags=['eleanor'])
+         threads=['thd:dom'], topics=['tpc:eleanor'], tags=['eleanor'])
     mail('eml:warranty4', m, 'ALLERLETZTE MAHNUNG: Die erweiterte Garantie Ihres Fahrzeugs',
          '2026-12-30 10:00', WARRANTY, [MUSTANG],
          'Wir haben versucht, Sie wegen der erweiterten Garantie Ihres Fahrzeugs zu '

@@ -198,8 +198,8 @@ mod tests {
                     json!({ "title": "Ingrid", "roles": roles }),
                 );
             }),
-            ("project", |h| {
-                command(h, "create_project", json!({ "title": "Move" }));
+            ("topic", |h| {
+                command(h, "create_topic", json!({ "title": "Move" }));
             }),
             ("thread", |h| {
                 let members = json!([TASK, ALEX]);

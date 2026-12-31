@@ -13,8 +13,8 @@ Three panels:
   (`ui.md#vault-panel`); its lower area holds the jobs panel
   (`ui.md#jobs-panel`);
 - the **main view** with the lenses (`ui.md#lenses`), and above them the vault
-  header (the selected project's name with its pen, its menu at the end,
-  and under them its details, `panel.md#projects`);
+  header (the selected topic's name with its pen, its menu at the end,
+  and under them its details, `panel.md#topics`);
 - the **side panel** on the right, for the selected entity, thread or day
   (`panel.md`).
 
@@ -35,13 +35,13 @@ it covers (the main view and the panel) is inert: Tab and F6 stay in the
 top bar and the vault panel, Tab going round in them. Menus are popups
 (`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; one
 may have a box that narrows its items as one types, a text's link menu
-(`editor.md#links`) one that takes an address too; an item may say on its right what it makes (`.menu__desc`, New project's
+(`editor.md#links`) one that takes an address too; an item may say on its right what it makes (`.menu__desc`, New topic's
 blueprints), open a submenu beside it, marked with a triangle (a
-project's New here), or ask once more before it runs: its first press
-says what it would do ("Delete project?") and keeps the menu open, its
+topic's New here), or ask once more before it runs: its first press
+says what it would do ("Delete topic?") and keeps the menu open, its
 second runs it, and moving off it or 3 s take it back. ⋯ stands at the
-right end of what its menu is for: a pill (`#vault-panel`), the project's
-header (`panel.md#projects`) and a card's head (`panel.md#card-actions`);
+right end of what its menu is for: a pill (`#vault-panel`), the topic's
+header (`panel.md#topics`) and a card's head (`panel.md#card-actions`);
 a right-click on it opens the same menu.
 
 The **top bar** is one for the lenses and the pages, and stays where it is
@@ -83,7 +83,7 @@ vault is, and a first tile, **Open Large again** (its path; last opened),
 opens it as Open a vault… would, without asking about the folder again.
 
 Meanwhile what needs a vault (marked `data-needs-vault` in `index.html`:
-the lens tabs, Filter by words, New, the Projects and Sources rows, + Project,
+the lens tabs, Filter by words, New, the Topics and Sources rows, + Topic,
 + Source and the Workspace pages) is greyed and titled "Open a vault
 first"; a press on it, and Ctrl+N, says so in the status bar instead ("This
 needs a vault. Make or open one first.") with New vault… and Open a
@@ -100,39 +100,39 @@ too (`vault.new`).
 The pen edits the text next to it, a name or a content, and nothing else
 (`penButton`, `ui/field.js`): the same quiet button with the edit icon at
 the size of small text wherever it stands (`.pen`), named after what it
-changes. It stands right after a name: a project's, a watch's and a bank
+changes. It stands right after a name: a topic's, a watch's and a bank
 account's on its pill (while the pill is hovered or has the focus,
-`#vault-panel`), a project's in the vault header, a card's and the
+`#vault-panel`), a topic's in the vault header, a card's and the
 thread's title, a fact's text or amount (`panel.md#blueprint`), a
 Workspace page's field (`penField`), a title before an import
 (`import.md#import-scans`); and at the end of a content's first line: the
-project's description, a card's content (edit mode while pressed,
+topic's description, a card's content (edit mode while pressed,
 `panel.md#cards`), a message of the user's in a chat
 (`assistant.md#conversations`). A pick, a date or a form has none: its
 value is clicked, a fact's contacts, calendar, choice, date and days
 (`panel.md#blueprint`); a trip's window says Change… (`panel.md#when`).
 
 A click on a name renames it too, where the click means nothing else: the
-thread's title, the project's name in the vault header, a watch's name and
+thread's title, the topic's name in the vault header, a watch's name and
 a bank account's under Sources (`.renamable`, a faint dotted line
 under it on hover; a link's is solid). A card's title and a pill's name
 don't: a click on a card selects it, one on a pill filters. A card's field
 that can be typed into shows a faint line under it on hover. **F2**
 renames what has the focus or is selected: a focused pill, else the card
 that has the focus or the selected one, else the thread shown, else the
-project in the vault header, where the host can write it (`rename`,
+topic in the vault header, where the host can write it (`rename`,
 `features/header.js`).
 
 ## Vault panel <a id="vault-panel"></a>
 
-The vault panel defines the view on the vault: words, a project and a
+The vault panel defines the view on the vault: words, a topic and a
 source filter what the lens shows, and so do the labels picked in the lens
 head. Filtering is on the page, where all metadata arrives with the indexing
 (`renderSidebar`, `features/sidebar.js`; `matchesFilter`,
 `model/entities.js`); only the words are found by the host
-(`ui.md#words`). The counts per project and source are derived on the
+(`ui.md#words`). The counts per topic and source are derived on the
 page, once per frame (`panel.md#host-pushes`), and follow no filter:
-each the vault's entries of its project or source, All Projects and All
+each the vault's entries of its topic or source, All Topics and All
 Sources every entry, as the lenses count them; the files are counted on
 the Vault page alone.
 
@@ -145,14 +145,14 @@ the Vault page alone.
   (`ui.md#go-to`).
 
 - **Marked** is a row while it narrows the list (`aria-current`): a
-  project, No project, a source. "All Projects" and "All Sources", the
+  topic, No topic, a source. "All Topics" and "All Sources", the
   default, never are, so a filter stands out.
-- **A pill's menu**: hovered or focused, a project's or a source's pill
+- **A pill's menu**: hovered or focused, a topic's or a source's pill
   shows ⋯ in its count's place (`.nav-item__more`), and a right-click on
   it, the Menu key or Shift+F10 opens the same menu at its point. Its
-  first entry gets something new from it: a project's New here ▸ (New's
-  types, made in that project), then Star, Archive and Delete
-  (`features/projects.js`, `panel.md#projects`); a folder watch's Import
+  first entry gets something new from it: a topic's New here ▸ (New's
+  types, made in that topic), then Star, Archive and Delete
+  (`features/topics.js`, `panel.md#topics`); a folder watch's Import
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Sources;
   Email's Fetch email…, a calendar's or a task list's Sync now, Contacts'
@@ -160,19 +160,19 @@ the Vault page alone.
   and Settings…, the account's pane under Sources, which has Fetch
   email… and each calendar's and task list's Sync now beside their Auto-sync, as a watch's
   pane has its Import. A refused auto-sync
-  is said in the status bar. Created Here, Files, All Projects, No project and
-  All Sources have none and keep their count. A project's pen stands right
+  is said in the status bar. Created Here, Files, All Topics, No topic and
+  All Sources have none and keep their count. A topic's pen stands right
   after its name, shown with ⋯, and renames it in place; so does a
   watch's (`set_watch`, empty its folder's name) and a bank account's, its
   account's title (`edit_entities`, never empty). An email's and a
   calendar's names are Google's and have none.
-- **Projects**: "+ Project" in the head, always shown, opens New
-  project's menu; "All Projects" clears the project; "No project" shows the
-  entities in no project of the vault (`NO_PROJECT` as
-  `selected_project`); starred projects come first; archived projects are
+- **Topics**: "+ Topic" in the head, always shown, opens New
+  topic's menu; "All Topics" clears the topic; "No topic" shows the
+  entities in no topic of the vault (`NO_TOPIC` as
+  `selected_topic`); starred topics come first; archived topics are
   folded under an "Archived" row at the end, still selectable
-  (`projectsInOrder`). Creating and editing projects, and dropping rows on
-  them, is `panel.md#projects`.
+  (`topicsInOrder`). Creating and editing topics, and dropping rows on
+  them, is `panel.md#topics`.
 - **Sources**: "Created Here" (what was made in the app, but an event in a
   Google calendar, which is under that calendar at once); "Files" (what
   Import brought in without a watch, `import.md#files`); each enabled
@@ -203,7 +203,7 @@ the Vault page alone.
   Settings (`ui.md#settings`) and About (`ui.md#about`).
 
 **Labels** filter from the lens head, for every lens but the Assistant: after
-the project's name the active labels, each a label chip whose × takes it out of
+the topic's name the active labels, each a label chip whose × takes it out of
 the filter (`labelChips`, `features/chips.js`), then a "+" while any label is
 in use (`#label-add-btn`, `features/header.js`). Its menu lists the labels in
 use but the active ones, with a filter box, each with the entities in the
@@ -211,7 +211,7 @@ filter carrying it; one with none is dim. Selecting several shows the entities
 carrying all of them. The words filtering come first, as a chip with the words
 and a × that empties the box, then the source filtering, as a chip with its
 icon and name and a × that ends it. After more than one chip, Clear filters
-(`#clear-filters-btn`) ends the words, the source and the labels; the project,
+(`#clear-filters-btn`) ends the words, the source and the labels; the topic,
 the head's name, stays. In the Assistant lens, which follows none of these
 three (`#assistant-lens`), the chips, the "+" and Clear filters are hidden; the
 filter stays for the next lens.
@@ -219,7 +219,7 @@ filter stays for the next lens.
 ### Filter by words <a id="words"></a>
 
 `features/words.js`: the box at the top of the vault panel, "Filter by
-words", is a filter like a project or a source, which every lens follows.
+words", is a filter like a topic or a source, which every lens follows.
 It filters, it doesn't search: what holds every word stays in the lens,
 in its own groups and order; the rest drops out. A type switched off
 hides no hit from sight: the type bars show while the words filter, each
@@ -290,7 +290,7 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 - **Tasks** (four of six columns): the entities with a task block, in the
   columns of `TASK_STATUSES` (To do, In progress, Waiting, Done; an
   unknown status under To do). The open ones by due date, an "Overdue"
-  chip once it has passed, the projects named while none is selected;
+  chip once it has passed, the topics named while none is selected;
   Done the last done first ("Done 11/10", `task.done`; one without a done
   date after them, the newest first), three of them, the rest behind "N
   more". The head counts the open and the overdue ones. A task the host
@@ -299,13 +299,13 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
   `panel.md#field-edits`): the card dims while dragged, the column it
   would go to is marked, and its own column takes no drop. The drag
   carries the task as a type only the columns take, and as text too, so
-  a project pill in the vault panel takes it like an entity's row in
+  a topic pill in the vault panel takes it like an entity's row in
   the Documents lens. Without any task, To do says how one is made ("A
   task is made with New, or from a document's card.").
 - **Upcoming**: the next six events and open tasks due after the Week's
   seven days (from today while the Week card is closed), within a year.
 - **Payments**: what the recurring payments of the bank accounts in the
-  filter (`vault.md#recurring`; under a project, those in it) are due to
+  filter (`vault.md#recurring`; under a topic, those in it) are due to
   pay or bring: the running ones' missed occurrences first, tagged
   Overdue, then those expected to the horizon (`#bank`), soonest first,
   muted as a pending transaction, five in all; then the four newest transactions,
@@ -316,8 +316,8 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 - **Recent**: the six newest dated entities that aren't events,
   tasks, calendars, task lists or conversations with an AI.
 - **Recent conversations**: the four newest conversations with an AI, with their
-  projects; + New conversation in the head starts one in the Assistant
-  lens (`#assistant-lens`), about the project picked if one is.
+  topics; + New conversation in the head starts one in the Assistant
+  lens (`#assistant-lens`), about the topic picked if one is.
 
 The cards (`features/dashboard/cards.js`) are drawn by the lens
 (`features/dashboard/dashboard.js`), again when what they show changes,
@@ -334,26 +334,26 @@ know is dropped, a card they don't name joins at the end.
 ### Assistant <a id="assistant-lens"></a>
 
 `features/lenses/assistant.js`: a chat with the assistant about the
-project picked in the vault panel, else about nothing in particular, over
+topic picked in the vault panel, else about nothing in particular, over
 the whole vault, with all a card's chat has
 (`assistant.md#conversations`), as a column in the middle of the lens.
 
-- **Its conversations** are those linked to that project, else those
+- **Its conversations** are those linked to that topic, else those
   linked to nothing: the switcher lists them, and a new one is linked like
-  them, and in the project (`vault.md#conversation`). The newest shows at
+  them, and in the topic (`vault.md#conversation`). The newest shows at
   first, once the vault is read, unless a question was begun meanwhile;
-  another project picked, the one last shown for it. One about an entity or
+  another topic picked, the one last shown for it. One about an entity or
   a thread opens beside its card instead.
-- **What it is about** stands in the lens head: this project, whose name
-  is there too, or the whole vault, with All Projects and No project. The
+- **What it is about** stands in the lens head: this topic, whose name
+  is there too, or the whole vault, with All Topics and No topic. The
   vault panel's other filters don't apply, and their chips are hidden. What
   the model looks up
   (`assistant.md#tools`) is the whole vault's either way.
 - **Selected anywhere**, such a conversation shows the lens and opens
-  there, its project picked, or All Projects (`selectDocument`,
+  there, its topic picked, or All Topics (`selectDocument`,
   `showItsLens`), its own card in the panel, to rename or
   delete it. Show in Documents (`showInDocuments`) and the selection
-  restored on start leave the lens and the project as they are
+  restored on start leave the lens and the topic as they are
   (`selectInLens`). A
   conversation picked in the switcher takes the place of the one whose
   card the panel shows (`switched`).
@@ -373,22 +373,22 @@ for an event of a calendar, or a task of a list, read-only in Google
 its tooltip saying which (`readOnlyTag`, `features/lenses/read-only.js`);
 so is the Timeline's.
 
-- **Groups**: under All Projects, a group row per project in the vault
-  panel's order (`projectsInOrder`): its fold, name, count of entities
-  and, on hover, Open, which makes its project the filter. An entity
-  shows under each of its projects; empty groups aren't shown; a group
+- **Groups**: under All Topics, a group row per topic in the vault
+  panel's order (`topicsInOrder`): its fold, name, count of entities
+  and, on hover, Open, which makes its topic the filter. An entity
+  shows under each of its topics; empty groups aren't shown; a group
   row stays under the head while its rows scroll (the groups sit in
-  `.docs__projects`). After the last project, a gap and a rule, then the
-  entities in no project of the vault, without a group row. With a
-  project or No project selected, the list is flat.
+  `.docs__topics`). After the last topic, a gap and a rule, then the
+  entities in no topic of the vault, without a group row. With a
+  topic or No topic selected, the list is flat.
 - **Threads**: within a group, a thread's members fold under the
   thread's row: its title, "5 of 6 · 14/08 – 23/09" (its members shown
   here of all of them, their days; "2 · …" when all are here), dated and
   sorted by its newest member here. A member in several threads shows
   under each. Unfolded, the members sort like the rows.
-- **Folds**: a project's group folded or open is kept across restarts in
+- **Folds**: a topic's group folded or open is kept across restarts in
   the preferences (`doc_folded`), not in the vault (`vault.md#principles`);
-  before the first fold, the archived projects are folded. A reveal
+  before the first fold, the archived topics are folded. A reveal
   (below) opens a folded group for the session only. Threads fold while
   the app runs: folded at first, a thread unfolded shows unfolded in every
   group.
@@ -429,9 +429,9 @@ so is the Timeline's.
   Types gone meanwhile; the rows end with what is hidden and Show all
   types. The types switched off and the bar's fold are preferences.
 - **Dragging**: an entity's row drags (with a drag preview chip) onto a
-  project pill, a standalone card or the thread panel
-  (`panel.md#structural-edits`), or onto a project's or a thread's row
-  here, which it joins (`joinProject`, `joinThread`; the row
+  topic pill, a standalone card or the thread panel
+  (`panel.md#structural-edits`), or onto a topic's or a thread's row
+  here, which it joins (`joinTopic`, `joinThread`; the row
   highlighted while it is over it). The lens takes a card dragged out of
   a thread: on such a row it joins as well, anywhere else it leaves its
   thread. Thread and group rows don't drag.
@@ -486,7 +486,7 @@ and task lists (dated when they were connected) and cancelled events.
   time, a task's status and due day, a conversation's model and messages, a
   list's items, a contact's phone or email, a bank account's bank and
   number, statements' transactions, a document's author or sender and type
-  — then its projects while no project is selected (`projectNames`), its
+  — then its topics while no topic is selected (`topicNames`), its
   labels at the right. Right after the title stand the signs of its files
   (`ui.md#documents`). While the words filter (`ui.md#words`), the title
   and the labels mark them, and a row whose title lacks some shows where
@@ -535,9 +535,9 @@ them (`import.md#statements`). The scope is the vault panel's filter on
 the statements (`matchesFilter`); with nothing narrowing it, every bank
 account shows, one without statements too, else the accounts of the
 statements in it and the account of a statements watch picked as the
-source. Under a project, or No project, a transaction is in it through its
-link, else its recurring payment (`linkProjects`, `model/bank.js`;
-`vault.md#statement`); the statements are filtered without the project.
+source. Under a topic, or No topic, a transaction is in it through its
+link, else its recurring payment (`linkTopics`, `model/bank.js`;
+`vault.md#statement`); the statements are filtered without the topic.
 
 - **The accounts** as tiles: type and bank, name and balance, number, what
   is pending and how far the statements go ("statement to 13 Nov"); while
@@ -556,14 +556,14 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   Add a bank account does; with several accounts, their total under it,
   with what is pending and on the horizon, while they share a currency.
   A redraw gives the focus back to the button that had it (`showParts`).
-- **Under a project** the project's sums take the accounts' place: In and
+- **Under a topic** the topic's sums take the accounts' place: In and
   Out (with what is pending, else their count), Net (with what is
-  pending), transfers in none of them; Expected, what the project's
-  running recurring payments (by their own projects) pay or bring a month,
+  pending), transfers in none of them; Expected, what the topic's
+  running recurring payments (by their own topics) pay or bring a month,
   with the in and the out while there are both, and their count; and the
   accounts and months they
   come from, in the weeks picked on the cash flow. The transactions show no balance, which belongs to
-  an account; the note under them says how a transaction is in a project.
+  an account; the note under them says how a transaction is in a topic.
 - **The cut**, for the session: In, Out and Transfers (between the
   vault's accounts, `pairOf`, `model/bank.js`, in neither In nor Out), a
   toggle each with its count in the weeks picked; then All, Linked and Not
@@ -571,7 +571,7 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   the view, Transactions or Recurring with the count of the running recurring payments.
 - **Recurring**, the view of the fixed costs (`features/lenses/recurring.js`):
   the recurring payments (`vault.md#recurring`) of the accounts in the
-  scope, under a project those in it (by their own projects). In and Out
+  scope, under a topic those in it (by their own topics). In and Out
   count the running recurring payments, and hide the income or the fixed costs;
   Transfers, the link and the cash flow step aside, and the head counts
   the recurring payments, the ended ones and the accounts. Under the cut: Income, Fixed
@@ -597,10 +597,10 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   the largest week's, so one large transaction doesn't flatten the paydays.
   The bars count the posted transactions of the cut but transfers; beyond
   them, faint, the pending ones and the payments expected (under a
-  project, its recurring payments'; In and Out cut them, the link doesn't), each named
+  topic, its recurring payments'; In and Out cut them, the link doesn't), each named
   in the week's tooltip. The months are under it, the years over a year
   of weeks. A drag across it picks the weeks it passes, a click one week:
-  the transactions, the cut's counts, the head's count and a project's sums
+  the transactions, the cut's counts, the head's count and a topic's sums
   keep to them ("No transactions in these weeks." while none is, "…, but 2
   payments expected." while payments are; with transactions, the note under
   them counts the payments expected), the accounts' tiles don't. The
@@ -639,8 +639,8 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
 
 `features/lenses/people.js`: the contacts (`vault.md#contact`) by circle,
 closest first (`model/people.js`). The scope is the vault panel's filter
-as a contact takes it (`contactInScope`): under a project, the contacts
-without a project and those in it; under No project, those without one;
+as a contact takes it (`contactInScope`): under a topic, the contacts
+without a topic and those in it; under No topic, those without one;
 a contact without labels always, one with labels where it carries every
 label picked; the source and the words as for any entity. With nothing
 narrowing it, every contact shows.
@@ -655,13 +655,13 @@ narrowing it, every contact shows.
   (`vault.md#sources`), and a transaction's sender, receiver and IBAN. In
   a mail the address decides: a name from another address isn't the
   contact's. An address, an IBAN or a title two contacts share names
-  neither. An entry counts once; a transaction is one, in a project
-  through its link (`transactionInProject`), its statement isn't. A
+  neither. An entry counts once; a transaction is one, in a topic
+  through its link (`transactionInTopic`), its statement isn't. A
   ContactRef finds its contact by the same rule (`contactOf`), a trip's
   traveler too, and a contact's card lists its entries by it
   (`panel.md#contact-parts`).
 - **The head** counts the contacts shown, while the box filters of how
-  many in the scope ("2 of 14 contacts"), and names the project ("14
+  many in the scope ("2 of 14 contacts"), and names the topic ("14
   contacts · in The Money Pit"); New contact makes a person or
   an organization, picked from its menu (`panel.md#new-entries`); Import
   opens Import contacts (`#contacts-import`), with how many of
@@ -798,7 +798,7 @@ card is shown.
   comparison): the two faces and names, this one staying, the other going
   to the trash, and Pick another. What joins: the other's emails, phones
   and addresses this one lacks, the fields it lacks, its photo if this one
-  has none, its projects, labels and ID documents, its text below this
+  has none, its topics, labels and ID documents, its text below this
   one's. Where both differ (the name, what they are called, the work, the
   role, the birthday, the IBAN, the circle, the photo, as the two faces):
   This | Other, This pressed. Then the line "Entries naming
@@ -846,7 +846,7 @@ of the others.
   goes on its own; one that failed is an error, under the job's label.
 - What acts at once and Ctrl+Z takes back goes on its own as an undo's
   message does, with Undo (`informUndoable`): a delete, "Deleted The
-  Money Pit", an entry's or a project's, and a link replaced, "Linked to
+  Money Pit", an entry's or a topic's, and a link replaced, "Linked to
   the invoice instead of the offer", from the Linked tab or a
   transaction's "+". Undo takes that step back alone (`undo` with its
   group, `saving.md#undo`): if another came after it, nothing is undone,
@@ -922,7 +922,7 @@ Settings' and the context column's are one stop for Tab each (`ui/tab-strip.js`)
 **End** to the first and the last. An arrow shows the context column's tab
 at once; of the others it only moves the focus, and Enter or Space shows
 the tab's page or lens, as the Assistant lens takes the focus once it is shown. A pill's
-menu, a card's and the project header's open by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
+menu, a card's and the topic header's open by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
 table or code, and goes on elsewhere (`editor.md#keys`); Esc leaves edit
 mode, back on its pen. Left to the mouse: the Dashboard's cards reordered, a scan's pages in any
 order (a first or last page still moves to the next document by its
@@ -953,7 +953,7 @@ forward buttons, and Go to. The places are kept in `model/history.js`, at most
   and About among them, with the panel's selection (`panel.md#panel-state`); on
   Sources and AI models also the source or the provider shown, in the Calendar
   the day. The filter and the panel's width aren't part of it and stay as they
-  are: a click on a project has no way back.
+  are: a click on a topic has no way back.
 - **A step** is every change to another place, whatever made it: a click, a
   link, an undo. What changes together, as a lens with an entity, is one.
   A page that is a task (an import, a merge) is none, and while one is open
@@ -1001,13 +1001,13 @@ a checked calendar or task list its sync.
   of two alike in this order; within a block the best fit first, of entries
   alike the newest (`foundBlocks`):
   - **Go to**: the places: the lenses, the Workspace pages, the tabs of Settings each,
-    All Projects, No project, each project (an archived one after the
+    All Topics, No topic, each topic (an archived one after the
     others), All Sources and each source, with its entries counted. A
-    project or a source is the filter then, as a press on its row in the
+    topic or a source is the filter then, as a press on its row in the
     vault panel, and the lens stays.
   - **Entries**: every entity but a calendar or a task list, and the threads. With a filter
     in the vault panel those in it come first, then, a step back and with
-    their project, those elsewhere. A row at the end shows more of them.
+    their topic, those elsewhere. A row at the end shows more of them.
   - **Commands**: those that are no place.
   - **Keys**: those that are no command, at most two, by a word of theirs
     begun.
@@ -1109,7 +1109,7 @@ start says so in the row.
     them (`vault.md#sources`), and the card shows it as Added by
     (`panel.md#cards`).
   - **New events go into**: none, or a calendar of the vault that isn't
-    read-only, which a new event starts with unless its project has a
+    read-only, which a new event starts with unless its topic has a
     calendar of its own (`newEventCalendar`, `model/calendar.js`;
     `panel.md#new-entries`).
 - **On this PC**: what Avelor keeps outside the vaults
@@ -1155,13 +1155,13 @@ joined by commas) and the Week card's start (`week_start`: `today` or
 `monday`); the Documents lens's types switched off
 (`doc_hidden`, type ids joined by commas, so a type added since is
 shown), its bar (`doc_types_bar`: `open` or `closed`) and its folded
-projects (`doc_folded`, project ids joined by commas; project ids are
+topics (`doc_folded`, topic ids joined by commas; topic ids are
 unique across vaults, so one list serves every vault); the calendars new
 events go into (`event_calendar`, calendar ids joined by commas, one per
 vault at most); the Timeline lens's types
 switched off and its bar (`tl_hidden`, `tl_types_bar`, as the Documents lens's);
-a project's details unfolded or folded (`details_open`, `details_shut`,
-project ids joined by commas; a project in neither is unfolded while it
+a topic's details unfolded or folded (`details_open`, `details_shut`,
+topic ids joined by commas; a topic in neither is unfolded while it
 has a blueprint, `detailsOpen`, `model/blueprint.js`);
 the selection
 (`entity`, `thread`: ids, empty for none), saved once the vault's indexing
@@ -1177,7 +1177,7 @@ The half-open panel is `panel_width` plus `context_width`. The panel's mode
 
 ## Set the dates <a id="set-the-dates"></a>
 
-Days typed into the Days fact of a trip that has a sketch (`vault.md#project`)
+Days typed into the Days fact of a trip that has a sketch (`vault.md#topic`)
 aren't written at once: they open Set the dates in the expanded vault area
 (`openSetDates`, `features/set-dates.js`, op `set-dates`), what they make of the
 sketch (`setDatesProposal`, `model/trip.js`). The trip and its days head
@@ -1203,7 +1203,7 @@ Each row is ticked at first: its title, why (italic) and its days; an
 unticked one steps back and isn't written. Apply (Ctrl+Enter) creates the
 ticked rows' events one after the other, each in the trip
 (`create_entity`), then writes the days and drops the sketch
-(`set_project`); nothing is written before it. A failure stops there:
+(`set_topic`); nothing is written before it. A failure stops there:
 what was made stays made, Apply again makes the rest. Esc or Cancel leaves
 the days as they were.
 
@@ -1220,7 +1220,7 @@ the days as they were.
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
 | A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | A16 | Size | Settings → −, the percentage, + → the actions `window.zoom_…`; or the keys, Ctrl+wheel | `window {step}`; the web view's change (`Shell::on_zoom`) → `config.yaml` `zoom`, `zoom` | the page zoomed, the percentage in the row |
-| B1 | Filter by project | pill or No project → `selectProject` → `selected_project` (`NO_PROJECT` for No project) | — | lens, header, counts re-render |
+| B1 | Filter by topic | pill or No topic → `selectTopic` → `selected_topic` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
 | B2 | Filter by source | source row → `selectSource(key)` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+7 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
@@ -1228,14 +1228,14 @@ the days as they were.
 | B7 | Back and forward | a button, Alt+Left or Alt+Right, the mouse's buttons, Go to → `go` (`model/history.js`) → `setSelection`, `openVaultOp` or `closeVaultArea` | — | the lens or page and the selection of the place; the buttons say whether there is a way |
 | B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text, by}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |
-| D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, projects}` per row ticked → `entity`; then `set_project {id, project}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
+| D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, topics}` per row ticked → `entity`; then `set_topic {id, topic}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
 | F1 | Sort / drag in Documents | header click (`onSortClick`, `features/lenses/documents.js`); row drag | — | multi-key sort in `sort_state`; drag preview chip |
 | F3 | Dashboard item | a Week event or task, a task card, a row of Upcoming, Payments, Recent or Recent conversations → `selectDocument`; a transaction of Payments → `selectTransaction` | — | the entity (or the transaction) in the panel, its rows marked on the dashboard; a conversation in the assistant, beside what it is about, one about nothing in the Assistant lens |
 | F4 | Dashboard layout | a card's ×, the Cards menu, Show all cards, a card's head dropped on another, Reset layout; the Week card's gear | `set_prefs {prefs}` (`dashboard_cards`, `dashboard_closed`, `week_start`) | the cards in their order, the closed ones hidden and counted on the Cards button; kept across restarts |
 | F5 | Task dropped on a column | a task card of the Tasks card dragged onto another column (`dragTask`, `dropColumn`, `features/dashboard/cards.js`; not into Done or out of it while Google keeps the task, `takesStatus`) → `editEntity(id, {task: {status}})` | `edit_entities` → `entity` (with `task.done` for Done), `ok {changed, skipped}` | the task in its new column, Done first; the panel's card follows |
-| F6 | Fold, select, types in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Open → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; a type toggle, Show all types, Types | `set_prefs {prefs}` (`doc_folded`, `doc_hidden`, `doc_types_bar`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the projects' folds and the types kept across restarts |
-| F7 | Drop on a row in Documents | an entity's row or a card's head dropped on a project's row → `joinProject`, on a thread's row → `joinThread` | `edit_entities` / `join_thread` → `entity` | its rows under the project or the thread; joined to a thread, it is shown there |
+| F6 | Fold, select, types in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Open → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; a type toggle, Show all types, Types | `set_prefs {prefs}` (`doc_folded`, `doc_hidden`, `doc_types_bar`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the topics' folds and the types kept across restarts |
+| F7 | Drop on a row in Documents | an entity's row or a card's head dropped on a topic's row → `joinTopic`, on a thread's row → `joinThread` | `edit_entities` / `join_thread` → `entity` | its rows under the topic or the thread; joined to a thread, it is shown there |
 | F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`); Clear; Today; a type toggle, Show all types, Types; a row → `selectDocument`; a card's head dropped on the lens → `leaveThread` | `set_prefs {prefs}` (`tl_hidden`, `tl_types_bar`); `leave_thread` | the feed kept to the weeks picked, or to all; scrolled to today; the types and the bar kept across restarts; the entity in the panel; the card out of its thread |
 | F2 | Calendar month and day | prev/next/today (`features/lenses/calendar.js`); day click → `selectDay`; event or task click → `selectDay(day, id)`; today's overdue count → `selectDay(today)`, `scrollToOverdue` | — | the day's events as cards, then its tasks due (today: also the overdue ones) as rows; the clicked one focused, a task opened into its card |
 | F10 | Import contacts | the People lens's Import (`pickContactsImport`), an account's Import contacts… or Go to → `openContactsImport` (`features/import/contacts.js`, op `contacts`); a label's circle, a row's tick, All, None, Vault \| Google, a new row's circle; Import or Ctrl+Enter → `importContacts` | `contacts_read {account}` → `ok {read, labels, people, circles, no_label}` → `reviewOf`; `contacts_import {account, circles, no_label, create, merge}` (one step) → `entity` per contact → `ok {created, merged, failed}` | the contacts in `Contacts/`, the page closed, the status bar with Undo |
-| F9 | Bank | the Bank tab; an account's tile → `selectFilter({selected_source})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`); Clear; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or the + beside the accounts' count → `addBankAccount` | — | the transactions in the scope and the cut, a project's through their links, kept to the weeks picked, or to all; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |
+| F9 | Bank | the Bank tab; an account's tile → `selectFilter({selected_source})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`); Clear; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or the + beside the accounts' count → `addBankAccount` | — | the transactions in the scope and the cut, a topic's through their links, kept to the weeks picked, or to all; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |

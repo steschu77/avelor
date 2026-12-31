@@ -1,6 +1,6 @@
 //! One change to entities (`api.md#structure`'s `edit_entities`): what any
 //! entity has (its title, star, place in the archive, labels, link and
-//! projects), a document's type, one of a task's fields, an event's fields,
+//! topics), a document's type, one of a task's fields, an event's fields,
 //! a calendar's, an entity's own fields by path (`Change::Fields`), or its
 //! date.
 //! [`Index::edit_entities`] writes it to every entity named that can take
@@ -34,7 +34,7 @@ const STATUSES: [&str; 2] = ["confirmed", "tentative"];
 
 // ----------------------------------------------------------------------------
 /// The change, as the page sends it: `{"title": …}`, `{"starred": …}`,
-/// `{"archived": …}`, `{"labels": […]}`, `{"link": …}`, `{"project":
+/// `{"archived": …}`, `{"labels": […]}`, `{"link": …}`, `{"topic":
 /// {"join" | "leave": …}}`, `{"type": …}`, `{"task":
 /// {"status" | "due" | "assignee" | "list": …}}`, `{"event": {…}}`, `{"calendar":
 /// {"work-of": …}}`, `{"fields": {path: …}}` or `{"date": …}`. A null, false
@@ -50,7 +50,7 @@ pub enum Change {
     Labels(Vec<String>),
     /// The `linked-to`: another entity of the vault.
     Link(Option<Id>),
-    Project(Membership),
+    Topic(Membership),
     /// A document's type (vault.md#document).
     #[serde(rename = "type")]
     DocType(Option<String>),
@@ -68,7 +68,7 @@ pub enum Change {
 }
 
 // ----------------------------------------------------------------------------
-/// Joining or leaving a project of the vault.
+/// Joining or leaving a topic of the vault.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Membership {
@@ -228,7 +228,7 @@ impl Change {
 
     // ------------------------------------------------------------------------
     /// Whether `doc` can take the change:
-    /// - a title, a star, the archive, labels, a project: any entity;
+    /// - a title, a star, the archive, labels, a topic: any entity;
     /// - a link: any entity but the one it names;
     /// - a type: a document or a mail;
     /// - a task's field: a task; its list only while the task isn't one of
@@ -246,7 +246,7 @@ impl Change {
             | Change::Starred(_)
             | Change::Archived(_)
             | Change::Labels(_)
-            | Change::Project(_) => true,
+            | Change::Topic(_) => true,
             Change::Link(to) => *to != Some(doc.id()),
             Change::DocType(_) => kind == DocumentType::Document || kind == DocumentType::Email,
             Change::Task(TaskChange::List(_)) => {
@@ -286,8 +286,8 @@ impl Change {
             Change::Archived(archived) => doc.set_archived(*archived),
             Change::Labels(labels) => doc.set_labels(unique_trimmed(labels.iter().cloned())),
             Change::Link(to) => doc.set_link(*to),
-            Change::Project(Membership::Join(project)) => doc.join_project(*project),
-            Change::Project(Membership::Leave(project)) => doc.leave_project(project),
+            Change::Topic(Membership::Join(topic)) => doc.join_topic(*topic),
+            Change::Topic(Membership::Leave(topic)) => doc.leave_topic(topic),
             Change::DocType(doc_type) => {
                 doc.set_doc_type(text(doc_type).map(DocType::parse));
             }
@@ -831,7 +831,7 @@ mod tests {
         let doc = entity("title: T\nmessage:\n  threads: []\nevent:\n  start: 2026-01-01\n");
         for change in [
             "title: Other",
-            "projects: [01a0e1cc-a24c-7490-82fe-e75669985b41]",
+            "topics: [01a0e1cc-a24c-7490-82fe-e75669985b41]",
             "linked-to: 01a0e1cc-a24c-7490-82fe-e75669985b40",
             "message.threads: []",
             "event.start: not a date",

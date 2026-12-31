@@ -15,7 +15,7 @@ import { createEditor } from '../../editor/editor.js';
 import { store } from '../../model/state.js';
 import {
   assistantConversations, entities, entityById, getMeta, isAiConversation, knownThreads, ownTitleOf, parseContact,
-  projects, threadMembers, threadProjects, threads,
+  threadMembers, threadTopics, threads, topics,
 } from '../../model/entities.js';
 import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js';
 import {
@@ -27,7 +27,7 @@ import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
 import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
 import {
-  createThread, joinProject, joinThread, leaveProject, selectionWithout, setLabels,
+  createThread, joinThread, joinTopic, leaveTopic, selectionWithout, setLabels,
   setLink, setTitle, structureCall,
 } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
@@ -39,7 +39,7 @@ import {
   MEMBER_DRAG, attachDropZone, endDragPreview, startDragPreview,
 } from '../../ui/dropzone.js';
 import { documentsIfCalendar, openLink, openOriginal, selectById, selectDocument, selectInLens, selectTransaction } from '../selection.js';
-import { addChip, labelChips, linkChip, linkTarget, projectChips, taskTag } from '../chips.js';
+import { addChip, labelChips, linkChip, linkTarget, taskTag, topicChips } from '../chips.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
 import { photoButton, renderPhotoButton } from './contact-photo.js';
 import { renderCardDetails } from './details.js';
@@ -64,7 +64,7 @@ const threadIconEl = $('thread-icon');
 const threadPathEl = $('thread-path');
 const threadTitleEl = $('thread-title');
 const threadRenameBtn = $('thread-rename-btn');
-const threadProjectEl = $('thread-project');
+const threadTopicEl = $('thread-topic');
 const threadCardsEl = $('thread-messages');
 const docContentEl = $('doc-content');
 const dayWeekdayEl = $('day-weekday');
@@ -145,34 +145,34 @@ function deleteEntity(doc_id, thread_id) {
 }
 
 // ----------------------------------------------------------------------------
-// Fill `row` with the projects and labels of the card `doc_id`, as
-// `projectChips` and `labelChips`, then the "+" that adds either
-// (`addChip`); hidden for an entity in no project and without labels that
+// Fill `row` with the topics and labels of the card `doc_id`, as
+// `topicChips` and `labelChips`, then the "+" that adds either
+// (`addChip`); hidden for an entity in no topic and without labels that
 // can't get any. One that is pressed stays until its click has run
 // (`drawRows`).
 function renderCardChips(doc_id, row) {
   const doc = entities.get(doc_id);
   if (!doc) return;
-  const { projects: projectIds = [], labels = [], writable } = doc;
+  const { topics: topicIds = [], labels = [], writable } = doc;
   const chips = [
-    ...projectChips(projectIds, writable ? project_id => leaveProject(doc_id, project_id) : null),
+    ...topicChips(topicIds, writable ? topic_id => leaveTopic(doc_id, topic_id) : null),
     ...labelChips(labels, writable ? next => setLabels(doc_id, next) : null),
   ];
   if (writable) {
-    chips.push(addChip({ projects: projectIds, labels }, {
-      onJoin: project_id => joinProject(doc_id, project_id),
+    chips.push(addChip({ topics: topicIds, labels }, {
+      onJoin: topic_id => joinTopic(doc_id, topic_id),
       onAddLabel: label => setLabels(doc_id, [...labels, label]),
     }));
   }
-  drawRows(row, chips.map(chip => [`${chip.dataset.project ?? ''}\n${chip.textContent}`, chip]), () => renderCardChips(doc_id, row));
+  drawRows(row, chips.map(chip => [`${chip.dataset.topic ?? ''}\n${chip.textContent}`, chip]), () => renderCardChips(doc_id, row));
   row.hidden = !row.children.length;
 }
 
-// A project was renamed: its chips in the panel take the new name, without
+// A topic was renamed: its chips in the panel take the new name, without
 // rebuilding the cards (and their editors).
-function renameProjectChips() {
-  for (const chip of document.querySelectorAll('#panel .chip[data-project]')) {
-    const name = projects.get(chip.dataset.project)?.name;
+function renameTopicChips() {
+  for (const chip of document.querySelectorAll('#panel .chip[data-topic]')) {
+    const name = topics.get(chip.dataset.topic)?.name;
     if (name !== undefined) chip.firstElementChild.textContent = name;
   }
 }
@@ -275,7 +275,7 @@ function cardBlocksAt(place, doc) {
 // an event synced, a thread restored, an attachment saved -- without
 // rebuilding the cards (and their editors); subscribed below.
 const refreshCardChips = oncePerFrame(() => {
-  renderThreadProjects();
+  renderThreadTopics();
   for (const controller of shownCards.values()) {
     renderCardHead(controller);
     for (const { el, render } of controller.blocks) fillCardBlock(el, render, entities.get(controller.doc_id));
@@ -618,16 +618,16 @@ function renderThread(thread_id, focusDocId) {
   threadTitleEl.classList.toggle('renamable', Boolean(thread.writable));
 
   renderMembers(thread_id, threadMembers(thread_id));
-  renderThreadProjects();
+  renderThreadTopics();
 
   focusCard(focusDocId);
   scrollToCard(focusDocId);
 }
 
-// The thread view's Project row: its members' projects (vault.md#thread),
-// without an x -- a member leaves a project on its own card.
-function renderThreadProjects() {
-  if (renderedThreadId) threadProjectEl.replaceChildren(...projectChips(threadProjects(renderedThreadId), null));
+// The thread view's Topic row: its members' topics (vault.md#thread),
+// without an x -- a member leaves a topic on its own card.
+function renderThreadTopics() {
+  if (renderedThreadId) threadTopicEl.replaceChildren(...topicChips(threadTopics(renderedThreadId), null));
 }
 
 // ----------------------------------------------------------------------------
@@ -851,7 +851,7 @@ function createCardHead(doc_id, thread) {
 
   // In a thread, the head drags the card: dropped on the Documents lens it
   // leaves the thread (features/lenses/documents.js); like a row there, on
-  // a project pill or a project's or thread's row it joins that.
+  // a topic pill or a topic's or thread's row it joins that.
   if (thread) {
     head.draggable = true;
     head.addEventListener('dragstart', ev => {
@@ -1039,9 +1039,9 @@ store.subscribe([
 // lines show the entities and threads as they are now.
 store.subscribe(state => state.entities_rev, refreshCardChips);
 
-// A project was added or renamed: only its chips show its name, so they
+// A topic was added or renamed: only its chips show its name, so they
 // alone are refreshed rather than rebuilding the panel (and its editors).
-store.subscribe(state => state.projects_rev, renameProjectChips);
+store.subscribe(state => state.topics_rev, renameTopicChips);
 
 // Esc outside a field or the editor, and closing the panel, leave a new
 // entity's card.

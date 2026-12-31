@@ -1,8 +1,8 @@
 id: 018572ff-1d80-78ca-9bbc-6ffd7edc2636
 title: House fund
 date: 2023-01-02T15:00:00Z
-projects:
-- 01a0029c-68c0-79cd-804f-54d54c96489b
+topics:
+- 01a0029c-68c0-78e7-b78c-f9fbd8ef7947
 created: {}
 bank-account:
   type: savings

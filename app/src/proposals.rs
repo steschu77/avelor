@@ -74,7 +74,7 @@ fn tasks_of(app: &App, request: &ApplyRequest) -> Result<Vec<NewEntity>> {
 }
 
 // ----------------------------------------------------------------------------
-/// `proposal`'s task: linked to `about` and in its projects as it is now,
+/// `proposal`'s task: linked to `about` and in its topics as it is now,
 /// and no more open to a model than it, the reason as its text.
 fn task_of(proposal: &Proposal, about: Option<&Document>) -> NewEntity {
     let envelope = about.and_then(Document::envelope);
@@ -85,7 +85,7 @@ fn task_of(proposal: &Proposal, about: Option<&Document>) -> NewEntity {
             ..Default::default()
         },
         title: proposal.title.clone(),
-        projects: about.map(|doc| doc.projects().to_vec()).unwrap_or_default(),
+        topics: about.map(|doc| doc.topics().to_vec()).unwrap_or_default(),
         linked_to: about.map(Document::id),
         content: proposal.why.clone().unwrap_or_default(),
         classification: envelope.and_then(|envelope| envelope.classification.clone()),
@@ -125,19 +125,19 @@ mod tests {
     const CALL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b56";
 
     // ------------------------------------------------------------------------
-    /// A vault with a mail in a project, for models on this PC only, and the
+    /// A vault with a mail in a topic, for models on this PC only, and the
     /// conversation about it, its reply with two proposals.
     fn with_proposals(name: &str) -> Harness {
         let mail = format!(
-            "---\nid: {MAIL}\ntitle: Invoice\nprojects: [{FLAT}]\nclassification: local\nemail: {{}}\n---\nPlease pay by Friday.\n"
+            "---\nid: {MAIL}\ntitle: Invoice\ntopics: [{FLAT}]\nclassification: local\nemail: {{}}\n---\nPlease pay by Friday.\n"
         );
-        let flat = format!("---\nid: {FLAT}\ntitle: Flat\nproject: {{}}\n---\n");
+        let flat = format!("---\nid: {FLAT}\ntitle: Flat\ntopic: {{}}\n---\n");
         let chat = format!(
             "id: {CHAT}\ntitle: Email analysis\nlinked-to: {MAIL}\nai: {{}}\nconversation:\n  messages:\n  - id: {POINTS}\n    model: m\n    content: Check the amount.\n    proposals:\n    - id: {PAY}\n      title: Pay the invoice\n      why: Please pay by Friday.\n      task:\n        status: todo\n        due: 2026-11-20\n    - id: {CALL}\n      title: Call them\n      task:\n        status: todo\n  active: {POINTS}\n"
         );
         let files = [
             ("Email/invoice.md", mail),
-            ("Projects/flat.md", flat),
+            ("Topics/flat.md", flat),
             ("Conversations/analysis.cvn.yaml", chat),
         ];
         Harness::with_vault(name, &files)

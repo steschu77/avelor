@@ -1,7 +1,7 @@
 # Avelor — Assistant
 
 > The AI assistant: conversations about the shown document or thread, also
-> beside a card in the half-open panel, and about a project or the whole
+> beside a card in the half-open panel, and about a topic or the whole
 > vault in a lens of their own, a reply kept as a document or a task, the tasks a reply
 > proposes, the context it sends, what a reply looks up, and how a reply streams. The model that answers is
 > picked in the
@@ -15,7 +15,7 @@ The assistant lives in the Conversation tab of the panel's context column
 (`createChat`, `features/assistant/chat.js`) about what the panel shows.
 Its conversations are saved in `Conversations/`, each linked to the document
 or thread the panel showed when it started. A conversation linked to a
-project or to nothing is the Assistant lens's (`isLensConversation`,
+topic or to nothing is the Assistant lens's (`isLensConversation`,
 `model/entities.js`), a chat of its own (`ui.md#assistant-lens`):
 both can be on screen, and what follows holds for both.
 
@@ -74,14 +74,14 @@ both can be on screen, and what follows holds for both.
     first line that gives a title is the title (`assistantTitleOf`, as the
     host's `plain_title` makes a conversation's title, but cut at a word to
     at most 80 characters, not 60; else the conversation's title). It is
-    `linked-to` the conversation's entity and in its projects, else in the project selected in the sidebar
-    (`projectsFor`, `model/entities.js`); in the lens, linked to nothing. The conversation stays; the reply notes "Saved"
+    `linked-to` the conversation's entity and in its topics, else in the topic selected in the sidebar
+    (`topicsFor`, `model/entities.js`); in the lens, linked to nothing. The conversation stays; the reply notes "Saved"
     and the title, with Open, for this session, while the document is in
     the vault. The card shows the document among its links; its title can
     be changed there.
   - **+ Task from this** (the `task.with` action: `newTaskWith`,
     `features/new.js`) makes a task for what the panel shows, in the lens
-    one linked to nothing, in the project picked, the reply its text, and opens it, its title
+    one linked to nothing, in the topic picked, the reply its text, and opens it, its title
     being typed (`panel.md#new-entries`). A
     reply showing personal values makes it `masked`. The conversation stays
     beside it.
@@ -108,7 +108,7 @@ applies them. A reply can have proposals and no text.
 - Every row is ticked at first; what is unticked stays so for the session.
 - **Apply** (`apply_proposals`) makes the ticked ones' tasks, one step to
   undo, which the status bar offers (`saving.md#undo`). A task is linked to
-  what the conversation is linked to, in its projects and with its own
+  what the conversation is linked to, in its topics and with its own
   classification, all as they are then, so that its words reach no model
   the entity itself wouldn't; why becomes the task's text. If one fails,
   those made before it stay, and Apply again makes the rest.
@@ -133,18 +133,18 @@ prompt, fresh for every request:
   a line naming its file and title, an attachment not read left out;
 - a thread as its members, oldest first, each with its attachments the
   same way;
-- a project as its file, its description, followed by its items
+- a topic as its file, its description, followed by its items
   (`member_rows`, `agent/vault.rs`): a row each as `vault_search` gives one
   (`#tools`), the newest first, without conversations, up to about 12,000
   characters, then how many more there are. They pass the gate as a
-  thread's members do, and none go when the project itself is kept out.
+  thread's members do, and none go when the topic itself is kept out.
   The reply doesn't keep them.
 
 Each entity goes as far as its classification reaches the model
 (`vault.md#metadata`, `ai/policy.rs`, the one gate every request to a model
 asks): whole; for a `masked` one and a model off this PC, its frontmatter
 with each value a placeholder (`{checking-iban}`, its list items' ids and
-its title, date, labels, projects, kind and classification kept) and its
+its title, date, labels, topics, kind and classification kept) and its
 body left out, the model told to write a placeholder as it is where the
 value belongs, and that it can't read, add up or compare the values; or
 not at all (a thread's member as `left-out: true`, a linked entity as a
@@ -168,7 +168,7 @@ being in no entity yet.
 After the entity come the items related to it (`ai/related.rs`), by exact
 signals only: what it links to and what links to it (not its attachments,
 whose text it holds, nor conversations), the 4 other messages of its
-thread nearest in date, each of its projects with the 3 other items
+thread nearest in date, each of its topics with the 3 other items
 nearest in date, and the 4 items nearest in date from the same sender (an
 email's address, a message's sender, a document's author; none when that
 is the user: a Google account's address, or the user's contact and its
@@ -215,13 +215,16 @@ Ollama model says so in its `capabilities` (`/api/show`), asked once a
 session. The chat is the agent's one skill (`agent::CHAT`): its
 instructions follow the system text, then the item the conversation is
 about and its related items (`#context`), with the item's handle, and its
-tools go with every request of the reply:
+tools go with every request of the reply. The instructions and the tools,
+the analysis's too, call a topic a project, as the kind and the argument
+`project` do (`ai::context::kind_word`); an item's file has `topic` and
+`topics`:
 
 - `vault_search`: the items holding every word (the search's rule,
-  `vault.md#search`), filtered by kinds, a project, labels and their date;
+  `vault.md#search`), filtered by kinds, a topic, labels and their date;
   those whose title holds the words first, then the newest; 12 rows a page;
 - `vault_get`: an item as its file, as the context gives it, a long text by
-  its sections, then its links (what it is linked to, its projects and
+  its sections, then its links (what it is linked to, its topics and
   thread, its attachments, what links to it); a thread as its messages;
 - `vault_related`: the items related to one, as the context gives them,
   a row each with why; like a search's rows, they aren't read;
@@ -286,11 +289,11 @@ Stop and a vault switch end a run as they end a reply.
 | L3 | Stop | Stop | `chat_stop` → partial reply written, `conversation`, `ok` | — |
 | L4 | Retry, edit and resend | click own message, edit, Enter → `assistantResend` | `chat_send {retry}` or `{text, parent}` | sibling branch |
 | L5 | Switch sibling | ‹ › | `chat_select` → `active` written → `conversation`, `ok` | — |
-| L6 | Switch / new conversation | switcher menu; Go to's New conversation (`chat.new`), about what is shown, in the lens with nothing shown or from the lens; the dashboard's + New conversation, in the lens (`chat.in_lens`), about the project picked if one is | `chat_open`, or a first `chat_send` | — |
+| L6 | Switch / new conversation | switcher menu; Go to's New conversation (`chat.new`), about what is shown, in the lens with nothing shown or from the lens; the dashboard's + New conversation, in the lens (`chat.in_lens`), about the topic picked if one is | `chat_open`, or a first `chat_send` | — |
 | L7 | Pick the model, setup guide | the head's picker, or the guide's button → `aiShowModels` → a model → `assistantPickModel`; without a provider or key, or at the spend limit, the guide's button opens Accounts | `set_vault_settings {chat_model}` → `vault_settings`, `ok` | chats answered by the picked model |
 | L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel; the card of one of the lens's conversations: the lens |
-| L9 | Save a reply as a document | Save as document under a written reply → `assistantSaveReply` | `create_entity {roles: {document}, title, content, projects, linked_to?}` → `entity`, `ok {id}` | the conversation stays; the reply notes the document, with Open; the card lists it among its links |
-| L10 | Task from a reply | "+ Task from this" → `newTaskWith` → `makeNew('task')` | as D8 (`panel.md`) | a task for what the panel shows, in the lens one linked to nothing, in the project picked, the reply its text, its title being typed |
+| L9 | Save a reply as a document | Save as document under a written reply → `assistantSaveReply` | `create_entity {roles: {document}, title, content, topics, linked_to?}` → `entity`, `ok {id}` | the conversation stays; the reply notes the document, with Open; the card lists it among its links |
+| L10 | Task from a reply | "+ Task from this" → `newTaskWith` → `makeNew('task')` | as D8 (`panel.md`) | a task for what the panel shows, in the lens one linked to nothing, in the topic picked, the reply its text, its title being typed |
 | L11 | Apply proposals | Apply under a reply → `applyTicked` | `apply_proposals {conversation, proposals}` → `entity` each, `ok` | the ticked ones' tasks, as one step; their rows offer Open, the status bar Undo |
 | L12 | Drop a proposal | a row's × | `drop_proposal {conversation, proposal}` → `conversation`, `ok` | the row is gone, for good |
 

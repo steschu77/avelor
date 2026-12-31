@@ -73,13 +73,13 @@ Every entity — markdown file or YAML record — carries a stable `id`.
 - All references between entities use IDs.
 - A file without an `id` gets a new random one on every indexing.
 
-## Projects
+## Topics
 
-Every entity can belong to zero or more projects; a thread's projects
-are its members' (`vault.md#thread`). Projects are themselves entities
-with a `project:` block and a `title`. Entities are linked to projects via
-their `projects` metadata field. Creating, renaming, starring,
-archiving and deleting projects is in `panel.md#projects`.
+Every entity can belong to zero or more topics; a thread's topics
+are its members' (`vault.md#thread`). Topics are themselves entities
+with a `topic:` block and a `title`. Entities are linked to topics via
+their `topics` metadata field. Creating, renaming, starring,
+archiving and deleting topics is in `panel.md#topics`.
 
 ## External Edits
 
@@ -107,7 +107,7 @@ does a contact's photo (`vault.md#contact`). If a file of either name is already
 `YYYYMMDD_hhmmss.`, the time of the delete. The indexing skips `.trash/` like
 every dot-folder. Ctrl+Z after a delete (`saving.md#undo`) brings the file
 back with its original, and what the delete did elsewhere: the members of
-a deleted project join it again, a thread it dissolved is whole again.
+a deleted topic join it again, a thread it dissolved is whole again.
 
 - **Workspace > Trash** (`features/workspace/trash.js`) lists what is there
   by the entity's `date`, newest first, not by the time of the delete.
@@ -118,8 +118,8 @@ a deleted project join it again, a thread it dissolved is whole again.
   when an entity with the file's `id` is in the vault.
 - A restore brings back what the file holds, not what the delete did
   elsewhere: a thread the delete dissolved stays dissolved (its other
-  member left it), and a project deleted since then is gone (its members
-  left it). The file still names them in `threads` and `projects`; the app
+  member left it), and a topic deleted since then is gone (its members
+  left it). The file still names them in `threads` and `topics`; the app
   doesn't show references to entities that aren't in the vault, the same
   as links (`vault.md#metadata`). Ctrl+Z after a delete does bring them
   back (above); a restore is a step too, and Ctrl+Z puts the file back in
@@ -240,7 +240,7 @@ well-known fields, exactly one source block, any number of role blocks,
 and everything else kept verbatim.
 
 * `id`: UUIDv7,
-* `projects`: [UUIDv7],
+* `topics`: [UUIDv7],
 * `date`: Date,
 * `title`: string, written only once one is given (`#titles`),
 * `rename`: boolean,
@@ -332,40 +332,40 @@ named block and carries a set of additional fields beyond the well-known
 metadata fields above. The type-id each role leads to is listed in
 `vault.md#kind-derivation`.
 
-### Project <a id="project"></a>
+### Topic <a id="topic"></a>
 
-Block: `project:`
+Block: `topic:`
 
-A project file is either a markdown or a pure YAML file. The content of
-the markdown is the project's description, shown and edited under the
-vault header. Entities are linked to the project via their `projects`
+A topic file is either a markdown or a pure YAML file. The content of
+the markdown is the topic's description, shown and edited under the
+vault header. Entities are linked to the topic via their `topics`
 metadata field.
 
-The block can carry a blueprint: what the project needs, as data in its
-own file. Every field is optional; a project without one is `project: {}`.
+The block can carry a blueprint: what the topic needs, as data in its
+own file. Every field is optional; a topic without one is `topic: {}`.
 
 * `blueprint`: string, the shipped blueprint it came from (`travel`, the
-  name of its file in `app/blueprints`), set when the project is made or
+  name of its file in `app/blueprints`), set when the topic is made or
   later on one without (`panel.md#blueprint`), never taken off; absent for
   one of its own,
-* `facts`: map, the project's own values by name (`home: Springfield`,
+* `facts`: map, the topic's own values by name (`home: Springfield`,
   `budget: 6000`); what each is, the blueprint says,
-* `documents`: [ExpectedDocument], what the project expects:
+* `documents`: [ExpectedDocument], what the topic expects:
   * `name`: string,
   * `type`: Type, `label`: string, `from`: ContactRef, how to know one,
   * `within`: string, how recent it must be, a span (`90d`),
   * `after`: string, the fact it comes after (`handover`),
   * `several`: boolean, one or several,
   * `by`: [ID], the entities that meet it,
-* `payments`: [ExpectedPayment], what the project waits to be paid, or to
+* `payments`: [ExpectedPayment], what the topic waits to be paid, or to
   pay: `name`, `amount`, `from` or `to` (ContactRef), `due` (Date), `for`
   (the ID of the entity it is about; a transaction linked to it meets it),
 * `checks`: [string], the gaps the header shows, by their kind
   (`documents`, `payments`, `budget`, `deadlines`; a trip's `nights`,
   `journeys`, `tickets` and `id-documents`, `panel.md#route-gaps`),
-* `afterwards`: [Afterwards], tasks written when the project is archived:
+* `afterwards`: [Afterwards], tasks written when the topic is archived:
   `title`, and `due`, a fact plus a span (`handover + 5y`),
-* `labels`: [string], what the project is about, carried by its members
+* `labels`: [string], what the topic is about, carried by its members
   and its tasks,
 * `sketch`: a trip, roughly, while its days are open (it has no `days`
   fact yet):
@@ -400,7 +400,7 @@ own file. Every field is optional; a project without one is `project: {}`.
   `counts` is how its other events count, `none` leaves it out.
 
 ```yaml
-project:
+topic:
   blueprint: travel
   facts:
     home: Springfield
@@ -419,9 +419,9 @@ project:
     - {from: 2028-08-14, to: 2028-08-20, counts: cant, note: visiting}
 ```
 
-Keys the app doesn't know stay, at every level. A project made from a
+Keys the app doesn't know stay, at every level. A topic made from a
 shipped blueprint keeps in its file what it took (its checks, its labels),
-so a release changes no project.
+so a release changes no topic.
 
 ### Document <a id="document"></a>
 
@@ -479,7 +479,7 @@ written by path, a key, `role.key`, or `role.<item id>.key` of a list's
 item (by its `id`, else its index; a map under an item id not there adds
 the item), null removing it; the host reads the
 result as an envelope before it writes, and the id, title, date, labels,
-projects, link, flags and source stay (`edit_entities`' `fields`,
+topics, link, flags and source stay (`edit_entities`' `fields`,
 `api.md`).
 
 ### List <a id="list"></a>
@@ -638,7 +638,7 @@ An event is a markdown file with the following additional fields:
   differs in nothing kept here (e.g. only its description or guests) isn't
   listed, unless it has keys the app doesn't know. Optional.
 
-A trip's events (vault.md#project) say what part of it they are; all
+A trip's events (vault.md#topic) say what part of it they are; all
 optional, and the vault's own (never written to Google):
 
 * `type`: `journey`, `stay`, `activity` or `layover` (a night on the
@@ -715,9 +715,9 @@ documents — that belong together, such as an exchange with an authority.
 * **Presentation**: the thread manages its members, which are separate
   entities; the Documents lens folds them under the thread's row
   (`ui.md#documents`). The thread's `title` describes the thread itself.
-* **Projects**: a thread has none of its own; its projects are its
-  members' `projects`. The app writes none into a thread file, and a
-  `projects` key an older thread file has is kept but not read.
+* **Topics**: a thread has none of its own; its topics are its
+  members' `topics`. The app writes none into a thread file, and a
+  `topics` key an older thread file has is kept but not read.
 
 ### Message <a id="message"></a>
 
@@ -807,8 +807,8 @@ A message with a `model` is an AI reply. In an AI conversation (the `ai`
 source) a user's message names in `sender` who asked, if someone was picked
 (`ui.md#settings`, Who you are); an older one has none. The app writes its
 conversations to `Conversations/`, `linked-to` (the metadata field) the document,
-thread or project the conversation was started about, one about a project in
-its `projects` too; a reply is written once it is
+thread or topic the conversation was started about, one about a topic in
+its `topics` too; a reply is written once it is
 complete or stopped, and a failed reply isn't written at all. The email
 analysis writes a conversation that starts with replies, `linked-to` its email.
 
@@ -874,8 +874,8 @@ It carries the following additional fields:
   * `iban`, `bic`: string, the other side's account number or IBAN and its
     bank, on a transfer out,
   * `linked-to`: Entity ID, e.g. the bill or task a payment belongs to, or
-    a project. Optional; set with `set_transaction_link` (`api.md#structure`).
-    The transaction is in the projects of what it links to: the project
+    a topic. Optional; set with `set_transaction_link` (`api.md#structure`).
+    The transaction is in the topics of what it links to: the topic
     itself, a thread's, or an entity's; without a link, in its recurring
     payment's.
   * `transfer`: UUIDv7, the other half's `id`, on a transfer between two
@@ -916,7 +916,7 @@ wins. Specific structural roles win over generic ones (`record`,
 `document`, `message`), so e.g. an email that is also a document and a
 thread member derives as `eml`.
 
-* if the entity has the `project` role: -> type-id: `prj`
+* if the entity has the `topic` role: -> type-id: `tpc`
 * if the entity has the `calendar` role: -> type-id: `cal`
 * if the entity has the `task-list` role: -> type-id: `tkl`
 * if the entity has the `thread` role: -> type-id: `thd`
@@ -1195,7 +1195,7 @@ Vault/
                        # *.spend.yaml: an AI account's spending per month
     watches/           # watch_<type>.yaml per folder watch
     vault.yaml         # the vault's own settings (the chat model)
-  Projects/            # *.md / *.yaml project descriptors
+  Topics/            # *.md / *.yaml topic descriptors
   Conversations/       # *.yaml conversations
   Documents/           # *.md notes made with New
   Contacts/            # *.md per contact
@@ -1233,7 +1233,7 @@ its story in `tools/forge/story.md`) shows the model in use:
 
 | File | Type | Roles + source | Shows |
 |---|---|---|---|
-| `Threads/…0bc1.thd.yaml` | thread | `thread`, `created` | a thread has no member list and no projects |
+| `Threads/…0bc1.thd.yaml` | thread | `thread`, `created` | a thread has no member list and no topics |
 | `Scans/…c1cf.msg.md`, `…ccdd.msg.md` | message | `message`, `scan` | scanned letters as thread members |
 | `Email/…f379.eml.md`, `…a44c.eml.md`, `…1136.eml.md` | email | `email` + `message`, `remote` | emails in the same thread |
 | `Tasks/…3871.tsk.md` | task | `task` + `message`, `created` | a task in a thread, `linked-to` the letter |
@@ -1243,9 +1243,9 @@ its story in `tools/forge/story.md`) shows the model in use:
 | `Accounts/…d9a1.bnk.yaml` | bank account | `bank-account`, `created` | |
 | `Accounts/…675b.txs.yaml` | statement | `statement`, `import` | transactions `linked-to` the task they paid for |
 | `Accounts/…b6e7.rcp.yaml` | recurring payment | `recurring-payment`, `created` | the statements' transactions name it in `recurring-payment` |
-| `Projects/…489b.prj.md` | project | `project`, `created` | body = project description (The Money Pit, starred); a blueprint of its own: the documents it expects, a payment back |
-| `Projects/…64a2.prj.md` | project | `project`, `created` | a trip (`blueprint: travel`): its dates set, the travelers as contacts, a payment to make |
-| `Projects/…d70b.prj.md` | project | `project`, `created` | a trip sketched: the window, the length, the stops |
+| `Topics/…7947.tpc.md` | topic | `topic`, `created` | body = topic description (The Money Pit, starred); a blueprint of its own: the documents it expects, a payment back |
+| `Topics/…c947.tpc.md` | topic | `topic`, `created` | a trip (`blueprint: travel`): its dates set, the travelers as contacts, a payment to make |
+| `Topics/…8b55.tpc.md` | topic | `topic`, `created` | a trip sketched: the window, the length, the stops |
 | `Calendar/Family/…4481.evt.md` | event | `event`, `remote` | a flight: `type`, `by`, `booking`, its arrival in its own zone |
 | `Attachments/…c7c2.doc.md` | document | `document`, `remote` | an attachment: its `original` beside it, `linked-to` its email |
 | `Calendar/…d6f1.cal.yaml` | calendar | `calendar`, `remote` | a work calendar (`work-of`) |
@@ -1333,7 +1333,7 @@ the files read so far: a command for an entity not read yet answers
 An indexing starts only when a vault opens, so `vault` (indexing) starts the
 page's vault over (`forgetVault`, `model/events.js`). The page forgets:
 
-- the entities, projects and threads and their content (`docContent`);
+- the entities, topics and threads and their content (`docContent`);
 - the unsaved state. No editor of the old vault saves any more: its edits
   were sent before the switch, when every editor left edit mode
   (`sendEdits`).

@@ -597,9 +597,9 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   back button, so navigating away would leave the app; the host refuses
   it too, `architecture.md#platforms`). In read-only mode the `href` is
   handed to the optional `onLinkClick` callback. The app passes `openLink`
-  (`features/selection.js`) for the cards, the project description and the assistant's
+  (`features/selection.js`) for the cards, the topic description and the assistant's
   replies: a web, email or phone link (`isLink`) opens in its default app
-  through the host (`open_url`, whose `is_link` takes the same); an `id:` link selects its entity, thread or project
+  through the host (`open_url`, whose `is_link` takes the same); an `id:` link selects its entity, thread or topic
   (`selectById`), and an id not in the vault is reported in the status
   bar.
 - **The Link button and Ctrl+K** open a menu for the link at the caret, or
@@ -614,7 +614,7 @@ carry scripts, styles, or arbitrary markup outside the editor's model.
   address or a title. It starts with the link's URL, or with an address that
   is selected, and lists the current target, ticked, Remove link, and the
   likeliest entities (`likelyFirst`). Once typed in, it finds the titles of the
-  whole vault's entities, threads and projects, whatever the vault panel
+  whole vault's entities, threads and topics, whatever the vault panel
   filters by, and offers the address (`linkFrom`), adding a missing `https://`
   or `mailto:`: before the titles, but a bare `example.com` after them, as a
   file's name looks the same. A pick from the vault is an `id:` link. The

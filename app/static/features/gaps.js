@@ -9,12 +9,12 @@
 import { DATE_FORMAT, TIME_FORMAT, addDays, dayStart, localDay } from '../core/format.js';
 import { newGroup, rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { projectCalendar } from '../model/blueprint.js';
+import { topicCalendar } from '../model/blueprint.js';
 import { writableCalendar } from '../model/calendar.js';
 import { entities } from '../model/entities.js';
 import { showError } from '../model/state.js';
 import { nightsText } from '../model/trip.js';
-import { editEntity, joinProject } from '../model/structure.js';
+import { editEntity, joinTopic } from '../model/structure.js';
 import { docIcon } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { makeNew } from '../model/new-entry.js';
@@ -36,7 +36,7 @@ export function fillGap(anchor, trip, gap) {
   eventMenu(anchor, {
     items: [newItem(need), ...(single ? [{ label: t('gaps.mark_layover'), icon: '#i-hourglass-half', run: () => markLayover(trip, need) }] : [])],
     head: gapText(gap).title, near: t('gaps.at_that_time'), none: t('gaps.no_other_event'), from, to,
-    skip: doc => (doc.projects ?? []).includes(trip),
+    skip: doc => (doc.topics ?? []).includes(trip),
     pick: doc => pickFor(doc, trip, need),
   });
 }
@@ -103,11 +103,11 @@ function placed(event, place) {
 // journeys, which the route takes into their leg; in the trip and its
 // calendar, booked, and shown.
 function markLayover(trip, need) {
-  const calendar = writableCalendar(projectCalendar(trip));
+  const calendar = writableCalendar(topicCalendar(trip));
   const event = { ...(calendar && { calendar }), status: 'confirmed', start: localDay(need.from), end: localDay(need.to), type: 'layover' };
   if (need.place) event.place = need.place;
   const title = need.place ? t('gaps.layover_in', { place: need.place }) : t('event_type.layover');
-  rpcCall('create_entity', { roles: { event }, title, projects: [trip], labels: [] })
+  rpcCall('create_entity', { roles: { event }, title, topics: [trip], labels: [] })
     .then(({ id }) => selectDocument(id), e => showError(e.message));
 }
 
@@ -127,7 +127,7 @@ function whenText(doc) {
 // step to undo.
 function pickFor(doc, trip, need) {
   const step = newGroup('gap');
-  joinProject(doc.doc_id, trip, step);
+  joinTopic(doc.doc_id, trip, step);
   const event = doc.event ?? {};
   const change = event.type ? {} : { type: need.type };
   if ((event.type ?? need.type) === need.type) {

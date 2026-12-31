@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { localDay, parseDate } from '../../static/core/format.js';
-import { entities, projects } from '../../static/model/entities.js';
+import { entities, topics } from '../../static/model/entities.js';
 import {
   byNights, daysText, setDatesProposal, isPlanned, isTripEvent, issueText, nightsOf, nightsText, placeZone, routeOf, routeSpot, tripEndOf,
   tripGaps, tripLine, tripPlaces, tripSummary, tripsShortOf, workCalendarsOf, zoneIssuesOf, zoneName,
@@ -10,17 +10,17 @@ import {
 // A trip from Springfield, from `from` to `to`, and its events on days:
 // `to` the morning after the last.
 const DAYS = { from: '2027-07-08', to: '2027-07-12' };
-const trip = (facts = {}, more = {}) => ({ id: 'trip', kind: 'project', title: 'Trip', project: { blueprint: 'travel', facts: { home: 'Springfield', days: DAYS, ...facts }, ...more } });
+const trip = (facts = {}, more = {}) => ({ id: 'trip', kind: 'topic', title: 'Trip', topic: { blueprint: 'travel', facts: { home: 'Springfield', days: DAYS, ...facts }, ...more } });
 const part = (id, type, date, end, more = {}, meta = {}) => ({
-  id, kind: 'event', title: id, date, projects: ['trip'], event: { type, start: date, end, status: 'confirmed', ...more }, ...meta,
+  id, kind: 'event', title: id, date, topics: ['trip'], event: { type, start: date, end, status: 'confirmed', ...more }, ...meta,
 });
 const journey = (id, day, from, to, more = {}) => part(id, 'journey', day, nextDay(day), { from, to, by: 'train', ...more });
 const stay = (id, from, to, place, more = {}) => part(id, 'stay', from, to, { place, ...more });
 const nextDay = day => localDay(new Date(parseDate(day).getFullYear(), parseDate(day).getMonth(), parseDate(day).getDate() + 1));
 const PLANNED = { status: 'tentative' };
 
-const route = () => routeOf('trip', projects.get('trip').project);
-const gaps = () => tripGaps('trip', projects.get('trip').project);
+const route = () => routeOf('trip', topics.get('trip').topic);
+const gaps = () => tripGaps('trip', topics.get('trip').topic);
 
 // The route in short: a leg by its state and ends, a stop by its state,
 // place and nights.
@@ -40,7 +40,7 @@ test("a sketch's nights: so many, about, or a range", () => {
   equal([nightsOf('5-2').max, nightsOf('some'), nightsOf(null), nightsOf('')], [5, null, null, null]);
 });
 
-test('a project that is no trip has no route', () => {
+test('a topic that is no trip has no route', () => {
   equal([routeOf('p', { blueprint: 'move' }), routeOf('p', undefined)], [null, null]);
 });
 
@@ -136,12 +136,12 @@ test("a trip's days with their weekdays, none without both", () => {
 
 test('a trip in a line: its days, its nights and its places, at most four', () => {
   vault(trip(), THERE, HOTEL, BACK);
-  equal(tripLine('trip', projects.get('trip').project), `${daysText(DAYS)} \u00b7 trip.nights \u00b7 Springfield \u2192 Hamburg`);
+  equal(tripLine('trip', topics.get('trip').topic), `${daysText(DAYS)} \u00b7 trip.nights \u00b7 Springfield \u2192 Hamburg`);
   const stops = ['Hamburg', 'Berlin', 'Dresden', 'Leipzig'].map(place => ({ place, nights: 1 }));
   vault(trip({ days: undefined }, { sketch: { stops } }));
-  equal(tripLine('trip', projects.get('trip').project), ['Springfield', 'Hamburg', 'Berlin', 'Dresden', '\u2026'].join(' \u2192 '));
+  equal(tripLine('trip', topics.get('trip').topic), ['Springfield', 'Hamburg', 'Berlin', 'Dresden', '\u2026'].join(' \u2192 '));
   vault(trip({ home: undefined, days: undefined }));
-  equal([tripLine('trip', projects.get('trip').project), tripLine('p', { blueprint: 'move' })], ['', null]);
+  equal([tripLine('trip', topics.get('trip').topic), tripLine('p', { blueprint: 'move' })], ['', null]);
 });
 
 // A timed journey, its ends in their own zones.
@@ -256,7 +256,7 @@ const WORK = { id: 'work', kind: 'calendar', title: 'Work', calendar: { 'work-of
 test('setting the dates proposes the journeys, the stays and the days off', () => {
   const sketch = { nights: 4, stops: [{ place: 'Hamburg', nights: '1-2', by: ['flight', 'train'] }, { place: 'Berlin', note: 'anna\u2019s flat', by: 'train' }], back: { by: 'flight' } };
   vault(trip({ days: undefined, travelers: ['@maya'] }, { sketch }), { id: 'maya', kind: 'contact', title: 'Maya' }, WORK);
-  const found = setDatesProposal('trip', projects.get('trip').project, DAYS, 'family');
+  const found = setDatesProposal('trip', topics.get('trip').topic, DAYS, 'family');
   equal(found.journeys.map(row => [row.event.start, row.event.by, row.event.from ?? null, row.event.to ?? null]), [
     ['2027-07-08', 'flight', 'Springfield', null], ['2027-07-08', 'train', null, 'Hamburg'], ['2027-07-09', 'train', 'Hamburg', 'Berlin'], ['2027-07-12', 'flight', 'Berlin', 'Springfield'],
   ]);
@@ -275,7 +275,7 @@ test('setting the dates proposes the journeys, the stays and the days off', () =
 test('a journey over night takes a night of the days, and a stop left without one none', () => {
   const sketch = { stops: [{ place: 'Hamburg', nights: 9, by: 'ferry', overnight: true }, { place: 'Berlin', nights: 2 }] };
   vault(trip({ days: undefined }, { sketch }));
-  const found = setDatesProposal('trip', projects.get('trip').project, DAYS, null);
+  const found = setDatesProposal('trip', topics.get('trip').topic, DAYS, null);
   equal(found.journeys.map(row => [row.event.start, row.event.end, row.event.by ?? null]), [['2027-07-08', '2027-07-10', 'ferry'], ['2027-07-12', '2027-07-13', null], ['2027-07-12', '2027-07-13', null]]);
   equal(found.stays.map(row => [row.event.start, row.event.end, row.event.calendar, row.why]), [['2027-07-09', '2027-07-12', undefined, 'Hamburg \u00b7 trip.nights \u00b7 trip.sketch_said']]);
 });
@@ -312,9 +312,9 @@ test('the zone a place had last, and the places and zones named', () => {
 });
 
 test("a trip's event says what part it is, or is in a trip", () => {
-  vault(trip(), { id: 'other', kind: 'project', title: 'Other', project: { blueprint: 'move' } });
-  const event = (type, ...ids) => isTripEvent({ kind: 'event', event: { type }, projects: ids });
-  equal([event('stay'), event(undefined, 'trip'), event(undefined, 'other'), event(undefined), isTripEvent({ kind: 'document', projects: ['trip'] })], [true, true, false, false, false]);
+  vault(trip(), { id: 'other', kind: 'topic', title: 'Other', topic: { blueprint: 'move' } });
+  const event = (type, ...ids) => isTripEvent({ kind: 'event', event: { type }, topics: ids });
+  equal([event('stay'), event(undefined, 'trip'), event(undefined, 'other'), event(undefined), isTripEvent({ kind: 'document', topics: ['trip'] })], [true, true, false, false, false]);
 });
 
 test('a stay and a layover are by their nights', () => {
@@ -332,7 +332,7 @@ test('nights in words', () => {
 
 test('only the events of the trip that are a part of it are on the route', () => {
   vault(
-    trip(), THERE, HOTEL, BACK, { ...stay('other', '2027-07-08', '2027-07-12', 'Berlin'), projects: ['elsewhere'] },
+    trip(), THERE, HOTEL, BACK, { ...stay('other', '2027-07-08', '2027-07-12', 'Berlin'), topics: ['elsewhere'] },
     { ...stay('plain', '2027-07-08', '2027-07-12', 'Berlin'), event: { place: 'Berlin' } }, { ...HOTEL, id: 'note', kind: 'document' },
     journey('before', '2027-07-07', 'Springfield', 'Boston'), journey('after', '2027-07-13', 'Springfield', 'Boston'),
   );
@@ -439,7 +439,7 @@ test('a task done books nothing and renews nothing', () => {
 
 test('a sketch without places is somewhere', () => {
   vault(trip({ home: undefined, days: undefined }, { sketch: { stops: [{ nights: 2 }] } }));
-  const found = setDatesProposal('trip', projects.get('trip').project, DAYS, null);
+  const found = setDatesProposal('trip', topics.get('trip').topic, DAYS, null);
   equal(found.journeys.map(row => [row.title, row.why]), [['trip.journey_to', 'trip.somewhere_first \u2192 trip.somewhere'], ['trip.journey_to', 'trip.somewhere_first \u2192 trip.somewhere']]);
   equal(found.stays.map(row => [row.title, row.why]), [['trip.stay_somewhere', 'trip.nights \u00b7 trip.left_sketch_said']]);
 });

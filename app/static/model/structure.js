@@ -1,8 +1,8 @@
 // The structural edits (panel.md#saving-structure, api.md#structure):
-// threads, projects, titles, labels, links, a type and a task's fields,
+// threads, topics, titles, labels, links, a type and a task's fields,
 // deletes and reloads, each a host round trip that ends in a published
 // selection (`commitExistingSelection`, model/selection.js); joining and
-// leaving threads and projects, labels, links and the entity edits as
+// leaving threads and topics, labels, links and the entity edits as
 // requests of their own (`joinThread`, ..., `editEntity`).
 
 import { rpcCall } from '../core/rpc.js';
@@ -19,7 +19,7 @@ import { isDirty, savesInFlight, showConflict, startReload, trySave } from './do
 // every trashed one -- before it answers, so once the answer arrives,
 // `entities` and `threads` already show what is on disk, success or not.
 // `select(id)` is the selection afterwards, `id` the answer's (a new thread
-// or project, the id a reloaded file has now); after a failure or a
+// or topic, the id a reloaded file has now); after a failure or a
 // conflict the selection stays. Each is applied minus anything that no
 // longer exists; publishing it rebuilds the panel's cards (`cards_rev`).
 // Without `select`, nothing is published: an entity's own fields, which the
@@ -121,29 +121,29 @@ export function leaveThread(doc_id, thread_id) {
 }
 
 // ----------------------------------------------------------------------------
-// Adds `doc_id` to the project `project_id` (dropped on its sidebar pill
+// Adds `doc_id` to the topic `topic_id` (dropped on its sidebar pill
 // or its group row in the Documents lens); nothing is published, the cards
 // follow the entity's push. `step`: the group it is one step with
 // (`newGroup`).
-export function joinProject(doc_id, project_id, step = undefined) {
+export function joinTopic(doc_id, topic_id, step = undefined) {
   const doc = entities.get(doc_id);
-  if (!doc || doc.projects?.includes(project_id)) return;
+  if (!doc || doc.topics?.includes(topic_id)) return;
 
-  editEntity(doc_id, { project: { join: project_id } }, step);
+  editEntity(doc_id, { topic: { join: topic_id } }, step);
 }
 
 // ----------------------------------------------------------------------------
-// Removes `doc_id` from the project `project_id`; nothing is published.
-export function leaveProject(doc_id, project_id) {
+// Removes `doc_id` from the topic `topic_id`; nothing is published.
+export function leaveTopic(doc_id, topic_id) {
   const doc = entities.get(doc_id);
-  if (!doc || !doc.projects?.includes(project_id)) return;
+  if (!doc || !doc.topics?.includes(topic_id)) return;
 
-  editEntity(doc_id, { project: { leave: project_id } });
+  editEntity(doc_id, { topic: { leave: topic_id } });
 }
 
 // ----------------------------------------------------------------------------
 // Starts a new thread of the standalone entity `target_id` and the dropped
-// `dropped_id`, titled after the target; its projects are its members'
+// `dropped_id`, titled after the target; its topics are its members'
 // (vault.md#thread). The host writes the thread file next to the target.
 // Selects the target in the new thread.
 export function createThread(target_id, dropped_id) {
@@ -218,17 +218,17 @@ export function setRecurringPayment(id, recurring, step = undefined) {
   structureCall('set_recurring_payment', { id, recurring_payment: recurring }, null, step);
 }
 
-// Write the project `id`'s block as `project` (vault.md#project): its facts,
-// the documents that meet what it expects, ...; the host pushes the project
+// Write the topic `id`'s block as `topic` (vault.md#topic): its facts,
+// the documents that meet what it expects, ...; the host pushes the topic
 // back, which its header follows. No selection is published, so the cards
 // aren't rebuilt. `step`: the group it is one step with (`newGroup`).
-export function setProject(id, project, step = undefined) {
-  structureCall('set_project', { id, project }, null, step);
+export function setTopic(id, topic, step = undefined) {
+  structureCall('set_topic', { id, topic }, null, step);
 }
 
 // Write `change` to the entity `id` (`edit_entities`, api.md#structure): any
 // entity's `{title}`, `{starred}`, `{archived}`, `{labels}`, `{link}` or
-// `{project: {join | leave}}`, a document's `{type}`, a task's `{task:
+// `{topic: {join | leave}}`, a document's `{type}`, a task's `{task:
 // {status | due | assignee}}`, an event's fields `{event: {...}}` (a trip's,
 // panel.md#trip-fields; a work calendar's `work`), or a calendar's
 // `{calendar: {"work-of"}}` (the Sources page), null removing it. The host

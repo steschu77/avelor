@@ -6,7 +6,7 @@
 // that is done (Getting started, set up) closes itself, as its x does, once
 // a run; shown again by the user, it stays (`settled`). The lens registers itself
 // (features/lenses/registry.js) and is drawn again when the entities, the
-// filter, a project's name, the accounts, the watches, the vault's
+// filter, a topic's name, the accounts, the watches, the vault's
 // settings, who the user is, the layout or the day change; the selected
 // entity is marked on its rows.
 
@@ -229,8 +229,8 @@ store.subscribe(
     countClosed();
     refresh();
   });
-// a project's name shows on the tasks and the conversations
-store.subscribe(state => state.projects_rev, refresh);
+// a topic's name shows on the tasks and the conversations
+store.subscribe(state => state.topics_rev, refresh);
 // Getting started's steps
 store.subscribe([
   state => state.accounts_rev, state => state.watches_rev, state => state.settings_rev,

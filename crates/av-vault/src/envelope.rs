@@ -24,7 +24,7 @@ type Extra = BTreeMap<String, serde_yaml_ng::Value>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DocumentType {
-    Project,
+    Topic,
     Thread,
     Calendar,
     TaskList,
@@ -48,7 +48,7 @@ impl DocumentType {
     /// The three-letter code used in filenames (vault.md#filenames).
     pub(crate) fn type_id(&self) -> &'static str {
         match self {
-            DocumentType::Project => "prj",
+            DocumentType::Topic => "tpc",
             DocumentType::Thread => "thd",
             DocumentType::Calendar => "cal",
             DocumentType::TaskList => "tkl",
@@ -73,7 +73,7 @@ impl fmt::Display for DocumentType {
     // ------------------------------------------------------------------------
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DocumentType::Project => write!(f, "project"),
+            DocumentType::Topic => write!(f, "topic"),
             DocumentType::Thread => write!(f, "thread"),
             DocumentType::Calendar => write!(f, "calendar"),
             DocumentType::TaskList => write!(f, "task-list"),
@@ -94,9 +94,9 @@ impl fmt::Display for DocumentType {
 }
 
 // ----------------------------------------------------------------------------
-/// A project's block, its blueprint (vault.md#project).
+/// A topic's block, its blueprint (vault.md#topic).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Project {
+pub struct Topic {
     /// The shipped blueprint it came from (its file's name, `travel`);
     /// absent for one of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -111,10 +111,10 @@ pub struct Project {
     /// The gaps the header shows, by their kind (`documents`, `budget`, …).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<String>,
-    /// Tasks written when the project is archived.
+    /// Tasks written when the topic is archived.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub afterwards: Vec<Afterwards>,
-    /// What the project is about, carried by its members and its tasks.
+    /// What the topic is about, carried by its members and its tasks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
     /// A trip's route while its days are open: where, how long, how.
@@ -128,7 +128,7 @@ pub struct Project {
 }
 
 // ----------------------------------------------------------------------------
-/// A trip sketched while its days are open (vault.md#project): when it
+/// A trip sketched while its days are open (vault.md#topic): when it
 /// may be and how long, its stops in order, and the journey back home. Setting
 /// its dates turns it into planned events.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -190,7 +190,7 @@ pub struct Back {
 }
 
 // ----------------------------------------------------------------------------
-/// A lane of a trip's When (vault.md#project).
+/// A lane of a trip's When (vault.md#topic).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Lane {
     /// Its name; else its calendar's or event's title.
@@ -235,7 +235,7 @@ pub enum Nights {
 }
 
 // ----------------------------------------------------------------------------
-/// A document a project expects: how to know one, and the entities that
+/// A document a topic expects: how to know one, and the entities that
 /// meet it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExpectedDocument {
@@ -262,7 +262,7 @@ pub struct ExpectedDocument {
 }
 
 // ----------------------------------------------------------------------------
-/// A payment a project waits for, or makes: met by a transaction linked to
+/// A payment a topic waits for, or makes: met by a transaction linked to
 /// what it is `for`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExpectedPayment {
@@ -283,7 +283,7 @@ pub struct ExpectedPayment {
 }
 
 // ----------------------------------------------------------------------------
-/// A task written when the project is archived, due from one of its facts
+/// A task written when the topic is archived, due from one of its facts
 /// plus a span (`handover + 5y`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Afterwards {
@@ -959,7 +959,7 @@ pub struct Placeholder {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Roles {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub project: Option<Project>,
+    pub topic: Option<Topic>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread: Option<Thread>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1022,7 +1022,7 @@ impl Roles {
     /// roles; the caller then falls back on the file format.
     pub(crate) fn derived_type(&self) -> Option<DocumentType> {
         let rules = [
-            (self.project.is_some(), DocumentType::Project),
+            (self.topic.is_some(), DocumentType::Topic),
             (self.calendar.is_some(), DocumentType::Calendar),
             (self.task_list.is_some(), DocumentType::TaskList),
             (self.thread.is_some(), DocumentType::Thread),
@@ -1339,7 +1339,7 @@ pub struct Envelope {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<DateTime>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub projects: Vec<Id>,
+    pub topics: Vec<Id>,
     #[serde(rename = "tags", default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
     /// The one entity this one is linked to
@@ -1534,7 +1534,7 @@ mod tests {
     use super::*;
     use crate::shared::OneOrMany::Many;
 
-    const DOC: &str = "\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\nprojects: [01a077f7-7e89-7263-b36d-ad63c20809e2]\ntitle: Test\ntags: [a, b]\ncustom_key: kept\nremote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\nemail:\n  to: []";
+    const DOC: &str = "\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntopics: [01a077f7-7e89-7263-b36d-ad63c20809e2]\ntitle: Test\ntags: [a, b]\ncustom_key: kept\nremote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\nemail:\n  to: []";
     const ID: &str = "01a06d07-2b70-708c-9c71-7ddfaa46c0f5";
     const PROJ_ID: &str = "01a077f7-7e89-7263-b36d-ad63c20809e2";
 
@@ -1575,7 +1575,7 @@ custom_key: kept
         );
         assert_eq!(env.labels, ["a", "b"]);
         let proj_id = Id::parse(PROJ_ID).unwrap();
-        assert_eq!(env.projects, [proj_id]);
+        assert_eq!(env.topics, [proj_id]);
         let remote = Source::Remote(Remote {
             account: Some(proj_id),
             ..Default::default()
@@ -2001,7 +2001,7 @@ contact:
     #[test]
     fn the_keys_of_a_role_the_app_doesnt_know_stay() {
         let roles = [
-            "project",
+            "topic",
             "thread",
             "calendar",
             "task-list",
@@ -2175,7 +2175,7 @@ contact:
     fn a_key_of_the_users_own_stays_in_every_block() {
         let date = "2026-12-01";
         let roles = format!(
-            "project:
+            "topic:
   facts: {{days: {{from: {date}}}}}
   documents: [{{name: quotes}}]
   payments: [{{name: payout}}]
@@ -2252,10 +2252,10 @@ conversation:
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_projects_blueprint_round_trips_with_unknown_keys() {
+    fn a_topics_blueprint_round_trips_with_unknown_keys() {
         let yaml = format!(
             "title: Bad 2027
-project:
+topic:
   blueprint: renovation
   facts:
     budget: 15000
@@ -2330,19 +2330,19 @@ project:
 "
         );
         let env = Envelope::parse(&yaml).unwrap();
-        let project = env.roles.project.as_ref().unwrap();
-        assert_eq!(project.blueprint.as_deref(), Some("renovation"));
-        assert_eq!(project.facts["budget"].as_u64(), Some(15000));
+        let topic = env.roles.topic.as_ref().unwrap();
+        assert_eq!(topic.blueprint.as_deref(), Some("renovation"));
+        assert_eq!(topic.facts["budget"].as_u64(), Some(15000));
         assert_eq!(
-            project.documents[0].doc_type,
+            topic.documents[0].doc_type,
             Some(DocType::Other("quote".into()))
         );
-        assert!(project.documents[0].several);
-        assert_eq!(project.documents[0].by, [Id::parse(ID).unwrap()]);
-        assert_eq!(project.payments[0].for_entity, Some(Id::parse(ID).unwrap()));
-        assert_eq!(project.checks, ["documents", "budget"]);
-        assert_eq!(project.afterwards[0].due.as_deref(), Some("handover + 5y"));
-        let sketch = project.sketch.as_ref().unwrap();
+        assert!(topic.documents[0].several);
+        assert_eq!(topic.documents[0].by, [Id::parse(ID).unwrap()]);
+        assert_eq!(topic.payments[0].for_entity, Some(Id::parse(ID).unwrap()));
+        assert_eq!(topic.checks, ["documents", "budget"]);
+        assert_eq!(topic.afterwards[0].due.as_deref(), Some("handover + 5y"));
+        let sketch = topic.sketch.as_ref().unwrap();
         let window = sketch.window.as_ref().unwrap();
         assert_eq!(window.to.unwrap().as_iso8601(), "2028-08-31");
         assert_eq!(sketch.nights, Some(Nights::Text("4-5".into())));
@@ -2352,7 +2352,7 @@ project:
         assert_eq!(stops[1].by.as_slice(), ["car", "ferry"]);
         assert_eq!(stops[2].nights, Some(Nights::Count(1)));
         assert_eq!(sketch.back.as_ref().unwrap().by.as_slice(), ["train"]);
-        let lanes = &project.lanes;
+        let lanes = &topic.lanes;
         assert_eq!(lanes[0].calendar, Some(Id::parse(ID).unwrap()));
         assert_eq!(lanes[0].counts.as_deref(), Some("only"));
         assert_eq!(lanes[1].event, Some(Id::parse(ID).unwrap()));
@@ -2360,20 +2360,20 @@ project:
         assert_eq!(span.to.unwrap().as_iso8601(), "2028-08-20");
         assert_eq!(span.note.as_deref(), Some("away"));
         assert!(span.extra.contains_key("hint"));
-        assert!(project.extra.contains_key("phase"));
-        assert!(project.documents[0].extra.contains_key("hint"));
-        assert!(project.payments[0].extra.contains_key("note"));
-        assert!(project.afterwards[0].extra.contains_key("labels"));
+        assert!(topic.extra.contains_key("phase"));
+        assert!(topic.documents[0].extra.contains_key("hint"));
+        assert!(topic.payments[0].extra.contains_key("note"));
+        assert!(topic.afterwards[0].extra.contains_key("labels"));
         assert!(env.extra.is_empty(), "the block left in extra");
         assert_eq!(env.compose().unwrap(), yaml);
     }
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_project_without_a_blueprint_stays_empty() {
-        let env = Envelope::parse("title: P\nproject: {}\n").unwrap();
-        assert_eq!(env.roles.project, Some(Project::default()));
-        assert_eq!(env.compose().unwrap(), "title: P\nproject: {}\n");
+    fn a_topic_without_a_blueprint_stays_empty() {
+        let env = Envelope::parse("title: P\ntopic: {}\n").unwrap();
+        assert_eq!(env.roles.topic, Some(Topic::default()));
+        assert_eq!(env.compose().unwrap(), "title: P\ntopic: {}\n");
     }
 
     // ------------------------------------------------------------------------

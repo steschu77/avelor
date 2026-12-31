@@ -14,7 +14,7 @@ import { newGroup } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { orgName } from '../model/contacts-import.js';
 import { candidatesOf, mergeOf, mergeReviewOf } from '../model/contacts-merge.js';
-import { entities, projects } from '../model/entities.js';
+import { entities, topics } from '../model/entities.js';
 import { CIRCLES, circleOf, contactFits, entryText } from '../model/people.js';
 import { store, vaultOpen } from '../model/state.js';
 import { structureCall } from '../model/structure.js';
@@ -301,14 +301,14 @@ function valueEl(className, field, value) {
 }
 
 // What joins the contact that stays: the other's entries and fields it
-// lacks, its projects, labels and ID documents, its text.
+// lacks, its topics, labels and ID documents, its text.
 function joinLines(review) {
   const lines = review.adds.map(({ field, entry, value }) => {
     const add = entry === undefined ? valueEl('diff__add', field, value) : newEl('span', 'diff__add', entryText(entry));
     return line(add, newEl('span', 'meta', entry?.label ?? FIELD_NAMES[field]));
   });
-  const names = review.projects.map(id => projects.get(id)?.name).filter(Boolean);
-  if (names.length) lines.push(line(newEl('span', 'diff__add', names.join(', ')), newEl('span', 'meta', t('contacts_merge.projects'))));
+  const names = review.topics.map(id => topics.get(id)?.name).filter(Boolean);
+  if (names.length) lines.push(line(newEl('span', 'diff__add', names.join(', ')), newEl('span', 'meta', t('contacts_merge.topics'))));
   if (review.labels.length) lines.push(line(newEl('span', 'diff__add', review.labels.join(', ')), newEl('span', 'meta', t('contacts_merge.labels'))));
   if (review.documents) lines.push(line(newEl('span', 'diff__add', t('contacts_merge.documents', { n: review.documents }))));
   lines.push(line(newEl('span', 'diff__same', t('contacts_merge.text'))));

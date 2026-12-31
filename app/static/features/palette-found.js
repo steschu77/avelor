@@ -7,7 +7,7 @@ import { DATE_FORMAT, parseDate } from '../core/format.js';
 import { fit, foundBy, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
-import { NO_PROJECT, entities, matchesFilter, projects, projectsOf, threadProjects, threads } from '../model/entities.js';
+import { NO_TOPIC, entities, matchesFilter, threadTopics, threads, topics, topicsOf } from '../model/entities.js';
 import { shownBefore } from '../model/history.js';
 import { KIND_ICONS, docIcon, kindName } from '../ui/icons.js';
 import { closeVaultArea } from '../ui/page.js';
@@ -47,7 +47,7 @@ const MORE = 50;
 // actions with one (core/actions.js); the keys, in their groups.
 export function collect() {
   const state = store.getState();
-  const filtered = Boolean(state.selected_project || state.selected_source || state.selected_labels.length || state.word_filter);
+  const filtered = Boolean(state.selected_topic || state.selected_source || state.selected_labels.length || state.word_filter);
   const threadsHere = new Set();
   const entries = [];
   for (const doc of entities.values()) {
@@ -80,10 +80,10 @@ export function collect() {
   };
 }
 
-// The vault panel's filter as a head says it: the project's name, alone.
-function filterName({ selected_project, selected_source, selected_labels, word_filter }) {
+// The vault panel's filter as a head says it: the topic's name, alone.
+function filterName({ selected_topic, selected_source, selected_labels, word_filter }) {
   const alone = !selected_source && !selected_labels.length && !word_filter;
-  const name = selected_project === NO_PROJECT ? t('sidebar.no_project') : projects.get(selected_project)?.name;
+  const name = selected_topic === NO_TOPIC ? t('sidebar.no_topic') : topics.get(selected_topic)?.name;
   return (alone && name) || '';
 }
 
@@ -120,8 +120,8 @@ function placeRow(action, words) {
 function entryRow({ id, name, time, ...entry }, words, outside = false) {
   const doc = entities.get(id);
   const kind = doc ? (doc.kind === 'document' && doc.type) || kindName(doc.kind) : kindName('thread');
-  const [project] = doc ? projectsOf(doc) : threadProjects(id);
-  const what = outside ? projects.get(project)?.name || t('sidebar.no_project') : kind;
+  const [topic] = doc ? topicsOf(doc) : threadTopics(id);
+  const what = outside ? topics.get(topic)?.name || t('sidebar.no_topic') : kind;
   return {
     id, icon: doc ? docIcon(doc) : KIND_ICONS.thread.icon, name, serif: true, outside,
     label: foundBy(words, entry).join(', '),
@@ -135,12 +135,12 @@ function entryRow({ id, name, time, ...entry }, words, outside = false) {
   };
 }
 
-// The row of an entry shown before: its project, if it has one, and its date
+// The row of an entry shown before: its topic, if it has one, and its date
 // at the end.
 function shownRow(entry) {
   const doc = entities.get(entry.id);
-  const [project] = doc ? projectsOf(doc) : threadProjects(entry.id);
-  const end = [projects.get(project)?.name, entry.time ? DATE_FORMAT.format(entry.time) : ''];
+  const [topic] = doc ? topicsOf(doc) : threadTopics(entry.id);
+  const end = [topics.get(topic)?.name, entry.time ? DATE_FORMAT.format(entry.time) : ''];
   return { ...entryRow(entry, []), end: end.filter(Boolean).join(' \u00b7 ') };
 }
 

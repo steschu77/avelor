@@ -161,11 +161,11 @@ test('a Workspace page is a place, a task over it none', async () => {
 test('the filter and the panel stay, a new card is left', async () => {
   await opened();
   await select({ selected_entity: 'a' });
-  await select({ selected_entity: 'b' }, { selected_project: 'p', selected_labels: ['x'], panel_size: 'closed' });
+  await select({ selected_entity: 'b' }, { selected_topic: 'p', selected_labels: ['x'], panel_size: 'closed' });
   await select({ selected_new: 'c' });
   await step(-1);
-  const { selected_project, selected_labels, panel_size, selected_new } = store.getState();
-  equal([shown(), selected_project, selected_labels, panel_size, selected_new], ['a', 'p', ['x'], 'closed', null]);
+  const { selected_topic, selected_labels, panel_size, selected_new } = store.getState();
+  equal([shown(), selected_topic, selected_labels, panel_size, selected_new], ['a', 'p', ['x'], 'closed', null]);
   store.setState({ panel_size: 'normal' });
 });
 

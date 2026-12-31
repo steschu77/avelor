@@ -7,7 +7,7 @@ import { $ } from '../core/dom.js';
 import { DATE_FORMAT, TIME_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
-import { entities, projects, threads } from '../model/entities.js';
+import { entities, threads, topics } from '../model/entities.js';
 import { overwriteDocContent } from '../model/documents.js';
 import { reloadEntity } from '../model/structure.js';
 import { docIcon, kindName } from '../ui/icons.js';
@@ -40,8 +40,8 @@ function renderConflict(conflicts) {
 
   const { id, content, changed } = conflict;
   const entity = entities.get(id);
-  const meta = entity ?? projects.get(id) ?? threads.get(id);
-  const kind = entity?.kind ?? (projects.has(id) ? 'project' : 'thread');
+  const meta = entity ?? topics.get(id) ?? threads.get(id);
+  const kind = entity?.kind ?? (topics.has(id) ? 'topic' : 'thread');
 
   $('conflict-icon').firstChild.setAttribute('href', docIcon(entity ?? { kind }));
   $('conflict-kind').textContent = kindName(kind);

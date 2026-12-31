@@ -1,5 +1,5 @@
 //! The answers applied to an entity: its type, title, date, labels
-//! and projects, Medium's messages.
+//! and topics, Medium's messages.
 
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
@@ -13,24 +13,24 @@ use super::same;
 // ----------------------------------------------------------------------------
 /// Write `lite` into the email `doc`: a title, unless it has one; its type
 /// (`document: {type}` beside `email:`), unless it has one; the labels added
-/// to its own (in any case once); the projects joined.
+/// to its own (in any case once); the topics joined.
 pub fn apply_lite(doc: &mut Document, lite: &Lite) {
     add_title(doc, lite);
     add_doc_type(doc, lite);
-    add_labels_and_projects(doc, lite);
+    add_labels_and_topics(doc, lite);
 }
 
 // ----------------------------------------------------------------------------
 /// Write `lite` into the document `doc`: a new date, if it came in (it has its
 /// file's or its email's) and has no type yet; the title, type, labels and
-/// projects as for an email.
+/// topics as for an email.
 pub fn apply_document(doc: &mut Document, lite: &Lite) {
     add_title(doc, lite);
     if let Some(date) = lite.date.filter(|_| came_in(doc) && !has_type(doc)) {
         doc.set_date(date);
     }
     add_doc_type(doc, lite);
-    add_labels_and_projects(doc, lite);
+    add_labels_and_topics(doc, lite);
 }
 
 // ----------------------------------------------------------------------------
@@ -67,9 +67,9 @@ fn add_doc_type(doc: &mut Document, lite: &Lite) {
 }
 
 // ----------------------------------------------------------------------------
-/// `lite`'s labels added to `doc`'s own (in any case once), its projects
+/// `lite`'s labels added to `doc`'s own (in any case once), its topics
 /// joined.
-fn add_labels_and_projects(doc: &mut Document, lite: &Lite) {
+fn add_labels_and_topics(doc: &mut Document, lite: &Lite) {
     let mut labels = doc.labels().to_vec();
     let before = labels.len();
     for label in &lite.labels {
@@ -80,8 +80,8 @@ fn add_labels_and_projects(doc: &mut Document, lite: &Lite) {
     if labels.len() > before {
         doc.set_labels(labels);
     }
-    for project in &lite.projects {
-        doc.join_project(*project);
+    for topic in &lite.topics {
+        doc.join_topic(*topic);
     }
 }
 

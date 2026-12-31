@@ -6,7 +6,7 @@ from core import Ref, dump, slug
 
 def build(f):
     def doc(key, folder, title, when, source, genre, body, *, linked=None, threads=(),
-            projects=(), tags=(), author=None, **kw):
+            topics=(), tags=(), author=None, **kw):
         d = {}
         if genre:
             d['type'] = genre
@@ -15,32 +15,32 @@ def build(f):
         roles = {'document': d}
         if threads:
             roles['message'] = {'threads': [Ref(t) for t in threads]}
-        return f.ent(key, folder, title, f.t(when), source, roles, body, projects=projects,
+        return f.ent(key, folder, title, f.t(when), source, roles, body, topics=topics,
                      tags=tags, linked=linked, **kw)
 
     # -- web clips -------------------------------------------------------------------
     doc('web:ad', 'Clippings', '1967 Ford Mustang Fastback — Highland Green — $67,000',
         '2026-09-15 19:40', f.web('https://classicwheels.example/listing/67-fastback-eleanor'),
-        'ad', AD, linked='rec:eleanor', projects=['prj:eleanor'], tags=['eleanor'])
+        'ad', AD, linked='rec:eleanor', topics=['tpc:eleanor'], tags=['eleanor'])
     doc('web:shelby', 'Clippings', 'How to spot a real Shelby GT500', '2026-09-16 20:50',
         f.web('https://mustang-forum.example/t/how-to-spot-a-real-shelby'), 'article', SHELBY,
-        projects=['prj:eleanor'], tags=['eleanor'])
+        topics=['tpc:eleanor'], tags=['eleanor'])
     doc('web:listing', 'Clippings', 'Charming 1924 home with character', '2026-08-10 21:15',
         f.web('https://homes.example/1313-mockingbird-lane'), 'listing', LISTING, linked='rec:house',
-        projects=['prj:pit'])
+        topics=['tpc:pit'])
     doc('web:jobad', 'Clippings', 'Now hiring: Restoration Mechanic', '2026-09-29 20:10',
         f.web('https://cogsworth-restoration.example/jobs/restoration-mechanic'), 'job ad',
-        JOBAD, projects=['prj:job'])
+        JOBAD, topics=['tpc:job'])
     doc('web:wear', 'Clippings', "Normal wear and tear: what landlords can't charge for",
         '2026-11-09 19:05', f.web('https://springfield-tenants.example/wear-and-tear'),
-        'article', WEAR, threads=['thd:deposit'], projects=['prj:pit'])
+        'article', WEAR, threads=['thd:deposit'], topics=['tpc:pit'])
 
     # -- AI documents -----------------------------------------------------------------
     doc('ai:summary', 'Documents', 'Inspection summary', '2026-08-21 19:55', f.ai(), 'summary',
-        SUMMARY, linked='doc:inspection', projects=['prj:pit'])
+        SUMMARY, linked='doc:inspection', topics=['tpc:pit'])
     doc('ai:depositreply', 'Documents', 'Reply: security deposit deductions', '2026-11-10 16:05',
         f.ai(), 'letter', DEPOSIT_REPLY, linked='msg:depositstatement',
-        threads=['thd:deposit'], projects=['prj:pit', 'prj:adult'])
+        threads=['thd:deposit'], topics=['tpc:pit', 'tpc:adult'])
     doc('ai:omareply', 'Documents', 'Quick reply: Liebe Oma', '2026-09-05 14:10', f.ai(), 'reply',
         'Liebe Oma,\n\ndanke für den Brief und das Lebkuchen-Rezept! Wir freuen uns sehr, dass '
         'du zu Thanksgiving kommst. Es gibt Truthahn.\n\nDas grüne Auto verkaufen wir an '
@@ -49,16 +49,16 @@ def build(f):
 
     # -- dropped into the Inbox and adopted: renamed in place, never moved -----------------
     doc('doc:reportcard', 'Inbox', "Lisa's report card, Q1", '2026-11-06 17:30', ('file', {}),
-        'report', REPORT_CARD, projects=['prj:lisa'], tags=['school'],
+        'report', REPORT_CARD, topics=['tpc:lisa'], tags=['school'],
         extra={'classification': 'sealed'})
 
     # -- made in the app ----------------------------------------------------------------
     doc('doc:resignation', 'Documents', 'Resignation letter', '2026-10-23 07:30',
-              f.created(), 'letter', RESIGNATION, threads=['thd:plant'], projects=['prj:job'])
+              f.created(), 'letter', RESIGNATION, threads=['thd:plant'], topics=['tpc:job'])
     doc('doc:packing', 'Documents', 'Packing plan', '2026-10-18 20:00', f.created(), 'note',
-        PACKING, projects=['prj:pit'])
+        PACKING, topics=['tpc:pit'])
     doc('doc:voltrules', 'Documents', 'Volt Club rules', '2026-12-13 20:30', f.created(), 'rules',
-        VOLT_RULES, author='Lisa Yahnek', threads=['thd:volt'], projects=['prj:volt'])
+        VOLT_RULES, author='Lisa Yahnek', threads=['thd:volt'], topics=['tpc:volt'])
 
     # A copy made with Explorer: same id, hand name (the duplicate-id issue).
     copy = next(e for e in f.entities if e['key'] == 'doc:resignation')
@@ -102,7 +102,7 @@ def build(f):
     name = f"{f.parse(date).strftime('%Y%m%dT%H%M')}.{slug('Eleanor — $67,000 FIRM')}.{did[-4:]}.doc.md"
     f.raw_file(f'.trash/Documents/{name}',
                '---\n' + dump({'id': did, 'title': 'Eleanor — $67,000 FIRM', 'date': date,
-                               'projects': [f.ids['prj:eleanor']], 'created': {},
+                               'topics': [f.ids['tpc:eleanor']], 'created': {},
                                'document': {'type': 'ad'}})
                + '---\n1967 Ford Mustang Fastback. $67,000 FIRM.\n\nNo lowballers. No trades. '
                  'No jet skis.\n\nI know what I have.\n')

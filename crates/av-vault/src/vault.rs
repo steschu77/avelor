@@ -3,7 +3,7 @@
 //! The vault is a folder tree; entities are markdown documents with a
 //! YAML frontmatter and standalone YAML records, each with an `id` and
 //! any number of role blocks.
-//! Membership (project → documents, kind → entities) is always computed
+//! Membership (topic → documents, kind → entities) is always computed
 //! here, never stored on disk. This structure is built by an indexing, which
 //! takes a file unchanged since its text was kept from that text instead
 //! of reading it (the app's catalog, vault.md#catalog).
@@ -505,9 +505,9 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    fn check_project(&self, id: &Id) -> Result<()> {
+    fn check_topic(&self, id: &Id) -> Result<()> {
         match self.get(id) {
-            Some(doc) if doc.kind() == DocumentType::Project => Ok(()),
+            Some(doc) if doc.kind() == DocumentType::Topic => Ok(()),
             Some(_) => Err(Error::WrongKind),
             None => Err(Error::NotFound),
         }
@@ -553,10 +553,10 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    pub fn members_of(&self, project_id: &Id) -> Vec<&Entry> {
+    pub fn members_of(&self, topic_id: &Id) -> Vec<&Entry> {
         self.documents
             .iter()
-            .filter(|e| e.doc.projects().iter().any(|p| p == project_id))
+            .filter(|e| e.doc.topics().iter().any(|p| p == topic_id))
             .collect()
     }
 

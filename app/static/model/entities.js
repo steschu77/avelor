@@ -1,5 +1,5 @@
 // The vault's data as the page knows it (architecture.md#page-state): the
-// Maps of the entities, projects, threads, accounts and folder watches,
+// Maps of the entities, topics, threads, accounts and folder watches,
 // and the vault's own settings, written only from the host's events
 // (model/events.js); the selectors over them
 // (a thread's members in thread order, the conversations with an AI).
@@ -9,11 +9,11 @@ import { rpcCall } from '../core/rpc.js';
 import { parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 
-export const projects = new Map(); // project_id -> project data
+export const topics = new Map(); // topic_id -> topic data
 export const threads = new Map(); // thread_id -> thread data
 export const accounts = new Map(); // account_id -> account data
 export const watches = new Map(); // watch_id -> the open vault's folder watch
-export const entities = new Map(); // doc_id -> document data (every non-{project, thread, account} entity)
+export const entities = new Map(); // doc_id -> document data (every non-{topic, thread, account} entity)
 // A merged contact's id -> the contact it was merged into (`contact.merged`,
 // vault.md#contact), kept with the entity events (`keepAliases`).
 export const aliases = new Map();
@@ -71,48 +71,48 @@ export function keepAliases(doc_id, doc) {
 }
 
 // ----------------------------------------------------------------------------
-// The projects as the vault panel lists them: the starred first, otherwise
+// The topics as the vault panel lists them: the starred first, otherwise
 // in the order they arrived, the archived ones after the others.
-export function projectsInOrder() {
-  const sorted = [...projects.values()].sort((a, b) => b.starred - a.starred);
+export function topicsInOrder() {
+  const sorted = [...topics.values()].sort((a, b) => b.starred - a.starred);
   return [...sorted.filter(p => !p.archived), ...sorted.filter(p => p.archived)];
 }
 
-// `selected_project` while the vault panel's "No project" is selected: the
-// entities in no project of the vault.
-export const NO_PROJECT = 'none';
+// `selected_topic` while the vault panel's "No topic" is selected: the
+// entities in no topic of the vault.
+export const NO_TOPIC = 'none';
 
-// The projects of `doc` that are in the vault (a restored file may still
+// The topics of `doc` that are in the vault (a restored file may still
 // name one deleted since, vault.md#trash).
-export function projectsOf(doc) {
-  return (doc.projects ?? []).filter(id => projects.has(id));
+export function topicsOf(doc) {
+  return (doc.topics ?? []).filter(id => topics.has(id));
 }
 
-// The names of `doc`'s projects, joined, while no project is selected (the
+// The names of `doc`'s topics, joined, while no topic is selected (the
 // filter names it already): the dashboard's cards, the Timeline lens.
-export function projectNames(doc, { selected_project } = store.getState()) {
-  if (selected_project) return '';
-  return projectsOf(doc).map(id => projects.get(id).name).filter(Boolean).join(' \u00b7 ');
+export function topicNames(doc, { selected_topic } = store.getState()) {
+  if (selected_topic) return '';
+  return topicsOf(doc).map(id => topics.get(id).name).filter(Boolean).join(' \u00b7 ');
 }
 
-// The project something new starts in, and the header shows: the selected
-// one, null for All Projects and No project.
-export function projectScope({ selected_project } = store.getState()) {
-  return selected_project === NO_PROJECT ? null : selected_project;
+// The topic something new starts in, and the header shows: the selected
+// one, null for All Topics and No topic.
+export function topicScope({ selected_topic } = store.getState()) {
+  return selected_topic === NO_TOPIC ? null : selected_topic;
 }
 
 // ----------------------------------------------------------------------------
-// The vault panel's filter: `doc` is in `selected_project` (if one is set;
-// in none for `NO_PROJECT`), came from `selected_source` (if one is set),
+// The vault panel's filter: `doc` is in `selected_topic` (if one is set;
+// in none for `NO_TOPIC`), came from `selected_source` (if one is set),
 // holds the words (if the box filters: `word_filter`, the host's answer)
 // and carries every one of `selected_labels`. The lenses show only
 // matching entities; thread membership is never filtered.
 export function matchesFilter(doc, {
-  selected_project, selected_source, selected_labels, word_filter,
+  selected_topic, selected_source, selected_labels, word_filter,
 } = store.getState()) {
-  if (selected_project === NO_PROJECT) {
-    if (projectsOf(doc).length) return false;
-  } else if (selected_project && !doc.projects?.includes(selected_project)) {
+  if (selected_topic === NO_TOPIC) {
+    if (topicsOf(doc).length) return false;
+  } else if (selected_topic && !doc.topics?.includes(selected_topic)) {
     return false;
   }
   if (selected_source && sourceKeyOf(doc) !== selected_source) return false;
@@ -143,34 +143,34 @@ export function threadMembers(thread_id) {
     .sort(compareMembers);
 }
 
-// A thread's projects are its members' (vault.md#thread): those in the
+// A thread's topics are its members' (vault.md#thread): those in the
 // vault, each once, in thread order.
-export function threadProjects(thread_id) {
-  return [...new Set(threadMembers(thread_id).flatMap(projectsOf))];
+export function threadTopics(thread_id) {
+  return [...new Set(threadMembers(thread_id).flatMap(topicsOf))];
 }
 
 // ----------------------------------------------------------------------------
 // The entities and threads `ids` with the likeliest for `target` (an
-// entity's, a thread's or a project's id, or none) to link to first: what
-// shares a thread with it, then what shares a project with it, then the rest,
+// entity's, a thread's or a topic's id, or none) to link to first: what
+// shares a thread with it, then what shares a topic with it, then the rest,
 // each the nearest in time to the target's date first (to `now` without one),
 // the undated last; events after all the others, the calendars bring them in
 // numbers. Else as they come.
 export function likelyFirst(target, ids, now = new Date()) {
   const threadsOf = id => (threads.has(id) ? [id] : knownThreads(entities.get(id)));
-  const projectsAt = id => (projects.has(id) ? [id]
-    : threads.has(id) ? threadProjects(id) : projectsOf(entities.get(id) ?? {}));
+  const topicsAt = id => (topics.has(id) ? [id]
+    : threads.has(id) ? threadTopics(id) : topicsOf(entities.get(id) ?? {}));
   const dateOf = id => {
     const date = entities.get(id)?.date ?? parseDate(threads.get(id)?.date);
     return date && !isNaN(date) ? date.getTime() : null;
   };
   const near = new Set(target ? threadsOf(target) : []);
-  const mine = new Set(target ? projectsAt(target) : []);
+  const mine = new Set(target ? topicsAt(target) : []);
   const at = (target ? dateOf(target) : null) ?? now.getTime();
   const key = id => {
     const date = dateOf(id);
     const tier = threadsOf(id).some(thread => near.has(thread)) ? 0
-      : projectsAt(id).some(project => mine.has(project)) ? 1 : 2;
+      : topicsAt(id).some(topic => mine.has(topic)) ? 1 : 2;
     return [entities.get(id)?.event ? 1 : 0, tier, date === null ? Infinity : Math.abs(date - at)];
   };
   const keys = new Map(ids.map(id => [id, key(id)]));
@@ -182,14 +182,14 @@ export function likelyFirst(target, ids, now = new Date()) {
 }
 
 // ----------------------------------------------------------------------------
-// The projects something new for `target` (an entity or thread id, or none)
+// The topics something new for `target` (an entity or thread id, or none)
 // starts in: its own (a thread's, its members'), else the one selected in the
-// sidebar (`projectScope`).
-export function projectsFor(target) {
+// sidebar (`topicScope`).
+export function topicsFor(target) {
   const doc = target ? getMeta(target) : null;
-  const own = doc ? doc.projects ?? [] : threads.has(target) ? threadProjects(target) : [];
+  const own = doc ? doc.topics ?? [] : threads.has(target) ? threadTopics(target) : [];
   if (own.length) return own;
-  const scope = projectScope();
+  const scope = topicScope();
   return scope ? [scope] : [];
 }
 
@@ -297,10 +297,10 @@ export function isAiConversation(doc) {
   return doc?.kind === 'conversation' && sourceKind(doc.source) === 'ai';
 }
 
-// Whether `doc` is such a conversation about a project or nothing in
+// Whether `doc` is such a conversation about a topic or nothing in
 // particular: the Assistant lens shows it, not the panel.
 export function isLensConversation(doc) {
-  return isAiConversation(doc) && (!doc.linked_to || projects.has(doc.linked_to));
+  return isAiConversation(doc) && (!doc.linked_to || topics.has(doc.linked_to));
 }
 
 // The conversations linked to `item` (null: linked to nothing), newest first.

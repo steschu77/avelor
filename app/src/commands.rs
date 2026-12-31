@@ -225,8 +225,8 @@ const COMMANDS: &[Command] = &[
     command("create_thread", |c| {
         c.with(|app, req, a: NewThread| structure::create_thread(app, req, a.title, a.members))
     }),
-    command("create_project", |c| c.with(structure::create_project)),
-    command("set_project", |c| c.with(structure::set_project)),
+    command("create_topic", |c| c.with(structure::create_topic)),
+    command("set_topic", |c| c.with(structure::set_topic)),
     command("join_thread", |c| {
         c.with(|app, req, a: InThread| {
             structure::membership(

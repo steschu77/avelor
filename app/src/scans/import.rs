@@ -28,9 +28,9 @@ use crate::watches::FolderFile;
 pub(crate) struct ImportRequest {
     pub(super) watch: Id,
     pub(super) docs: Vec<NewDocument>,
-    /// The projects the documents go into.
+    /// The topics the documents go into.
     #[serde(default)]
-    projects: Vec<Id>,
+    topics: Vec<Id>,
 }
 
 // ----------------------------------------------------------------------------
@@ -76,7 +76,7 @@ pub(super) struct NotImported<'a> {
 }
 
 // ----------------------------------------------------------------------------
-/// `scan_import {watch, docs, projects?}`: import each document into `Scans/`
+/// `scan_import {watch, docs, topics?}`: import each document into `Scans/`
 /// from its pages' text (`scan_document`), its file kept beside it as
 /// import.md#import-scans says (`write_document`). Answers `{imported,
 /// failed}` after an `entity` event per document written; then, with the
@@ -106,7 +106,7 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     for doc in &request.docs {
         let written = match doc.replace {
             Some(id) => replace_document(app, watch, &root, doc, id).map(|id| (id, false)),
-            None => write_document(app, watch, &root, doc, &request.projects, keep),
+            None => write_document(app, watch, &root, doc, &request.topics, keep),
         };
         match written {
             Ok((id, unread)) => reply.imported.push(Imported {
@@ -134,7 +134,7 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
 }
 
 // ----------------------------------------------------------------------------
-/// Write the document of `doc`'s pages in `projects`, with its file beside it
+/// Write the document of `doc`'s pages in `topics`, with its file beside it
 /// if `keep` (`Index::create_with_original`): one page's file, or a PDF of its
 /// pages' images; an encrypted PDF always keeps its file, marked so, and a
 /// document with a page not read. Its id, and whether it has no text for such
@@ -144,7 +144,7 @@ fn write_document(
     watch: Id,
     root: &Path,
     doc: &NewDocument,
-    projects: &[Id],
+    topics: &[Id],
     keep: bool,
 ) -> Result<(Id, bool), Text> {
     let origin = (!app.watches.is_picked(watch)).then_some(watch);
@@ -160,7 +160,7 @@ fn write_document(
         if unread && original.is_none() {
             return Err(Text::new("scans.unread_unkept"));
         }
-        let mut document = scan_document(origin, &doc.title, projects, &pages);
+        let mut document = scan_document(origin, &doc.title, topics, &pages);
         if pages.iter().any(|page| page.encrypted) {
             document.set_original(Original {
                 encrypted: true,
@@ -341,14 +341,14 @@ fn gather_pages<'a>(
 }
 
 // ----------------------------------------------------------------------------
-/// The document of `pages`, in order, in `projects`, imported from the watch
+/// The document of `pages`, in order, in `topics`, imported from the watch
 /// `watch`, or from a picked folder for `None`:
 /// titled `title` if one was typed; dated by its first page; its text the pages' text, a blank line
 /// between them; its source `scan: {watch, origin: [files], hash: [...]}`.
 pub(super) fn scan_document(
     watch: Option<Id>,
     title: &str,
-    projects: &[Id],
+    topics: &[Id],
     pages: &[ScanPage],
 ) -> Document {
     let first = pages.first();
@@ -366,8 +366,8 @@ pub(super) fn scan_document(
         hash: OneOrMany::from_vec(hashes),
         ..Scan::default()
     });
-    let projects = projects.to_vec();
-    let mut document = Document::create(roles, source, title, projects, FileFormat::Markdown);
+    let topics = topics.to_vec();
+    let mut document = Document::create(roles, source, title, topics, FileFormat::Markdown);
     if let Some(first) = first {
         document.set_date(first.taken);
     }

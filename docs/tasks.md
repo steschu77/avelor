@@ -23,7 +23,7 @@ list's tasks go into a folder named after it beside it, `Tasks/Shopping/`.
   ticked off there becomes Done, with Google's time, and one reopened there
   To do; an open one keeps its status. Google knows no time of day: one set
   here stays while the day is the same, which is the day on this PC's clock
-  (`sys::utc_offset`). Assignee, projects, labels and
+  (`sys::utc_offset`). Assignee, topics, labels and
   classification are the vault's alone.
 - **The text** in Google is the markdown itself. A single line break there is
   a hard break here (`markdown::hard_breaks`).
@@ -82,7 +82,7 @@ changed here since the last one:
 With Read access, Google keeps its tasks as they are: title, text, due day,
 list and whether one is done can't be changed here, nor the task deleted, as
 Google's next change would bring it back (`tasks::kept_by_google`); its
-assignee, labels, projects, links and which open status it has can. No task is
+assignee, labels, topics, links and which open status it has can. No task is
 made in such a list. While a list doesn't sync (unchecked, its account signed
 out), its tasks can be changed, and the changes wait.
 

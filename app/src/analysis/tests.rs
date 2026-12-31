@@ -39,7 +39,7 @@ fn ctx() -> Context {
             "Steuer".into(),
             "Bank".into(),
         ],
-        projects: vec![
+        topics: vec![
             (Id::parse(FLAT).unwrap(), "Wohnung Köln".into()),
             (Id::parse(OLD).unwrap(), "Auto".into()),
         ],
@@ -62,7 +62,7 @@ fn email_file(id: &str, subject: &str, labels: &str) -> String {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn the_context_holds_the_labels_in_use_and_the_active_projects() {
+fn the_context_holds_the_labels_in_use_and_the_active_topics() {
     let files = [
         (
             "Email/a.md",
@@ -73,12 +73,12 @@ fn the_context_holds_the_labels_in_use_and_the_active_projects() {
             email_file(EMAIL_2, "B", "tags: [rechnungen]\n"),
         ),
         (
-            "Projects/f.md",
-            format!("---\nid: {FLAT}\ntitle: Wohnung\nproject: {{}}\n---\n"),
+            "Topics/f.md",
+            format!("---\nid: {FLAT}\ntitle: Wohnung\ntopic: {{}}\n---\n"),
         ),
         (
-            "Projects/o.md",
-            format!("---\nid: {OLD}\ntitle: Altes Auto\nproject: {{}}\narchived: true\n---\n"),
+            "Topics/o.md",
+            format!("---\nid: {OLD}\ntitle: Altes Auto\ntopic: {{}}\narchived: true\n---\n"),
         ),
         (
             "Documents/s.md",
@@ -97,7 +97,7 @@ fn the_context_holds_the_labels_in_use_and_the_active_projects() {
         "most used first, spelled as first seen"
     );
     assert_eq!(
-        ctx.projects,
+        ctx.topics,
         [(Id::parse(FLAT).unwrap(), "Wohnung".to_string())]
     );
     assert!(ctx.types.starts_with(&["bill".to_string()]));
@@ -294,7 +294,7 @@ fn an_attachments_answer_takes_a_listed_type_and_its_own_date() {
         "that day at noon UTC"
     );
     assert_eq!(lite.labels, ["Rechnungen"]);
-    assert_eq!(lite.projects, [Id::parse(OLD).unwrap()]);
+    assert_eq!(lite.topics, [Id::parse(OLD).unwrap()]);
 
     assert_eq!(
         read(r#"{"type": "Mahnung"}"#).doc_type,
@@ -404,8 +404,8 @@ fn the_answer_is_read_against_the_lists() {
         ["Rechnungen", "Umzug", "Steuer"],
         "known, once, three"
     );
-    let projects = [Id::parse(FLAT).unwrap(), Id::parse(OLD).unwrap()];
-    assert_eq!(lite.projects, projects);
+    let topics = [Id::parse(FLAT).unwrap(), Id::parse(OLD).unwrap()];
+    assert_eq!(lite.topics, topics);
 
     let lite = |answer: &str, title: &str| parse(answer, AnalysisLevel::Lite, &ctx(), title, None);
     let same = lite(r#"{"title": " Abschlag ", "labels": "Bank"}"#, "Abschlag");
@@ -414,7 +414,7 @@ fn the_answer_is_read_against_the_lists() {
         Lite {
             title: None,
             labels: vec!["Bank".into()],
-            projects: vec![],
+            topics: vec![],
             ..Lite::default()
         },
         "the email's own title is no change; one label as a string"
@@ -642,11 +642,11 @@ fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
     );
     doc.set_labels(vec!["umzug".into()]);
     let flat = Id::parse(FLAT).unwrap();
-    doc.join_project(flat);
+    doc.join_topic(flat);
     let lite = Lite {
         title: Some("Abschlag Oktober".into()),
         labels: vec!["Umzug".into(), "Rechnungen".into()],
-        projects: vec![flat, Id::parse(OLD).unwrap()],
+        topics: vec![flat, Id::parse(OLD).unwrap()],
         ..Lite::default()
     };
     apply_lite(&mut doc, &lite);
@@ -654,7 +654,7 @@ fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
     let email = doc.roles().email.clone().unwrap();
     assert_eq!(email.subject.as_deref(), Some("AW: Abschlag"));
     assert_eq!(doc.labels(), ["umzug", "Rechnungen"]);
-    assert_eq!(doc.projects(), [flat, Id::parse(OLD).unwrap()]);
+    assert_eq!(doc.topics(), [flat, Id::parse(OLD).unwrap()]);
 
     let again = Lite {
         title: Some("Abschlag".into()),
@@ -667,7 +667,7 @@ fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
 // ----------------------------------------------------------------------------
 /// A vault with an Ollama account at `address` offering `m` (with
 /// `extra` lines in its block), two emails, an email with labels and a
-/// project.
+/// topic.
 fn with_emails(name: &str, address: &str, extra: &str) -> Harness {
     let account =
         format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n{extra}");
@@ -683,8 +683,8 @@ fn with_emails(name: &str, address: &str, extra: &str) -> Harness {
             email_file(&Id::generate().to_string(), "C", "tags: [Rechnungen]\n"),
         ),
         (
-            "Projects/f.md",
-            format!("---\nid: {FLAT}\ntitle: Wohnung\nproject: {{}}\n---\n"),
+            "Topics/f.md",
+            format!("---\nid: {FLAT}\ntitle: Wohnung\ntopic: {{}}\n---\n"),
         ),
     ];
     Harness::with_vault(name, &files)
@@ -734,7 +734,7 @@ fn of<'a>(sent: &'a [Value], ev: &str) -> Vec<&'a Value> {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn an_analysis_writes_the_title_labels_and_projects() {
+fn an_analysis_writes_the_title_labels_and_topics() {
     let answer = r#"{"title": "Abschlag Oktober", "labels": ["rechnungen"], "projects": ["Wohnung"], "reply": "Danke!"}"#;
     let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
     let mut h = with_emails("analysis-run", &address, "");
@@ -788,8 +788,8 @@ fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
         ),
         ("Email/b.md", sorted),
         (
-            "Projects/f.md",
-            format!("---\nid: {FLAT}\ntitle: Wohnung\nproject: {{}}\n---\n"),
+            "Topics/f.md",
+            format!("---\nid: {FLAT}\ntitle: Wohnung\ntopic: {{}}\n---\n"),
         ),
     ];
     let mut h = Harness::with_vault("analysis-refill", &files);
@@ -815,7 +815,7 @@ fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
     assert!(!text.contains("title:"), "asked for the type alone: {text}");
     assert!(
         text.contains("- Umzug") && !text.contains("Rechnungen") && !text.contains(FLAT),
-        "its labels and projects stay: {text}"
+        "its labels and topics stay: {text}"
     );
     assert!(
         !h.vault().join("Conversations").exists(),

@@ -30,7 +30,7 @@ function pass(ms) {
 }
 
 const receive = (ev, data) => globalThis.host.receive(JSON.stringify({ ev, data }));
-const doc = (id, title = id) => ({ id, kind: 'document', title, path: `${id}.doc.md`, projects: [], labels: [], threads: [] });
+const doc = (id, title = id) => ({ id, kind: 'document', title, path: `${id}.doc.md`, topics: [], labels: [], threads: [] });
 const rev = () => store.getState().entities_rev;
 
 // What the lenses render takes: the clock moves on while they do.

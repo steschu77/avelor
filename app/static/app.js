@@ -65,9 +65,9 @@ restoreLens();
 restoreSelection(revealInDocuments);
 
 // The lenses and the sidebar follow the model (model/events.js): the
-// entities as they are now, the projects, accounts and folder watches the
-// sidebar lists, the threads and projects the Documents lens groups by
-// (`commitThreadChange`), the projects the Timeline lens's rows name,
+// entities as they are now, the topics, accounts and folder watches the
+// sidebar lists, the threads and topics the Documents lens groups by
+// (`commitThreadChange`), the topics the Timeline lens's rows name,
 // those the Bank lens's transactions are in through their links, and those
 // the People lens's contacts are in; the Bank lens also follows the watches
 // (an account's source).
@@ -75,9 +75,9 @@ store.subscribe(state => state.entities_rev, () => {
   invalidateLenses();
   scheduleRenderSidebar();
 });
-store.subscribe([state => state.projects_rev, state => state.accounts_rev, state => state.watches_rev],
+store.subscribe([state => state.topics_rev, state => state.accounts_rev, state => state.watches_rev],
   () => scheduleRenderSidebar());
-store.subscribe([state => state.cards_rev, state => state.projects_rev],
+store.subscribe([state => state.cards_rev, state => state.topics_rev],
   () => invalidateLenses('documents', 'timeline', 'bank', 'people'));
 store.subscribe(state => state.watches_rev, () => invalidateLenses('bank'));
 
@@ -100,7 +100,7 @@ store.subscribe(state => state.dirty_docs, dirty_docs => {
 // The filter changed: re-render the filtered lenses and the sidebar's
 // highlights.
 store.subscribe(
-  [state => state.selected_project, state => state.selected_source, state => state.selected_labels,
+  [state => state.selected_topic, state => state.selected_source, state => state.selected_labels,
     state => state.word_filter],
   () => {
     invalidateLenses();

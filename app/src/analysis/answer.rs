@@ -12,9 +12,9 @@ use crate::feature_settings::AnalysisLevel;
 use crate::texts::Text;
 
 const DAY_SECONDS: i64 = 86_400;
-/// The most labels and projects one email gets.
+/// The most labels and topics one email gets.
 const LABELS_PER_EMAIL: usize = 3;
-const PROJECTS_PER_EMAIL: usize = 2;
+const TOPICS_PER_EMAIL: usize = 2;
 /// A longer title is cut.
 pub(super) const TITLE_CHARS: usize = 120;
 /// The most points to check, questions and tasks one email gets, and how
@@ -33,8 +33,8 @@ pub struct Lite {
     pub title: Option<String>,
     /// Labels in use, as the vault spells them.
     pub labels: Vec<String>,
-    /// Active projects.
-    pub projects: Vec<Id>,
+    /// Active topics.
+    pub topics: Vec<Id>,
     /// One of `Context::types`.
     pub doc_type: Option<String>,
     /// An attachment's own date.
@@ -154,7 +154,7 @@ fn object_in(answer: &str) -> std::result::Result<Value, Text> {
 
 // ----------------------------------------------------------------------------
 /// What an email's answer `object` and an attachment's share: a title trimmed
-/// and cut, dropped if empty or `title`; the labels and projects from the
+/// and cut, dropped if empty or `title`; the labels and topics from the
 /// lists of `ctx` only, matched in any case, each once, the first few kept.
 fn shared_part(object: &Value, ctx: &Context, title: &str) -> Lite {
     let new_title = object["title"]
@@ -171,19 +171,19 @@ fn shared_part(object: &Value, ctx: &Context, title: &str) -> Lite {
     }
     labels.truncate(LABELS_PER_EMAIL);
 
-    let mut projects: Vec<Id> = Vec::new();
+    let mut topics: Vec<Id> = Vec::new();
     for name in names(&object["projects"]) {
-        let found = ctx.projects.iter().find(|(_, t)| same(t, name));
-        if let Some((id, _)) = found.filter(|(id, _)| !projects.contains(id)) {
-            projects.push(*id);
+        let found = ctx.topics.iter().find(|(_, t)| same(t, name));
+        if let Some((id, _)) = found.filter(|(id, _)| !topics.contains(id)) {
+            topics.push(*id);
         }
     }
-    projects.truncate(PROJECTS_PER_EMAIL);
+    topics.truncate(TOPICS_PER_EMAIL);
 
     Lite {
         title: new_title,
         labels,
-        projects,
+        topics,
         ..Lite::default()
     }
 }

@@ -8,7 +8,7 @@ use super::steps::Place;
 use super::trash::{trash_prefix, untrashed};
 use super::*;
 use crate::change::Change;
-use crate::envelope::{Bare, Conversation, DocumentType, Project, Roles, Task, Transaction};
+use crate::envelope::{Bare, Conversation, DocumentType, Roles, Task, Topic, Transaction};
 use crate::schema::layout;
 
 // ----------------------------------------------------------------------------
@@ -23,15 +23,15 @@ fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
 
     let proj_id = Id::generate();
     write(
-        "Projects/kitchen.yaml",
-        &format!("id: {proj_id}\nproject: {{}}\ntitle: Kitchen renovation\n"),
+        "Topics/kitchen.yaml",
+        &format!("id: {proj_id}\ntopic: {{}}\ntitle: Kitchen renovation\n"),
     );
 
     let doc_id = Id::generate();
     write(
         "Notes/plan.md",
         &format!(
-            "---\nid: {doc_id}\ndocument:\n  type: note\ntitle: Plan\nprojects: [{proj_id}]\ntags: [home]\n---\nBody\n"
+            "---\nid: {doc_id}\ndocument:\n  type: note\ntitle: Plan\ntopics: [{proj_id}]\ntags: [home]\n---\nBody\n"
         ),
     );
 
@@ -39,7 +39,7 @@ fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
     write(
         "Anywhere/nested/task.md",
         &format!(
-            "---\nid: {task_id}\ntitle: Order countertop\ntask:\n  status: in-progress\nprojects: [{proj_id}]\n---\nNotes\n"
+            "---\nid: {task_id}\ntitle: Order countertop\ntask:\n  status: in-progress\ntopics: [{proj_id}]\n---\nNotes\n"
         ),
     );
 
@@ -61,7 +61,7 @@ fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
     let obs_id = Id::generate();
     write(
         ".obsidian/config.yaml",
-        &format!("id: {obs_id}\nproject: {{}}\n"),
+        &format!("id: {obs_id}\ntopic: {{}}\n"),
     );
 
     (root, proj_id, doc_id, task_id, cont_id, rec_id, obs_id)
@@ -74,10 +74,10 @@ fn indexes_a_vault() {
 
     let index = Index::build(&root);
 
-    let project = index.get(&proj_id).unwrap();
-    assert!(project.roles().project.is_some());
-    assert_eq!(project.kind(), DocumentType::Project);
-    assert_eq!(project.title(), "Kitchen renovation");
+    let topic = index.get(&proj_id).unwrap();
+    assert!(topic.roles().topic.is_some());
+    assert_eq!(topic.kind(), DocumentType::Topic);
+    assert_eq!(topic.title(), "Kitchen renovation");
 
     let plan = index.get(&doc_id).unwrap();
     assert_eq!(
@@ -575,25 +575,25 @@ fn created_thread_and_membership_survive_reindexing() {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn created_project_survives_reindexing() {
+fn created_topic_survives_reindexing() {
     let (root, _) = thread_vault();
     let mut index = Index::build(&root);
 
     let mut changes = Changes::default();
-    let blueprint = Project {
+    let blueprint = Topic {
         blueprint: Some("travel".into()),
         checks: vec!["budget".into()],
         labels: vec!["travel".into()],
-        ..Project::default()
+        ..Topic::default()
     };
-    let project = index
-        .create_project("New project".into(), blueprint.clone(), &mut changes)
+    let topic = index
+        .create_topic("New topic".into(), blueprint.clone(), &mut changes)
         .unwrap();
-    assert_eq!(changes.created, [project]);
+    assert_eq!(changes.created, [topic]);
     assert!(changes.saved.is_empty());
 
-    let entry = index.entry(&project).unwrap();
-    assert!(entry.local.starts_with("Projects"));
+    let entry = index.entry(&topic).unwrap();
+    assert!(entry.local.starts_with("Topics"));
     let name = entry
         .local
         .file_name()
@@ -601,16 +601,16 @@ fn created_project_survives_reindexing() {
         .to_string_lossy()
         .to_string();
     assert!(
-        name.contains(".new-project.") && name.ends_with(".prj.md"),
+        name.contains(".new-topic.") && name.ends_with(".tpc.md"),
         "{name}"
     );
     assert!(entry.is_writable());
 
     let reindexed = Index::build(&root);
-    let doc = reindexed.get(&project).unwrap();
-    assert_eq!(doc.kind(), DocumentType::Project);
-    assert_eq!(doc.title(), "New project");
-    assert_eq!(doc.roles().project.as_ref(), Some(&blueprint));
+    let doc = reindexed.get(&topic).unwrap();
+    assert_eq!(doc.kind(), DocumentType::Topic);
+    assert_eq!(doc.title(), "New topic");
+    assert_eq!(doc.roles().topic.as_ref(), Some(&blueprint));
 
     fs::remove_dir_all(&root).ok();
 }
@@ -916,7 +916,7 @@ fn new_refuses_other_types_and_unknown_references() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
     let refused = [
-        (roles("project: {}"), "Move", vec![], "roles"),
+        (roles("topic: {}"), "Move", vec![], "roles"),
         (roles("thread: {}"), "Trip", vec![], "roles"),
         (Roles::default(), "Nothing", vec![], "roles"),
         (roles("event: {}"), "No start", vec![], "event.start"),
@@ -929,13 +929,13 @@ fn new_refuses_other_types_and_unknown_references() {
             vec![],
             "event.calendar",
         ),
-        (roles("task: {}"), "Not a project", vec![ids[0]], "projects"),
+        (roles("task: {}"), "Not a topic", vec![ids[0]], "topics"),
     ];
-    for (roles, title, projects, arg) in refused {
+    for (roles, title, topics, arg) in refused {
         let new = NewEntity {
             roles,
             title: title.into(),
-            projects,
+            topics,
             ..Default::default()
         };
         let mut changes = Changes::default();
@@ -954,7 +954,7 @@ fn new_refuses_other_types_and_unknown_references() {
     let refused = index.create_new(unknown, &mut Changes::default());
     assert!(matches!(refused, Err(Error::InvalidArgument { ref arg }) if arg == "linked_to"));
     assert_eq!(index.all().len(), 3, "nothing written");
-    for folder in [layout::TASKS, layout::PROJECTS, layout::CREATED_EVENTS] {
+    for folder in [layout::TASKS, layout::TOPICS, layout::CREATED_EVENTS] {
         assert!(!root.join(folder).exists(), "{folder}");
     }
 
@@ -1135,67 +1135,67 @@ fn deleting_refuses_read_only_files_and_threads() {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn deleting_a_project_takes_it_out_of_its_members_first() {
+fn deleting_a_topic_takes_it_out_of_its_members_first() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
     let mut changes = Changes::default();
-    let project = index
-        .create_project("P".into(), Project::default(), &mut changes)
+    let topic = index
+        .create_topic("P".into(), Topic::default(), &mut changes)
         .unwrap();
-    let joined = index.join_project(&ids[0], &project, &mut changes);
+    let joined = index.join_topic(&ids[0], &topic, &mut changes);
     assert_eq!(joined.unwrap(), SaveOutcome::Saved);
     let created = index.create_thread("T".into(), &ids[1..3], &mut changes);
     assert_eq!(created.unwrap(), SaveOutcome::Saved);
     let thread = changes.created[0];
-    // a thread file written before threads lost their own projects
-    let joined = index.join_project(&thread, &project, &mut changes);
+    // a thread file written before threads lost their own topics
+    let joined = index.join_topic(&thread, &topic, &mut changes);
     assert_eq!(joined.unwrap(), SaveOutcome::Saved);
-    let local = index.entry(&project).unwrap().local.clone();
+    let local = index.entry(&topic).unwrap().local.clone();
 
     let mut changes = Changes::default();
     assert_eq!(
-        index.delete(&project, &mut changes).unwrap(),
+        index.delete(&topic, &mut changes).unwrap(),
         SaveOutcome::Saved
     );
     assert_eq!(changes.saved, [ids[0], thread], "a thread is a member too");
-    assert_eq!(changes.trashed, [project]);
-    assert!(index.get(&project).is_none());
-    assert!(index.members_of(&project).is_empty());
+    assert_eq!(changes.trashed, [topic]);
+    assert!(index.get(&topic).is_none());
+    assert!(index.members_of(&topic).is_empty());
     assert!(root.join(".trash").join(&local).exists());
-    assert!(Index::build(&root).members_of(&project).is_empty());
+    assert!(Index::build(&root).members_of(&topic).is_empty());
 
     fs::remove_dir_all(&root).ok();
 }
 
 // ----------------------------------------------------------------------------
 #[test]
-fn deleting_a_project_writes_nothing_unless_every_member_can_leave() {
+fn deleting_a_topic_writes_nothing_unless_every_member_can_leave() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
     let mut changes = Changes::default();
-    let project = index
-        .create_project("P".into(), Project::default(), &mut changes)
+    let topic = index
+        .create_topic("P".into(), Topic::default(), &mut changes)
         .unwrap();
     for id in &ids[0..2] {
-        let joined = index.join_project(id, &project, &mut changes);
+        let joined = index.join_topic(id, &topic, &mut changes);
         assert_eq!(joined.unwrap(), SaveOutcome::Saved);
     }
 
     let mut changes = Changes::default();
     index.documents[index.by_id[&ids[1]]].readonly = true;
-    let err = index.delete(&project, &mut changes);
+    let err = index.delete(&topic, &mut changes);
     assert!(matches!(err, Err(Error::NotWritable { .. })));
     index.documents[index.by_id[&ids[1]]].readonly = false;
 
     let path = index.entry(&ids[1]).unwrap().path.clone();
     let theirs = fs::read_to_string(&path).unwrap() + "Changed outside\n";
     fs::write(&path, theirs).unwrap();
-    let outcome = index.delete(&project, &mut changes).unwrap();
+    let outcome = index.delete(&topic, &mut changes).unwrap();
     assert_eq!(outcome, SaveOutcome::Conflict(ids[1]));
 
     assert!(changes.saved.is_empty() && changes.trashed.is_empty());
-    assert_eq!(index.members_of(&project).len(), 2);
-    assert!(index.entry(&project).unwrap().path.exists());
+    assert_eq!(index.members_of(&topic).len(), 2);
+    assert!(index.entry(&topic).unwrap().path.exists());
 
     fs::remove_dir_all(&root).ok();
 }
@@ -1698,20 +1698,20 @@ fn an_original_is_only_a_plain_name_and_never_an_entity() {
 #[test]
 fn setting_a_title_rewrites_any_entity() {
     let (root, ids) = thread_vault();
-    let project = Id::generate();
+    let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {project}\nproject: {{}}\ntitle: P\n"),
+        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
     )
     .unwrap();
     let mut index = Index::build(&root);
 
     let mut changes = Changes::default();
-    let titled = index.set_title(&project, "  Kitchen  ".into(), &mut changes);
+    let titled = index.set_title(&topic, "  Kitchen  ".into(), &mut changes);
     assert_eq!(titled.unwrap(), SaveOutcome::Saved);
     let titled = index.set_title(&ids[0], "Renamed".into(), &mut changes);
     assert_eq!(titled.unwrap(), SaveOutcome::Saved);
-    assert_eq!(changes.saved, [project, ids[0]]);
+    assert_eq!(changes.saved, [topic, ids[0]]);
     let yaml = fs::read_to_string(root.join("p.yaml")).unwrap();
     assert!(yaml.contains("title: Kitchen\n"), "{yaml}");
     let md = fs::read_to_string(root.join("Notes/n0.md")).unwrap();
@@ -1734,7 +1734,7 @@ fn setting_a_title_rewrites_any_entity() {
     assert!(!md.contains("title"), "{md}");
     let reindexed = Index::build(&root);
     assert_eq!(reindexed.get(&ids[1]).unwrap().title(), "");
-    assert_eq!(reindexed.get(&project).unwrap().title(), "Kitchen");
+    assert_eq!(reindexed.get(&topic).unwrap().title(), "Kitchen");
 
     let err = index.set_title(&Id::generate(), "X".into(), &mut changes);
     assert!(matches!(err, Err(Error::NotFound)));
@@ -1746,42 +1746,42 @@ fn setting_a_title_rewrites_any_entity() {
 #[test]
 fn starring_rewrites_any_entity() {
     let (root, ids) = thread_vault();
-    let project = Id::generate();
+    let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {project}\nproject: {{}}\ntitle: P\n"),
+        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
     )
     .unwrap();
     let mut index = Index::build(&root);
 
     let mut changes = Changes::default();
     assert_eq!(
-        index.set_starred(&project, true, &mut changes).unwrap(),
+        index.set_starred(&topic, true, &mut changes).unwrap(),
         SaveOutcome::Saved
     );
     assert_eq!(
         index.set_starred(&ids[0], true, &mut changes).unwrap(),
         SaveOutcome::Saved
     );
-    assert_eq!(changes.saved, [project, ids[0]]);
+    assert_eq!(changes.saved, [topic, ids[0]]);
     let yaml = fs::read_to_string(root.join("p.yaml")).unwrap();
     assert!(yaml.contains("starred: true\n"), "{yaml}");
     let reindexed = Index::build(&root);
-    assert!(reindexed.get(&project).unwrap().starred());
+    assert!(reindexed.get(&topic).unwrap().starred());
     assert!(!reindexed.get(&ids[1]).unwrap().starred());
 
     // Starring again writes nothing; unstarring removes the key.
     let mut changes = Changes::default();
     assert_eq!(
-        index.set_starred(&project, true, &mut changes).unwrap(),
+        index.set_starred(&topic, true, &mut changes).unwrap(),
         SaveOutcome::Unchanged
     );
     assert!(changes.saved.is_empty());
     assert_eq!(
-        index.set_starred(&project, false, &mut changes).unwrap(),
+        index.set_starred(&topic, false, &mut changes).unwrap(),
         SaveOutcome::Saved
     );
-    assert_eq!(changes.saved, [project]);
+    assert_eq!(changes.saved, [topic]);
     let yaml = fs::read_to_string(root.join("p.yaml")).unwrap();
     assert!(!yaml.contains("starred"), "{yaml}");
 
@@ -1795,27 +1795,27 @@ fn starring_rewrites_any_entity() {
 #[test]
 fn archiving_writes_the_flag_and_unarchiving_removes_it() {
     let (root, _) = thread_vault();
-    let project = Id::generate();
+    let topic = Id::generate();
     let path = root.join("p.yaml");
-    fs::write(&path, format!("id: {project}\nproject: {{}}\ntitle: P\n")).unwrap();
+    fs::write(&path, format!("id: {topic}\ntopic: {{}}\ntitle: P\n")).unwrap();
     let mut index = Index::build(&root);
 
     let mut changes = Changes::default();
     assert_eq!(
-        index.set_archived(&project, true, &mut changes).unwrap(),
+        index.set_archived(&topic, true, &mut changes).unwrap(),
         SaveOutcome::Saved
     );
-    assert_eq!(changes.saved, [project]);
-    assert!(Index::build(&root).get(&project).unwrap().archived());
+    assert_eq!(changes.saved, [topic]);
+    assert!(Index::build(&root).get(&topic).unwrap().archived());
 
     // Archiving again writes nothing; unarchiving removes the key.
     let mut changes = Changes::default();
     assert_eq!(
-        index.set_archived(&project, true, &mut changes).unwrap(),
+        index.set_archived(&topic, true, &mut changes).unwrap(),
         SaveOutcome::Unchanged
     );
     assert_eq!(
-        index.set_archived(&project, false, &mut changes).unwrap(),
+        index.set_archived(&topic, false, &mut changes).unwrap(),
         SaveOutcome::Saved
     );
     let text = fs::read_to_string(&path).unwrap();
@@ -1826,58 +1826,58 @@ fn archiving_writes_the_flag_and_unarchiving_removes_it() {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn leaving_a_project_rewrites_the_member() {
+fn leaving_a_topic_rewrites_the_member() {
     let (root, ids) = thread_vault();
-    let project = Id::generate();
+    let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {project}\nproject: {{}}\ntitle: P\n"),
+        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
     )
     .unwrap();
     let p = root.join("Notes/n0.md");
     let text = fs::read_to_string(&p).unwrap().replacen(
         "title:",
-        &format!("projects: [{project}]\ntitle:"),
+        &format!("topics: [{topic}]\ntitle:"),
         1,
     );
     fs::write(&p, text).unwrap();
     let mut index = Index::build(&root);
-    assert_eq!(index.members_of(&project).len(), 1);
+    assert_eq!(index.members_of(&topic).len(), 1);
 
     let mut changes = Changes::default();
-    let err = index.leave_project(&ids[0], &ids[1], &mut changes);
-    assert!(matches!(err, Err(Error::WrongKind)), "not a project");
-    let left = index.leave_project(&ids[0], &project, &mut changes);
+    let err = index.leave_topic(&ids[0], &ids[1], &mut changes);
+    assert!(matches!(err, Err(Error::WrongKind)), "not a topic");
+    let left = index.leave_topic(&ids[0], &topic, &mut changes);
     assert_eq!(left.unwrap(), SaveOutcome::Saved);
     assert_eq!(changes.saved, [ids[0]]);
-    assert!(Index::build(&root).members_of(&project).is_empty());
+    assert!(Index::build(&root).members_of(&topic).is_empty());
 
     fs::remove_dir_all(&root).ok();
 }
 
 // ----------------------------------------------------------------------------
 #[test]
-fn joining_a_project_rewrites_the_member() {
+fn joining_a_topic_rewrites_the_member() {
     let (root, ids) = thread_vault();
-    let project = Id::generate();
+    let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {project}\nproject: {{}}\ntitle: P\n"),
+        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
     )
     .unwrap();
     let mut index = Index::build(&root);
 
     let mut changes = Changes::default();
-    let err = index.join_project(&ids[0], &ids[1], &mut changes);
-    assert!(matches!(err, Err(Error::WrongKind)), "not a project");
-    let joined = index.join_project(&ids[0], &project, &mut changes);
+    let err = index.join_topic(&ids[0], &ids[1], &mut changes);
+    assert!(matches!(err, Err(Error::WrongKind)), "not a topic");
+    let joined = index.join_topic(&ids[0], &topic, &mut changes);
     assert_eq!(joined.unwrap(), SaveOutcome::Saved);
     assert_eq!(changes.saved, [ids[0]]);
-    assert_eq!(Index::build(&root).members_of(&project).len(), 1);
+    assert_eq!(Index::build(&root).members_of(&topic).len(), 1);
 
     // Joining again changes nothing, so nothing is written.
     let mut changes = Changes::default();
-    let joined = index.join_project(&ids[0], &project, &mut changes);
+    let joined = index.join_topic(&ids[0], &topic, &mut changes);
     assert_eq!(joined.unwrap(), SaveOutcome::Unchanged);
     assert!(changes.saved.is_empty());
 
@@ -2710,7 +2710,7 @@ fn a_conflict_puts_back_everything_an_edit_changed() {
         doc.set_starred(true);
         doc.set_date(DateTime::now());
         doc.set_event(Some(Event::default()));
-        doc.join_project(Id::generate());
+        doc.join_topic(Id::generate());
         doc.set_content("Mine\n".into());
     });
     assert_eq!(edited.unwrap(), SaveOutcome::Conflict(ids[0]));
@@ -2879,11 +2879,11 @@ fn a_new_file_is_taken_away_and_made_again() {
     let (root, _) = thread_vault();
     let mut index = Index::build(&root);
     let mut step = Changes::default();
-    let project = index
-        .create_project("Move".into(), Project::default(), &mut step)
+    let topic = index
+        .create_topic("Move".into(), Topic::default(), &mut step)
         .unwrap();
     let mut titled = Changes::default();
-    let renamed = index.set_title(&project, "Moving".into(), &mut titled);
+    let renamed = index.set_title(&topic, "Moving".into(), &mut titled);
     assert_eq!(renamed.unwrap(), SaveOutcome::Saved);
     let mut files = FileStep::joined(step.files, titled.files);
     let [
@@ -2905,8 +2905,8 @@ fn a_new_file_is_taken_away_and_made_again() {
         index.replay(&mut files, Op::Undo, &mut changes).unwrap(),
         SaveOutcome::Saved
     );
-    assert_eq!(changes.trashed, [project]);
-    assert!(!path.exists() && index.get(&project).is_none());
+    assert_eq!(changes.trashed, [topic]);
+    assert!(!path.exists() && index.get(&topic).is_none());
     assert!(
         root.join(".trash").join(local_path).exists(),
         "in the trash"
@@ -2918,14 +2918,14 @@ fn a_new_file_is_taken_away_and_made_again() {
         SaveOutcome::Saved
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), made);
-    assert_eq!(index.get(&project).unwrap().title(), "Moving");
+    assert_eq!(index.get(&topic).unwrap().title(), "Moving");
 
     // Changed since, it stays.
-    let titled = index.set_title(&project, "Moved".into(), &mut changes);
+    let titled = index.set_title(&topic, "Moved".into(), &mut changes);
     assert_eq!(titled.unwrap(), SaveOutcome::Saved);
     let undone = index.replay(&mut files, Op::Undo, &mut Changes::default());
-    assert_eq!(undone.unwrap(), SaveOutcome::Conflict(project));
-    let entry = index.entry(&project).unwrap();
+    assert_eq!(undone.unwrap(), SaveOutcome::Conflict(topic));
+    let entry = index.entry(&topic).unwrap();
     assert!(entry.path.exists() && entry.local.to_string_lossy().contains(".moved."));
 
     fs::remove_dir_all(&root).ok();

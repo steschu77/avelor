@@ -13,7 +13,7 @@ const VET: &str = "01a0e1cc-a24c-7490-82fe-e75669985d03";
 const GUSTAV: &str = "01a0e1cc-a24c-7490-82fe-e75669985d04";
 const GOOGLE: &str = "01a0e1cc-a24c-7490-82fe-e75669985d09";
 const OTHER_GOOGLE: &str = "01a0e1cc-a24c-7490-82fe-e75669985d08";
-const PROJECT: &str = "01a0e1cc-a24c-7490-82fe-e75669985d07";
+const TOPIC: &str = "01a0e1cc-a24c-7490-82fe-e75669985d07";
 
 // ----------------------------------------------------------------------------
 fn id(text: &str) -> Id {
@@ -22,7 +22,7 @@ fn id(text: &str) -> Id {
 
 // ----------------------------------------------------------------------------
 /// Gus with `gus_source`; Gus P from a Google import, with a label, a
-/// project, a text and an earlier merge; the vet an organization.
+/// topic, a text and an earlier merge; the vet an organization.
 fn vault(gus_source: &str) -> Vec<(&'static str, String)> {
     vec![
         (
@@ -35,7 +35,7 @@ fn vault(gus_source: &str) -> Vec<(&'static str, String)> {
         (
             "Contacts/Gus P.md",
             format!(
-                "---\nid: {GUS_P}\ntitle: Gus P\nprojects: [{PROJECT}]\ntags: [pets]\n\
+                "---\nid: {GUS_P}\ntitle: Gus P\ntopics: [{TOPIC}]\ntags: [pets]\n\
                  remote:\n  account: {GOOGLE}\n  remote:\n  - resource-name: people/g2\n  \
                  - etag: e2\ncontact:\n  type: person\n  circle: close\n  \
                  email: [gus@example.net]\n  phone: [+1-555-0111]\n  merged: [{GUSTAV}]\n---\n\
@@ -50,8 +50,8 @@ fn vault(gus_source: &str) -> Vec<(&'static str, String)> {
             ),
         ),
         (
-            "Projects/Garden.md",
-            format!("---\nid: {PROJECT}\ntitle: Garden\nproject: {{}}\n---\n"),
+            "Topics/Garden.md",
+            format!("---\nid: {TOPIC}\ntitle: Garden\ntopic: {{}}\n---\n"),
         ),
     ]
 }
@@ -84,7 +84,7 @@ fn a_merge_joins_the_other_into_the_kept_contact_and_trashes_it() {
     let gus = file(&h, "Contacts/Gus.md");
     for part in [
         "title: Gus Pappas\n",
-        &format!("projects:\n- {PROJECT}\n"),
+        &format!("topics:\n- {TOPIC}\n"),
         "tags:\n- pets\n",
         "  circle: close\n",
         "  email:\n  - gus@example.net\n",
@@ -207,7 +207,7 @@ fn a_merge_of_a_contact_with_itself_or_with_another_entity_is_refused() {
     let before = h.files();
     let sent = h.call("contacts_merge", json!({ "keep": GUS, "other": GUS }));
     assert_eq!(sent[0]["err"]["code"], "invalid_argument", "{sent:?}");
-    let sent = h.call("contacts_merge", json!({ "keep": GUS, "other": PROJECT }));
+    let sent = h.call("contacts_merge", json!({ "keep": GUS, "other": TOPIC }));
     assert_eq!(sent[0]["err"]["code"], "wrong_kind", "{sent:?}");
     assert_eq!(h.files(), before);
     h.call("contacts_merge", args(json!({})));
@@ -262,7 +262,7 @@ fn a_photo_is_an_image_of_a_contact() {
         "contact_photo.unreadable",
         "{sent:?}"
     );
-    let sent = h.call("contact_photo_set", json!({ "id": PROJECT, "data": PIXEL }));
+    let sent = h.call("contact_photo_set", json!({ "id": TOPIC, "data": PIXEL }));
     assert_eq!(reply(&sent)["err"]["code"], "wrong_kind", "{sent:?}");
     assert_eq!(h.files(), before, "nothing written");
 }
@@ -435,11 +435,11 @@ const TRIP: &str = "01a0e1cc-a24c-7490-82fe-e75669985d11";
 fn a_fact_and_a_key_the_app_keeps_unread_name_the_kept_contact_too() {
     let mut files = vault(CREATED);
     let trip = format!(
-        "---\nid: {TRIP}\ntitle: Trip\nproject:\n  blueprint: travel\n  facts:\n    \
+        "---\nid: {TRIP}\ntitle: Trip\ntopic:\n  blueprint: travel\n  facts:\n    \
          home: Springfield\n    travelers: ['@{GUSTAV}', '@{GUS}']\n    \
          note: With @{GUSTAV}, {GUSTAV}-ish\nholders: ['@{GUSTAV}']\nchecked-by: {GUSTAV}\n---\n"
     );
-    files.push(("Projects/Trip.md", trip.clone()));
+    files.push(("Topics/Trip.md", trip.clone()));
     let mut h = Harness::with_vault("contacts-tidy-facts", &files);
     let sent = h.call("contacts_tidy", json!({}));
     assert_eq!(
@@ -451,7 +451,7 @@ fn a_fact_and_a_key_the_app_keeps_unread_name_the_kept_contact_too() {
         .replace(&format!("@{GUSTAV}"), &format!("@{GUS_P}"))
         .replace(&format!(": {GUSTAV}\n"), &format!(": {GUS_P}\n"));
     assert!(expected.contains(&format!("{GUSTAV}-ish")));
-    let rewritten = file(&h, "Projects/Trip.md");
+    let rewritten = file(&h, "Topics/Trip.md");
     let read = |text: &str| {
         Document::load(text.to_string(), FileFormat::Markdown)
             .envelope()

@@ -108,7 +108,7 @@ export function endDragPreview() {
 // A lens that takes a card dragged out of its thread: dropped on `lensEl`,
 // it calls `onLeave(doc_id, thread_id)`; the lens is marked while one is
 // over it. A drop target inside the lens that takes the card first (the
-// Documents lens's project and thread rows) cancels the event, and then
+// Documents lens's topic and thread rows) cancels the event, and then
 // the lens leaves it alone.
 export function takeMemberDrops(lensEl, onLeave) {
   dropTarget(lensEl, {

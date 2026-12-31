@@ -5,7 +5,7 @@ import { reportEditing } from '../../static/model/documents.js';
 import { duplicateEntity, forgetNew, makeNew } from '../../static/model/new-entry.js';
 import { store } from '../../static/model/state.js';
 
-const project = id => ({ id, kind: 'project', title: id, project: {} });
+const topic = id => ({ id, kind: 'topic', title: id, topic: {} });
 const SHOWN = { selected_lens: 'documents', selected_entity: 'letter', selected_thread: null, selected_transaction: null, selected_leg: null, selected_new: null };
 const selected = () => {
   const { selected_entity, selected_new } = store.getState();
@@ -29,14 +29,14 @@ async function asked(kind, prefill) {
   return args;
 }
 
-test('a new entity starts untitled in the selected project, or in the one New here names', async () => {
-  vault(project('p'), project('q'));
-  store.setState({ selected_project: 'q' });
-  equal(await asked('task'), { roles: { task: { status: 'todo' } }, title: '', projects: ['q'], labels: [] });
-  equal((await asked('task', { project: 'p' })).projects, ['p']);
-  equal((await asked('task', { projects: ['p'], linked_to: 'letter' })).linked_to, 'letter');
-  store.setState({ selected_project: null });
-  equal((await asked('document')).projects, []);
+test('a new entity starts untitled in the selected topic, or in the one New here names', async () => {
+  vault(topic('p'), topic('q'));
+  store.setState({ selected_topic: 'q' });
+  equal(await asked('task'), { roles: { task: { status: 'todo' } }, title: '', topics: ['q'], labels: [] });
+  equal((await asked('task', { topic: 'p' })).topics, ['p']);
+  equal((await asked('task', { topics: ['p'], linked_to: 'letter' })).linked_to, 'letter');
+  store.setState({ selected_topic: null });
+  equal((await asked('document')).topics, []);
 });
 
 test('a new event has its day, or what a gap lacks', async () => {

@@ -209,7 +209,7 @@ selling her needs her title, and the title is in the shoebox.
 | Nov 23 | Shady Pines refunds the $375 as a payment of its own, so the readme's script would never have fired (C11). Pivot! will send Ross. Alex buys the turkey. |
 | Nov 24 | Oma lands at 15:40. At customs in Chicago a beagle found her Mettwurst; in Springfield one suitcase is missing, and on the form she gives the old address. "Bring the big car": Alex borrows Diesel's pickup. Oma: "Ist der kaputt?" Ten minutes later: "Wie ein Zeppelin." At home Pickles finds the Lebkuchen in her handbag. Beagles 2, Oma 0. |
 | Nov 25 | Oma, jet-lagged: "Guten Morgen!" at 4 am, breakfast on the table. Her cuckoo clock goes up on Hamburg time and cuckoos seven times at midnight; Alex could fix it but doesn't: "So Oma is always home." Oma moves into Lisa's room, Lisa onto the longer half of the couch, and the big room is up for negotiation again. |
-| Nov 26 | Thanksgiving. Alex works the morning shift (Bill: "if you could go ahead and work through Thanksgiving"). The turkey doesn't fit the 1924 oven; Lisa: "PIVOT!" Oma has bought a goose, which fits. Oma: "You are seven weeks late." (She means Erntedankfest.) Over the goose: "Next summer you come to me." Maya makes the project, Summer with Oma 2027. |
+| Nov 26 | Thanksgiving. Alex works the morning shift (Bill: "if you could go ahead and work through Thanksgiving"). The turkey doesn't fit the 1924 oven; Lisa: "PIVOT!" Oma has bought a goose, which fits. Oma: "You are seven weeks late." (She means Erntedankfest.) Over the goose: "Next summer you come to me." Maya makes the topic, Summer with Oma 2027. |
 | Nov 27 | Black Friday, and Alex's last day at the Power Station. Oma, awake since four, takes Lisa to the sales and buys a 110-volt air fryer for Hamburg's 230 volts. Alex: "It'll work for about one second." The farewell cake says "Hasta la vista, baby", and this time Maya can't delete it. The red stapler goes home with Alex. In the evening he books Hanseflug's Black Friday fares for July: "They can't get Oma home, but they'll get us there." |
 | Nov 28 (Sat) | The airline has delivered Oma's suitcase: to Shady Pines, the address on her form ("she'll write to the old address anyway"). |
 | Nov 29 | First Advent, with the wreath from Oma's other suitcase. Maya reserves Hotel Spreeblick in Berlin, for two nights (they need three); Lisa gets the miniature railway tickets. |
@@ -352,9 +352,9 @@ statements only:
 Every entity follows `vault.md`: one source, any roles, the derived type in
 the filename. Ids are generated, except for the existing entities (§7).
 
-### 5.1 Projects
+### 5.1 Topics
 
-| Project | Starred | Body (readme) | Notes |
+| Topic | Starred | Body (readme) | Notes |
 |---|---|---|---|
 | The Money Pit | ⭐ | the editor showcase (§5.12) | house, closing, move, deposit, raccoons; a blueprint of its own: the address, three documents it expects (the inspection report and the closing disclosure are there, the home insurance policy isn't), the deposit back (paid) |
 | Operation Eleanor | (unstarred after Oct 10) | "Sell her to someone who deserves her." | the sale; the bill of sale is also in The Money Pit |
@@ -497,7 +497,7 @@ dead carburetor." (eml, Dec 16) · Rita: "My mother's scooter" (eml, Dec
 | Interview + skills test | Personal | Oct 13 14:00–16:00 | |
 | Closing | Personal | Oct 15 10:00, Springfield Title & Escrow | guests from Google: Maya, the agent, the escrow officer |
 | Brothers Plumbing (emergency) | Personal | Oct 16 07:30 | made in the vault, pushed to Google |
-| Eleanor's last oil change | Personal | Sep 12 | deleted in the vault, changed in Google before the sync: restored from the trash with its project and tag, "she won't leave" |
+| Eleanor's last oil change | Personal | Sep 12 | deleted in the vault, changed in Google before the sync: restored from the trash with its topic and tag, "she won't leave" |
 | Move-out inspection | Personal | Nov 2 10:00 | |
 | Thanksgiving shift | Personal | Nov 26 06:00–12:00 | T4; Bill's "work through Thanksgiving" |
 | Last day at the Power Station | Personal | Nov 27, all-day | |
@@ -560,7 +560,7 @@ new, 3 updated, 0 pushed, 1 conflict, 0 failed".
 
 ### 5.4 Tasks
 
-| Task | Status | Assignee | Due | Linked to | Project |
+| Task | Status | Assignee | Due | Linked to | Topic |
 |---|---|---|---|---|---|
 | Renew ID card (existing) | done | Alex | Sep 20 | the renewal letter | Adulting |
 | Find Eleanor's title | done | Alex | Sep 10 | Shoebox Day's title scan | Operation Eleanor |
@@ -858,7 +858,7 @@ to Scottsdale. Electric." · "F"
 
 | Source | Entities |
 |---|---|
-| `created` | project readmes; the resignation letter; Lisa's Volt Club rules; tasks; lists; records; the vault README; firms' contacts and Diesel; events made in the vault (the plumber, Alex's "After Christmas", the summer trip's) |
+| `created` | topic readmes; the resignation letter; Lisa's Volt Club rules; tasks; lists; records; the vault README; firms' contacts and Diesel; events made in the vault (the plumber, Alex's "After Christmas", the summer trip's) |
 | `file` | Lisa's report card, Q1: dropped into the Inbox by Maya and adopted (renamed in place), `classification: sealed` (no model reads it); the unadopted files of §5.11 |
 | `remote` | the emails in `Email/` (both Google accounts); the events of Personal, Family and School |
 | `scan` | Shoebox Day and later photos (images watch); the PDFs (pdf watch); the two existing letters without a watch |
@@ -921,7 +921,7 @@ Nov 28 for the renewal (`classification: masked`), beside their scans. Alex's
 Fetch email keeps only PDFs, so the photos the mails name (the couch,
 Eleanor) aren't there.
 
-**Links in texts** (`id:`): in most projects' readmes, on contacts
+**Links in texts** (`id:`): in most topics' readmes, on contacts
 (Oma's daughter, Dom's Eleanor, what Diesel drives), in tasks, the
 inspection summary and two of the AI's replies.
 
@@ -1024,7 +1024,7 @@ built yet have their data too, so they can be shown as soon as they are.
 | Vault | open on start, switch, show in Explorer | the forged vault; the `Garage` vault (§5.11) |
 | | unreadable files on the Vault page | Pickles' record |
 | | scan with job progress | ~150 entities |
-| | 14 roles → derived type | every type appears: prj, doc, rec, lst, cnt, cal, evt, tsk, thd, msg, eml, cvn, bnk, txs |
+| | 14 roles → derived type | every type appears: tpc, doc, rec, lst, cnt, cal, evt, tsk, thd, msg, eml, cvn, bnk, txs |
 | | generated filenames | everything made in the app |
 | | BOM, line endings, unknown keys kept | `Oma's Lebkuchen.md` |
 | | read-only, broken frontmatter | closing disclosure; `Thanksgiving menu.md` |
@@ -1032,12 +1032,12 @@ built yet have their data too, so they can be shown as soon as they are.
 | | duplicate ids | `Resignation letter - Copy.md` |
 | | external edits | the resignation letter |
 | | git history, inbox and adoption, normalizing names | Lisa's readme edit; `Inbox/`; `Oma's Lebkuchen.md`, `README.md` |
-| Navigation | filter by project | seven projects |
+| Navigation | filter by topic | seven topics |
 | | filter by source | Created Here, four watches (Old notes is off), Email ×2, Personal, Family, School, Contacts |
 | | filter by labels, all must match | `bill` + `paid` |
 | | counts, starred first | The Money Pit ⭐ |
 | | search, new, import | "title" finds Eleanor's title and the pizza coupon |
-| | add label, archived projects | `sus`; Eurotrip 2025, Eleanor Restoration |
+| | add label, archived topics | `sus`; Eurotrip 2025, Eleanor Restoration |
 | | Go to | "find Eleanor's title" |
 | Lenses | Table | sorted by date: Shoebox Day's documents |
 | | Calendar | October 2026: closing, Halloween, two "Movers arrive" |
@@ -1055,7 +1055,7 @@ built yet have their data too, so they can be shown as soon as they are.
 | | autosave, save on leave | the resignation letter |
 | | source mode | Alex fixes the room table Lisa broke |
 | | links and vault images in preview | the listing link, the floor plan |
-| Projects | create, rename, star, add by drop, remove, readme | "Thanksgiving 2026", created in a demo; the others in §5.1 |
+| Topics | create, rename, star, add by drop, remove, readme | "Thanksgiving 2026", created in a demo; the others in §5.1 |
 | | chat, archive, delete | the archived two |
 | | blueprints: facts, Missing, Next, progress | Summer with Oma 2027 (the budget, the tasks, the hotel to pay); The Money Pit (the insurance policy to find, the deposit back) |
 | | trips: the days, held and booked, the route, its gaps, Fix dates | Summer with Oma 2027 (the night of the 17th, the held train); Isle Royale 2028, sketched |

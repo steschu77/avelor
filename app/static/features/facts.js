@@ -1,9 +1,9 @@
-// A project's facts in its header (features/blueprint.js, panel.md#blueprint):
+// A topic's facts in its header (features/blueprint.js, panel.md#blueprint):
 // each its label, its value and a pencil, shown on hover, that edits it in
 // place by its type (blueprints.rs): typed in (text, an amount), a date, a
 // trip's days (from and to), or picked from a menu (contacts, a calendar, a
-// choice). An edit writes the whole block through `set_project`
-// (`setProject`), if the value changed; empty removes the fact. While
+// choice). An edit writes the whole block through `set_topic`
+// (`setTopic`), if the value changed; empty removes the fact. While
 // a trip's dates aren't set, they show what its sketch says of them, and
 // setting them opens Set the dates (features/set-dates.js) instead. The
 // menus of calendars and contacts serve New and Sources too.
@@ -14,10 +14,10 @@ import {
   parseDate,
 } from '../core/format.js';
 import { t } from '../core/text.js';
-import { entities, parseContact, projects } from '../model/entities.js';
+import { entities, parseContact, topics } from '../model/entities.js';
 import { factsOf, withFact } from '../model/blueprint.js';
 import { idDocumentType, idDocumentState, idDocumentsOf } from '../model/id-documents.js';
-import { setProject } from '../model/structure.js';
+import { setTopic } from '../model/structure.js';
 import { daysText, tripEndOf } from '../model/trip.js';
 import { fieldInput, nameFields, penButton } from '../ui/field.js';
 import { iconEl } from '../ui/icons.js';
@@ -30,26 +30,26 @@ import { calendarMenu } from './panel/event-fields.js';
 // with no pen (ui.md#the-pen).
 const PICKED = new Set(['contacts', 'calendar', 'choice', 'date', 'days']);
 
-// The fact `fact` (`factsOf`) of the project `id`, its block `project`, as
+// The fact `fact` (`factsOf`) of the topic `id`, its block `topic`, as
 // the header shows it; `meta` a note after its value (what the budget has
 // booked). A text or an amount is changed by its pen, a pick or a date by
 // a click on its value, a chip's name in it still opening what it names.
-// Read-only while the host can't write the project.
+// Read-only while the host can't write the topic.
 // A write starts from the block as the host last pushed it (`blockOf`): a
 // fact being edited outlives the write of the one before it.
-export function factEl(fact, { id, project, writable }, meta = null) {
+export function factEl(fact, { id, topic, writable }, meta = null) {
   const el = newEl('div', 'bp__fact');
   const value = newEl('span', 'bp__value');
   el.append(newEl('span', 'label', fact.label), value);
   const save = next => {
     if (JSON.stringify(next ?? null) === JSON.stringify(fact.value ?? null)) return;
-    const block = blockOf(id, project);
+    const block = blockOf(id, topic);
     if (fact.type === 'days' && block.sketch && parseDate(next?.to) > parseDate(next?.from)) return openSetDates(id, next);
-    setProject(id, withFact(block, fact.name, next));
+    setTopic(id, withFact(block, fact.name, next));
   };
   const picked = PICKED.has(fact.type);
   const show = () => {
-    value.replaceChildren(...valueParts(fact, project), ...(meta ? [newEl('span', 'meta', meta)] : []));
+    value.replaceChildren(...valueParts(fact, topic), ...(meta ? [newEl('span', 'meta', meta)] : []));
     if (!writable || picked) return;
     const pen = penButton(t('facts.change', { label: fact.label }), () => edit(fact, value, pen, save, show));
     pen.dataset.focusKey = `fact:${fact.name}`;
@@ -68,14 +68,14 @@ export function factEl(fact, { id, project, writable }, meta = null) {
   return el;
 }
 
-const blockOf = (id, project) => projects.get(id)?.project ?? project;
+const blockOf = (id, topic) => topics.get(id)?.topic ?? topic;
 
-// "+ Fact" after the project `id`'s facts: a fact the blueprint doesn't
+// "+ Fact" after the topic `id`'s facts: a fact the blueprint doesn't
 // name, its name and its value typed in, as a record's + Field
 // (features/panel/details.js); Enter writes it as text (`withFact`), Esc
-// drops it. A name the project has a fact of already isn't written: the
+// drops it. A name the topic has a fact of already isn't written: the
 // fact is edited by its own pencil.
-export function newFactEl({ id, project }) {
+export function newFactEl({ id, topic }) {
   const el = newEl('div', 'bp__add-fact');
   const add = newEl('button', 'tool label', t('facts.add'));
   add.type = 'button';
@@ -92,7 +92,7 @@ export function newFactEl({ id, project }) {
     add.replaceWith(line);
     name.focus();
     const done = write => {
-      const block = blockOf(id, project);
+      const block = blockOf(id, topic);
       const known = new Set(factsOf(block).map(fact => fact.name));
       const key = name.value.trim();
       if (write && known.has(key)) {
@@ -101,7 +101,7 @@ export function newFactEl({ id, project }) {
         return;
       }
       line.replaceWith(add);
-      if (write && key && value.value.trim()) setProject(id, withFact(block, key, value.value.trim()));
+      if (write && key && value.value.trim()) setTopic(id, withFact(block, key, value.value.trim()));
     };
     for (const input of [name, value]) {
       input.addEventListener('keydown', e => {
@@ -117,22 +117,22 @@ export function newFactEl({ id, project }) {
 
 // ----------------------------------------------------------------------------
 // What a fact's value shows: a dash while it has none, but for open days what
-// the project's sketch says of them. A fact's value as its row says it, as
+// the topic's sketch says of them. A fact's value as its row says it, as
 // text: a chip's words, a trip's days with their nights.
-export function factText(fact, project) {
-  return valueParts(fact, project).map(part => (typeof part === 'string' ? part : part.textContent)).join(' ');
+export function factText(fact, topic) {
+  return valueParts(fact, topic).map(part => (typeof part === 'string' ? part : part.textContent)).join(' ');
 }
 
-function valueParts(fact, project) {
+function valueParts(fact, topic) {
   const { type, value } = fact;
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) {
-    return (type === 'days' && openParts(project.sketch)) || [newEl('span', 'meta', '\u2014')];
+    return (type === 'days' && openParts(topic.sketch)) || [newEl('span', 'meta', '\u2014')];
   }
   if (type === 'date') return [DATE_FORMAT.format(parseDate(String(value)))];
   if (type === 'amount') return [amountText(Number(value))];
   if (type === 'days') return daysParts(value);
   if (type === 'contacts' && fact.name === 'travelers') {
-    return [].concat(value).map(ref => travelerChip(String(ref), tripEndOf(project)));
+    return [].concat(value).map(ref => travelerChip(String(ref), tripEndOf(topic)));
   }
   if (type === 'contacts') return [].concat(value).map(ref => contactChip(String(ref)));
   if (type === 'calendar') {
@@ -170,7 +170,7 @@ function daysParts(days) {
   return [daysText(days), newEl('span', 'meta', meta.filter(Boolean).join(' \u00b7 '))];
 }
 
-// A trip's days while they are open (vault.md#project): the window its
+// A trip's days while they are open (vault.md#topic): the window its
 // sketch falls within ("Aug 2028" for a whole month) and how long it takes;
 // none if the sketch says neither.
 function openParts(sketch) {

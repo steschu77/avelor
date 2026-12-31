@@ -10,6 +10,7 @@ use super::tools::{self, Ctx, Work};
 use crate::ai::context::Gate;
 use crate::ai::policy::Placeholders;
 use crate::ai::related::Own;
+use crate::app::catalog_key;
 use crate::testing::Harness;
 
 const ACCOUNT: &str = "01955b3b-ca80-7fef-afbe-46d15556d9a1";
@@ -483,4 +484,46 @@ fn a_masked_documents_first_line_names_it_to_no_model_elsewhere() {
         let expected = told.then(|| "Diagnosis: flu".to_string());
         assert_eq!(named, expected, "{class}, on this PC: {local}");
     }
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_topic_is_found_and_named_as_the_project_the_tools_say() {
+    const FLAT: &str = "01a0e1cc-a24c-7490-82fe-e75669985b64";
+    let topic = format!("---\nid: {FLAT}\ntitle: Flat\ntopic: {{}}\n---\n");
+    let note = format!(
+        "---\nid: {LEASE}\ntitle: Flat lease\ntopics: [{FLAT}]\ndocument:\n  type: contract\n---\n"
+    );
+    let files = [("Topics/flat.md", topic), ("Documents/lease.md", note)];
+    let h = Harness::with_vault("agent-topic", &files);
+    let index = h.app.vault.index();
+    let default = h.app.settings.classification();
+    let gate = Gate {
+        local: true,
+        default: &default,
+    };
+    let (mut handles, mut given) = (Handles::default(), Placeholders::new());
+    let mut ctx = Ctx {
+        index,
+        gate: &gate,
+        handles: &mut handles,
+        given: &mut given,
+        own: &Own::default(),
+    };
+    let rows = index
+        .all()
+        .iter()
+        .filter_map(|entry| Some((catalog_key(entry.local())?, None)))
+        .collect();
+    let args = json!({ "words": "flat", "kinds": ["project"] });
+    let Ok(search) = super::vault::search(&ctx, &args) else {
+        panic!("project is a kind");
+    };
+    let found = super::vault::found(&mut ctx, search, Ok(rows));
+    assert!(
+        found.text.contains("e1 \u{b7} project \u{b7} Flat"),
+        "{}",
+        found.text
+    );
+    assert!(!found.text.contains("Flat lease"), "{}", found.text);
 }

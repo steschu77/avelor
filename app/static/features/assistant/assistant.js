@@ -2,7 +2,7 @@
 // (features/assistant/chat.js) about what the panel shows, in its context
 // column (expanded or half-open), the Conversation tab
 // (features/context.js). A card's Ask opens it beside the card
-// (`toggleCardChat`). A conversation about a project or nothing is the
+// (`toggleCardChat`). A conversation about a topic or nothing is the
 // Assistant lens's (features/lenses/assistant.js): with nothing shown, the
 // tab says to select something.
 
@@ -53,7 +53,7 @@ function assistantShow(state) {
 }
 
 // A new conversation about what is shown, beside it; with nothing shown or
-// in the Assistant lens, one there, about the project picked if one is.
+// in the Assistant lens, one there, about the topic picked if one is.
 registerAction({
   id: 'chat.new', group: 'assistant', title: t('chat.new_conversation'), icon: '#i-chat', also: t('chat.also'),
   when: vaultOpen,

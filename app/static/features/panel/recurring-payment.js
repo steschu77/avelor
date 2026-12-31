@@ -178,7 +178,7 @@ export function newRecurringPayment(statement, transaction) {
   };
   const title = party || transaction.title?.trim() || t('kind.recurring_payment');
   const step = newGroup('recurring-payment');
-  rpcCall('create_recurring_payment', { title, recurring_payment: recurring, projects: [], labels: [] }, { step }).then(({ id }) => {
+  rpcCall('create_recurring_payment', { title, recurring_payment: recurring, topics: [], labels: [] }, { step }).then(({ id }) => {
     setTransactionRecurringPayment([{ id: statement.doc_id, transaction: transaction.id }], id, step);
     openNew(id);
   }, e => {

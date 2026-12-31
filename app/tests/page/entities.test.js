@@ -1,38 +1,38 @@
 import { equal, test } from './harness.js';
 import { entity, vault } from './vault.js';
 import {
-  NO_PROJECT, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isLensConversation, knownThreads, likelyFirst, matchesFilter, me, parseContact,
-  projectNames, projectScope, projects, projectsFor, projectsInOrder, projectsOf, sourceKeyOf, threadMatchesFilter, threadMembers,
-  threadOf, threadProjects, watches,
+  NO_TOPIC, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isLensConversation, knownThreads, likelyFirst, matchesFilter, me, parseContact,
+  sourceKeyOf, threadMatchesFilter, threadMembers, threadOf, threadTopics, topicNames, topicScope, topics, topicsFor,
+  topicsInOrder, topicsOf, watches,
 } from '../../static/model/entities.js';
 import { store } from '../../static/model/state.js';
 
-const project = (id, more = {}) => ({ id, kind: 'project', title: id, ...more });
+const topic = (id, more = {}) => ({ id, kind: 'topic', title: id, ...more });
 const doc = (id, more = {}) => ({ id, kind: 'document', title: id, ...more });
 const thread = (id, more = {}) => ({ id, kind: 'thread', title: id, ...more });
 const ids = list => list.map(one => one.id);
-const FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
+const FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 const shown = filter => [...entities.values()].filter(one => matchesFilter(one, { ...FILTER, ...filter })).map(one => one.id);
 
-test('the starred projects come first, the archived last, else as they arrived', () => {
-  vault(project('b'), project('gone by', { archived: true }), project('a'), project('star', { starred: true }));
-  equal(ids(projectsInOrder()), ['star', 'b', 'a', 'gone by']);
+test('the starred topics come first, the archived last, else as they arrived', () => {
+  vault(topic('b'), topic('gone by', { archived: true }), topic('a'), topic('star', { starred: true }));
+  equal(ids(topicsInOrder()), ['star', 'b', 'a', 'gone by']);
 });
 
-test("an entity's projects are those in the vault", () => {
-  vault(project('p'));
-  equal([projectsOf({ projects: ['p', 'deleted'] }), projectsOf({})], [['p'], []]);
+test("an entity's topics are those in the vault", () => {
+  vault(topic('p'));
+  equal([topicsOf({ topics: ['p', 'deleted'] }), topicsOf({})], [['p'], []]);
 });
 
 test('without a filter everything is shown', () => {
-  vault(project('p'), doc('a', { projects: ['p'] }), doc('b'));
+  vault(topic('p'), doc('a', { topics: ['p'] }), doc('b'));
   equal(shown({}), ['a', 'b']);
 });
 
-test('a project as the filter, and none', () => {
-  vault(project('p'), project('q'), doc('a', { projects: ['p'] }), doc('b', { projects: ['q', 'p'] }), doc('c'), doc('d', { projects: ['deleted'] }));
-  equal(shown({ selected_project: 'p' }), ['a', 'b']);
-  equal(shown({ selected_project: NO_PROJECT }), ['c', 'd']);
+test('a topic as the filter, and none', () => {
+  vault(topic('p'), topic('q'), doc('a', { topics: ['p'] }), doc('b', { topics: ['q', 'p'] }), doc('c'), doc('d', { topics: ['deleted'] }));
+  equal(shown({ selected_topic: 'p' }), ['a', 'b']);
+  equal(shown({ selected_topic: NO_TOPIC }), ['c', 'd']);
 });
 
 test('labels as the filter are all carried', () => {
@@ -48,8 +48,8 @@ test('words and a source as the filter', () => {
 });
 
 test("the store's filter is the one without another", () => {
-  vault(project('p'), doc('a', { projects: ['p'] }), doc('b'));
-  store.setState({ selected_project: 'p' });
+  vault(topic('p'), doc('a', { topics: ['p'] }), doc('b'));
+  store.setState({ selected_topic: 'p' });
   equal([...entities.values()].map(one => matchesFilter(one)), [true, false]);
 });
 
@@ -76,32 +76,32 @@ test("an entity's thread is the first in the vault", () => {
   equal([threadOf('a'), threadOf('b'), threadOf('gone')], ['u', undefined, undefined]);
 });
 
-const MEMBERS = [project('p'), project('q'), doc('1', { threads: ['t'], projects: ['q'] }), doc('2', { threads: ['t'], projects: ['p', 'q', 'deleted'] })];
+const MEMBERS = [topic('p'), topic('q'), doc('1', { threads: ['t'], topics: ['q'] }), doc('2', { threads: ['t'], topics: ['p', 'q', 'deleted'] })];
 
-test("a thread's projects are its members', each once", () => {
+test("a thread's topics are its members', each once", () => {
   vault(...MEMBERS);
-  equal(threadProjects('t'), ['q', 'p']);
+  equal(threadTopics('t'), ['q', 'p']);
 });
 
 test('a thread is in the filter with one of its members', () => {
   vault(...MEMBERS);
-  equal([threadMatchesFilter('t', { ...FILTER, selected_project: 'p' }), threadMatchesFilter('t', { ...FILTER, selected_project: NO_PROJECT })], [true, false]);
+  equal([threadMatchesFilter('t', { ...FILTER, selected_topic: 'p' }), threadMatchesFilter('t', { ...FILTER, selected_topic: NO_TOPIC })], [true, false]);
 });
 
-test('something new starts in the projects of what it is for, else in the one selected', () => {
-  threaded(project('p'), project('q'), doc('a', { projects: ['q'] }), doc('b'), doc('m', { threads: ['t'], projects: ['q'] }));
-  store.setState({ selected_project: 'p' });
-  equal(projectsFor('a'), ['q']);
-  equal(projectsFor('t'), ['q']);
-  equal([projectsFor('b'), projectsFor(null)], [['p'], ['p']]);
-  store.setState({ selected_project: NO_PROJECT });
-  equal([projectsFor('b'), projectScope()], [[], null]);
+test('something new starts in the topics of what it is for, else in the one selected', () => {
+  threaded(topic('p'), topic('q'), doc('a', { topics: ['q'] }), doc('b'), doc('m', { threads: ['t'], topics: ['q'] }));
+  store.setState({ selected_topic: 'p' });
+  equal(topicsFor('a'), ['q']);
+  equal(topicsFor('t'), ['q']);
+  equal([topicsFor('b'), topicsFor(null)], [['p'], ['p']]);
+  store.setState({ selected_topic: NO_TOPIC });
+  equal([topicsFor('b'), topicScope()], [[], null]);
 });
 
-test("the names of an entity's projects, while none is the filter", () => {
-  vault(project('p'), project('q'));
-  equal(projectNames({ projects: ['p', 'q', 'deleted'] }, { selected_project: null }), 'p \u00b7 q');
-  equal(projectNames({ projects: ['p'] }, { selected_project: 'p' }), '');
+test("the names of an entity's topics, while none is the filter", () => {
+  vault(topic('p'), topic('q'));
+  equal(topicNames({ topics: ['p', 'q', 'deleted'] }, { selected_topic: null }), 'p \u00b7 q');
+  equal(topicNames({ topics: ['p'] }, { selected_topic: 'p' }), '');
 });
 
 test('the source of what was made in the app, and of what none brought', () => {
@@ -147,7 +147,7 @@ test('the conversations with an AI on an entity, the newest first', () => {
   const chat = (id, date, more = {}) => ({ id, kind: 'conversation', date, source: { ai: {} }, linked_to: 'letter', ...more });
   vault(
     chat('1', '2027-07-08'), chat('3', '2027-07-09'), chat('2', '2027-07-09'), chat('4', '2027-07-10', { source: { import: {} } }),
-    chat('5', '2027-07-10', { linked_to: null }), project('house'), chat('6', '2027-07-08', { linked_to: 'house' }),
+    chat('5', '2027-07-10', { linked_to: null }), topic('house'), chat('6', '2027-07-08', { linked_to: 'house' }),
   );
   equal(['letter', null, 'house'].map(item => ids(assistantConversations(item))), [['3', '2', '1'], ['5'], ['6']]);
   equal([...entities.values()].filter(isLensConversation).map(doc => doc.doc_id), ['5', '6']);
@@ -190,14 +190,14 @@ test("the tests' entities are as the page keeps them", () => {
   for (const meta of [{ id: 'a', date: '2027-07-08', event: { end: '2027-07-10' } }, { id: 'b', date: '2027-07-08T10:00:00Z', task: { due: '2027-07-09' } }, { id: 'c' }]) {
     equal(entity(meta), entityOf(meta));
   }
-  equal(projects.size, 0);
+  equal(topics.size, 0);
 });
 
-test('the likely links first: a shared thread, then a shared project, the nearest in time, events last', () => {
-  vault(project('p'), thread('t', { date: '2027-01-09T10:00:00Z' }), doc('target', { projects: ['p'], threads: ['t'], date: '2027-01-10' }),
-    doc('far', { projects: ['p'], date: '2026-01-10' }), doc('near', { projects: ['p'], date: '2027-01-11' }),
+test('the likely links first: a shared thread, then a shared topic, the nearest in time, events last', () => {
+  vault(topic('p'), thread('t', { date: '2027-01-09T10:00:00Z' }), doc('target', { topics: ['p'], threads: ['t'], date: '2027-01-10' }),
+    doc('far', { topics: ['p'], date: '2026-01-10' }), doc('near', { topics: ['p'], date: '2027-01-11' }),
     doc('mate', { threads: ['t'], date: '2025-01-01' }), doc('other', { date: '2027-01-10' }), doc('undated'),
-    { id: 'event', kind: 'event', title: 'event', event: {}, projects: ['p'], threads: ['t'], date: '2027-01-10' });
+    { id: 'event', kind: 'event', title: 'event', event: {}, topics: ['p'], threads: ['t'], date: '2027-01-10' });
   equal(likelyFirst('target', ['other', 'undated', 'event', 'far', 'near', 'mate', 't']),
     ['t', 'mate', 'near', 'far', 'other', 'undated', 'event']);
 });

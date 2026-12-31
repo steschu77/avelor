@@ -104,7 +104,7 @@
   /* a contact's face: in a row and a card's head, on a tile */
   --w-face-sm: 24px;
   --w-face-lg: 48px;
-  /* the Documents lens: its sticky head, and a project's group row stuck
+  /* the Documents lens: its sticky head, and a topic's group row stuck
      under it */
   --h-table-head: 28px;
   --h-group: 34px;

@@ -1,7 +1,7 @@
-// The vault panel (ui.md#vault-panel): the projects (starred first, the
-// archived folded) after No project, and the sources, with their counts,
-// each a filter; renaming, adding, starring and dropping onto projects;
-// each pill's menu (a project's, features/projects.js; a source's import,
+// The vault panel (ui.md#vault-panel): the topics (starred first, the
+// archived folded) after No topic, and the sources, with their counts,
+// each a filter; renaming, adding, starring and dropping onto topics;
+// each pill's menu (a topic's, features/topics.js; a source's import,
 // sync and settings); the vault's name and menu. It renders at most
 // once per frame (`scheduleRenderSidebar`), following the model (app.js).
 // The labels filter from the lens head (features/header.js).
@@ -11,16 +11,16 @@ import { rpcCall } from '../core/rpc.js';
 import { registerAction, registerActions, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { canRun, showError, store, vaultOpen } from '../model/state.js';
-import { NO_PROJECT, accounts, entities, projects, projectsInOrder, projectsOf, sourceKeyOf } from '../model/entities.js';
-import { joinProject, setTitle, structureCall } from '../model/structure.js';
-import { BLUEPRINTS, newProjectBlock } from '../model/blueprint.js';
+import { NO_TOPIC, accounts, entities, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
+import { joinTopic, setTitle, structureCall } from '../model/structure.js';
+import { BLUEPRINTS, newTopicBlock } from '../model/blueprint.js';
 import { IMPORT_ICON, KIND_ICONS, iconEl } from '../ui/icons.js';
 import { onEditEnd, penButton } from '../ui/field.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { dropTarget } from '../ui/dropzone.js';
 import { selectFilter } from './selection.js';
-import { openNewProject } from './header.js';
-import { projectMenu, toggleStar } from './projects.js';
+import { openNewTopic } from './header.js';
+import { toggleStar, topicMenu } from './topics.js';
 import { accountSources, addSourceItems, lensOf, syncCalendar, syncTaskList, vaultSources } from './sources.js';
 import { onWaiting, waitingOf } from '../model/contacts-sync.js';
 import { openContactsImport } from './import/contacts.js';
@@ -28,16 +28,16 @@ import { canImport, importLabel, importWatch, openWatch, renameWatch } from './w
 import { openEmailFetch } from './import/email.js';
 import { revealVault, switchVault } from './workspace/vault.js';
 
-const projectsContainer = $('projects');
+const topicsContainer = $('topics');
 const sourcesContainer = $('sources');
-const allProjectsEl = $('all-projects');
-const noProjectEl = $('no-project');
+const allTopicsEl = $('all-topics');
+const noTopicEl = $('no-topic');
 const allSourcesEl = $('all-sources');
 
 // ----------------------------------------------------------------------------
-// The sidebar's per-project counts are derived, never sent
-// (panel.md#host-pushes): the entities whose `projects` list the
-// project, those in none for No project, and every one for All Projects
+// The sidebar's per-topic counts are derived, never sent
+// (panel.md#host-pushes): the entities whose `topics` list the
+// topic, those in none for No topic, and every one for All Topics
 // and All Sources -- the entries, as the lenses count them; the files only
 // on the Vault page. Re-rendered at most once per frame, since every
 // `entity` event of a scan may change it.
@@ -90,8 +90,8 @@ function nameNavItem(row, name) {
   if (more) titled(more, t('menu.actions', { name }));
 }
 
-// `current`: the row is the selected project or source; `starred`: a
-// project is starred.
+// `current`: the row is the selected topic or source; `starred`: a
+// topic is starred.
 function updateNavItem(row, count, current, starred) {
   const countEl = row.querySelector('.nav-item__count');
   if (countEl.textContent !== String(count)) countEl.textContent = count;
@@ -130,14 +130,14 @@ function editSidebarName(row, name, commit) {
 // every frame, and a replaced row would lose its hover (flickering its action
 // button), its drop-target highlight and the focus. A source's is another
 // one once it gets a pen or loses it (`sourcePen`).
-const projectRow = keyedList(({ id }) => id, buildProjectRow);
+const topicRow = keyedList(({ id }) => id, buildTopicRow);
 const sourceRow = keyedList(({ source }) => `${source.key}\n${!!sourcePen(source)}`, buildSourceRow);
-let archivedRow = null; // the "Archived" row, once there is an archived project
+let archivedRow = null; // the "Archived" row, once there is an archived topic
 
-function buildProjectRow({ id, name }) {
-  const el = sidebarNavItem('nav-item nav-item--project', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => selectProject(id),
-    { pen: { title: t('header.rename'), onClick: row => editProject(id, row) }, menu: () => projectMenu(id) });
-  el.dataset.id = id; // the drop target of `joinProject`, see below
+function buildTopicRow({ id, name }) {
+  const el = sidebarNavItem('nav-item nav-item--topic', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => selectTopic(id),
+    { pen: { title: t('header.rename'), onClick: row => editTopic(id, row) }, menu: () => topicMenu(id) });
+  el.dataset.id = id; // the drop target of `joinTopic`, see below
   // the mouse's star; the keyboard's is in the menu
   const star = el.querySelector('.nav-item__icon');
   star.addEventListener('click', e => {
@@ -183,67 +183,67 @@ function buildSourceRow({ source }) {
   return { el, fill };
 }
 
-// How many entities each project and each source has, and how many no project.
+// How many entities each topic and each source has, and how many no topic.
 function sidebarCounts() {
-  const byProject = new Map();
+  const byTopic = new Map();
   const bySource = new Map();
-  let noProject = 0;
+  let noTopic = 0;
   for (const doc of entities.values()) {
-    for (const id of doc.projects ?? []) byProject.set(id, (byProject.get(id) ?? 0) + 1);
-    if (!projectsOf(doc).length) noProject++;
+    for (const id of doc.topics ?? []) byTopic.set(id, (byTopic.get(id) ?? 0) + 1);
+    if (!topicsOf(doc).length) noTopic++;
     const key = sourceKeyOf(doc);
     if (key) bySource.set(key, (bySource.get(key) ?? 0) + 1);
   }
-  return { byProject, bySource, noProject };
+  return { byTopic, bySource, noTopic };
 }
 
-// Starred projects first; otherwise in the order they arrived, so a new
-// project's pill stays last while it is renamed in place. The archived
+// Starred topics first; otherwise in the order they arrived, so a new
+// topic's pill stays last while it is renamed in place. The archived
 // ones follow, folded under an "Archived" row (`archivedUnfolded`).
-function renderProjectRows(byProject, selected) {
-  const inOrder = projectsInOrder();
-  const rows = projectRow(inOrder.map(({ id, name, starred, archived }) =>
-    ({ id, name, starred, archived, count: byProject.get(id) ?? 0, current: id === selected })));
-  const projectRows = rows.filter((_, i) => !inOrder[i].archived);
+function renderTopicRows(byTopic, selected) {
+  const inOrder = topicsInOrder();
+  const rows = topicRow(inOrder.map(({ id, name, starred, archived }) =>
+    ({ id, name, starred, archived, count: byTopic.get(id) ?? 0, current: id === selected })));
+  const topicRows = rows.filter((_, i) => !inOrder[i].archived);
   const archivedRows = rows.filter((_, i) => inOrder[i].archived);
   if (archivedRows.length) {
     archivedRow ??= sidebarNavItem('nav-item nav-item--compact', t('sidebar.archived'), 'nav-item__icon disclosure', '#i-chevron-down', toggleArchived);
     archivedRow.setAttribute('aria-expanded', String(archivedUnfolded));
     updateNavItem(archivedRow, archivedRows.length, false, false);
-    projectRows.push(archivedRow);
-    if (archivedUnfolded) projectRows.push(...archivedRows);
+    topicRows.push(archivedRow);
+    if (archivedUnfolded) topicRows.push(...archivedRows);
   }
-  placeChildren(projectsContainer, projectRows);
-  const editRow = rows.find(row => row.dataset.id === editProjectId);
+  placeChildren(topicsContainer, topicRows);
+  const editRow = rows.find(row => row.dataset.id === editTopicId);
   if (editRow) {
-    editProjectId = null;
-    editProject(editRow.dataset.id, editRow);
+    editTopicId = null;
+    editTopic(editRow.dataset.id, editRow);
   }
 }
 
 function renderSidebar() {
   if (sidebarEditing) return;
-  const { byProject, bySource, noProject } = sidebarCounts();
-  const { selected_project, selected_source } = store.getState();
-  renderProjectRows(byProject, selected_project);
+  const { byTopic, bySource, noTopic } = sidebarCounts();
+  const { selected_topic, selected_source } = store.getState();
+  renderTopicRows(byTopic, selected_topic);
   placeChildren(sourcesContainer, sourceRow(vaultSources().map(source =>
     ({ source, count: bySource.get(source.key) ?? 0, current: source.key === selected_source }))));
 
-  // a row is marked while it narrows the list; All Projects and All Sources,
+  // a row is marked while it narrows the list; All Topics and All Sources,
   // the default, never are
-  updateNavItem(allProjectsEl, entities.size, false);
-  updateNavItem(noProjectEl, noProject, selected_project === NO_PROJECT);
+  updateNavItem(allTopicsEl, entities.size, false);
+  updateNavItem(noTopicEl, noTopic, selected_topic === NO_TOPIC);
   updateNavItem(allSourcesEl, entities.size, false);
 }
 
-// Filter actions: one project, No project or all, one source or all
+// Filter actions: one topic, No topic or all, one source or all
 // (clicking the selected one again, or its "All" row, selects all). Every
 // filter row is a non-page item: a click on it closes the open vault page
 // (`selectFilter`, features/selection.js), even if the filter stays the
 // same.
-function selectProject(project_id) {
-  const current = store.getState().selected_project;
-  selectFilter({ selected_project: project_id === current ? null : project_id });
+function selectTopic(topic_id) {
+  const current = store.getState().selected_topic;
+  selectFilter({ selected_topic: topic_id === current ? null : topic_id });
 }
 
 function selectSource(key) {
@@ -256,38 +256,38 @@ function sourceFilter(key) {
   return lensOf(key) === 'people' ? { selected_source: key, selected_lens: 'people' } : { selected_source: key };
 }
 
-// Rename a project in place; the host writes the new title (an empty one
-// removes it) and pushes the project back as `entity`.
-function editProject(project_id, row) {
-  const name = projects.get(project_id)?.name ?? '';
-  editSidebarName(row, name, title => setTitle(project_id, title));
+// Rename a topic in place; the host writes the new title (an empty one
+// removes it) and pushes the topic back as `entity`.
+function editTopic(topic_id, row) {
+  const name = topics.get(topic_id)?.name ?? '';
+  editSidebarName(row, name, title => setTitle(topic_id, title));
 }
 
-// The project `addProject` created, to be renamed in place as soon as
+// The topic `addTopic` created, to be renamed in place as soon as
 // `renderSidebar` has built its pill.
-let editProjectId = null;
+let editTopicId = null;
 
-// Project in the New project menu: the host writes a new project and
+// Topic in the New topic menu: the host writes a new topic and
 // pushes it as `entity`; its pill then opens in rename mode. The selection
 // stays.
-function addProject() {
-  structureCall('create_project', { title: t('sidebar.new_project') }, project_id => {
-    editProjectId = project_id;
+function addTopic() {
+  structureCall('create_topic', { title: t('sidebar.new_topic') }, topic_id => {
+    editTopicId = topic_id;
     scheduleRenderSidebar();
     return store.getState();
   });
 }
 
-// A shipped blueprint in the menu: the host writes the project with the
-// blueprint's block (`newProjectBlock`); it becomes the filter, its details
-// unfold and its name opens in the header (`openNewProject`).
-function addBlueprintProject(blueprint) {
+// A shipped blueprint in the menu: the host writes the topic with the
+// blueprint's block (`newTopicBlock`); it becomes the filter, its details
+// unfold and its name opens in the header (`openNewTopic`).
+function addBlueprintTopic(blueprint) {
   const title = blueprint.untitled;
-  const project = newProjectBlock(blueprint);
-  structureCall('create_project', { title, project }, project_id => {
-    if (project_id) {
-      selectFilter({ selected_project: project_id });
-      openNewProject();
+  const topic = newTopicBlock(blueprint);
+  structureCall('create_topic', { title, topic }, topic_id => {
+    if (topic_id) {
+      selectFilter({ selected_topic: topic_id });
+      openNewTopic();
     }
     return store.getState();
   });
@@ -298,52 +298,52 @@ function addBlueprintProject(blueprint) {
 const addSourceEl = $('add-source');
 addSourceEl.addEventListener('click', () => showMenu(addSourceEl, addSourceItems()));
 
-// The Projects section's "+ Project": the New project menu, a blank
-// project, then the shipped blueprints, each with what it makes.
-const addProjectBtn = $('add-project-btn');
-addProjectBtn.addEventListener('click', () => showMenu(addProjectBtn, [
-  { label: t('sidebar.menu_project'), icon: KIND_ICONS.project.icon, desc: t('sidebar.menu_blank'), run: addProject },
+// The Topics section's "+ Topic": the New topic menu, a blank
+// topic, then the shipped blueprints, each with what it makes.
+const addTopicBtn = $('add-topic-btn');
+addTopicBtn.addEventListener('click', () => showMenu(addTopicBtn, [
+  { label: t('sidebar.menu_topic'), icon: KIND_ICONS.topic.icon, desc: t('sidebar.menu_blank'), run: addTopic },
   ...(BLUEPRINTS.length ? [{ head: t('sidebar.blueprints'), separator: true }] : []),
   ...BLUEPRINTS.map(blueprint => ({
     label: blueprint.title, icon: blueprint.icon, desc: blueprint.note,
-    run: () => addBlueprintProject(blueprint),
+    run: () => addBlueprintTopic(blueprint),
   })),
-], { head: t('sidebar.new_project') }));
+], { head: t('sidebar.new_topic') }));
 
 registerAction({
-  id: 'project.new', group: 'new', title: t('sidebar.new_project'), icon: KIND_ICONS.project.icon,
+  id: 'topic.new', group: 'new', title: t('sidebar.new_topic'), icon: KIND_ICONS.topic.icon,
   when: vaultOpen,
-  run: addProject,
+  run: addTopic,
 });
 for (const blueprint of BLUEPRINTS) {
   registerAction({
-    id: `project.new_${blueprint.name}`, group: 'new', title: blueprint.untitled, icon: blueprint.icon, also: blueprint.title,
+    id: `topic.new_${blueprint.name}`, group: 'new', title: blueprint.untitled, icon: blueprint.icon, also: blueprint.title,
     when: vaultOpen,
-    run: () => addBlueprintProject(blueprint),
+    run: () => addBlueprintTopic(blueprint),
   });
 }
 
 // Dropping an entity (a table row, which drags its doc_id as text/plain; see
-// features/lenses/documents.js) on a project pill adds it to that project. The
+// features/lenses/documents.js) on a topic pill adds it to that topic. The
 // listeners sit on the container, since `renderSidebar` replaces a renamed
 // pill, possibly mid-drag. Only a pill is a valid drop target: over
 // the gaps between them `dragover` isn't cancelled, so a drop there is a no-op.
-dropTarget(projectsContainer, {
+dropTarget(topicsContainer, {
   over: ev => {
-    const row = ev.target.closest('.nav-item--project');
+    const row = ev.target.closest('.nav-item--topic');
     return row && { el: row };
   },
   drop: ({ el: row }, ev) => {
     const doc_id = ev.dataTransfer.getData('text/plain');
-    if (doc_id) joinProject(doc_id, row.dataset.id);
+    if (doc_id) joinTopic(doc_id, row.dataset.id);
   },
 });
 
-allProjectsEl.addEventListener('click', () => selectFilter({ selected_project: null }));
-noProjectEl.addEventListener('click', () => selectProject(NO_PROJECT));
+allTopicsEl.addEventListener('click', () => selectFilter({ selected_topic: null }));
+noTopicEl.addEventListener('click', () => selectTopic(NO_TOPIC));
 allSourcesEl.addEventListener('click', () => selectFilter({ selected_source: null }));
 
-// The "Archived" row folds and unfolds the archived projects; not kept
+// The "Archived" row folds and unfolds the archived topics; not kept
 // across restarts.
 let archivedUnfolded = false;
 
@@ -415,22 +415,22 @@ function setAutoSync(source, enabled) {
   });
 }
 
-// The vault panel's rows as places Go to finds: each filters by its project
+// The vault panel's rows as places Go to finds: each filters by its topic
 // or its source, the lens shown stays.
-function projectPlace({ id, name, starred, archived }) {
-  const n = () => [...entities.values()].filter(doc => doc.projects?.includes(id)).length;
+function topicPlace({ id, name, starred, archived }) {
+  const n = () => [...entities.values()].filter(doc => doc.topics?.includes(id)).length;
   return {
-    id: `place.${id}`, place: 'project', archived, title: name || t('untitled'),
-    icon: starred ? '#i-star-filled' : KIND_ICONS.project.icon,
-    end: () => (archived ? t('palette.archived_n', { n: n() }) : t('palette.project_n', { n: n() })),
-    run: () => selectFilter({ selected_project: id }),
+    id: `place.${id}`, place: 'topic', archived, title: name || t('untitled'),
+    icon: starred ? '#i-star-filled' : KIND_ICONS.topic.icon,
+    end: () => (archived ? t('palette.archived_n', { n: n() }) : t('palette.topic_n', { n: n() })),
+    run: () => selectFilter({ selected_topic: id }),
   };
 }
 
 registerActions(() => [
-  { id: 'place.all_projects', place: 'project', title: t('sidebar.all_projects'), icon: '#i-layer', run: () => selectFilter({ selected_project: null }) },
-  { id: 'place.no_project', place: 'project', title: t('sidebar.no_project'), icon: KIND_ICONS.project.icon, run: () => selectFilter({ selected_project: NO_PROJECT }) },
-  ...projectsInOrder().map(projectPlace),
+  { id: 'place.all_topics', place: 'topic', title: t('sidebar.all_topics'), icon: '#i-layer', run: () => selectFilter({ selected_topic: null }) },
+  { id: 'place.no_topic', place: 'topic', title: t('sidebar.no_topic'), icon: KIND_ICONS.topic.icon, run: () => selectFilter({ selected_topic: NO_TOPIC }) },
+  ...topicsInOrder().map(topicPlace),
   { id: 'place.all_sources', place: 'source', title: t('sidebar.all_sources'), icon: '#i-plug-connected', run: () => selectFilter({ selected_source: null }) },
   ...vaultSources().map(({ key, name, icon, also }) => ({
     id: `place.source.${key}`, place: 'source', title: name, icon, also,

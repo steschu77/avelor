@@ -7,9 +7,9 @@ import { isoInstant, localDay, zonedInstant } from '../core/format.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { serializeMarkdown } from '../editor/markdown.js';
-import { projectCalendar } from './blueprint.js';
+import { topicCalendar } from './blueprint.js';
 import { calendarDayOf, newEventCalendar, writableCalendar, writableTaskList } from './calendar.js';
-import { entities, ownTitleOf, projectScope, selectedTaskList } from './entities.js';
+import { entities, ownTitleOf, selectedTaskList, topicScope } from './entities.js';
 import { trySave } from './documents.js';
 import { SELECTION, setSelection } from './selection.js';
 import { showError, store } from './state.js';
@@ -22,19 +22,19 @@ export function titleHint(kind) {
 
 // ----------------------------------------------------------------------------
 // What `create_entity` (api.md#structure) takes for a new `kind` (document,
-// task, event, contact, list, record): in the project selected in the
+// task, event, contact, list, record): in the topic selected in the
 // sidebar, an event today from 9:00 to 10:00 in this PC's zone, in that
-// project's calendar if it can take new events, else in the one picked for
+// topic's calendar if it can take new events, else in the one picked for
 // them (`newEventCalendar`), a task in the task list selected there, a
 // subtask in its parent's, if Google lets it be changed (`writableTaskList`).
 // `prefill`: an event's `day`, or fields of its block (`event`: a gap's stay
-// or journey); a contact's `type`; the `project` it starts in, in place of
-// the selected one (a project's New here), or its `projects`; what it is
+// or journey); a contact's `type`; the `topic` it starts in, in place of
+// the selected one (a topic's New here), or its `topics`; what it is
 // `linked_to`; the task it is a `subtask_of`; its body as `html`; its
 // `classification`.
 function newEntryArgs(kind, prefill = {}) {
-  const scope = prefill.project ?? projectScope();
-  const args = { roles: rolesOf(kind, scope, prefill), title: '', projects: prefill.projects ?? (scope ? [scope] : []), labels: [] };
+  const scope = prefill.topic ?? topicScope();
+  const args = { roles: rolesOf(kind, scope, prefill), title: '', topics: prefill.topics ?? (scope ? [scope] : []), labels: [] };
   if (prefill.linked_to) args.linked_to = prefill.linked_to;
   if (prefill.classification) args.classification = prefill.classification;
   if (prefill.html) args.content = serializeMarkdown(new DOMParser().parseFromString(prefill.html, 'text/html').body);
@@ -51,7 +51,7 @@ function rolesOf(kind, scope, { day, event, subtask_of, type = 'person' }) {
   if (kind === 'list') return { list: { items: [] } };
   if (kind === 'record') return { record: {} };
   const start = zonedInstant(day ?? localDay(new Date()), '09:00', LOCAL_ZONE);
-  const calendar = (scope && writableCalendar(projectCalendar(scope))) || newEventCalendar();
+  const calendar = (scope && writableCalendar(topicCalendar(scope))) || newEventCalendar();
   const block = {
     start: isoInstant(start), end: isoInstant(new Date(start.getTime() + 3600e3)), tz: LOCAL_ZONE,
     ...(calendar && { calendar }), ...event,

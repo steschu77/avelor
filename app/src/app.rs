@@ -56,7 +56,7 @@ pub type Outbox = Box<dyn Fn(&str)>;
 
 // ----------------------------------------------------------------------------
 /// An entity as the page sees it (the `entity` event): one shape for every
-/// kind -- a project, a thread, every other entity as a table row.
+/// kind -- a topic, a thread, every other entity as a table row.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EntityMeta {
     pub id: Id,
@@ -70,7 +70,7 @@ pub struct EntityMeta {
     #[serde(rename = "type")]
     pub doc_type: Option<DocType>,
     pub date: Option<DateTime>,
-    pub projects: Vec<Id>,
+    pub topics: Vec<Id>,
     pub labels: Vec<String>,
     /// The entity this one is linked to (`linked-to`).
     pub linked_to: Option<Id>,
@@ -388,7 +388,7 @@ impl App {
                 .as_ref()
                 .and_then(|d| d.doc_type.clone()),
             date: doc.date(),
-            projects: doc.projects().to_vec(),
+            topics: doc.topics().to_vec(),
             labels: doc.labels().to_vec(),
             linked_to: doc.linked_to(),
             starred: doc.starred(),

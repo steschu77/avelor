@@ -25,19 +25,19 @@ const CUT: &str = "\n[\u{2026}]";
 /// The type never offered: a note is the user's own (it puts a document
 /// under Notes).
 const NOTE: &str = "note";
-/// The most labels and projects the request lists.
+/// The most labels and topics the request lists.
 const LABELS_LISTED: usize = 100;
-const PROJECTS_LISTED: usize = 50;
+const TOPICS_LISTED: usize = 50;
 
 // ----------------------------------------------------------------------------
 /// What the vault offers an analysis to pick from: the labels in use, the
-/// active projects, and the types for a document.
+/// active topics, and the types for a document.
 #[derive(Debug, Default)]
 pub struct Context {
     /// As the vault spells them, the most used first.
     pub labels: Vec<String>,
     /// Id and title, in the vault's order.
-    pub projects: Vec<(Id, String)>,
+    pub topics: Vec<(Id, String)>,
     /// The well-known types, then those the vault's documents use, each
     /// as first seen; never `NOTE`.
     pub types: Vec<String>,
@@ -46,12 +46,12 @@ pub struct Context {
 // ----------------------------------------------------------------------------
 /// The context of the vault `index`: its labels by how many entities carry them
 /// (a label in other case counts as the same, spelled as first seen), and its
-/// projects that aren't archived; each list capped (the labels used most, the
-/// first projects); the types a document may get.
+/// topics that aren't archived; each list capped (the labels used most, the
+/// first topics); the types a document may get.
 pub fn context(index: &Index) -> Context {
     let mut labels: Vec<(String, usize)> = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
-    let mut projects = Vec::new();
+    let mut topics = Vec::new();
     let mut types: Vec<String> = DocType::well_known().map(str::to_string).collect();
     for entry in index.all() {
         let doc = entry.doc();
@@ -69,13 +69,13 @@ pub fn context(index: &Index) -> Context {
                 }
             }
         }
-        if doc.kind() == DocumentType::Project && !doc.archived() {
-            projects.push((doc.id(), doc.title().to_string()));
+        if doc.kind() == DocumentType::Topic && !doc.archived() {
+            topics.push((doc.id(), doc.title().to_string()));
         }
     }
     labels.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     labels.truncate(LABELS_LISTED);
-    projects.truncate(PROJECTS_LISTED);
+    topics.truncate(TOPICS_LISTED);
     let mut offered: Vec<String> = Vec::new();
     for doc_type in types {
         if !same(&doc_type, NOTE) && !offered.iter().any(|g| same(g, &doc_type)) {
@@ -84,7 +84,7 @@ pub fn context(index: &Index) -> Context {
     }
     Context {
         labels: labels.into_iter().map(|(label, _)| label).collect(),
-        projects,
+        topics,
         types: offered,
     }
 }
@@ -107,7 +107,7 @@ pub struct EmailText {
     /// Its attachments' names and read text (`attachment_texts`).
     pub attachments: Vec<(String, String)>,
     /// Asked only for the type it lacks: a replaced email
-    /// (`Batch::replaced`), whose title, labels and projects stay.
+    /// (`Batch::replaced`), whose title, labels and topics stay.
     pub fill: bool,
 }
 

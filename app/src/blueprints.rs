@@ -1,4 +1,4 @@
-//! The shipped blueprints (`vault.md#project`): YAML in the app
+//! The shipped blueprints (`vault.md#topic`): YAML in the app
 //! (`app/blueprints`), their words keys of the catalogs, handed to the page
 //! as JSON in its data block (`page::html`) in the run's language.
 
@@ -6,11 +6,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::texts;
 
-/// The shipped blueprints' files, by the name a project's `blueprint` gives.
+/// The shipped blueprints' files, by the name a topic's `blueprint` gives.
 const SHIPPED: [(&str, &str); 1] = [("travel", include_str!("../blueprints/travel.yaml"))];
 
 // ----------------------------------------------------------------------------
-/// A shipped blueprint: what New project offers, the facts a project of it
+/// A shipped blueprint: what New topic offers, the facts a topic of it
 /// has, what it checks, its labels.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,9 +19,9 @@ pub struct Blueprint {
     pub name: String,
     /// Its name, a key of the catalogs, as all its words are.
     pub title: String,
-    /// What New project says beside the title.
+    /// What New topic says beside the title.
     pub note: String,
-    /// The name a new project of it starts with ("New trip").
+    /// The name a new topic of it starts with ("New trip").
     pub untitled: String,
     /// The page's icon (`#i-…`); `build.rs` checks it is there.
     pub icon: String,
@@ -34,7 +34,7 @@ pub struct Blueprint {
 }
 
 // ----------------------------------------------------------------------------
-/// A fact a blueprint names: its key in `project.facts`, its label in the
+/// A fact a blueprint names: its key in `topic.facts`, its label in the
 /// header, and what it is, which picks its editor.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,7 +63,7 @@ pub enum FactType {
 }
 
 // ----------------------------------------------------------------------------
-/// The shipped blueprints, in the order New project offers them. One that
+/// The shipped blueprints, in the order New topic offers them. One that
 /// doesn't parse is left out and logged; the tests read every one.
 pub fn shipped() -> Vec<Blueprint> {
     SHIPPED

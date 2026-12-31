@@ -1,7 +1,7 @@
 // The Documents lens (ui.md#documents): the entities in the vault panel's
-// filter as rows -- under All Projects in a group per project, then those in
-// no project; a thread's members under the thread's row -- each group and
-// thread folding (the projects folded kept in the `doc_folded` preference),
+// filter as rows -- under All Topics in a group per topic, then those in
+// no topic; a thread's members under the thread's row -- each group and
+// thread folding (the topics folded kept in the `doc_folded` preference),
 // an entity dropped on either joining it; its own type selection
 // (features/lenses/types.js; the `doc_hidden` and `doc_types_bar`
 // preferences); and one entity shown on request (`showInDocuments`, the
@@ -18,10 +18,10 @@ import { t } from '../../core/text.js';
 import { NO_WORDS, savePrefs, showError, store } from '../../model/state.js';
 import { isDirty } from '../../model/documents.js';
 import {
-  entities, knownThreads, matchesFilter, projects, projectsInOrder, projectsOf, threadMembers, threads,
+  entities, knownThreads, matchesFilter, threadMembers, threads, topics, topicsInOrder, topicsOf,
 } from '../../model/entities.js';
 import { calendarDayOf } from '../../model/calendar.js';
-import { joinProject, joinThread, leaveThread } from '../../model/structure.js';
+import { joinThread, joinTopic, leaveThread } from '../../model/structure.js';
 import { KIND_ICONS, docIcon, iconEl } from '../../ui/icons.js';
 import { excerptNodes, markedNodes } from '../../ui/marks.js';
 import {
@@ -88,23 +88,23 @@ function sortItems(items) {
   });
 }
 
-// The groups the rows fall into: under All Projects, every project in the
-// vault panel's order, each with its entities (one in several projects is
-// in each), and then the entities in no project of the vault, a group
-// without a row (`key` ''); with a project or No project selected, that
+// The groups the rows fall into: under All Topics, every topic in the
+// vault panel's order, each with its entities (one in several topics is
+// in each), and then the entities in no topic of the vault, a group
+// without a row (`key` ''); with a topic or No topic selected, that
 // group alone.
-function groupsOf(docs, selected_project) {
-  if (selected_project) return [{ key: '', docs }];
-  const order = projectsInOrder();
-  const byProject = new Map(order.map(project => [project.id, []]));
+function groupsOf(docs, selected_topic) {
+  if (selected_topic) return [{ key: '', docs }];
+  const order = topicsInOrder();
+  const byTopic = new Map(order.map(topic => [topic.id, []]));
   const none = [];
   for (const doc of docs) {
-    const ids = projectsOf(doc);
+    const ids = topicsOf(doc);
     if (!ids.length) none.push(doc);
-    for (const id of new Set(ids)) byProject.get(id).push(doc);
+    for (const id of new Set(ids)) byTopic.get(id).push(doc);
   }
   return [
-    ...order.map(project => ({ key: project.id, name: project.name, project, docs: byProject.get(project.id) })),
+    ...order.map(topic => ({ key: topic.id, name: topic.name, topic, docs: byTopic.get(topic.id) })),
     { key: '', docs: none },
   ].filter(group => group.docs.length);
 }
@@ -135,23 +135,23 @@ function itemsOf(docs) {
 
 // ----------------------------------------------------------------------------
 // The folds: ui.md#documents.
-const revealedGroups = new Set(); // project ids
+const revealedGroups = new Set(); // topic ids
 const unfoldedThreads = new Set();
 
-function foldedProjects() {
+function foldedTopics() {
   const saved = store.getState().prefs.doc_folded;
-  if (saved === undefined) return new Set([...projects.values()].filter(p => p.archived).map(p => p.id));
+  if (saved === undefined) return new Set([...topics.values()].filter(p => p.archived).map(p => p.id));
   return new Set(saved.split(',').filter(Boolean));
 }
 
 function groupFolded(key) {
-  return !revealedGroups.has(key) && foldedProjects().has(key);
+  return !revealedGroups.has(key) && foldedTopics().has(key);
 }
 
 // A group a reveal opened is folded again with its id already in the
 // preference: then nothing is saved.
 function toggleGroup(key) {
-  const folded = foldedProjects();
+  const folded = foldedTopics();
   if (groupFolded(key)) folded.delete(key);
   else folded.add(key);
   revealedGroups.delete(key);
@@ -187,7 +187,7 @@ export function getDocRows(doc_id) {
 function pruneRows() {
   for (const [key, el] of rows) {
     const { group, thread_id, doc_id } = rowFor.get(el);
-    const gone = (group && group !== FOUND && !projects.has(group))
+    const gone = (group && group !== FOUND && !topics.has(group))
       || (thread_id && !threads.has(thread_id)) || (doc_id && !entities.has(doc_id));
     if (gone) rows.delete(key);
   }
@@ -217,14 +217,14 @@ function foldEl(tag) {
   return fold;
 }
 
-// A project's group: its fold, icon, name, count and Open (the project as
+// A topic's group: its fold, icon, name, count and Open (the topic as
 // the filter). A click anywhere else folds it.
 function groupRow(group) {
   const el = cachedRow(groupKey(group.key), { group: group.key }, () => {
     const row = pressable(newEl('div', 'list-row group-row'));
     row.dataset.group = group.key;
     const cell = nameCell(0);
-    const icon = iconEl(KIND_ICONS.project.icon, 'group-row__icon');
+    const icon = iconEl(KIND_ICONS.topic.icon, 'group-row__icon');
     const name = newEl('span', 'group-row__name');
     const count = newEl('span', 'meta');
     const open = newEl('button', 'tool label group-row__open', t('context.open'));
@@ -243,10 +243,10 @@ function groupRow(group) {
   return el;
 }
 
-// The projects' groups sit in a box of their own, so a group's row stays
+// The topics' groups sit in a box of their own, so a group's row stays
 // under the head only while the groups scroll, not over the entities in no
-// project after them; its end is the separator between the two.
-const projectsEl = newEl('div', 'docs__projects');
+// topic after them; its end is the separator between the two.
+const topicsEl = newEl('div', 'docs__topics');
 
 // A thread's row: its fold, icon, title (the words marked), "5 of 6,
 // 14/08 - 23/09" (its members shown here of all of them, and their days)
@@ -290,7 +290,7 @@ function memberDays(members) {
 // use, refilled when `entities` holds a new object for it (`onDocMeta`
 // always stores a fresh one) or the words' answer is another: its title
 // with the words marked, then where they are if the title lacks some
-// (ui.md#words). Any entity can be dragged into a thread or a project.
+// (ui.md#words). Any entity can be dragged into a thread or a topic.
 function docRow(group, thread_id, doc, depth, word_filter) {
   const el = cachedRow(docKey(group, thread_id, doc.doc_id), { group, thread_id, doc_id: doc.doc_id }, () => {
     const row = pressable(newEl('div', 'list-row table__row'));
@@ -393,14 +393,14 @@ function renderDocuments() {
   }
 
   pruneRows();
-  const groups = groupsOf(listed, state.selected_project);
+  const groups = groupsOf(listed, state.selected_topic);
   const revealKey = revealId ? unfoldFor(groups, revealId) : null;
   revealId = null;
 
-  const projectNodes = [];
+  const topicNodes = [];
   const nodes = [];
   for (const group of groups) {
-    const into = group.key ? projectNodes : nodes;
+    const into = group.key ? topicNodes : nodes;
     const depth = group.key ? 1 : 0;
     if (group.key) {
       into.push(groupRow(group));
@@ -422,8 +422,8 @@ function renderDocuments() {
     foundTextEl.textContent = t('docs.in_hidden', { list: hiddenText(shown, counts) });
     nodes.push(foundEl, ...sortItems(found).map(doc => docRow(FOUND, null, doc, 0, state.word_filter)));
   }
-  placeChildren(projectsEl, projectNodes);
-  placeChildren(rowsEl, projectNodes.length ? [projectsEl, ...nodes] : nodes);
+  placeChildren(topicsEl, topicNodes);
+  placeChildren(rowsEl, topicNodes.length ? [topicsEl, ...nodes] : nodes);
   markRows();
   markThreadRows();
   if (revealKey) rows.get(revealKey).scrollIntoView({ block: 'center' });
@@ -437,14 +437,14 @@ function renderDocuments() {
 }
 
 // ----------------------------------------------------------------------------
-// A click: a fold folds, Open makes the group's project the filter, a group
+// A click: a fold folds, Open makes the group's topic the filter, a group
 // row folds, a thread's row shows the thread in the panel, an entity's row
 // the entity, in the thread it is shown under.
 rowsEl.addEventListener('click', ev => {
   const row = ev.target.closest('.list-row');
   if (!row) return;
   if (row.dataset.group !== undefined) {
-    if (ev.target.closest('.group-row__open')) selectFilter({ selected_project: row.dataset.group });
+    if (ev.target.closest('.group-row__open')) selectFilter({ selected_topic: row.dataset.group });
     else toggleGroup(row.dataset.group);
   } else if (ev.target.closest('.docs__fold')) {
     toggleThread(row.dataset.thread);
@@ -467,9 +467,9 @@ rowsEl.addEventListener('dragend', endDragPreview);
 
 // ----------------------------------------------------------------------------
 // An entity dragged (its id as `text/plain`: a row here, or a card's head
-// in the panel) and dropped on a project's row joins the project
-// (`joinProject`), on a thread's row the thread (`joinThread`,
-// which shows it there), as on a project pill or in the thread panel. The
+// in the panel) and dropped on a topic's row joins the topic
+// (`joinTopic`), on a thread's row the thread (`joinThread`,
+// which shows it there), as on a topic pill or in the thread panel. The
 // row is highlighted while one is over it; other rows aren't targets.
 function dropRowOf(ev) {
   if (!ev.dataTransfer.types.includes('text/plain')) return null;
@@ -484,13 +484,13 @@ dropTarget(rowsEl, {
   },
   drop: ({ el: row }, ev) => {
     const doc_id = ev.dataTransfer.getData('text/plain');
-    if (row.dataset.group) joinProject(doc_id, row.dataset.group);
+    if (row.dataset.group) joinTopic(doc_id, row.dataset.group);
     else joinThread(doc_id, row.dataset.thread);
   },
 });
 
 // A card dragged out of its thread by its head (features/panel/panel.js)
-// and dropped anywhere else in the lens than on a project's or a thread's
+// and dropped anywhere else in the lens than on a topic's or a thread's
 // row (which take it, see above: their listeners run first and cancel the
 // event) leaves the thread (`leaveThread`), as with its remove
 // button; a row dragged within the lens isn't such a drag.
@@ -571,7 +571,7 @@ registerAction({ id: 'documents.show_made', run: showMade });
 // A filter that would hide every one of `members` cleared.
 function showingAny(members) {
   if (members.some(doc => matchesFilter(doc))) return;
-  store.setState({ selected_project: null, selected_source: null, selected_labels: [], ...NO_WORDS });
+  store.setState({ selected_topic: null, selected_source: null, selected_labels: [], ...NO_WORDS });
 }
 
 // The lens `lens` shown; `behind`: under the open vault page (a restore in

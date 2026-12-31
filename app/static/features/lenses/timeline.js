@@ -16,7 +16,7 @@ import { $, newEl, placeChildren, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, dayStart, everyMidnight, localDay, shortDate } from '../../core/format.js';
 import { store } from '../../model/state.js';
-import { entities, matchesFilter, parseContact, projectNames, projects } from '../../model/entities.js';
+import { entities, matchesFilter, parseContact, topicNames, topics } from '../../model/entities.js';
 import { TASK_STATUSES } from '../../model/calendar.js';
 import { entryText } from '../../model/people.js';
 import { leaveThread } from '../../model/structure.js';
@@ -57,8 +57,8 @@ export function isEntry(doc) {
 // times each in its place's time); an email's sender and time; a task's
 // status and due day; a conversation's model and messages, a list's items, a
 // contact's phone or email, a bank account's bank and number, statements'
-// transactions; a document's author or sender and its type; then its projects
-// while no project is selected.
+// transactions; a document's author or sender and its type; then its topics
+// while no topic is selected.
 const TASK_STATUS_NAMES = Object.fromEntries(TASK_STATUSES);
 
 function summaryOf(doc) {
@@ -92,7 +92,7 @@ function summaryOf(doc) {
     if (by) parts.push(parseContact(by).name);
     parts.push(doc.type);
   }
-  parts.push(projectNames(doc));
+  parts.push(topicNames(doc));
   return parts.filter(Boolean).join(' \u00b7 ');
 }
 
@@ -182,7 +182,7 @@ function dayEl(day) {
 }
 
 // An entity's row: refilled when `entities` holds a new object for it,
-// `fill` (what else its meta names: the projects, the filter) changed, or
+// `fill` (what else its meta names: the topics, the filter) changed, or
 // the words' answer is another: its title and labels with the words
 // marked, and as its meta where they are if the title lacks some
 // (ui.md#words).
@@ -236,8 +236,8 @@ function gapRowEl({ gap, trip }) {
 // The gaps of the trip `id`, the filter, while its dates are set, each
 // on its day: `{ gap, trip, date }`.
 function tripGapItems(id) {
-  const project = projects.get(id)?.project;
-  const gaps = project ? tripGaps(id, project)?.gaps ?? [] : [];
+  const topic = topics.get(id)?.topic;
+  const gaps = topic ? tripGaps(id, topic)?.gaps ?? [] : [];
   return gaps.filter(gap => gap.kind === 'night' || gap.kind === 'missing')
     .map(gap => ({ gap, trip: id, date: gap.kind === 'night' ? gap.from : gap.leg.day }));
 }
@@ -300,12 +300,12 @@ function renderTimeline() {
     if (shown.has(type)) listed.push(doc);
   }
   listed.sort((a, b) => b.date - a.date);
-  const gaps = shown.has('events') ? tripGapItems(state.selected_project).filter(item => scrub.holds(item.date)) : [];
+  const gaps = shown.has('events') ? tripGapItems(state.selected_topic).filter(item => scrub.holds(item.date)) : [];
   const feed = [...listed, ...gaps].sort((a, b) => b.date - a.date);
 
   for (const id of rowEls.keys()) if (!entities.has(id)) rowEls.delete(id);
   renderTrack(onTrack, today, t('timeline.time', { entries: t('count.entries', { n: listed.length }) }));
-  renderFeed(feed, today, `${state.projects_rev}\n${state.selected_project}`, state.word_filter);
+  renderFeed(feed, today, `${state.topics_rev}\n${state.selected_topic}`, state.word_filter);
   markRows();
   if (scrollToToday && listed.length) {
     feedEl.scrollTop = todayEl.isConnected ? todayEl.offsetTop : 0;
@@ -322,7 +322,7 @@ function renderTimeline() {
 
 // ----------------------------------------------------------------------------
 // A row selects its entity, by a click or Enter or Space; it drags like a
-// row of the Documents lens, onto a project pill, a card or the thread
+// row of the Documents lens, onto a topic pill, a card or the thread
 // panel.
 feedEl.addEventListener('click', ev => {
   const row = ev.target.closest('.tl__row');

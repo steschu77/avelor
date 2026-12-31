@@ -54,7 +54,7 @@ const OPENING: &str = "Have a look at it.";
 const RELATED: &str = "Items related to it in the vault, a row each: its handle, kind, \
 date, title, why it is related, and the start of its text.";
 
-/// What leads the rows of a project's items, when a conversation is about
+/// What leads the rows of a topic's items, when a conversation is about
 /// one, in the system text.
 const MEMBERS: &str = "The project's items, the newest first, a row each: its handle, kind, \
 date and title.";
@@ -575,7 +575,7 @@ pub(crate) fn save(app: &mut App, id: Id, conversation: Conversation) -> Result<
 
 // ----------------------------------------------------------------------------
 /// Write a new AI conversation titled `title`, of `messages`, `linked-to`
-/// `linked_to`, and in it if that is a project: the first starts it (no
+/// `linked_to`, and in it if that is a topic: the first starts it (no
 /// parent), each later one follows a message before it (`Conversation::add`),
 /// and the last is `active`. `Error::InvalidArgument` if there is none or the
 /// first has a parent, `Error::NotFound` if a later one's parent is missing.
@@ -610,9 +610,9 @@ pub fn create(
     doc.set_link(linked_to);
     if let Some(to) = linked_to
         && let Some(entry) = app.vault.index().entry(&to)
-        && entry.doc().roles().project.is_some()
+        && entry.doc().roles().topic.is_some()
     {
-        doc.join_project(to);
+        doc.join_topic(to);
     }
     if let Some(id) = id {
         doc.set_id(id);
@@ -645,7 +645,7 @@ fn set_active(app: &mut App, id: Id, message: Id, whose: Whose) -> Result<()> {
 /// Get the reply to `question` ready, with the account and model `resolved`:
 /// shown as being written from now on. Its model is told about the item the
 /// conversation is linked to, as it is now and as much of it as its
-/// classification lets the model read (`ai::context`), a project's items, and
+/// classification lets the model read (`ai::context`), a topic's items, and
 /// the items related to it (`ai::related`); the placeholders it gave are kept
 /// with the conversation. The reply's id; `None` if the conversation is gone.
 fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Id> {
@@ -1790,23 +1790,23 @@ mod tests {
     }
 
     // ------------------------------------------------------------------------
-    /// The day of `a_project`'s note `n`.
+    /// The day of `a_topic`'s note `n`.
     fn day_of(n: usize) -> String {
         let date = Date::new(20_000 + n as i32);
         DateTime { date, time: None }.as_iso8601()
     }
 
     // ------------------------------------------------------------------------
-    /// The project `PROJECT` of `count` notes, "Note 1" the oldest, one of
-    /// them sealed and one without a date; `extra` in the project's
+    /// The topic `TOPIC` of `count` notes, "Note 1" the oldest, one of
+    /// them sealed and one without a date; `extra` in the topic's
     /// frontmatter.
-    fn a_project(count: usize, extra: &str) -> Vec<(String, String)> {
+    fn a_topic(count: usize, extra: &str) -> Vec<(String, String)> {
         let note = |n: usize, date: &str, extra: &str| {
             let id = Id::generate();
             (
                 format!("Notes/{n}.md"),
                 format!(
-                    "---\nid: {id}\ntitle: Note {n}\n{date}{extra}projects: [{PROJECT}]\ndocument: {{}}\n---\nText {n}.\n"
+                    "---\nid: {id}\ntitle: Note {n}\n{date}{extra}topics: [{TOPIC}]\ndocument: {{}}\n---\nText {n}.\n"
                 ),
             )
         };
@@ -1823,33 +1823,31 @@ mod tests {
             "classification: sealed\n",
         ));
         files.push((
-            "Projects/house.prj.md".to_string(),
-            format!(
-                "---\nid: {PROJECT}\ntitle: House\n{extra}project: {{}}\n---\nThe roof first.\n"
-            ),
+            "Topics/house.tpc.md".to_string(),
+            format!("---\nid: {TOPIC}\ntitle: House\n{extra}topic: {{}}\n---\nThe roof first.\n"),
         ));
         files
     }
 
-    const PROJECT: &str = "01a0e1cc-a24c-7490-82fe-e75669985b50";
+    const TOPIC: &str = "01a0e1cc-a24c-7490-82fe-e75669985b50";
 
     // ------------------------------------------------------------------------
-    /// The system text of a first question about `PROJECT` in a vault of
+    /// The system text of a first question about `TOPIC` in a vault of
     /// `files`, the vault then, and the conversation's id.
-    fn asked_about_project(name: &str, files: &[(String, String)]) -> (String, Harness, Id) {
+    fn asked_about_topic(name: &str, files: &[(String, String)]) -> (String, Harness, Id) {
         let files: Vec<(&str, String)> = files
             .iter()
             .map(|(path, text)| (path.as_str(), text.clone()))
             .collect();
-        let (h, id, _, requests) = chat_about(name, "m:cloud", "Two.", PROJECT, &files);
+        let (h, id, _, requests) = chat_about(name, "m:cloud", "Two.", TOPIC, &files);
         let system = requests[0]["messages"][0]["content"].as_str().unwrap();
         (system.to_string(), h, id)
     }
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_projects_model_is_told_its_items_and_the_conversation_is_in_it() {
-        let (system, h, id) = asked_about_project("chat-project", &a_project(2, ""));
+    fn a_topics_model_is_told_its_items_and_the_conversation_is_in_it() {
+        let (system, h, id) = asked_about_topic("chat-topic", &a_topic(2, ""));
         let rows = format!(
             "{MEMBERS}\n\
              e2 · document · {} · Note 2\n\
@@ -1867,10 +1865,10 @@ mod tests {
             "{system}"
         );
 
-        let project = Id::parse(PROJECT).unwrap();
+        let topic = Id::parse(TOPIC).unwrap();
         let doc = h.app.vault.index().get(&id).unwrap();
-        assert_eq!(doc.linked_to(), Some(project));
-        assert_eq!(doc.projects(), [project]);
+        assert_eq!(doc.linked_to(), Some(topic));
+        assert_eq!(doc.topics(), [topic]);
         let reply = &doc.roles().conversation.as_ref().unwrap().messages[1];
         assert_eq!(reply.left_out, ["\u{201C}Note 4\u{201D} (sealed)"]);
         assert!(reply.related.is_empty());
@@ -1878,8 +1876,8 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_large_projects_oldest_items_are_counted_and_a_sealed_ones_not_told() {
-        let (system, ..) = asked_about_project("chat-project-large", &a_project(500, ""));
+    fn a_large_topics_oldest_items_are_counted_and_a_sealed_ones_not_told() {
+        let (system, ..) = asked_about_topic("chat-topic-large", &a_topic(500, ""));
         let rows = system.split(MEMBERS).nth(1).unwrap();
         assert!(rows.contains(" · Note 500\n") && !rows.contains(" · Note 1\n"));
         let shown = rows.matches(" · Note ").count();
@@ -1889,8 +1887,8 @@ mod tests {
         );
         assert!(rows.len() < 12_200, "{}", rows.len());
 
-        let sealed = a_project(2, "classification: sealed\n");
-        let (system, ..) = asked_about_project("chat-project-sealed", &sealed);
+        let sealed = a_topic(2, "classification: sealed\n");
+        let (system, ..) = asked_about_topic("chat-topic-sealed", &sealed);
         assert!(system.contains("its classification keeps"), "{system}");
         assert!(
             !system.contains("Note ") && !system.contains(MEMBERS),

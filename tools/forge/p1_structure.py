@@ -1,4 +1,4 @@
-"""Accounts and watches (ids only), projects, threads, calendars."""
+"""Accounts and watches (ids only), topics, threads, calendars."""
 
 from core import ContactLink, Ref
 
@@ -163,29 +163,29 @@ def build(f):
                          'from': 'Shady Pines Properties', 'due': f.d('2026-11-24'),
                          'for': Ref('msg:depositstatement')}],
            'checks': ['documents', 'payments', 'deadlines']}
-    f.ent('prj:pit', 'Projects', 'The Money Pit', f.t('2026-08-14 18:30'), c,
-          {'project': pit}, MONEY_PIT, starred=True)
-    f.ent('prj:eleanor', 'Projects', 'Operation Eleanor', f.t('2026-09-05 19:00'), c,
-          {'project': {}}, ELEANOR)
-    f.ent('prj:job', 'Projects', 'Mission: Employable', f.t('2026-09-29 20:00'), c,
-          {'project': {}}, JOB)
-    f.ent('prj:lisa', 'Projects', 'Lisa vs. 8th Grade', f.t('2026-09-01 16:00'), c,
-          {'project': {}}, LISA)
-    f.ent('prj:adult', 'Projects', 'Adulting (Hard Mode)', f.t('2026-08-27 13:45'), c,
-          {'project': {}}, ADULT)
-    f.ent('prj:euro', 'Projects', 'Eurotrip 2025', f.t('2025-06-20 09:00'), c,
-          {'project': {}}, EURO, archived=True)
-    f.ent('prj:resto', 'Projects', 'Eleanor Restoration 2015–2026', f.t('2015-06-13 10:00'), c,
-          {'project': {}}, RESTO, archived=True)
-    f.ent('prj:oma', 'Projects', 'Planes, Trains & Oma', f.t('2026-11-08 20:30'), c,
-          {'project': {}}, OMA)
-    f.ent('prj:volt', 'Projects', 'Volt Club', f.t('2026-11-15 11:00'), c,
-          {'project': {}}, VOLT)
+    f.ent('tpc:pit', 'Topics', 'The Money Pit', f.t('2026-08-14 18:30'), c,
+          {'topic': pit}, MONEY_PIT, starred=True)
+    f.ent('tpc:eleanor', 'Topics', 'Operation Eleanor', f.t('2026-09-05 19:00'), c,
+          {'topic': {}}, ELEANOR)
+    f.ent('tpc:job', 'Topics', 'Mission: Employable', f.t('2026-09-29 20:00'), c,
+          {'topic': {}}, JOB)
+    f.ent('tpc:lisa', 'Topics', 'Lisa vs. 8th Grade', f.t('2026-09-01 16:00'), c,
+          {'topic': {}}, LISA)
+    f.ent('tpc:adult', 'Topics', 'Adulting (Hard Mode)', f.t('2026-08-27 13:45'), c,
+          {'topic': {}}, ADULT)
+    f.ent('tpc:euro', 'Topics', 'Eurotrip 2025', f.t('2025-06-20 09:00'), c,
+          {'topic': {}}, EURO, archived=True)
+    f.ent('tpc:resto', 'Topics', 'Eleanor Restoration 2015–2026', f.t('2015-06-13 10:00'), c,
+          {'topic': {}}, RESTO, archived=True)
+    f.ent('tpc:oma', 'Topics', 'Planes, Trains & Oma', f.t('2026-11-08 20:30'), c,
+          {'topic': {}}, OMA)
+    f.ent('tpc:volt', 'Topics', 'Volt Club', f.t('2026-11-15 11:00'), c,
+          {'topic': {}}, VOLT)
     # The trips: one booked as far as Hanseflug and a hotel go, one
     # sketched while its days are open.
     trip_checks = ['budget', 'deadlines', 'nights', 'journeys', 'tickets', 'id-documents']
-    f.ent('prj:summer', 'Projects', 'Summer with Oma 2027', f.t('2026-11-26 21:00'), c,
-          {'project': {
+    f.ent('tpc:summer', 'Topics', 'Summer with Oma 2027', f.t('2026-11-26 21:00'), c,
+          {'topic': {
               'blueprint': 'travel',
               'facts': {'days': {'from': f.d('2027-07-08'), 'to': f.d('2027-07-18')},
                         'home': 'Springfield', 'travelers': FAMILY,
@@ -195,8 +195,8 @@ def build(f):
                             'for': Ref('evt:spreeblick')}],
               'checks': trip_checks, 'labels': ['travel']}},
           SUMMER)
-    f.ent('prj:isle', 'Projects', 'Isle Royale 2028', f.t('2026-12-28 20:30'), c,
-          {'project': {
+    f.ent('tpc:isle', 'Topics', 'Isle Royale 2028', f.t('2026-12-28 20:30'), c,
+          {'topic': {
               'blueprint': 'travel',
               'facts': {'home': 'Springfield', 'travelers': FAMILY,
                         'calendar': Ref('cal:family')},
@@ -215,9 +215,9 @@ def build(f):
                               'note': "Diesel's fishing trip"}]}],
               'checks': trip_checks, 'labels': ['travel']}},
           ISLE)
-    f.raw_file('Projects/money-pit-floorplan.svg', FLOORPLAN)
+    f.raw_file('Topics/money-pit-floorplan.svg', FLOORPLAN)
 
-    # a thread has no projects of its own: they are its members'
+    # a thread has no topics of its own: they are its members'
     th = {'thread': {}}
     f.ent('thd:id', 'Threads', 'ID Card Renewal', f.t('2026-09-21 09:15'), c, th, fmt='yaml',
           id='01a0c33f-4a20-7269-bc56-cf275a720bc1')

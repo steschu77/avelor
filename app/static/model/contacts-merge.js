@@ -41,7 +41,7 @@ function likeness(other, emails, phones, title) {
 // contacts has them (`compared`: `vault` this contact's value, `google` the
 // other's), the circle among the differences; the photo, the other's
 // joining where `doc` has none, a difference where both have one, its
-// values the contacts; `projects` and `labels`, the other's that `doc`
+// values the contacts; `topics` and `labels`, the other's that `doc`
 // lacks; `documents`, how many ID documents it has.
 export function mergeReviewOf(doc, other) {
   const contact = { ...other.contact, org: orgName(other.contact?.org) };
@@ -55,7 +55,7 @@ export function mergeReviewOf(doc, other) {
   return {
     adds,
     differs,
-    projects: (other.projects ?? []).filter(project => !(doc.projects ?? []).includes(project)),
+    topics: (other.topics ?? []).filter(topic => !(doc.topics ?? []).includes(topic)),
     labels: (other.labels ?? []).filter(label => !(doc.labels ?? []).includes(label)),
     documents: (other['id-documents'] ?? []).length,
   };

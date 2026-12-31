@@ -146,21 +146,21 @@
             <span data-t="palette.name"></span><kbd data-shortcut="palette"></kbd>
           </a>
 
-          <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.projects"></span>
-            <button type="button" id="add-project-btn" class="nav-section__add" aria-haspopup="menu"
-              data-needs-vault data-t="sidebar.add_project"></button>
+          <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.topics"></span>
+            <button type="button" id="add-topic-btn" class="nav-section__add" aria-haspopup="menu"
+              data-needs-vault data-t="sidebar.add_topic"></button>
           </div>
-          <a class="nav-item nav-item--compact" id="all-projects" tabindex="0" role="button" data-needs-vault>
+          <a class="nav-item nav-item--compact" id="all-topics" tabindex="0" role="button" data-needs-vault>
             <svg class="icon nav-item__icon"><use href="#i-layer" /></svg>
-            <span data-t="sidebar.all_projects"></span>
+            <span data-t="sidebar.all_topics"></span>
             <span class="meta nav-item__count"></span>
           </a>
-          <a class="nav-item nav-item--compact" id="no-project" tabindex="0" role="button" data-t-title="sidebar.no_project_title" data-needs-vault>
+          <a class="nav-item nav-item--compact" id="no-topic" tabindex="0" role="button" data-t-title="sidebar.no_topic_title" data-needs-vault>
             <svg class="icon nav-item__icon"><use href="#i-folder" /></svg>
-            <span class="nav-item__name" data-t="sidebar.no_project"></span>
+            <span class="nav-item__name" data-t="sidebar.no_topic"></span>
             <span class="meta nav-item__count"></span>
           </a>
-          <div id="projects"></div>
+          <div id="topics"></div>
 
           <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.sources"></span></div>
           <a class="nav-item nav-item--compact" id="all-sources" tabindex="0" role="button" data-needs-vault>
@@ -192,10 +192,10 @@
       <!-- the welcome, while no vault is open (features/welcome.js) -->
       <div class="welcome" id="welcome" hidden></div>
       <div class="pane-head">
-        <span class="project-name" id="project-name" data-t="sidebar.all_projects"></span>
-        <button type="button" class="icon-btn icon-btn--quiet pen" id="project-rename-btn"
+        <span class="topic-name" id="topic-name" data-t="sidebar.all_topics"></span>
+        <button type="button" class="icon-btn icon-btn--quiet pen" id="topic-rename-btn"
           data-t-title="header.rename" data-t-aria-label="header.rename" hidden><svg class="icon"><use href="#i-edit" /></svg></button>
-        <span class="project-checks" id="project-checks" hidden></span>
+        <span class="topic-checks" id="topic-checks" hidden></span>
         <span class="label-filter" id="label-filter"></span>
         <button type="button" class="chip chip--action" id="label-add-btn" data-t-title="header.filter_label" data-t-aria-label="header.filter_label"
           aria-haspopup="menu" hidden>+</button>
@@ -214,26 +214,26 @@
         <button type="button" class="tool dash__cards" id="dash-cards-btn" data-t-title="header.cards_title"
           aria-haspopup="menu" hidden><span data-t="header.cards"></span><span class="meta" id="dash-cards-closed"
             hidden></span><svg class="icon"><use href="#i-chevron-down" /></svg></button>
-        <button type="button" class="tool project-ask" id="project-ask-btn" hidden><svg class="icon"><use href="#i-chat" /></svg><span
+        <button type="button" class="tool topic-ask" id="topic-ask-btn" hidden><svg class="icon"><use href="#i-chat" /></svg><span
             data-t="card.ask"></span></button>
-        <button type="button" class="tool project-more" id="project-more-btn" aria-haspopup="menu" hidden>&#x22ef;</button>
+        <button type="button" class="tool topic-more" id="topic-more-btn" aria-haspopup="menu" hidden>&#x22ef;</button>
       </div>
-      <!-- the project's details, folded or not (features/header.js) -->
-      <button type="button" class="tool project-details" id="project-fold-btn" aria-expanded="false" hidden><svg
+      <!-- the topic's details, folded or not (features/header.js) -->
+      <button type="button" class="tool topic-details" id="topic-fold-btn" aria-expanded="false" hidden><svg
           class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="header.details"></span><span
-          class="meta" id="project-summary"></span></button>
-      <div class="project-fold" id="project-fold">
-        <!-- the project's own labels and link (features/header.js) -->
-        <div class="project-props" id="project-props" hidden></div>
+          class="meta" id="topic-summary"></span></button>
+      <div class="topic-fold" id="topic-fold">
+        <!-- the topic's own labels and link (features/header.js) -->
+        <div class="topic-props" id="topic-props" hidden></div>
         <!-- its description, with its pen at the end of its first line -->
-        <div class="project-about" id="project-about" hidden>
-          <button type="button" class="icon-btn icon-btn--quiet pen project-about__pen" id="project-desc-btn"
+        <div class="topic-about" id="topic-about" hidden>
+          <button type="button" class="icon-btn icon-btn--quiet pen topic-about__pen" id="topic-desc-btn"
             data-t-title="header.edit_description" data-t-aria-label="header.edit_description"><svg class="icon"><use href="#i-edit" /></svg></button>
-          <div class="project-desc editor prose" id="project-desc"></div>
+          <div class="topic-desc editor prose" id="topic-desc"></div>
         </div>
-        <button type="button" class="tool label project-desc-add" id="project-desc-add" hidden data-t="header.add_description"></button>
-        <!-- the project's blueprint (features/blueprint.js) -->
-        <div class="bp" id="project-bp" hidden></div>
+        <button type="button" class="tool label topic-desc-add" id="topic-desc-add" hidden data-t="header.add_description"></button>
+        <!-- the topic's blueprint (features/blueprint.js) -->
+        <div class="bp" id="topic-bp" hidden></div>
       </div>
 
       <!-- Dashboard (features/dashboard/dashboard.js) -->
@@ -321,8 +321,8 @@
         <!-- Thread View -->
         <div class="stack" id="panel-thread-view" hidden>
           <div class="pane-section pane-section--ruled props">
-            <dt class="label" data-t="thread.project"></dt>
-            <dd id="thread-project"></dd>
+            <dt class="label" data-t="thread.topic"></dt>
+            <dd id="thread-topic"></dd>
           </div>
           <div id="panel-thread-head" class="pane-section pane-section--ruled doc-head doc-head--thread">
             <div class="doc-head__title">

@@ -8,8 +8,8 @@
 // to (a transfer: its other half) and its account's balance after it
 // (`ledger`, model/bank.js). The scope is the vault panel's filter on the
 // statements (`bankScope`): with nothing narrowing it, every bank account
-// shows, one without statements too. Under a project, a transaction is in it
-// through what it is linked to (`transactionInProject`), and the project's
+// shows, one without statements too. Under a topic, a transaction is in it
+// through what it is linked to (`transactionInTopic`), and the topic's
 // In, Out and Net take the accounts' place, with what its recurring payments
 // are expected to pay or bring a month. What is pending and the payments
 // expected to the end of next month (`expectedOf`, `horizonOf`) are faint on
@@ -28,10 +28,10 @@ import {
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { NO_PROJECT, accountWatch, entities, watchSourceKey } from '../../model/entities.js';
+import { NO_TOPIC, accountWatch, entities, watchSourceKey } from '../../model/entities.js';
 import {
-  ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionInProject, transactionName, cents, expectedIn, horizonOf,
-  ledger, pairOf, recurringPaymentsIn, recurringPaymentInProject, recurringPaymentOf, statementsEnd,
+  ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionInTopic, transactionName, cents, expectedIn, horizonOf,
+  ledger, pairOf, recurringPaymentsIn, recurringPaymentInTopic, recurringPaymentOf, statementsEnd,
 } from '../../model/bank.js';
 import { IMPORT_ICON, KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { stat, stats } from '../../ui/page.js';
@@ -110,17 +110,17 @@ function renderBankLens() {
     lensEl.replaceChildren(renderEmpty());
     return;
   }
-  const project = state.selected_project && state.selected_project !== NO_PROJECT ? state.selected_project : null;
+  const topic = state.selected_topic && state.selected_topic !== NO_TOPIC ? state.selected_topic : null;
   const scope = bankScope(state);
   const ledgers = new Map(scope.accounts.map(doc => [doc.id, ledger(doc)]));
-  const recurring = recurringOf(scope.accounts, state.selected_project);
+  const recurring = recurringOf(scope.accounts, state.selected_topic);
   // What the accounts' recurring payments are expected to pay or bring to the
   // horizon, which continues the tiles' balances.
   const horizon = horizonOf(scope.accounts);
   const expected = expectedIn(recurringPaymentsIn(new Set(scope.accounts.map(doc => doc.id))), horizon);
   const tiles = { ledgers, state, expected, horizon };
   if (cut.view === 'recurring') {
-    renderRecurringView(recurring, scope.accounts, tiles, project);
+    renderRecurringView(recurring, scope.accounts, tiles, topic);
     return;
   }
 
@@ -130,7 +130,7 @@ function renderBankLens() {
   for (const account of scope.accounts) {
     const { entries, pending } = ledgers.get(account.id);
     const take = (entry, seq, isPending) => {
-      if (scope.statements.has(entry.statement) && transactionInProject(entry.transaction, state.selected_project)) {
+      if (scope.statements.has(entry.statement) && transactionInTopic(entry.transaction, state.selected_topic)) {
         transactions.push({ ...entry, account, seq, pending: isPending, pair: pairOf(entry.transaction) });
       }
     };
@@ -149,16 +149,16 @@ function renderBankLens() {
   const shown = cutIn.filter(linkCut);
 
   // The cash flow takes the payments expected of the recurring payments in
-  // the project, money in or out as the cut shows it.
-  const expectedHere = expected.filter(entry => recurringPaymentInProject(entry.recurringPayment, state.selected_project));
+  // the topic, money in or out as the cut shows it.
+  const expectedHere = expected.filter(entry => recurringPaymentInTopic(entry.recurringPayment, state.selected_topic));
   const ahead = expectedHere.filter(entry => cut[entry.amount > 0 ? 'in' : 'out']);
   const aheadPicked = flow.range() ? ahead.filter(entry => flow.holds(entry.day)).length : 0;
   const aheadNote = aheadPicked ? t('bank.payments_expected', { n: aheadPicked }) : null;
 
-  const accounts = project ? [...new Set(transactions.map(entry => entry.account))] : scope.accounts;
+  const accounts = topic ? [...new Set(transactions.map(entry => entry.account))] : scope.accounts;
   countEl.textContent = `${t('bank.count.transactions', { n: shown.length })} \u00b7 ${t('bank.count.accounts', { n: accounts.length })}`;
   const parts = [];
-  if (project) parts.push(renderProjectSums(picked, accounts, recurring.current));
+  if (topic) parts.push(renderTopicSums(picked, accounts, recurring.current));
   else if (accounts.length) parts.push(renderAccounts(accounts, tiles));
   parts.push(renderCut(counts, links, recurring.current.length));
   if (transactions.length || expectedHere.length) {
@@ -166,10 +166,10 @@ function renderBankLens() {
     parts.push(renderFlow(transactions, inCut, ahead, expectedHere.length ? horizon : null));
   }
   if (shown.length) {
-    parts.push(renderTransactions(shown, accounts, ledgers, project, aheadNote));
+    parts.push(renderTransactions(shown, accounts, ledgers, topic, aheadNote));
   } else {
     const text = !transactions.length
-      ? (project ? t('bank.none_project')
+      ? (topic ? t('bank.none_topic')
         : accounts.length ? t('bank.none_here') : t('bank.no_account'))
       : picked.length ? t('bank.none_here')
         : aheadPicked ? t('bank.none_weeks_expected', { n: aheadPicked }) : t('bank.none_weeks');
@@ -187,10 +187,10 @@ function showParts(parts) {
   if (key) [...lensEl.querySelectorAll('[data-focus-key]')].find(el => el.dataset.focusKey === key)?.focus({ preventScroll: true });
 }
 
-// The Recurring view: the accounts (not under a project), the cut -- In and
+// The Recurring view: the accounts (not under a topic), the cut -- In and
 // Out counting the running recurring payments, the view -- then the fixed costs
 // (`renderRecurring`); the cash flow steps aside, its weeks pick transactions.
-function renderRecurringView(recurring, accounts, tiles, project) {
+function renderRecurringView(recurring, accounts, tiles, topic) {
   const side = entry => (entry.amount > 0 ? 'in' : 'out');
   const counts = { in: 0, out: 0 };
   for (const entry of recurring.current) counts[side(entry)]++;
@@ -200,7 +200,7 @@ function renderRecurringView(recurring, accounts, tiles, project) {
     shown.ended.length ? t('count.ended', { n: shown.ended.length }) : null,
     t('bank.count.accounts', { n: accounts.length })].filter(Boolean).join(' \u00b7 ');
   const parts = [];
-  if (!project && accounts.length) parts.push(renderAccounts(accounts, tiles));
+  if (!topic && accounts.length) parts.push(renderAccounts(accounts, tiles));
   parts.push(renderCut(counts, null, recurring.current.length), ...renderRecurring(shown, accounts));
   showParts(parts);
   markTransaction();
@@ -304,12 +304,12 @@ function importButton(watch, name) {
   return button;
 }
 
-// Under a project, in the accounts' place: what came in and went out, the
+// Under a topic, in the accounts' place: what came in and went out, the
 // net (each without and with what is pending; transfers in none of them),
-// what the project's running recurring payments (`recurringOf`'s `current`) are
+// what the topic's running recurring payments (`recurringOf`'s `current`) are
 // expected to pay or bring a month, and the accounts and months the
 // transactions come from.
-function renderProjectSums(transactions, accounts, running) {
+function renderTopicSums(transactions, accounts, running) {
   const sum = list => list.reduce((n, entry) => n + cents(entry.transaction.amount), 0) / 100;
   const counted = transactions.filter(entry => !entry.pair);
   const posted = counted.filter(entry => !entry.pending);
@@ -401,7 +401,7 @@ function renderCut(counts, links, recurringCount) {
 // paydays. The bars count the posted transactions of the cut but transfers, in
 // every week shown; beyond them, faint, the pending ones and the payments
 // expected (`ahead`, `expectedOf`). Its range keeps the transactions, the cut's
-// counts and a project's sums to the weeks picked.
+// counts and a topic's sums to the weeks picked.
 const FLOW_WEEKS = 104;
 const flow = scrubber({
   lens: 'bank', meta: t('bank.flow_meta'), track: 'scrub__track--flow',
@@ -470,25 +470,25 @@ function flowWeek() {
 
 // ----------------------------------------------------------------------------
 // The transactions under their months, then a note: where the statements start,
-// or, under a project, how a transaction is in it; while transfers show, that
+// or, under a topic, how a transaction is in it; while transfers show, that
 // they count in neither In nor Out; and `aheadNote`, how many payments are
-// expected in the weeks picked. Under a project there is no balance:
+// expected in the weeks picked. Under a topic there is no balance:
 // balances belong to accounts.
-function renderTransactions(shown, accounts, ledgers, project, aheadNote) {
-  const table = newEl('div', project ? 'table bank bank--project' : 'table bank');
+function renderTransactions(shown, accounts, ledgers, topic, aheadNote) {
+  const table = newEl('div', topic ? 'table bank bank--topic' : 'table bank');
   const head = newEl('div', 'list-row table__head');
   head.append(newEl('span', 'label', t('docs.date')), newEl('span', 'label', t('bank.transaction')),
     newEl('span', 'label', t('bank.linked_to')), newEl('span', 'label bank__head-end', t('props.amount')));
-  if (!project) head.append(newEl('span', 'label bank__head-end bank__balance', t('props.balance')));
+  if (!topic) head.append(newEl('span', 'label bank__head-end bank__balance', t('props.balance')));
   const body = newEl('div', 'table__body');
   const several = accounts.length > 1;
-  const currency = project ? null : currencyOf(accounts);
+  const currency = topic ? null : currencyOf(accounts);
   let month = null;
   let group = [];
   const flush = () => {
     if (group.length) {
-      body.append(renderMonth(group, accounts, ledgers, currency, project),
-        ...group.map(entry => renderRow(entry, several, project)));
+      body.append(renderMonth(group, accounts, ledgers, currency, topic),
+        ...group.map(entry => renderRow(entry, several, topic)));
     }
     group = [];
   };
@@ -504,8 +504,8 @@ function renderTransactions(shown, accounts, ledgers, project, aheadNote) {
   flush();
   table.append(head, body);
   const note = [
-    project
-      ? t('bank.project_note')
+    topic
+      ? t('bank.topic_note')
       : startsNote(accounts, ledgers),
     shown.some(entry => entry.pair) ? t('bank.transfers_note') : null,
     aheadNote,
@@ -532,9 +532,9 @@ function startsNote(accounts, ledgers) {
 
 // A month's head: its name, its transactions and the transfers and what is
 // pending of them, the sum of the posted ones (transfers too, so it agrees
-// with the balances), and (but under a project) the accounts' balance at
+// with the balances), and (but under a topic) the accounts' balance at
 // its end, while they share a currency.
-function renderMonth(group, accounts, ledgers, currency, project) {
+function renderMonth(group, accounts, ledgers, currency, topic) {
   const first = new Date(group[0].time);
   const end = new Date(first.getFullYear(), first.getMonth() + 1, 1).getTime();
   const pending = group.filter(entry => entry.pending).length;
@@ -547,7 +547,7 @@ function renderMonth(group, accounts, ledgers, currency, project) {
   name.append(newEl('span', 'group-row__name', MONTH_YEAR.format(first)),
     newEl('span', 'meta', counts.filter(Boolean).join(' \u00b7 ')));
   row.append(name, newEl('span'), newEl('span', 'bank__net', signedAmount(net)));
-  if (!project) {
+  if (!topic) {
     let balance = null;
     if (currency !== null) {
       for (const account of accounts) {
@@ -564,8 +564,8 @@ function renderMonth(group, accounts, ledgers, currency, project) {
 // account, with the transfer's arrows), "Pending", then what for (and the
 // account, while the scope holds several); what it is linked to (a
 // transfer: its other half); the amount, a transfer's not marked as money
-// in, and (but under a project) the account's balance after it.
-function renderRow(entry, several, project) {
+// in, and (but under a topic) the account's balance after it.
+function renderRow(entry, several, topic) {
   const { transaction, account, pair } = entry;
   const amount = transaction.amount ?? 0;
   const who = transactionName(transaction, pair);
@@ -590,7 +590,7 @@ function renderRow(entry, several, project) {
   else if (recurringPayment) link.append(linkChip(recurringPayment.id));
   row.append(newEl('span', 'meta', DAY_MONTH.format(new Date(entry.time))), cell, link,
     newEl('span', `bank__amount${amount > 0 && !pair ? ' bank__amount--in' : ''}`, signedAmount(amount)));
-  if (!project) row.append(newEl('span', 'meta bank__balance', entry.pending ? '' : amountText(entry.balance)));
+  if (!topic) row.append(newEl('span', 'meta bank__balance', entry.pending ? '' : amountText(entry.balance)));
   return row;
 }
 

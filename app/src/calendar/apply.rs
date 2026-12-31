@@ -476,7 +476,7 @@ struct Back<'a> {
 // ----------------------------------------------------------------------------
 /// The event `id`, deleted in the vault, changed in Google since: its file
 /// at `path` (under `.trash`) is restored and takes Google's version, so it
-/// keeps its id, labels, projects and links. If the restore is refused (a
+/// keeps its id, labels, topics and links. If the restore is refused (a
 /// file in its place, its id in the vault, the file gone), it comes back as
 /// a new event, and its trashed copy is marked cancelled. Whether it was
 /// restored.

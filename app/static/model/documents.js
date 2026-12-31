@@ -2,7 +2,7 @@
 // the dirty state, the saves and autosave, the conflicts the conflict
 // dialog asks about (features/conflict.js), and the documents in edit
 // mode. The editors are the panel's cards (features/panel/panel.js) and
-// the project description (features/header.js); they register their
+// the topic description (features/header.js); they register their
 // roots in `editorRoots`.
 
 
@@ -10,7 +10,7 @@ import { oncePerFrame } from '../core/dom.js';
 import { newGroup, rpcCall } from '../core/rpc.js';
 import { createCache } from '../core/cache.js';
 import { serializeMarkdown } from '../editor/markdown.js';
-import { entities, projects } from './entities.js';
+import { entities, topics } from './entities.js';
 import { showError, store } from './state.js';
 import { commitExistingSelection, panelShows } from './selection.js';
 
@@ -48,7 +48,7 @@ function setDirty(doc_id, dirty) {
 // so refreshDirty/onEdited/trySave can find the right DOM to serialize
 // whether the doc_id belongs to one of the panel's cards (the panel
 // registers/unregisters its own controllers' roots here) or to the
-// selected project's description under the vault header.
+// selected topic's description under the vault header.
 export const editorRoots = new Map(); // doc_id -> root element
 
 // Whether `doc_id` is loaded into an editor that is in edit mode.
@@ -268,7 +268,7 @@ export function onFilesChanged({ ids }) {
 // The panel as the vault is now. That ends an edit mode, so it waits while a
 // document is being edited (`reportEditing`), unless that one is gone.
 let rebuildWaits = false;
-const inVault = id => entities.has(id) || projects.has(id);
+const inVault = id => entities.has(id) || topics.has(id);
 function rebuildPanel() {
   const editing = [...editorRoots.keys()].filter(isEditing);
   rebuildWaits = editing.length > 0 && editing.every(inVault);
@@ -369,7 +369,7 @@ export function forgetDocument(id) {
 // Another vault opens (`forgetVault`, model/events.js). No editor of the old
 // vault saves any more: its edits were saved before the switch
 // (`switchVault`, features/workspace/vault.js), and the open vault is another
-// one now. The cards and the project description torn down after this find no
+// one now. The cards and the topic description torn down after this find no
 // root to save (`trySave`). An unanswered conflict was about the old vault's
 // files.
 export function forgetDocuments() {

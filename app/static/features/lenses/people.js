@@ -16,7 +16,7 @@ import { $, newEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 import { wordsOf } from '../../core/match.js';
 import { t } from '../../core/text.js';
-import { NO_PROJECT, accounts, entities, me, projects } from '../../model/entities.js';
+import { NO_TOPIC, accounts, entities, me, topics } from '../../model/entities.js';
 import { idDocumentIcon, idDocumentType, nextExpiry } from '../../model/id-documents.js';
 import { CIRCLES, circleOf, contactFits, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
 import { onWaiting, waitingOf } from '../../model/contacts-sync.js';
@@ -116,11 +116,11 @@ function renderPeopleLens() {
   const inScope = all.filter(doc => contactInScope(doc, state));
   const shown = inScope.filter(doc => contactFits(words, doc));
   const entries = entriesOfContacts(state);
-  const project = state.selected_project === NO_PROJECT ? t('people.without_project')
-    : state.selected_project ? t('people.in_project', { name: projects.get(state.selected_project)?.name || t('untitled') }) : null;
+  const topic = state.selected_topic === NO_TOPIC ? t('people.without_topic')
+    : state.selected_topic ? t('people.in_topic', { name: topics.get(state.selected_topic)?.name || t('untitled') }) : null;
   const count = words.length ? t('people.count_of', { at: shown.length, n: inScope.length })
     : t('people.count', { n: shown.length });
-  countEl.textContent = [count, project].filter(Boolean).join(' \u00b7 ');
+  countEl.textContent = [count, topic].filter(Boolean).join(' \u00b7 ');
 
   // Taken out of the page, if only for a moment, the box loses its focus.
   placeChildren(bar, [box, orderSeg()]);

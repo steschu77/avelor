@@ -1,8 +1,8 @@
-// The lens header (panel.md#projects): the selected project's name with its
+// The lens header (panel.md#topics): the selected topic's name with its
 // pen, the words filtering (ui.md#words) and the active labels with the "+"
 // that filters by another one (ui.md#vault-panel), its menu at the end (the
-// pill's, features/projects.js, with Blueprint and Link to), and the
-// project's details -- its own labels and link, and the description, an
+// pill's, features/topics.js, with Blueprint and Link to), and the
+// topic's details -- its own labels and link, and the description, an
 // editor bound like any document's (saving.md) with its pen. Also
 // `leaveEditModes`, which takes every editor out of edit mode, the cards'
 // and the description (closing the app, switching the vault).
@@ -14,11 +14,11 @@ import { createEditor } from '../editor/editor.js';
 import { serializeMarkdown } from '../editor/markdown.js';
 import { NO_WORDS, savePrefs, store, vaultOpen } from '../model/state.js';
 import { registerAction } from '../core/actions.js';
-import { NO_PROJECT, assistantConversations, entities, matchesFilter, projectScope, projects } from '../model/entities.js';
+import { NO_TOPIC, assistantConversations, entities, matchesFilter, topicScope, topics } from '../model/entities.js';
 import {
   beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
 } from '../model/documents.js';
-import { setLabels, setLink, setProject, setTitle } from '../model/structure.js';
+import { setLabels, setLink, setTitle, setTopic } from '../model/structure.js';
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
@@ -32,21 +32,21 @@ import { factText } from './facts.js';
 import { leaveCardEditMode, renameSelected } from './panel/panel.js';
 import { linkMenuChip, showLinkMenu, showTextLinkMenu } from './linked.js';
 import { vaultSources } from './sources.js';
-import { projectMenu } from './projects.js';
+import { topicMenu } from './topics.js';
 
-const projectNameEl = $('project-name');
-const projectDescEl = $('project-desc');
+const topicNameEl = $('topic-name');
+const topicDescEl = $('topic-desc');
 
-// The header names the selected project, No project or All Projects;
-// `projects_rev` catches a rename. A name being edited in place is left
+// The header names the selected topic, No topic or All Topics;
+// `topics_rev` catches a rename. A name being edited in place is left
 // alone.
 store.subscribe(
-  [state => state.selected_project, state => state.projects_rev],
-  ([selected_project]) => {
-    if (projectNameEl.hasAttribute('contenteditable')) return;
-    if (selected_project === NO_PROJECT) projectNameEl.textContent = t('sidebar.no_project');
-    else if (selected_project) projectNameEl.textContent = projects.get(selected_project)?.name ?? '';
-    else projectNameEl.textContent = t('sidebar.all_projects');
+  [state => state.selected_topic, state => state.topics_rev],
+  ([selected_topic]) => {
+    if (topicNameEl.hasAttribute('contenteditable')) return;
+    if (selected_topic === NO_TOPIC) topicNameEl.textContent = t('sidebar.no_topic');
+    else if (selected_topic) topicNameEl.textContent = topics.get(selected_topic)?.name ?? '';
+    else topicNameEl.textContent = t('sidebar.all_topics');
   });
 
 // The filter's chips after the name, the "+" and Clear filters:
@@ -125,146 +125,146 @@ labelAddBtn.addEventListener('click', () => {
     { head: t('header.filter_label'), filter: { placeholder: t('header.filter_labels') } });
 });
 
-// The selected project's details under the header, shown while Details,
+// The selected topic's details under the header, shown while Details,
 // the fold under the head, is unfolded: its own labels and link, the
 // description -- its file's body in an editor, loaded and saved like any
 // document (saving.md) -- and its blueprint (features/blueprint.js). The
 // description's pen, at the end of its first line, toggles edit mode,
 // Escape leaves it. While it is empty and not being edited, "+ Description"
-// stands in its place, where the host can write the project.
-const projectFoldBtn = $('project-fold-btn');
-const projectAboutEl = $('project-about');
-const projectDescBtn = $('project-desc-btn');
-const projectDescAddBtn = $('project-desc-add');
-let descProjectId = null; // the project the details are bound to
-let unbindProjectDesc = null;
-const projectDescToolbar = createEditorToolbar();
-projectDescEl.before(projectDescToolbar);
-const projectDescEditor = createEditor(projectDescEl, {
+// stands in its place, where the host can write the topic.
+const topicFoldBtn = $('topic-fold-btn');
+const topicAboutEl = $('topic-about');
+const topicDescBtn = $('topic-desc-btn');
+const topicDescAddBtn = $('topic-desc-add');
+let descTopicId = null; // the topic the details are bound to
+let unbindTopicDesc = null;
+const topicDescToolbar = createEditorToolbar();
+topicDescEl.before(topicDescToolbar);
+const topicDescEditor = createEditor(topicDescEl, {
   name: t('editor.text'),
-  toolbar: projectDescToolbar,
+  toolbar: topicDescToolbar,
   onEscape: () => {
-    setProjectDescEditMode(false);
-    projectDescBtn.focus();
+    setTopicDescEditMode(false);
+    topicDescBtn.focus();
   },
-  onChange: () => onEdited(descProjectId),
-  onTick: () => onTicked(descProjectId),
+  onChange: () => onEdited(descTopicId),
+  onTick: () => onTicked(descTopicId),
   onLinkClick: openLink,
-  pickLink: (link, actions) => showTextLinkMenu(link, actions, { target: descProjectId }),
+  pickLink: (link, actions) => showTextLinkMenu(link, actions, { target: descTopicId }),
 });
 
-// The fold is the project's own: as it was left for it, else unfolded for
-// a project with a blueprint (`detailsOpen`, kept in the preferences).
-function projectUnfolded() {
-  const project = projects.get(descProjectId);
-  return Boolean(project) && detailsOpen(store.getState().prefs, project.id, project.project);
+// The fold is the topic's own: as it was left for it, else unfolded for
+// a topic with a blueprint (`detailsOpen`, kept in the preferences).
+function topicUnfolded() {
+  const topic = topics.get(descTopicId);
+  return Boolean(topic) && detailsOpen(store.getState().prefs, topic.id, topic.topic);
 }
 
-function updateProjectDesc() {
-  const shown = Boolean(descProjectId) && projectUnfolded();
-  projectFoldBtn.setAttribute('aria-expanded', String(shown));
+function updateTopicDesc() {
+  const shown = Boolean(descTopicId) && topicUnfolded();
+  topicFoldBtn.setAttribute('aria-expanded', String(shown));
   scheduleFolded();
-  const writable = Boolean(projects.get(descProjectId)?.writable);
-  renderProjectProps();
-  const empty = !projectDescEditor.isEditable() && serializeMarkdown(projectDescEl).trim() === '';
-  projectAboutEl.hidden = !shown || empty;
-  projectDescBtn.hidden = !writable;
-  projectDescEditor.setTickable(writable);
-  projectDescAddBtn.hidden = !shown || !empty || !writable;
-  showBlueprint(shown ? descProjectId : null);
+  const writable = Boolean(topics.get(descTopicId)?.writable);
+  renderTopicProps();
+  const empty = !topicDescEditor.isEditable() && serializeMarkdown(topicDescEl).trim() === '';
+  topicAboutEl.hidden = !shown || empty;
+  topicDescBtn.hidden = !writable;
+  topicDescEditor.setTickable(writable);
+  topicDescAddBtn.hidden = !shown || !empty || !writable;
+  showBlueprint(shown ? descTopicId : null);
 }
 
-// The project's own labels and link (vault.md#metadata) in its details,
+// The topic's own labels and link (vault.md#metadata) in its details,
 // under the head: its labels as a card's chips with an x and "+" (labels
 // only, `addChip`), its link as a chip with an x, or "+" that picks one
-// (`linkMenuChip`, offering entities beyond the project itself), while the
-// host can write the project (`setLabels`, `setLink`). The label chips
+// (`linkMenuChip`, offering entities beyond the topic itself), while the
+// host can write the topic (`setLabels`, `setLink`). The label chips
 // after the name are the filter's. Drawn as those (`drawRows`).
-const projectPropsEl = $('project-props');
+const topicPropsEl = $('topic-props');
 
-function renderProjectProps() {
-  const project = projectUnfolded() ? projects.get(descProjectId) : null;
+function renderTopicProps() {
+  const topic = topicUnfolded() ? topics.get(descTopicId) : null;
   const rows = [];
-  if (project) {
-    const { id, labels, linked_to: to, writable } = project;
+  if (topic) {
+    const { id, labels, linked_to: to, writable } = topic;
     rows.push(...labelChips(labels, writable ? next => setLabels(id, next) : null)
       .map((chip, i) => [`${id}:label:${labels[i]}`, chip]));
-    if (writable) rows.push([`${id}:add`, addChip({ projects: [], labels }, { onAddLabel: label => setLabels(id, [...labels, label]) })]);
+    if (writable) rows.push([`${id}:add`, addChip({ topics: [], labels }, { onAddLabel: label => setLabels(id, [...labels, label]) })]);
     if (to) rows.push([`${id}:to:${to}`, linkChip(to, { key: `to:${to}`, onRemove: writable ? () => setLink(id, null) : null })]);
     else if (writable) rows.push([`${id}:link`, linkMenuChip(t('header.link_to'), linkPick(id))]);
   }
-  drawRows(projectPropsEl, rows, renderProjectProps);
-  projectPropsEl.hidden = !projectPropsEl.children.length;
+  drawRows(topicPropsEl, rows, renderTopicProps);
+  topicPropsEl.hidden = !topicPropsEl.children.length;
 }
 
-function setProjectDescEditMode(on) {
-  if (!descProjectId) return;
-  if (!on && projectDescEditor.isEditable()) {
-    trySave(descProjectId);
-    endEditSession(descProjectId);
+function setTopicDescEditMode(on) {
+  if (!descTopicId) return;
+  if (!on && topicDescEditor.isEditable()) {
+    trySave(descTopicId);
+    endEditSession(descTopicId);
   }
-  if (on && !projectDescEditor.isEditable()) beginEditSession(descProjectId);
-  projectDescEditor.setEditable(on);
-  projectDescBtn.setAttribute('aria-pressed', String(on));
-  updateProjectDesc();
+  if (on && !topicDescEditor.isEditable()) beginEditSession(descTopicId);
+  topicDescEditor.setEditable(on);
+  topicDescBtn.setAttribute('aria-pressed', String(on));
+  updateTopicDesc();
   reportEditing();
 }
 
-// Every editor leaves edit mode -- the card being edited, the project
+// Every editor leaves edit mode -- the card being edited, the topic
 // description -- saving as it does (closing the app, switching the vault,
 // an undo).
 export function leaveEditModes() {
   leaveCardEditMode();
-  if (projectDescEditor.isEditable()) setProjectDescEditMode(false);
+  if (topicDescEditor.isEditable()) setTopicDescEditMode(false);
 }
 
-// Rename the selected project in the header itself, like its sidebar pill
-// (`editProject`): the host writes the new title and pushes the project
+// Rename the selected topic in the header itself, like its sidebar pill
+// (`editTopic`): the host writes the new title and pushes the topic
 // back as `entity`, which renames the header.
-function editProjectName() {
-  const project_id = descProjectId;
-  if (!project_id) return;
-  editTextInPlace(projectNameEl, () => projects.get(project_id)?.name ?? '',
-    title => setTitle(project_id, title));
+function editTopicName() {
+  const topic_id = descTopicId;
+  if (!topic_id) return;
+  editTextInPlace(topicNameEl, () => topics.get(topic_id)?.name ?? '',
+    title => setTitle(topic_id, title));
 }
 
 // Folding while the description is edited saves it first.
-function foldProjectDetails(unfold) {
-  if (!descProjectId) return;
-  if (!unfold) setProjectDescEditMode(false);
-  savePrefs(detailsPrefs(store.getState().prefs, descProjectId, unfold));
-  updateProjectDesc();
+function foldTopicDetails(unfold) {
+  if (!descTopicId) return;
+  if (!unfold) setTopicDescEditMode(false);
+  savePrefs(detailsPrefs(store.getState().prefs, descTopicId, unfold));
+  updateTopicDesc();
 }
 
-projectFoldBtn.addEventListener('click', () => foldProjectDetails(!projectUnfolded()));
+topicFoldBtn.addEventListener('click', () => foldTopicDetails(!topicUnfolded()));
 
 // While the details are folded, what matters stands outside them: Missing
 // and Next beside the name, each while it has any, a click unfolding the
-// details with that list open; and after Details what the project is, a
+// details with that list open; and after Details what the topic is, a
 // trip's days, nights and route (`tripLine`), another's first two facts
 // with a value as their rows say them. Looked at once per frame.
-const projectChecksEl = $('project-checks');
-const projectSummaryEl = $('project-summary');
+const topicChecksEl = $('topic-checks');
+const topicSummaryEl = $('topic-summary');
 const scheduleFolded = oncePerFrame(renderFolded);
 
 function renderFolded() {
-  const project = projects.get(descProjectId);
-  const folded = Boolean(project) && !projectUnfolded();
+  const topic = topics.get(descTopicId);
+  const folded = Boolean(topic) && !topicUnfolded();
   const rows = [];
-  if (folded && hasBlueprint(project.project)) {
-    const { missing, next } = checksOf(project.id, project.project);
+  if (folded && hasBlueprint(topic.topic)) {
+    const { missing, next } = checksOf(topic.id, topic.topic);
     if (missing.length) rows.push(['missing', checkChip(t('bp.missing'), missing.length, 'missing')]);
     if (next.length) rows.push(['next', checkChip(t('props.next'), next.length, 'next')]);
   }
-  drawRows(projectChecksEl, rows, renderFolded);
-  projectChecksEl.hidden = !projectChecksEl.children.length;
-  const summary = folded ? projectSummary(project) : '';
-  projectSummaryEl.textContent = summary ? `\u00b7 ${summary}` : '';
+  drawRows(topicChecksEl, rows, renderFolded);
+  topicChecksEl.hidden = !topicChecksEl.children.length;
+  const summary = folded ? topicSummary(topic) : '';
+  topicSummaryEl.textContent = summary ? `\u00b7 ${summary}` : '';
 }
-// The details follow the project, its members and the preferences, once per
+// The details follow the topic, its members and the preferences, once per
 // frame, not once per entity of an indexing.
-const scheduleProjectDesc = oncePerFrame(updateProjectDesc);
-store.subscribe([state => state.projects_rev, state => state.entities_rev, state => state.prefs], () => scheduleProjectDesc());
+const scheduleTopicDesc = oncePerFrame(updateTopicDesc);
+store.subscribe([state => state.topics_rev, state => state.entities_rev, state => state.prefs], () => scheduleTopicDesc());
 
 function checkChip(label, n, list) {
   const chip = newEl('button', 'tool label', label);
@@ -272,39 +272,39 @@ function checkChip(label, n, list) {
   chip.dataset.focusKey = list;
   chip.append(newEl('span', 'meta', String(n)));
   chip.addEventListener('click', () => {
-    foldProjectDetails(true);
-    showBlueprint(descProjectId, list);
+    foldTopicDetails(true);
+    showBlueprint(descTopicId, list);
   });
   return chip;
 }
 
-function projectSummary({ id, project }) {
-  const trip = tripLine(id, project);
+function topicSummary({ id, topic }) {
+  const trip = tripLine(id, topic);
   if (trip !== null) return trip;
   const set = value => value != null && value !== '' && !(Array.isArray(value) && !value.length);
-  return factsOf(project).filter(fact => set(fact.value)).slice(0, 2)
-    .map(fact => factText(fact, project)).join(' \u00b7 ');
+  return factsOf(topic).filter(fact => set(fact.value)).slice(0, 2)
+    .map(fact => factText(fact, topic)).join(' \u00b7 ');
 }
 
-// A project New project just made from a blueprint, selected: its details
+// A topic New topic just made from a blueprint, selected: its details
 // unfold to be filled in, and its name opens to be edited in place
 // (features/sidebar.js).
-export function openNewProject() {
-  foldProjectDetails(true);
-  editProjectName();
+export function openNewTopic() {
+  foldTopicDetails(true);
+  editTopicName();
 }
 
-// The pen renames the project, and so does a click on its name
+// The pen renames the topic, and so does a click on its name
 // (ui.md#the-pen).
-const projectRenameBtn = $('project-rename-btn');
-projectRenameBtn.addEventListener('click', editProjectName);
-projectNameEl.addEventListener('click', () => {
-  if (!projectRenameBtn.hidden && !projectNameEl.hasAttribute('contenteditable')) editProjectName();
+const topicRenameBtn = $('topic-rename-btn');
+topicRenameBtn.addEventListener('click', editTopicName);
+topicNameEl.addEventListener('click', () => {
+  if (!topicRenameBtn.hidden && !topicNameEl.hasAttribute('contenteditable')) editTopicName();
 });
 
 // F2 renames what has the focus or is selected (ui.md#the-pen): a focused
 // pill, by its pen; else the card or the thread in the panel
-// (`renameSelected`); else the project in the header. Nothing while none
+// (`renameSelected`); else the topic in the header. Nothing while none
 // can be written.
 registerAction({
   id: 'rename', group: 'edit', title: t('panel.rename'), icon: '#i-edit', shortcut: 'F2', outsideFields: true,
@@ -312,98 +312,98 @@ registerAction({
   run: () => {
     const pen = document.activeElement?.closest?.('.nav-item')?.querySelector('.nav-item__pen');
     if (pen) pen.click();
-    else if (!renameSelected() && !projectRenameBtn.hidden) editProjectName();
+    else if (!renameSelected() && !topicRenameBtn.hidden) editTopicName();
   },
 });
-projectDescBtn.addEventListener('click',
-  () => setProjectDescEditMode(!projectDescEditor.isEditable()));
-projectDescAddBtn.addEventListener('click', () => {
-  setProjectDescEditMode(true);
-  projectDescEl.focus();
+topicDescBtn.addEventListener('click',
+  () => setTopicDescEditMode(!topicDescEditor.isEditable()));
+topicDescAddBtn.addEventListener('click', () => {
+  setTopicDescEditMode(true);
+  topicDescEl.focus();
 });
 
-// The project's menu, its pill's (`projectMenu`) with the header's
-// Blueprint and Link to: panel.md#projects, panel.md#blueprint. The
+// The topic's menu, its pill's (`topicMenu`) with the header's
+// Blueprint and Link to: panel.md#topics, panel.md#blueprint. The
 // description is saved before a delete. A right-click on the head opens it
 // too.
-const projectMoreBtn = $('project-more-btn');
-projectMoreBtn.addEventListener('click', () => showMenu(projectMoreBtn, headerMenu()));
-menuOnRightClick(projectMoreBtn.parentElement, projectMoreBtn, headerMenu);
+const topicMoreBtn = $('topic-more-btn');
+topicMoreBtn.addEventListener('click', () => showMenu(topicMoreBtn, headerMenu()));
+menuOnRightClick(topicMoreBtn.parentElement, topicMoreBtn, headerMenu);
 
 function headerMenu() {
-  const project = projects.get(descProjectId);
-  if (!project) return [];
-  const { id, writable, linked_to } = project;
+  const topic = topics.get(descTopicId);
+  if (!topic) return [];
+  const { id, writable, linked_to } = topic;
   const more = [];
-  if (writable && !project.project.blueprint && BLUEPRINTS.length) {
+  if (writable && !topic.topic.blueprint && BLUEPRINTS.length) {
     more.push({
-      label: t('project.blueprint'),
+      label: t('topic.blueprint'),
       items: BLUEPRINTS.map(blueprint => ({
         label: blueprint.title, icon: blueprint.icon, desc: blueprint.note,
-        run: () => setProject(id, withBlueprint(project.project, blueprint)),
+        run: () => setTopic(id, withBlueprint(topic.topic, blueprint)),
       })),
     });
   }
   if (writable && !linked_to) {
     more.push({
-      label: t('project.link_to'),
-      run: () => showLinkMenu(projectMoreBtn, linkPick(id)),
+      label: t('topic.link_to'),
+      run: () => showLinkMenu(topicMoreBtn, linkPick(id)),
     });
   }
-  return projectMenu(id, { more, beforeDelete: () => setProjectDescEditMode(false) });
+  return topicMenu(id, { more, beforeDelete: () => setTopicDescEditMode(false) });
 }
 
-// What a project may link to: the entities beyond the project itself.
+// What a topic may link to: the entities beyond the topic itself.
 function linkPick(id) {
-  return { target: id, scope: state => ({ ...state, selected_project: null }), onPick: other => setLink(id, other) };
+  return { target: id, scope: state => ({ ...state, selected_topic: null }), onPick: other => setLink(id, other) };
 }
 
-// The pen and the menu follow the selected project: the pen while the host
+// The pen and the menu follow the selected topic: the pen while the host
 // may write its file, the menu named after it.
 store.subscribe(
-  [state => state.selected_project, state => state.projects_rev],
+  [state => state.selected_topic, state => state.topics_rev],
   () => {
-    const project = projects.get(projectScope());
-    projectRenameBtn.hidden = !project?.writable;
-    projectNameEl.classList.toggle('renamable', Boolean(project?.writable));
-    projectMoreBtn.hidden = !project;
-    if (project) titled(projectMoreBtn, t('menu.actions', { name: project.name || t('untitled') }));
+    const topic = topics.get(topicScope());
+    topicRenameBtn.hidden = !topic?.writable;
+    topicNameEl.classList.toggle('renamable', Boolean(topic?.writable));
+    topicMoreBtn.hidden = !topic;
+    if (topic) titled(topicMoreBtn, t('menu.actions', { name: topic.name || t('untitled') }));
   });
 
-// Ask, the Assistant lens about the project (features/lenses/assistant.js),
+// Ask, the Assistant lens about the topic (features/lenses/assistant.js),
 // from every other lens: marked with a dot and titled with how many, as a
 // card's is, while there are conversations about it.
-const projectAskBtn = $('project-ask-btn');
-projectAskBtn.addEventListener('click', () => selectLens('assistant'));
-const renderProjectAsk = oncePerFrame(() => {
-  const count = projectAskBtn.hidden ? 0 : assistantConversations(projectScope()).length;
-  projectAskBtn.toggleAttribute('data-conversations', count > 0);
-  if (count) projectAskBtn.title = t('panel.chat_count', { n: count });
-  else projectAskBtn.removeAttribute('title');
+const topicAskBtn = $('topic-ask-btn');
+topicAskBtn.addEventListener('click', () => selectLens('assistant'));
+const renderTopicAsk = oncePerFrame(() => {
+  const count = topicAskBtn.hidden ? 0 : assistantConversations(topicScope()).length;
+  topicAskBtn.toggleAttribute('data-conversations', count > 0);
+  if (count) topicAskBtn.title = t('panel.chat_count', { n: count });
+  else topicAskBtn.removeAttribute('title');
 });
 store.subscribe(
-  [projectScope, state => state.selected_lens, state => state.entities_rev],
-  ([project, selected_lens]) => {
-    projectAskBtn.hidden = !project || selected_lens === 'assistant';
-    renderProjectAsk();
+  [topicScope, state => state.selected_lens, state => state.entities_rev],
+  ([topic, selected_lens]) => {
+    topicAskBtn.hidden = !topic || selected_lens === 'assistant';
+    renderTopicAsk();
   });
 
-// Another project selected: the outgoing one is saved first; its fold is
-// its own. All Projects and No project have no details.
-store.subscribe(state => state.selected_project, () => {
-  if (descProjectId) {
-    setProjectDescEditMode(false);
-    unbindProjectDesc();
-    editorRoots.delete(descProjectId);
+// Another topic selected: the outgoing one is saved first; its fold is
+// its own. All Topics and No topic have no details.
+store.subscribe(state => state.selected_topic, () => {
+  if (descTopicId) {
+    setTopicDescEditMode(false);
+    unbindTopicDesc();
+    editorRoots.delete(descTopicId);
   }
-  descProjectId = projectScope();
-  projectFoldBtn.hidden = !descProjectId;
-  $('project-fold').scrollTop = 0;
-  projectDescEditor.setHTML('');
-  if (descProjectId) {
-    editorRoots.set(descProjectId, projectDescEl);
-    unbindProjectDesc = bindDocContent(
-      descProjectId, projectDescEditor, projectDescEl, updateProjectDesc);
+  descTopicId = topicScope();
+  topicFoldBtn.hidden = !descTopicId;
+  $('topic-fold').scrollTop = 0;
+  topicDescEditor.setHTML('');
+  if (descTopicId) {
+    editorRoots.set(descTopicId, topicDescEl);
+    unbindTopicDesc = bindDocContent(
+      descTopicId, topicDescEditor, topicDescEl, updateTopicDesc);
   }
-  updateProjectDesc();
+  updateTopicDesc();
 });

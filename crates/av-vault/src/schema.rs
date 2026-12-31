@@ -27,8 +27,8 @@ pub mod remote {
 /// (vault.md#vault-layout). A convention: entities are found by
 /// their frontmatter, wherever they are.
 pub mod layout {
-    /// Projects, made with `Index::create_project`.
-    pub const PROJECTS: &str = "Projects";
+    /// Topics, made with `Index::create_topic`.
+    pub const TOPICS: &str = "Topics";
     /// Documents (notes) made in the app (`Index::create_new`).
     pub const DOCUMENTS: &str = "Documents";
     /// Tasks made in the app; task lists, each one's tasks in a subfolder

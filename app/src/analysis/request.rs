@@ -100,10 +100,10 @@ pub fn request_for(
 ) -> ChatRequest {
     let types = listed(ctx.types.iter().map(String::as_str).collect());
     let labels = listed(ctx.labels.iter().map(String::as_str).collect());
-    let projects = listed(ctx.projects.iter().map(|(_, t)| t.as_str()).collect());
+    let topics = listed(ctx.topics.iter().map(|(_, t)| t.as_str()).collect());
     let date = email.date.map(|d| d.as_iso8601()).unwrap_or_default();
     let mut text = format!(
-        "Types:\n{types}\nLabels:\n{labels}\nProjects:\n{projects}\nThe email:\nSubject: {}\nFrom: {}\nTo: {}\nDate: {date}\n\n{}",
+        "Types:\n{types}\nLabels:\n{labels}\nProjects:\n{topics}\nThe email:\nSubject: {}\nFrom: {}\nTo: {}\nDate: {date}\n\n{}",
         email.subject, email.from, email.to, email.body
     );
     if !email.attachments.is_empty() {
@@ -146,7 +146,7 @@ pub fn document_request(
 ) -> ChatRequest {
     let types = listed(ctx.types.iter().map(String::as_str).collect());
     let labels = listed(ctx.labels.iter().map(String::as_str).collect());
-    let projects = listed(ctx.projects.iter().map(|(_, t)| t.as_str()).collect());
+    let topics = listed(ctx.topics.iter().map(|(_, t)| t.as_str()).collect());
     let email = match &doc.email {
         Some((subject, from)) if !from.is_empty() => {
             format!("Attached to the email: {subject} (from {from})\n")
@@ -155,7 +155,7 @@ pub fn document_request(
         None => String::new(),
     };
     let text = format!(
-        "Types:\n{types}\nLabels:\n{labels}\nProjects:\n{projects}\nThe document:\nFile: {}\n{email}\n{}",
+        "Types:\n{types}\nLabels:\n{labels}\nProjects:\n{topics}\nThe document:\nFile: {}\n{email}\n{}",
         doc.name, doc.body
     );
     let medium = doc.medium(level);

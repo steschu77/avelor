@@ -10,10 +10,10 @@ from zoneinfo import ZoneInfo
 import yaml
 
 UTC = dt.timezone.utc
-ROLE_ORDER = ['project', 'thread', 'calendar', 'bank-account', 'document', 'message',
+ROLE_ORDER = ['topic', 'thread', 'calendar', 'bank-account', 'document', 'message',
               'statement', 'recurring-payment', 'event', 'task', 'contact', 'id-documents',
               'record', 'list', 'email', 'conversation', 'bill']
-TYPE_RULES = [('project', 'prj'), ('calendar', 'cal'), ('thread', 'thd'),
+TYPE_RULES = [('topic', 'tpc'), ('calendar', 'cal'), ('thread', 'thd'),
               ('bank-account', 'bnk'), ('contact', 'cnt'), ('event', 'evt'), ('task', 'tsk'),
               ('list', 'lst'), ('email', 'eml'), ('conversation', 'cvn'),
               ('statement', 'txs'), ('record', 'rec'), ('document', 'doc'),
@@ -167,7 +167,7 @@ class Forge:
 
     # -- entities ------------------------------------------------------------
     def ent(self, key, folder, title, date, source, roles, body=None, fmt='md',
-            projects=(), tags=(), linked=None, starred=None, archived=None, rename=None,
+            topics=(), tags=(), linked=None, starred=None, archived=None, rename=None,
             extra=None, id=None, id_at=None, filename=None, original=None, **opts):
         """original: the file a document stands for, as (its name, its bytes)."""
         eid = self.fixed_id(key, id) if id else self.new_id(key, id_at or self.id_time(date))
@@ -176,8 +176,8 @@ class Forge:
             fields['title'] = title
         if date is not None:
             fields['date'] = date
-        if projects:
-            fields['projects'] = [Ref(p) for p in projects]
+        if topics:
+            fields['topics'] = [Ref(p) for p in topics]
         if tags:
             fields['tags'] = list(tags)
         if linked:

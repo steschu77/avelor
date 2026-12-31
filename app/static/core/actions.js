@@ -16,7 +16,7 @@ const sources = []; // functions, each giving the actions of what the vault has
 // to lists it (features/palette.js), by its `title`, a text or a function
 // giving it as it is now, with its `icon`; `also`: other words it is found
 // by, with commas between; `page`: it opens a page. `place`: it goes to a
-// place Go to finds by name, a lens, a page, a project, a source; `end()`:
+// place Go to finds by name, a lens, a page, a topic, a source; `end()`:
 // what stands at its row's end then; `archived`: a place after the others.
 // Without a group or a place only a key or a caller runs it. `where`: the
 // part of the app its key works in, 'panel', anywhere if not given.
@@ -24,7 +24,7 @@ export function registerAction(action) {
   actions.push(action);
 }
 
-// The actions of what the vault has, a source's, a project's: `list()` gives
+// The actions of what the vault has, a source's, a topic's: `list()` gives
 // them as they are when Go to asks; none has a shortcut.
 export function registerActions(list) {
   sources.push(list);

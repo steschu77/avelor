@@ -1,5 +1,5 @@
 // When (panel.md#when): the days a sketched trip could take. Its window
-// (the sketch's, vault.md#project) as days, a lane per thing that limits
+// (the sketch's, vault.md#topic) as days, a lane per thing that limits
 // them: the block's `lanes` (a calendar's all-day events, one event, spans
 // typed in), then each traveler's work calendar by itself. A lane's days
 // can't be (hatched), are worse (tinted) or a reason to be there (a star);
@@ -23,7 +23,7 @@ export const COUNTS = [
 const KNOWN = new Set([...COUNTS.map(([value]) => value), 'none']);
 const countsOf = value => (KNOWN.has(value) ? value : 'cant');
 
-// The When of the trip's block `project` while its days are open, null
+// The When of the trip's block `topic` while its days are open, null
 // once they are set or without a sketch: `{ from, to, days, nights,
 // lanes, fits }`, `from` and `to` the window's first and last day (null
 // without one), `nights` the sketch's length (`{ min, max }`, null if it
@@ -39,9 +39,9 @@ const countsOf = value => (KNOWN.has(value) ? value : 'cant');
 //   cost }`: its first and last day, the reasons and the worse spans in
 //   it, the nearest hatched spans around it, and per traveler with a work
 //   calendar `{ traveler, workdays, off, remote }`.
-export function whenOf(project) {
-  const sketch = project?.sketch;
-  if (!sketch || project.facts?.days) return null;
+export function whenOf(topic) {
+  const sketch = topic?.sketch;
+  if (!sketch || topic.facts?.days) return null;
   const nights = sketchNights(sketch);
   const from = parseDate(sketch.window?.from);
   const to = parseDate(sketch.window?.to);
@@ -49,8 +49,8 @@ export function whenOf(project) {
     return { from: null, to: null, days: 0, nights, lanes: [], fits: [] };
   }
   const days = daysBetween(from, to) + 1;
-  const works = workCalendarsOf(project);
-  const lanes = lanesOf(project.lanes ?? [], from, to, works);
+  const works = workCalendarsOf(topic);
+  const lanes = lanesOf(topic.lanes ?? [], from, to, works);
   return { from, to, days, nights, lanes, fits: fitsOf(from, days, nights, lanes, works) };
 }
 

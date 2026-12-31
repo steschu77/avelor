@@ -8,7 +8,7 @@ const sketch = (window, nights, more = {}) => ({ window, nights, ...more });
 const JULY = { from: '2027-07-01', to: '2027-07-31' };
 const spans = (counts, ...list) => ({ counts, name: counts, spans: list.map(([from, to, note]) => ({ from, to, note })) });
 const days = (...list) => list.map(one => [localDay(one.from), localDay(one.to)]);
-const fitsOf = project => whenOf(project).fits.map(fit => [fit.letter, localDay(fit.from), localDay(fit.to)]);
+const fitsOf = topic => whenOf(topic).fits.map(fit => [fit.letter, localDay(fit.from), localDay(fit.to)]);
 const event = (id, calendar, date, end, more = {}) => ({ id, kind: 'event', title: id, date, event: { calendar, end, ...more } });
 
 test('a trip whose dates are set, or that is no sketch, has no When', () => {
@@ -39,15 +39,15 @@ test('without its own length the trip is as long as its stops and the journeys o
 });
 
 test("the days that can't be part the window, a fit in each stretch", () => {
-  const project = { sketch: sketch(JULY, 5), lanes: [spans('cant', ['2027-07-10', '2027-07-14', 'fair'], ['2027-07-20', undefined, 'visit'])] };
-  equal(fitsOf(project), [['A', '2027-07-01', '2027-07-06'], ['B', '2027-07-21', '2027-07-26']]);
-  const [first, second] = whenOf(project).fits;
+  const topic = { sketch: sketch(JULY, 5), lanes: [spans('cant', ['2027-07-10', '2027-07-14', 'fair'], ['2027-07-20', undefined, 'visit'])] };
+  equal(fitsOf(topic), [['A', '2027-07-01', '2027-07-06'], ['B', '2027-07-21', '2027-07-26']]);
+  const [first, second] = whenOf(topic).fits;
   equal([[first.before, first.after], [second.before, second.after]], [[null, 'fair'], ['visit', null]]);
 });
 
 test('a lane is shown as far as the window goes', () => {
-  const project = { sketch: sketch(JULY, 5), lanes: [spans('cant', ['2027-06-20', '2027-07-02'], ['2027-07-30', '2027-08-03'], ['2027-09-01', '2027-09-02'], ['x', 'y'])] };
-  const [lane] = whenOf(project).lanes;
+  const topic = { sketch: sketch(JULY, 5), lanes: [spans('cant', ['2027-06-20', '2027-07-02'], ['2027-07-30', '2027-08-03'], ['2027-09-01', '2027-09-02'], ['x', 'y'])] };
+  const [lane] = whenOf(topic).lanes;
   equal([days(...lane.spans), lane.spans.map(span => span.index)], [[['2027-07-01', '2027-07-02'], ['2027-07-30', '2027-07-31']], [0, 1]]);
 });
 
@@ -71,11 +71,11 @@ test("a calendar's all-day events limit the days, a recurring one each time, a t
 
 test('a lane counted only leaves out the days outside its events, and says what lies around', () => {
   vault({ id: 'holidays', kind: 'calendar', title: 'Holidays' }, event('first', 'holidays', '2027-07-05', '2027-07-12'), event('second', 'holidays', '2027-07-20', '2027-07-28'));
-  const project = { sketch: sketch(JULY, 5), lanes: [{ calendar: 'holidays', counts: 'only' }] };
-  const [lane] = whenOf(project).lanes;
+  const topic = { sketch: sketch(JULY, 5), lanes: [{ calendar: 'holidays', counts: 'only' }] };
+  const [lane] = whenOf(topic).lanes;
   equal(days(...lane.spans), [['2027-07-01', '2027-07-04'], ['2027-07-12', '2027-07-19'], ['2027-07-28', '2027-07-31']]);
   equal(lane.spans.map(span => span.detail), ['when.before', 'when.between', 'when.after']);
-  equal(fitsOf(project), [['A', '2027-07-05', '2027-07-10'], ['B', '2027-07-20', '2027-07-25']]);
+  equal(fitsOf(topic), [['A', '2027-07-05', '2027-07-10'], ['B', '2027-07-20', '2027-07-25']]);
   equal(whenOf({ sketch: sketch(JULY, 5), lanes: [{ calendar: 'gone', counts: 'only' }] }).lanes[0].spans.map(span => span.detail), ['when.none_of_its_days']);
 });
 
@@ -101,11 +101,11 @@ test("a traveler's work calendar is a lane of its own, its days off cost no leav
     { id: 'maya', kind: 'contact', title: 'Maya' }, { id: 'work', kind: 'calendar', title: 'Work', calendar: { 'work-of': '@maya' } },
     event('leave', 'work', '2027-07-05', '2027-07-07', { work: 'off' }), event('home', 'work', '2027-07-08', '2027-07-09', { work: 'remote' }),
   );
-  const project = { sketch: sketch({ from: '2027-07-05', to: '2027-07-11' }, 6), facts: { travelers: ['@maya'] } };
-  const [lane] = whenOf(project).lanes;
+  const topic = { sketch: sketch({ from: '2027-07-05', to: '2027-07-11' }, 6), facts: { travelers: ['@maya'] } };
+  const [lane] = whenOf(topic).lanes;
   equal([lane.key, lane.work, lane.spans.map(span => span.counts)], ['work:work', 'Maya', ['reason', 'worse']]);
   // Monday to Sunday: two days off, one remote, two to take.
-  equal(whenOf(project).fits[0].cost, [{ traveler: 'Maya', workdays: 2, off: 2, remote: 1 }]);
+  equal(whenOf(topic).fits[0].cost, [{ traveler: 'Maya', workdays: 2, off: 2, remote: 1 }]);
 });
 
 test('of days alike those that cost the fewest workdays are taken', () => {
@@ -148,10 +148,10 @@ test('a work calendar listed is not listed again, its days off a reason all the 
 });
 
 test("a trip's first and last day count, and only the days in it", () => {
-  const project = { sketch: sketch({ from: '2027-07-01', to: '2027-07-04' }, 3), lanes: [
+  const topic = { sketch: sketch({ from: '2027-07-01', to: '2027-07-04' }, 3), lanes: [
     spans('reason', ['2027-07-01', '2027-07-01', 'first'], ['2027-07-04', '2027-07-04', 'last']), spans('worse', ['2027-07-01', '2027-07-01', 'rain'], ['2027-07-04', '2027-07-04', 'storm']),
   ] };
-  equal([whenOf(project).fits[0].reasons, whenOf(project).fits[0].worse], [['first', 'last'], ['rain', 'storm']]);
+  equal([whenOf(topic).fits[0].reasons, whenOf(topic).fits[0].worse], [['first', 'last'], ['rain', 'storm']]);
   const longer = { sketch: sketch({ from: '2027-07-01', to: '2027-07-10' }, 3), lanes: [spans('worse', ['2027-07-01', '2027-07-05', 'rain'])] };
   equal([fitsOf(longer), whenOf(longer).fits[0].worse], [[['A', '2027-07-06', '2027-07-09']], []]);
 });
@@ -167,6 +167,6 @@ test("a work calendar's days off at the window's ends cost no leave", () => {
     { id: 'maya', kind: 'contact', title: 'Maya' }, { id: 'work', kind: 'calendar', title: 'Work', calendar: { 'work-of': '@maya' } },
     event('before', 'work', '2027-07-01', '2027-07-06', { work: 'off' }), event('after', 'work', '2027-07-09', '2027-07-20', { work: 'off' }),
   );
-  const project = { sketch: sketch({ from: '2027-07-05', to: '2027-07-09' }, 4), facts: { travelers: ['@maya'] } };
-  equal(whenOf(project).fits[0].cost, [{ traveler: 'Maya', workdays: 3, off: 2, remote: 0 }]);
+  const topic = { sketch: sketch({ from: '2027-07-05', to: '2027-07-09' }, 4), facts: { travelers: ['@maya'] } };
+  equal(whenOf(topic).fits[0].cost, [{ traveler: 'Maya', workdays: 3, off: 2, remote: 0 }]);
 });

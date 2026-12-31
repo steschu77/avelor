@@ -13,7 +13,7 @@ import { t } from '../core/text.js';
 import { store, vaultOpen } from '../model/state.js';
 import { linksOf, takesSubtasks } from '../model/links.js';
 import { makeNew } from '../model/new-entry.js';
-import { entities, matchesFilter, projectsFor } from '../model/entities.js';
+import { entities, matchesFilter, topicsFor } from '../model/entities.js';
 import { docIcon } from '../ui/icons.js';
 import { drawRows } from '../ui/field.js';
 import { showMenu } from '../ui/menu.js';
@@ -81,7 +81,7 @@ registerAction({
 
 // The types as a menu's items, or a `kind`'s alone (the People lens's New
 // contact); `prefill`: what the new one starts with (`newEntryArgs`), a
-// project's New here its project.
+// topic's New here its topic.
 export function newTypeItems(prefill = {}, kind = null) {
   return NEW_TYPES.filter(type => !kind || type.kind === kind).map(type => ({
     label: type.name,
@@ -166,16 +166,16 @@ function renderTaskList() {
 }
 
 // A new task for `target` ('' for nothing shown): linked to it, in its
-// projects, else the sidebar's (`projectsFor`), its card over the target's,
+// topics, else the sidebar's (`topicsFor`), its card over the target's,
 // which shows again once the task's is left.
 function newTaskFor(target, prefill = {}) {
-  makeNew('task', { linked_to: target, projects: projectsFor(target), beside: Boolean(target), ...prefill });
+  makeNew('task', { linked_to: target, topics: topicsFor(target), beside: Boolean(target), ...prefill });
 }
 
-// A new subtask of the task `parent`, in its projects, its card over the
+// A new subtask of the task `parent`, in its topics, its card over the
 // parent's.
 function newSubtask(parent) {
-  makeNew('task', { subtask_of: parent, projects: projectsFor(parent), beside: true });
+  makeNew('task', { subtask_of: parent, topics: topicsFor(parent), beside: true });
 }
 
 // An assistant reply's "+ Task from this" (the `task.with` action): a task

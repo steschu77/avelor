@@ -1,4 +1,4 @@
-//! New entities written: a thread, a project, a document with its original
+//! New entities written: a thread, a topic, a document with its original
 //! file.
 
 use std::collections::BTreeMap;
@@ -18,7 +18,7 @@ use super::{
     set_original_file,
 };
 use crate::document::{Document, FileFormat};
-use crate::envelope::{Bare, DocumentType, Original, Project, Roles, Source, Thread};
+use crate::envelope::{Bare, DocumentType, Original, Roles, Source, Thread, Topic};
 use crate::filename;
 use crate::schema::layout;
 use crate::shared::Classification;
@@ -38,7 +38,7 @@ pub struct NewEntity {
     pub title: String,
     /// Not given: now; an event's is its `start`.
     pub date: Option<DateTime>,
-    pub projects: Vec<Id>,
+    pub topics: Vec<Id>,
     pub labels: Vec<String>,
     /// The entity it is linked to (`linked-to`).
     pub linked_to: Option<Id>,
@@ -74,8 +74,8 @@ impl Index {
 
     // ------------------------------------------------------------------------
     /// Create a new thread titled `title` with `members` as its members; its
-    /// id is the first of `changes.created`. It has no projects of its own:
-    /// its projects are its members' (vault.md#thread). The thread's file
+    /// id is the first of `changes.created`. It has no topics of its own:
+    /// its topics are its members' (vault.md#thread). The thread's file
     /// gets its generated name (`filename::generated_name`) in the first
     /// member's folder, and is never written over an existing file.
     pub fn create_thread(
@@ -122,19 +122,19 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    /// Create a new project titled `title`, its block `project` (a
+    /// Create a new topic titled `title`, its block `topic` (a
     /// blueprint's, or empty). Its file gets its generated name
-    /// (`filename::generated_name`) in `Projects/`, the conventional folder
+    /// (`filename::generated_name`) in `Topics/`, the conventional folder
     /// (vault.md#vault-layout), and is markdown, so its body can serve as
-    /// the project's readme.
-    pub fn create_project(
+    /// the topic's readme.
+    pub fn create_topic(
         &mut self,
         title: String,
-        project: Project,
+        topic: Topic,
         changes: &mut Changes,
     ) -> Result<Id> {
         let roles = Roles {
-            project: Some(project),
+            topic: Some(topic),
             ..Default::default()
         };
         let doc = Document::create(
@@ -144,7 +144,7 @@ impl Index {
             Vec::new(),
             FileFormat::Markdown,
         );
-        self.create(doc, Path::new(layout::PROJECTS), changes)
+        self.create(doc, Path::new(layout::TOPICS), changes)
     }
 
     // ------------------------------------------------------------------------
@@ -155,7 +155,7 @@ impl Index {
     /// in the conventional folder of its type ([`layout`]). Its `date` is an
     /// event's start, else the one given, else now. Nothing is written if an
     /// event has no start or names a calendar that isn't one of the vault's,
-    /// a task a list that isn't one, one of `projects` isn't a project,
+    /// a task a list that isn't one, one of `topics` isn't a topic,
     /// `linked_to` isn't in the vault, a task is to be a subtask of anything
     /// but a task that is none itself, a message block names threads (a
     /// thread's own command adds them), or its `fields` reach more than its
@@ -188,9 +188,9 @@ impl Index {
         if list.is_some_and(|id| !is_a(&id, DocumentType::TaskList)) {
             return Err(invalid("task.list"));
         }
-        let is_project = |id: &Id| is_a(id, DocumentType::Project);
-        if !new.projects.iter().all(is_project) {
-            return Err(invalid("projects"));
+        let is_topic = |id: &Id| is_a(id, DocumentType::Topic);
+        if !new.topics.iter().all(is_topic) {
+            return Err(invalid("topics"));
         }
         if new.linked_to.is_some_and(|to| self.get(&to).is_none()) {
             return Err(invalid("linked_to"));
@@ -208,7 +208,7 @@ impl Index {
             new.roles,
             Source::Created(Bare::default()),
             String::new(),
-            new.projects,
+            new.topics,
             format,
         );
         doc.set_title(new.title);

@@ -1,32 +1,32 @@
-/* The lens header (features/header.js): the project's name with its pen
+/* The lens header (features/header.js): the topic's name with its pen
    and its menu, its description and the active labels; and the titles
-   edited in place (the project's name, a card's or a thread's title). */
+   edited in place (the topic's name, a card's or a thread's title). */
 
-.project-desc {
+.topic-desc {
   flex: none;
   max-width: 100%;
   padding: 0 var(--p-gutter) 10px;
 }
 
-/* the project's Ask and menu at the head's end (after the lens's own, which
+/* the topic's Ask and menu at the head's end (after the lens's own, which
    push themselves there) */
-.project-ask,
-.project-more {
+.topic-ask,
+.topic-more {
   margin-left: auto;
 }
 
-.project-ask {
+.topic-ask {
   flex: none;
 }
 
-.project-more {
+.topic-more {
   font-size: var(--fs-ui);
 }
 
-.docs-count:not([hidden])~:is(.project-ask, .project-more),
-.lens-types:not([hidden])~:is(.project-ask, .project-more),
-.dash__cards:not([hidden])~:is(.project-ask, .project-more),
-.project-ask:not([hidden])~.project-more {
+.docs-count:not([hidden])~:is(.topic-ask, .topic-more),
+.lens-types:not([hidden])~:is(.topic-ask, .topic-more),
+.dash__cards:not([hidden])~:is(.topic-ask, .topic-more),
+.topic-ask:not([hidden])~.topic-more {
   margin-left: 0;
 }
 
@@ -43,13 +43,13 @@
 }
 
 /* Missing and Next beside the name while the details are folded */
-.project-checks {
+.topic-checks {
   display: flex;
   gap: 4px;
 }
 
-/* Details, the fold under the head, and while folded what the project is */
-.project-details {
+/* Details, the fold under the head, and while folded what the topic is */
+.topic-details {
   flex: none;
   align-self: flex-start;
   justify-content: flex-start;
@@ -62,14 +62,14 @@
   text-overflow: ellipsis;
 }
 
-.project-details>.meta {
+.topic-details>.meta {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* what Details unfolds; it scrolls, so a long one leaves the lens room.
    Isolated, or WebKitGTK draws the description over the scrollbar */
-.project-fold {
+.topic-fold {
   isolation: isolate;
   flex: none;
   display: flex;
@@ -80,29 +80,29 @@
 
 /* the description, its pen at the end of its first line; "+ Description"
    while it is empty */
-.project-about {
+.topic-about {
   flex: none;
   position: relative;
 }
 
-.project-about>.project-desc {
+.topic-about>.topic-desc {
   padding-right: calc(var(--p-gutter) + var(--h-control-sm) + 4px);
 }
 
-.project-about__pen {
+.topic-about__pen {
   position: absolute;
   top: 0;
   right: var(--p-gutter);
 }
 
-.project-desc-add {
+.topic-desc-add {
   flex: none;
   align-self: flex-start;
   margin: 0 var(--p-gutter) 8px;
 }
 
-/* a project's own labels and link under its head (features/header.js) */
-.project-props {
+/* a topic's own labels and link under its head (features/header.js) */
+.topic-props {
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -110,7 +110,7 @@
   padding: 0 var(--p-gutter) 8px;
 }
 
-/* A project's blueprint under its description (features/blueprint.js): its
+/* A topic's blueprint under its description (features/blueprint.js): its
    facts on a line, each edited in place, a trip's route, then a tab line,
    Missing and Next with their counts and how far it is, and the list
    open. */
@@ -810,7 +810,7 @@ button.when__name:hover {
   text-align: right;
 }
 
-/* the active labels after the project's name in the lens header, on one
+/* the active labels after the topic's name in the lens header, on one
    line: what doesn't fit is cut off at the right */
 .label-filter {
   display: flex;
@@ -835,11 +835,11 @@ button.when__name:hover {
   font-family: var(--f-serif);
 }
 
-/* the project's name and description, a card's or the thread's title,
+/* the topic's name and description, a card's or the thread's title,
    while edited in place; an empty title still has room for the caret */
-.project-name[contenteditable],
+.topic-name[contenteditable],
 .doc-title[contenteditable],
-.project-desc[contenteditable="true"] {
+.topic-desc[contenteditable="true"] {
   background: var(--c-card);
 }
 
@@ -854,7 +854,7 @@ button.when__name:hover {
   background: var(--c-paper);
 }
 
-.project-name:focus,
+.topic-name:focus,
 .doc-title:focus {
   outline: none;
 }

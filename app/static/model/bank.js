@@ -2,7 +2,7 @@
 // an account's statements (`statementsOf`) and its ledger, the posted
 // transactions with the balance after each (`ledger`); a transaction's party
 // (`partyOf`), the other half of a transfer (`pairOf`), its name
-// (`transactionName`) and its projects through its link (`linkProjects`); the
+// (`transactionName`) and its topics through its link (`linkTopics`); the
 // accounts and statements in the vault panel's filter (`bankScope`); the
 // recurring payments (vault.md#recurring), their transactions and
 // occurrences, the account's transactions in none of them that may join one,
@@ -13,7 +13,7 @@ import { addDays, dayStart, daysBetween, localDay, parseDate } from '../core/for
 import { t } from '../core/text.js';
 import { periodOf, scheduleStarts, timesAYear } from './schedule.js';
 import {
-  NO_PROJECT, entities, matchesFilter, parseContact, projects, projectsOf, threadProjects, threads, watchSourceKey,
+  NO_TOPIC, entities, matchesFilter, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
   watches,
 } from './entities.js';
 
@@ -112,54 +112,54 @@ export function transactionName(transaction, pair) {
   return transaction.amount > 0 ? t('transaction.from_account', { name }) : t('transaction.to_account', { name });
 }
 
-// The projects of `transaction` through its link: the project it links to, or
-// the projects of the entity or thread it links to; without a link, its
-// recurring payments' projects.
-export function linkProjects(transaction) {
+// The topics of `transaction` through its link: the topic it links to, or
+// the topics of the entity or thread it links to; without a link, its
+// recurring payments' topics.
+export function linkTopics(transaction) {
   const to = transaction?.['linked-to'];
   if (!to) {
     const recurringPayment = recurringPaymentOf(transaction);
-    return recurringPayment ? projectsOf(recurringPayment) : [];
+    return recurringPayment ? topicsOf(recurringPayment) : [];
   }
-  if (projects.has(to)) return [to];
-  if (threads.has(to)) return threadProjects(to);
+  if (topics.has(to)) return [to];
+  if (threads.has(to)) return threadTopics(to);
   const doc = entities.get(to);
-  return doc ? projectsOf(doc) : [];
+  return doc ? topicsOf(doc) : [];
 }
 
-// Whether `transaction` is in the project `selected_project`, through its link
-// (`linkProjects`): for No project, it has none that way; without a
-// project, every transaction.
-export function transactionInProject(transaction, selected_project) {
-  if (!selected_project) return true;
-  const ids = linkProjects(transaction);
-  return selected_project === NO_PROJECT ? !ids.length : ids.includes(selected_project);
+// Whether `transaction` is in the topic `selected_topic`, through its link
+// (`linkTopics`): for No topic, it has none that way; without a
+// topic, every transaction.
+export function transactionInTopic(transaction, selected_topic) {
+  if (!selected_topic) return true;
+  const ids = linkTopics(transaction);
+  return selected_topic === NO_TOPIC ? !ids.length : ids.includes(selected_topic);
 }
 
-// Whether the recurring payment `recurringPayment` is in the project
-// `selected_project`, by its own projects: for No project, it has none;
-// without a project, every one.
-export function recurringPaymentInProject(recurringPayment, selected_project) {
-  if (!selected_project) return true;
-  const ids = projectsOf(recurringPayment);
-  return selected_project === NO_PROJECT ? !ids.length : ids.includes(selected_project);
+// Whether the recurring payment `recurringPayment` is in the topic
+// `selected_topic`, by its own topics: for No topic, it has none;
+// without a topic, every one.
+export function recurringPaymentInTopic(recurringPayment, selected_topic) {
+  if (!selected_topic) return true;
+  const ids = topicsOf(recurringPayment);
+  return selected_topic === NO_TOPIC ? !ids.length : ids.includes(selected_topic);
 }
 
 // The bank accounts and statements in the vault panel's filter `state`:
-// `{ accounts, statements }`, the statements a Set. Under a project, or No
-// project, the statements are filtered without it: their transactions are in it
-// through their links (`transactionInProject`). With nothing narrowing the
+// `{ accounts, statements }`, the statements a Set. Under a topic, or No
+// topic, the statements are filtered without it: their transactions are in it
+// through their links (`transactionInTopic`). With nothing narrowing the
 // scope, every bank account; else the accounts of the statements in it,
 // and the account of a statements watch picked as the source.
 export function bankScope(state) {
-  const filter = state.selected_project ? { ...state, selected_project: null } : state;
+  const filter = state.selected_topic ? { ...state, selected_topic: null } : state;
   const statements = new Set();
   const all = [];
   for (const doc of entities.values()) {
     if (doc.kind === 'bank-account') all.push(doc);
     else if (doc.statement && matchesFilter(doc, filter)) statements.add(doc);
   }
-  const narrowed = state.selected_project || state.selected_source || state.selected_labels.length
+  const narrowed = state.selected_topic || state.selected_source || state.selected_labels.length
     || state.word_filter;
   if (!narrowed) return { accounts: all, statements };
   const ids = new Set([...statements].map(doc => doc.statement.account));

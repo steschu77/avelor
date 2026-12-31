@@ -45,12 +45,12 @@ test('a cancelled event, one without a date and one outside the filter are not s
     event('shown', '2027-07-08', '2027-07-09', {}),
     event('cancelled', '2027-07-08', '2027-07-09', { status: 'cancelled' }),
     { id: 'undated', kind: 'event', title: '', event: {} },
-    { ...event('other', '2027-07-08', '2027-07-09'), projects: ['p'] },
-    { id: 'p', kind: 'project', title: 'P' },
+    { ...event('other', '2027-07-08', '2027-07-09'), topics: ['p'] },
+    { id: 'p', kind: 'topic', title: 'P' },
     { id: 'letter', kind: 'document', title: '', date: '2027-07-08' },
   );
   equal(ids(getEvents()), ['shown', 'other']);
-  store.setState({ selected_project: 'p' });
+  store.setState({ selected_topic: 'p' });
   equal(ids(getEvents()), ['other']);
 });
 

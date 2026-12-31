@@ -1,6 +1,6 @@
 //! What relates to an item (assistant.md#context), by exact signals only:
 //! what it links to and what links to it, its thread's other messages, its
-//! projects' other items, and what came from the same sender.
+//! topics' other items, and what came from the same sender.
 
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
@@ -15,8 +15,8 @@ use crate::me;
 const MOST: usize = 12;
 /// A thread's other messages at most.
 const THREAD: usize = 4;
-/// Each project's other items at most.
-const PROJECT: usize = 3;
+/// Each topic's other items at most.
+const TOPIC: usize = 3;
 /// The items from the same sender at most.
 const SENDER: usize = 4;
 
@@ -26,7 +26,7 @@ const SENDER: usize = 4;
 pub enum Why {
     Linked,
     Thread,
-    Project,
+    Topic,
     Sender,
 }
 
@@ -37,7 +37,7 @@ impl Why {
         match self {
             Why::Linked => "linked",
             Why::Thread => "same thread",
-            Why::Project => "same project",
+            Why::Topic => "same project",
             Why::Sender => "same sender",
         }
     }
@@ -116,11 +116,7 @@ pub fn related(index: &Index, id: Id, own: &Own) -> Vec<(Id, Why)> {
         .and_then(|to| index.entry(&to))
         .into_iter()
         .collect();
-    linked.extend(
-        doc.projects()
-            .iter()
-            .filter_map(|project| index.entry(project)),
-    );
+    linked.extend(doc.topics().iter().filter_map(|topic| index.entry(topic)));
     linked.extend(threads.iter().filter_map(|thread| index.entry(thread)));
     found.add(linked, Why::Linked, MOST);
     let from = index
@@ -139,12 +135,8 @@ pub fn related(index: &Index, id: Id, own: &Own) -> Vec<(Id, Why)> {
             THREAD,
         );
     }
-    for project in doc.projects() {
-        found.add(
-            nearest(index.members_of(project), date),
-            Why::Project,
-            PROJECT,
-        );
+    for topic in doc.topics() {
+        found.add(nearest(index.members_of(topic), date), Why::Topic, TOPIC);
     }
     let senders: Vec<Sender> = senders_of(doc).filter(|s| !own.is(s)).collect();
     if !senders.is_empty() {
@@ -236,13 +228,13 @@ mod tests {
 
     const ITEM: &str = "01a0e1cc-a24c-7490-82fe-e75669985c00";
     const NOTE: &str = "01a0e1cc-a24c-7490-82fe-e75669985c01";
-    const PROJECT: &str = "01a0e1cc-a24c-7490-82fe-e75669985c02";
+    const TOPIC: &str = "01a0e1cc-a24c-7490-82fe-e75669985c02";
     const THREAD: &str = "01a0e1cc-a24c-7490-82fe-e75669985c03";
     const TASK: &str = "01a0e1cc-a24c-7490-82fe-e75669985c04";
 
     // ------------------------------------------------------------------------
-    /// An email about a note, in a thread and a project, with a task linked
-    /// to it, an attachment, a conversation; the thread's and the project's
+    /// An email about a note, in a thread and a topic, with a task linked
+    /// to it, an attachment, a conversation; the thread's and the topic's
     /// other items, and mail from the same sender, at various days.
     fn vault() -> (Harness, HashMap<&'static str, Id>) {
         let mut ids: HashMap<&'static str, Id> = HashMap::new();
@@ -251,7 +243,7 @@ mod tests {
             (
                 "Mail/item.md".to_string(),
                 format!(
-                    "---\nid: {ITEM}\ntitle: Notice\ndate: 2026-11-11T09:00:00Z\nlinked-to: {NOTE}\nprojects: [{PROJECT}]\nemail:\n  from: Notices <Notices@Example.com>\nmessage:\n  threads: [{THREAD}]\n---\nThird notice.\n"
+                    "---\nid: {ITEM}\ntitle: Notice\ndate: 2026-11-11T09:00:00Z\nlinked-to: {NOTE}\ntopics: [{TOPIC}]\nemail:\n  from: Notices <Notices@Example.com>\nmessage:\n  threads: [{THREAD}]\n---\nThird notice.\n"
                 ),
             ),
             (
@@ -259,8 +251,8 @@ mod tests {
                 format!("---\nid: {NOTE}\ntitle: Car\n---\n"),
             ),
             (
-                "Projects/p.prj.yaml".to_string(),
-                format!("id: {PROJECT}\ntitle: Car\nproject: {{}}\n"),
+                "Topics/p.tpc.yaml".to_string(),
+                format!("id: {TOPIC}\ntitle: Car\ntopic: {{}}\n"),
             ),
             (
                 "Threads/t.thd.yaml".to_string(),
@@ -311,15 +303,15 @@ mod tests {
                 mail(id(key), day, from, &threaded),
             ));
         }
-        let projected = format!("projects: [{PROJECT}]\n");
-        let project = [
+        let in_topic = format!("topics: [{TOPIC}]\n");
+        let topic = [
             ("p1", "2026-11-12"),
             ("p2", "2026-12-30"),
             ("p3", "2026-06-01"),
             ("p4", "2025-01-01"),
         ];
-        for (key, day) in project {
-            let mail = mail(id(key), day, "y@example.com", &projected);
+        for (key, day) in topic {
+            let mail = mail(id(key), day, "y@example.com", &in_topic);
             files.push((format!("Mail/{key}.md"), mail));
         }
         let sender = [("s1", "2026-11-09"), ("s2", "2026-11-20")];
@@ -332,7 +324,7 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn related_are_linked_then_thread_project_and_sender_nearest_first() {
+    fn related_are_linked_then_thread_topic_and_sender_nearest_first() {
         let (h, ids) = vault();
         let index = h.app.vault.index();
         let item = Id::parse(ITEM).unwrap();
@@ -342,16 +334,16 @@ mod tests {
             found,
             [
                 (parse(NOTE), Why::Linked),
-                (parse(PROJECT), Why::Linked),
+                (parse(TOPIC), Why::Linked),
                 (parse(THREAD), Why::Linked),
                 (parse(TASK), Why::Linked),
                 (ids["m1"], Why::Thread),
                 (ids["m2"], Why::Thread),
                 (ids["m3"], Why::Thread),
                 (ids["m4"], Why::Thread),
-                (ids["p1"], Why::Project),
-                (ids["p2"], Why::Project),
-                (ids["p3"], Why::Project),
+                (ids["p1"], Why::Topic),
+                (ids["p2"], Why::Topic),
+                (ids["p3"], Why::Topic),
                 (ids["s1"], Why::Sender),
             ],
             "at most 12: s2 is the 13th"

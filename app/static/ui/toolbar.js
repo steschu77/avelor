@@ -1,5 +1,5 @@
 // The editors' toolbar, cloned from index.html's template for a card's editor
-// and the project description; a tool button with a label (`toolButton`).
+// and the topic description; a tool button with a label (`toolButton`).
 
 import { $, newEl } from '../core/dom.js';
 import { shortcutText } from '../core/actions.js';
@@ -7,7 +7,7 @@ import { EDITOR_KEYS } from '../editor/editor.js';
 import { iconEl } from './icons.js';
 
 // Clones the shared toolbar markup (index.html #editor-toolbar-template),
-// so each editor (a card's, the project description's) gets its own live
+// so each editor (a card's, the topic description's) gets its own live
 // set of buttons rather than sharing one DOM node across instances; a
 // button whose command has a key says it. Returns a detached element -- the
 // caller appends it wherever the editor needs it.

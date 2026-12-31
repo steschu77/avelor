@@ -11,7 +11,7 @@ contents are replaced. Ids are stable across runs; --shift-days moves every
 date (day 0 is 2027-01-02), --tz sets the zone the story's wall times are
 in. Needs Python 3 and PyYAML.
 
-The content is split by kind: p1 structure (projects, threads, calendars),
+The content is split by kind: p1 structure (topics, threads, calendars),
 p2 events, p3 mail, p4 scans, p5 other documents, p6 tasks, contacts,
 records and lists, p7 money, p8 conversations, p9 configuration and the
 second vault; core.py holds ids, dates, filenames and the YAML layout,

@@ -1,4 +1,4 @@
-// The chips (panel.md#cards): projects, labels, links, contacts and entities
+// The chips (panel.md#cards): topics, labels, links, contacts and entities
 // by name, each selecting what it names, with an x where it can be taken
 // away; and a task's tags.
 
@@ -6,7 +6,7 @@ import { newEl, titled } from '../core/dom.js';
 import { compareText, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { isOverdue } from '../model/calendar.js';
-import { entities, entityById, parseContact, projects, projectsInOrder, threads } from '../model/entities.js';
+import { entities, entityById, parseContact, threads, topics, topicsInOrder } from '../model/entities.js';
 import { KIND_ICONS, docIcon, iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { selectById, selectTransaction } from './selection.js';
@@ -22,17 +22,17 @@ export function chipRemove(title, run, key = null) {
 }
 
 // ----------------------------------------------------------------------------
-// The projects `project_ids` as chips, each with an x that calls
-// `onRemove(project_id)` -- no x without it (an entity the host can't
-// write). Projects not in the vault are left out. `renameProjectChips`
+// The topics `topic_ids` as chips, each with an x that calls
+// `onRemove(topic_id)` -- no x without it (an entity the host can't
+// write). Topics not in the vault are left out. `renameTopicChips`
 // (features/panel/panel.js) keeps the names in the panel current.
-export function projectChips(project_ids, onRemove) {
-  return project_ids.filter(project_id => projects.has(project_id)).map(project_id => {
+export function topicChips(topic_ids, onRemove) {
+  return topic_ids.filter(topic_id => topics.has(topic_id)).map(topic_id => {
     const chip = newEl('span', 'chip');
-    chip.dataset.project = project_id;
-    const name = newEl('span', '', projects.get(project_id).name);
+    chip.dataset.topic = topic_id;
+    const name = newEl('span', '', topics.get(topic_id).name);
     chip.append(name);
-    if (onRemove) chip.append(chipRemove(t('panel.remove_project'), () => onRemove(project_id), `project-remove:${project_id}`));
+    if (onRemove) chip.append(chipRemove(t('panel.remove_topic'), () => onRemove(topic_id), `topic-remove:${topic_id}`));
     return chip;
   });
 }
@@ -50,19 +50,19 @@ export function labelChips(labels, onChange, removeTitle = label => t('panel.rem
 
 const STAR_ICON = '#i-star-filled';
 
-// The "+" chip after a row of project and label chips. It opens a menu with
-// a filter: the active projects, starred first (none without `onJoin`), and
-// the labels in use -- but those in `has` ({ projects, labels }) -- and "New
-// label" for a text that names none. A pick calls `onJoin(project_id)` or
+// The "+" chip after a row of topic and label chips. It opens a menu with
+// a filter: the active topics, starred first (none without `onJoin`), and
+// the labels in use -- but those in `has` ({ topics, labels }) -- and "New
+// label" for a text that names none. A pick calls `onJoin(topic_id)` or
 // `onAddLabel(label)`.
 export function addChip(has, { onJoin = null, onAddLabel }) {
   const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
   add.dataset.focusKey = 'chip-add';
-  titled(add, onJoin ? t('panel.add_project_label') : t('panel.add_label'));
+  titled(add, onJoin ? t('panel.add_topic_label') : t('panel.add_label'));
   add.addEventListener('click', () => {
-    const projectItems = !onJoin ? [] : projectsInOrder()
-      .filter(p => !p.archived && !has.projects.includes(p.id))
+    const topicItems = !onJoin ? [] : topicsInOrder()
+      .filter(p => !p.archived && !has.topics.includes(p.id))
       .map(p => ({ label: p.name, icon: p.starred ? STAR_ICON : '', run: () => onJoin(p.id) }));
     const used = new Set();
     for (const doc of entities.values()) for (const label of doc.labels ?? []) used.add(label);
@@ -72,23 +72,23 @@ export function addChip(has, { onJoin = null, onAddLabel }) {
     const newLabel = text => known.has(text.toLowerCase())
       ? []
       : [{ label: t('panel.new_label', { label: text }), run: () => onAddLabel(text) }];
-    const projectHead = onJoin ? [{ head: t('sidebar.projects') }, ...projectItems] : [];
-    showMenu(add, [...projectHead, { head: t('panel.labels') }, ...labelItems],
+    const topicHead = onJoin ? [{ head: t('sidebar.topics') }, ...topicItems] : [];
+    showMenu(add, [...topicHead, { head: t('panel.labels') }, ...labelItems],
       { filter: { placeholder: t('panel.filter_or_label'), extra: newLabel } });
   });
   return add;
 }
 
 // ----------------------------------------------------------------------------
-// The entity, thread or project `id` as a link shows it: its title and
+// The entity, thread or topic `id` as a link shows it: its title and
 // icon; null if it isn't in the vault.
 export function linkTarget(id) {
   const doc = entityById(id);
   if (doc) return { title: doc.title, icon: docIcon(doc), date: doc.date };
   const thread = threads.get(id);
   if (thread) return { title: thread.title, icon: KIND_ICONS.thread.icon, date: parseDate(thread.date) };
-  const project = projects.get(id);
-  if (project) return { title: project.name, icon: KIND_ICONS.project.icon, date: undefined };
+  const topic = topics.get(id);
+  if (topic) return { title: topic.name, icon: KIND_ICONS.topic.icon, date: undefined };
   return null;
 }
 

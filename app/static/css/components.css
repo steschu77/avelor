@@ -110,7 +110,7 @@
 }
 
 /* a card's Ask while conversations are linked to the card (features/panel/panel.js),
-   a project's while some are to it (features/header.js): a dot in its corner */
+   a topic's while some are to it (features/header.js): a dot in its corner */
 .tool[data-conversations] {
   position: relative;
 }
@@ -390,7 +390,7 @@ mark {
 
 /* buttons drawn as text: a link's title, which selects what it names (a
    chip's, a Linked tab row's, a card's threads line's), and a chip's x that
-   removes a label, a project or a link (features/panel/panel.js,
+   removes a label, a topic or a link (features/panel/panel.js,
    features/linked.js) */
 .chip__name,
 .chip__remove,
@@ -610,7 +610,7 @@ mark {
   color: var(--c-label);
 }
 
-/* what an item makes (New project's blueprints), a short note at the right */
+/* what an item makes (New topic's blueprints), a short note at the right */
 .menu__desc {
   margin-left: auto;
   padding-left: 18px;
@@ -623,7 +623,7 @@ mark {
   color: var(--c-label);
 }
 
-/* an item asking once more before it runs (a project's Delete) */
+/* an item asking once more before it runs (a topic's Delete) */
 .menu__item[data-armed],
 .menu__item[data-armed].is-active {
   background: var(--c-danger);
@@ -946,7 +946,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 /* The strip atop a pane: the vault header, the vault area's title, the
-   project name over the lenses. */
+   topic name over the lenses. */
 .pane-head {
   width: 100%;
   height: var(--h-topbar);

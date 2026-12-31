@@ -43,7 +43,7 @@ vault's walk.
   the account's access. A change that would stay in the vault isn't made:
   such a calendar's events keep what they sync (title, body, times, zones,
   place, status) as Google has them, and aren't deleted in the vault, as
-  Google's next change would bring them back; their labels, projects,
+  Google's next change would bring them back; their labels, topics,
   links, a trip's fields and a work day's off or remote stay the vault's
   to change, and no new event goes into such a calendar. So does an event
   of a kind Google keeps as it is in any calendar, a birthday, an out of
@@ -98,7 +98,7 @@ vault's walk.
   the next sync (within a minute if the calendar syncs on its own,
   `#sync-points`). Its file in the trash is then marked cancelled, so
   restoring it brings it back hidden. If it changed in Google before that sync, it isn't deleted: it comes back
-  from the trash with Google's version, keeping its labels, projects and
+  from the trash with Google's version, keeping its labels, topics and
   links (or as a new event if the restore is refused). With Read access a
   delete stays in the vault, and the event comes back as a new one once it
   changes in Google. Emptying the trash before the sync means the event

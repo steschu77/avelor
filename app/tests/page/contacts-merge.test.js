@@ -10,10 +10,10 @@ const contact = (id, title, fields = {}, more = {}) => ({
 });
 const IBAN = 'DE02 1203 0000 0000 2020 51';
 const GARAGE = contact('garage', "Gus's Garage", { type: 'org' });
-const GUS = contact('gus', 'Gus Pappas', { circle: 'close', phone: ['+1-555-0111'], org: '@garage' }, { projects: ['p1'], labels: ['cars'] });
+const GUS = contact('gus', 'Gus Pappas', { circle: 'close', phone: ['+1-555-0111'], org: '@garage' }, { topics: ['p1'], labels: ['cars'] });
 const GUS_P = contact('gusp', 'Gus P', {
   email: ['gus@example.net'], phone: ['+1 555 0111'], called: 'Gus', org: '@garage', birthday: '1970-05-01', iban: IBAN,
-}, { projects: ['p1', 'p2'], labels: ['cars', 'pets'], 'id-documents': [{ type: 'passport' }] });
+}, { topics: ['p1', 'p2'], labels: ['cars', 'pets'], 'id-documents': [{ type: 'passport' }] });
 
 test('the contacts one may merge with are of its type, those sharing an email or a phone first, then its name', () => {
   vault(GUS, GUS_P, GARAGE, contact('zed', 'Zed'), contact('gustav', 'gus pappas '), contact('ana', 'Ana'));
@@ -31,7 +31,7 @@ test('a review lists what joins and where the two differ, an organization by its
   equal(review.differs, [
     { field: 'title', vault: 'Gus Pappas', google: 'Gus P' }, { field: 'circle', vault: 'close', google: 'known' },
   ]);
-  equal([review.projects, review.labels, review.documents], [['p2'], ['pets'], 1]);
+  equal([review.topics, review.labels, review.documents], [['p2'], ['pets'], 1]);
 });
 
 test("the request takes what joins and the other's values picked, an organization as written", () => {

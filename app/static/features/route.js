@@ -11,14 +11,14 @@
 // features/gaps.js). While the days are open the route is the sketch,
 // its parts picked to edit in a line under the strip: a stop's place,
 // nights and note, a leg's means, a stop added or removed, each written
-// through `set_project`.
+// through `set_topic`.
 
 import { newEl } from '../core/dom.js';
 import { DAY_MONTH, WEEKDAY, durationText } from '../core/format.js';
 import { t } from '../core/text.js';
-import { projects } from '../model/entities.js';
+import { topics } from '../model/entities.js';
 import { store } from '../model/state.js';
-import { setProject } from '../model/structure.js';
+import { setTopic } from '../model/structure.js';
 import { MEANS, issueText, nightsOf, routeOf, tripSummary } from '../model/trip.js';
 import { MEANS_ICONS, iconEl } from '../ui/icons.js';
 import { editField } from '../ui/field.js';
@@ -39,12 +39,12 @@ const meansWord = by => MEANS_WORDS[by] ?? String(by);
 // leg by its index (`routeOf`); `{ id, adding }` a stop to add there; null.
 let picked = null;
 
-// The route of the trip `ctx` (`{ id, project, writable }`, a project's
+// The route of the trip `ctx` (`{ id, topic, writable }`, a topic's
 // blueprint): the strip and, while a part of its sketch is picked, its edit
-// line; none for a project that is no trip. `render()` draws the blueprint
+// line; none for a topic that is no trip. `render()` draws the blueprint
 // again.
 export function routeEls(ctx, render) {
-  const route = routeOf(ctx.id, ctx.project);
+  const route = routeOf(ctx.id, ctx.topic);
   if (!route) return [];
   if (picked?.id !== ctx.id || !route.sketched || !ctx.writable) picked = null;
   const pick = next => {
@@ -338,12 +338,12 @@ export function withKey(object, key, value) {
 // block as the host last pushed it (an edit line outlives one write); a
 // sketch left empty goes, a journey home without a means too.
 export function writeSketch(id, change) {
-  const project = projects.get(id)?.project;
-  if (!project) return;
-  let sketch = change(project.sketch ?? {});
+  const topic = topics.get(id)?.topic;
+  if (!topic) return;
+  let sketch = change(topic.sketch ?? {});
   if (!sketch.stops?.length) sketch = withKey(sketch, 'stops', null);
   if (sketch.back && !Object.keys(sketch.back).length) sketch = withKey(sketch, 'back', null);
-  setProject(id, withKey(project, 'sketch', Object.keys(sketch).length ? sketch : null));
+  setTopic(id, withKey(topic, 'sketch', Object.keys(sketch).length ? sketch : null));
 }
 
 // A text input of an edit line; `key` finds it again once it is drawn anew.

@@ -8,7 +8,7 @@ import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { isLink } from '../editor/links.js';
 import { savePrefs, showError, store } from '../model/state.js';
-import { entities, isLensConversation, projectScope, projects, threads } from '../model/entities.js';
+import { entities, isLensConversation, threads, topicScope, topics } from '../model/entities.js';
 import { transactionById } from '../model/bank.js';
 import { calendarDayOf } from '../model/calendar.js';
 import { dayShows, setSelection } from '../model/selection.js';
@@ -30,7 +30,7 @@ export function selectFilter(patch) {
 // standalone. The calendar's panel shows a day: an entity it lists is
 // focused there, an event of the calendar selects its (first) day and an
 // open task its due day, and anything else is shown in the Documents lens.
-// An AI conversation about a project or nothing shows the Assistant lens,
+// An AI conversation about a topic or nothing shows the Assistant lens,
 // where it opens.
 export function selectDocument(doc_id, thread_id = null) {
   const doc = entities.get(doc_id);
@@ -110,11 +110,11 @@ export function selectLens(selected_lens) {
   store.setState({ selected_lens });
 }
 
-// The Assistant lens for its conversation `doc`: with the project it is
+// The Assistant lens for its conversation `doc`: with the topic it is
 // about picked, or none.
 export function showItsLens(doc) {
-  const project = doc.linked_to ?? null;
-  if (project !== projectScope()) selectFilter({ selected_project: project });
+  const topic = doc.linked_to ?? null;
+  if (topic !== topicScope()) selectFilter({ selected_topic: topic });
   selectLens('assistant');
 }
 
@@ -145,18 +145,18 @@ export function openOriginal(id) {
 }
 
 // Select whatever `id` names: an entity in the panel, a thread in the
-// panel's thread view (the Documents lens's, from the calendar), a project
+// panel's thread view (the Documents lens's, from the calendar), a topic
 // as the filter, a transaction in the panel. A link's click (`openLink`, the
 // link chips, a reply's citations), a thread's row.
 export function selectById(id) {
-  const transaction = !entities.has(id) && !threads.has(id) && !projects.has(id) && transactionById(id);
+  const transaction = !entities.has(id) && !threads.has(id) && !topics.has(id) && transactionById(id);
   if (entities.has(id)) {
     selectDocument(id);
   } else if (threads.has(id)) {
     openPanel();
     setSelection({ selected_entity: null, selected_thread: id }, documentsIfCalendar());
-  } else if (projects.has(id)) {
-    selectFilter({ selected_project: id });
+  } else if (topics.has(id)) {
+    selectFilter({ selected_topic: id });
   } else if (transaction) {
     selectTransaction(transaction.statement.id, id);
   } else {

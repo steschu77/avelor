@@ -598,7 +598,7 @@
   left: -1000px;
 }
 
-/* a card's row of chips: its projects, its labels, its links */
+/* a card's row of chips: its topics, its labels, its links */
 .msg__chips {
   display: flex;
   flex-wrap: wrap;

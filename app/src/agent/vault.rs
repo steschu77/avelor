@@ -34,7 +34,7 @@ const LINKS: usize = 20;
 /// The related items' rows at most, in characters: beside an item's text
 /// in a chat's system text, they never cut it.
 const RELATED: usize = 3_000;
-/// A project's items' rows at most, in characters.
+/// A topic's items' rows at most, in characters.
 const MEMBERS: usize = 12_000;
 /// The start of its text a related item's row quotes, in characters.
 const EXCERPT: usize = 120;
@@ -58,7 +58,7 @@ const KINDS: [&str; 10] = [
 pub struct Search {
     pub terms: Vec<String>,
     kinds: Vec<String>,
-    project: Option<Id>,
+    topic: Option<Id>,
     labels: Vec<String>,
     from: Option<Date>,
     to: Option<Date>,
@@ -85,7 +85,7 @@ pub fn search(ctx: &Ctx, args: &Value) -> Result<Search, Outcome> {
             KINDS.join(", ")
         )));
     }
-    let project = match tools::text(args, "project") {
+    let topic = match tools::text(args, "project") {
         Some(_) => Some(tools::item(ctx, args, "project")?),
         None => None,
     };
@@ -99,7 +99,7 @@ pub fn search(ctx: &Ctx, args: &Value) -> Result<Search, Outcome> {
     Ok(Search {
         terms,
         kinds,
-        project,
+        topic,
         labels,
         from,
         to,
@@ -165,7 +165,7 @@ fn keeps(search: &Search, doc: &Document) -> bool {
     let kind = model_kind(doc);
     let day = doc.date().map(|d| d.date);
     (search.kinds.is_empty() || search.kinds.contains(&kind))
-        && search.project.is_none_or(|p| doc.projects().contains(&p))
+        && search.topic.is_none_or(|p| doc.topics().contains(&p))
         && search.labels.iter().all(|l| doc.labels().contains(l))
         && search
             .from
@@ -179,7 +179,7 @@ fn keeps(search: &Search, doc: &Document) -> bool {
 fn model_kind(doc: &Document) -> String {
     match doc.kind() {
         DocumentType::Document if doc.roles().document.is_none() => "note".to_string(),
-        kind => kind.to_string(),
+        kind => context::kind_word(kind),
     }
 }
 
@@ -307,8 +307,8 @@ fn links(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome) -> Vec<String> {
     let mut linked: Vec<(&str, &Document)> = Vec::new();
     let to = doc.linked_to().and_then(|id| index.entry(&id));
     linked.extend(to.map(|e| ("linked to", e.doc())));
-    for project in doc.projects() {
-        linked.extend(index.entry(project).map(|e| ("in project", e.doc())));
+    for topic in doc.topics() {
+        linked.extend(index.entry(topic).map(|e| ("in project", e.doc())));
     }
     let threads = doc.roles().message.iter().flat_map(|m| &m.threads);
     for thread in threads {
@@ -419,14 +419,14 @@ pub fn related_rows(ctx: &mut Ctx, id: Id, outcome: &mut Outcome) -> Option<Rela
 }
 
 // ----------------------------------------------------------------------------
-/// The items of the project `id` as rows, the newest first, without
+/// The items of the topic `id` as rows, the newest first, without
 /// conversations, as many as fit `MEMBERS`; those the gate keeps out
-/// `outcome` names. Empty if `id` is no project, or the gate keeps it out:
+/// `outcome` names. Empty if `id` is no topic, or the gate keeps it out:
 /// its items tell of it.
 pub fn member_rows(ctx: &mut Ctx, id: Id, outcome: &mut Outcome) -> String {
     let index = ctx.index;
-    let project = index.get(&id).filter(|doc| doc.roles().project.is_some());
-    if project.is_none_or(|doc| tools::reach(ctx, doc) == Reach::Nothing) {
+    let topic = index.get(&id).filter(|doc| doc.roles().topic.is_some());
+    if topic.is_none_or(|doc| tools::reach(ctx, doc) == Reach::Nothing) {
         return String::new();
     }
     let mut members: Vec<&Document> = index

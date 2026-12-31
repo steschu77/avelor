@@ -31,7 +31,7 @@ def build(f):
                             'balance': 0.0,
                             'bank': 'First Bank of Springfield',
                             'holders': [ContactLink('cnt:alex'), ContactLink('cnt:maya')]}},
-          fmt='yaml', projects=['prj:pit'])
+          fmt='yaml', topics=['tpc:pit'])
 
     def statement(key, title, month, origin, account, rows, *, id=None):
         """rows: (when, title, amount, other party, linked key or None[, status[, fields]]),
@@ -60,7 +60,7 @@ def build(f):
                      fmt='yaml', id=id[0] if id else None)
 
     def recurring_payment(key, title, start, party, schedule, amount, category, *, until=None,
-                          vary=None, linked=None, projects=()):
+                          vary=None, linked=None, topics=()):
         """A recurring payment of the checking account, a file of its own."""
         rec = {'account': Ref('bnk:checking'), 'party': party, 'schedule': [schedule],
                'from': f.d(start)}
@@ -71,7 +71,7 @@ def build(f):
             rec['vary'] = vary
         rec['category'] = category
         return f.ent(key, 'Accounts', title, f'{f.d(start)}T00:00:00Z', f.created(),
-                     {'recurring-payment': rec}, fmt='yaml', linked=linked, projects=projects)
+                     {'recurring-payment': rec}, fmt='yaml', linked=linked, topics=topics)
 
     monthly = 'RRULE:FREQ=MONTHLY;BYMONTHDAY='
     recurring_payment('rcp:rent', 'Rent, Unit 4B', '2026-08-01', SHADY, monthly + '1', -1150.00,
@@ -85,7 +85,7 @@ def build(f):
                       linked='doc:offer')
     recurring_payment('rcp:mortgage', 'Mortgage', '2026-12-01', 'First Bank of Springfield',
                       monthly + '1;COUNT=360', -1927.35, 'housing', linked='doc:closing',
-                      projects=['prj:pit'])
+                      topics=['tpc:pit'])
 
     ck = 'bnk:checking'
     statement('txs:2026-08', 'Checking account, August 2026', '2026-08', 'statement_2026-08.csv',

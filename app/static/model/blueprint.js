@@ -1,13 +1,13 @@
-// The shipped blueprints (vault.md#project, blueprints.rs), from the page's
-// data block (#blueprints, page.rs): what New project offers, and the block a
-// project of one starts with. A project's facts as its header shows them
+// The shipped blueprints (vault.md#topic, blueprints.rs), from the page's
+// data block (#blueprints, page.rs): what New topic offers, and the block a
+// topic of one starts with. A topic's facts as its header shows them
 // (`factsOf`), and what its checks find (`checksOf`): the gaps, the next
 // steps and how far it is.
 
 import { $ } from '../core/dom.js';
 import { addDays, addMonths, dayStart, parseDate } from '../core/format.js';
-import { entities, projects, projectsOf } from './entities.js';
-import { transactionInProject, cents, pairOf } from './bank.js';
+import { entities, topics, topicsOf } from './entities.js';
+import { transactionInTopic, cents, pairOf } from './bank.js';
 import { tripGaps } from './trip.js';
 
 export const BLUEPRINTS = JSON.parse($('blueprints')?.textContent || '[]');
@@ -20,44 +20,44 @@ function blueprintOf(name) {
   return BLUEPRINTS.find(blueprint => blueprint.name === name) ?? null;
 }
 
-// The block a new project of `blueprint` starts with: its name and what it
-// takes from it (its checks, its labels), so a release changes no project.
-export function newProjectBlock(blueprint) {
+// The block a new topic of `blueprint` starts with: its name and what it
+// takes from it (its checks, its labels), so a release changes no topic.
+export function newTopicBlock(blueprint) {
   const block = { blueprint: blueprint.name };
   if (blueprint.checks.length) block.checks = blueprint.checks;
   if (blueprint.labels.length) block.labels = blueprint.labels;
   return block;
 }
 
-// The block `project` with the shipped `blueprint` put on, as a project
+// The block `topic` with the shipped `blueprint` put on, as a topic
 // without one gets it: its name, and the checks and labels it brings that the
 // block lacks; what the block has stays.
-export function withBlueprint(project, blueprint) {
-  const block = newProjectBlock(blueprint);
+export function withBlueprint(topic, blueprint) {
+  const block = newTopicBlock(blueprint);
   const union = (had = [], more = []) => [...new Set([...had, ...more])];
-  const next = { ...project, blueprint: block.blueprint };
-  if (block.checks) next.checks = union(project.checks, block.checks);
-  if (block.labels) next.labels = union(project.labels, block.labels);
+  const next = { ...topic, blueprint: block.blueprint };
+  if (block.checks) next.checks = union(topic.checks, block.checks);
+  if (block.labels) next.labels = union(topic.labels, block.labels);
   return next;
 }
 
-// Whether the project's block has anything for its header to show.
-export function hasBlueprint(project) {
-  return Boolean(project?.blueprint || Object.keys(project?.facts ?? {}).length
-    || project?.documents?.length || project?.payments?.length || project?.checks?.length);
+// Whether the topic's block has anything for its header to show.
+export function hasBlueprint(topic) {
+  return Boolean(topic?.blueprint || Object.keys(topic?.facts ?? {}).length
+    || topic?.documents?.length || topic?.payments?.length || topic?.checks?.length);
 }
 
-// Whether the details of the project `id` (its block `project`) are
+// Whether the details of the topic `id` (its block `topic`) are
 // unfolded (ui.md#preferences): as they were left for it, its id in
 // `details_open` or `details_shut` (ids joined by commas), else unfolded
-// for a project with something to show there (`hasBlueprint`).
-export function detailsOpen(prefs, id, project) {
+// for a topic with something to show there (`hasBlueprint`).
+export function detailsOpen(prefs, id, topic) {
   if (idsOf(prefs.details_open).includes(id)) return true;
   if (idsOf(prefs.details_shut).includes(id)) return false;
-  return hasBlueprint(project);
+  return hasBlueprint(topic);
 }
 
-// The preferences that keep the details of the project `id` unfolded, or
+// The preferences that keep the details of the topic `id` unfolded, or
 // folded: its id in the one list, out of the other.
 export function detailsPrefs(prefs, id, open) {
   const opened = idsOf(prefs.details_open).filter(other => other !== id);
@@ -69,10 +69,10 @@ export function detailsPrefs(prefs, id, open) {
 const idsOf = list => (list ? list.split(',').filter(Boolean) : []);
 
 // The facts the header shows, `{ name, label, type, value }` each: the
-// blueprint's, in its order, set or not; then the project's others, as text.
-export function factsOf(project) {
-  const facts = project?.facts ?? {};
-  const named = blueprintOf(project?.blueprint)?.facts ?? [];
+// blueprint's, in its order, set or not; then the topic's others, as text.
+export function factsOf(topic) {
+  const facts = topic?.facts ?? {};
+  const named = blueprintOf(topic?.blueprint)?.facts ?? [];
   const known = new Set(named.map(fact => fact.name));
   return [
     ...named.map(fact => ({ ...fact, value: facts[fact.name] ?? null })),
@@ -81,37 +81,37 @@ export function factsOf(project) {
   ];
 }
 
-// `project` with the fact `name` set to `value`; null or empty removes it.
-export function withFact(project, name, value) {
-  const facts = { ...(project.facts ?? {}) };
+// `topic` with the fact `name` set to `value`; null or empty removes it.
+export function withFact(topic, name, value) {
+  const facts = { ...(topic.facts ?? {}) };
   const empty = value == null || value === '' || (Array.isArray(value) && !value.length);
   if (empty) delete facts[name];
   else facts[name] = value;
-  const next = { ...project, facts };
+  const next = { ...topic, facts };
   if (!Object.keys(facts).length) delete next.facts;
   return next;
 }
 
-// The calendar the project `id` names (a trip's `calendar` fact), if it is
+// The calendar the topic `id` names (a trip's `calendar` fact), if it is
 // still in the vault.
-export function projectCalendar(id) {
-  const calendar = projects.get(id)?.project?.facts?.calendar;
+export function topicCalendar(id) {
+  const calendar = topics.get(id)?.topic?.facts?.calendar;
   return entities.get(calendar)?.kind === 'calendar' ? calendar : null;
 }
 
-// The entities in the project `id`.
+// The entities in the topic `id`.
 export function membersOf(id) {
-  return [...entities.values()].filter(doc => projectsOf(doc).includes(id));
+  return [...entities.values()].filter(doc => topicsOf(doc).includes(id));
 }
 
-// What the project `id` has spent: its transactions, those linked into it
-// (`transactionInProject`), money out less money in, pending ones too;
+// What the topic `id` has spent: its transactions, those linked into it
+// (`transactionInTopic`), money out less money in, pending ones too;
 // transfers between the vault's accounts count for nothing.
 function spentIn(id) {
   let sum = 0;
   for (const statement of entities.values()) {
     for (const transaction of statement.statement?.transactions ?? []) {
-      if (transactionInProject(transaction, id) && !pairOf(transaction)) sum -= cents(transaction.amount);
+      if (transactionInTopic(transaction, id) && !pairOf(transaction)) sum -= cents(transaction.amount);
     }
   }
   return sum / 100;
@@ -139,7 +139,7 @@ function before(day, span) {
 const isOpenTask = doc => doc.task && doc.task.status !== 'done';
 const byDay = day => item => day(item)?.getTime() ?? Infinity;
 
-// What the checks of the project `id` (its block `project`) find on `today`:
+// What the checks of the topic `id` (its block `topic`) find on `today`:
 // - `missing`: the gaps by their `rule` -- a trip's `nights`, `journeys` and
 //   `tickets` first, in the order of its route, then its `id-documents`
 //   (`tripGaps`, model/trip.js);
@@ -153,11 +153,11 @@ const byDay = day => item => day(item)?.getTime() ?? Infinity;
 //   `journeys` booked and travelers whose `id-documents` hold, `documents` and `payments` as `[met, all]`, `budget` as
 //   `{ spent, budget }`, `steps` as `[done, all]`;
 // - `later`: while a trip's days are open, what its sketch will need.
-export function checksOf(id, project, today = dayStart(new Date())) {
-  const checks = new Set(project?.checks ?? []);
+export function checksOf(id, topic, today = dayStart(new Date())) {
+  const checks = new Set(topic?.checks ?? []);
   const missing = [];
   const progress = {};
-  const trip = TRIP_CHECKS.some(check => checks.has(check)) ? tripGaps(id, project) : null;
+  const trip = TRIP_CHECKS.some(check => checks.has(check)) ? tripGaps(id, topic) : null;
   if (trip) {
     missing.push(...trip.gaps.filter(gap => checks.has(gap.rule)));
     for (const check of ['nights', 'journeys', 'id-documents']) {
@@ -169,7 +169,7 @@ export function checksOf(id, project, today = dayStart(new Date())) {
   const dueOf = doc => (isNaN(doc.due) ? null : doc.due);
   open.sort((a, b) => byDay(dueOf)(a) - byDay(dueOf)(b));
 
-  const documents = project?.documents ?? [];
+  const documents = topic?.documents ?? [];
   if (checks.has('documents') && documents.length) {
     let met = 0;
     documents.forEach((expected, index) => {
@@ -182,7 +182,7 @@ export function checksOf(id, project, today = dayStart(new Date())) {
   }
 
   const awaited = [];
-  const payments = project?.payments ?? [];
+  const payments = topic?.payments ?? [];
   if (payments.length) {
     let met = 0;
     for (const payment of payments) {
@@ -198,7 +198,7 @@ export function checksOf(id, project, today = dayStart(new Date())) {
     awaited.sort((a, b) => byDay(item => item.due)(a) - byDay(item => item.due)(b));
   }
 
-  const budget = Number(project?.facts?.budget);
+  const budget = Number(topic?.facts?.budget);
   if (checks.has('budget') && Number.isFinite(budget) && budget > 0) {
     const spent = spentIn(id);
     if (spent > budget) missing.push({ rule: 'budget', spent, budget });

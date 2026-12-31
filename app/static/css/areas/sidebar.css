@@ -70,7 +70,7 @@
   border-bottom: 1px solid var(--c-line);
 }
 
-/* the words box: an input, marked like the project picked while it
+/* the words box: an input, marked like the topic picked while it
    filters; its x while it does, its key while it doesn't */
 .search {
   margin: 4px var(--p-gutter);
@@ -145,7 +145,7 @@
 }
 
 /* collapse arrow: chevron down when expanded, right when collapsed; also
-   the fold button in the project header and the icon of the sidebar's
+   the fold button in the topic header and the icon of the sidebar's
    Archived row, which carries aria-expanded itself */
 .disclosure {
   width: 12px;
@@ -166,7 +166,7 @@
   color: var(--c-ink-mute);
 }
 
-/* "+ Project" on the section label, always shown */
+/* "+ Topic" on the section label, always shown */
 .nav-section__add {
   margin-left: auto;
   padding: 1px 6px;
@@ -214,7 +214,7 @@
   border-color: var(--c-line);
 }
 
-/* a project pill an entity is dragged over (see joinProject) */
+/* a topic pill an entity is dragged over (see joinTopic) */
 .nav-item.is-drop-target {
   background: var(--c-card);
   border-color: var(--c-accent-line);
@@ -224,7 +224,7 @@
   font-size: var(--fs-ui);
 }
 
-/* an archived project's pill, under the Archived row */
+/* an archived topic's pill, under the Archived row */
 .nav-item--archived {
   color: var(--c-label);
 }
@@ -235,7 +235,7 @@
   height: 12px;
 }
 
-/* a project's star: the glyph follows the row's aria-selected (starred);
+/* a topic's star: the glyph follows the row's aria-selected (starred);
    off, it shows only while the row is hovered, the mouse's (the keyboard's
    Star is in the pill's menu) */
 .nav-item__icon--star {

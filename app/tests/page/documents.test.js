@@ -101,8 +101,8 @@ test('a file changed outside rebuilds the panel only if it shows it', () => {
   equal(rebuilds(), before + 1);
 });
 
-test("a project's description is looked at as well, but not once it is gone", () => {
-  vault({ id: 'p', kind: 'project', title: 'Move' });
+test("a topic's description is looked at as well, but not once it is gone", () => {
+  vault({ id: 'p', kind: 'topic', title: 'Move' });
   editor('p', '');
   filesChanged(['p', 'q']);
   const asked = () => posted.filter(m => m.cmd === 'check_files').map(m => m.args.ids);

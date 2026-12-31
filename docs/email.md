@@ -164,7 +164,7 @@ stay as they were fetched.
   1 failed".
 - **Lite**: one request per email (`analysis::request::request_for`). It lists the
   types, as an attachment's request does, the labels in use (the 100
-  used most) and the active projects (the first 50), then the email: its
+  used most) and the active topics (the first 50), then the email: its
   subject as it came (`email.subject`), sender,
   recipients, date, the body cut at 8,000
   characters, and the text of its attachments read (the first three, each
@@ -177,7 +177,7 @@ stay as they were fetched.
   attached files getting their own; a clean
   title in the email's language (no "Re:", "Fwd:", reference numbers or
   tags, at most 80 characters); up to three labels
-  and two projects from the lists, none if unsure. On Ollama the model's
+  and two topics from the lists, none if unsure. On Ollama the model's
   reasoning is off and its answer limited (`analysis::request`).
 - **Medium** asks in the same request for four more fields: `check`, up
   to three points a closer look should check (an amount, a deadline, a
@@ -193,7 +193,7 @@ stay as they were fetched.
 - **The answer** is read by a pure parser (`analysis::answer::parse`): the JSON
   object in it (code fences and text around it ignored); the title trimmed
   and cut at 120 characters, no change if it is empty or the email's own;
-  the type, labels and projects matched to the lists in any case and
+  the type, labels and topics matched to the lists in any case and
   kept in the vault's spelling, unknown ones and repeats dropped. Medium's points and
   questions are trimmed, cut at 300 characters and three at most, the
   reply cut at 4,000; a newsletter keeps none of them, a notification no
@@ -216,10 +216,10 @@ stay as they were fetched.
   `document: {type}` beside `email:` (`vault.md#document`), unless the
   email has one (the card shows it, where the user can change it,
   `panel.md#field-edits`); the
-  labels added to the email's own, the projects joined; a replaced email
+  labels added to the email's own, the topics joined; a replaced email
   only its type. A
   wrong label or
-  project is removed on the card like any other.
+  topic is removed on the card like any other.
 - **Scans**: the documents Import scans wrote are analysed
   the same way (`import.md#import-scans`), named "Analysing scans ·
   <watch>" and "Scan analysis · <watch>" (`analysis::Batch`). A scan has no
@@ -229,7 +229,7 @@ stay as they were fetched.
 - **Attachments**: each attachment read gets a request of its own after
   the emails (`analysis::request::document_request`), Lite at either level: the types
   it may get (av-vault's well-known ones, then those the vault's
-  documents use, never `note`), the labels and projects, then the file's
+  documents use, never `note`), the labels and topics, then the file's
   name, the email it came with and its text cut at 8,000 characters. It
   asks for `{title, date, type, labels, projects}`: a clean title saying
   what it is and who it is from; the date the document carries; a type
@@ -239,7 +239,7 @@ stay as they were fetched.
   after the day after the email. Written at once
   (`analysis::apply::apply_document`): the title, unless the document has one; the
   date, unless it has a type already or the user changed it meanwhile; the type, unless the document has one; labels and
-  projects as for an email. An attachment analysed with its email gets no conversation: Medium's
+  topics as for an email. An attachment analysed with its email gets no conversation: Medium's
   points to check are the email's, whose request has its text.
 - **Medium's conversation** (`analysis::apply::medium_messages`, written by `chat::create`
   after the email): an AI conversation in `Conversations/`, `linked-to` the
@@ -274,7 +274,7 @@ whatever Auto-read and Auto-analysis say (`attachments::on_request`):
   without text is read first, by the model for reading. At Medium an
   attachment gets a conversation of its own too.
 - **What it changes**: what is missing is filled in, an empty title too. A
-  title or a type stays, labels and projects are only added. A date is
+  title or a type stays, labels and topics are only added. A date is
   replaced only on a document that came in and has no type yet: it is its
   file's or its email's; one written here keeps its own. Medium writes a new
   conversation each time and leaves an older one.
@@ -289,7 +289,7 @@ whatever Auto-read and Auto-analysis say (`attachments::on_request`):
 | G4 | Auto-sync email | Email row of the account pane → Auto-sync check, filter form (500 ms debounce), its attachments | `set_email_sync {account, enabled?, filter?, attachments?}` → `account`; later, on the clock: a quiet `list_message_ids` → for new email a "Syncing email" job, `entity` per email and attachment, `account`; then G7, G5 | emails in `Email/` on their own |
 | G6 | Open an attachment | the card's Attachments block: Open, or a double-click on a row; an attachment's card: its File row's Open → `openOriginal` (`features/selection.js`) | `open_file {id}` → `on_ui` → ShellExecute (a `FileLauncher` on Linux) | the file in its app |
 | G7 | Read attachments | a fetch or an auto-sync run ends with saved files, or a Replace's without text | `attachments::read` → `AiAccounts::choose` (refused: a `notice`) → job "Reading attachments"; per document `step_for`, for an image or a PDF `check_limit`, then `reader::read` on a worker (an image, or a PDF's scans or the whole file, by `reader::ask`; a PDF's text layer and a text file without a model); `set_content` through the vault edit → `entity`, `content`, `job`, `account`; at the end one `notice` for the failures, then G5 | the files' text in their documents |
-| G5 | Analyse new email | a fetch or an auto-sync run ends with new emails while Auto-analysis is on, replaced ones lacking a type, or attachments read | `analysis::analyse` → `AiAccounts::choose` (refused: a `notice`) → job "Analysing email"; per email, then per attachment, `check_limit`, `chat_stream` on a worker, `parse` / `parse_document`, `apply_lite` / `apply_document` through the vault edit, Medium's conversation through `chat::create` → `entity`, `job`, `account`; at the end one `notice` for the failures | emails retitled, labelled, in projects, their type kept (a replaced one only that); `email.subject` kept; Medium: a chat linked to the email |
+| G5 | Analyse new email | a fetch or an auto-sync run ends with new emails while Auto-analysis is on, replaced ones lacking a type, or attachments read | `analysis::analyse` → `AiAccounts::choose` (refused: a `notice`) → job "Analysing email"; per email, then per attachment, `check_limit`, `chat_stream` on a worker, `parse` / `parse_document`, `apply_lite` / `apply_document` through the vault edit, Medium's conversation through `chat::create` → `entity`, `job`, `account`; at the end one `notice` for the failures | emails retitled, labelled, in topics, their type kept (a replaced one only that); `email.subject` kept; Medium: a chat linked to the email |
 
 ## Design <a id="design"></a>
 

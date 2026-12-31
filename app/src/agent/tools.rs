@@ -341,7 +341,11 @@ pub fn row(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome, dated: bool) ->
         outcome.left_out.push(context::left_out(doc, ctx.gate));
         return None;
     }
-    let mut row = format!("{} · {}", ctx.handles.of(doc.id()), doc.kind());
+    let mut row = format!(
+        "{} · {}",
+        ctx.handles.of(doc.id()),
+        context::kind_word(doc.kind())
+    );
     if let Some(date) = doc.date().filter(|_| dated) {
         row.push_str(&format!(" · {}", date.date.as_iso8601()));
     }

@@ -37,16 +37,16 @@ pub static IMPORT: JobKind = JobKind {
 /// `import_files`' args.
 #[derive(Deserialize)]
 pub(crate) struct FilesRequest {
-    /// The projects the documents go into.
+    /// The topics the documents go into.
     #[serde(default)]
-    projects: Vec<Id>,
+    topics: Vec<Id>,
 }
 
 // ----------------------------------------------------------------------------
 /// An import under way: the files left, and what became of the others.
 struct FileImport {
     req: Req,
-    projects: Vec<Id>,
+    topics: Vec<Id>,
     left: std::vec::IntoIter<PathBuf>,
     total: usize,
     imported: Vec<Id>,
@@ -67,7 +67,7 @@ struct PickedFile {
 }
 
 // ----------------------------------------------------------------------------
-/// `import_files {projects?}`: let the user pick files, and import each
+/// `import_files {topics?}`: let the user pick files, and import each
 /// (`import`). Answers `{imported: []}` if the dialog was cancelled.
 pub fn import_files(app: &mut App, req: Req, request: FilesRequest) {
     app.on_ui(
@@ -75,17 +75,17 @@ pub fn import_files(app: &mut App, req: Req, request: FilesRequest) {
             let title = texts::text("files.pick");
             sys::pick_files(owner, title, texts::text("files.kinds"), PATTERNS)
         },
-        move |app, picked| import(app, req, picked, request.projects),
+        move |app, picked| import(app, req, picked, request.topics),
     );
 }
 
 // ----------------------------------------------------------------------------
-/// Import each of `paths` as a document in `projects` with the file beside it,
+/// Import each of `paths` as a document in `topics` with the file beside it,
 /// as a job, "Importing files"; one in the vault already, by its content, is
 /// left out. Answers `{imported}`, the new documents' ids, once all are
 /// written; then they are read and analysed as the vault is set
 /// (`attachments::read_files`).
-pub(super) fn import(app: &mut App, req: Req, paths: Vec<PathBuf>, projects: Vec<Id>) {
+pub(super) fn import(app: &mut App, req: Req, paths: Vec<PathBuf>, topics: Vec<Id>) {
     if paths.is_empty() {
         return req.ok(json!({ "imported": [] }));
     }
@@ -93,7 +93,7 @@ pub(super) fn import(app: &mut App, req: Req, paths: Vec<PathBuf>, projects: Vec
     let job = app.start_job(&IMPORT, Text::new("files.importing"), total);
     let import = FileImport {
         req,
-        projects,
+        topics,
         left: paths.into_iter(),
         total,
         imported: Vec::new(),
@@ -125,7 +125,7 @@ fn next(app: &mut App, job: Id, mut import: FileImport) {
         },
         move |app, (read, name)| {
             if !app.job_stopping(job) {
-                let written = read.and_then(|file| write(app, &import.projects, file));
+                let written = read.and_then(|file| write(app, &import.topics, file));
                 match written {
                     Ok((id, true)) => import.imported.push(id),
                     Ok((id, false)) => import.known.push(id),
@@ -164,9 +164,9 @@ fn read_file(path: &Path, name: &str) -> Result<PickedFile, Text> {
 }
 
 // ----------------------------------------------------------------------------
-/// Write the document of `file` in `projects`, without text yet, and whether
+/// Write the document of `file` in `topics`, without text yet, and whether
 /// it is new: the one that has the file already, if the vault does.
-fn write(app: &mut App, projects: &[Id], file: PickedFile) -> Result<(Id, bool), Text> {
+fn write(app: &mut App, topics: &[Id], file: PickedFile) -> Result<(Id, bool), Text> {
     let index = app.vault.index();
     if let Some(id) = index.scan_hashes().get(file.hash.as_str()) {
         return Ok((*id, false));
@@ -181,8 +181,8 @@ fn write(app: &mut App, projects: &[Id], file: PickedFile) -> Result<(Id, bool),
         ..Scan::default()
     });
     let title = String::new();
-    let projects = projects.to_vec();
-    let mut document = Document::create(roles, source, title, projects, FileFormat::Markdown);
+    let topics = topics.to_vec();
+    let mut document = Document::create(roles, source, title, topics, FileFormat::Markdown);
     document.set_date(file.taken);
     let folder = Path::new(layout::SCANS);
     let written = app.edit(|index, changes| {

@@ -1,5 +1,5 @@
 //! The structural commands (`panel.md#saving-structure`): new entities,
-//! threads, projects, the edits of what an entity has, deletes -- and
+//! threads, topics, the edits of what an entity has, deletes -- and
 //! `reload_entity`, the conflict dialog's Use theirs, which ends like
 //! them. Typed commands (`api.md#structure`): each edit goes through
 //! `App::step`, `App::edit` keeping the step to undo, which pushes every
@@ -13,7 +13,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::change::{Change, Membership, TaskChange};
-use av_vault::envelope::Project;
+use av_vault::envelope::Topic;
 use av_vault::vault::{Changes, Copy, Index, NewEntity, SaveOutcome, TransactionRef};
 use serde::{Deserialize, Serialize};
 
@@ -115,46 +115,46 @@ pub fn duplicate_entity(app: &mut App, req: Req, new: NewCopy) {
 }
 
 // ----------------------------------------------------------------------------
-/// `create_project`'s and `set_project`'s args: the project's block
-/// (`vault.md#project`), a blueprint's or empty.
+/// `create_topic`'s and `set_topic`'s args: the topic's block
+/// (`vault.md#topic`), a blueprint's or empty.
 #[derive(Deserialize)]
-pub(crate) struct NewProject {
+pub(crate) struct NewTopic {
     title: String,
     #[serde(default)]
-    project: Project,
+    topic: Topic,
 }
 
 // ----------------------------------------------------------------------------
 #[derive(Deserialize)]
-pub(crate) struct ProjectChange {
+pub(crate) struct TopicChange {
     id: Id,
-    project: Project,
+    topic: Topic,
 }
 
 // ----------------------------------------------------------------------------
-/// `create_project`: a project titled `title`, its block `project`, in
-/// `Projects/`.
-pub fn create_project(app: &mut App, req: Req, new: NewProject) {
-    let step = Text::new("undo.create_project").arg("title", new.title.clone());
+/// `create_topic`: a topic titled `title`, its block `topic`, in
+/// `Topics/`.
+pub fn create_topic(app: &mut App, req: Req, new: NewTopic) {
+    let step = Text::new("undo.create_topic").arg("title", new.title.clone());
     let created = app.step(&req, step, |index, changes| {
-        index.create_project(new.title, new.project, changes)
+        index.create_topic(new.title, new.topic, changes)
     });
     let id = created.as_ref().ok().copied();
     answer(app, req, created.map(|_| SaveOutcome::Saved), id);
 }
 
 // ----------------------------------------------------------------------------
-/// `set_project`: the project `id`'s block as given; `not_found` for an
-/// entity that is no project.
-pub fn set_project(app: &mut App, req: Req, change: ProjectChange) {
+/// `set_topic`: the topic `id`'s block as given; `not_found` for an
+/// entity that is no topic.
+pub fn set_topic(app: &mut App, req: Req, change: TopicChange) {
     let id = change.id;
     let doc = app.vault.index().get(&id);
-    if doc.is_none_or(|doc| doc.roles().project.is_none()) {
+    if doc.is_none_or(|doc| doc.roles().topic.is_none()) {
         return req.err(Error::NotFound);
     }
-    let step = Text::new("undo.set_project").arg("title", named(app, &id));
+    let step = Text::new("undo.set_topic").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| {
-        index.edit(&id, changes, |d| d.set_project(Some(change.project)))
+        index.edit(&id, changes, |d| d.set_topic(Some(change.topic)))
     });
     answer(app, req, result, Some(id));
 }
@@ -257,11 +257,11 @@ fn edit_step(app: &App, ids: &[Id], change: &Change) -> Text {
         Change::Archived(false) => Text::new("undo.set_unarchived"),
         Change::Labels(_) => Text::new("undo.set_labels"),
         Change::Link(_) => Text::new("undo.set_link"),
-        Change::Project(Membership::Join(project)) => {
-            Text::new("undo.join_project").arg("group", named(app, project))
+        Change::Topic(Membership::Join(topic)) => {
+            Text::new("undo.join_topic").arg("group", named(app, topic))
         }
-        Change::Project(Membership::Leave(project)) => {
-            Text::new("undo.leave_project").arg("group", named(app, project))
+        Change::Topic(Membership::Leave(topic)) => {
+            Text::new("undo.leave_topic").arg("group", named(app, topic))
         }
         _ => several(),
     };
@@ -356,7 +356,7 @@ pub fn edit_entities(app: &mut App, req: Req, mut ids: Vec<Id>, change: Change) 
 // ----------------------------------------------------------------------------
 /// `delete_entity`: move `id`'s file to `.trash`; threads it leaves with
 /// fewer than two members are dissolved (`panel.md#structural-edits`), and a
-/// project's members leave it first. A task's subtasks go with it.
+/// topic's members leave it first. A task's subtasks go with it.
 pub fn delete_entity(app: &mut App, req: Req, id: Id) {
     let subtasks = app.vault.index().subtasks_of(id);
     let subtasks: Vec<Id> = subtasks.map(|e| e.doc().id()).collect();
@@ -441,10 +441,10 @@ mod tests {
     #[test]
     fn a_copy_is_a_new_one_of_the_vaults_own() {
         const ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
-        let project = "01a0e1cc-a24c-7490-82fe-e75669985b62";
+        let topic = "01a0e1cc-a24c-7490-82fe-e75669985b62";
         let thread = "01a0e1cc-a24c-7490-82fe-e75669985b63";
         let head = format!(
-            "id: {ID}\ntitle: Once\ndate: 2025-01-02\nprojects:\n- {project}\ntags:\n- tax\nlinked-to: {project}\nclassification: local\nstarred: true\narchived: true\n"
+            "id: {ID}\ntitle: Once\ndate: 2025-01-02\ntopics:\n- {topic}\ntags:\n- tax\nlinked-to: {topic}\nclassification: local\nstarred: true\narchived: true\n"
         );
         let cases = [
             (
@@ -497,8 +497,8 @@ mod tests {
             let files = [
                 (file, text),
                 (
-                    "Projects/p.prj.md",
-                    format!("---\nid: {project}\ntitle: House\nproject: {{}}\n---\n"),
+                    "Topics/p.tpc.md",
+                    format!("---\nid: {topic}\ntitle: House\ntopic: {{}}\n---\n"),
                 ),
             ];
             let mut h = Harness::with_vault(&format!("duplicate-{i}"), &files);
@@ -508,8 +508,8 @@ mod tests {
                 "created: {}",
                 "- tax",
                 "classification: local",
-                &format!("- {project}"),
-                &format!("linked-to: {project}"),
+                &format!("- {topic}"),
+                &format!("linked-to: {topic}"),
             ];
             for said in kept.iter().chain(&says) {
                 assert!(copy.contains(said), "{said}: {copy}");
@@ -548,7 +548,7 @@ mod tests {
                 file("a.md", "document: {}\nemail: {}"),
                 "wrong_kind",
             ),
-            ("project", file("a.md", "project: {}"), "wrong_kind"),
+            ("topic", file("a.md", "topic: {}"), "wrong_kind"),
         ] {
             let mut h = Harness::with_vault(&format!("duplicate-no-{name}"), &files);
             let before = h.files();
@@ -700,37 +700,37 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_new_project_is_undone_and_made_again() {
-        let (mut h, _) = notes("undo-new-project", 1);
-        let sent = undoes(&mut h, "create_project", json!({ "title": "Move" }));
+    fn a_new_topic_is_undone_and_made_again() {
+        let (mut h, _) = notes("undo-new-topic", 1);
+        let sent = undoes(&mut h, "create_topic", json!({ "title": "Move" }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
-        let project = sent[1]["ok"]["id"].as_str().unwrap().to_string();
+        let topic = sent[1]["ok"]["id"].as_str().unwrap().to_string();
 
         let sent = h.call("undo", json!({}));
         assert_eq!(shape(&sent), ["entity_deleted", "notice", "reply"]);
-        assert_eq!(sent[0]["data"]["id"], project);
+        assert_eq!(sent[0]["data"]["id"], topic);
         let sent = h.call("redo", json!({}));
         assert_eq!(shape(&sent), ["entity", "notice", "reply"]);
-        assert_eq!(sent[0]["data"]["id"], project);
+        assert_eq!(sent[0]["data"]["id"], topic);
         assert_eq!(shown(&sent[1]["data"]["text"]), "Redone: Created Move");
     }
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_projects_file_is_named_after_it() {
-        let (mut h, _) = notes("project-named", 1);
-        let sent = h.call("create_project", json!({ "title": "New project" }));
+    fn a_topics_file_is_named_after_it() {
+        let (mut h, _) = notes("topic-named", 1);
+        let sent = h.call("create_topic", json!({ "title": "New topic" }));
         assert!(
             sent[0]["data"]["path"]
                 .as_str()
                 .unwrap()
-                .contains(".new-project.")
+                .contains(".new-topic.")
         );
-        let project = sent[1]["ok"]["id"].as_str().unwrap().to_string();
+        let topic = sent[1]["ok"]["id"].as_str().unwrap().to_string();
         let sent = undoes(
             &mut h,
             "edit_entities",
-            json!({ "ids": [project], "change": { "title": "Move" } }),
+            json!({ "ids": [topic], "change": { "title": "Move" } }),
         );
         let path = sent[0]["data"]["path"].as_str().unwrap();
         let files = h.files();
@@ -814,7 +814,7 @@ mod tests {
     #[test]
     fn a_new_entity_of_another_type_is_refused() {
         let (mut h, _) = notes("create-refused", 1);
-        let args = json!({ "roles": { "project": {} }, "title": "Move" });
+        let args = json!({ "roles": { "topic": {} }, "title": "Move" });
         let sent = h.call("create_entity", args);
         assert_eq!(shape(&sent), ["reply"]);
         assert_eq!(sent[0]["err"]["code"], "invalid_argument");
@@ -822,16 +822,13 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_project_is_made_and_set_with_its_blueprint() {
+    fn a_topic_is_made_and_set_with_its_blueprint() {
         let (mut h, ids) = notes("blueprint", 1);
         let block = json!({ "blueprint": "travel", "checks": ["budget"], "labels": ["travel"] });
-        let sent = h.call(
-            "create_project",
-            json!({ "title": "Trip", "project": block }),
-        );
+        let sent = h.call("create_topic", json!({ "title": "Trip", "topic": block }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
-        assert_eq!(sent[0]["data"]["project"], block);
-        let project = sent[1]["ok"]["id"].clone();
+        assert_eq!(sent[0]["data"]["topic"], block);
+        let topic = sent[1]["ok"]["id"].clone();
 
         let facts = json!({ "home": "Springfield", "budget": 6000 });
         let sketch = json!({
@@ -842,86 +839,86 @@ mod tests {
             json!({ "blueprint": "travel", "facts": facts, "sketch": sketch, "phase": "kept" });
         let sent = undoes(
             &mut h,
-            "set_project",
-            json!({ "id": project, "project": changed }),
+            "set_topic",
+            json!({ "id": topic, "topic": changed }),
         );
         assert_eq!(shape(&sent), ["entity", "reply"]);
-        assert_eq!(sent[0]["data"]["project"], changed);
-        assert_eq!(sent[1]["ok"]["id"], project);
+        assert_eq!(sent[0]["data"]["topic"], changed);
+        assert_eq!(sent[1]["ok"]["id"], topic);
 
-        let sent = h.call("set_project", json!({ "id": ids[0], "project": {} }));
+        let sent = h.call("set_topic", json!({ "id": ids[0], "topic": {} }));
         assert_eq!(sent[0]["err"]["code"], "not_found");
     }
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_project_is_joined_and_left() {
-        let (mut h, ids) = notes("join-project", 1);
-        let sent = h.call("create_project", json!({ "title": "Move" }));
+    fn a_topic_is_joined_and_left() {
+        let (mut h, ids) = notes("join-topic", 1);
+        let sent = h.call("create_topic", json!({ "title": "Move" }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
-        assert_eq!(sent[0]["data"]["kind"], "project");
-        let project = sent[1]["ok"]["id"].clone();
+        assert_eq!(sent[0]["data"]["kind"], "topic");
+        let topic = sent[1]["ok"]["id"].clone();
 
-        let sent = h.edit(ids[0], json!({ "project": { "join": project } }));
+        let sent = h.edit(ids[0], json!({ "topic": { "join": topic } }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
-        assert_eq!(sent[0]["data"]["projects"], json!([project]));
+        assert_eq!(sent[0]["data"]["topics"], json!([topic]));
         assert_eq!(sent[1]["ok"]["changed"], json!([ids[0]]));
 
         for change in ["leave", "join"] {
-            let change = json!({ "project": { change: project } });
+            let change = json!({ "topic": { change: topic } });
             let args = json!({ "ids": [ids[0]], "change": change });
             undoes(&mut h, "edit_entities", args);
         }
         for other in [ids[0], Id::generate()] {
-            let sent = h.edit(ids[0], json!({ "project": { "join": other } }));
-            assert_eq!(shape(&sent), ["reply"], "not a project of the vault");
+            let sent = h.edit(ids[0], json!({ "topic": { "join": other } }));
+            assert_eq!(shape(&sent), ["reply"], "not a topic of the vault");
             assert_eq!(sent[0]["ok"]["skipped"][0]["reason"], "invalid_argument");
         }
     }
 
     // ------------------------------------------------------------------------
     #[test]
-    fn archiving_pushes_the_project_before_the_answer() {
+    fn archiving_pushes_the_topic_before_the_answer() {
         let (mut h, _) = notes("archive", 1);
-        let sent = h.call("create_project", json!({ "title": "Move" }));
+        let sent = h.call("create_topic", json!({ "title": "Move" }));
         assert_eq!(sent[0]["data"]["archived"], false);
-        let project = sent[1]["ok"]["id"].clone();
+        let topic = sent[1]["ok"]["id"].clone();
 
-        let sent = h.edit(&project, json!({ "archived": true }));
+        let sent = h.edit(&topic, json!({ "archived": true }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["archived"], true);
-        assert_eq!(sent[1]["ok"]["changed"], json!([project]));
+        assert_eq!(sent[1]["ok"]["changed"], json!([topic]));
 
         undoes(
             &mut h,
             "edit_entities",
-            json!({ "ids": [project], "change": { "archived": false } }),
+            json!({ "ids": [topic], "change": { "archived": false } }),
         );
         undoes(
             &mut h,
             "edit_entities",
-            json!({ "ids": [project], "change": { "starred": true } }),
+            json!({ "ids": [topic], "change": { "starred": true } }),
         );
     }
 
     // ------------------------------------------------------------------------
     #[test]
-    fn deleting_a_project_pushes_its_members_then_the_project() {
-        let (mut h, ids) = notes("delete-project", 2);
-        let sent = h.call("create_project", json!({ "title": "Move" }));
-        let project = sent[1]["ok"]["id"].clone();
+    fn deleting_a_topic_pushes_its_members_then_the_topic() {
+        let (mut h, ids) = notes("delete-topic", 2);
+        let sent = h.call("create_topic", json!({ "title": "Move" }));
+        let topic = sent[1]["ok"]["id"].clone();
         for id in &ids {
-            h.edit(id, json!({ "project": { "join": project } }));
+            h.edit(id, json!({ "topic": { "join": topic } }));
         }
 
-        let sent = h.call("delete_entity", json!({ "id": project }));
+        let sent = h.call("delete_entity", json!({ "id": topic }));
         assert_eq!(
             shape(&sent),
             ["entity", "entity", "entity_deleted", "reply"]
         );
-        assert_eq!(sent[0]["data"]["projects"], json!([]));
-        assert_eq!(sent[1]["data"]["projects"], json!([]));
-        assert_eq!(sent[2]["data"]["id"], project);
+        assert_eq!(sent[0]["data"]["topics"], json!([]));
+        assert_eq!(sent[1]["data"]["topics"], json!([]));
+        assert_eq!(sent[2]["data"]["id"], topic);
         assert_eq!(sent[3], json!({ "re": 1, "ok": {} }));
     }
 
@@ -983,8 +980,8 @@ mod tests {
     #[test]
     fn an_edits_step_says_what_was_done_to_one_entity_or_how_many_changed() {
         let (mut h, ids) = notes("edit-steps", 2);
-        let sent = h.call("create_project", json!({ "title": "Move" }));
-        let project = sent[1]["ok"]["id"].clone();
+        let sent = h.call("create_topic", json!({ "title": "Move" }));
+        let topic = sent[1]["ok"]["id"].clone();
         let steps = [
             (json!({ "title": "Lease" }), "Renamed Note 0"),
             (json!({ "title": "" }), "Renamed Lease"),
@@ -996,11 +993,11 @@ mod tests {
             (json!({ "labels": ["a"] }), "Changed the labels of Note 0"),
             (json!({ "link": ids[1] }), "Changed the link of Note 0"),
             (
-                json!({ "project": { "join": project } }),
+                json!({ "topic": { "join": topic } }),
                 "Added Note 0 to Move",
             ),
             (
-                json!({ "project": { "leave": project } }),
+                json!({ "topic": { "leave": topic } }),
                 "Took Note 0 out of Move",
             ),
             (json!({ "type": "bill" }), "Changed Note 0"),

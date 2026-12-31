@@ -126,7 +126,7 @@ const KEPT: [&str; 7] = [
     "title",
     "date",
     "tags",
-    "projects",
+    "topics",
     "classification",
     "kind",
     "type",
@@ -448,13 +448,14 @@ mod tests {
     fn values_become_placeholders_and_the_title_stays() {
         let entity = Id::generate();
         let mut fm: Value = serde_yaml_ng::from_str(
-            "title: Checking\ndate: 2026-01-01\nbank-account:\n  iban: DE89 3704\n  bank: Volksbank\n  open: true\n",
+            "title: Checking\ndate: 2026-01-01\ntopics: [Flat]\nbank-account:\n  iban: DE89 3704\n  bank: Volksbank\n  open: true\n",
         )
         .unwrap();
         let mut given = Placeholders::new();
         with_placeholders(&mut fm, entity, "Checking", &mut given).unwrap();
         let text = serde_yaml_ng::to_string(&fm).unwrap();
         assert!(text.contains("title: Checking"), "{text}");
+        assert!(text.contains("topics:\n- Flat"), "{text}");
         assert!(text.contains("iban: '{checking-iban}'"), "{text}");
         assert!(text.contains("bank: '{checking-bank}'"), "{text}");
         assert!(text.contains("open: true"), "{text}");

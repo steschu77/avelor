@@ -45,7 +45,7 @@ pub struct MergeRequest {
 struct Other {
     id: Id,
     merged: Vec<Id>,
-    projects: Vec<Id>,
+    topics: Vec<Id>,
     labels: Vec<String>,
     id_documents: Vec<IdDocument>,
     text: String,
@@ -63,7 +63,7 @@ impl Other {
                 .as_ref()
                 .map(|c| c.merged.clone())
                 .unwrap_or_default(),
-            projects: doc.projects().to_vec(),
+            topics: doc.topics().to_vec(),
             labels: doc.labels().to_vec(),
             id_documents: roles.id_documents.clone().unwrap_or_default(),
             text: doc.content().to_string(),
@@ -154,7 +154,7 @@ fn merge(
 }
 
 // ----------------------------------------------------------------------------
-/// `doc` takes `take` and what `other` brings along: its projects, labels
+/// `doc` takes `take` and what `other` brings along: its topics, labels
 /// and ID documents, its text below, its id and its aliases, its Google
 /// links.
 fn join(doc: &mut Document, other: Other, title: Option<String>, take: Contact) {
@@ -173,8 +173,8 @@ fn join(doc: &mut Document, other: Other, title: Option<String>, take: Contact) 
     {
         doc.set_title(title);
     }
-    for project in other.projects {
-        doc.join_project(project);
+    for topic in other.topics {
+        doc.join_topic(topic);
     }
     let mut labels = doc.labels().to_vec();
     for label in other.labels {

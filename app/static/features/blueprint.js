@@ -1,5 +1,5 @@
-// A project's blueprint in the lens header (panel.md#blueprint,
-// vault.md#project), under its description while its details are unfolded
+// A topic's blueprint in the lens header (panel.md#blueprint,
+// vault.md#topic), under its description while its details are unfolded
 // (`showBlueprint`, features/header.js): its facts on a line, each edited in
 // place (features/facts.js); a trip's route (features/route.js); then a tab
 // line, Missing and Next with their counts and how far it is (`checksOf`,
@@ -7,7 +7,7 @@
 // (features/when.js), open once the trip is shown. One list is open at a
 // time, its tab again folds it, so the lens keeps its room. A row's task
 // opens on a click; an expected document's gap has Find, which picks one of
-// the project's members to meet it; a trip's nights and journeys missing have
+// the topic's members to meet it; a trip's nights and journeys missing have
 // Add (features/gaps.js), its other gaps open the event they are about.
 
 import { $, newEl, oncePerFrame, pressable } from '../core/dom.js';
@@ -15,10 +15,10 @@ import { DATE_FORMAT, amountText } from '../core/format.js';
 import { t } from '../core/text.js';
 import { idDocumentOf, idDocumentState } from '../model/id-documents.js';
 import { store } from '../model/state.js';
-import { projects } from '../model/entities.js';
+import { topics } from '../model/entities.js';
 import { checksOf, factsOf, hasBlueprint, membersOf } from '../model/blueprint.js';
 import { TASK_STATUSES } from '../model/calendar.js';
-import { setProject } from '../model/structure.js';
+import { setTopic } from '../model/structure.js';
 import { zoneName } from '../model/trip.js';
 import { whenOf } from '../model/when.js';
 import { drawRows } from '../ui/field.js';
@@ -32,18 +32,18 @@ import { routeEls } from './route.js';
 import { selectDocument } from './selection.js';
 import { whenEls } from './when.js';
 
-const bpEl = $('project-bp');
-const foldEl = $('project-fold');
+const bpEl = $('topic-bp');
+const foldEl = $('topic-fold');
 
-// The project shown, null while the details are folded or none is picked;
-// the list open (`when`, `missing`, `next`), null for none, and the project
+// The topic shown, null while the details are folded or none is picked;
+// the list open (`when`, `missing`, `next`), null for none, and the topic
 // it was opened for.
 let shownId = null;
 let openList = 'missing';
 let openedFor = null;
 let toList = false; // the next drawing scrolls to the list open
 
-// Show the blueprint of the project `id`, null to hide it; `list`, one to
+// Show the blueprint of the topic `id`, null to hide it; `list`, one to
 // open.
 export function showBlueprint(id, list = null) {
   shownId = id;
@@ -61,34 +61,34 @@ const factsEl = newEl('div', 'bp__facts');
 // Drawn anew on every change, but for the fact or part that is typed in or
 // pressed (`drawRows`).
 const render = oncePerFrame(() => {
-  const project = shownId ? projects.get(shownId) : null;
-  bpEl.hidden = !project || !hasBlueprint(project.project);
+  const topic = shownId ? topics.get(shownId) : null;
+  bpEl.hidden = !topic || !hasBlueprint(topic.topic);
   if (bpEl.hidden) {
     drawRows(factsEl, [], render);
     drawRows(bpEl, [], render);
     toList = false;
     return;
   }
-  drawRows(bpEl, renderBlueprint(project), render);
+  drawRows(bpEl, renderBlueprint(topic), render);
   if (toList) foldEl.scrollTop += bpEl.querySelector('.bp__tabs').getBoundingClientRect().top - foldEl.getBoundingClientRect().top;
   toList = false;
 });
-store.subscribe([state => state.projects_rev, state => state.entities_rev, state => state.selected_entity], () => render());
+store.subscribe([state => state.topics_rev, state => state.entities_rev, state => state.selected_entity], () => render());
 
 // ----------------------------------------------------------------------------
-function renderBlueprint({ id, project, writable }) {
-  const result = checksOf(id, project);
+function renderBlueprint({ id, topic, writable }) {
+  const result = checksOf(id, topic);
   const budget = result.progress.budget;
-  const ctx = { id, project, writable };
-  const facts = factsOf(project).map(fact => [`${id}\n${fact.name}`,
+  const ctx = { id, topic, writable };
+  const facts = factsOf(topic).map(fact => [`${id}\n${fact.name}`,
     factEl(fact, ctx, fact.name === 'budget' && budget ? t('bp.spent', { amount: amountText(budget.spent) }) : null)]);
   if (writable) facts.push([`${id}\n`, newFactEl(ctx)]);
   drawRows(factsEl, facts, render);
 
-  const when = whenOf(project);
+  const when = whenOf(topic);
   if (when && openedFor !== id) openList = 'when';
   if (!when && openList === 'when') openList = 'missing';
-  if (!project.documents?.length && openList === 'documents') openList = 'missing';
+  if (!topic.documents?.length && openList === 'documents') openList = 'missing';
   openedFor = id;
   const missing = result.missing.map(gap => gapRow(gap, ctx));
   const next = result.next.map(nextRow);
@@ -98,8 +98,8 @@ function renderBlueprint({ id, project, writable }) {
     ...(when && { when: [t('props.when'), when.fits.length, () => whenEls(ctx, when, render)] }),
     missing: [t('bp.missing'), missing.length, rowsOr(missing, result.later ? laterText(result.later) : t('bp.nothing_missing'))],
     next: [t('props.next'), next.length, rowsOr(next, t('bp.nothing_next'))],
-    ...(project.documents?.length && {
-      documents: [t('types.documents'), project.documents.length, () => documentRows(ctx, result.missing)],
+    ...(topic.documents?.length && {
+      documents: [t('types.documents'), topic.documents.length, () => documentRows(ctx, result.missing)],
     }),
   };
   const tabs = newEl('div', 'bp__tabs');
@@ -125,7 +125,7 @@ function renderBlueprint({ id, project, writable }) {
   return parts;
 }
 
-// How far the project is, a part per check.
+// How far the topic is, a part per check.
 function progressText({ nights, journeys, 'id-documents': idDocuments, documents, payments, budget, steps }) {
   return [
     nights && t('bp.progress.nights', { at: nights[0], n: nights[1] }),
@@ -165,7 +165,7 @@ function itemEl(icon, title, sub, { gap = false, rule = null, action = null, ope
 const WARNING = '#i-warning';
 const dayText = day => (day ? DATE_FORMAT.format(day) : '');
 
-// How to know an expected document (vault.md#project): its type, its
+// How to know an expected document (vault.md#topic): its type, its
 // label, how recent it must be.
 function howToKnow(expected) {
   return [expected.type, expected.label, expected.within && t('bp.within', { within: expected.within })]
@@ -178,14 +178,14 @@ function howToKnow(expected) {
 // (`by` without it, the key gone once empty), and Find; picks no longer in
 // the vault left out.
 function documentRows(ctx, missing) {
-  const { id, project, writable } = ctx;
+  const { id, topic, writable } = ctx;
   const gaps = new Set(missing.filter(gap => gap.rule === 'documents').map(gap => gap.index));
   const unpick = (index, pick) => writeExpected(id, index, expected => {
     const next = { ...expected, by: (expected.by ?? []).filter(other => other !== pick) };
     if (!next.by.length) delete next.by;
     return next;
   });
-  return project.documents.map((expected, index) => {
+  return topic.documents.map((expected, index) => {
     const name = expected.name || t('bp.document');
     const action = newEl('span', 'bp__picks');
     const picks = (expected.by ?? []).filter(linkTarget);
@@ -301,18 +301,18 @@ function paymentText(payment) {
   return payment.amount != null ? `${name}, ${amountText(payment.amount)}` : name;
 }
 
-// Write the expected document `index` of the project `id` as
+// Write the expected document `index` of the topic `id` as
 // `change(expected)` makes it, from its block as the host last pushed it.
 function writeExpected(id, index, change) {
-  const project = projects.get(id)?.project;
-  if (!project?.documents) return;
-  setProject(id, { ...project, documents: project.documents.map((expected, i) => (i === index ? change(expected) : expected)) });
+  const topic = topics.get(id)?.topic;
+  if (!topic?.documents) return;
+  setTopic(id, { ...topic, documents: topic.documents.map((expected, i) => (i === index ? change(expected) : expected)) });
 }
 
-// Find: the project's entries to pick the one that meets the expected
+// Find: the topic's entries to pick the one that meets the expected
 // document `index`; the pick is written into its `by`.
-function findDocument(anchor, { id, project }, index) {
-  const expected = project.documents[index];
+function findDocument(anchor, { id, topic }, index) {
+  const expected = topic.documents[index];
   const by = new Set(expected.by ?? []);
   const members = membersOf(id).filter(doc => !by.has(doc.doc_id) && !doc.task)
     .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));

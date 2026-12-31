@@ -83,7 +83,7 @@ export function openLinkedTab(doc_id) {
 // A card's Ask: the Conversation tab beside the card, the panel
 // half-open (`panel_size: 'chat'`; at full width it stays so), the input
 // focused. Pressed while the chat is open, it goes back to the normal panel.
-// A conversation about a project or nothing opens in the Assistant lens
+// A conversation about a topic or nothing opens in the Assistant lens
 // instead.
 export function toggleCardChat(doc_id) {
   if (isLensConversation(entities.get(doc_id))) {

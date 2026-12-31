@@ -42,7 +42,7 @@ impl Index {
     /// unchanged, so a restore ([`Index::restore`]) brings it back as it was
     /// -- with any change made outside the app. Every thread it leaves behind
     /// with fewer than two members is dissolved, as in
-    /// [`Index::leave_thread`]; a project's members leave it first, so
+    /// [`Index::leave_thread`]; a topic's members leave it first, so
     /// nothing refers to it any more, and a task's subtasks are deleted with
     /// it. The files rewritten must be writable and unchanged on disk, or
     /// nothing is written. Threads aren't deleted this way -- they dissolve
@@ -80,7 +80,7 @@ impl Index {
             }
         }
         let leaving: Vec<Id> = match kind {
-            DocumentType::Project => self.members_of(id).iter().map(|e| e.doc.id()).collect(),
+            DocumentType::Topic => self.members_of(id).iter().map(|e| e.doc.id()).collect(),
             _ => Vec::new(),
         };
         for member in &leaving {
@@ -97,7 +97,7 @@ impl Index {
 
         for member in &leaving {
             if let conflict @ SaveOutcome::Conflict(_) =
-                self.update(member, changes, |d| d.leave_project(id))?
+                self.update(member, changes, |d| d.leave_topic(id))?
             {
                 return Ok(conflict);
             }

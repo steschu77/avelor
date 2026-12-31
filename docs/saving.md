@@ -4,7 +4,7 @@
 > unsaved changes, what a delayed reply may and may not do, how a file
 > changed outside the app is handled, how a write is undone, and how the
 > app closes without losing edits. The messages are in
-> `api.md#documents`; how structural edits (threads, projects, labels)
+> `api.md#documents`; how structural edits (threads, topics, labels)
 > are saved, `panel.md#saving-structure`.
 
 ## Overview
@@ -49,9 +49,9 @@ disk (`vault.md#versioning`).
 
 A save is attempted:
 
-- when a card's content's pen, or the project description's in the
+- when a card's content's pen, or the topic description's in the
   vault header, is toggled off, or Escape is pressed;
-- when a different document or project is selected while the current one
+- when a different document or topic is selected while the current one
   is in edit mode — the outgoing one is saved first; also when a card is
   closed and before a delete;
 - for a document in edit mode, once its typing has paused for a second,
@@ -106,8 +106,8 @@ the serializer:
 - Only a document currently loaded into *some* editor has a DOM to
   compare (`editorRoots[doc_id]`): every open document or thread member is
   its own card with its own editor (`panel.md#cards`), and the selected
-  project's description under the vault header is one more editor root,
-  keyed by the project's id. Any other document keeps the state its last
+  topic's description under the vault header is one more editor root,
+  keyed by the topic's id. Any other document keeps the state its last
   save reply left it in: a reply covering its latest edit clears it; a
   failed save leaves it dirty.
 
@@ -172,7 +172,7 @@ holds what the editor already shows (`markdown.md#round-trip`).
 The host knows which documents are in edit mode (`set_editing` →
 `DocumentState`, `documents.rs`): the page sends the whole list whenever it changes — a
 card's content's pen or Esc, a card torn down while in edit mode, the
-project description's pen — after the save that ends an edit, so the host
+topic description's pen — after the save that ends an edit, so the host
 has the last text first (`reportEditing`, sent only when the list
 changed). Edit mode is a session of edits: leaving it, not each autosave,
 is the point to act on what was edited. The calendar's sync points use it
@@ -196,7 +196,7 @@ opens, the host finishes it.
   sent, and no step has a part of it any more (`#undo`). Untouched is one
   that says nothing -- no title, no text, no type of an event -- that holds
   what it was made with, in memory and on disk, and that nothing is linked
-  to. The day, project or link it was made with doesn't keep it.
+  to. The day, topic or link it was made with doesn't keep it.
 - **Else it stays**; its file's name, `untitled` when it is made, follows
   its title from the first save on, as any file's (`vault.md#filenames`).
 - A copy (`duplicate_entity`) is new until its card is left too, but has a
@@ -394,7 +394,7 @@ redo.
 A request may name a group (`step`, `api.md#rules`): an edit of the last
 step's group joins it, each file going from what it held before the
 first to what it held after the last (`FileStep::joined`). A document
-edited in its card, or a project's description, is one step from Edit to
+edited in its card, or a topic's description, is one step from Edit to
 leaving edit mode: its saves name the editing session
 (`beginEditSession`, `model/documents.js`), and its body undone comes
 back into the editor (`content`). Ctrl+Z outside the editor leaves edit
@@ -436,7 +436,7 @@ the page first (`close::on_close`; `close.rs`, `features/close.js`).
   a save on its way is the page's to know. A second Close while it is asked
   asks nothing more.
 - **What the page does.** A title or a field being typed is written, and
-  every editor leaves edit mode — the card being edited, the project
+  every editor leaves edit mode — the card being edited, the topic
   description — which saves it as its pen does (`saving.md#triggers`). A new
   entity's card is left (`panel.md#new-entries`). Once every save and
   structural edit sent is answered (`savesInFlight`, `model/documents.js`),

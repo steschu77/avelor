@@ -130,7 +130,7 @@ fn of_doc(doc: &Document) -> EventFields {
 
 // ----------------------------------------------------------------------------
 /// Write `fields` into `doc`; everything else (calendar, links, guests,
-/// projects, labels, …) stays.
+/// topics, labels, …) stays.
 pub(super) fn apply_to(fields: &EventFields, doc: &mut Document) {
     doc.set_title(fields.title.clone());
     if let Some(start) = fields.start {

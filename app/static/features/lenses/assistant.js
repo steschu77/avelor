@@ -1,5 +1,5 @@
 // The Assistant lens (ui.md#assistant-lens): a chat
-// (features/assistant/chat.js) about the project picked in the sidebar,
+// (features/assistant/chat.js) about the topic picked in the sidebar,
 // with the conversations linked to it, else about nothing in particular,
 // over the whole vault, with those linked to nothing; those about an entity
 // or a thread are the panel's (features/assistant/assistant.js). One of the
@@ -9,7 +9,7 @@
 import { $ } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { assistantConversations, entities, isLensConversation, projectScope } from '../../model/entities.js';
+import { assistantConversations, entities, isLensConversation, topicScope } from '../../model/entities.js';
 import { setSelection } from '../../model/selection.js';
 import { store } from '../../model/state.js';
 import { createChat } from '../assistant/chat.js';
@@ -34,7 +34,7 @@ store.subscribe(state => state.vault_state, vault_state => {
 function renderAssistantLens() {
   if (!picked && store.getState().vault_state === 'open') {
     picked = true;
-    if (!chat.begun()) chat.openChat(assistantConversations(projectScope())[0]?.doc_id ?? null);
+    if (!chat.begun()) chat.openChat(assistantConversations(topicScope())[0]?.doc_id ?? null);
   }
   chat.update();
 }
@@ -56,7 +56,7 @@ function switched(id) {
   }
 }
 
-// The lens with the conversation `id`, or a new one about the project picked
+// The lens with the conversation `id`, or a new one about the topic picked
 // or nothing (the dashboard's + New conversation, Go to's, the Ask of such a
 // conversation's card).
 registerAction({
@@ -64,7 +64,7 @@ registerAction({
   run: (id = null) => {
     if (id) {
       showItsLens(entities.get(id));
-      chat.show(projectScope(), id);
+      chat.show(topicScope(), id);
     } else {
       selectLens('assistant');
       chat.openChat(null);
@@ -75,14 +75,14 @@ registerAction({
 });
 
 registerLens('assistant', lensEl, renderAssistantLens);
-store.subscribe(projectScope, project => {
-  chat.show(project);
-  scopeEl.textContent = project ? t('assistant.this_project') : t('assistant.whole_vault');
+store.subscribe(topicScope, topic => {
+  chat.show(topic);
+  scopeEl.textContent = topic ? t('assistant.this_topic') : t('assistant.whole_vault');
 });
 store.subscribe(state => state.selected_lens, selected_lens => { scopeEl.hidden = selected_lens !== 'assistant'; });
 store.subscribe(state => state.selected_lens, showLens);
-// One of another project was selected in another lens, which stays.
+// One of another topic was selected in another lens, which stays.
 store.subscribe(state => state.selected_entity, id => {
   const doc = entities.get(id);
-  if (isLensConversation(doc) && (doc.linked_to ?? null) === projectScope()) chat.show(projectScope(), id);
+  if (isLensConversation(doc) && (doc.linked_to ?? null) === topicScope()) chat.show(topicScope(), id);
 });

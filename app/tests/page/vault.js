@@ -1,22 +1,22 @@
-// A vault for the page's tests: its entities and projects, put into the model
+// A vault for the page's tests: its entities and topics, put into the model
 // as the host's events do (model/events.js), without a filter.
 
 import { parseDate } from '../../static/core/format.js';
-import { aliases, entities, keepAliases, projects, threads } from '../../static/model/entities.js';
+import { aliases, entities, keepAliases, threads, topics } from '../../static/model/entities.js';
 import { store } from '../../static/model/state.js';
 
-const UNFILTERED = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
+const UNFILTERED = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 
-// The vault of `metas`, each an entity, a project or a thread as its event
+// The vault of `metas`, each an entity, a topic or a thread as its event
 // brings it (api.md#events), in place of the one before.
 export function vault(...metas) {
   entities.clear();
   aliases.clear();
-  projects.clear();
+  topics.clear();
   threads.clear();
   for (const meta of metas) {
-    if (meta.kind === 'project') {
-      projects.set(meta.id, { name: meta.title, starred: false, archived: false, ...meta });
+    if (meta.kind === 'topic') {
+      topics.set(meta.id, { name: meta.title, starred: false, archived: false, ...meta });
     } else if (meta.kind === 'thread') {
       threads.set(meta.id, meta);
     } else {

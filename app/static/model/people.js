@@ -8,8 +8,8 @@
 import { compareText, parseDate } from '../core/format.js';
 import { fit, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
-import { transactionInProject } from './bank.js';
-import { NO_PROJECT, addedBy, aliases, entities, matchesFilter, projectsOf } from './entities.js';
+import { transactionInTopic } from './bank.js';
+import { NO_TOPIC, addedBy, aliases, entities, matchesFilter, topicsOf } from './entities.js';
 import { store } from './state.js';
 
 // The circles, closest to the household first, in words and what each
@@ -124,17 +124,17 @@ function namedBy(index, refs, iban, link) {
 // ----------------------------------------------------------------------------
 // Each entry of the vault panel's filter `state` with the contacts it names:
 // `visit(named, { doc, transaction, date })`. A transaction is an entry
-// (`doc` its statement), in a project through its links
-// (`transactionInProject`); its statement isn't. A contact is no entry of
+// (`doc` its statement), in a topic through its links
+// (`transactionInTopic`); its statement isn't. A contact is no entry of
 // its own.
 function eachEntry(state, visit) {
   const index = contactIndex();
-  const statements = state.selected_project ? { ...state, selected_project: null } : state;
+  const statements = state.selected_topic ? { ...state, selected_topic: null } : state;
   for (const doc of entities.values()) {
     if (doc.statement) {
       if (!matchesFilter(doc, statements)) continue;
       for (const transaction of doc.statement.transactions ?? []) {
-        if (!transactionInProject(transaction, state.selected_project)) continue;
+        if (!transactionInTopic(transaction, state.selected_topic)) continue;
         const named = namedBy(index, [transaction.sender, transaction.receiver], transaction.iban, transaction['linked-to']);
         visit(named, { doc, transaction, date: dated(parseDate(transaction.date)) });
       }
@@ -164,7 +164,7 @@ export function entriesOfContacts(state = store.getState()) {
   return found;
 }
 
-const NO_FILTER = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
+const NO_FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 
 // The entries of the whole vault that name the contact `id`, the newest
 // first, those without a date last: `{ doc, transaction, date }` each.
@@ -186,14 +186,14 @@ export function peopleOf(id) {
 }
 
 // Whether the contact `doc` shows in the vault panel's filter `state`:
-// under a project, one without a project or in it; under No project, one
+// under a topic, one without a topic or in it; under No topic, one
 // without; one without labels always, one with labels where it carries
 // every label picked; the source and the words as for any entity.
 export function contactInScope(doc, state = store.getState()) {
-  const own = projectsOf(doc);
-  const project = state.selected_project;
-  if (project === NO_PROJECT ? own.length : project && own.length && !own.includes(project)) return false;
+  const own = topicsOf(doc);
+  const topic = state.selected_topic;
+  if (topic === NO_TOPIC ? own.length : topic && own.length && !own.includes(topic)) return false;
   const labels = doc.labels ?? [];
   if (labels.length && !state.selected_labels.every(label => labels.includes(label))) return false;
-  return matchesFilter(doc, { ...state, selected_project: null, selected_labels: [] });
+  return matchesFilter(doc, { ...state, selected_topic: null, selected_labels: [] });
 }

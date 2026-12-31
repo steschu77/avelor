@@ -7,7 +7,7 @@ import { registerAction, runAction } from '../../core/actions.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { canRun } from '../../model/state.js';
-import { projectsFor } from '../../model/entities.js';
+import { topicsFor } from '../../model/entities.js';
 import { IMPORT_ICON, KIND_ICONS } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { selectById } from '../selection.js';
@@ -23,10 +23,10 @@ $('import-item').addEventListener('click', e => showMenu(e.currentTarget, [
   { label: t('import.pdfs_from'), icon: '#i-document-pdf', dim: !canRun('scan_list'), run: () => runAction('import.pdf') },
 ], { head: t('sidebar.import') }));
 
-// Files the user picks, each a document of its own in the project selected in
+// Files the user picks, each a document of its own in the topic selected in
 // the sidebar; one alone shows its card.
 function importFiles() {
-  rpcCall('import_files', { projects: projectsFor('') }).then(({ imported }) => {
+  rpcCall('import_files', { topics: topicsFor('') }).then(({ imported }) => {
     if (imported.length === 1) selectById(imported[0]);
   });
 }

@@ -8,7 +8,7 @@ VCF = 'contacts_old_phone.vcf'
 def build(f):
     # -- tasks ---------------------------------------------------------------------
     def task(key, title, when, status, body, *, assignee='Alexander Yahnek', due=None,
-             linked=None, threads=(), projects=(), tags=(), source=None, id=None):
+             linked=None, threads=(), topics=(), tags=(), source=None, id=None):
         """status: its status, or ('done', when it was)."""
         status, done = status if isinstance(status, tuple) else (status, None)
         t = {'status': status}
@@ -22,7 +22,7 @@ def build(f):
         if threads:
             roles['message'] = {'threads': [Ref(x) for x in threads]}
         return f.ent(key, 'Tasks', title, f.t(when), source or f.created(), roles, body,
-                     projects=projects, tags=tags, linked=linked, id=id)
+                     topics=topics, tags=tags, linked=linked, id=id)
 
     task('tsk:idcard', 'Renew ID card', '2026-08-27 13:40', ('done', '2026-10-05 09:50'),
          'The Registration Office asks me to renew my ID card.\n\n'
@@ -30,87 +30,87 @@ def build(f):
          '- [x] Get a recent passport-sized photograph\n'
          '- [x] Go to the appointment with the current ID card and the photo\n'
          '- [x] Pick up the new ID card',
-         due='2026-09-20', linked='msg:idletter', threads=['thd:id'], projects=['prj:adult'],
+         due='2026-09-20', linked='msg:idletter', threads=['thd:id'], topics=['tpc:adult'],
          tags=['authority'], id='01a04372-eb80-782e-8563-b0e46f733871')
     task('tsk:title', "Find Eleanor's title", '2026-09-01 21:00', ('done', '2026-09-05 13:12'),
          "It's in the shoebox. Somewhere.\n\n- [x] Photograph the whole shoebox\n"
          '- [x] Search for "title"\n- [x] Peel it off the pizza coupon',
-         due='2026-09-10', linked='doc:title', projects=['prj:eleanor'], tags=['eleanor'])
+         due='2026-09-10', linked='doc:title', topics=['tpc:eleanor'], tags=['eleanor'])
     task('tsk:sell', 'Sell Eleanor before closing', '2026-08-15 08:00', ('done', '2026-10-12 11:05'),
          'The bank needs $45,000 on October 15. The House fund has $19,700.\n\n'
          '- [x] Ad\n- [x] Test drive\n- [x] Bill of sale\n- [x] Money in the House fund',
-         due='2026-10-14', linked='doc:billofsale', projects=['prj:eleanor', 'prj:pit'],
+         due='2026-10-14', linked='doc:billofsale', topics=['tpc:eleanor', 'tpc:pit'],
          tags=['eleanor'])
     task('tsk:insurance', "Cancel Eleanor's insurance", '2026-10-10 16:00', ('done', '2026-10-14 09:10'),
          'Steady Hands Insurance, policy for the Mustang. Refund pro rata.', due='2026-10-14',
          linked='rec:eleanor',
-         projects=['prj:eleanor'], tags=['eleanor'])
+         topics=['tpc:eleanor'], tags=['eleanor'])
     task('tsk:slip', 'Sign the field-trip permission slip', '2026-10-19 19:35', ('done', '2026-10-21 08:03'),
          'Due Tuesday. Signed Wednesday. Lisa: "DAD."', due='2026-10-20', linked='doc:slip',
-         projects=['prj:lisa'], tags=['school'])
+         topics=['tpc:lisa'], tags=['school'])
     task('tsk:resign', 'Hand in the resignation', '2026-10-22 08:10', ('done', '2026-10-23 08:00'),
          '- [x] Write it\n- [x] Let Maya read it\n- [x] Remove the P.S. (Maya did)\n- [x] Send it',
-         due='2026-10-23', linked='doc:resignation', projects=['prj:job'])
+         due='2026-10-23', linked='doc:resignation', topics=['tpc:job'])
     task('tsk:raccoons', 'Call pest control about the attic (raccoons, NOT ghosts)',
          '2026-11-03 07:16', ('done', '2026-11-12 09:20'),
          '[From the chat about the inspection](id:{{cvn:inspection}}): finding 31 is most likely raccoons.\n\n'
          '- [x] Call Critter Busters\n- [x] Keep Lisa out of the attic',
          due='2026-11-12', linked='doc:inspection', threads=['thd:raccoon'],
-         projects=['prj:pit'], source=f.ai())
+         topics=['tpc:pit'], source=f.ai())
     task('tsk:unpack', 'Unpack boxes', '2026-11-01 10:00', 'in-progress',
          '- [x] Kitchen\n- [x] Lisa\'s room (she did it herself, "no cap")\n'
          '- [x] Living room\n- [ ] Box 51 of 52\n- [ ] Box 52 (labelled "IMPORTANT??")\n'
          '- [ ] Garage ("for the next car". Maya: "no")',
-         projects=['prj:pit'])
+         topics=['tpc:pit'])
     task('tsk:address', 'Change of address everywhere', '2026-10-25 20:00', ('done', '2026-11-27 20:00'),
          'See the list. All done except Oma, who wrote the old address on her baggage form.',
-         assignee='Maya Yahnek', due='2026-11-30', linked='lst:address', projects=['prj:adult'])
+         assignee='Maya Yahnek', due='2026-11-30', linked='lst:address', topics=['tpc:adult'])
     task('tsk:couch', 'Follow up on the couch claim', '2026-11-06 08:50', ('done', '2026-12-02 19:15'),
          'Pivot! says it was "already like that". Sent [Exhibits A and B](id:{{eml:exhibit}}).\n\n'
          'Ross came on Dec 2 and screwed the halves together at a right angle. "It\'s a '
          'sectional now." Claim closed.',
-         due='2026-11-20', linked='eml:pivotresolved', projects=['prj:pit'])
+         due='2026-11-20', linked='eml:pivotresolved', topics=['tpc:pit'])
     task('tsk:deposit', 'Dispute the deposit deductions', '2026-11-09 18:10', ('done', '2026-11-23 10:10'),
          '$375 kept: $300 for six nail holes, $75 for one light bulb. [Letter sent Nov 10](id:{{eml:dispute}}).\n\n'
          'All $375 back on Nov 23. $75 of it went back to them on Nov 30 (the suitcase).',
-         due='2026-11-24', linked='msg:depositstatement', projects=['prj:pit', 'prj:adult'])
+         due='2026-11-24', linked='msg:depositstatement', topics=['tpc:pit', 'tpc:adult'])
     task('tsk:microchip', "Register Pickles' microchip", '2026-10-28 18:20', ('done', '2026-11-18 19:55'),
          'Microchip 985141000012345. The vet says: register it with our address. The NEW '
          'address.\n\nFirst try: "Pickles: the goodest boy". The registry doesn\'t take colons '
          'either. Second try: "Pickles the goodest boy".', assignee='Lisa Yahnek',
-         due='2026-11-20', linked='rec:pickles', projects=['prj:lisa'], tags=['pickles'])
+         due='2026-11-20', linked='rec:pickles', topics=['tpc:lisa'], tags=['pickles'])
     task('tsk:turkey', 'Buy the Thanksgiving turkey', '2026-11-08 21:05', ('done', '2026-11-23 19:20'),
          'For 4 people and Oma (Oma counts as 2). Not from Speedy Mart.\n\n'
          "Bought Nov 23. Didn't fit the oven. Oma bought a goose.", due='2026-11-24')
     task('tsk:highschool', 'High school application', '2026-11-02 19:00', 'in-progress',
          '- [x] Essay (draft 3, "not about the volcano")\n- [x] Science fair certificate\n'
          '- [x] Report card\n- [ ] Parent signature (DAD, on time this time)',
-         assignee='Lisa Yahnek', due='2027-01-15', projects=['prj:lisa'], tags=['school'])
+         assignee='Lisa Yahnek', due='2027-01-15', topics=['tpc:lisa'], tags=['school'])
     task('tsk:nextcar', 'Find the next project car', '2026-11-13 22:30', 'in-progress',
          'Maya says "after Christmas". The Scottsdale auction is January 16.\n\n'
          'Gus says: "so January 2nd". Oma says February 2nd. See the list.\n\nToday is '
          'January 2nd.', linked='lst:afterxmas')
     task('tsk:airpump', 'Fix the air pump at Speedy Mart', '2026-11-15 10:25', ('done', '2026-11-15 10:45'),
          'Out of order since 2014. A loose wire and a dead fuse. 20 minutes.\n\n'
-         'Free coffee for life.', linked='doc:airpump', projects=['prj:volt'])
+         'Free coffee for life.', linked='doc:airpump', topics=['tpc:volt'])
     task('tsk:suitcase', "Pick up Oma's suitcase at Shady Pines", '2026-11-28 16:30', ('done', '2026-11-30 18:00'),
          'At Shady Pines. Of course it is at Shady Pines.', due='2026-11-30',
-         linked='eml:shadysuitcase', threads=['thd:suitcase'], projects=['prj:oma'],
+         linked='eml:shadysuitcase', threads=['thd:suitcase'], topics=['tpc:oma'],
          tags=['oma'])
     task('tsk:rebook', "Rebook Oma's flight", '2026-12-05 06:30', ('done', '2026-12-17 08:25'),
          '- [x] [Dec 17](id:{{eml:rebook1}}) (snow in Hamburg)\n- [x] [Jan 2](id:{{eml:rebook2}}) (strike)', assignee='Maya Yahnek',
-         due='2026-12-07', linked='eml:cancel1', projects=['prj:oma'], tags=['oma'])
+         due='2026-12-07', linked='eml:cancel1', topics=['tpc:oma'], tags=['oma'])
     task('tsk:extinguisher', 'Buy a fire extinguisher', '2026-12-19 10:40', ('done', '2026-12-19 12:00'),
          "Oma's candles are real. So is the tree.", due='2026-12-19', linked='rec:insurance',
-         projects=['prj:pit'])
+         topics=['tpc:pit'])
     task('tsk:record', "Beat Rita's record", '2026-12-01 18:00', ('done', '2026-12-23 19:35'),
          '46 minutes.\n\n- Dec 4: 47\n- Dec 11: 47\n- Dec 18: 47\n- Dec 23: **45:58**',
-         linked='eml:record', projects=['prj:job'])
+         linked='eml:record', topics=['tpc:job'])
     task('tsk:stapler', 'Return the red stapler', '2026-11-27 17:00', 'todo',
-         'Bill wants it back.', due='2026-11-27', linked='eml:exit', projects=['prj:job'])
+         'Bill wants it back.', due='2026-11-27', linked='eml:exit', topics=['tpc:job'])
 
     # Summer with Oma 2027
-    summer = dict(projects=['prj:summer'], tags=['travel'])
+    summer = dict(topics=['tpc:summer'], tags=['travel'])
     task('tsk:lisapass', "Apply for Lisa's first passport", '2026-11-28 10:00', 'todo',
          'Both parents, her birth certificate, a photo.\n\n'
          'Lisa: "my first passport photo will be iconic."',
@@ -246,33 +246,33 @@ def build(f):
 
     # -- records -----------------------------------------------------------------------
     # A field's '@<id>' names an item: whose it is, what it is about.
-    def record(key, title, when, fields, *, projects=(), tags=()):
+    def record(key, title, when, fields, *, topics=(), tags=()):
         return f.ent(key, 'Records', title, f.t(when), f.created(), {'record': {}}, fmt='yaml',
-                     projects=projects, tags=tags, extra=fields)
+                     topics=topics, tags=tags, extra=fields)
 
     record('rec:eleanor', 'Eleanor — 1967 Ford Mustang Fastback', '2015-06-13 10:00',
            {'make': 'Ford', 'model': 'Mustang Fastback', 'year': 1967, 'color': 'Highland Green',
             'engine': '289 V8', 'vin': '7F02C112358', 'plate': 'ELNR 67',
             'bought': f.d('2015-06-13'), 'bought-for': 1967, 'sold-to': ContactLink('cnt:dom'),
             'sold': f.d('2026-10-10'), 'price': 48500},
-           projects=['prj:eleanor', 'prj:resto'], tags=['eleanor'])
+           topics=['tpc:eleanor', 'tpc:resto'], tags=['eleanor'])
     record('rec:insurance', 'Home insurance — 1313 Mockingbird Lane', '2026-10-14 17:00',
            {'insurer': 'Steady Hands Insurance', 'insured': ItemLink('rec:house'),
             'holders': [ContactLink('cnt:alex'), ContactLink('cnt:maya')], 'policy': 'SH-1313-0031',
             'start': f.d('2026-10-15'), 'premium': 1236,
             'note': 'raccoons: not covered; candles on trees: not covered'},
-           projects=['prj:pit', 'prj:adult'])
+           topics=['tpc:pit', 'tpc:adult'])
     record('rec:house', '1313 Mockingbird Lane', '2026-10-15 12:00',
            {'address': home, 'built': 1924, 'bedrooms': 3, 'baths': 1.5,
             'owners': [ContactLink('cnt:alex'), ContactLink('cnt:maya')],
             'bought': f.d('2026-10-15'), 'bought-for': 289000,
             'mortgage': ItemLink('rcp:mortgage'), 'note': 'with character'},
-           projects=['prj:pit'])
+           topics=['tpc:pit'])
     record('rec:pickup', "Diesel's pickup", '2026-12-03 21:40',
            {'owner': ContactLink('cnt:diesel'), 'drive': 'electric', 'parked': 'behind the car wash',
             'charged-from': "the slushie machine's outlet",
             '12v-battery': 'replaced 2026-12-05 by Alex (47 minutes)'},
-           projects=['prj:volt'])
+           topics=['tpc:volt'])
 
     # Pickles. The edge overlay (forge.py) replaces this file with the version
     # Lisa broke in Notepad.
@@ -281,34 +281,34 @@ def build(f):
             'microchip': '985141000012345', 'registered': f.d('2026-11-18'),
             'registry': 'Found Paws', 'owner': ContactLink('cnt:alex'),
             'adopted': f.d('2026-10-24')},
-           projects=['prj:lisa'], tags=['pickles'])
+           topics=['tpc:lisa'], tags=['pickles'])
 
     # -- lists -------------------------------------------------------------------------
-    def lst(key, title, when, items, projects=()):
+    def lst(key, title, when, items, topics=()):
         return f.ent(key, 'Lists', title, f.t(when), f.created(), {'list': {'items': items}},
-                     fmt='yaml', projects=projects)
+                     fmt='yaml', topics=topics)
 
     lst('lst:address', 'Change of address', '2026-10-25 20:00',
         ['First Bank of Springfield', 'Power Station HR', 'Cogsworth HR',
          'Motor Vehicle Office', 'Steady Hands Insurance', 'Springfield Middle School',
          'Springfield Vet Clinic', "Oma (she'll write to the old address anyway)",
-         'the car warranty people (no)'], projects=['prj:adult'])
+         'the car warranty people (no)'], topics=['tpc:adult'])
     lst('lst:survival', 'Moving day survival kit', '2026-10-29 21:00',
         ['coffee', 'donuts (3 dozen)', 'toilet paper', 'chargers', "Pickles' leash",
-         'the box cutter', 'the box the box cutter is in (labelled!)'], projects=['prj:pit'])
+         'the box cutter', 'the box the box cutter is in (labelled!)'], topics=['tpc:pit'])
     lst('lst:shoebox', 'Things in the shoebox that are not Eleanor\'s title', '2026-09-05 14:05',
         ['a pizza coupon (2009)', 'a fortune cookie slip', 'a parking ticket (2014, paid?)',
          "Lisa's first tooth", 'the warranty card of a toaster we no longer own',
-         "the shoebox's own receipt"], projects=['prj:eleanor'])
+         "the shoebox's own receipt"], topics=['tpc:eleanor'])
     lst('lst:afterxmas', 'After Christmas', '2026-12-26 10:15',
         ['Dec 26, 00:01 (Alex)', 'January 2nd (Gus)', 'February 2nd, Lichtmess (Oma)',
-         'whatever Oma says (Maya)'], projects=['prj:oma'])
+         'whatever Oma says (Maya)'], topics=['tpc:oma'])
     lst('lst:packing', 'Packing list, Hamburg', '2026-12-29 19:00',
         ['passports (see the tasks)', 'plug adapters, 230 volts', 'not the air fryer',
          'rain jackets: it is Hamburg', 'sunscreen: it might not be', "Oma's Christmas presents",
          'the good camera', "Lisa's charger, Lisa's other charger", 'a 7/16 wrench (Rita)',
-         'Lebkuchen money'], projects=['prj:summer'])
+         'Lebkuchen money'], topics=['tpc:summer'])
     lst('lst:suitcase', "Oma's suitcase (the one that arrived)", '2026-11-24 21:00',
         ['Lebkuchen, 3 kg (2.5 kg after Pickles)', 'mustard', 'dark bread', 'an Advent wreath',
          'a cuckoo clock for the new house', 'a Christmas pyramid',
-         'Mettwurst (taken at customs by a beagle)'], projects=['prj:oma'])
+         'Mettwurst (taken at customs by a beagle)'], topics=['tpc:oma'])

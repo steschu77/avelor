@@ -24,8 +24,8 @@ pub(crate) const CONFLICT_LABEL: &str = "conflict";
 /// The answer of a structural command.
 #[derive(Serialize)]
 struct Done {
-    /// The entity the command is about: the new thread or project, the
-    /// thread or project of a membership edit, the entity itself; none for
+    /// The entity the command is about: the new thread or topic, the
+    /// thread or topic of a membership edit, the entity itself; none for
     /// a delete.
     #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<Id>,
