@@ -219,6 +219,111 @@ struct MessageView<'a> {
     personal: bool,
 }
 
+impl<'a> MessageView<'a> {
+    // ------------------------------------------------------------------------
+    /// The message `m` of the file, its text as `shown` fills it; `None`
+    /// without an id.
+    fn written(
+        chat: &ChatState,
+        m: &'a ConversationMessage,
+        shown: impl Fn(&str) -> String,
+    ) -> Option<Self> {
+        let id = m.id?;
+        let raw = m.content.as_deref().unwrap_or_default();
+        let content = shown(raw);
+        let stopped = chat.stopped.contains(&id);
+        Some(MessageView {
+            id,
+            parent: m.parent,
+            role: if m.is_reply() {
+                Role::Assistant
+            } else {
+                Role::User
+            },
+            sender: m.sender.clone(),
+            model: m.model.clone(),
+            date: m.date,
+            html: markdown::to_html(&content),
+            personal: content != raw,
+            content,
+            status: if stopped {
+                MessageStatus::Stopped
+            } else {
+                MessageStatus::Done
+            },
+            waiting: None,
+            error: None,
+            suggestions: m.suggestions.clone(),
+            left_out: m.left_out.clone(),
+            proposals: &m.proposals,
+            related: &m.related,
+            read: &m.read,
+            searched: &m.searched,
+            without_tools: m.without_tools,
+            doing: None,
+            limited: chat.limited.contains(&id).then(limit_note),
+        })
+    }
+
+    // ------------------------------------------------------------------------
+    /// A reply that failed: nothing of it but why.
+    fn failed(failed: &Failed) -> Self {
+        MessageView {
+            id: failed.id,
+            parent: Some(failed.parent),
+            role: Role::Assistant,
+            sender: None,
+            model: Some(failed.model.clone()),
+            date: Some(failed.date),
+            content: String::new(),
+            html: String::new(),
+            status: MessageStatus::Failed,
+            waiting: None,
+            error: Some(failed.error.clone()),
+            suggestions: Vec::new(),
+            left_out: Vec::new(),
+            proposals: &[],
+            related: &[],
+            read: &[],
+            searched: &[],
+            without_tools: false,
+            doing: None,
+            limited: None,
+            personal: false,
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The reply being written, as far as it is.
+    fn writing(writing: &'a Writing, shown: impl Fn(&str) -> String) -> Self {
+        let content = shown(&writing.text);
+        let run = writing.run.as_ref();
+        MessageView {
+            id: writing.id,
+            parent: Some(writing.parent),
+            role: Role::Assistant,
+            sender: None,
+            model: Some(writing.ai.model.clone()),
+            date: Some(writing.date),
+            html: markdown::to_html(&content),
+            personal: content != writing.text,
+            content,
+            status: MessageStatus::Writing,
+            waiting: writing.waiting.as_ref(),
+            error: None,
+            suggestions: Vec::new(),
+            left_out: writing.left_out.clone(),
+            proposals: &[],
+            related: &writing.related,
+            read: run.map_or(&[], |run| &run.read),
+            searched: run.map_or(&[], |run| &run.searched),
+            without_tools: writing.tools == Some(false),
+            doing: writing.doing.as_ref(),
+            limited: None,
+        }
+    }
+}
+
 // ----------------------------------------------------------------------------
 /// `chat_open`'s answer.
 #[derive(Serialize)]
@@ -290,53 +395,14 @@ pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
         Err(refusal) => return refuse(req, refusal.error, refusal.text),
     };
 
-    let (id, question) = match request.retry {
-        // Answering again: the question becomes the shown path's end.
-        Some(retry) => {
-            let Some(id) = existing else {
-                let arg = "conversation".to_string();
-                let text = Text::new("chat.no_conversation");
-                return refuse(req, Error::InvalidArgument { arg }, text);
-            };
-            match set_active(app, id, retry, Whose::Person) {
-                Ok(()) => (id, retry),
-                // Gone, or a reply rather than the user's own message.
-                Err(e @ (Error::NotFound | Error::WrongKind)) => {
-                    return refuse(req, e, Text::new("chat.message_gone"));
-                }
-                Err(e) => return req.save_failed(e, Text::new("save.conversation")),
-            }
-        }
-        None => {
-            let text = request.text.as_deref().unwrap_or_default().trim();
-            if text.is_empty() {
-                let arg = "text".to_string();
-                return refuse(req, Error::InvalidArgument { arg }, Text::new("chat.empty"));
-            }
-            let question = Id::generate();
-            let message = ConversationMessage {
-                id: Some(question),
-                parent: request.parent,
-                sender: me::by(app),
-                date: Some(DateTime::now()),
-                content: Some(text.to_string()),
-                ..Default::default()
-            };
-            let linked_to = request
-                .linked_to
-                .filter(|id| app.vault.index().entry(id).is_some());
-            let written = match existing {
-                Some(id) => add_message(app, id, message, Show::Always).map(|()| id),
-                None => create(app, title_for(text), vec![message], linked_to, None),
-            };
-            match written {
-                Ok(id) => (id, question),
-                Err(e @ (Error::NotFound | Error::InvalidArgument { .. })) => {
-                    return refuse(req, e, Text::new("chat.parent_gone"));
-                }
-                Err(e) => return req.save_failed(e, Text::new("save.conversation")),
-            }
-        }
+    let question = match request.retry {
+        Some(retry) => reopen_question(app, existing, retry),
+        None => write_question(app, existing, request),
+    };
+    let (id, question) = match question {
+        Ok(asked) => asked,
+        Err(NotAsked::Refused(e, text)) => return refuse(req, e, text),
+        Err(NotAsked::Unsaved(e)) => return req.save_failed(e, Text::new("save.conversation")),
     };
     log::info!("Chat {id}: answering {question} with {}", resolved.model);
     let prepared = prepare_reply(app, id, question, resolved);
@@ -346,6 +412,76 @@ pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
     }
     if let Some(reply) = prepared {
         start_reply(app, id, reply);
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Why there is no question to answer (`write_question`,
+/// `reopen_question`).
+enum NotAsked {
+    Refused(Error, Text),
+    Unsaved(Error),
+}
+
+// ----------------------------------------------------------------------------
+/// The question `retry` of the conversation `id` is to be answered again: it
+/// becomes the shown path's end. The conversation and the question.
+fn reopen_question(
+    app: &mut App,
+    id: Option<Id>,
+    retry: Id,
+) -> std::result::Result<(Id, Id), NotAsked> {
+    let Some(id) = id else {
+        let arg = "conversation".to_string();
+        let text = Text::new("chat.no_conversation");
+        return Err(NotAsked::Refused(Error::InvalidArgument { arg }, text));
+    };
+    match set_active(app, id, retry, Whose::Person) {
+        Ok(()) => Ok((id, retry)),
+        // Gone, or a reply rather than the user's own message.
+        Err(e @ (Error::NotFound | Error::WrongKind)) => {
+            Err(NotAsked::Refused(e, Text::new("chat.message_gone")))
+        }
+        Err(e) => Err(NotAsked::Unsaved(e)),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Write the user's message of `request` into the conversation `existing`, or
+/// into a new one. The conversation and the message.
+fn write_question(
+    app: &mut App,
+    existing: Option<Id>,
+    request: SendRequest,
+) -> std::result::Result<(Id, Id), NotAsked> {
+    let text = request.text.as_deref().unwrap_or_default().trim();
+    if text.is_empty() {
+        let arg = "text".to_string();
+        let empty = Text::new("chat.empty");
+        return Err(NotAsked::Refused(Error::InvalidArgument { arg }, empty));
+    }
+    let question = Id::generate();
+    let message = ConversationMessage {
+        id: Some(question),
+        parent: request.parent,
+        sender: me::by(app),
+        date: Some(DateTime::now()),
+        content: Some(text.to_string()),
+        ..Default::default()
+    };
+    let linked_to = request
+        .linked_to
+        .filter(|id| app.vault.index().entry(id).is_some());
+    let written = match existing {
+        Some(id) => add_message(app, id, message, Show::Always).map(|()| id),
+        None => create(app, title_for(text), vec![message], linked_to, None),
+    };
+    match written {
+        Ok(id) => Ok((id, question)),
+        Err(e @ (Error::NotFound | Error::InvalidArgument { .. })) => {
+            Err(NotAsked::Refused(e, Text::new("chat.parent_gone")))
+        }
+        Err(e) => Err(NotAsked::Unsaved(e)),
     }
 }
 
@@ -1041,102 +1177,14 @@ fn view_of<'a>(
     index: &Index,
 ) -> ConversationView<'a> {
     let shown = |text: &str| ai::policy::fill(text, &conversation.placeholders, index);
-    let mut messages: Vec<MessageView> = conversation
-        .messages
-        .iter()
-        .filter_map(|m| {
-            let message_id = m.id?;
-            let raw = m.content.as_deref().unwrap_or_default();
-            let content = shown(raw);
-            let personal = content != raw;
-            let stopped = chat.stopped.contains(&message_id);
-            let limited = chat.limited.contains(&message_id).then(limit_note);
-            Some(MessageView {
-                id: message_id,
-                parent: m.parent,
-                role: if m.is_reply() {
-                    Role::Assistant
-                } else {
-                    Role::User
-                },
-                sender: m.sender.clone(),
-                model: m.model.clone(),
-                date: m.date,
-                html: markdown::to_html(&content),
-                content,
-                status: if stopped {
-                    MessageStatus::Stopped
-                } else {
-                    MessageStatus::Done
-                },
-                waiting: None,
-                error: None,
-                suggestions: m.suggestions.clone(),
-                left_out: m.left_out.clone(),
-                proposals: &m.proposals,
-                related: &m.related,
-                read: &m.read,
-                searched: &m.searched,
-                without_tools: m.without_tools,
-                doing: None,
-                limited,
-                personal,
-            })
-        })
+    let written = conversation.messages.iter();
+    let mut messages: Vec<MessageView> = written
+        .filter_map(|m| MessageView::written(chat, m, shown))
         .collect();
-    for failed in chat.failed.get(&id).into_iter().flatten() {
-        messages.push(MessageView {
-            id: failed.id,
-            parent: Some(failed.parent),
-            role: Role::Assistant,
-            sender: None,
-            model: Some(failed.model.clone()),
-            date: Some(failed.date),
-            content: String::new(),
-            html: String::new(),
-            status: MessageStatus::Failed,
-            waiting: None,
-            error: Some(failed.error.clone()),
-            suggestions: Vec::new(),
-            left_out: Vec::new(),
-            proposals: &[],
-            related: &[],
-            read: &[],
-            searched: &[],
-            without_tools: false,
-            doing: None,
-            limited: None,
-            personal: false,
-        });
-    }
-    if let Some(writing) = chat.writing.get(&id) {
-        let content = shown(&writing.text);
-        let personal = content != writing.text;
-        let run = writing.run.as_ref();
-        messages.push(MessageView {
-            id: writing.id,
-            parent: Some(writing.parent),
-            role: Role::Assistant,
-            sender: None,
-            model: Some(writing.ai.model.clone()),
-            date: Some(writing.date),
-            html: markdown::to_html(&content),
-            content,
-            status: MessageStatus::Writing,
-            waiting: writing.waiting.as_ref(),
-            error: None,
-            suggestions: Vec::new(),
-            left_out: writing.left_out.clone(),
-            proposals: &[],
-            related: &writing.related,
-            read: run.map_or(&[], |run| &run.read),
-            searched: run.map_or(&[], |run| &run.searched),
-            without_tools: writing.tools == Some(false),
-            doing: writing.doing.as_ref(),
-            limited: None,
-            personal,
-        });
-    }
+    let failed = chat.failed.get(&id).into_iter().flatten();
+    messages.extend(failed.map(MessageView::failed));
+    let writing = chat.writing.get(&id);
+    messages.extend(writing.map(|writing| MessageView::writing(writing, shown)));
     ConversationView {
         id,
         title: doc.title(),

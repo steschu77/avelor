@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 use oxc::allocator::Allocator;
-use oxc::ast::ast::{Declaration, ImportDeclarationSpecifier, Statement};
+use oxc::ast::ast::{Declaration, ImportDeclarationSpecifier, Program, Statement};
 use oxc::parser::Parser;
 use oxc::semantic::SemanticBuilder;
 use oxc::span::{GetSpan, SourceType, Span};
@@ -288,10 +288,35 @@ fn parse(path: &str, source: String, problems: &mut Vec<String>) -> Module {
         problems.push(format!("{path} uses import.meta, which doesn't bundle"));
     }
 
-    let mut imports = Vec::new();
-    let mut exports = Vec::new();
-    let mut cuts = Vec::new();
-    for statement in &parsed.program.body {
+    let found = statements(path, &source, &parsed.program.body, problems);
+    let (declares, free) = bindings(path, &parsed.program, &found.exports, problems);
+    Module {
+        path: path.to_string(),
+        imports: found.imports,
+        targets: Vec::new(),
+        exports: found.exports,
+        declares,
+        free,
+        cuts: found.cuts,
+        source,
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// What a module's statements say of its imports and exports (`Module`).
+#[derive(Default)]
+struct Found {
+    imports: Vec<Import>,
+    exports: Vec<(String, String)>,
+    cuts: Vec<(usize, usize)>,
+}
+
+// ----------------------------------------------------------------------------
+/// The imports and exports in `body`, the statements of the module `source` at
+/// `path`; those that don't bundle go to `problems`.
+fn statements(path: &str, source: &str, body: &[Statement], problems: &mut Vec<String>) -> Found {
+    let mut found = Found::default();
+    for statement in body {
         match statement {
             Statement::ImportDeclaration(decl) => {
                 let mut names = Vec::new();
@@ -307,17 +332,17 @@ fn parse(path: &str, source: String, problems: &mut Vec<String>) -> Module {
                     }
                 }
                 let specifier = decl.source.value.display().to_string();
-                if imports.iter().any(|i: &Import| i.specifier == specifier) {
+                if found.imports.iter().any(|i| i.specifier == specifier) {
                     problems.push(format!(
                         "{path} imports from {specifier} twice: one import per module"
                     ));
                 }
-                imports.push(Import { specifier, names });
-                cuts.push(line_cut(&source, decl.span));
+                found.imports.push(Import { specifier, names });
+                found.cuts.push(line_cut(source, decl.span));
             }
             Statement::ExportDeclaration(decl) => {
                 let declaration = &decl.declaration;
-                cuts.push((decl.span.start as usize, declaration.span().start as usize));
+                found.cuts.push((decl.span.start as usize, declaration.span().start as usize));
                 let names: Vec<String> = match declaration {
                     Declaration::VariableDeclaration(v) => v
                         .declarations
@@ -333,13 +358,13 @@ fn parse(path: &str, source: String, problems: &mut Vec<String>) -> Module {
                     }
                     _ => Vec::new(),
                 };
-                exports.extend(names.into_iter().map(|name| (name.clone(), name)));
+                found.exports.extend(names.into_iter().map(|name| (name.clone(), name)));
             }
             Statement::ExportNamedDeclaration(decl) => {
                 for s in &decl.specifiers {
-                    exports.push((s.exported.name().to_string(), s.local.name().to_string()));
+                    found.exports.push((s.exported.name().to_string(), s.local.name().to_string()));
                 }
-                cuts.push(line_cut(&source, decl.span));
+                found.cuts.push(line_cut(source, decl.span));
             }
             Statement::ExportDefaultDeclaration(_)
             | Statement::ExportAllDeclaration(_)
@@ -349,8 +374,20 @@ fn parse(path: &str, source: String, problems: &mut Vec<String>) -> Module {
             _ => {}
         }
     }
+    found
+}
 
-    let semantic = SemanticBuilder::new().build(&parsed.program).semantic;
+// ----------------------------------------------------------------------------
+/// The names the module `program` at `path` declares at its top level, and
+/// those it uses but doesn't declare (`Module`). An import assigned to, and
+/// one of its `exports` that can change, go to `problems`.
+fn bindings<'a>(
+    path: &str,
+    program: &'a Program<'a>,
+    exports: &[(String, String)],
+    problems: &mut Vec<String>,
+) -> (BTreeSet<String>, BTreeSet<String>) {
+    let semantic = SemanticBuilder::new().build(program).semantic;
     let scoping = semantic.scoping();
     let bindings = scoping.get_bindings(scoping.root_scope_id());
     let mut declares = BTreeSet::new();
@@ -366,7 +403,7 @@ fn parse(path: &str, source: String, problems: &mut Vec<String>) -> Module {
             ));
         }
     }
-    for (exported, local) in &exports {
+    for (exported, local) in exports {
         let flags = bindings
             .get(local.as_str())
             .map(|&symbol| scoping.symbol_flags(symbol));
@@ -382,17 +419,7 @@ fn parse(path: &str, source: String, problems: &mut Vec<String>) -> Module {
         .keys()
         .map(|name| name.to_string())
         .collect();
-
-    Module {
-        path: path.to_string(),
-        imports,
-        targets: Vec::new(),
-        exports,
-        declares,
-        free,
-        cuts,
-        source,
-    }
+    (declares, free)
 }
 
 // ----------------------------------------------------------------------------

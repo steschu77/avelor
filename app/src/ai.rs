@@ -11,7 +11,7 @@ use av_utils::patch::present;
 use av_utils::text::unique_trimmed;
 use serde::{Deserialize, Serialize};
 
-use self::accounts::{ContextLength, Key, PriceEntry};
+use self::accounts::{ConnectTo, ContextLength, Key, PriceEntry};
 use crate::app::App;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -150,9 +150,8 @@ fn error_text(provider: Provider, address: &str, err: &Error) -> Option<Text> {
 
 // ----------------------------------------------------------------------------
 /// `connect_ai {account?, provider?, key?, address?}`: check a key or an
-/// address by listing the models with it, and only then store it -- in the
-/// account `target`, or in a new account of `provider`; what is left out
-/// stays as it is. Without a key on either, the environment's is taken
+/// address by listing the models with it, and only then store it for `target`,
+/// `account` or else a new one of `provider`; what is left out stays as it is. Without a key on either, the environment's is taken
 /// (accounts.md#env-keys). Answers the account's id and its models, after
 /// the `account` event; nothing is stored if the check fails. A newer
 /// `connect_ai` supersedes a running one, which answers `cancelled`, and so
@@ -160,27 +159,18 @@ fn error_text(provider: Provider, address: &str, err: &Error) -> Option<Text> {
 pub fn connect_ai(
     app: &mut App,
     req: Req,
-    target: Option<Id>,
-    provider: Option<Provider>,
+    target: ConnectTo,
     key: Option<String>,
     address: Option<String>,
 ) {
     // The vault the account is kept in; a switch meanwhile drops the result.
     let folder = app.ai.folder().to_path_buf();
-    let account = match target.map(|id| app.ai.get(id)).transpose() {
-        Ok(account) => account,
-        Err(e) => return req.err(e),
-    };
-    let provider = match (account, provider) {
-        (Some(account), _) => account.provider(),
-        (None, Some(provider)) => provider,
-        (None, None) => {
-            let arg = "provider".to_string();
-            return req.fail(
-                Error::InvalidArgument { arg },
-                Text::new("ai.choose_provider"),
-            );
-        }
+    let (account, provider) = match target {
+        ConnectTo::Account(id) => match app.ai.get(id) {
+            Ok(account) => (Some(account), account.provider()),
+            Err(e) => return req.err(e),
+        },
+        ConnectTo::New(provider) => (None, provider),
     };
     let has_key = account.is_some_and(|account| account.has_key());
     let key = match key.map(|key| key.trim().to_string()) {
@@ -234,7 +224,7 @@ pub fn connect_ai(
             log::info!("Connect AI {op}: the vault was switched meanwhile");
             return req.err(Error::Cancelled);
         }
-        match app.ai.connect(target, provider, key, address) {
+        match app.ai.connect(target, key, address) {
             Ok(id) => {
                 let count = models.len();
                 log::info!("Connect AI {op}: {provider} account {id} stored, {count} models");

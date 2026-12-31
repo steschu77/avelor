@@ -8,6 +8,7 @@ use oxc::codegen::{Codegen, CodegenOptions, CommentOptions};
 use oxc::minifier::{Minifier, MinifierOptions};
 use oxc::parser::Parser;
 use oxc::span::SourceType;
+
 // ----------------------------------------------------------------------------
 /// The page's layers, lowest first: a module in one of these folders imports
 /// only from its own layer or a lower one, and every module but an entry is
@@ -256,6 +257,17 @@ const FORM_SAYS: &str = "language.form_says";
 /// (`de.json.z`), and of a formal catalog only its own, which the host lays
 /// over its language's (`texts::read`).
 fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[String]) {
+    let (english, catalogs) = read_catalogs(root);
+    check_texts(root, html, js, blueprints, &english, &catalogs);
+    write_catalogs(out_dir, &english, &catalogs);
+    println!("cargo:rerun-if-changed=texts");
+    println!("cargo:rerun-if-changed=src");
+}
+
+// ----------------------------------------------------------------------------
+/// English's catalog, and the others by their language; every one of
+/// `OWN_LANGUAGES` is there.
+fn read_catalogs(root: &Path) -> (Catalog, Vec<Catalog>) {
     let mut catalogs = Vec::new();
     for entry in fs::read_dir(root.join("texts")).expect("app has no texts folder") {
         let path = entry.unwrap().path();
@@ -276,7 +288,19 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
     }
     let at = catalogs.iter().position(|c| c.language == "en").unwrap();
     let english = catalogs.remove(at);
+    (english, catalogs)
+}
 
+// ----------------------------------------------------------------------------
+/// Check the catalogs against the keys used (`build_texts`), or fail the build.
+fn check_texts(
+    root: &Path,
+    html: &str,
+    js: &str,
+    blueprints: &[String],
+    english: &Catalog,
+    catalogs: &[Catalog],
+) {
     // The host fills the markup's marks in the whole page, the bundle in it
     // too (`page::html`).
     assert!(
@@ -299,15 +323,19 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
         used.host.extend(texts::blueprint_keys(yaml));
     }
     used.host.extend([FORM, FORM_SAYS].map(str::to_string));
-    let problems = texts::check(&english, &catalogs, OWN_LANGUAGES, &used);
+    let problems = texts::check(english, catalogs, OWN_LANGUAGES, &used);
     if !problems.is_empty() {
         failed(&problems);
     }
+}
 
+// ----------------------------------------------------------------------------
+/// Write the catalogs to `out_dir`, compressed, and `texts.rs`, their table.
+fn write_catalogs(out_dir: &Path, english: &Catalog, catalogs: &[Catalog]) {
     // A language's formal catalog (`de.formal.json`) holds the texts that
     // address the user; the rest are its language's.
     let mut rows = String::new();
-    for catalog in std::iter::once(&english).chain(&catalogs) {
+    for catalog in std::iter::once(english).chain(catalogs) {
         let file = format!("app/texts/{}.json", catalog.language);
         let (language, formal) = match catalog.language.split_once('.') {
             Some((language, "formal")) => (language, true),
@@ -318,8 +346,8 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
         };
         let base = catalogs.iter().find(|base| base.language == language);
         let whole = match (formal, base) {
-            (false, _) => catalog.over(&english),
-            (true, Some(base)) => catalog.over(&base.over(&english)),
+            (false, _) => catalog.over(english),
+            (true, Some(base)) => catalog.over(&base.over(english)),
             (true, None) => panic!("{file}: there is no app/texts/{language}.json"),
         };
         assert!(
@@ -338,8 +366,6 @@ fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[
     }
     let out = format!("pub static CATALOGS: &[Catalog] = &[\n{rows}];\n");
     fs::write(out_dir.join("texts.rs"), out).unwrap();
-    println!("cargo:rerun-if-changed=texts");
-    println!("cargo:rerun-if-changed=src");
 }
 
 // ----------------------------------------------------------------------------

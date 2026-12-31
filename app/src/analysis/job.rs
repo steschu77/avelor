@@ -675,7 +675,10 @@ fn on_answer(app: &mut App, job: Id, asked: Asked, result: Result<ChatResponse>)
             Err(why)
         }
     };
-    let by = (ai.model, account);
+    let by = Author {
+        model: ai.model,
+        account,
+    };
     let written = found.and_then(|(lite, medium)| write(app, &item, lite, medium, by, ask.chat));
     let mut done = Done::of(id);
     done.failed = written.is_err();
@@ -725,29 +728,50 @@ fn lacks_type(doc: &Document) -> bool {
 }
 
 // ----------------------------------------------------------------------------
-/// Write `lite` into the email or document `item`, then `medium` as a
-/// conversation linked to it, by the model and account `by`, titled "Email
-/// analysis · <the email's title>" or "Document analysis · <its title>",
-/// with the id `chat` given it when it was begun (`journal.rs`). A title or
-/// a document's date the user changed since the plan stays, and a title the
-/// user gave; a type it has stays (`apply_lite`, `apply_document`); an
-/// email filled in (`EmailText::fill`) gets only a type; what is gone
-/// meanwhile gets nothing. A failed write is logged.
+/// The model that wrote an answer, and the account it was asked through.
+struct Author {
+    model: String,
+    account: Id,
+}
+
+// ----------------------------------------------------------------------------
+/// Write `lite` into the email or document `item` (`write_lite`), then `medium`
+/// as a conversation linked to it (`write_medium`); what is gone meanwhile gets
+/// nothing. A failed write is logged.
 fn write(
     app: &mut App,
     item: &Item,
-    mut lite: Lite,
+    lite: Lite,
     medium: Option<Medium>,
-    by: (String, Id),
+    by: Author,
     chat: Option<Id>,
 ) -> std::result::Result<Written, Text> {
-    let gone = Written {
-        email: false,
-        chat: None,
+    let Some(email) = write_lite(app, item, lite)? else {
+        return Ok(Written {
+            email: false,
+            chat: None,
+        });
     };
+    let chat = match medium {
+        Some(medium) => write_medium(app, item, &medium, by, chat)?,
+        None => None,
+    };
+    Ok(Written { email, chat })
+}
+
+// ----------------------------------------------------------------------------
+/// Write `lite` into `item`; whether that changed it, `None` if it is gone. A
+/// title or a document's date the user changed since the plan stays, and a
+/// title the user gave; a type it has stays (`apply_lite`, `apply_document`);
+/// an email filled in (`EmailText::fill`) gets only a type.
+fn write_lite(
+    app: &mut App,
+    item: &Item,
+    mut lite: Lite,
+) -> std::result::Result<Option<bool>, Text> {
     let id = item.id();
     let Some(entry) = app.vault.index().entry(&id) else {
-        return Ok(gone);
+        return Ok(None);
     };
     let given = matches!(item, Item::Document(doc) if doc.keep_title);
     if entry.doc().title() != item.title() || given {
@@ -776,21 +800,33 @@ fn write(
             Item::Document(_) => apply_document(doc, &lite),
         })
     });
-    let changed = match outcome {
-        Ok(SaveOutcome::Saved) => true,
-        Ok(SaveOutcome::Unchanged) => false,
-        Err(Error::NotFound) => return Ok(gone),
+    match outcome {
+        Ok(SaveOutcome::Saved) => Ok(Some(true)),
+        Ok(SaveOutcome::Unchanged) => Ok(Some(false)),
+        Err(Error::NotFound) => Ok(None),
         Ok(outcome) => match app.vault.require_written(outcome) {
-            Ok(()) => true,
-            Err(e) => return Err(failed(e)),
+            Ok(()) => Ok(Some(true)),
+            Err(e) => Err(failed(e)),
         },
-        Err(e) => return Err(failed(e)),
-    };
-    let (Some(medium), Some(entry)) = (medium, app.vault.index().entry(&id)) else {
-        return Ok(Written {
-            email: changed,
-            chat: None,
-        });
+        Err(e) => Err(failed(e)),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Write `medium` as a conversation linked to `item`, titled "Email analysis ·
+/// <the email's title>" or "Document analysis · <its title>", with the id
+/// `chat` given it when it was begun (`journal.rs`); how many tasks it
+/// proposes, `None` if `item` is gone.
+fn write_medium(
+    app: &mut App,
+    item: &Item,
+    medium: &Medium,
+    by: Author,
+    chat: Option<Id>,
+) -> std::result::Result<Option<usize>, Text> {
+    let id = item.id();
+    let Some(entry) = app.vault.index().entry(&id) else {
+        return Ok(None);
     };
     let args = [("title", entry.doc().title())];
     let title = match item {
@@ -798,13 +834,9 @@ fn write(
         Item::Document(_) => texts::filled("analysis.chat_title.document", &args),
     };
     let title = plain_title(&title, CHAT_TITLE_CHARS);
-    let (model, account) = by;
-    let messages = medium_messages(&medium, &model, account, DateTime::now());
+    let messages = medium_messages(medium, &by.model, by.account, DateTime::now());
     match chat::create(app, title, messages, Some(id), chat) {
-        Ok(_) => Ok(Written {
-            email: changed,
-            chat: Some(medium.tasks.len()),
-        }),
+        Ok(_) => Ok(Some(medium.tasks.len())),
         Err(e) => {
             log::warn!("Analysis: the conversation of {id} could not be written: {e}");
             Err(Text::new("analysis.chat_write_failed"))

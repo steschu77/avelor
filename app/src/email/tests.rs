@@ -813,14 +813,17 @@ fn an_email_over_gmails_limit_waits_and_is_tried_again() {
     let email = downloaded("<m3@example.com>", "Hello");
     on_downloaded(&mut h.app, job, "g3".into(), Ok(email));
     let fetch = h.app.email.fetch.as_ref().unwrap();
-    assert_eq!(fetch.queue, ["g2", "g1", "g5"]);
+    assert_eq!(fetch.plan.queue, ["g2", "g1", "g5"]);
     assert_eq!((fetch.in_flight, fetch.waits), (1, 0), "an email came");
     assert_eq!((fetch.counts.created.len(), fetch.counts.failed), (1, 0));
     h.take();
 
     on_limit_waited(&mut h.app, job);
     let fetch = h.app.email.fetch.as_ref().unwrap();
-    assert!(fetch.queue.is_empty() && fetch.in_flight == 4, "it goes on");
+    assert!(
+        fetch.plan.queue.is_empty() && fetch.in_flight == 4,
+        "it goes on"
+    );
     let sent = parse(&h.take());
     assert_eq!(shape(&sent), ["job"], "{sent:?}");
     assert!(sent[0]["data"].get("waiting").is_none(), "{sent:?}");

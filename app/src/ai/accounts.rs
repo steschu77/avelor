@@ -283,6 +283,15 @@ pub struct AiAccount {
 }
 
 // ----------------------------------------------------------------------------
+/// What a key or an address is checked and stored for.
+#[derive(Debug, Clone, Copy)]
+pub enum ConnectTo {
+    Account(Id),
+    /// A new account of a provider.
+    New(Provider),
+}
+
+// ----------------------------------------------------------------------------
 /// Whether an AI account can be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
@@ -798,25 +807,25 @@ impl AiAccounts {
 
     // ------------------------------------------------------------------------
     /// Store a checked key and/or address (`None` keeps the account's) for
-    /// the account `target`, or for a new account of `provider`; its id. A
-    /// key from the environment is taken, not stored. A failed save leaves
-    /// the accounts as they were.
+    /// `target`; its account's id. A key from the environment is taken, not
+    /// stored. A failed save leaves the accounts as they were.
     pub fn connect(
         &mut self,
-        target: Option<Id>,
-        provider: Provider,
+        target: ConnectTo,
         key: Option<Key>,
         address: Option<String>,
     ) -> Result<Id> {
-        let index = target.map(|id| self.index(id)).transpose()?;
-        let mut account = match index {
-            Some(index) => self.list[index].clone(),
-            None if self.folder.as_os_str().is_empty() => {
+        let (index, mut account) = match target {
+            ConnectTo::Account(id) => {
+                let index = self.index(id)?;
+                (Some(index), self.list[index].clone())
+            }
+            ConnectTo::New(_) if self.folder.as_os_str().is_empty() => {
                 return Err(Error::InvalidPath {
                     path: PathBuf::new(),
                 });
             }
-            None => AiAccount::new(&self.folder, provider),
+            ConnectTo::New(provider) => (None, AiAccount::new(&self.folder, provider)),
         };
         account.set_credentials(key, address);
         account.reachable = Some(true);

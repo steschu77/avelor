@@ -50,16 +50,11 @@ pub static FETCH: JobKind = JobKind {
 };
 
 // ----------------------------------------------------------------------------
-/// An email fetch in progress: the ids still to download, and what the
+/// An email fetch in progress: its plan, the queue as it is now, and what the
 /// finished ones came to. Stepped by `pump` / `on_downloaded`.
 pub(super) struct EmailFetch {
     pub(super) job: Id,
-    pub(super) account: Id,
-    pub(super) client: Arc<Client>,
-    pub(super) queue: VecDeque<String>,
-    /// Ids whose body may replace the one already in the vault (the user
-    /// confirmed it); any other email found in the vault is skipped.
-    pub(super) replace: HashSet<String>,
+    pub(super) plan: FetchPlan,
     pub(super) in_flight: usize,
     /// It waits for Gmail's limit (`on_limit`): no download starts.
     pub(super) waiting: bool,
@@ -68,10 +63,6 @@ pub(super) struct EmailFetch {
     total: usize,
     done: usize,
     pub(super) counts: FetchCounts,
-    pub(super) origin: Origin,
-    /// When the fetch (an auto-sync: its search) started: what it fetched
-    /// covers the email up to then.
-    pub(super) started: DateTime,
 }
 
 // ----------------------------------------------------------------------------
@@ -79,10 +70,16 @@ pub(super) struct EmailFetch {
 pub(super) struct FetchPlan {
     pub(super) account: Id,
     pub(super) client: Arc<Client>,
+    /// The ids to download.
     pub(super) queue: VecDeque<String>,
+    /// How many are in the vault already.
     pub(super) skipped: usize,
+    /// Ids whose body may replace the one already in the vault (the user
+    /// confirmed it); any other email found in the vault is skipped.
     pub(super) replace: HashSet<String>,
     pub(super) origin: Origin,
+    /// When the fetch (an auto-sync: its search) started: what it fetched
+    /// covers the email up to then.
     pub(super) started: DateTime,
 }
 
@@ -354,10 +351,7 @@ fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> 
     );
     app.email.fetch = Some(EmailFetch {
         job,
-        account,
-        client: plan.client,
-        queue: plan.queue,
-        replace: plan.replace,
+        plan,
         in_flight: 0,
         waiting: false,
         waits: 0,
@@ -367,8 +361,6 @@ fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> 
             skipped: done.skipped + skipped,
             ..done
         },
-        origin: plan.origin,
-        started: plan.started,
     });
     if skipped + before > 0 {
         app.update_job(job, skipped + before, total);
@@ -442,19 +434,19 @@ pub(super) fn pump(app: &mut App) {
     let Some(fetch) = app.email.fetch.as_ref().filter(|f| !f.waiting) else {
         return;
     };
-    let attachments = filter_of(app, fetch.account, fetch.origin).attachments(app);
+    let attachments = filter_of(app, fetch.plan.account, fetch.plan.origin).attachments(app);
     let Some(fetch) = app.email.fetch.as_mut() else {
         return;
     };
     let mut starting = Vec::new();
     while fetch.in_flight < FETCH_PARALLEL {
-        let Some(id) = fetch.queue.pop_front() else {
+        let Some(id) = fetch.plan.queue.pop_front() else {
             break;
         };
         fetch.in_flight += 1;
         starting.push(id);
     }
-    let (job, client) = (fetch.job, Arc::clone(&fetch.client));
+    let (job, client) = (fetch.job, Arc::clone(&fetch.plan.client));
     for id in starting {
         app.job_begun(job, Begun::of(&id));
         let client = Arc::clone(&client);
@@ -501,7 +493,7 @@ pub(super) fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Re
         Err(_) => {}
     }
     fetch.done += 1;
-    let (account, replace) = (fetch.account, fetch.replace.contains(&gmail_id));
+    let (account, replace) = (fetch.plan.account, fetch.plan.replace.contains(&gmail_id));
     let quiet = is_quiet(app);
 
     let stored = result.and_then(|email| apply_email(app, account, &gmail_id, email, replace));
@@ -541,7 +533,7 @@ pub(super) fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Re
         Err(_) => counts.failed += 1,
     }
     let (done, total) = (fetch.done, fetch.total);
-    let finished = fetch.queue.is_empty() && fetch.in_flight == 0;
+    let finished = fetch.plan.queue.is_empty() && fetch.in_flight == 0;
     app.update_job(job, done, total);
     if finished {
         finish(app);
@@ -555,7 +547,9 @@ pub(super) fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Re
 /// failing already (`AutoSyncs::is_failing`).
 fn is_quiet(app: &App) -> bool {
     let fetch = app.email.fetch.as_ref();
-    fetch.is_some_and(|f| f.origin == Origin::AutoSync && app.email.auto.is_failing(&f.account))
+    fetch.is_some_and(|f| {
+        f.plan.origin == Origin::AutoSync && app.email.auto.is_failing(&f.plan.account)
+    })
 }
 
 // ----------------------------------------------------------------------------
@@ -566,14 +560,14 @@ fn on_limit(app: &mut App, job: Id, gmail_id: String) {
     let Some(fetch) = &mut app.email.fetch else {
         return;
     };
-    fetch.queue.push_front(gmail_id);
+    fetch.plan.queue.push_front(gmail_id);
     if fetch.waiting {
         return;
     }
     if fetch.waits < LIMIT_WAITS {
         fetch.waiting = true;
         fetch.waits += 1;
-        let (wait, left) = (fetch.waits, fetch.queue.len());
+        let (wait, left) = (fetch.waits, fetch.plan.queue.len());
         log::info!("Email fetch {job}: over Gmail's limit, {left} left, wait {wait}");
         app.set_job_waiting(job, Some(Text::new("email.limit_wait")));
         return app.run_job(
@@ -585,7 +579,7 @@ fn on_limit(app: &mut App, job: Id, gmail_id: String) {
     if fetch.in_flight > 0 {
         return;
     }
-    let left = std::mem::take(&mut fetch.queue).len();
+    let left = std::mem::take(&mut fetch.plan.queue).len();
     fetch.counts.failed += left;
     fetch.done += left;
     let (done, total) = (fetch.done, fetch.total);
@@ -615,7 +609,7 @@ pub(super) fn on_limit_waited(app: &mut App, job: Id) {
 /// fetch.
 fn stop(app: &mut App) {
     if let Some(fetch) = &mut app.email.fetch {
-        fetch.queue.clear();
+        fetch.plan.queue.clear();
         finish(app);
     }
 }
@@ -635,15 +629,15 @@ pub(super) fn finish(app: &mut App) {
     };
     let stopped = app.job_stopping(fetch.job);
     let complete = fetch.counts.failed == 0 && !stopped;
-    let (started, origin) = (fetch.started, fetch.origin);
+    let (started, origin) = (fetch.plan.started, fetch.plan.origin);
     if origin == Origin::AutoSync {
         if fetch.counts.failed > 0 {
-            app.email.auto.failed(fetch.account);
+            app.email.auto.failed(fetch.plan.account);
         } else if complete {
-            app.email.auto.worked(&fetch.account);
+            app.email.auto.worked(&fetch.plan.account);
         }
     }
-    google::finish_sync(app, fetch.account, |account| {
+    google::finish_sync(app, fetch.plan.account, |account| {
         if !complete || account.fetch_email().is_none() {
             return;
         }
@@ -656,11 +650,11 @@ pub(super) fn finish(app: &mut App) {
     });
 
     let counts = &fetch.counts;
-    let email = find_account_email(app, fetch.account);
+    let email = find_account_email(app, fetch.plan.account);
     let manual = origin == Origin::Manual;
     let answer = manual.then(|| Answer {
         done: Text::new("email.fetched").arg("email", email.as_str()),
-        wrote: wrote(counts, fetch.account),
+        wrote: wrote(counts, fetch.plan.account),
     });
     let summary = counts.summary();
     let title_of = |id: Id| {
@@ -676,7 +670,7 @@ pub(super) fn finish(app: &mut App) {
     // this one goes (`journal.rs`).
     if !stopped {
         let job = fetch.job;
-        let filter = filter_of(app, fetch.account, origin);
+        let filter = filter_of(app, fetch.plan.account, origin);
         app.hand_over(job, |app| hand_on(app, filter, fetch.counts));
         app.end_job_with(job, summary, answer);
     } else {

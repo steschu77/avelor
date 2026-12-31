@@ -48,28 +48,77 @@ pub(crate) struct Plan {
 /// account's `holder` on its side of each transaction. The rules (what is
 /// there, the pending transactions, the balances): import.md#statements.
 pub(crate) fn plan(holder: Option<&ContactRef>, known: &[Known], statement: &Export) -> Plan {
-    let all_items = || known.iter().flat_map(|s| s.items.iter());
-    let refs: HashSet<&str> = all_items()
-        .filter(|item| !item.is_pending())
-        .filter_map(|item| item.reference.as_deref())
-        .collect();
-    let unreferenced: HashSet<(Date, i64, &str)> = all_items()
-        .filter(|item| !item.is_pending() && item.reference.is_none())
-        .filter_map(|item| {
-            let memo = item.memo.as_deref().unwrap_or_default();
-            Some((item.day()?, item.cents()?, memo))
-        })
-        .collect();
-    let last_known = all_items().filter_map(Transaction::day).max();
+    let last_known = known
+        .iter()
+        .flat_map(|s| &s.items)
+        .filter_map(Transaction::day)
+        .max();
     let last = statement.rows.iter().filter_map(Row::day).max();
     let newest = match (last, last_known) {
         (Some(last), Some(known)) => last >= known,
         (_, None) => true,
         (None, Some(_)) => false,
     };
+    let (mut added, skipped) = added(holder, known, statement, newest);
+    let replaced = if newest {
+        replace_pending(known, &mut added)
+    } else {
+        Vec::new()
+    };
+    let posted = added.iter().filter(|new| new.row.posted.is_some());
+    let written: i64 = posted.map(|new| new.row.cents).sum();
+    let role = Statement {
+        amount: Some(written as f64 / 100.0),
+        balance: statement.closing.map(|cents| cents as f64 / 100.0),
+        transactions: added.into_iter().map(|new| new.transaction).collect(),
+        ..Statement::default()
+    };
+    Plan {
+        first: statement.rows.iter().filter_map(Row::day).min(),
+        last,
+        statement: role,
+        newest,
+        replaced,
+        skipped,
+        problems: balance_problems(known, statement),
+    }
+}
 
+// ----------------------------------------------------------------------------
+/// A transaction new to the account, and the row it is made of.
+struct Added<'a> {
+    row: &'a Row,
+    transaction: Transaction,
+    /// It took the place of a pending one (`replace_pending`).
+    took_place: bool,
+}
+
+// ----------------------------------------------------------------------------
+/// The transactions of `statement` the account doesn't have in `known`, oldest
+/// first, and how many it has. A pending one is new only in the account's
+/// `newest` statement.
+fn added<'a>(
+    holder: Option<&ContactRef>,
+    known: &[Known],
+    statement: &'a Export,
+    newest: bool,
+) -> (Vec<Added<'a>>, usize) {
+    let posted = || {
+        let items = known.iter().flat_map(|s| &s.items);
+        items.filter(|item| !item.is_pending())
+    };
+    let refs: HashSet<&str> = posted()
+        .filter_map(|item| item.reference.as_deref())
+        .collect();
+    let unreferenced: HashSet<(Date, i64, &str)> = posted()
+        .filter(|item| item.reference.is_none())
+        .filter_map(|item| {
+            let memo = item.memo.as_deref().unwrap_or_default();
+            Some((item.day()?, item.cents()?, memo))
+        })
+        .collect();
     let mut skipped = 0;
-    let mut rows = Vec::new();
+    let mut added = Vec::new();
     for row in statement.rows.iter().rev() {
         let known_already = match (row.posted, &row.reference) {
             (Some(_), Some(reference)) => refs.contains(reference.as_str()),
@@ -82,50 +131,57 @@ pub(crate) fn plan(holder: Option<&ContactRef>, known: &[Known], statement: &Exp
         if known_already {
             skipped += 1;
         } else {
-            rows.push((row, transaction_of(row, holder), false));
+            added.push(Added {
+                row,
+                transaction: transaction_of(row, holder),
+                took_place: false,
+            });
         }
     }
+    (added, skipped)
+}
 
+// ----------------------------------------------------------------------------
+/// The statements of `known` with pending transactions, each with what is left
+/// of its transactions without them. A new one of the same card day and amount
+/// takes a pending one's place: its id, its link and what else the user gave
+/// it.
+fn replace_pending(known: &[Known], added: &mut [Added]) -> Vec<(Id, Vec<Transaction>)> {
     let mut replaced = Vec::new();
-    if newest {
-        for older in known
-            .iter()
-            .filter(|s| s.items.iter().any(Transaction::is_pending))
-        {
-            let (pending, kept): (Vec<_>, Vec<_>) = older
-                .items
-                .iter()
-                .cloned()
-                .partition(Transaction::is_pending);
-            for item in pending {
-                let (day, cents) = (item.day(), item.cents());
-                let twin = rows.iter_mut().find(|(row, _, taken)| {
-                    !taken
-                        && row.card_day.is_some()
-                        && row.card_day == day
-                        && Some(row.cents) == cents
-                });
-                if let Some((_, transaction, taken)) = twin {
-                    (
-                        transaction.id,
-                        transaction.linked_to,
-                        transaction.recurring_payment,
-                        transaction.extra,
-                    ) = (item.id, item.linked_to, item.recurring_payment, item.extra);
-                    *taken = true;
-                }
-            }
-            replaced.push((older.id, kept));
+    for older in known {
+        let (pending, kept): (Vec<_>, Vec<_>) =
+            (older.items.iter().cloned()).partition(Transaction::is_pending);
+        if pending.is_empty() {
+            continue;
         }
+        for item in pending {
+            let (day, cents) = (item.day(), item.cents());
+            let twin = added.iter_mut().find(|new| {
+                !new.took_place
+                    && new.row.card_day.is_some()
+                    && new.row.card_day == day
+                    && Some(new.row.cents) == cents
+            });
+            if let Some(new) = twin {
+                new.transaction.id = item.id;
+                new.transaction.linked_to = item.linked_to;
+                new.transaction.recurring_payment = item.recurring_payment;
+                new.transaction.extra = item.extra;
+                new.took_place = true;
+            }
+        }
+        replaced.push((older.id, kept));
     }
+    replaced
+}
 
+// ----------------------------------------------------------------------------
+/// What of the balances of `statement` doesn't add up: its own, and its
+/// opening one with the closing one of the statement of `known` before it.
+fn balance_problems(known: &[Known], statement: &Export) -> Vec<Text> {
     let mut problems = Vec::new();
-    let posted_sum: i64 = statement
-        .rows
-        .iter()
-        .filter(|r| r.posted.is_some())
-        .map(|r| r.cents)
-        .sum();
+    let posted = statement.rows.iter().filter(|r| r.posted.is_some());
+    let posted_sum: i64 = posted.map(|r| r.cents).sum();
     if let (Some(opening), Some(closing)) = (statement.opening, statement.closing) {
         if opening + posted_sum != closing {
             problems.push(Text::new("bank.not_adding_up"));
@@ -152,30 +208,7 @@ pub(crate) fn plan(holder: Option<&ContactRef>, known: &[Known], statement: &Exp
             }
         }
     }
-
-    let written: i64 = rows
-        .iter()
-        .filter(|(r, ..)| r.posted.is_some())
-        .map(|(r, ..)| r.cents)
-        .sum();
-    let role = Statement {
-        amount: Some(written as f64 / 100.0),
-        balance: statement.closing.map(|cents| cents as f64 / 100.0),
-        transactions: rows
-            .into_iter()
-            .map(|(_, transaction, _)| transaction)
-            .collect(),
-        ..Statement::default()
-    };
-    Plan {
-        first: statement.rows.iter().filter_map(Row::day).min(),
-        last,
-        statement: role,
-        newest,
-        replaced,
-        skipped,
-        problems,
-    }
+    problems
 }
 
 // ----------------------------------------------------------------------------

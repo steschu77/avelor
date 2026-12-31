@@ -8,7 +8,7 @@ use av_google::calendar_sync::{self, Effect, SyncOutput};
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::Document;
-use av_vault::envelope::{Event, Remote, Source};
+use av_vault::envelope::{Remote, Source};
 use av_vault::filename;
 use av_vault::schema::layout;
 use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT, SYNC_TOKEN, TIME_MIN};
@@ -201,32 +201,14 @@ fn apply_effect(
             let Some(&(id, _)) = sync.events.get(&path) else {
                 return Ok(Applied::Skipped);
             };
-            let before = app
-                .vault
-                .index()
-                .entry(&id)
-                .and_then(|e| e.doc().roles().event.clone());
-            app.edit_written(|index, changes| {
-                index.edit(&id, changes, |doc| {
-                    take_guests(doc, &remote);
-                    set_bookkeeping(doc, account, |r| {
-                        r.set(EVENT_ID, &remote_event_id);
-                        set_event_type(r, &remote);
-                        r.set(CALENDAR_ID, &remote_calendar_id);
-                        if let Some(etag) = &etag {
-                            r.set(ETAG, etag);
-                        }
-                        r.set(SNAPSHOT, &snapshot);
-                    });
-                })
-            })?;
-            let after = app
-                .vault
-                .index()
-                .entry(&id)
-                .and_then(|e| e.doc().roles().event.clone());
-            let guests = |e: Option<Event>| e.map(|e| e.guests).unwrap_or_default();
-            if guests(before) != guests(after) {
+            let synced = Synced {
+                event_id: &remote_event_id,
+                etag: etag.as_deref(),
+                snapshot: &snapshot,
+                calendar_id: &remote_calendar_id,
+                remote: &remote,
+            };
+            if record_synced(app, account, id, synced)? {
                 counts.updated += 1;
             }
         }
@@ -277,6 +259,43 @@ fn apply_effect(
         }
     }
     Ok(Applied::Done)
+}
+
+// ----------------------------------------------------------------------------
+/// What an event keeps of its version in Google (`record_synced`).
+struct Synced<'a> {
+    event_id: &'a str,
+    etag: Option<&'a str>,
+    snapshot: &'a str,
+    calendar_id: &'a str,
+    remote: &'a GoogleEvent,
+}
+
+// ----------------------------------------------------------------------------
+/// Record `synced` as the event `id`'s version in Google, and take its guests;
+/// whether they changed.
+fn record_synced(app: &mut App, account: Id, id: Id, synced: Synced) -> Result<bool> {
+    let guests = |app: &App| {
+        let entry = app.vault.index().entry(&id);
+        let event = entry.and_then(|e| e.doc().roles().event.clone());
+        event.map(|e| e.guests).unwrap_or_default()
+    };
+    let before = guests(app);
+    app.edit_written(|index, changes| {
+        index.edit(&id, changes, |doc| {
+            take_guests(doc, synced.remote);
+            set_bookkeeping(doc, account, |r| {
+                r.set(EVENT_ID, synced.event_id);
+                set_event_type(r, synced.remote);
+                r.set(CALENDAR_ID, synced.calendar_id);
+                if let Some(etag) = synced.etag {
+                    r.set(ETAG, etag);
+                }
+                r.set(SNAPSHOT, synced.snapshot);
+            });
+        })
+    })?;
+    Ok(before != guests(app))
 }
 
 // ----------------------------------------------------------------------------

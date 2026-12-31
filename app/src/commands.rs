@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::ai::accounts::ConnectTo;
 use crate::app::{App, Prefs};
 use crate::google::accounts::{CalendarSource, Level, TaskListSource};
 use crate::protocol::Req;
@@ -349,7 +350,16 @@ const COMMANDS: &[Command] = &[
     // AI accounts (`ai`).
     in_vault("connect_ai", |c| {
         c.with(|app, req, a: ConnectAi| {
-            ai::connect_ai(app, req, a.account, a.provider, a.key, a.address)
+            let target = match (a.account, a.provider) {
+                (Some(id), _) => ConnectTo::Account(id),
+                (None, Some(provider)) => ConnectTo::New(provider),
+                (None, None) => {
+                    let arg = "provider".to_string();
+                    let text = Text::new("ai.choose_provider");
+                    return req.fail(Error::InvalidArgument { arg }, text);
+                }
+            };
+            ai::connect_ai(app, req, target, a.key, a.address)
         })
     }),
     command("list_ai_models", |c| {

@@ -178,33 +178,7 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
         Err((error, text)) => return refuse(req, error, text),
     };
 
-    let mut queue = Vec::new();
-    for name in request.files {
-        if app.scans.status(watch, &name).is_some() || queue.contains(&name) {
-            continue;
-        }
-        if let Err(error) = readable(kind, &name) {
-            post_page(app, watch, &name, &PageStatus::Failed { error: &error });
-            continue;
-        }
-        let file = FolderFile::read(&root, &name).ok();
-        let cached = file.as_ref().and_then(|f| app.scans.cached(f));
-        match cached {
-            Some(ocr) if !request.again => {
-                let (words, title, encrypted) = (ocr.words, ocr.title.as_str(), ocr.encrypted);
-                let status = PageStatus::Read {
-                    words,
-                    title,
-                    encrypted,
-                };
-                post_page(app, watch, &name, &status);
-            }
-            _ => {
-                post_page(app, watch, &name, &PageStatus::Queued);
-                queue.push(name);
-            }
-        }
-    }
+    let queue = files_to_read(app, watch, &root, kind, request);
     let total = queue.len();
     if total == 0 {
         // Nothing new to read.
@@ -226,6 +200,46 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
         pump(app);
     }
     req.ok(json!({ "job": app.scans.job_of(watch) }));
+}
+
+// ----------------------------------------------------------------------------
+/// The files of `request` to read, in the folder `root` of `watch`, of the kind
+/// `kind`; what becomes of each one is sent (`post_page`): queued, or it can't
+/// be read, or what it read to before. One being read or queued stays so.
+fn files_to_read(
+    app: &App,
+    watch: Id,
+    root: &Path,
+    kind: WatchKind,
+    request: ReadRequest,
+) -> Vec<String> {
+    let mut queue = Vec::new();
+    for name in request.files {
+        if app.scans.status(watch, &name).is_some() || queue.contains(&name) {
+            continue;
+        }
+        if let Err(error) = readable(kind, &name) {
+            post_page(app, watch, &name, &PageStatus::Failed { error: &error });
+            continue;
+        }
+        let file = FolderFile::read(root, &name).ok();
+        let cached = file.as_ref().and_then(|f| app.scans.cached(f));
+        match cached {
+            Some(ocr) if !request.again => {
+                let status = PageStatus::Read {
+                    words: ocr.words,
+                    title: ocr.title.as_str(),
+                    encrypted: ocr.encrypted,
+                };
+                post_page(app, watch, &name, &status);
+            }
+            _ => {
+                post_page(app, watch, &name, &PageStatus::Queued);
+                queue.push(name);
+            }
+        }
+    }
+    queue
 }
 
 // ----------------------------------------------------------------------------
