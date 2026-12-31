@@ -5,21 +5,17 @@
 // area while its op is "scans"; Esc and Ctrl+Enter through
 // `registerVaultPage`. Built as it opens, then filled on a change.
 
-import { accEl, keyedList, oncePerFrame, placeChildren, setAria } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
-import { rpcCall } from '../../core/rpc.js';
-import { rpcOn } from '../../core/rpc.js';
-import { TIME_FORMAT, compareText, pageDate, parseDate } from '../../core/format.js';
-import { fileSize } from '../../core/format.js';
+import { accEl, keyedList, oncePerFrame, placeChildren, pressable, setAria } from '../../core/dom.js';
+import { rpcCall, rpcOn } from '../../core/rpc.js';
+import { TIME_FORMAT, compareText, fileSize, pageDate, parseDate } from '../../core/format.js';
 import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
 import { canRun, store } from '../../model/state.js';
 import { entities, watchSourceKey, watches } from '../../model/entities.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
-import { iconEl } from '../../ui/icons.js';
+import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
 import { penButton } from '../../ui/field.js';
-import { IMPORT_ICON } from '../../ui/icons.js';
 import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
 import { informResult } from '../../ui/statusbar.js';
 import {

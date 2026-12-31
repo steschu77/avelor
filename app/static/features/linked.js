@@ -7,10 +7,9 @@
 // or the filter change (`drawRows`). Links are written with `setLinkLocal`.
 
 import { registerAction } from '../core/actions.js';
-import { $, accEl, oncePerFrame } from '../core/dom.js';
+import { $, accEl, oncePerFrame, titled } from '../core/dom.js';
 import { linkFrom } from '../editor/links.js';
 import { newGroup } from '../core/rpc.js';
-import { titled } from '../core/dom.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';

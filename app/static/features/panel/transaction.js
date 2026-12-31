@@ -2,14 +2,16 @@
 // panel.md#transaction-card. Its projects have no x: they come from what it
 // links to, or from its recurring payment.
 
-import { $, accEl } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
+import { $, accEl, titled } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_MONTH_YEAR, amountText, parseDate, signedAmount, signedMoney } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { store } from '../../model/state.js';
 import { entities, projects, projectsInOrder } from '../../model/entities.js';
-import { TRANSACTION_TYPES, transactionName, transactionOf, ledger, linkProjects, pairCandidates, pairOf, partyRef } from '../../model/bank.js';
-import { amountOn, transactionDay, howOften, partyName, partyNames, recurringPaymentEnded, recurringPaymentsIn, recurringPaymentOf, similarNames } from '../../model/bank.js';
+import {
+  TRANSACTION_TYPES, amountOn, howOften, ledger, linkProjects, pairCandidates, pairOf, partyName, partyNames,
+  partyRef, recurringPaymentEnded, recurringPaymentOf, recurringPaymentsIn, similarNames, transactionDay,
+  transactionName, transactionOf,
+} from '../../model/bank.js';
 import { panelMode } from '../../model/selection.js';
 import { pairTransferLocal, setTransactionLinkLocal, setTransactionRecurringPaymentLocal, unpairTransferLocal } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';

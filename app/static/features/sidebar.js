@@ -6,24 +6,15 @@
 // once per frame (`scheduleRenderSidebar`), following the model (app.js).
 // The labels filter from the lens head (features/header.js).
 
-import { $ } from '../core/dom.js';
-import { accEl, keyedList, oncePerFrame, placeChildren, setAria } from '../core/dom.js';
-import { pressable } from '../core/dom.js';
-import { titled } from '../core/dom.js';
+import { $, accEl, keyedList, oncePerFrame, placeChildren, pressable, setAria, titled } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { registerAction, registerActions, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
-import { canRun, store, vaultOpen } from '../model/state.js';
-import { showError } from '../model/state.js';
-import { NO_PROJECT, entities, projectsInOrder, projectsOf } from '../model/entities.js';
-import { projects } from '../model/entities.js';
-import { accounts, sourceKeyOf } from '../model/entities.js';
-import { structureCall } from '../model/structure.js';
-import { joinProjectLocal, setTitleLocal } from '../model/structure.js';
+import { canRun, showError, store, vaultOpen } from '../model/state.js';
+import { NO_PROJECT, accounts, entities, projects, projectsInOrder, projectsOf, sourceKeyOf } from '../model/entities.js';
+import { joinProjectLocal, setTitleLocal, structureCall } from '../model/structure.js';
 import { BLUEPRINTS, newProjectBlock } from '../model/blueprint.js';
-import { iconEl } from '../ui/icons.js';
-import { KIND_ICONS } from '../ui/icons.js';
-import { IMPORT_ICON } from '../ui/icons.js';
+import { IMPORT_ICON, KIND_ICONS, iconEl } from '../ui/icons.js';
 import { onEditEnd, penButton } from '../ui/field.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { dropTarget } from '../ui/dropzone.js';

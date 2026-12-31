@@ -9,8 +9,7 @@
 // (what it comes from, how its days count, Rename, Add days, Leave out),
 // a day typed in its own.
 
-import { accEl } from '../core/dom.js';
-import { pressable } from '../core/dom.js';
+import { accEl, pressable } from '../core/dom.js';
 import { DAY_MONTH, DAY_SHORT_MONTH, WEEKDAY, addDays, daysBetween, localDay } from '../core/format.js';
 import { t } from '../core/text.js';
 import { projectCalendar } from '../model/blueprint.js';

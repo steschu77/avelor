@@ -10,33 +10,24 @@
 // file owns the rows, the folds and the sort-state UI, model/entities.js
 // the entities and features/selection.js the selection.
 
-import { $, accEl, placeChildren } from '../../core/dom.js';
-import { setAria } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
-import { DATE_FORMAT, compareText } from '../../core/format.js';
-import { shortDate } from '../../core/format.js';
+import { $, accEl, placeChildren, pressable, setAria } from '../../core/dom.js';
+import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { NO_WORDS, store } from '../../model/state.js';
-import { savePrefs } from '../../model/state.js';
-import { showError } from '../../model/state.js';
+import { NO_WORDS, savePrefs, showError, store } from '../../model/state.js';
 import { isDirty } from '../../model/documents.js';
-import { entities } from '../../model/entities.js';
-import { matchesFilter } from '../../model/entities.js';
-import { projects, projectsInOrder, projectsOf } from '../../model/entities.js';
-import { knownThreads, threadMembers, threads } from '../../model/entities.js';
+import {
+  entities, knownThreads, matchesFilter, projects, projectsInOrder, projectsOf, threadMembers, threads,
+} from '../../model/entities.js';
 import { calendarDayOf } from '../../model/calendar.js';
 import { joinProjectLocal, joinThreadLocal, leaveThreadLocal } from '../../model/structure.js';
-import { docIcon, iconEl } from '../../ui/icons.js';
-import { KIND_ICONS } from '../../ui/icons.js';
+import { KIND_ICONS, docIcon, iconEl } from '../../ui/icons.js';
 import { excerptNodes, markedNodes } from '../../ui/marks.js';
 import {
   dropTarget, endDragPreview, startDragPreview, takeMemberDrops,
 } from '../../ui/dropzone.js';
-import { markSelection, selectById, selectDocument, selectInLens } from '../selection.js';
-import { selectFilter } from '../selection.js';
-import { selectLens } from '../selection.js';
+import { markSelection, selectById, selectDocument, selectFilter, selectInLens, selectLens } from '../selection.js';
 import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
 import { isEntry, revealInTimeline } from './timeline.js';

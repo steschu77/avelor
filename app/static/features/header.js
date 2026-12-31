@@ -7,27 +7,23 @@
 // `leaveEditModes`, which takes every editor out of edit mode, the cards'
 // and the description (closing the app, switching the vault).
 
-import { $, accEl, oncePerFrame } from '../core/dom.js';
-import { titled } from '../core/dom.js';
+import { $, accEl, oncePerFrame, titled } from '../core/dom.js';
 import { compareText } from '../core/format.js';
 import { t } from '../core/text.js';
 import { createEditor } from '../editor/editor.js';
 import { serializeMarkdown } from '../editor/markdown.js';
 import { NO_WORDS, savePrefs, store, vaultOpen } from '../model/state.js';
 import { registerAction } from '../core/actions.js';
-import { NO_PROJECT, assistantConversations, entities, matchesFilter, projects } from '../model/entities.js';
-import { projectScope } from '../model/entities.js';
+import { NO_PROJECT, assistantConversations, entities, matchesFilter, projectScope, projects } from '../model/entities.js';
 import {
-  bindDocContent, editorRoots, onEdited, onTicked, trySave,
+  beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
 } from '../model/documents.js';
-import { beginEditSession, endEditSession, reportEditing } from '../model/documents.js';
 import { setLabelsLocal, setLinkLocal, setProjectLocal, setTitleLocal } from '../model/structure.js';
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
 import { drawRows, editTextInPlace } from '../ui/field.js';
-import { openLink } from './selection.js';
-import { selectFilter, selectLens } from './selection.js';
+import { openLink, selectFilter, selectLens } from './selection.js';
 import { showBlueprint } from './blueprint.js';
 import { addChip, chipRemove, labelChips, linkChip } from './chips.js';
 import { BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, hasBlueprint, withBlueprint } from '../model/blueprint.js';

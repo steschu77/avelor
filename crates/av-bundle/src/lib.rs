@@ -306,10 +306,13 @@ fn parse(path: &str, source: String, problems: &mut Vec<String>) -> Module {
                         )),
                     }
                 }
-                imports.push(Import {
-                    specifier: decl.source.value.display().to_string(),
-                    names,
-                });
+                let specifier = decl.source.value.display().to_string();
+                if imports.iter().any(|i: &Import| i.specifier == specifier) {
+                    problems.push(format!(
+                        "{path} imports from {specifier} twice: one import per module"
+                    ));
+                }
+                imports.push(Import { specifier, names });
                 cuts.push(line_cut(&source, decl.span));
             }
             Statement::ExportDeclaration(decl) => {
@@ -790,6 +793,22 @@ mod tests {
         assert!(
             found[3].starts_with("core/dom.js has an export default"),
             "{found:?}"
+        );
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_module_imported_twice_fails() {
+        let found = problems(&[
+            (
+                "app.js",
+                "import { a } from './core/x.js';\nimport { b } from './core/x.js';\na(b);",
+            ),
+            ("core/x.js", "export const a = 1;\nexport const b = 2;"),
+        ]);
+        assert_eq!(
+            found,
+            ["app.js imports from ./core/x.js twice: one import per module"]
         );
     }
 

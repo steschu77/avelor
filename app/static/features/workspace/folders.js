@@ -11,8 +11,7 @@
 // imports a statements watch's files into its account at once. The sidebar
 // follows `watches_rev` (app.js).
 
-import { accEl, placeChildren } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
+import { accEl, placeChildren, titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerActions, runAction } from '../../core/actions.js';
@@ -24,8 +23,7 @@ import { editEntityLocal, setBankAccountLocal } from '../../model/structure.js';
 import { showMenu } from '../../ui/menu.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
-import { iconEl } from '../../ui/icons.js';
-import { IMPORT_ICON, KIND_ICONS } from '../../ui/icons.js';
+import { IMPORT_ICON, KIND_ICONS, iconEl } from '../../ui/icons.js';
 import {
   addTile, detailFooter, detailHead, detailPane, draftKind, fillItemCard, fillStat, itemCard, notice, sentDrafts, statCell,
   stats,

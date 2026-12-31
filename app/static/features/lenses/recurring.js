@@ -9,8 +9,7 @@
 // recurring payments are apart, in no sum. A row selects its recurring payment, its card in the
 // panel.
 
-import { accEl } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
+import { accEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_SHORT_MONTH, parseDate, signedAmount } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { amountOn, cents, occurrences, perYear, recurringPaymentEnded, recurringPaymentsIn, recurringPaymentInProject, statementsEnd } from '../../model/bank.js';

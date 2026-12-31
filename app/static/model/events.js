@@ -2,19 +2,12 @@
 // Maps (model/entities.js): architecture.md#page-state.
 
 import { rpcOn } from '../core/rpc.js';
-import { store } from './state.js';
-import { NO_WORDS } from './state.js';
-import { entities, entityOf } from './entities.js';
-import { aliases, keepAliases } from './entities.js';
-import { projects } from './entities.js';
-import { threads } from './entities.js';
-import { accounts } from './entities.js';
-import { setVaultSettings } from './entities.js';
-import { watches } from './entities.js';
-import { watchSourceKey } from './entities.js';
-import { forgetDocument, forgetDocuments } from './documents.js';
-import { onDocContent } from './documents.js';
-import { onActivated, onFilesChanged } from './documents.js';
+import { NO_WORDS, store } from './state.js';
+import {
+  accounts, aliases, entities, entityOf, keepAliases, projects, setVaultSettings, threads, watchSourceKey,
+  watches,
+} from './entities.js';
+import { forgetDocument, forgetDocuments, onActivated, onDocContent, onFilesChanged } from './documents.js';
 import { forgetNew } from './new-entry.js';
 import { setSelection } from './selection.js';
 

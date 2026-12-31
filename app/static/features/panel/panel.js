@@ -10,44 +10,37 @@
 
 import { registerAction, runAction } from '../../core/actions.js';
 import { newGroup } from '../../core/rpc.js';
-import { $, accEl, oncePerFrame } from '../../core/dom.js';
-import { placeChildren } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
-import { DAY_LONG_MONTH_YEAR, WEEKDAY_LONG, dayStart, relativeDay } from '../../core/format.js';
-import { fileSize } from '../../core/format.js';
+import { $, accEl, oncePerFrame, placeChildren, pressable } from '../../core/dom.js';
+import { DAY_LONG_MONTH_YEAR, WEEKDAY_LONG, dayStart, fileSize, relativeDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { store } from '../../model/state.js';
-import { entities, knownThreads, threadMembers, threads } from '../../model/entities.js';
-import { projects, threadProjects } from '../../model/entities.js';
-import { entityById, getMeta } from '../../model/entities.js';
-import { assistantConversations, isAiConversation, parseContact } from '../../model/entities.js';
+import {
+  assistantConversations, entities, entityById, getMeta, isAiConversation, knownThreads, parseContact,
+  projects, threadMembers, threadProjects, threads,
+} from '../../model/entities.js';
 import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js';
-import { bindDocContent } from '../../model/documents.js';
-import { editorRoots, isDirty, onEdited, onTicked, trySave } from '../../model/documents.js';
-import { beginEditSession, endEditSession, reportEditing } from '../../model/documents.js';
+import {
+  beginEditSession, bindDocContent, editorRoots, endEditSession, isDirty, onEdited, onTicked, reportEditing,
+  trySave,
+} from '../../model/documents.js';
 import { attachmentsOf, linksOf } from '../../model/links.js';
 import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
 import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
-import { structureCall } from '../../model/structure.js';
 import {
-  joinProjectLocal, leaveProjectLocal, setLinkLocal, setLabelsLocal,
+  createThreadLocal, joinProjectLocal, joinThreadLocal, leaveProjectLocal, selectionWithout, setLabelsLocal,
+  setLinkLocal, setTitleLocal, structureCall,
 } from '../../model/structure.js';
-import { createThreadLocal, joinThreadLocal } from '../../model/structure.js';
-import { selectionWithout, setTitleLocal } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
-import { docIcon, fileIcon, iconEl } from '../../ui/icons.js';
-import { KIND_ICONS } from '../../ui/icons.js';
+import { KIND_ICONS, docIcon, fileIcon, iconEl } from '../../ui/icons.js';
 import { informUndoable } from '../../ui/statusbar.js';
 import { createEditorToolbar } from '../../ui/toolbar.js';
 import { drawRows, editTextInPlace, penButton } from '../../ui/field.js';
 import {
   MEMBER_DRAG, attachDropZone, endDragPreview, startDragPreview,
 } from '../../ui/dropzone.js';
-import { openLink, openOriginal, selectTransaction, selectDocument } from '../selection.js';
-import { selectById, selectInLens } from '../selection.js';
-import { documentsIfCalendar } from '../selection.js';
+import { documentsIfCalendar, openLink, openOriginal, selectById, selectDocument, selectInLens, selectTransaction } from '../selection.js';
 import { addChip, labelChips, linkChip, linkTarget, projectChips, taskTag } from '../chips.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
 import { photoButton, renderPhotoButton } from './contact-photo.js';

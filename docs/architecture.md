@@ -1081,7 +1081,8 @@ abort. Where the bundle lands and how to measure the size:
   A new shared helper replaces every existing copy of its pattern in the
   same change.
 - **Formatting**: Rust code is rustfmt-formatted; `cargo fmt --all` is
-  fine on any file at any time.
+  fine on any file at any time. The page's scripts have two spaces, single
+  quotes and one `import` per module, which the bundler checks.
 - **Rules**: `// ` and dashes up to column 79 above every function and type,
   tests too, over its doc comment and attributes, so that each is seen where
   it begins: a blank line stands inside functions as well. What is declared

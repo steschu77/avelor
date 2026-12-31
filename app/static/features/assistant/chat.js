@@ -20,20 +20,15 @@
 // written, then what it read and searched; the items it cites are chips
 // (assistant.md#tools).
 
-import { $, accEl, oncePerFrame } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
+import { $, accEl, oncePerFrame, titled } from '../../core/dom.js';
 import { DAY_SHORT_MONTH, TIME_FORMAT } from '../../core/format.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { runAction } from '../../core/actions.js';
 import { t, textOf } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { serializeMarkdown } from '../../editor/markdown.js';
-import { store } from '../../model/state.js';
-import { showError } from '../../model/state.js';
-import {
-  assistantConversations, entities, me, parseContact, projects, threads, vaultSettings,
-} from '../../model/entities.js';
-import { projectsFor } from '../../model/entities.js';
+import { showError, store } from '../../model/state.js';
+import { assistantConversations, entities, me, parseContact, projects, projectsFor, threads, vaultSettings } from '../../model/entities.js';
 import { pairOf, recurringPaymentOf, transactionById, transactionName } from '../../model/bank.js';
 import { iconEl, transactionIcon } from '../../ui/icons.js';
 import { penButton } from '../../ui/field.js';
@@ -41,10 +36,7 @@ import { showMenu } from '../../ui/menu.js';
 import { linkChip, linkTarget } from '../chips.js';
 import { openLink, selectTransaction } from '../selection.js';
 import { createdNote } from '../context.js';
-import {
-  aiAnyOffered, aiFix, aiModelOf, aiModelPicker, aiProvider,
-} from '../workspace/models.js';
-import { aiUsd } from '../workspace/models.js';
+import { aiAnyOffered, aiFix, aiModelOf, aiModelPicker, aiProvider, aiUsd } from '../workspace/models.js';
 import { renderProposals } from './proposals.js';
 import {
   childrenByParent, firstLeafFrom, pathToActive, siblingsOf,

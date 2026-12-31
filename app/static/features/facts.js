@@ -9,8 +9,10 @@
 // menus of calendars and contacts serve New and Sources too.
 
 import { accEl, pressable } from '../core/dom.js';
-import { DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR } from '../core/format.js';
-import { amountText, compareText, dayStart, daysBetween, parseAmount, parseDate } from '../core/format.js';
+import {
+  DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR, amountText, compareText, dayStart, daysBetween, parseAmount,
+  parseDate,
+} from '../core/format.js';
 import { t } from '../core/text.js';
 import { entities, parseContact, projects } from '../model/entities.js';
 import { factsOf, withFact } from '../model/blueprint.js';

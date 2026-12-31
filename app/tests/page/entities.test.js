@@ -112,7 +112,7 @@ test("the source of an email is its account's", () => {
   equal([sourceKeyOf({ kind: 'email', source: { remote: { account: 'g' } } }), sourceKeyOf({ kind: 'email', source: null })], ['g\nemail', null]);
 });
 
-test("the source of an event is the Google calendar its own syncs with", () => {
+test('the source of an event is the Google calendar its own syncs with', () => {
   vault(
     { id: 'family', kind: 'calendar', source: { remote: { account: 'g', remote: [{ 'calendar-id': 'fam@google' }] } } },
     { id: 'own', kind: 'calendar', source: { created: {} } }, { id: 'half', kind: 'calendar', source: { remote: { account: 'g', remote: [] } } },

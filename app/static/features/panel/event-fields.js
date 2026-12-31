@@ -6,8 +6,10 @@
 // status (`statusField`).
 
 import { accEl } from '../../core/dom.js';
-import { DATE_FORMAT, durationText, isoInstant, localDay, parseDate } from '../../core/format.js';
-import { addDays, daysBetween, timeFormatIn, zonedInstant, zonedTime } from '../../core/format.js';
+import {
+  DATE_FORMAT, addDays, daysBetween, durationText, isoInstant, localDay, parseDate, timeFormatIn,
+  zonedInstant, zonedTime,
+} from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { entities } from '../../model/entities.js';
 import { writableTaskList } from '../../model/calendar.js';

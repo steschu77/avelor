@@ -14,12 +14,9 @@
 // stale until Update. A fetch runs as a job; the page follows its `job` events
 // to read the matches again.
 
-import { $, accEl, keyedList, oncePerFrame, placeChildren } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
+import { $, accEl, keyedList, oncePerFrame, placeChildren, pressable, titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
-import { addMonths, isoInstant, localDay, shortMonthDate } from '../../core/format.js';
-import { pageDate } from '../../core/format.js';
+import { addMonths, isoInstant, localDay, pageDate, shortMonthDate } from '../../core/format.js';
 import { shortcutText } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { canRun, store } from '../../model/state.js';

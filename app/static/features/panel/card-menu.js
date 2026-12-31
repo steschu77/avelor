@@ -4,8 +4,7 @@
 // opens, so what it offers is what the host may do now.
 
 import { registerAction, runAction } from '../../core/actions.js';
-import { accEl } from '../../core/dom.js';
-import { titled } from '../../core/dom.js';
+import { accEl, titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';

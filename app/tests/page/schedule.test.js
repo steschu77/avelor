@@ -93,7 +93,7 @@ test('the occurrences before a day are left out, and count', () => {
   equal(starts.map(localDay), ['2027-03-01', '2027-03-08']);
 });
 
-test("a timed one keeps its time on the clock of its zone", () => {
+test('a timed one keeps its time on the clock of its zone', () => {
   const first = new Date('2027-03-22T09:00:00Z');
   const starts = scheduleStarts(first, ['RRULE:FREQ=WEEKLY;COUNT=3'], FOREVER, { zone: 'Europe/Berlin' });
   equal(starts.map(isoInstant), ['2027-03-22T09:00:00Z', '2027-03-29T08:00:00Z', '2027-04-05T08:00:00Z']);

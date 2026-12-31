@@ -53,7 +53,7 @@ test('what is pending stands apart, the newest first', () => {
   equal([titles(book.entries), book.pending.map(entry => entry.transaction.id), book.pendingSum, book.balance], [[['a', 100]], ['q', 'p'], -12.5, 100]);
 });
 
-test("a balance once what is pending and expected is through", () => {
+test('a balance once what is pending and expected is through', () => {
   equal(balanceOn({ balance: 100, pendingSum: -12.5 }, [{ amount: -50.25 }, { amount: 20 }]), 57.25);
   equal(balanceOn({ balance: null, pendingSum: 0 }, []), null);
 });

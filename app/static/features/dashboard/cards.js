@@ -15,8 +15,7 @@
 // task dragged to another column of the Tasks card takes its status
 // (`editEntityLocal`).
 
-import { accEl } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
+import { accEl, pressable } from '../../core/dom.js';
 import { runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import {

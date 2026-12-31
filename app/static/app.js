@@ -11,8 +11,7 @@
 // (features/context.js). A module that only declares names runs when
 // another first imports it.
 
-import { rpcCall } from './core/rpc.js';
-import { rpcOn } from './core/rpc.js';
+import { rpcCall, rpcOn } from './core/rpc.js';
 import { store } from './model/state.js';
 import { isDirty } from './model/documents.js';
 import './model/events.js';
@@ -45,9 +44,7 @@ import './features/layout.js';
 import './features/window.js';
 import './features/welcome.js';
 import { scheduleRenderSidebar } from './features/sidebar.js';
-import { initDocumentsLens } from './features/lenses/documents.js';
-import { revealInDocuments } from './features/lenses/documents.js';
-import { getDocRows } from './features/lenses/documents.js';
+import { getDocRows, initDocumentsLens, revealInDocuments } from './features/lenses/documents.js';
 import { restoreSelection } from './features/selection.js';
 import './features/lenses/assistant.js';
 import './features/lenses/timeline.js';

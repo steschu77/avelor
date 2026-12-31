@@ -2,8 +2,7 @@
 // Ctrl+Enter do on it (ui.md#keys-and-actions); `replaceVaultPage` shows it in
 // place of the one shown as it opens, and a change fills the page in place.
 
-import { $ } from '../core/dom.js';
-import { accEl, oncePerFrame, placeChildren } from '../core/dom.js';
+import { $, accEl, oncePerFrame, placeChildren } from '../core/dom.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
@@ -69,7 +68,7 @@ const vaultOpTitles = {
   about: t('about.name'),
   trash: t('vault_op.trash'),
 };
-const vaultAreaTitle = $("vault-area-title");
+const vaultAreaTitle = $('vault-area-title');
 
 // Selecting an op titles the vault area and expands it; each op renders its
 // own body, a view (`registerView`) at once. Ops without a sidebar entry
@@ -78,7 +77,7 @@ export function openVaultOp(op, title) {
   const { vault_op, vault_expanded } = store.getState();
   vaultAreaTitle.textContent = title ?? vaultOpTitles[op];
   if (vault_op !== op) {
-    $("vault-area-body").replaceChildren();
+    $('vault-area-body').replaceChildren();
     store.setState({ vault_op: op });
   }
   store.setState({ vault_expanded: true });
@@ -144,7 +143,7 @@ export function closeVaultArea() {
   store.setState({ vault_expanded: false });
 }
 
-$("vault-area-close-btn").addEventListener('click', closeVaultArea);
+$('vault-area-close-btn').addEventListener('click', closeVaultArea);
 
 // ----------------------------------------------------------------------------
 // A list + detail page (the Sources and AI models pages): the list of items

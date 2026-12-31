@@ -10,13 +10,10 @@
 
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { store } from './state.js';
-import { showError } from './state.js';
+import { showError, store } from './state.js';
 import { commitExistingSelection } from './selection.js';
-import { entities } from './entities.js';
-import { threadMembers, threads } from './entities.js';
-import { showConflict } from './documents.js';
-import { isDirty, savesInFlight, startReload, trySave } from './documents.js';
+import { entities, threadMembers, threads } from './entities.js';
+import { isDirty, savesInFlight, showConflict, startReload, trySave } from './documents.js';
 
 // ----------------------------------------------------------------------------
 // Structural edits are applied and saved by the host (panel.md#saving-structure),

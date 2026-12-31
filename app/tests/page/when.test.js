@@ -69,7 +69,7 @@ test("a calendar's all-day events limit the days, a recurring one each time, a t
   equal([lane.name, lane.counts, days(...lane.spans)], ['School', 'cant', [['2027-07-05', '2027-07-05'], ['2027-07-12', '2027-07-12']]]);
 });
 
-test("a lane counted only leaves out the days outside its events, and says what lies around", () => {
+test('a lane counted only leaves out the days outside its events, and says what lies around', () => {
   vault({ id: 'holidays', kind: 'calendar', title: 'Holidays' }, event('first', 'holidays', '2027-07-05', '2027-07-12'), event('second', 'holidays', '2027-07-20', '2027-07-28'));
   const project = { sketch: sketch(JULY, 5), lanes: [{ calendar: 'holidays', counts: 'only' }] };
   const [lane] = whenOf(project).lanes;

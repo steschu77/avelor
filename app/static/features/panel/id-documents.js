@@ -10,8 +10,7 @@
 // Link... and Remove. Each writes the contact's own fields by path
 // (`setFieldsLocal`), an item's as `id-documents.<its id>.<key>`.
 
-import { accEl } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
+import { accEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, parseDate, relativeDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { registerAction } from '../../core/actions.js';

@@ -11,8 +11,7 @@ import { newGroup, rpcCall } from '../core/rpc.js';
 import { createCache } from '../core/cache.js';
 import { serializeMarkdown } from '../editor/markdown.js';
 import { entities, projects } from './entities.js';
-import { store } from './state.js';
-import { showError } from './state.js';
+import { showError, store } from './state.js';
 import { commitExistingSelection, panelShows } from './selection.js';
 
 const docContent = createCache();

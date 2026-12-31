@@ -19,10 +19,11 @@
 // Add a bank account (its pane under Sources, `addBankAccount`); with accounts,
 // the + beside their count does the same.
 
-import { $, accEl, setAria } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
-import { DAY_MONTH, DAY_MONTH_YEAR, DAY_SHORT_MONTH, MONTH_YEAR, SHORT_MONTH_YEAR } from '../../core/format.js';
-import { amountText, dayStart, everyMidnight, money, signedAmount } from '../../core/format.js';
+import { $, accEl, pressable, setAria } from '../../core/dom.js';
+import {
+  DAY_MONTH, DAY_MONTH_YEAR, DAY_SHORT_MONTH, MONTH_YEAR, SHORT_MONTH_YEAR, amountText, dayStart,
+  everyMidnight, money, signedAmount,
+} from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store, vaultOpen } from '../../model/state.js';

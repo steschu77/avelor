@@ -5,27 +5,25 @@
 // sections; the panel's close, open and expand buttons; F6 between the
 // areas; Tab going round.
 
-import { $ } from '../core/dom.js';
-import { setAria } from '../core/dom.js';
-import { titled } from '../core/dom.js';
+import { $, setAria, titled } from '../core/dom.js';
 import { registerAction, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { savePrefs, store } from '../model/state.js';
 import { closeVaultArea, openVaultOp, registerVaultPage } from '../ui/page.js';
 
 const root = document.documentElement;
-const shell = document.querySelector(".shell");
-const topbar = document.querySelector(".topbar");
-const main = $("main");
-const panel = $("panel");
-const sidebar = $("sidebar");
-const sidebarDivider = $("sidebar-divider");
-const panelContext = panel.querySelector(".panel__context");
-const panelDivider = $("panel-divider");
-const contextDivider = $("context-divider");
-const btnClose = $("doc-close-btn");
-const btnOpen = $("panel-open-btn");
-const btnExpand = $("doc-expand-btn");
+const shell = document.querySelector('.shell');
+const topbar = document.querySelector('.topbar');
+const main = $('main');
+const panel = $('panel');
+const sidebar = $('sidebar');
+const sidebarDivider = $('sidebar-divider');
+const panelContext = panel.querySelector('.panel__context');
+const panelDivider = $('panel-divider');
+const contextDivider = $('context-divider');
+const btnClose = $('doc-close-btn');
+const btnOpen = $('panel-open-btn');
+const btnExpand = $('doc-expand-btn');
 
 let draggingSidebar = false;
 let draggingPanel = false;
@@ -34,20 +32,20 @@ let draggingContext = false;
 let sidebarWidth = 232;
 let panelWidth = 400;
 let contextWidth = 400;
-let vaultMode = "normal";
+let vaultMode = 'normal';
 
 function applyVaultLayout() {
   /* the list keeps its width in both modes */
-  root.style.setProperty("--w-vault-list", `${sidebarWidth}px`);
+  root.style.setProperty('--w-vault-list', `${sidebarWidth}px`);
   applyInert();
 
-  if (vaultMode === "expanded") {
-    sidebar.classList.add("is-expanded");
-    root.style.setProperty("--w-sidebar", "100vw");
+  if (vaultMode === 'expanded') {
+    sidebar.classList.add('is-expanded');
+    root.style.setProperty('--w-sidebar', '100vw');
   }
-  else if (vaultMode === "normal") {
-    sidebar.classList.remove("is-expanded");
-    root.style.setProperty("--w-sidebar", `${sidebarWidth}px`);
+  else if (vaultMode === 'normal') {
+    sidebar.classList.remove('is-expanded');
+    root.style.setProperty('--w-sidebar', `${sidebarWidth}px`);
   }
 }
 
@@ -56,37 +54,37 @@ function applyVaultLayout() {
 // last two are still there, past the window's edge.
 function applyInert() {
   const { panel_size } = store.getState();
-  const covered = vaultMode === "expanded";
-  for (const el of [topbar, main]) el.toggleAttribute("inert", covered);
-  panel.toggleAttribute("inert", covered || panel_size === "closed");
-  panelContext.toggleAttribute("inert", panel_size !== "expanded" && panel_size !== "chat");
+  const covered = vaultMode === 'expanded';
+  for (const el of [topbar, main]) el.toggleAttribute('inert', covered);
+  panel.toggleAttribute('inert', covered || panel_size === 'closed');
+  panelContext.toggleAttribute('inert', panel_size !== 'expanded' && panel_size !== 'chat');
 }
 
 function applyPanelLayout() {
   const { panel_size } = store.getState();
   applyInert();
-  panel.classList.toggle("is-expanded", panel_size === "expanded");
-  panel.classList.toggle("is-chat", panel_size === "chat");
-  if (panel_size === "closed") {
-    root.style.setProperty("--w-panel", "0px");
-    root.style.setProperty("--o-panel", `${panelWidth}px`);
+  panel.classList.toggle('is-expanded', panel_size === 'expanded');
+  panel.classList.toggle('is-chat', panel_size === 'chat');
+  if (panel_size === 'closed') {
+    root.style.setProperty('--w-panel', '0px');
+    root.style.setProperty('--o-panel', `${panelWidth}px`);
 
     /* disable resizing */
-    panelDivider.style.display = "none";
+    panelDivider.style.display = 'none';
   }
-  else if (panel_size === "expanded") {
-    root.style.setProperty("--w-panel", "100vw");
-    root.style.setProperty("--o-panel", "0px");
+  else if (panel_size === 'expanded') {
+    root.style.setProperty('--w-panel', '100vw');
+    root.style.setProperty('--o-panel', '0px');
 
     /* disable resizing */
-    panelDivider.style.display = "none";
+    panelDivider.style.display = 'none';
   }
   else {
     /* normal or half-open: half-open, the panel opens wider over the main
        view by its context column (.panel.is-chat), as it does at full width */
-    root.style.setProperty("--w-panel", `${panelWidth}px`);
-    root.style.setProperty("--o-panel", "0px");
-    panelDivider.style.display = "";
+    root.style.setProperty('--w-panel', `${panelWidth}px`);
+    root.style.setProperty('--o-panel', '0px');
+    panelDivider.style.display = '';
   }
 }
 
@@ -108,7 +106,7 @@ function applySavedWidths(prefs) {
   if (!savedSidebar && !savedPanel && !savedContext) return;
 
   const eased = [shell, main, panel];
-  for (const el of eased) el.classList.add("is-resizing");
+  for (const el of eased) el.classList.add('is-resizing');
   if (savedSidebar) {
     sidebarWidth = clampSidebarWidth(savedSidebar);
     applyVaultLayout();
@@ -119,10 +117,10 @@ function applySavedWidths(prefs) {
   }
   if (savedContext) {
     contextWidth = clampContextWidth(savedContext);
-    root.style.setProperty("--w-expanded-context", `${contextWidth}px`);
+    root.style.setProperty('--w-expanded-context', `${contextWidth}px`);
   }
   void shell.offsetWidth; // the widths take effect while easing is off
-  for (const el of eased) el.classList.remove("is-resizing");
+  for (const el of eased) el.classList.remove('is-resizing');
 }
 applySavedWidths(store.getState().prefs);
 
@@ -134,28 +132,28 @@ function saveWidth(key, width) {
 
 sidebarDivider.addEventListener('mousedown', e => {
   draggingSidebar = true;
-  shell.classList.add("is-resizing");
-  document.body.style.cursor = "col-resize";
+  shell.classList.add('is-resizing');
+  document.body.style.cursor = 'col-resize';
   e.preventDefault();
 });
 
 panelDivider.addEventListener('mousedown', e => {
   const { panel_size } = store.getState();
-  if (panel_size === "normal" || panel_size === "chat") {
+  if (panel_size === 'normal' || panel_size === 'chat') {
     draggingPanel = true;
-    panel.classList.add("is-resizing");
-    main.classList.add("is-resizing");
-    document.body.style.cursor = "col-resize";
+    panel.classList.add('is-resizing');
+    main.classList.add('is-resizing');
+    document.body.style.cursor = 'col-resize';
     e.preventDefault();
   }
 });
 
 contextDivider.addEventListener('mousedown', e => {
   const { panel_size } = store.getState();
-  if (panel_size === "expanded" || panel_size === "chat") {
+  if (panel_size === 'expanded' || panel_size === 'chat') {
     draggingContext = true;
-    panel.classList.add("is-resizing");
-    document.body.style.cursor = "col-resize";
+    panel.classList.add('is-resizing');
+    document.body.style.cursor = 'col-resize';
     e.preventDefault();
   }
 });
@@ -165,7 +163,7 @@ document.addEventListener('mousemove', e => {
     /* the panel ends at the window's right edge, so the context's width is the distance to it;
        half-open, the panel grows with it (.panel.is-chat) */
     contextWidth = clampContextWidth(window.innerWidth - e.clientX);
-    root.style.setProperty("--w-expanded-context", `${contextWidth}px`);
+    root.style.setProperty('--w-expanded-context', `${contextWidth}px`);
   }
   if (draggingSidebar) {
     sidebarWidth = clampSidebarWidth(e.clientX);
@@ -173,7 +171,7 @@ document.addEventListener('mousemove', e => {
   }
   if (draggingPanel) {
     /* half-open, the context column is right of the card */
-    const beside = store.getState().panel_size === "chat" ? contextWidth : 0;
+    const beside = store.getState().panel_size === 'chat' ? contextWidth : 0;
     panelWidth = clampPanelWidth(window.innerWidth - e.clientX - beside);
     applyPanelLayout();
   }
@@ -186,10 +184,10 @@ document.addEventListener('mouseup', () => {
   draggingSidebar = false;
   draggingPanel = false;
   draggingContext = false;
-  shell.classList.remove("is-resizing");
-  panel.classList.remove("is-resizing");
-  main.classList.remove("is-resizing");
-  document.body.style.cursor = "";
+  shell.classList.remove('is-resizing');
+  panel.classList.remove('is-resizing');
+  main.classList.remove('is-resizing');
+  document.body.style.cursor = '';
 });
 
 // A focused grip moves by its arrow keys, a step at a time, in the modes
@@ -209,23 +207,23 @@ gripKeys(sidebarDivider, step => {
 });
 gripKeys(panelDivider, step => {
   const { panel_size } = store.getState();
-  if (panel_size !== "normal" && panel_size !== "chat") return;
+  if (panel_size !== 'normal' && panel_size !== 'chat') return;
   panelWidth = clampPanelWidth(panelWidth - step);
   applyPanelLayout();
   saveWidth('panel_width', panelWidth);
 });
 gripKeys(contextDivider, step => {
   const { panel_size } = store.getState();
-  if (panel_size !== "expanded" && panel_size !== "chat") return;
+  if (panel_size !== 'expanded' && panel_size !== 'chat') return;
   contextWidth = clampContextWidth(contextWidth - step);
-  root.style.setProperty("--w-expanded-context", `${contextWidth}px`);
+  root.style.setProperty('--w-expanded-context', `${contextWidth}px`);
   saveWidth('context_width', contextWidth);
 });
 
 // The vault area's layout follows `vault_expanded` (`openVaultOp`,
 // `closeVaultArea`, ui/page.js).
 store.subscribe(state => state.vault_expanded, vault_expanded => {
-  vaultMode = vault_expanded ? "expanded" : "normal";
+  vaultMode = vault_expanded ? 'expanded' : 'normal';
   applyVaultLayout();
 });
 
@@ -233,7 +231,7 @@ store.subscribe(state => state.vault_expanded, vault_expanded => {
 // its page, and Esc closes it. A tab of Settings is one too, its icon only for
 // Go to. Sources, AI models and Vault stay while a
 // vault opens (Rebuild index opens the same one again).
-const vaultOpNavs = sidebar.querySelectorAll("[data-vault-op]");
+const vaultOpNavs = sidebar.querySelectorAll('[data-vault-op]');
 const NOT_OF_A_VAULT = new Set(['sources', 'models', 'vault']);
 for (const nav of vaultOpNavs) {
   const op = nav.dataset.vaultOp;
@@ -246,67 +244,67 @@ for (const nav of vaultOpNavs) {
   });
 }
 store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vault_op, vault_expanded]) => {
-  for (const nav of vaultOpNavs) setAria(nav, "aria-current", vault_expanded && nav.dataset.vaultOp === vault_op);
+  for (const nav of vaultOpNavs) setAria(nav, 'aria-current', vault_expanded && nav.dataset.vaultOp === vault_op);
 });
 
 // New, its menu of types at the item (`new`, features/new.js)
 $('new-item').addEventListener('click', e => runAction('new', e.currentTarget));
 
 // collapsible sections: a label owns the siblings up to the next label
-for (const section of sidebar.querySelectorAll(".nav-section")) {
-  section.setAttribute("aria-expanded", "true");
+for (const section of sidebar.querySelectorAll('.nav-section')) {
+  section.setAttribute('aria-expanded', 'true');
   section.addEventListener('click', () => {
-    const expanded = section.getAttribute("aria-expanded") !== "true";
-    section.setAttribute("aria-expanded", String(expanded));
-    for (let el = section.nextElementSibling; el && !el.classList.contains("nav-section"); el = el.nextElementSibling) {
+    const expanded = section.getAttribute('aria-expanded') !== 'true';
+    section.setAttribute('aria-expanded', String(expanded));
+    for (let el = section.nextElementSibling; el && !el.classList.contains('nav-section'); el = el.nextElementSibling) {
       el.hidden = !expanded;
     }
   });
 }
 
-for (const btn of sidebar.querySelectorAll(".nav-section__add")) {
+for (const btn of sidebar.querySelectorAll('.nav-section__add')) {
   btn.addEventListener('click', e => e.stopPropagation());
 }
 
 // Close and Open are at the same place, and the focus goes from one to the
 // other, not scrolled to: the panel is still sliding.
 function closePanel() {
-  store.setState({ panel_size: "closed" });
+  store.setState({ panel_size: 'closed' });
   btnOpen.focus({ preventScroll: true });
 }
 function openPanel() {
-  store.setState({ panel_size: "normal" });
+  store.setState({ panel_size: 'normal' });
   btnClose.focus({ preventScroll: true });
 }
 btnClose.addEventListener('click', closePanel);
 btnOpen.addEventListener('click', openPanel);
 
 function toggleFullWidth() {
-  store.setState({ panel_size: store.getState().panel_size === "expanded" ? "normal" : "expanded" });
+  store.setState({ panel_size: store.getState().panel_size === 'expanded' ? 'normal' : 'expanded' });
 }
 btnExpand.addEventListener('click', toggleFullWidth);
 
 registerAction({
   id: 'panel.open', group: 'window', title: t('panel.open_panel'), icon: '#i-panel-right',
-  when: () => store.getState().panel_size === "closed", run: openPanel,
+  when: () => store.getState().panel_size === 'closed', run: openPanel,
 });
 registerAction({
   id: 'panel.close', group: 'window', title: t('panel.close_panel'), icon: '#i-panel-right-contract',
-  when: () => store.getState().panel_size !== "closed", run: closePanel,
+  when: () => store.getState().panel_size !== 'closed', run: closePanel,
 });
 registerAction({
   id: 'panel.full_width', group: 'window', icon: '#i-panel-right-expand',
-  title: () => (store.getState().panel_size === "expanded" ? t('panel.restore') : t('panel.full_width')),
+  title: () => (store.getState().panel_size === 'expanded' ? t('panel.restore') : t('panel.full_width')),
   run: toggleFullWidth,
 });
 
 // The layout follows `panel_size`; the expand button shows and says what it
 // does, Open is there while the panel is closed.
 store.subscribe(state => state.panel_size, panel_size => {
-  btnOpen.hidden = panel_size !== "closed";
-  const icon = panel_size === "expanded" ? "#i-panel-right-contract" : "#i-panel-right-expand";
-  btnExpand.querySelector("use").setAttribute("href", icon);
-  titled(btnExpand, panel_size === "expanded" ? t('panel.restore') : t('panel.expand'));
+  btnOpen.hidden = panel_size !== 'closed';
+  const icon = panel_size === 'expanded' ? '#i-panel-right-contract' : '#i-panel-right-expand';
+  btnExpand.querySelector('use').setAttribute('href', icon);
+  titled(btnExpand, panel_size === 'expanded' ? t('panel.restore') : t('panel.expand'));
   applyPanelLayout();
 });
 

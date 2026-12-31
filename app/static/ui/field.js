@@ -4,8 +4,7 @@
 // patterns, and blocks of rows drawn anew that keep what is typed and the
 // focus (`drawRows`).
 
-import { accEl, keyedList, placeChildren } from '../core/dom.js';
-import { titled } from '../core/dom.js';
+import { accEl, keyedList, placeChildren, titled } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { parseContact } from '../model/entities.js';
 import { iconEl } from './icons.js';

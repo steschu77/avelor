@@ -12,8 +12,7 @@
 // nights and journeys missing show as rows of their own on their days, with
 // Add (features/gaps.js).
 
-import { $, accEl, placeChildren } from '../../core/dom.js';
-import { pressable } from '../../core/dom.js';
+import { $, accEl, placeChildren, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, dayStart, everyMidnight, localDay, shortDate } from '../../core/format.js';
 import { store } from '../../model/state.js';

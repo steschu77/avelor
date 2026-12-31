@@ -10,8 +10,7 @@
 // the project's members to meet it; a trip's nights and journeys missing have
 // Add (features/gaps.js), its other gaps open the event they are about.
 
-import { $, accEl, oncePerFrame } from '../core/dom.js';
-import { pressable } from '../core/dom.js';
+import { $, accEl, oncePerFrame, pressable } from '../core/dom.js';
 import { DATE_FORMAT, amountText } from '../core/format.js';
 import { t } from '../core/text.js';
 import { idDocumentOf, idDocumentState } from '../model/id-documents.js';

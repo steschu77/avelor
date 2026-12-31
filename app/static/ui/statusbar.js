@@ -4,14 +4,12 @@
 // jobs.rs's `Answer`. A file changed outside the app is asked about in a
 // dialog instead (features/conflict.js).
 
-import { accEl } from '../core/dom.js';
-import { titled } from '../core/dom.js';
+import { accEl, titled } from '../core/dom.js';
 import { RpcError, rpcCall, rpcOn } from '../core/rpc.js';
 import { runAction } from '../core/actions.js';
 import { t, textOf } from '../core/text.js';
 import { commitExistingSelection } from '../model/selection.js';
-import { showError, store } from '../model/state.js';
-import { setNotice } from '../model/state.js';
+import { setNotice, showError, store } from '../model/state.js';
 
 const NOTICE_INFO_MS = 6000;
 

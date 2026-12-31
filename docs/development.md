@@ -152,7 +152,7 @@ the order it runs, with the names it imports by the module they come
 from; a module imported for its side effects stands alone. What the
 bundle can't take fails the build, each problem naming its modules:
 an import cycle, a name imported that isn't
-exported, an exported `let`, a write to an import, a name used without
+exported, a module imported in two statements, an exported `let`, a write to an import, a name used without
 its import (`features/x.js uses el, which core/dom.js declares, without
 importing it`), a module in no layer, or one importing from a higher layer
 (`core/dom.js imports from ui/log.js, a higher layer (ui/)`). So does an
