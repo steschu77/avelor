@@ -19,7 +19,7 @@
 // Add a bank account (its pane under Sources, `addBankAccount`); with accounts,
 // the + beside their count does the same.
 
-import { $, accEl, pressable, setAria } from '../../core/dom.js';
+import { $, newEl, pressable, setAria } from '../../core/dom.js';
 import {
   DAY_MONTH, DAY_MONTH_YEAR, DAY_SHORT_MONTH, MONTH_YEAR, SHORT_MONTH_YEAR, amountText, dayStart,
   everyMidnight, money, signedAmount,
@@ -172,7 +172,7 @@ function renderBankLens() {
         : accounts.length ? t('bank.none_here') : t('bank.no_account'))
       : picked.length ? t('bank.none_here')
         : aheadPicked ? t('bank.none_weeks_expected', { n: aheadPicked }) : t('bank.none_weeks');
-    parts.push(accEl('p', 'note bank__none', text));
+    parts.push(newEl('p', 'note bank__none', text));
   }
   showParts(parts);
   markTransaction();
@@ -210,35 +210,35 @@ function renderRecurringView(recurring, accounts, tiles, project) {
 // there are several, their total; each with its balance on `horizon` while
 // payments are `expected` (`tiles`: also the accounts' `ledgers` and the `state`).
 function renderAccounts(accounts, { ledgers, state, expected, horizon }) {
-  const strip = accEl('div', 'bank-accounts');
+  const strip = newEl('div', 'bank-accounts');
   for (const account of accounts) {
     const mine = expected.filter(entry => entry.recurringPayment['recurring-payment'].account === account.id);
     strip.append(renderAccount(account, ledgers.get(account.id), state, mine, horizon));
   }
-  const total = accEl('div', 'bank-total');
-  const head = accEl('div', 'bank-total__head');
-  const add = accEl('button', 'chip chip--action', '+');
+  const total = newEl('div', 'bank-total');
+  const head = newEl('div', 'bank-total__head');
+  const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
   add.title = t('bank.add_account_title');
   add.setAttribute('aria-label', t('bank.add_account'));
   add.dataset.focusKey = 'add-account';
   add.addEventListener('click', () => addBankAccount());
-  head.append(accEl('span', 'label', t('bank.count.accounts', { n: accounts.length })), add);
+  head.append(newEl('span', 'label', t('bank.count.accounts', { n: accounts.length })), add);
   total.append(head);
   if (accounts.length > 1) {
     const currency = currencyOf(accounts);
     const sum = accounts.reduce((n, doc) => n + cents(ledgers.get(doc.id).balance), 0) / 100;
     const pending = accounts.reduce((n, doc) => n + cents(ledgers.get(doc.id).pendingSum), 0) / 100;
     if (currency !== null) {
-      total.append(accEl('span', 'figure', money(sum, currency)));
-      if (pending) total.append(accEl('span', 'meta', t('bank.with_pending', { amount: money(sum + pending, currency) })));
+      total.append(newEl('span', 'figure', money(sum, currency)));
+      if (pending) total.append(newEl('span', 'meta', t('bank.with_pending', { amount: money(sum + pending, currency) })));
       if (expected.length) {
         const ahead = expected.reduce((n, entry) => n + cents(entry.amount), 0) / 100;
         const amount = money(sum + pending + ahead, currency);
-        total.append(accEl('span', 'meta', t('bank.on_day', { amount, day: DAY_SHORT_MONTH.format(horizon) })));
+        total.append(newEl('span', 'meta', t('bank.on_day', { amount, day: DAY_SHORT_MONTH.format(horizon) })));
       }
     } else {
-      total.append(accEl('span', 'meta', t('bank.several_currencies')));
+      total.append(newEl('span', 'meta', t('bank.several_currencies')));
     }
   }
   strip.append(total);
@@ -256,7 +256,7 @@ function renderAccount(account, book, state, expected, horizon) {
   const name = account.title || t('untitled');
   const watch = accountWatch(account.id);
   const key = watch ? watchSourceKey(watch.id) : null;
-  const tile = accEl('button', 'tile bank-account');
+  const tile = newEl('button', 'tile bank-account');
   tile.type = 'button';
   tile.dataset.focusKey = `account:${account.id}`;
   if (key && state.selected_source === key) tile.setAttribute('aria-current', 'true');
@@ -266,7 +266,7 @@ function renderAccount(account, book, state, expected, horizon) {
     if (!key) selectDocument(account.id);
     else selectFilter({ selected_source: store.getState().selected_source === key ? null : key });
   });
-  const type = accEl('span', 'label bank-account__type');
+  const type = newEl('span', 'label bank-account__type');
   type.append(iconEl(KIND_ICONS['bank-account'].icon),
     [TYPES.get(fields.type), fields.bank].filter(Boolean).join(' \u00b7 ') || t('kind.bank_account'));
   const balance = book.balance ?? fields.balance;
@@ -277,11 +277,11 @@ function renderAccount(account, book, state, expected, horizon) {
     end ? t('bank.statement_to', { day: DAY_SHORT_MONTH.format(end) }) : t('bank.no_statement'),
   ];
   const on = expected.length ? balanceOn(book, expected) : null;
-  tile.append(type, accEl('span', 'bank-account__name', name),
-    accEl('span', 'figure', balance != null ? money(balance, fields.currency) : '\u2014'),
-    ...(on == null ? [] : [accEl('span', 'meta bank-account__ahead', t('bank.on_day', { amount: money(on, fields.currency), day: DAY_SHORT_MONTH.format(horizon) }))]),
-    accEl('span', 'meta bank-account__meta', meta.filter(Boolean).join(' \u00b7 ')));
-  const box = accEl('div', 'bank-account-box');
+  tile.append(type, newEl('span', 'bank-account__name', name),
+    newEl('span', 'figure', balance != null ? money(balance, fields.currency) : '\u2014'),
+    ...(on == null ? [] : [newEl('span', 'meta bank-account__ahead', t('bank.on_day', { amount: money(on, fields.currency), day: DAY_SHORT_MONTH.format(horizon) }))]),
+    newEl('span', 'meta bank-account__meta', meta.filter(Boolean).join(' \u00b7 ')));
+  const box = newEl('div', 'bank-account-box');
   box.append(tile);
   if (watch?.enabled) box.append(importButton(watch, name));
   return box;
@@ -291,7 +291,7 @@ function renderAccount(account, book, state, expected, horizon) {
 // job (`importWatch`).
 function importButton(watch, name) {
   const waits = importWaits(watch);
-  const button = accEl('button', 'icon-btn icon-btn--quiet bank-account__import');
+  const button = newEl('button', 'icon-btn icon-btn--quiet bank-account__import');
   button.type = 'button';
   button.append(iconEl(IMPORT_ICON));
   button.title = waits || importLabel(watch);
@@ -317,7 +317,7 @@ function renderProjectSums(transactions, accounts, running) {
     const waiting = pending.filter(take);
     const note = waiting.length ? t('bank.amount_pending', { amount: signedAmount(sum(waiting)) })
       : t('bank.count.transactions', { n: own.length });
-    return stat(label, accEl('span', 'figure', amountText(sign * sum(own))), note);
+    return stat(label, newEl('span', 'figure', amountText(sign * sum(own))), note);
   };
   const net = sum(posted);
   const withPending = sum(counted);
@@ -332,9 +332,9 @@ function renderProjectSums(transactions, accounts, running) {
   return stats(
     side(t('bank.in'), isIn, 1),
     side(t('bank.out'), entry => !isIn(entry), -1),
-    stat(t('bank.net'), accEl('span', 'figure', signedAmount(net)),
+    stat(t('bank.net'), newEl('span', 'figure', signedAmount(net)),
       withPending !== net ? t('bank.with_pending', { amount: signedAmount(withPending) }) : null),
-    ...(monthly.length ? [stat(t('bank.expected'), accEl('span', 'figure', signedAmount(plus + minus)),
+    ...(monthly.length ? [stat(t('bank.expected'), newEl('span', 'figure', signedAmount(plus + minus)),
       plus && minus ? t('bank.a_month_in_out', { plus: signedAmount(plus), minus: signedAmount(minus), recurring })
         : t('bank.a_month', { recurring }))] : []),
     stat(t('props.from'), accounts.map(doc => doc.title || t('untitled')).join(', ') || '\u2014',
@@ -358,16 +358,16 @@ const RECURRING_PAYMENT_SIDES = {
 };
 
 function renderCut(counts, links, recurringCount) {
-  const bar = accEl('div', 'filter-bar');
+  const bar = newEl('div', 'filter-bar');
   for (const [key, label, money] of SIDES) {
     if (!(key in counts)) continue;
     const what = links ? money : RECURRING_PAYMENT_SIDES[key];
-    const toggle = accEl('button', 'type-toggle', label);
+    const toggle = newEl('button', 'type-toggle', label);
     toggle.type = 'button';
     toggle.setAttribute('aria-pressed', String(cut[key]));
     toggle.classList.toggle('is-empty', !counts[key]);
     toggle.title = cut[key] ? what.hide : what.show;
-    toggle.append(accEl('span', 'type-toggle__n', String(counts[key])));
+    toggle.append(newEl('span', 'type-toggle__n', String(counts[key])));
     toggle.addEventListener('click', () => {
       cut[key] = !cut[key];
       renderBankLens();
@@ -457,11 +457,11 @@ function renderFlow(transactions, inCut, ahead, reach) {
 // each side's faint one (what is pending and expected) beyond its posted
 // one: over it for money in, under it for money out.
 function flowWeek() {
-  const week = accEl('span', 'scrub__week');
-  const moneyIn = accEl('span', 'scrub__in');
-  const out = accEl('span', 'scrub__out');
-  moneyIn.append(accEl('i', 'scrub__ahead'), accEl('i'));
-  out.append(accEl('i'), accEl('i', 'scrub__ahead'));
+  const week = newEl('span', 'scrub__week');
+  const moneyIn = newEl('span', 'scrub__in');
+  const out = newEl('span', 'scrub__out');
+  moneyIn.append(newEl('i', 'scrub__ahead'), newEl('i'));
+  out.append(newEl('i'), newEl('i', 'scrub__ahead'));
   week.append(moneyIn, out);
   return week;
 }
@@ -473,12 +473,12 @@ function flowWeek() {
 // expected in the weeks picked. Under a project there is no balance:
 // balances belong to accounts.
 function renderTransactions(shown, accounts, ledgers, project, aheadNote) {
-  const table = accEl('div', project ? 'table bank bank--project' : 'table bank');
-  const head = accEl('div', 'list-row table__head');
-  head.append(accEl('span', 'label', t('docs.date')), accEl('span', 'label', t('bank.transaction')),
-    accEl('span', 'label', t('bank.linked_to')), accEl('span', 'label bank__head-end', t('props.amount')));
-  if (!project) head.append(accEl('span', 'label bank__head-end bank__balance', t('props.balance')));
-  const body = accEl('div', 'table__body');
+  const table = newEl('div', project ? 'table bank bank--project' : 'table bank');
+  const head = newEl('div', 'list-row table__head');
+  head.append(newEl('span', 'label', t('docs.date')), newEl('span', 'label', t('bank.transaction')),
+    newEl('span', 'label', t('bank.linked_to')), newEl('span', 'label bank__head-end', t('props.amount')));
+  if (!project) head.append(newEl('span', 'label bank__head-end bank__balance', t('props.balance')));
+  const body = newEl('div', 'table__body');
   const several = accounts.length > 1;
   const currency = project ? null : currencyOf(accounts);
   let month = null;
@@ -509,8 +509,8 @@ function renderTransactions(shown, accounts, ledgers, project, aheadNote) {
     aheadNote,
   ].filter(Boolean).join(' ');
   if (note) {
-    const foot = accEl('div', 'lens-hidden');
-    foot.append(accEl('span', 'note', note));
+    const foot = newEl('div', 'lens-hidden');
+    foot.append(newEl('span', 'note', note));
     table.append(foot);
   }
   return table;
@@ -538,13 +538,13 @@ function renderMonth(group, accounts, ledgers, currency, project) {
   const pending = group.filter(entry => entry.pending).length;
   const transfers = group.filter(entry => entry.pair).length;
   const net = group.filter(entry => !entry.pending).reduce((n, entry) => n + cents(entry.transaction.amount), 0) / 100;
-  const row = accEl('div', 'list-row group-row');
-  const name = accEl('span', 'bank__group-name');
+  const row = newEl('div', 'list-row group-row');
+  const name = newEl('span', 'bank__group-name');
   const counts = [t('bank.count.transactions', { n: group.length }), transfers ? t('count.transfers', { n: transfers }) : null,
     pending ? t('statement.pending', { n: pending }) : null];
-  name.append(accEl('span', 'group-row__name', MONTH_YEAR.format(first)),
-    accEl('span', 'meta', counts.filter(Boolean).join(' \u00b7 ')));
-  row.append(name, accEl('span'), accEl('span', 'bank__net', signedAmount(net)));
+  name.append(newEl('span', 'group-row__name', MONTH_YEAR.format(first)),
+    newEl('span', 'meta', counts.filter(Boolean).join(' \u00b7 ')));
+  row.append(name, newEl('span'), newEl('span', 'bank__net', signedAmount(net)));
   if (!project) {
     let balance = null;
     if (currency !== null) {
@@ -553,7 +553,7 @@ function renderMonth(group, accounts, ledgers, currency, project) {
         if (before.length) balance = (balance ?? 0) + before.at(-1).balance;
       }
     }
-    row.append(accEl('span', 'meta bank__balance', amountText(balance)));
+    row.append(newEl('span', 'meta bank__balance', amountText(balance)));
   }
   return row;
 }
@@ -569,40 +569,40 @@ function renderRow(entry, several, project) {
   const who = transactionName(transaction, pair);
   const kind = TRANSACTION_TYPES.get(pair ? 'transfer' : transaction.type) ?? '';
   const what = transaction.memo || (!pair && transaction.title && transaction.title !== who ? transaction.title : kind);
-  const row = pressable(accEl('div', `list-row table__row bank__row${entry.pending ? ' bank__row--pending' : ''}`));
+  const row = pressable(newEl('div', `list-row table__row bank__row${entry.pending ? ' bank__row--pending' : ''}`));
   row.dataset.statement = entry.statement.doc_id;
   if (transaction.id) row.dataset.transaction = transaction.id;
   row.title = t('open.named', { name: who });
-  const cell = accEl('span', 'bank__cell');
+  const cell = newEl('span', 'bank__cell');
   const recurringPayment = recurringPaymentOf(transaction);
   const iconPart = iconEl(transactionIcon(pair, recurringPayment), 'table__icon');
   if (recurringPayment) iconPart.setAttribute('aria-label', t('bank.recurring_label', { name: recurringPayment.title || t('untitled') }));
-  cell.append(iconPart, accEl('span', 'row-title', who));
-  if (entry.pending) cell.append(accEl('span', 'chip chip--pending', t('bank.pending_chip')));
+  cell.append(iconPart, newEl('span', 'row-title', who));
+  if (entry.pending) cell.append(newEl('span', 'chip chip--pending', t('bank.pending_chip')));
   const detail = [several ? account.title || t('untitled') : null, what].filter(Boolean).join(' \u00b7 ');
-  if (detail) cell.append(accEl('span', 'meta bank__detail', detail));
-  const link = accEl('span', 'bank__link');
+  if (detail) cell.append(newEl('span', 'meta bank__detail', detail));
+  const link = newEl('span', 'bank__link');
   const to = transaction['linked-to'];
   if (pair) link.append(pairChip(pair));
-  else if (to) link.append(linkTarget(to) ? linkChip(to) : accEl('span', 'meta', '\u2014'));
+  else if (to) link.append(linkTarget(to) ? linkChip(to) : newEl('span', 'meta', '\u2014'));
   else if (recurringPayment) link.append(linkChip(recurringPayment.id));
-  row.append(accEl('span', 'meta', DAY_MONTH.format(new Date(entry.time))), cell, link,
-    accEl('span', `bank__amount${amount > 0 && !pair ? ' bank__amount--in' : ''}`, signedAmount(amount)));
-  if (!project) row.append(accEl('span', 'meta bank__balance', entry.pending ? '' : amountText(entry.balance)));
+  row.append(newEl('span', 'meta', DAY_MONTH.format(new Date(entry.time))), cell, link,
+    newEl('span', `bank__amount${amount > 0 && !pair ? ' bank__amount--in' : ''}`, signedAmount(amount)));
+  if (!project) row.append(newEl('span', 'meta bank__balance', entry.pending ? '' : amountText(entry.balance)));
   return row;
 }
 
 // ----------------------------------------------------------------------------
 // No bank account yet: where transactions come from, and Add a bank account.
 function renderEmpty() {
-  const empty = accEl('div', 'empty bank-empty');
-  const add = accEl('button', 'btn btn--primary', t('bank.add_account'));
+  const empty = newEl('div', 'empty bank-empty');
+  const add = newEl('button', 'btn btn--primary', t('bank.add_account'));
   add.type = 'button';
   add.title = t('bank.add_account_title');
   add.addEventListener('click', addBankAccount);
   empty.append(iconEl(KIND_ICONS['bank-account'].icon, 'empty__icon'),
-    accEl('span', 'empty__title', t('bank.no_accounts')),
-    accEl('p', 'note', t('bank.no_accounts_text')),
+    newEl('span', 'empty__title', t('bank.no_accounts')),
+    newEl('p', 'note', t('bank.no_accounts_text')),
     add);
   return empty;
 }

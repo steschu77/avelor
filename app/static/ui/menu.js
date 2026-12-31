@@ -4,7 +4,7 @@
 // ui/page.js, as app.js imports this file first). An item can open a
 // submenu beside it, one level deep, and ask once more before it runs.
 
-import { accEl } from '../core/dom.js';
+import { newEl } from '../core/dom.js';
 import { iconEl } from './icons.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
@@ -146,10 +146,10 @@ export function menuOnRightClick(el, anchor, items) {
 // takes its focus, and what highlights its first item. `sub`: a submenu's,
 // whose Left goes back.
 function buildMenu(items, options, sub) {
-  const menu = accEl('div', 'menu');
+  const menu = newEl('div', 'menu');
   menu.setAttribute('role', 'menu');
   const menuHead = (text, separator = false) =>
-    accEl('div', 'label menu__head' + (separator ? ' menu__head--sep' : ''), text);
+    newEl('div', 'label menu__head' + (separator ? ' menu__head--sep' : ''), text);
   if (options.head) menu.appendChild(menuHead(options.head));
   const icons = items.some(it => it.icon);
   const checks = items.some(it => it.checked !== undefined);
@@ -179,7 +179,7 @@ function buildMenu(items, options, sub) {
   };
   const menuItem = it => {
     if (it.head) return menuHead(it.head, it.separator);
-    const mi = accEl('div', 'menu__item' + (it.separator ? ' menu__item--sep' : ''));
+    const mi = newEl('div', 'menu__item' + (it.separator ? ' menu__item--sep' : ''));
     mi.id = `menu-item-${++itemIds}`;
     mi.setAttribute('role', checks ? 'menuitemcheckbox' : 'menuitem');
     if (checks) mi.setAttribute('aria-checked', String(!!it.checked));
@@ -189,18 +189,18 @@ function buildMenu(items, options, sub) {
       mi.setAttribute('aria-expanded', 'false');
     }
     if (checks) {
-      const check = accEl('span', it.checked ? 'menu__check is-checked' : 'menu__check');
+      const check = newEl('span', it.checked ? 'menu__check is-checked' : 'menu__check');
       mi.appendChild(check);
     }
     if (icons) mi.appendChild(iconEl(it.icon ?? ''));
-    const label = accEl('span', 'menu__label', it.label);
+    const label = newEl('span', 'menu__label', it.label);
     mi.appendChild(label);
     if (it.hint) {
-      const hint = accEl('span', 'menu__hint', it.hint);
+      const hint = newEl('span', 'menu__hint', it.hint);
       mi.appendChild(hint);
     }
-    if (it.desc) mi.appendChild(accEl('span', 'note menu__desc', it.desc));
-    if (it.items) mi.appendChild(accEl('span', 'menu__more', '\u25b8'));
+    if (it.desc) mi.appendChild(newEl('span', 'note menu__desc', it.desc));
+    if (it.items) mi.appendChild(newEl('span', 'menu__more', '\u25b8'));
     if (it.run || it.items) mi.addEventListener('click', () => press(it, mi, false));
     return mi;
   };
@@ -209,7 +209,7 @@ function buildMenu(items, options, sub) {
   // highlight's); with a filter, they scroll below it in a list of their
   // own. Moving the highlight off an item takes back what it opened or
   // armed; the mouse on a submenu's item opens it.
-  const list = options.filter ? accEl('div') : menu;
+  const list = options.filter ? newEl('div') : menu;
   let shown = [];
   let runnable = [];
   let active = -1;
@@ -258,7 +258,7 @@ function buildMenu(items, options, sub) {
     menu.classList.add('menu--filter');
     menu.classList.toggle('menu--rows', !!options.filter.rows);
     list.className = 'menu__list';
-    filter = accEl('input', 'input menu__filter');
+    filter = newEl('input', 'input menu__filter');
     filter.type = 'text';
     const { placeholder = '', extra, rows, value = '' } = options.filter;
     filter.placeholder = placeholder;
@@ -314,7 +314,7 @@ export function dropBox(button, label, hint = '') {
   button.type = 'button';
   button.className = 'drop-box';
   button.setAttribute('aria-haspopup', 'menu');
-  button.replaceChildren(accEl('span', 'drop-box__label', label), ...(hint ? [accEl('span', 'meta', hint)] : []),
+  button.replaceChildren(newEl('span', 'drop-box__label', label), ...(hint ? [newEl('span', 'meta', hint)] : []),
     iconEl('#i-chevron-down', 'drop-box__caret'));
   return button;
 }

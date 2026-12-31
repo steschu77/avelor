@@ -2,12 +2,12 @@
 // off, or ticks a row. Its mark is drawn by the CSS while it is pressed. A
 // real checkbox takes the class `check` and looks the same.
 
-import { accEl, titled } from '../core/dom.js';
+import { newEl, titled } from '../core/dom.js';
 
 // A check that calls `onToggle` on a click (null: one that is always on);
 // `setCheck` shows its state.
 export function checkButton(onToggle) {
-  const check = accEl('button', 'check');
+  const check = newEl('button', 'check');
   check.type = 'button';
   check.addEventListener('click', onToggle);
   return check;

@@ -6,7 +6,7 @@
 
 import { t } from '../../core/text.js';
 import { vaultSettings } from '../../model/entities.js';
-import { setFieldsLocal } from '../../model/structure.js';
+import { setFields } from '../../model/structure.js';
 import { CLASSIFICATIONS } from '../workspace/models.js';
 
 // `doc`'s classification: `own` (null: none), `fallback` (what it has
@@ -22,7 +22,7 @@ export function classificationOf(doc) {
   const name = value => CLASSIFICATIONS.find(([v]) => v === value)?.[1] ?? value;
   const means = value => CLASSIFICATIONS.find(([v]) => v === value)?.[2] ?? '';
   const set = value => {
-    if (value !== own) setFieldsLocal(doc.doc_id, { classification: value });
+    if (value !== own) setFields(doc.doc_id, { classification: value });
   };
   const choices = [
     { label: byKind ? t('class.type_s', { name: name(fallback) }) : t('class.vault_s', { name: name(fallback) }), checked: !own, run: () => set(null) },

@@ -4,13 +4,13 @@
 // are model/structure.js's, a card's actions and menu
 // features/panel/card-menu.js's, what a card shows of its entity
 // features/panel/details.js's.
-// app.js reaches into `msgControllers` for the cards' dirty dots, and
+// app.js reaches into `shownCards` for the cards' dirty dots, and
 // features/header.js leaves edit mode; autosave lives in
 // model/documents.js and covers every editor in edit mode.
 
 import { registerAction, runAction } from '../../core/actions.js';
 import { newGroup } from '../../core/rpc.js';
-import { $, accEl, oncePerFrame, placeChildren, pressable } from '../../core/dom.js';
+import { $, newEl, oncePerFrame, placeChildren, pressable } from '../../core/dom.js';
 import { DAY_LONG_MONTH_YEAR, WEEKDAY_LONG, dayStart, fileSize, relativeDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
@@ -29,8 +29,8 @@ import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
 import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
 import {
-  createThreadLocal, joinProjectLocal, joinThreadLocal, leaveProjectLocal, selectionWithout, setLabelsLocal,
-  setLinkLocal, setTitleLocal, structureCall,
+  createThread, joinProject, joinThread, leaveProject, selectionWithout, setLabels,
+  setLink, setTitle, structureCall,
 } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
 import { KIND_ICONS, docIcon, fileIcon, iconEl } from '../../ui/icons.js';
@@ -46,7 +46,7 @@ import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
 import { photoButton, renderPhotoButton } from './contact-photo.js';
 import { renderCardDetails } from './details.js';
 
-export const msgControllers = new Map(); // doc_id -> controller
+export const shownCards = new Map(); // doc_id -> controller
 let activeEditId = null; // the one card currently in edit mode, or null
 
 let renderedThreadId = null;
@@ -67,7 +67,7 @@ const threadPathEl = $('thread-path');
 const threadTitleEl = $('thread-title');
 const threadRenameBtn = $('thread-rename-btn');
 const threadProjectEl = $('thread-project');
-const threadMessagesEl = $('thread-messages');
+const threadCardsEl = $('thread-messages');
 const docContentEl = $('doc-content');
 const dayWeekdayEl = $('day-weekday');
 // New event on the day shown (`new.event`, features/new.js)
@@ -90,12 +90,12 @@ let dayOverdueHeadEl = null;
 // ----------------------------------------------------------------------------
 // The panel's two drop zones: panel.md#structural-edits. Members are
 // ordered by date, so there is no drop position to pick.
-attachDropZone(threadMessagesEl, doc_id => {
-  if (renderedThreadId) joinThreadLocal(doc_id, renderedThreadId);
+attachDropZone(threadCardsEl, doc_id => {
+  if (renderedThreadId) joinThread(doc_id, renderedThreadId);
 });
 
 attachDropZone(docContentEl, doc_id => {
-  if (renderedDocId) createThreadLocal(renderedDocId, doc_id);
+  if (renderedDocId) createThread(renderedDocId, doc_id);
 });
 
 // The thread header's pen renames the thread shown (`renameEntity`), and
@@ -115,8 +115,8 @@ threadTitleEl.addEventListener('click', () => {
 export function renameSelected() {
   const state = store.getState();
   if (state.panel_size === 'closed') return false;
-  const focused = [...msgControllers.values()].find(c => c.card.contains(document.activeElement));
-  const controller = focused ?? msgControllers.get(state.selected_new ?? state.selected_entity);
+  const focused = [...shownCards.values()].find(c => c.card.contains(document.activeElement));
+  const controller = focused ?? shownCards.get(state.selected_new ?? state.selected_entity);
   if (controller && !controller.renameBtn.hidden) {
     renameEntity(controller.doc_id, controller.titleEl);
     return true;
@@ -135,9 +135,9 @@ export function renameSelected() {
 // saved first -- the save reaches the host before the delete, and if the
 // delete fails, no edit is lost. A task's subtasks go with it. The delete is said with Undo, which selects
 // the entity again where it was, in the lens shown.
-function deleteEntityLocal(doc_id, thread_id) {
+function deleteEntity(doc_id, thread_id) {
   if (!entities.has(doc_id)) return;
-  if (activeEditId === doc_id) setMessageEditMode(doc_id, false);
+  if (activeEditId === doc_id) setCardEditMode(doc_id, false);
   const title = entities.get(doc_id).title || t('untitled');
   const n = linksOf(doc_id).subtasks.length;
   const said = n ? t('undo.delete_with_subtasks', { title, n }) : t('undo.delete_entity', { title });
@@ -157,13 +157,13 @@ function renderCardChips(doc_id, row) {
   if (!doc) return;
   const { projects: projectIds = [], labels = [], writable } = doc;
   const chips = [
-    ...projectChips(projectIds, writable ? project_id => leaveProjectLocal(doc_id, project_id) : null),
-    ...labelChips(labels, writable ? next => setLabelsLocal(doc_id, next) : null),
+    ...projectChips(projectIds, writable ? project_id => leaveProject(doc_id, project_id) : null),
+    ...labelChips(labels, writable ? next => setLabels(doc_id, next) : null),
   ];
   if (writable) {
     chips.push(addChip({ projects: projectIds, labels }, {
-      onJoin: project_id => joinProjectLocal(doc_id, project_id),
-      onAddLabel: label => setLabelsLocal(doc_id, [...labels, label]),
+      onJoin: project_id => joinProject(doc_id, project_id),
+      onAddLabel: label => setLabels(doc_id, [...labels, label]),
     }));
   }
   drawRows(row, chips.map(chip => [`${chip.dataset.project ?? ''}\n${chip.textContent}`, chip]), () => renderCardChips(doc_id, row));
@@ -191,11 +191,11 @@ function renderCardLinks(doc_id, row) {
   const writable = id => (entities.get(id) ?? threads.get(id))?.writable;
   const rows = [];
   const add = (key, id, options) => rows.push([key, linkChip(id, { key, ...options })]);
-  if (to) add(`to:${to}`, to, { onRemove: writable(doc_id) ? () => setLinkLocal(doc_id, null) : null });
+  if (to) add(`to:${to}`, to, { onRemove: writable(doc_id) ? () => setLink(doc_id, null) : null });
   for (const id of from) {
     const doc = entities.get(id);
     if (isAiConversation(doc) || doc?.document?.original) continue;
-    add(`from:${id}`, id, { incoming: true, onRemove: writable(id) ? () => setLinkLocal(id, null) : null });
+    add(`from:${id}`, id, { incoming: true, onRemove: writable(id) ? () => setLink(id, null) : null });
   }
   items.forEach((item, i) => add(`item:${item.doc_id}:${item.transaction ?? `at-${i}`}`, item.doc_id, {
     incoming: true,
@@ -216,20 +216,20 @@ function renderCardAttachments(doc_id, block) {
   for (const doc of attachmentsOf(doc_id)) {
     const { id, document: { original } } = doc;
     const name = original.name ?? original.file ?? '';
-    const row = accEl('div', 'msg__attachment');
+    const row = newEl('div', 'msg__attachment');
     row.title = t('panel.double_click_open', { name });
-    const title = accEl('button', 'chip__name row-title', doc.title || name);
+    const title = newEl('button', 'chip__name row-title', doc.title || name);
     title.type = 'button';
     title.dataset.focusKey = `attachment:${id}`;
     title.addEventListener('click', () => selectById(id));
-    const open = accEl('button', 'icon-btn icon-btn--quiet');
+    const open = newEl('button', 'icon-btn icon-btn--quiet');
     open.type = 'button';
     open.title = t('file.open');
     open.dataset.focusKey = `attachment:${id}:open`;
     open.append(iconEl('#i-open'));
     open.addEventListener('click', () => openOriginal(id));
     const facts = [original.size != null ? fileSize(original.size) : '', original.encrypted ? t('file.encrypted') : ''];
-    const size = accEl('span', 'meta', facts.filter(Boolean).join(' \u00b7 '));
+    const size = newEl('span', 'meta', facts.filter(Boolean).join(' \u00b7 '));
     row.append(iconEl(fileIcon(name)), title, size, open);
     row.addEventListener('dblclick', e => {
       if (!e.target.closest('button')) openOriginal(id);
@@ -266,7 +266,7 @@ function fillCardBlock(el, render, doc) {
 // The card's elements of the blocks at `place`, filled for `doc`.
 function cardBlocksAt(place, doc) {
   return cardBlocks.filter(block => block.place === place).map(({ className, render }) => {
-    const el = accEl('div', className);
+    const el = newEl('div', className);
     fillCardBlock(el, render, doc);
     return { el, render };
   });
@@ -278,7 +278,7 @@ function cardBlocksAt(place, doc) {
 // rebuilding the cards (and their editors); subscribed below.
 const refreshCardChips = oncePerFrame(() => {
   renderThreadProjects();
-  for (const controller of msgControllers.values()) {
+  for (const controller of shownCards.values()) {
     renderCardHead(controller);
     for (const { el, render } of controller.blocks) fillCardBlock(el, render, entities.get(controller.doc_id));
     renderCardDetails(controller.detailsEl, entities.get(controller.doc_id), controller.occurrence);
@@ -332,7 +332,7 @@ function renderCardHead(controller) {
 // options the title is focused with.
 function renameEntity(id, titleEl, focus) {
   const current = () => (entities.get(id) ?? threads.get(id))?.title ?? '';
-  editTextInPlace(titleEl, current, title => setTitleLocal(id, title), focus);
+  editTextInPlace(titleEl, current, title => setTitle(id, title), focus);
 }
 
 // ----------------------------------------------------------------------------
@@ -349,14 +349,14 @@ function renderCardThreads(doc_id, line) {
     line.replaceChildren();
     return;
   }
-  const label = accEl('span', 'label', t('panel.threads'));
+  const label = newEl('span', 'label', t('panel.threads'));
   line.replaceChildren(label, ...ids.map(thread_id => threadChip(doc_id, thread_id)));
 }
 
 // The thread `thread_id` of the card `doc_id` as a chip: its icon and
 // title, marked if it is the one shown, else a button that shows it.
 function threadChip(doc_id, thread_id) {
-  const chip = accEl('span', 'chip');
+  const chip = newEl('span', 'chip');
   const icon = iconEl(KIND_ICONS.thread.icon);
   const title = threads.get(thread_id)?.title || t('untitled');
   if (thread_id === renderedThreadId) {
@@ -365,7 +365,7 @@ function threadChip(doc_id, thread_id) {
     chip.append(icon, title);
     return chip;
   }
-  const name = accEl('button', 'chip__name', title);
+  const name = newEl('button', 'chip__name', title);
   name.type = 'button';
   name.title = t('panel.show_thread');
   name.addEventListener('click', () => switchThread(doc_id, thread_id));
@@ -423,21 +423,21 @@ function renderPanel(selected) {
     } else if (dayRows.has(state.selected_entity)) {
       refreshDay(); // a task's row selected: it opens into its card
     } else if (state.selected_entity !== focusedDocId) {
-      focusMessage(state.selected_entity);
+      focusCard(state.selected_entity);
     }
   } else if (mode === 'leg') {
     if (stale || state.selected_leg.join() !== renderedLeg.join()) {
       renderedRev = state.cards_rev;
       renderLeg(state.selected_leg, state.selected_entity);
     } else if (state.selected_entity !== focusedDocId) {
-      focusMessage(state.selected_entity);
+      focusCard(state.selected_entity);
     }
   } else if (mode === 'thread') {
     if (stale || state.selected_thread !== renderedThreadId) {
       renderedRev = state.cards_rev;
       renderThread(state.selected_thread, state.selected_entity);
     } else if (state.selected_entity !== focusedDocId) {
-      focusMessage(state.selected_entity);
+      focusCard(state.selected_entity);
     }
   } else if (mode === 'document') {
     if (stale || state.selected_entity !== renderedDocId) {
@@ -463,7 +463,7 @@ function renderPanel(selected) {
 function focusedButton() {
   const el = document.activeElement;
   const focusKey = el?.dataset.focusKey;
-  const shown = focusKey && [...msgControllers].find(([, { card }]) => card.contains(el));
+  const shown = focusKey && [...shownCards].find(([, { card }]) => card.contains(el));
   return shown ? { el, focusKey, doc_id: shown[0] } : null;
 }
 
@@ -471,7 +471,7 @@ function focusedButton() {
 // and nothing else took it.
 function focusAgain({ el, focusKey, doc_id }) {
   if (el.isConnected || document.activeElement !== document.body) return;
-  const card = msgControllers.get(doc_id)?.card;
+  const card = shownCards.get(doc_id)?.card;
   const again = card && [...card.querySelectorAll('[data-focus-key]')].find(one => one.dataset.focusKey === focusKey);
   again?.focus({ preventScroll: true });
 }
@@ -483,17 +483,17 @@ function focusAgain({ el, focusKey, doc_id }) {
 // built again until it is left, whatever else changes.
 function renderNewCard(doc) {
   const { doc_id } = doc;
-  destroyMessageController(doc_id); // the day may list it already
+  destroyCard(doc_id); // the day may list it already
   renderedNew = doc_id;
   let shown = false;
   let begun = false;
   const edit = () => {
     shown = true;
-    if (begun || !msgControllers.has(doc_id)) return;
+    if (begun || !shownCards.has(doc_id)) return;
     begun = true;
-    if (getMeta(doc_id)?.editable) setMessageEditMode(doc_id, true, false);
+    if (getMeta(doc_id)?.editable) setCardEditMode(doc_id, true, false);
   };
-  const controller = createMessageController(doc, { onShown: edit });
+  const controller = createCard(doc, { onShown: edit });
   if (shown) edit();
   panelNewViewEl.append(controller.card);
   controller.titleEl.addEventListener('keydown', e => {
@@ -504,7 +504,7 @@ function renderNewCard(doc) {
   // is inert until every subscriber has heard of the change (`applyInert`,
   // features/layout.js).
   queueMicrotask(() => {
-    if (msgControllers.get(doc_id) === controller) renameEntity(doc_id, controller.titleEl, { preventScroll: true });
+    if (shownCards.get(doc_id) === controller) renameEntity(doc_id, controller.titleEl, { preventScroll: true });
   });
 }
 
@@ -514,7 +514,7 @@ function dropNewCard() {
   const doc_id = renderedNew;
   endTyping(doc_id);
   renderedNew = null;
-  destroyMessageController(doc_id);
+  destroyCard(doc_id);
   reportEditing();
   if (renderedDay) renderedRev = -1; // it may list others now (`refreshDay`)
 }
@@ -522,7 +522,7 @@ function dropNewCard() {
 // A title or a field being typed in the card `doc_id` is written.
 function endTyping(doc_id) {
   const el = document.activeElement;
-  if (msgControllers.get(doc_id)?.card.contains(el)) el.blur();
+  if (shownCards.get(doc_id)?.card.contains(el)) el.blur();
 }
 
 // Leave the new entity's card where it shows (Esc, closing the panel or the
@@ -533,7 +533,7 @@ export async function leaveNewCard() {
   const { selected_new } = store.getState();
   if (!selected_new) return;
   endTyping(selected_new);
-  setMessageEditMode(selected_new, false);
+  setCardEditMode(selected_new, false);
   await reportEditing(selected_new);
   if (store.getState().selected_new === selected_new) setSelection({ selected_new: null });
 }
@@ -545,7 +545,7 @@ export async function finishNewCard(send) {
   const { selected_new } = store.getState();
   if (!selected_new) return send();
   endTyping(selected_new);
-  setMessageEditMode(selected_new, false);
+  setCardEditMode(selected_new, false);
   const sent = send();
   await reportEditing(selected_new);
   if (store.getState().selected_new === selected_new) {
@@ -558,12 +558,12 @@ export async function finishNewCard(send) {
 // Tears down every rendered card -- its editor, content subscription, and
 // save state registration -- and empties the card containers.
 function destroyRenderedCards() {
-  for (const doc of renderedMembers) destroyMessageController(doc.doc_id);
-  if (renderedDocId) destroyMessageController(renderedDocId);
-  for (const doc_id of renderedDayIds) destroyMessageController(doc_id);
-  for (const doc_id of renderedLeg) destroyMessageController(doc_id);
+  for (const doc of renderedMembers) destroyCard(doc.doc_id);
+  if (renderedDocId) destroyCard(renderedDocId);
+  for (const doc_id of renderedDayIds) destroyCard(doc_id);
+  for (const doc_id of renderedLeg) destroyCard(doc_id);
   docContentEl.replaceChildren();
-  threadMessagesEl.replaceChildren();
+  threadCardsEl.replaceChildren();
   dayCardsEl.replaceChildren();
   legCardsEl.replaceChildren();
   focusedDocId = null;
@@ -588,26 +588,26 @@ function renderEmpty() {
 
 // A note in place of cards (`.empty`): an icon, a title and a hint.
 function emptyNote(icon, title, hint) {
-  const empty = accEl('div', 'empty');
+  const empty = newEl('div', 'empty');
 
-  const iconBox = accEl('div', 'empty__icon');
+  const iconBox = newEl('div', 'empty__icon');
   iconBox.append(iconEl(icon));
   empty.appendChild(iconBox);
 
-  const titleEl = accEl('div', 'empty__title', title);
+  const titleEl = newEl('div', 'empty__title', title);
   empty.appendChild(titleEl);
 
-  const hintEl = accEl('div', '', hint);
+  const hintEl = newEl('div', '', hint);
   empty.appendChild(hintEl);
 
   return empty;
 }
 
 // ----------------------------------------------------------------------------
-// Rebuilds the thread panel for `threadId` and focuses (and scrolls to)
+// Rebuilds the thread panel for `thread_id` and focuses (and scrolls to)
 // `focusDocId`'s card. Only called by renderPanel.
-function renderThread(threadId, focusDocId) {
-  const thread = threads.get(threadId);
+function renderThread(thread_id, focusDocId) {
+  const thread = threads.get(thread_id);
   if (!thread) return;
 
   threadIconEl.firstChild.setAttribute('href', KIND_ICONS.thread.icon);
@@ -617,11 +617,11 @@ function renderThread(threadId, focusDocId) {
   threadRenameBtn.hidden = !thread.writable;
   threadTitleEl.classList.toggle('renamable', Boolean(thread.writable));
 
-  renderMembers(threadId, threadMembers(threadId));
+  renderMembers(thread_id, threadMembers(thread_id));
   renderThreadProjects();
 
-  focusMessage(focusDocId);
-  scrollIntoView(focusDocId);
+  focusCard(focusDocId);
+  scrollToCard(focusDocId);
 }
 
 // The thread view's Project row: its members' projects (vault.md#thread),
@@ -637,8 +637,8 @@ function renderMembers(thread_id, members) {
   renderedMembers = members;
 
   for (const doc of members) {
-    const controller = createMessageController(doc, { selectable: true, thread: true });
-    threadMessagesEl.appendChild(controller.card);
+    const controller = createCard(doc, { selectable: true, thread: true });
+    threadCardsEl.appendChild(controller.card);
   }
 }
 
@@ -654,7 +654,7 @@ function renderDay(day) {
   dayTitleEl.textContent = DAY_LONG_MONTH_YEAR.format(day);
 
   refreshDay();
-  scrollIntoView(focusedDocId);
+  scrollToCard(focusedDocId);
 }
 
 // ----------------------------------------------------------------------------
@@ -667,16 +667,16 @@ export function refreshDay() {
   const ids = [...occurrences, ...due, ...overdue].map(entry => entry.doc_id);
   for (const doc_id of renderedDayIds) {
     if (ids.includes(doc_id)) continue;
-    destroyMessageController(doc_id);
+    destroyCard(doc_id);
     dayRows.delete(doc_id);
   }
   renderedDayIds = ids;
   setDayListed(ids);
 
   const cards = occurrences.map(ev => {
-    const controller = msgControllers.get(ev.doc_id);
+    const controller = shownCards.get(ev.doc_id);
     if (!controller) {
-      return createMessageController(entities.get(ev.doc_id), { selectable: true, occurrence: ev }).card;
+      return createCard(entities.get(ev.doc_id), { selectable: true, occurrence: ev }).card;
     }
     controller.occurrence = ev;
     renderCardHead(controller);
@@ -686,10 +686,10 @@ export function refreshDay() {
 
   const { selected_entity } = store.getState();
   const taskEntry = (doc, inOverdue) => {
-    if (msgControllers.has(doc.doc_id)) return msgControllers.get(doc.doc_id).card;
+    if (shownCards.has(doc.doc_id)) return shownCards.get(doc.doc_id).card;
     if (doc.doc_id !== selected_entity) return dueRow(doc, inOverdue);
     dayRows.delete(doc.doc_id);
-    return createMessageController(doc, { selectable: true }).card;
+    return createCard(doc, { selectable: true }).card;
   };
   dayDueHeadEl ??= dayHead(t('props.due'));
   dayOverdueHeadEl ??= dayHead(t('task.overdue'), t('panel.from_earlier'));
@@ -700,13 +700,13 @@ export function refreshDay() {
   ];
   dayEmptyEl ??= emptyNote(KIND_ICONS.event.icon, t('panel.no_events'), t('panel.nothing_today'));
   placeChildren(dayCardsEl, entries.length ? entries : [dayEmptyEl]);
-  focusMessage(selected_entity);
+  focusCard(selected_entity);
 }
 
 // A head over the day's tasks, with an optional note.
 function dayHead(title, note) {
-  const head = accEl('div', 'section-head', title);
-  if (note) head.append(accEl('span', 'section-head__note', note));
+  const head = newEl('div', 'section-head', title);
+  if (note) head.append(newEl('span', 'section-head__note', note));
   return head;
 }
 
@@ -716,7 +716,7 @@ function dayHead(title, note) {
 function dueRow(doc, inOverdue) {
   let row = dayRows.get(doc.doc_id);
   if (!row) {
-    row = accEl('button', 'tile due-row');
+    row = newEl('button', 'tile due-row');
     row.type = 'button';
     const doc_id = doc.doc_id;
     row.addEventListener('click', () => selectDocument(doc_id));
@@ -726,8 +726,8 @@ function dueRow(doc, inOverdue) {
     inOverdue ? relativeDay(doc.due) : '',
     doc.task.assignee ? parseContact(doc.task.assignee).name : '',
   ].filter(Boolean).join(' \u00b7 ');
-  row.replaceChildren(taskTag(doc), accEl('span', 'row-title', doc.title || t('untitled')));
-  if (meta) row.append(accEl('span', 'meta', meta));
+  row.replaceChildren(taskTag(doc), newEl('span', 'row-title', doc.title || t('untitled')));
+  if (meta) row.append(newEl('span', 'meta', meta));
   return row;
 }
 
@@ -750,9 +750,9 @@ function renderLeg(ids, focusDocId) {
   legSubEl.textContent = [spot ? t('leg.of', { at: spot.index + 1, n: spot.legs }) : t('leg.leg'), vias.length ? t('leg.via', { places: vias.join(', ') }) : '']
     .filter(Boolean).join(' \u00b7 ');
   legTitleEl.textContent = `${docs[0].event?.from || t('leg.somewhere_start')} \u2192 ${docs.at(-1).event?.to || t('leg.somewhere')}`;
-  for (const doc of docs) legCardsEl.append(createMessageController(doc, { selectable: true }).card);
-  focusMessage(focusDocId);
-  scrollIntoView(focusDocId);
+  for (const doc of docs) legCardsEl.append(createCard(doc, { selectable: true }).card);
+  focusCard(focusDocId);
+  scrollToCard(focusDocId);
 }
 
 // ----------------------------------------------------------------------------
@@ -761,12 +761,12 @@ function renderLeg(ids, focusDocId) {
 // sites) -- not every focus should also move the viewport. One-shot/
 // non-persistent: a later full re-render (a different thread, or a new
 // member) clears it rather than trying to carry it over.
-function focusMessage(doc_id) {
+function focusCard(doc_id) {
   if (focusedDocId && focusedDocId !== doc_id) {
-    msgControllers.get(focusedDocId)?.card.setAttribute('aria-selected', 'false');
+    shownCards.get(focusedDocId)?.card.setAttribute('aria-selected', 'false');
   }
 
-  const controller = msgControllers.get(doc_id);
+  const controller = shownCards.get(doc_id);
   if (!controller) {
     focusedDocId = null;
     return;
@@ -779,8 +779,8 @@ function focusMessage(doc_id) {
 // ----------------------------------------------------------------------------
 // Scrolls `doc_id`'s card to the middle of its list, one taller than that to
 // its top.
-export function scrollIntoView(doc_id) {
-  const card = msgControllers.get(doc_id)?.card;
+export function scrollToCard(doc_id) {
+  const card = shownCards.get(doc_id)?.card;
   card?.scrollIntoView({ block: isTall(card) ? 'start' : 'center', behavior: 'instant' });
 }
 
@@ -791,7 +791,7 @@ function isTall(card) {
 // Scrolls only as far as `doc_id`'s card needs to be in view, one taller
 // than its list to its top.
 function bringIntoView(doc_id) {
-  const card = msgControllers.get(doc_id)?.card;
+  const card = shownCards.get(doc_id)?.card;
   if (!card) return;
   card.scrollIntoView({ block: isTall(card) ? 'start' : 'nearest', behavior: 'instant' });
 }
@@ -800,7 +800,7 @@ function bringIntoView(doc_id) {
 // staying where it stands: the texts of the cards above it arrive after it
 // was scrolled to. The list's own scroll anchoring, which WebKit lacks, is off.
 function keepSelectedInPlace(card, change) {
-  const selected = msgControllers.get(focusedDocId)?.card;
+  const selected = shownCards.get(focusedDocId)?.card;
   const list = card.parentElement;
   if (!selected || selected === card || selected.parentElement !== list) return change();
   const top = selected.getBoundingClientRect().top;
@@ -813,7 +813,7 @@ function renderDocument(doc) {
   destroyRenderedCards();
   renderedDocId = doc.doc_id;
 
-  const controller = createMessageController(doc);
+  const controller = createCard(doc);
   docContentEl.appendChild(controller.card);
 }
 
@@ -825,17 +825,17 @@ function renderDocument(doc) {
 // entity, which only makes sense with other cards on screen (a thread, a
 // day); `occurrence`: a day card's occurrence of its event (`date`, `end`);
 // `onShown`: runs once its content shows (`bindDocContent`).
-function createMessageController(msg, { selectable = false, thread = false, occurrence = null, onShown = null } = {}) {
+function createCard(msg, { selectable = false, thread = false, occurrence = null, onShown = null } = {}) {
   const doc_id = msg.doc_id;
 
-  const card = accEl('div', 'msg');
+  const card = newEl('div', 'msg');
 
-  const head = accEl('div', 'pane-section pane-section--ruled doc-head');
+  const head = newEl('div', 'pane-section pane-section--ruled doc-head');
 
-  const headTitle = accEl('div', 'doc-head__title');
+  const headTitle = newEl('div', 'doc-head__title');
   const kindIconEl = iconEl('');
-  const titleEl = accEl('span', 'doc-title');
-  const dirtyDot = accEl('span', 'dirty-dot');
+  const titleEl = newEl('span', 'doc-title');
+  const dirtyDot = newEl('span', 'dirty-dot');
   dirtyDot.hidden = !isDirty(doc_id);
   // The pen renames the entity in place (`renameEntity`), shown where
   // `renderCardHead` says so -- like the thread header's.
@@ -846,17 +846,17 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   headTitle.appendChild(titleEl);
   headTitle.appendChild(dirtyDot);
   headTitle.appendChild(renameBtn);
-  const typeEl = accEl('span', 'meta');
+  const typeEl = newEl('span', 'meta');
   headTitle.appendChild(typeEl);
 
   head.appendChild(headTitle);
 
-  const threadsEl = accEl('div', 'doc-head__threads');
+  const threadsEl = newEl('div', 'doc-head__threads');
   renderCardThreads(doc_id, threadsEl);
   head.appendChild(threadsEl);
   const { row: actsEl, chatBtn, deleteBtn, moreBtn } = cardActions(doc_id, head,
     anchor => cardMenu(doc_id, { anchor, thread: thread ? renderedThreadId : null }),
-    () => deleteEntityLocal(doc_id, thread ? renderedThreadId : null));
+    () => deleteEntity(doc_id, thread ? renderedThreadId : null));
   head.appendChild(actsEl);
   card.appendChild(head);
   const headBlocks = cardBlocksAt('head', msg);
@@ -864,7 +864,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
 
   // An event's details (features/panel/details.js), refreshed with the
   // chips.
-  const detailsEl = accEl('div', 'pane-section props');
+  const detailsEl = newEl('div', 'pane-section props');
   renderCardDetails(detailsEl, msg, occurrence);
   card.appendChild(detailsEl);
   const detailBlocks = cardBlocksAt('details', msg);
@@ -883,15 +883,15 @@ function createMessageController(msg, { selectable = false, thread = false, occu
     head.addEventListener('dragend', endDragPreview);
   }
 
-  const chipsEl = accEl('div', 'pane-section msg__chips');
+  const chipsEl = newEl('div', 'pane-section msg__chips');
   renderCardChips(doc_id, chipsEl);
   card.appendChild(chipsEl);
 
-  const linksEl = accEl('div', 'pane-section msg__chips');
+  const linksEl = newEl('div', 'pane-section msg__chips');
   renderCardLinks(doc_id, linksEl);
   card.appendChild(linksEl);
 
-  const attachmentsEl = accEl('div', 'pane-section msg__attachments');
+  const attachmentsEl = newEl('div', 'pane-section msg__attachments');
   renderCardAttachments(doc_id, attachmentsEl);
   card.appendChild(attachmentsEl);
 
@@ -903,10 +903,10 @@ function createMessageController(msg, { selectable = false, thread = false, occu
   // The content, its pen at the end of its first line (ui.md#the-pen): it
   // toggles edit mode, pressed meanwhile; none where the card can't be
   // edited.
-  const editorRoot = accEl('div', 'pane-section editor prose');
-  const contentPen = penButton(t('panel.edit_text'), () => setMessageEditMode(doc_id, !editor.isEditable()));
+  const editorRoot = newEl('div', 'pane-section editor prose');
+  const contentPen = penButton(t('panel.edit_text'), () => setCardEditMode(doc_id, !editor.isEditable()));
   contentPen.classList.add('msg__pen');
-  const contentEl = accEl('div', 'msg__content');
+  const contentEl = newEl('div', 'msg__content');
   contentEl.append(contentPen, editorRoot);
   card.appendChild(contentEl);
 
@@ -915,7 +915,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
     toolbar: editorToolbar,
     // the focus back on the pen it came from, not the page's start
     onEscape: () => {
-      setMessageEditMode(doc_id, false);
+      setCardEditMode(doc_id, false);
       contentPen.focus();
     },
     onChange: () => onEdited(doc_id),
@@ -937,7 +937,7 @@ function createMessageController(msg, { selectable = false, thread = false, occu
     detailsEl, chipsEl, linksEl, attachmentsEl, threadsEl, chatBtn, deleteBtn, moreBtn, occurrence, unsubscribeContent,
     blocks: [...headBlocks, ...detailBlocks, ...partBlocks],
   };
-  msgControllers.set(doc_id, controller);
+  shownCards.set(doc_id, controller);
   renderCardHead(controller);
   renderCardChat(controller);
 
@@ -962,12 +962,12 @@ function createMessageController(msg, { selectable = false, thread = false, occu
 // ----------------------------------------------------------------------------
 // The card `doc_id` in edit mode, or out of it, saving as it leaves; `focus`:
 // its text takes the focus.
-function setMessageEditMode(doc_id, on, focus = true) {
+function setCardEditMode(doc_id, on, focus = true) {
   if (on && activeEditId && activeEditId !== doc_id) {
-    setMessageEditMode(activeEditId, false);
+    setCardEditMode(activeEditId, false);
   }
 
-  const controller = msgControllers.get(doc_id);
+  const controller = shownCards.get(doc_id);
   if (!controller) return;
 
   if (!on && controller.editor.isEditable()) {
@@ -984,8 +984,8 @@ function setMessageEditMode(doc_id, on, focus = true) {
 }
 
 // ----------------------------------------------------------------------------
-function destroyMessageController(doc_id) {
-  const controller = msgControllers.get(doc_id);
+function destroyCard(doc_id) {
+  const controller = shownCards.get(doc_id);
   if (!controller) return;
 
   const editing = controller.editor.isEditable();
@@ -997,7 +997,7 @@ function destroyMessageController(doc_id) {
   controller.editor.destroy();
   controller.card.remove();
   editorRoots.delete(doc_id);
-  msgControllers.delete(doc_id);
+  shownCards.delete(doc_id);
   if (activeEditId === doc_id) activeEditId = null;
   if (editing) reportEditing();
 }
@@ -1006,7 +1006,7 @@ function destroyMessageController(doc_id) {
 // The card in edit mode, if any, leaves it, saving as it does (closing the
 // app, switching the vault: `leaveEditModes`, features/header.js).
 export function leaveCardEditMode() {
-  if (activeEditId) setMessageEditMode(activeEditId, false);
+  if (activeEditId) setCardEditMode(activeEditId, false);
 }
 
 // ----------------------------------------------------------------------------

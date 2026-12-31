@@ -2,7 +2,7 @@
 // panel.md#transaction-card. Its projects have no x: they come from what it
 // links to, or from its recurring payment.
 
-import { $, accEl, titled } from '../../core/dom.js';
+import { $, newEl, titled } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_MONTH_YEAR, amountText, parseDate, signedAmount, signedMoney } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { store } from '../../model/state.js';
@@ -13,7 +13,7 @@ import {
   transactionName, transactionOf,
 } from '../../model/bank.js';
 import { panelMode } from '../../model/selection.js';
-import { pairTransferLocal, setTransactionLinkLocal, setTransactionRecurringPaymentLocal, unpairTransferLocal } from '../../model/structure.js';
+import { pairTransfer, setTransactionLink, setTransactionRecurringPayment, unpairTransfer } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
@@ -34,36 +34,36 @@ function renderTransactionCard(state) {
   const amount = transaction.amount ?? 0;
   const pending = transaction.status === 'pending';
   const pair = pairOf(transaction);
-  const card = accEl('div', 'msg');
+  const card = newEl('div', 'msg');
 
-  const head = accEl('div', 'pane-section pane-section--ruled doc-head');
-  const title = accEl('div', 'doc-head__title');
-  title.append(iconEl(transactionIcon(pair, recurringPaymentOf(transaction))), accEl('span', 'doc-title', transactionName(transaction, pair)));
-  const sub = accEl('div', 'doc-head__sub');
+  const head = newEl('div', 'pane-section pane-section--ruled doc-head');
+  const title = newEl('div', 'doc-head__title');
+  title.append(iconEl(transactionIcon(pair, recurringPaymentOf(transaction))), newEl('span', 'doc-title', transactionName(transaction, pair)));
+  const sub = newEl('div', 'doc-head__sub');
   const date = parseDate(transaction.date);
-  const path = accEl('span', 'meta truncate-start', statement.path ?? '');
+  const path = newEl('span', 'meta truncate-start', statement.path ?? '');
   path.title = statement.path ?? '';
-  sub.append(accEl('span', 'label', date ? DATE_FORMAT.format(date) : ''), path);
+  sub.append(newEl('span', 'label', date ? DATE_FORMAT.format(date) : ''), path);
   head.append(title, sub);
 
-  const sum = accEl('div', 'pane-section pane-section--ruled card-amount');
+  const sum = newEl('div', 'pane-section pane-section--ruled card-amount');
   const status = [pending ? t('transaction.pending') : t('transaction.posted'), pair ? t('transaction.transfer') : TRANSACTION_TYPES.get(transaction.type)];
-  sum.append(accEl('span', 'figure figure--lg', signedMoney(amount, fields.currency)),
-    accEl('span', 'meta', status.filter(Boolean).join(' \u00b7 ')));
+  sum.append(newEl('span', 'figure figure--lg', signedMoney(amount, fields.currency)),
+    newEl('span', 'meta', status.filter(Boolean).join(' \u00b7 ')));
   card.append(head, sum, renderProps(statement, transaction, account, pair));
 
   const to = transaction['linked-to'] ?? null;
   const through = linkProjects(transaction);
   if (through.length) {
-    const row = accEl('div', 'pane-section msg__chips');
+    const row = newEl('div', 'pane-section msg__chips');
     const via = to ?? transaction['recurring-payment'];
     const how = projects.has(to) ? t('transaction.linked_project')
       : t('transaction.through', { name: linkTarget(via)?.title || t('transaction.its_link') });
-    row.append(...projectChips(through, null), accEl('span', 'meta', how));
+    row.append(...projectChips(through, null), newEl('span', 'meta', how));
     card.append(row);
   }
-  const links = accEl('div', 'pane-section msg__chips');
-  const unlink = () => setTransactionLinkLocal(statement.doc_id, transaction.id, null);
+  const links = newEl('div', 'pane-section msg__chips');
+  const unlink = () => setTransactionLink(statement.doc_id, transaction.id, null);
   if (to) links.append(linkChip(to, { onRemove: statement.writable ? unlink : null }));
   if (statement.writable) links.append(addLinkChip(statement, transaction));
   if (links.childElementCount) card.append(links);
@@ -76,35 +76,35 @@ function renderTransactionCard(state) {
 // the bank's reference, its statement, and the account's balance after it
 // (a pending transaction has none yet).
 function renderProps(statement, transaction, account, pair) {
-  const props = accEl('dl', 'pane-section props');
+  const props = newEl('dl', 'pane-section props');
   const add = (label, ...content) => {
-    const dd = accEl('dd');
+    const dd = newEl('dd');
     dd.append(...content);
-    props.append(accEl('dt', 'label', label), dd);
+    props.append(newEl('dt', 'label', label), dd);
   };
   const fields = account?.['bank-account'] ?? {};
   const amount = transaction.amount ?? 0;
   if (account) {
     add(t('props.account'), entityChip(account.id, account.title || t('untitled')),
-      accEl('span', 'meta', [fields.bank, fields.number].filter(Boolean).join(' \u00b7 ')));
+      newEl('span', 'meta', [fields.bank, fields.number].filter(Boolean).join(' \u00b7 ')));
   }
   const other = partyRef(transaction);
   if (other) add(amount < 0 ? t('props.to') : t('props.from'), contactChip(other));
-  if (transaction.iban) add(t('props.iban'), accEl('span', 'mono mono--small', transaction.iban));
-  if (transaction.bic) add(t('props.bic'), accEl('span', 'mono mono--small', transaction.bic));
+  if (transaction.iban) add(t('props.iban'), newEl('span', 'mono mono--small', transaction.iban));
+  if (transaction.bic) add(t('props.bic'), newEl('span', 'mono mono--small', transaction.bic));
   if (pair) add(t('props.transfer'), ...renderPair(statement, transaction, pair));
   else if (statement.writable && transaction.status !== 'pending') {
     const halves = pairCandidates(statement, transaction).filter(half => half.statement.writable);
     if (halves.length) add(t('props.transfer'), addPairChip(statement, transaction, halves));
   }
-  if (transaction.memo) add(t('props.memo'), accEl('span', 'mono mono--small', transaction.memo));
-  if (transaction.ref) add(t('props.reference'), accEl('span', 'mono mono--small', transaction.ref));
+  if (transaction.memo) add(t('props.memo'), newEl('span', 'mono mono--small', transaction.memo));
+  if (transaction.ref) add(t('props.reference'), newEl('span', 'mono mono--small', transaction.ref));
   add(t('props.statement'), linkChip(statement.doc_id));
   if (transaction.status === 'pending') {
-    add(t('props.balance'), accEl('span', 'meta', t('transaction.pending_note')));
+    add(t('props.balance'), newEl('span', 'meta', t('transaction.pending_note')));
   } else {
     const balance = account ? ledger(account).entries.find(entry => entry.transaction.id === transaction.id)?.balance : null;
-    add(t('props.balance'), balance != null ? amountText(balance) : '\u2014', ' ', accEl('span', 'meta', t('transaction.after_this')));
+    add(t('props.balance'), balance != null ? amountText(balance) : '\u2014', ' ', newEl('span', 'meta', t('transaction.after_this')));
   }
   const chips = renderRecurringPayment(statement, transaction);
   if (chips.length) add(t('props.recurring_payment'), ...chips);
@@ -115,7 +115,7 @@ function renderProps(statement, transaction, account, pair) {
 // an x while the statement can be written; then "+", the recurring payment menu.
 function renderRecurringPayment(statement, transaction) {
   const current = recurringPaymentOf(transaction)?.id ?? null;
-  const set = to => setTransactionRecurringPaymentLocal([{ id: statement.doc_id, transaction: transaction.id }], to);
+  const set = to => setTransactionRecurringPayment([{ id: statement.doc_id, transaction: transaction.id }], to);
   const parts = [];
   if (current) parts.push(linkChip(current, { onRemove: statement.writable ? () => set(null) : null }));
   if (statement.writable) parts.push(addRecurringPaymentChip(statement, transaction, current, set));
@@ -127,7 +127,7 @@ function renderRecurringPayment(statement, transaction) {
 // name, or a similar one, `similarNames`), then New recurring payment, made
 // from the transaction (`newRecurringPayment`).
 function addRecurringPaymentChip(statement, transaction, current, set) {
-  const add = accEl('button', 'chip chip--action', '+');
+  const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
   titled(add, current ? t('transaction.move_recurring') : t('transaction.add_recurring'));
   add.addEventListener('click', () => {
@@ -161,14 +161,14 @@ function addRecurringPaymentChip(statement, transaction, current, set) {
 // it may pair with (`pairCandidates`), each its account, amount and day;
 // a pick pairs them (`pair_transfer`).
 function addPairChip(statement, transaction, halves) {
-  const add = accEl('button', 'chip chip--action', '+');
+  const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
   titled(add, t('transaction.pair_title'));
   add.addEventListener('click', () => showMenu(add, halves.map(half => ({
     label: half.account?.title || t('untitled'),
     icon: KIND_ICONS['bank-account'].icon,
     hint: [signedAmount(half.transaction.amount ?? 0), DAY_MONTH_YEAR.format(transactionDay(half.transaction))].join(' \u00b7 '),
-    run: () => pairTransferLocal(statement.doc_id, transaction.id, { id: half.statement.doc_id, transaction: half.transaction.id }),
+    run: () => pairTransfer(statement.doc_id, transaction.id, { id: half.statement.doc_id, transaction: half.transaction.id }),
   })), { head: t('transaction.pair_head') }));
   return add;
 }
@@ -180,13 +180,13 @@ function renderPair(statement, transaction, pair) {
   const other = pair.transaction;
   const chip = pairChip(pair);
   const day = parseDate(other.date);
-  const when = accEl('span', 'meta', [signedAmount(other.amount ?? 0), day ? t('transaction.on_day', { day: DAY_MONTH_YEAR.format(day) }) : null]
+  const when = newEl('span', 'meta', [signedAmount(other.amount ?? 0), day ? t('transaction.on_day', { day: DAY_MONTH_YEAR.format(day) }) : null]
     .filter(Boolean).join(' '));
   if (!statement.writable || !pair.statement.writable) return [chip, when];
-  const unpair = accEl('button', 'tool label', t('transaction.not_transfer'));
+  const unpair = newEl('button', 'tool label', t('transaction.not_transfer'));
   unpair.type = 'button';
   unpair.title = t('transaction.unpair_title');
-  armedButton(unpair, t('transaction.unpair_armed'), () => unpairTransferLocal(statement.doc_id, transaction.id),
+  armedButton(unpair, t('transaction.unpair_armed'), () => unpairTransfer(statement.doc_id, transaction.id),
     `unpair_transfer ${transaction.id}`);
   return [chip, when, ' ', unpair];
 }
@@ -198,7 +198,7 @@ function renderPair(statement, transaction, pair) {
 // link, which is said with Undo (`replacing`).
 function addLinkChip(statement, transaction) {
   const current = transaction['linked-to'] ?? null;
-  const link = to => replacing(current, to, step => setTransactionLinkLocal(statement.doc_id, transaction.id, to, step));
+  const link = to => replacing(current, to, step => setTransactionLink(statement.doc_id, transaction.id, to, step));
   const projectItems = () => projectsInOrder().filter(p => !p.archived && p.id !== current)
     .map(p => ({ label: p.name, icon: KIND_ICONS.project.icon, run: () => link(p.id) }));
   return linkMenuChip(current ? t('transaction.link_else') : t('transaction.link_paid_for'), {

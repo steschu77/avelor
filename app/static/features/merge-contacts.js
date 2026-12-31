@@ -6,7 +6,7 @@
 // and Go to. Esc closes it, Ctrl+Enter merges (`registerVaultPage`). Built
 // as it opens, the review as a contact is picked, then filled on a change.
 
-import { accEl, keyedList, placeChildren } from '../core/dom.js';
+import { keyedList, newEl, placeChildren } from '../core/dom.js';
 import { registerAction, shortcutText } from '../core/actions.js';
 import { DATE_FORMAT, parseDate } from '../core/format.js';
 import { wordsOf } from '../core/match.js';
@@ -151,12 +151,12 @@ function build(m) {
   els.of = m;
   els.review = null;
   els.candidates = keyedList(({ doc }) => doc.doc_id, candidateRow);
-  els.page = accEl('div', 'page cmerge');
-  els.head = accEl('div', 'page-head');
-  els.keepName = accEl('span', 'meta');
-  els.head.append(accEl('span', 'page-title', t('contacts_merge.title')), els.keepName);
-  els.pickText = accEl('div', 'page-text');
-  const filter = els.filter = accEl('input', 'form-input cmerge__filter');
+  els.page = newEl('div', 'page cmerge');
+  els.head = newEl('div', 'page-head');
+  els.keepName = newEl('span', 'meta');
+  els.head.append(newEl('span', 'page-title', t('contacts_merge.title')), els.keepName);
+  els.pickText = newEl('div', 'page-text');
+  const filter = els.filter = newEl('input', 'form-input cmerge__filter');
   filter.type = 'search';
   filter.placeholder = t('contacts_merge.filter');
   filter.setAttribute('aria-label', t('contacts_merge.filter'));
@@ -169,8 +169,8 @@ function build(m) {
     const first = e.key === 'Enter' && !e.ctrlKey && candidateRows(merge)[0];
     if (first) pickOther(merge, first.doc.doc_id);
   });
-  els.none = accEl('div', 'page-text');
-  els.list = accEl('div', 'cmerge__list');
+  els.none = newEl('div', 'page-text');
+  els.list = newEl('div', 'cmerge__list');
   els.more = button('', () => {
     merge.shown += PAGE;
     render();
@@ -178,16 +178,16 @@ function build(m) {
 }
 
 function button(label, run, className = 'btn') {
-  const el = accEl('button', className, label);
+  const el = newEl('button', className, label);
   el.type = 'button';
   el.addEventListener('click', run);
   return el;
 }
 
 function who(doc, meta) {
-  const cell = accEl('span', 'cmerge__who');
-  cell.append(accEl('span', 'row-title', doc.title || t('untitled')));
-  if (meta) cell.append(accEl('span', 'meta', meta));
+  const cell = newEl('span', 'cmerge__who');
+  cell.append(newEl('span', 'row-title', doc.title || t('untitled')));
+  if (meta) cell.append(newEl('span', 'meta', meta));
   return cell;
 }
 
@@ -236,14 +236,14 @@ function candidateRow({ doc: { doc_id } }) {
 
 function buildReview(m) {
   const r = els.review = { other: m.other, of: null, lines: keyedList(({ field }) => field, differsLine) };
-  r.pair = accEl('div', 'cmerge__pair');
+  r.pair = newEl('div', 'cmerge__pair');
   r.again = button(t('contacts_merge.another'), () => pickAgain(merge), 'tool label cmerge__again');
   r.joins = part(t('contacts_merge.joins'));
   r.differs = part(t('contacts_merge.differs'), t('contacts_merge.this_stays'));
-  r.refs = accEl('div', 'page-text cmerge__refs');
+  r.refs = newEl('div', 'page-text cmerge__refs');
   r.go = button(t('contacts_merge.merge'), mergeContacts, 'btn btn--primary');
-  r.foot = accEl('div', 'cmerge__foot');
-  r.foot.append(r.go, accEl('span', 'meta', shortcutText('Ctrl+Enter')));
+  r.foot = newEl('div', 'cmerge__foot');
+  r.foot.append(r.go, newEl('span', 'meta', shortcutText('Ctrl+Enter')));
   r.error = notice('error');
 }
 
@@ -255,7 +255,7 @@ function fillReview(m, keep, other) {
   if (r.of !== of) {
     r.of = of;
     const side = (doc, note) => {
-      const el = accEl('div', 'cmerge__side');
+      const el = newEl('div', 'cmerge__side');
       el.append(faceEl(doc), who(doc, note));
       return el;
     };
@@ -271,16 +271,16 @@ function fillReview(m, keep, other) {
 }
 
 function part(title, note) {
-  const section = accEl('section', 'cmerge__part');
-  const head = accEl('div', 'section-head', title);
-  if (note) head.append(accEl('span', 'section-head__note', note));
-  const diff = accEl('div', 'diff');
+  const section = newEl('section', 'cmerge__part');
+  const head = newEl('div', 'section-head', title);
+  if (note) head.append(newEl('span', 'section-head__note', note));
+  const diff = newEl('div', 'diff');
   section.append(head, diff);
   return { section, diff };
 }
 
 function line(...parts) {
-  const el = accEl('span', 'diff__line');
+  const el = newEl('span', 'diff__line');
   el.append(...parts);
   return el;
 }
@@ -294,8 +294,8 @@ function shown(field, value) {
 // A value of `field` in a span of `className`; a photo's, its contact's
 // face.
 function valueEl(className, field, value) {
-  if (field !== 'photo') return accEl('span', className, shown(field, value));
-  const el = accEl('span', className);
+  if (field !== 'photo') return newEl('span', className, shown(field, value));
+  const el = newEl('span', className);
   el.append(faceEl(value));
   return el;
 }
@@ -304,14 +304,14 @@ function valueEl(className, field, value) {
 // lacks, its projects, labels and ID documents, its text.
 function joinLines(review) {
   const lines = review.adds.map(({ field, entry, value }) => {
-    const add = entry === undefined ? valueEl('diff__add', field, value) : accEl('span', 'diff__add', entryText(entry));
-    return line(add, accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field]));
+    const add = entry === undefined ? valueEl('diff__add', field, value) : newEl('span', 'diff__add', entryText(entry));
+    return line(add, newEl('span', 'meta', entry?.label ?? FIELD_NAMES[field]));
   });
   const names = review.projects.map(id => projects.get(id)?.name).filter(Boolean);
-  if (names.length) lines.push(line(accEl('span', 'diff__add', names.join(', ')), accEl('span', 'meta', t('contacts_merge.projects'))));
-  if (review.labels.length) lines.push(line(accEl('span', 'diff__add', review.labels.join(', ')), accEl('span', 'meta', t('contacts_merge.labels'))));
-  if (review.documents) lines.push(line(accEl('span', 'diff__add', t('contacts_merge.documents', { n: review.documents }))));
-  lines.push(line(accEl('span', 'diff__same', t('contacts_merge.text'))));
+  if (names.length) lines.push(line(newEl('span', 'diff__add', names.join(', ')), newEl('span', 'meta', t('contacts_merge.projects'))));
+  if (review.labels.length) lines.push(line(newEl('span', 'diff__add', review.labels.join(', ')), newEl('span', 'meta', t('contacts_merge.labels'))));
+  if (review.documents) lines.push(line(newEl('span', 'diff__add', t('contacts_merge.documents', { n: review.documents }))));
+  lines.push(line(newEl('span', 'diff__same', t('contacts_merge.text'))));
   return lines;
 }
 
@@ -319,7 +319,7 @@ function joinLines(review) {
 // This | Other; a photo's face is drawn again only when the values change.
 function differsLine({ field }) {
   const seg = accSeg(FIELD_NAMES[field], PICKS, 'this', value => pick(merge, field, value));
-  let values = [accEl('span'), accEl('span')];
+  let values = [newEl('span'), newEl('span')];
   let of = null; // the values, as JSON
   const el = line(`${FIELD_NAMES[field]}:`, values[0], '\u00b7', values[1], seg);
   const fill = ({ vault, google }) => {

@@ -9,13 +9,13 @@
 // (what it comes from, how its days count, Rename, Add days, Leave out),
 // a day typed in its own.
 
-import { accEl, pressable } from '../core/dom.js';
+import { newEl, pressable } from '../core/dom.js';
 import { DAY_MONTH, DAY_SHORT_MONTH, WEEKDAY, addDays, daysBetween, localDay } from '../core/format.js';
 import { t } from '../core/text.js';
 import { projectCalendar } from '../model/blueprint.js';
 import { writableCalendar } from '../model/calendar.js';
 import { projects } from '../model/entities.js';
-import { setProjectLocal } from '../model/structure.js';
+import { setProject } from '../model/structure.js';
 import { setDatesProposal, nightsOf } from '../model/trip.js';
 import { COUNTS } from '../model/when.js';
 import { editField } from '../ui/field.js';
@@ -49,8 +49,8 @@ export function whenEls(ctx, when, render) {
     editing = next && { id: ctx.id, ...next };
     render();
   };
-  const head = accEl('div', 'when__head');
-  head.append(accEl('span', 'meta', !when.from ? t('when.no_window')
+  const head = newEl('div', 'when__head');
+  head.append(newEl('span', 'meta', !when.from ? t('when.no_window')
     : [rangeText(when.from, when.to), when.nights ? nightsRange(when.nights) : t('when.no_length_yet')].join(' \u00b7 ')));
   if (ctx.writable) {
     // Change... in words, no pen: the window is a pick of days (ui.md#the-pen)
@@ -74,9 +74,9 @@ export function whenEls(ctx, when, render) {
   };
   parts.push(gridEl(ctx, when, fit, choose, edit));
   if (!when.nights) {
-    parts.push(accEl('p', 'note', t('when.no_length')));
+    parts.push(newEl('p', 'note', t('when.no_length')));
   } else if (!fit) {
-    parts.push(accEl('p', 'note', t('when.no_fit', { nights: nightsRange(when.nights) })));
+    parts.push(newEl('p', 'note', t('when.no_fit', { nights: nightsRange(when.nights) })));
   } else {
     parts.push(choicesEl(when, fit, choose), footEl(ctx, fit));
   }
@@ -92,7 +92,7 @@ function nightsRange({ min, max, about }) {
 // The window's days in columns, a Monday's date over its week; a row per
 // lane, its spans where they lie; the windows that fit in the last row.
 function gridEl(ctx, when, fit, choose, edit) {
-  const grid = accEl('div', 'when');
+  const grid = newEl('div', 'when');
   grid.style.setProperty('--days', String(when.days));
   // repeat() takes no 0
   grid.style.setProperty('--lanes', String(Math.max(1, when.lanes.length)));
@@ -101,9 +101,9 @@ function gridEl(ctx, when, fit, choose, edit) {
   for (let i = 0; i < when.days; i++) {
     const day = addDays(when.from, i);
     if (day.getDay() !== 1) continue;
-    const label = accEl('span', 'meta when__mon', day.getMonth() !== month ? DAY_SHORT_MONTH.format(day) : String(day.getDate()));
+    const label = newEl('span', 'meta when__mon', day.getMonth() !== month ? DAY_SHORT_MONTH.format(day) : String(day.getDate()));
     label.style.gridColumn = `${col(day)} / span 7`;
-    const week = accEl('span', 'when__week');
+    const week = newEl('span', 'when__week');
     week.style.gridColumn = String(col(day));
     month = day.getMonth();
     grid.append(week, label);
@@ -111,7 +111,7 @@ function gridEl(ctx, when, fit, choose, edit) {
   when.lanes.forEach((lane, i) => {
     const row = String(i + 2);
     const opens = ctx.writable || lane.source;
-    const name = accEl(opens ? 'button' : 'span', 'when__name');
+    const name = newEl(opens ? 'button' : 'span', 'when__name');
     name.append(iconEl(lane.icon), lane.name);
     name.title = laneTitle(lane);
     if (opens) {
@@ -120,24 +120,24 @@ function gridEl(ctx, when, fit, choose, edit) {
       name.dataset.focusKey = `lane:${lane.key}`;
       name.addEventListener('click', () => (ctx.writable ? laneMenu(name, ctx, lane, edit) : selectDocument(lane.source.doc_id)));
     }
-    const line = accEl('span', 'when__lane');
+    const line = newEl('span', 'when__lane');
     for (const el of [name, line]) el.style.gridRow = row;
     grid.append(name, line, ...lane.spans.map(span => spanEl(ctx, lane, span, row, col, edit)));
   });
-  const label = accEl('span', 'when__name label', t('when.fits'));
+  const label = newEl('span', 'when__name label', t('when.fits'));
   grid.append(label);
   if (fit) {
-    const band = accEl('span', 'when__band');
+    const band = newEl('span', 'when__band');
     band.style.gridColumn = `${col(fit.from)} / ${col(fit.to) + 1}`;
     grid.append(band);
   }
   for (const f of when.fits) {
-    const btn = accEl('button', 'when__fit', f.letter);
+    const btn = newEl('button', 'when__fit', f.letter);
     btn.type = 'button';
     btn.style.gridColumn = `${col(f.from)} / ${col(f.to) + 1}`;
     btn.title = `${f.letter} \u00b7 ${rangeText(f.from, f.to)}, ${t('trip.nights', { n: f.nights })}`;
     btn.setAttribute('aria-selected', String(f === fit));
-    btn.append(accEl('span', 'meta', t('trip.nights', { n: f.nights })));
+    btn.append(newEl('span', 'meta', t('trip.nights', { n: f.nights })));
     btn.addEventListener('click', () => choose(f));
     grid.append(btn);
   }
@@ -156,12 +156,12 @@ function laneTitle(lane) {
 // its title on it or after it, and with its days in its tooltip. An
 // event's opens it; one typed in opens its menu.
 function spanEl(ctx, lane, span, row, col, edit) {
-  const el = accEl('span', `when__span ${SPAN_CLASS[span.counts]}`);
+  const el = newEl('span', `when__span ${SPAN_CLASS[span.counts]}`);
   el.style.gridRow = row;
   el.style.gridColumn = `${col(span.from)} / ${col(span.to) + 1}`;
   el.title = [span.title, span.detail, rangeText(span.from, span.to)].filter(Boolean).join(' \u00b7 ');
   if (span.counts === 'reason') el.append(iconEl('#i-star-filled'));
-  el.append(accEl('span', '', span.title));
+  el.append(newEl('span', '', span.title));
   if (span.doc) {
     el.classList.add('is-open');
     pressable(el).addEventListener('click', () => selectDocument(span.doc.doc_id));
@@ -178,22 +178,22 @@ function spanEl(ctx, lane, span, row, col, edit) {
 // reasons in it, the worse days, between what), and what it costs each
 // traveler with a work calendar.
 function choicesEl(when, fit, choose) {
-  const list = accEl('ul', 'proposal when__choices');
+  const list = newEl('ul', 'proposal when__choices');
   for (const f of when.fits) {
-    const item = accEl('li');
-    const label = accEl('label', 'proposal__row');
-    const radio = accEl('input');
+    const item = newEl('li');
+    const label = newEl('label', 'proposal__row');
+    const radio = newEl('input');
     radio.type = 'radio';
     radio.name = 'when';
     radio.checked = f === fit;
     radio.dataset.focusKey = `when:${f.letter}`;
     radio.addEventListener('change', () => choose(f));
-    const text = accEl('span', 'proposal__text');
-    const line = accEl('span');
-    line.append(accEl('b', '', f.letter), ` \u00b7 ${rangeText(f.from, f.to)} \u00b7 ${t('trip.nights', { n: f.nights })}`);
-    text.append(line, accEl('span', 'proposal__why', whyText(f)));
-    const end = accEl('span', 'proposal__end');
-    end.append(...f.cost.map(cost => accEl('span', 'meta', costText(cost))));
+    const text = newEl('span', 'proposal__text');
+    const line = newEl('span');
+    line.append(newEl('b', '', f.letter), ` \u00b7 ${rangeText(f.from, f.to)} \u00b7 ${t('trip.nights', { n: f.nights })}`);
+    text.append(line, newEl('span', 'proposal__why', whyText(f)));
+    const end = newEl('span', 'proposal__end');
+    end.append(...f.cost.map(cost => newEl('span', 'meta', costText(cost))));
     label.append(radio, text, end);
     item.append(label);
     list.append(item);
@@ -218,8 +218,8 @@ function costText({ traveler, workdays, off, remote }) {
 // Set the dates from the window chosen, and what it then proposes.
 function footEl(ctx, fit) {
   const days = { from: localDay(fit.from), to: localDay(fit.to) };
-  const foot = accEl('div', 'when__foot');
-  const btn = accEl('button', 'btn btn--primary', t('when.set_dates', { letter: fit.letter }));
+  const foot = newEl('div', 'when__foot');
+  const btn = newEl('button', 'btn btn--primary', t('when.set_dates', { letter: fit.letter }));
   btn.type = 'button';
   btn.disabled = !ctx.writable;
   btn.title = t('when.set_dates_title', { days: rangeText(fit.from, fit.to) });
@@ -227,7 +227,7 @@ function footEl(ctx, fit) {
   const { journeys, stays, off } = setDatesProposal(ctx.id, ctx.project, days, writableCalendar(projectCalendar(ctx.id)));
   const what = [stays.length && t('when.planned_stays', { n: stays.length }), journeys.length && t('when.planned_journeys', { n: journeys.length }),
     off.length && t('when.the_days_off')].filter(Boolean).join(', ');
-  foot.append(btn, accEl('span', 'meta', what ? t('when.then_proposes', { what }) : t('when.nothing_before_apply')));
+  foot.append(btn, newEl('span', 'meta', what ? t('when.then_proposes', { what }) : t('when.nothing_before_apply')));
   return foot;
 }
 
@@ -291,7 +291,7 @@ function spanMenu(anchor, { id }, lane, span, edit) {
 // The edit line: the window's days and the length; a new lane's name; a
 // lane's name; a span's days and note. Enter or leaving an input writes it.
 function editLine(ctx, when, edit) {
-  const line = accEl('div', 'route__edit when__edit');
+  const line = newEl('div', 'route__edit when__edit');
   const { id } = ctx;
   const lane = editing.key ? when.lanes.find(l => l.key === editing.key) : null;
   const done = toolButton(t('id_documents.done'), t('when.close_edit'), () => edit(null));
@@ -313,7 +313,7 @@ function editLine(ctx, when, edit) {
       if (!text) writeSketch(id, sketch => withKey(sketch, 'nights', null));
       else if (nightsOf(text)) writeSketch(id, sketch => withKey(sketch, 'nights', /^\d+$/.test(text) ? Number(text) : text));
     });
-    line.append(accEl('span', 'label', t('when.window')), from, to, nights, done);
+    line.append(newEl('span', 'label', t('when.window')), from, to, nights, done);
     return line;
   }
   if (editing.what === 'new' || editing.what === 'name') {
@@ -334,7 +334,7 @@ function editLine(ctx, when, edit) {
       name.blur();
     });
     focusOnce(name);
-    line.append(accEl('span', 'label', editing.what === 'new' ? t('when.new_lane') : t('when.lane')), name, done);
+    line.append(newEl('span', 'label', editing.what === 'new' ? t('when.new_lane') : t('when.lane')), name, done);
     return line;
   }
   if (!lane) return line;
@@ -350,7 +350,7 @@ function editLine(ctx, when, edit) {
     editField(from, value => setSpan('from', value));
     editField(to, value => setSpan('to', value));
     editField(note, typed => setSpan('note', typed.trim()));
-    line.append(accEl('span', 'label', lane.name), from, to, note, done);
+    line.append(newEl('span', 'label', lane.name), from, to, note, done);
     return line;
   }
   // the blueprint isn't drawn again while an input has the focus
@@ -373,7 +373,7 @@ function editLine(ctx, when, edit) {
     });
   }
   focusOnce(from);
-  line.append(accEl('span', 'label', lane.name), from, to, note, add, done);
+  line.append(newEl('span', 'label', lane.name), from, to, note, add, done);
   return line;
 }
 
@@ -398,7 +398,7 @@ function writeLanes(id, change) {
   const project = projects.get(id)?.project;
   if (!project) return;
   const lanes = change(project.lanes ?? []);
-  setProjectLocal(id, withKey(project, 'lanes', lanes.length ? lanes : null));
+  setProject(id, withKey(project, 'lanes', lanes.length ? lanes : null));
 }
 
 // A lane shown changed: a work calendar not listed is listed with it.

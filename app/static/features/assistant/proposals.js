@@ -3,7 +3,7 @@
 // and the x drops one. One is applied while the vault has an entity with
 // its id: it offers Open then, and Apply waits until the vault is read.
 
-import { accEl, titled } from '../../core/dom.js';
+import { newEl, titled } from '../../core/dom.js';
 import { DAY_MONTH, WEEKDAY, parseDate } from '../../core/format.js';
 import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
@@ -32,9 +32,9 @@ export function renderProposals(el, conversation, proposals, failed) {
   const redraw = () => renderProposals(el, conversation, proposals, failed);
   const focused = el.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
 
-  const head = accEl('div', 'proposal-head');
-  head.append(accEl('span', 'label', t('proposal.head')), accEl('span', 'meta', t('proposal.note')));
-  const apply = accEl('button', 'btn btn--primary');
+  const head = newEl('div', 'proposal-head');
+  head.append(newEl('span', 'label', t('proposal.head')), newEl('span', 'meta', t('proposal.note')));
+  const apply = newEl('button', 'btn btn--primary');
   apply.type = 'button';
   apply.dataset.focusKey = 'proposal:apply';
   if (waits) apply.title = t('vault.being_read');
@@ -46,11 +46,11 @@ export function renderProposals(el, conversation, proposals, failed) {
   apply.addEventListener('click', () => applyTicked(conversation, proposals, redraw, failed));
   updateApply();
 
-  const list = accEl('ul', 'proposal');
+  const list = newEl('ul', 'proposal');
   list.append(...proposals.map(proposal => rowEl(conversation, proposal, updateApply, failed)));
   el.replaceChildren(head, list);
   if (proposals.some(isOpen)) {
-    const foot = accEl('div', 'chat__actions');
+    const foot = newEl('div', 'chat__actions');
     foot.append(apply);
     el.append(foot);
   }
@@ -64,8 +64,8 @@ function rowEl(conversation, proposal, onTicked, failed) {
   const open = isOpen(proposal);
   const busy = applying.has(conversation);
   const due = task.due ? parseDate(task.due) : null;
-  const end = due ? [accEl('span', 'meta', t('timeline.due', { day: `${WEEKDAY.format(due)} ${DAY_MONTH.format(due)}` }))] : [];
-  const button = accEl('button', 'tool', open ? '' : t('context.open'));
+  const end = due ? [newEl('span', 'meta', t('timeline.due', { day: `${WEEKDAY.format(due)} ${DAY_MONTH.format(due)}` }))] : [];
+  const button = newEl('button', 'tool', open ? '' : t('context.open'));
   button.type = 'button';
   button.dataset.focusKey = `proposal:${id}:end`;
   if (open) {

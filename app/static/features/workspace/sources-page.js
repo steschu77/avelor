@@ -4,7 +4,7 @@
 // selection (source-shown.js), then what adds one. The ways here are the
 // actions `sources.open` and `sources.add`.
 
-import { accEl, keyedList, placeChildren } from '../../core/dom.js';
+import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { accounts, watches } from '../../model/entities.js';
@@ -49,7 +49,7 @@ function buildSources(open) {
   els.list = pageList(t('workspace.sources'), t('sources.intro'));
   els.detail = null;
   if (!open) {
-    els.list.append(accEl('div', 'page-text', t('sources.no_vault')), vaultButtons());
+    els.list.append(newEl('div', 'page-text', t('sources.no_vault')), vaultButtons());
     els.page = listDetailPage(els.list, detailPane());
     return els.page;
   }
@@ -123,7 +123,7 @@ function detail(key, selected, google) {
   if (google) return selected === 'new:google' ? connectPane() : googlePane(selected);
   if (key !== 'none') return watchDetail(selected);
   const el = detailPane();
-  el.append(accEl('div', 'page-text', t('sources.none_yet')));
+  el.append(newEl('div', 'page-text', t('sources.none_yet')));
   return { el, fill: () => {} };
 }
 

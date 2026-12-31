@@ -6,7 +6,7 @@
 // schedule in words (`scheduleText`), the card's, the Timeline's and the
 // Recurring lens's.
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { DATE_FORMAT, MONTH, WEEKDAY, addMonths, localDay } from '../../core/format.js';
 import { ordinal, t } from '../../core/text.js';
 import { EVENT_PERIODS, byDay, icalDate, isUnread, parseSchedule, ruleSupported, weekdayOf } from '../../model/schedule.js';
@@ -24,7 +24,7 @@ import { accSeg, accSegMany, keyedSeg } from '../../ui/segmented.js';
 // the rule given last: a day typed, then another period picked before the
 // block is drawn again, keeps the day.
 export function scheduleField(rule, { periods, from, onChange, bind, key }) {
-  const field = accEl('span', 'schedule-field');
+  const field = newEl('span', 'schedule-field');
   let given = rule;
   const change = next => {
     given = next;
@@ -46,7 +46,7 @@ export function scheduleField(rule, { periods, from, onChange, bind, key }) {
       const n = Number(value);
       if (n >= 1 && n <= 31) change({ ...given, day: n });
     });
-    field.append(accEl('span', 'meta', t('schedule.on_day')), input);
+    field.append(newEl('span', 'meta', t('schedule.on_day')), input);
   }
   return field;
 }
@@ -60,7 +60,7 @@ export function scheduleField(rule, { periods, from, onChange, bind, key }) {
 const ENDS = [['none', t('schedule.no_end')], ['until', t('schedule.until_day')], ['count', t('schedule.count')]];
 
 export function eventScheduleField(rule, { from, onChange, bind, key }) {
-  const field = accEl('span', 'schedule-field');
+  const field = newEl('span', 'schedule-field');
   const days = rule.days ?? [weekdayOf(from)];
   field.append(keyedSeg(accSeg(t('props.schedule'), EVENT_PERIODS, rule.period, period => onChange({ ...rule, period, days })), EVENT_PERIODS, key));
   if (rule.period === 'once') return field;
@@ -131,7 +131,7 @@ export function scheduleText(lines) {
 export function eventScheduleText(lines) {
     const text = scheduleText(lines);
     if (!isUnread(lines)) return [text];
-    const note = accEl('span', 'note unread-note');
+    const note = newEl('span', 'note unread-note');
     note.append(iconEl('#i-warning', 'unread-mark'), t('schedule.unread'));
     return [note, text];
 }

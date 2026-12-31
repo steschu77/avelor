@@ -3,7 +3,7 @@
 // General, how Avelor works for the user on this PC, a view of the vault area
 // (`registerView`), and the Help menu at the vault panel's foot.
 
-import { $, accEl, setAria } from '../../core/dom.js';
+import { $, newEl, setAria } from '../../core/dom.js';
 import { registerAction, runAction } from '../../core/actions.js';
 import { fileSize } from '../../core/format.js';
 import { rpcCall } from '../../core/rpc.js';
@@ -93,7 +93,7 @@ function settingSeg(name, key, options, current, onPick) {
 
 // A press on the box opens `open(box)`; `fillBox` says what it shows.
 function settingBox(key, open) {
-  const box = accEl('button');
+  const box = newEl('button');
   box.dataset.focusKey = key;
   box.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -111,7 +111,7 @@ function fillBox(box, name, label, hint = '', busy = false) {
 }
 
 function button(label, key, run, className = 'btn') {
-  const el = accEl('button', className, label);
+  const el = newEl('button', className, label);
   el.type = 'button';
   el.dataset.focusKey = key;
   el.addEventListener('click', run);
@@ -139,7 +139,7 @@ function languageRow({ picked, formal, run, run_formal, system, all }) {
   const note = [t('settings.language_note')];
   if (id !== run || (form && formal !== run_formal)) {
     const language = form ? t('settings.in_form', { language: languageName(id), form: form.name }) : languageName(id);
-    note.splice(0, 1, accEl('span', 'settings__next', t('settings.next', { language })));
+    note.splice(0, 1, newEl('span', 'settings__next', t('settings.next', { language })));
     if (form) note.push(` ${form.says}`);
   }
   if (form && els.addressOf !== id) {
@@ -262,10 +262,10 @@ function pcPart() {
 }
 
 function keptEl() {
-  const el = accEl('div', 'kept');
-  const folder = accEl('div', 'kept__folder');
+  const el = newEl('div', 'kept');
+  const folder = newEl('div', 'kept__folder');
   const show = button(t('sidebar.show_in_folder'), 'show-data', () => rpcCall('reveal_data').catch(e => showError(e.message)));
-  folder.append(accEl('span', 'mono truncate-start', kept.folder), show);
+  folder.append(newEl('span', 'mono truncate-start', kept.folder), show);
   el.append(folder);
   for (const [name, note, bytes] of [
     [t('settings.name'), t('settings.kept.settings'), kept.settings],
@@ -275,8 +275,8 @@ function keptEl() {
     [t('settings.kept.window'), t('settings.kept.window_note'), kept.web],
     [t('settings.kept.log'), t('settings.kept.log_note'), kept.log],
   ]) {
-    const row = accEl('div', 'list-row kept__row');
-    row.append(accEl('span', 'row-title', name), accEl('span', 'note', note), accEl('span', 'meta', fileSize(bytes)));
+    const row = newEl('div', 'list-row kept__row');
+    row.append(newEl('span', 'row-title', name), newEl('span', 'note', note), newEl('span', 'meta', fileSize(bytes)));
     el.append(row);
   }
   return el;
@@ -296,16 +296,16 @@ function secretsText() {
 // The removal: its first click says what goes and what stays, its second
 // does it.
 function removalEl() {
-  const el = accEl('div', 'removal prose');
+  const el = newEl('div', 'removal prose');
   el.setAttribute('role', 'alertdialog');
   el.setAttribute('aria-label', t('settings.remove'));
-  els.gone = accEl('ul');
+  els.gone = newEl('ul');
   const go = button(t('settings.remove_quit'), 'remove-quit', () => rpcCall('remove_data').catch(e => showError(e.message)),
     'btn btn--danger');
   els.keep = button(t('field.cancel'), 'keep', () => showRemoval(false));
-  const foot = accEl('div', 'removal__foot');
+  const foot = newEl('div', 'removal__foot');
   foot.append(go, els.keep);
-  el.append(accEl('p', '', t('settings.gone')), els.gone, foot);
+  el.append(newEl('p', '', t('settings.gone')), els.gone, foot);
   return el;
 }
 
@@ -315,7 +315,7 @@ function fillGone() {
     ...(!kept || kept.google || kept.ai ? [t('settings.gone.secrets')] : []),
     ...(!kept || kept.google ? [t('settings.gone.google')] : []),
     t('settings.gone.start'),
-  ].map(text => accEl('li', '', text)));
+  ].map(text => newEl('li', '', text)));
 }
 
 function showRemoval(on) {

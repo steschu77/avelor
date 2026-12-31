@@ -2,7 +2,7 @@
 // by name, each selecting what it names, with an x where it can be taken
 // away; and a task's tags.
 
-import { accEl, titled } from '../core/dom.js';
+import { newEl, titled } from '../core/dom.js';
 import { compareText, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { isOverdue } from '../model/calendar.js';
@@ -14,7 +14,7 @@ import { selectById, selectTransaction } from './selection.js';
 // The x at a chip's end: `title` says what it takes away, `run` does it;
 // `key` is its focus key, for a chip `drawRows` draws.
 export function chipRemove(title, run, key = null) {
-  const remove = titled(accEl('button', 'chip__remove', '\u00d7'), title);
+  const remove = titled(newEl('button', 'chip__remove', '\u00d7'), title);
   remove.type = 'button';
   if (key) remove.dataset.focusKey = key;
   remove.addEventListener('click', run);
@@ -28,9 +28,9 @@ export function chipRemove(title, run, key = null) {
 // (features/panel/panel.js) keeps the names in the panel current.
 export function projectChips(project_ids, onRemove) {
   return project_ids.filter(project_id => projects.has(project_id)).map(project_id => {
-    const chip = accEl('span', 'chip');
+    const chip = newEl('span', 'chip');
     chip.dataset.project = project_id;
-    const name = accEl('span', '', projects.get(project_id).name);
+    const name = newEl('span', '', projects.get(project_id).name);
     chip.append(name);
     if (onRemove) chip.append(chipRemove(t('panel.remove_project'), () => onRemove(project_id), `project-remove:${project_id}`));
     return chip;
@@ -42,7 +42,7 @@ export function projectChips(project_ids, onRemove) {
 // the label removed -- no x without it; `removeTitle(label)` titles the x.
 export function labelChips(labels, onChange, removeTitle = label => t('panel.remove_label', { label })) {
   return labels.map(label => {
-    const chip = accEl('span', 'chip chip--label', label);
+    const chip = newEl('span', 'chip chip--label', label);
     if (onChange) chip.append(chipRemove(removeTitle(label), () => onChange(labels.filter(t => t !== label)), `label-remove:${label}`));
     return chip;
   });
@@ -56,7 +56,7 @@ const STAR_ICON = '#i-star-filled';
 // label" for a text that names none. A pick calls `onJoin(project_id)` or
 // `onAddLabel(label)`.
 export function addChip(has, { onJoin = null, onAddLabel }) {
-  const add = accEl('button', 'chip chip--action', '+');
+  const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
   add.dataset.focusKey = 'chip-add';
   titled(add, onJoin ? t('panel.add_project_label') : t('panel.add_label'));
@@ -101,10 +101,10 @@ export function linkTarget(id) {
 export function linkChip(id, { incoming = false, pair = false, label = null, key = null, onSelect = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const title = label ?? (target?.title || t('untitled'));
-  const chip = accEl('span', 'chip chip--link');
+  const chip = newEl('span', 'chip chip--link');
   chip.title = pair ? t('panel.transfer_half')
     : incoming ? t('panel.linked_from', { title }) : t('panel.links_to', { title });
-  const name = accEl('button', 'chip__name', title);
+  const name = newEl('button', 'chip__name', title);
   name.type = 'button';
   if (key) name.dataset.focusKey = key;
   name.addEventListener('click', onSelect ?? (() => selectById(id)));
@@ -130,7 +130,7 @@ export function pairChip(pair) {
 export function contactChip(ref) {
   const { id, name, email } = parseContact(ref);
   if (id) return entityChip(id, name);
-  const chip = accEl('span', 'chip', name);
+  const chip = newEl('span', 'chip', name);
   if (email) chip.title = email;
   return chip;
 }
@@ -138,8 +138,8 @@ export function contactChip(ref) {
 // ----------------------------------------------------------------------------
 // The entity `id` as a chip titled `title`; a click selects it.
 export function entityChip(id, title) {
-  const chip = accEl('span', 'chip');
-  const name = accEl('button', 'chip__name', title);
+  const chip = newEl('span', 'chip');
+  const name = newEl('button', 'chip__name', title);
   name.type = 'button';
   name.addEventListener('click', () => selectById(id));
   chip.append(name);
@@ -156,5 +156,5 @@ export function taskTag(doc) {
 
 // ----------------------------------------------------------------------------
 export function dueTag(text) {
-  return accEl('span', 'cal__event-icon', text);
+  return newEl('span', 'cal__event-icon', text);
 }

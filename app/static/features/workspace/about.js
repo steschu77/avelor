@@ -2,7 +2,7 @@
 // and how to report a problem. Its page, a view of the vault area
 // (`registerView`), from what `about` answers (about.rs), asked once.
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { registerAction, runAction } from '../../core/actions.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
@@ -38,7 +38,7 @@ function buildAbout() {
 }
 
 function button(label, key, run) {
-  const el = accEl('button', 'btn', label);
+  const el = newEl('button', 'btn', label);
   el.type = 'button';
   el.dataset.focusKey = key;
   el.addEventListener('click', run);
@@ -60,7 +60,7 @@ function avelorPart() {
     render();
   });
   els.license = partRow(name, [t('about.license_note')], els.toggle);
-  els.text = accEl('pre', 'about__text', about.license.trim());
+  els.text = newEl('pre', 'about__text', about.license.trim());
   return {
     title: 'Avelor', scope: '', now: about.version,
     rows: [
@@ -99,7 +99,7 @@ function privacyPart() {
 // folder, looked through before it is attached.
 
 function reportPart() {
-  const log = accEl('span', 'mono about__path', about.log);
+  const log = newEl('span', 'mono about__path', about.log);
   return {
     title: t('about.report'), scope: '', now: '',
     rows: [

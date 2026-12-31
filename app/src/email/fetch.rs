@@ -53,7 +53,7 @@ pub static FETCH: JobKind = JobKind {
 /// An email fetch in progress: the ids still to download, and what the
 /// finished ones came to. Stepped by `pump` / `on_downloaded`.
 pub(super) struct EmailFetch {
-    pub(super) job_id: Id,
+    pub(super) job: Id,
     pub(super) account: Id,
     pub(super) client: Arc<Client>,
     pub(super) queue: VecDeque<String>,
@@ -245,8 +245,8 @@ pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
         started: DateTime::now(),
     };
     let label = Text::new("email.fetching").arg("email", email.as_str());
-    let job_id = start_fetch(app, label, plan);
-    req.ok(json!({ "job": job_id }));
+    let job = start_fetch(app, label, plan);
+    req.ok(json!({ "job": job }));
     if empty {
         // After the answer, so the page knows the job when it ends.
         app.ui().send_to_ui(finish);
@@ -347,13 +347,13 @@ fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> 
     let before = done.created.len() + done.replaced.len() + done.skipped + done.failed;
     let (skipped, account) = (plan.skipped, plan.account);
     let total = plan.queue.len() + skipped + before;
-    let job_id = app.start_job(&FETCH, label, total);
+    let job = app.start_job(&FETCH, label, total);
     log::info!(
-        "Email fetch {job_id} ({:?}): {total} emails from {account}, {skipped} in the vault already",
+        "Email fetch {job} ({:?}): {total} emails from {account}, {skipped} in the vault already",
         plan.origin
     );
     app.email.fetch = Some(EmailFetch {
-        job_id,
+        job,
         account,
         client: plan.client,
         queue: plan.queue,
@@ -371,9 +371,9 @@ fn start_job(app: &mut App, label: Text, plan: FetchPlan, done: FetchCounts) -> 
         started: plan.started,
     });
     if skipped + before > 0 {
-        app.update_job(job_id, skipped + before, total);
+        app.update_job(job, skipped + before, total);
     }
-    job_id
+    job
 }
 
 // ----------------------------------------------------------------------------
@@ -454,7 +454,7 @@ pub(super) fn pump(app: &mut App) {
         fetch.in_flight += 1;
         starting.push(id);
     }
-    let (job, client) = (fetch.job_id, Arc::clone(&fetch.client));
+    let (job, client) = (fetch.job, Arc::clone(&fetch.client));
     for id in starting {
         app.job_begun(job, Begun::of(&id));
         let client = Arc::clone(&client);
@@ -491,7 +491,7 @@ fn download(
 /// again (`on_limit`). A failure is shown unless it is `is_quiet`. Ignored if
 /// the job is gone (stopped).
 pub(super) fn on_downloaded(app: &mut App, job: Id, gmail_id: String, result: Result<Downloaded>) {
-    let Some(fetch) = app.email.fetch.as_mut().filter(|f| f.job_id == job) else {
+    let Some(fetch) = app.email.fetch.as_mut().filter(|f| f.job == job) else {
         return;
     };
     fetch.in_flight -= 1;
@@ -601,7 +601,7 @@ fn on_limit(app: &mut App, job: Id, gmail_id: String) {
 /// The wait for Gmail's limit is over: the downloads go on. Ignored if the
 /// job is gone (stopped).
 pub(super) fn on_limit_waited(app: &mut App, job: Id) {
-    let Some(fetch) = app.email.fetch.as_mut().filter(|f| f.job_id == job) else {
+    let Some(fetch) = app.email.fetch.as_mut().filter(|f| f.job == job) else {
         return;
     };
     fetch.waiting = false;
@@ -633,7 +633,7 @@ pub(super) fn finish(app: &mut App) {
     let Some(fetch) = app.email.fetch.take() else {
         return;
     };
-    let stopped = app.job_stopping(fetch.job_id);
+    let stopped = app.job_stopping(fetch.job);
     let complete = fetch.counts.failed == 0 && !stopped;
     let (started, origin) = (fetch.started, fetch.origin);
     if origin == Origin::AutoSync {
@@ -675,12 +675,12 @@ pub(super) fn finish(app: &mut App) {
     // Handed on first, so that the next job's journal is written before
     // this one goes (`journal.rs`).
     if !stopped {
-        let job = fetch.job_id;
+        let job = fetch.job;
         let filter = filter_of(app, fetch.account, origin);
         app.hand_over(job, |app| hand_on(app, filter, fetch.counts));
         app.end_job_with(job, summary, answer);
     } else {
-        app.end_job_with(fetch.job_id, summary, answer);
+        app.end_job_with(fetch.job, summary, answer);
     }
     if let Some((text, entity)) = notice {
         app.inform(text, entity);

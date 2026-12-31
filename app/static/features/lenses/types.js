@@ -5,7 +5,7 @@
 // the types switched off and the bar's fold are its preferences. The lens
 // head's Types button folds the bar of the lens shown.
 
-import { $, accEl } from '../../core/dom.js';
+import { $, newEl } from '../../core/dom.js';
 import { locale, t } from '../../core/text.js';
 import { savePrefs, store } from '../../model/state.js';
 import { invalidateLenses } from './registry.js';
@@ -94,9 +94,9 @@ export function typeBar({ lens, el, pref, barPref, hiddenAtFirst = [] }) {
 
   // the toggles, built once
   const toggles = new Map(DOC_TYPES.map(type => {
-    const btn = accEl('button', 'type-toggle');
+    const btn = newEl('button', 'type-toggle');
     btn.type = 'button';
-    const count = accEl('span', 'type-toggle__n');
+    const count = newEl('span', 'type-toggle__n');
     btn.append(type.name, count);
     btn.addEventListener('click', () => {
       const types = shown();

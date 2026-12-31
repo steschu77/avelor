@@ -1,6 +1,6 @@
 // Set the dates, a page of the vault area: ui.md#set-the-dates.
 
-import { accEl, placeChildren } from '../core/dom.js';
+import { newEl, placeChildren } from '../core/dom.js';
 import { DAY_MONTH, WEEKDAY, addDays, daysBetween, parseDate } from '../core/format.js';
 import { newGroup, rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
@@ -8,7 +8,7 @@ import { projectCalendar, withFact } from '../model/blueprint.js';
 import { writableCalendar } from '../model/calendar.js';
 import { projects } from '../model/entities.js';
 import { store } from '../model/state.js';
-import { setProjectLocal } from '../model/structure.js';
+import { setProject } from '../model/structure.js';
 import { setDatesProposal } from '../model/trip.js';
 import { docIcon, iconEl } from '../ui/icons.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
@@ -67,16 +67,16 @@ function render() {
 function build() {
   const { id, days, proposal } = setDates;
   els.of = setDates;
-  els.sheet = accEl('section', 'new__sheet');
-  const head = accEl('h2', 'pane-title new__kind');
+  els.sheet = newEl('section', 'new__sheet');
+  const head = newEl('h2', 'pane-title new__kind');
   head.append(iconEl('#i-calendar'), t('set_dates.head'));
   const from = parseDate(days.from);
   const to = parseDate(days.to);
   const { sketched, nights } = proposal;
   const differs = sketched && (nights < sketched.min || nights > sketched.max);
-  const line = accEl('p', 'set-dates__days');
-  line.append(accEl('span', 'label', projects.get(id)?.name ?? t('set_dates.the_trip')), `${dayText(from)} \u2013 ${dayText(to)}`,
-    accEl('span', 'meta', [t('trip.nights', { n: nights }), differs ? t('trip.sketch_said', { sketched: rangeText(sketched) }) : null]
+  const line = newEl('p', 'set-dates__days');
+  line.append(newEl('span', 'label', projects.get(id)?.name ?? t('set_dates.the_trip')), `${dayText(from)} \u2013 ${dayText(to)}`,
+    newEl('span', 'meta', [t('trip.nights', { n: nights }), differs ? t('trip.sketch_said', { sketched: rangeText(sketched) }) : null]
       .filter(Boolean).join(' \u00b7 ')));
   els.body = [head, line];
   els.parts = [];
@@ -85,10 +85,10 @@ function build() {
     const rows = proposal[part];
     if (rows.length) els.body.push(...partEls(label, note, rows));
   }
-  if (!rowsOf(proposal).length) els.body.push(accEl('p', 'note', t('set_dates.no_stops')));
-  els.error = accEl('div', 'error-note new__error');
+  if (!rowsOf(proposal).length) els.body.push(newEl('p', 'note', t('set_dates.no_stops')));
+  els.error = newEl('div', 'error-note new__error');
   els.foot = footEl();
-  els.page = accEl('div', 'page');
+  els.page = newEl('div', 'page');
   els.page.append(els.sheet);
 }
 
@@ -100,8 +100,8 @@ function rangeText({ min, max, about }) {
 function partEls(label, note, rows) {
   const open = () => rows.filter(row => !setDates.made.has(row.key));
   const all = () => open().every(row => setDates.ticked.has(row.key));
-  const head = accEl('div', 'proposal-head');
-  const toggle = accEl('button', 'tool label');
+  const head = newEl('div', 'proposal-head');
+  const toggle = newEl('button', 'tool label');
   toggle.type = 'button';
   toggle.addEventListener('click', () => {
     const none = all();
@@ -111,10 +111,10 @@ function partEls(label, note, rows) {
     }
     render();
   });
-  const count = accEl('span', 'meta');
-  head.append(accEl('span', 'label', label), count, toggle);
+  const count = newEl('span', 'meta');
+  head.append(newEl('span', 'label', label), count, toggle);
   els.parts.push({ rows, note, count, toggle, open, all });
-  const list = accEl('ul', 'proposal');
+  const list = newEl('ul', 'proposal');
   list.append(...rows.map(rowEl));
   return [head, list];
 }
@@ -131,7 +131,7 @@ function rowEl(row) {
   const days = daysBetween(row.from, last) > 0 ? `${dayText(row.from)} \u2013 ${dayText(last)}` : dayText(row.from);
   const item = proposalRow({
     key: `set-dates:${row.key}`, icon: docIcon({ kind: 'event', event: row.event }), title: row.title,
-    why: ' ', end: [accEl('span', 'meta', days)], ticked: false,
+    why: ' ', end: [newEl('span', 'meta', days)], ticked: false,
     onTick: ticked => {
       if (ticked) setDates.ticked.add(row.key);
       else setDates.ticked.delete(row.key);
@@ -153,14 +153,14 @@ function fillRow(row) {
 
 // Apply, Cancel, and what Apply writes.
 function footEl() {
-  const foot = accEl('div', 'new__foot');
-  els.apply = accEl('button', 'btn btn--primary');
+  const foot = newEl('div', 'new__foot');
+  els.apply = newEl('button', 'btn btn--primary');
   els.apply.type = 'button';
   els.apply.addEventListener('click', () => apply());
-  const cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
+  const cancel = newEl('button', 'btn btn--ghost', t('field.cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', closeVaultArea);
-  els.writes = accEl('span', 'meta');
+  els.writes = newEl('span', 'meta');
   foot.append(els.apply, cancel, els.writes);
   return foot;
 }
@@ -203,7 +203,7 @@ async function apply() {
   if (project) {
     const next = withFact(project, 'days', state.days);
     delete next.sketch;
-    setProjectLocal(state.id, next, step);
+    setProject(state.id, next, step);
   }
   if (setDates === state) closeVaultArea();
 }

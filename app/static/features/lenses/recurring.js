@@ -9,7 +9,7 @@
 // recurring payments are apart, in no sum. A row selects its recurring payment, its card in the
 // panel.
 
-import { accEl, pressable } from '../../core/dom.js';
+import { newEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_SHORT_MONTH, parseDate, signedAmount } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { amountOn, cents, occurrences, perYear, recurringPaymentEnded, recurringPaymentsIn, recurringPaymentInProject, statementsEnd } from '../../model/bank.js';
@@ -42,7 +42,7 @@ export function recurringOf(accounts, selected_project) {
 // note while there are none.
 export function renderRecurring({ current, ended }, accounts) {
   if (!current.length && !ended.length) {
-    return [accEl('p', 'note bank__none', t('recurring.none'))];
+    return [newEl('p', 'note bank__none', t('recurring.none'))];
   }
   const sum = list => list.reduce((n, entry) => n + cents(entry.month), 0) / 100;
   const income = current.filter(entry => entry.amount > 0);
@@ -59,22 +59,22 @@ export function renderRecurring({ current, ended }, accounts) {
   const wrong = Object.entries(flagged).filter(([, n]) => n)
     .map(([state, n]) => state === 'off' ? t('occurrence.count_off', { n }) : t('occurrence.count_missed', { n }));
   const parts = [stats(
-    stat(t('recurring.income'), accEl('span', 'figure', signedAmount(plus)), t('recurring.month_year_count',
+    stat(t('recurring.income'), newEl('span', 'figure', signedAmount(plus)), t('recurring.month_year_count',
       { year: signedAmount(plus * 12), recurring: t('count.recurring_payments', { n: income.length }) })),
-    stat(t('recurring.fixed_costs'), accEl('span', 'figure', signedAmount(minus)), t('recurring.month_year_count',
+    stat(t('recurring.fixed_costs'), newEl('span', 'figure', signedAmount(minus)), t('recurring.month_year_count',
       { year: signedAmount(minus * 12), recurring: t('count.recurring_payments', { n: costs.length }) })),
-    stat(t('recurring.left'), accEl('span', 'figure', signedAmount(plus + minus)),
+    stat(t('recurring.left'), newEl('span', 'figure', signedAmount(plus + minus)),
       t('recurring.month_year', { year: signedAmount((plus + minus) * 12) })),
     stat(end ? t('recurring.to', { day: DAY_SHORT_MONTH.format(end) }) : t('occurrence.head'),
-      accEl('span', 'figure', wrong.join(' \u00b7 ') || t('recurring.all_paid')), t('recurring.as_far')),
+      newEl('span', 'figure', wrong.join(' \u00b7 ') || t('recurring.all_paid')), t('recurring.as_far')),
   )];
 
-  const table = accEl('div', 'table bank recurring-payments');
-  const head = accEl('div', 'list-row table__head');
-  head.append(accEl('span', 'label', t('props.recurring_payment')), accEl('span', 'label recurring-payments__schedule', t('props.schedule')),
-    accEl('span', 'label bank__head-end', t('recurring.each')), accEl('span', 'label bank__head-end', t('recurring.a_month_head')),
-    accEl('span', 'label bank__head-end', t('recurring.a_year_head')));
-  const body = accEl('div', 'table__body');
+  const table = newEl('div', 'table bank recurring-payments');
+  const head = newEl('div', 'list-row table__head');
+  head.append(newEl('span', 'label', t('props.recurring_payment')), newEl('span', 'label recurring-payments__schedule', t('props.schedule')),
+    newEl('span', 'label bank__head-end', t('recurring.each')), newEl('span', 'label bank__head-end', t('recurring.a_month_head')),
+    newEl('span', 'label bank__head-end', t('recurring.a_year_head')));
+  const body = newEl('div', 'table__body');
   for (const [category, entries] of byCategory(current)) {
     const month = sum(entries);
     body.append(groupRow(category, entries.length, signedAmount(month), signedAmount(month * 12)),
@@ -82,9 +82,9 @@ export function renderRecurring({ current, ended }, accounts) {
   }
   if (ended.length) body.append(groupRow(t('recurring.ended'), ended.length, '', ''), ...ended.map(entry => recurringPaymentRow(entry, true)));
   table.append(head, body);
-  const note = accEl('div', 'lens-hidden');
+  const note = newEl('div', 'lens-hidden');
   const judged = end ? t('recurring.judged_to', { day: DATE_FORMAT.format(end) }) : t('recurring.judged');
-  note.append(accEl('span', 'note', `${t('recurring.how')} ${t('recurring.note')} ${judged}`));
+  note.append(newEl('span', 'note', `${t('recurring.how')} ${t('recurring.note')} ${judged}`));
   table.append(note);
   parts.push(table);
   return parts;
@@ -106,10 +106,10 @@ function byCategory(entries) {
 }
 
 function groupRow(name, count, month, year) {
-  const row = accEl('div', 'list-row group-row');
-  const label = accEl('span', 'bank__group-name');
-  label.append(accEl('span', 'group-row__name', name), accEl('span', 'meta', t('count.recurring_payments', { n: count })));
-  row.append(label, accEl('span'), accEl('span', 'bank__net', month), accEl('span', 'bank__net', year));
+  const row = newEl('div', 'list-row group-row');
+  const label = newEl('span', 'bank__group-name');
+  label.append(newEl('span', 'group-row__name', name), newEl('span', 'meta', t('count.recurring_payments', { n: count })));
+  row.append(label, newEl('span'), newEl('span', 'bank__net', month), newEl('span', 'bank__net', year));
   return row;
 }
 
@@ -118,33 +118,33 @@ function groupRow(name, count, month, year) {
 // month's and a year's.
 function recurringPaymentRow({ recurringPayment, amount, month, year, occurrences: list = [] }, ended) {
   const recurring = recurringPayment['recurring-payment'];
-  const row = pressable(accEl('div', `list-row table__row bank__row${ended ? ' recurring-payments__row--ended' : ''}`));
+  const row = pressable(newEl('div', `list-row table__row bank__row${ended ? ' recurring-payments__row--ended' : ''}`));
   row.dataset.statement = recurringPayment.id;
   row.dataset.recurringPayment = '';
   row.title = t('open.named', { name: recurringPayment.title || t('untitled') });
-  const cell = accEl('span', 'bank__cell');
-  cell.append(iconEl(KIND_ICONS['recurring-payment'].icon, 'table__icon'), accEl('span', 'row-title', recurringPayment.title || t('untitled')));
+  const cell = newEl('span', 'bank__cell');
+  cell.append(iconEl(KIND_ICONS['recurring-payment'].icon, 'table__icon'), newEl('span', 'row-title', recurringPayment.title || t('untitled')));
   if (!ended) {
     for (const state of ['missed', 'off']) {
       const days = list.filter(occurrence => occurrence.state === state).map(occurrence => DAY_SHORT_MONTH.format(occurrence.day));
       if (!days.length) continue;
       const off = state === 'off';
       const n = days.length;
-      const tag = accEl('span', 'chip chip--danger', off ? t('occurrence.count_off', { n }) : t('occurrence.count_missed', { n }));
+      const tag = newEl('span', 'chip chip--danger', off ? t('occurrence.count_off', { n }) : t('occurrence.count_missed', { n }));
       tag.title = off ? t('recurring.off_days', { days: days.join(', ') }) : t('recurring.missed_days', { days: days.join(', ') });
       cell.append(tag);
     }
   }
   const detail = [recurring.party && recurring.party !== recurringPayment.title ? recurring.party : null, recurring.category && ended ? recurring.category : null]
     .filter(Boolean).join(' \u00b7 ');
-  if (detail) cell.append(accEl('span', 'meta bank__detail', detail));
+  if (detail) cell.append(newEl('span', 'meta bank__detail', detail));
   const from = parseDate(recurring.from);
   const until = parseDate(recurring.until);
   const when = ended && until ? t('recurring.ended_on', { day: DATE_FORMAT.format(until) })
     : from > new Date() ? t('recurring.from', { day: DATE_FORMAT.format(from) }) : '';
-  const schedule = accEl('span', 'recurring-payments__schedule', scheduleText(recurring.schedule ?? []));
-  if (when) schedule.append(' ', accEl('span', 'meta', `\u00b7 ${when}`));
-  const sumEl = value => accEl('span', `bank__amount${amount > 0 ? ' bank__amount--in' : ''}`, value);
+  const schedule = newEl('span', 'recurring-payments__schedule', scheduleText(recurring.schedule ?? []));
+  if (when) schedule.append(' ', newEl('span', 'meta', `\u00b7 ${when}`));
+  const sumEl = value => newEl('span', `bank__amount${amount > 0 ? ' bank__amount--in' : ''}`, value);
   row.append(cell, schedule, sumEl(signedAmount(amount)),
     sumEl(ended || month == null ? '\u2014' : signedAmount(month)),
     sumEl(ended || year == null ? '\u2014' : signedAmount(year)));

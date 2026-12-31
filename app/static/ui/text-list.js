@@ -7,7 +7,7 @@
 // typed in its box: such a value is `{ value, label }`, without a label its
 // text (vault.md#contact); other keys it has stay with it. Each can have Copy.
 
-import { accEl, titled } from '../core/dom.js';
+import { newEl, titled } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { copyButton } from './clipboard.js';
 import { iconEl } from './icons.js';
@@ -34,10 +34,10 @@ function valueOf({ text, label, own = {} }) {
 // input's; `labels`, `[label, its word]` each, are those offered; `copy`:
 // with Copy.
 export function textListField(name, values, key, write, { type = 'text', placeholder = '', labels = null, copy = false } = {}) {
-  const field = accEl('span', 'text-list');
+  const field = newEl('span', 'text-list');
   const rows = values.map(rowOf);
   const commit = () => write(rows.filter(({ text }) => text.trim()).map(valueOf));
-  const add = accEl('button', 'tool label', t('list.add'));
+  const add = newEl('button', 'tool label', t('list.add'));
   add.type = 'button';
   add.dataset.focusKey = `${key}:add`;
   add.addEventListener('click', () => {
@@ -51,8 +51,8 @@ export function textListField(name, values, key, write, { type = 'text', placeho
   }
 
   function item(row, i) {
-    const el = accEl('span', 'text-list__item');
-    const input = accEl('input', 'form-input');
+    const el = newEl('span', 'text-list__item');
+    const input = newEl('input', 'form-input');
     input.type = type;
     input.placeholder = placeholder;
     input.setAttribute('aria-label', name);
@@ -76,7 +76,7 @@ export function textListField(name, values, key, write, { type = 'text', placeho
         render(Math.max(0, i - 1));
       }
     });
-    const remove = accEl('button', 'tool text-list__remove');
+    const remove = newEl('button', 'tool text-list__remove');
     remove.type = 'button';
     remove.append(iconEl('#i-dismiss'));
     titled(remove, t('list.remove'));
@@ -90,7 +90,7 @@ export function textListField(name, values, key, write, { type = 'text', placeho
   }
 
   function labelButton(row, i) {
-    const button = accEl('button', 'tool label text-list__label', row.label ? labelWord(row.label, labels) : t('contact_label.add'));
+    const button = newEl('button', 'tool label text-list__label', row.label ? labelWord(row.label, labels) : t('contact_label.add'));
     button.type = 'button';
     button.classList.toggle('is-empty', !row.label);
     button.dataset.focusKey = `${key}:label:${i}`;

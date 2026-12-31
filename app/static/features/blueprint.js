@@ -10,7 +10,7 @@
 // the project's members to meet it; a trip's nights and journeys missing have
 // Add (features/gaps.js), its other gaps open the event they are about.
 
-import { $, accEl, oncePerFrame, pressable } from '../core/dom.js';
+import { $, newEl, oncePerFrame, pressable } from '../core/dom.js';
 import { DATE_FORMAT, amountText } from '../core/format.js';
 import { t } from '../core/text.js';
 import { idDocumentOf, idDocumentState } from '../model/id-documents.js';
@@ -18,7 +18,7 @@ import { store } from '../model/state.js';
 import { projects } from '../model/entities.js';
 import { checksOf, factsOf, hasBlueprint, membersOf } from '../model/blueprint.js';
 import { TASK_STATUSES } from '../model/calendar.js';
-import { setProjectLocal } from '../model/structure.js';
+import { setProject } from '../model/structure.js';
 import { zoneName } from '../model/trip.js';
 import { whenOf } from '../model/when.js';
 import { drawRows } from '../ui/field.js';
@@ -56,7 +56,7 @@ export function showBlueprint(id, list = null) {
 }
 
 // The facts' line, kept: its facts are rows of their own.
-const factsEl = accEl('div', 'bp__facts');
+const factsEl = newEl('div', 'bp__facts');
 
 // Drawn anew on every change, but for the fact or part that is typed in or
 // pressed (`drawRows`).
@@ -92,7 +92,7 @@ function renderBlueprint({ id, project, writable }) {
   openedFor = id;
   const missing = result.missing.map(gap => gapRow(gap, ctx));
   const next = result.next.map(nextRow);
-  const rowsOr = (rows, none) => () => (rows.length ? rows : [accEl('p', 'note', none)]);
+  const rowsOr = (rows, none) => () => (rows.length ? rows : [newEl('p', 'note', none)]);
   // each list: its tab's label and count, and its rows
   const lists = {
     ...(when && { when: [t('props.when'), when.fits.length, () => whenEls(ctx, when, render)] }),
@@ -102,23 +102,23 @@ function renderBlueprint({ id, project, writable }) {
       documents: [t('types.documents'), project.documents.length, () => documentRows(ctx, result.missing)],
     }),
   };
-  const tabs = accEl('div', 'bp__tabs');
+  const tabs = newEl('div', 'bp__tabs');
   for (const [key, [label, count]] of Object.entries(lists)) {
-    const tab = accEl('button', 'tool label', label);
+    const tab = newEl('button', 'tool label', label);
     tab.type = 'button';
     tab.setAttribute('aria-pressed', String(openList === key));
-    tab.append(accEl('span', 'meta', String(count)));
+    tab.append(newEl('span', 'meta', String(count)));
     tab.addEventListener('click', () => {
       openList = openList === key ? null : key;
       render();
     });
     tabs.append(tab);
   }
-  tabs.append(accEl('span', 'meta bp__progress', progressText(result.progress)));
+  tabs.append(newEl('span', 'meta bp__progress', progressText(result.progress)));
 
   const parts = [['facts', factsEl], ['route', ...routeEls(ctx, render)], ['tabs', tabs]];
   if (openList) {
-    const list = accEl('div', 'bp__list');
+    const list = newEl('div', 'bp__list');
     list.append(...lists[openList][2]());
     parts.push(['list', list]);
   }
@@ -148,13 +148,13 @@ function laterText({ nights, journeys }) {
 // A line of the blueprint: its icon, its text with a note under it (the
 // rule that found a gap first), and what acts on it at the right.
 function itemEl(icon, title, sub, { gap = false, rule = null, action = null, open = null } = {}) {
-  const item = accEl('div', 'bp__item' + (gap ? ' bp__item--gap' : ''));
-  const text = accEl('span', 'bp__text', title);
-  const note = accEl('span', 'meta bp__sub');
-  if (rule) note.append(accEl('span', 'bp__rule', rule), sub ? ` \u00b7 ${sub}` : '');
+  const item = newEl('div', 'bp__item' + (gap ? ' bp__item--gap' : ''));
+  const text = newEl('span', 'bp__text', title);
+  const note = newEl('span', 'meta bp__sub');
+  if (rule) note.append(newEl('span', 'bp__rule', rule), sub ? ` \u00b7 ${sub}` : '');
   else note.append(sub);
   text.append(note);
-  item.append(iconEl(icon), text, action ?? accEl('span'));
+  item.append(iconEl(icon), text, action ?? newEl('span'));
   if (open) {
     item.classList.add('bp__item--open');
     pressable(text).addEventListener('click', open);
@@ -186,7 +186,7 @@ function documentRows(ctx, missing) {
   });
   return project.documents.map((expected, index) => {
     const name = expected.name || t('bp.document');
-    const action = accEl('span', 'bp__picks');
+    const action = newEl('span', 'bp__picks');
     const picks = (expected.by ?? []).filter(linkTarget);
     for (const pick of picks) {
       action.append(linkChip(pick, { onRemove: writable ? () => unpick(index, pick) : null }));
@@ -305,7 +305,7 @@ function paymentText(payment) {
 function writeExpected(id, index, change) {
   const project = projects.get(id)?.project;
   if (!project?.documents) return;
-  setProjectLocal(id, { ...project, documents: project.documents.map((expected, i) => (i === index ? change(expected) : expected)) });
+  setProject(id, { ...project, documents: project.documents.map((expected, i) => (i === index ? change(expected) : expected)) });
 }
 
 // Find: the project's entries to pick the one that meets the expected

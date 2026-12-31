@@ -6,7 +6,7 @@
 // id and its secret's ends, with Replace. `google_client` (`ready`, and its
 // event) is 'built-in', the own client, or null while there is none.
 
-import { accEl, placeChildren } from '../../core/dom.js';
+import { newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { store } from '../../model/state.js';
@@ -55,13 +55,13 @@ function keepClient(call, args, rerender) {
 // The box of the client, kept by its pane: `fill()` shows the kept client,
 // or the form, whose inputs stay while it is open.
 export function googleClientPart(rerender) {
-  const el = accEl('div', 'accounts__sub');
-  const head = accEl('div', 'accounts__client');
-  const guide = accEl('button', 'btn btn--ghost accounts__guide', t('accounts.client.guide'));
+  const el = newEl('div', 'accounts__sub');
+  const head = newEl('div', 'accounts__client');
+  const guide = newEl('button', 'btn btn--ghost accounts__guide', t('accounts.client.guide'));
   guide.type = 'button';
   guide.addEventListener('click', () => openLink(GUIDE));
-  head.append(accEl('span', 'subtitle', t('accounts.client.head')), guide);
-  const text = accEl('div', 'page-text', t('accounts.client.text'));
+  head.append(newEl('span', 'subtitle', t('accounts.client.head')), guide);
+  const text = newEl('div', 'page-text', t('accounts.client.text'));
   const kept = clientRow(rerender);
   let form = null; // the form of `draft`, while it is open
   const fill = () => {
@@ -80,16 +80,16 @@ export function googleClientPart(rerender) {
 }
 
 function clientRow(rerender) {
-  const el = accEl('div', 'accounts__client');
-  const id = accEl('span', 'mono accounts__client-id');
-  const secret = accEl('span', 'meta');
-  const replace = accEl('button', 'btn', t('accounts.client.replace'));
+  const el = newEl('div', 'accounts__client');
+  const id = newEl('span', 'mono accounts__client-id');
+  const secret = newEl('span', 'meta');
+  const replace = newEl('button', 'btn', t('accounts.client.replace'));
   replace.type = 'button';
   replace.addEventListener('click', () => {
     draft = { id: '', secret: '', checking: false, error: null };
     rerender();
   });
-  el.append(accEl('span', 'label', t('accounts.client.id')), id, secret, replace);
+  el.append(newEl('span', 'label', t('accounts.client.id')), id, secret, replace);
   const fill = client => {
     id.textContent = client.id;
     secret.textContent = t('accounts.client.secret_ends', { secret: client.secret });
@@ -101,7 +101,7 @@ function clientRow(rerender) {
 // `fill(client)` gives what to show.
 function clientForm(form, rerender) {
   const canSave = () => !form.checking && form.id.trim() !== '' && form.secret.trim() !== '';
-  const save = accEl('button', 'btn btn--primary', t('field.save'));
+  const save = newEl('button', 'btn btn--primary', t('field.save'));
   save.type = 'button';
   const submit = () => {
     if (canSave()) keepClient('set_google_client', { id: form.id, secret: form.secret }, rerender);
@@ -109,7 +109,7 @@ function clientForm(form, rerender) {
   save.addEventListener('click', submit);
 
   const field = (name, type, label, placeholder) => {
-    const input = accEl('input', 'input input--mono edit-field__input');
+    const input = newEl('input', 'input input--mono edit-field__input');
     input.type = type;
     input.value = form[name];
     input.placeholder = placeholder;
@@ -124,25 +124,25 @@ function clientForm(form, rerender) {
       e.preventDefault();
       submit();
     });
-    const row = accEl('label', 'accounts__client');
-    row.append(accEl('span', 'label', label), input);
+    const row = newEl('label', 'accounts__client');
+    row.append(newEl('span', 'label', label), input);
     return { row, input };
   };
   const id = field('id', 'text', t('accounts.client.id'), '\u2026.apps.googleusercontent.com');
   const secret = field('secret', 'password', t('accounts.client.secret'), 'GOCSPX-\u2026');
 
-  const load = accEl('button', 'btn', t('accounts.client.load'));
+  const load = newEl('button', 'btn', t('accounts.client.load'));
   load.type = 'button';
   load.addEventListener('click', () => keepClient('load_google_client', {}, rerender));
-  const cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
+  const cancel = newEl('button', 'btn btn--ghost', t('field.cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', () => {
     draft = null;
     rerender();
   });
-  const actions = accEl('div', 'accounts__actions');
-  const checking = accEl('span', 'meta', t('accounts.client.checking'));
-  const error = accEl('div', 'error-note');
+  const actions = newEl('div', 'accounts__actions');
+  const checking = newEl('span', 'meta', t('accounts.client.checking'));
+  const error = newEl('div', 'error-note');
   const replacing = notice('hint', t('accounts.client.replace_note'));
 
   const fill = client => {

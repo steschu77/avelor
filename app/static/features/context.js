@@ -6,7 +6,7 @@
 // app.js imports their files.
 
 import { runAction } from '../core/actions.js';
-import { $, accEl } from '../core/dom.js';
+import { $, newEl } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { entities, isLensConversation } from '../model/entities.js';
 import { coveredMode, dayShows } from '../model/selection.js';
@@ -31,7 +31,7 @@ export function shownContextTab() {
 // wide at the window's edge, and a plain focus would scroll the whole page
 // sideways to it. The first tab registered is shown at first.
 export function registerContextTab(tab) {
-  const button = accEl('button');
+  const button = newEl('button');
   button.type = 'button';
   button.textContent = tab.title;
   button.addEventListener('click', () => selectContextTab(tab.id, true));
@@ -104,8 +104,8 @@ export function toggleCardChat(doc_id) {
 // its tooltip): an assistant reply's saved as a document
 // (features/assistant/chat.js).
 export function createdNote(text, id, hint) {
-  const note = accEl('div', 'note new__created', text);
-  const open = accEl('button', 'tool', t('context.open'));
+  const note = newEl('div', 'note new__created', text);
+  const open = newEl('button', 'tool', t('context.open'));
   open.type = 'button';
   open.title = hint;
   open.addEventListener('click', () => selectDocument(id));

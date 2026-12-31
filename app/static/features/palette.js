@@ -5,7 +5,7 @@
 // the highlighted row, once the dialog is closed and the focus is back where
 // it was.
 
-import { $, accEl } from '../core/dom.js';
+import { $, newEl } from '../core/dom.js';
 import { registerAction, runAction, shortcutHint, shortcutKeys, shortcutOf } from '../core/actions.js';
 import { cutAtWords, wordsOf } from '../core/match.js';
 import { rpcCall } from '../core/rpc.js';
@@ -105,7 +105,7 @@ function search() {
     answer = { text, ...reply };
     renderAgain();
   };
-  rpcCall('search', { text, by: 'go_to' }, { channel: 'search-go-to' }).then(answered, e => {
+  rpcCall('search', { text, by: 'go_to' }, { channel: 'search_go_to' }).then(answered, e => {
     if (e.code !== 'superseded' && e.code !== 'cancelled') answered({ hits: [], failed: e.message });
   });
 }
@@ -145,7 +145,7 @@ function render(to = 0) {
   }
   rows = [];
   const said = answer?.failed || (blocks.length ? '' : noneText(everything));
-  listEl.replaceChildren(...blocks.map(block => blockEl(block, words)), ...(said ? [accEl('div', 'palette__none', said)] : []));
+  listEl.replaceChildren(...blocks.map(block => blockEl(block, words)), ...(said ? [newEl('div', 'palette__none', said)] : []));
   for (const option of narrowEl.children) option.setAttribute('aria-pressed', String(option.dataset.narrow === narrow));
   inputEl.placeholder = HINTS[narrow];
   highlight(to);
@@ -160,35 +160,35 @@ function noneText(everything) {
 }
 
 function blockEl({ head, note, rows: blockRows }, words) {
-  const el = accEl('div');
+  const el = newEl('div');
   el.setAttribute('role', 'group');
   el.setAttribute('aria-label', head);
-  const headEl = accEl('div', 'palette__head');
-  headEl.append(accEl('span', 'label', head));
-  if (note) headEl.append(accEl('span', 'note', note));
+  const headEl = newEl('div', 'palette__head');
+  headEl.append(newEl('span', 'label', head));
+  if (note) headEl.append(newEl('span', 'note', note));
   el.append(headEl, ...blockRows.map(row => rowEl(row, words)));
   return el;
 }
 
 function rowEl(row, words) {
-  const el = accEl('div', 'palette__row');
+  const el = newEl('div', 'palette__row');
   el.classList.toggle('is-outside', Boolean(row.outside));
   el.classList.toggle('palette__row--more', Boolean(row.more));
   el.id = `palette-row-${rows.length}`;
   el.dataset.at = rows.length;
   el.setAttribute('role', 'option');
-  const name = accEl('span', 'palette__name');
-  const title = accEl('span', row.serif ? 'row-title' : 'row-title row-title--ui');
+  const name = newEl('span', 'palette__name');
+  const title = newEl('span', row.serif ? 'row-title' : 'row-title row-title--ui');
   title.append(...(row.more || row.unmarked ? [row.name] : markedNodes(words, row.name)));
   name.append(title);
   if (row.also || row.label) {
-    const hit = accEl('span', 'palette__hit');
-    if (row.label) hit.append(accEl('span', 'label', t('search.in_label')));
+    const hit = newEl('span', 'palette__hit');
+    if (row.label) hit.append(newEl('span', 'label', t('search.in_label')));
     hit.append(...markedNodes(words, row.label || row.also));
     name.append(hit);
   }
-  const end = accEl('span', 'palette__end');
-  if (row.end) end.append(accEl('span', 'meta', row.end));
+  const end = newEl('span', 'palette__end');
+  if (row.end) end.append(newEl('span', 'meta', row.end));
   if (row.shortcuts?.length) end.append(keysEl(row.shortcuts));
   el.append(iconEl(row.icon), name, end);
   rows.push({ row, el });
@@ -196,15 +196,15 @@ function rowEl(row, words) {
 }
 
 function markedNodes(words, text) {
-  return cutAtWords(words, text).map(piece => (piece.hit ? accEl('mark', '', piece.text) : piece.text));
+  return cutAtWords(words, text).map(piece => (piece.hit ? newEl('mark', '', piece.text) : piece.text));
 }
 
 // Shortcuts as their keys, each drawn as one.
 function keysEl(shortcuts) {
-  const el = accEl('span', 'keys');
+  const el = newEl('span', 'keys');
   shortcuts.forEach((shortcut, i) => {
-    if (i) el.append(accEl('span', 'meta', t('palette.or')));
-    el.append(...shortcutKeys(shortcut).map(key => accEl('kbd', 'key', key)));
+    if (i) el.append(newEl('span', 'meta', t('palette.or')));
+    el.append(...shortcutKeys(shortcut).map(key => newEl('kbd', 'key', key)));
   });
   return el;
 }
@@ -219,12 +219,12 @@ function highlight(i) {
   if (at === 0) listEl.scrollTop = 0;
   else el.scrollIntoView({ block: 'nearest' });
   const does = (shortcut, text) => {
-    const doesEl = accEl('span', 'palette__does');
+    const doesEl = newEl('span', 'palette__does');
     doesEl.append(keysEl([shortcut]), text);
     return doesEl;
   };
   footEl.replaceChildren(
-    ...(row?.run ? [does('Enter', row.verb)] : row ? [accEl('span', '', row.works)] : []),
+    ...(row?.run ? [does('Enter', row.verb)] : row ? [newEl('span', '', row.works)] : []),
     ...(row?.second ? [does('Ctrl+Enter', row.second.verb)] : []),
     does('Tab', t('palette.narrows')),
     does('Escape', t('palette.closes')));

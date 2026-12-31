@@ -20,7 +20,7 @@
 // written, then what it read and searched; the items it cites are chips
 // (assistant.md#tools).
 
-import { $, accEl, oncePerFrame, titled } from '../../core/dom.js';
+import { $, newEl, oncePerFrame, titled } from '../../core/dom.js';
 import { DAY_SHORT_MONTH, TIME_FORMAT } from '../../core/format.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { runAction } from '../../core/actions.js';
@@ -159,21 +159,21 @@ function renderAssistantNotes(node, message) {
     if (searched.length) {
       looked.push(t('chat.searched', { what: searched.map(query => t('chat.query', { query })).join(', ') }));
     }
-    const chips = accEl('div', 'chat__read');
+    const chips = newEl('div', 'chat__read');
     chips.append(...[...new Set([...related, ...read])].map(readChip).filter(Boolean));
-    node.looked.replaceChildren(accEl('summary', '', looked.join(' \u00b7 ')), chips);
+    node.looked.replaceChildren(newEl('summary', '', looked.join(' \u00b7 ')), chips);
   }
   const notes = [];
   const left = message.left_out ?? [];
   if (left.length) {
     const kept = left.join(' \u00b7 ');
     const text = message.model ? t('chat.kept_from', { model: message.model, kept }) : t('chat.kept_from_model', { kept });
-    notes.push(accEl('div', 'meta chat__left-out', text));
+    notes.push(newEl('div', 'meta chat__left-out', text));
   }
   if (message.without_tools) {
-    notes.push(accEl('div', 'meta chat__without-tools', t('chat.without_tools', { model: message.model ?? '' })));
+    notes.push(newEl('div', 'meta chat__without-tools', t('chat.without_tools', { model: message.model ?? '' })));
   }
-  if (message.limited) notes.push(accEl('div', 'meta chat__limited', textOf(message.limited)));
+  if (message.limited) notes.push(newEl('div', 'meta chat__limited', textOf(message.limited)));
   node.notes.replaceChildren(...notes);
 }
 
@@ -232,7 +232,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     assistantNotice = null;
     if (id) {
       assistantLastOpen.set(assistantItem ?? '', id);
-      rpcCall('chat_open', { id }, { channel: 'chat-open' }).then(
+      rpcCall('chat_open', { id }, { channel: 'chat_open' }).then(
         ({ conversation }) => onConversation(id, conversation),
         e => {
           if (id !== assistantOpen) return;
@@ -529,12 +529,12 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
 
     if (!assistantOpen) {
       if (!setup.problem) {
-        const hint = accEl('div', 'chat__hint');
+        const hint = newEl('div', 'chat__hint');
         const item = assistantItemTitle(assistantItem);
-        hint.append(accEl('div', '', item
+        hint.append(newEl('div', '', item
           ? projects.has(assistantItem) ? t('chat.sent_with_project', { item, model: setup.model }) : t('chat.sent_with_item', { item, model: setup.model })
           : t('chat.sent_only', { model: setup.model })));
-        hint.append(accEl('div', '', item
+        hint.append(newEl('div', '', item
           ? t('chat.saved_linked', { item })
           : t('chat.saved')));
         assistantMessagesEl.append(hint);
@@ -542,7 +542,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     }
     if (setup.problem) assistantMessagesEl.append(renderAssistantGuide(setup));
     if (assistantNotice) {
-      assistantMessagesEl.append(accEl('div', 'error-note', assistantNotice));
+      assistantMessagesEl.append(newEl('div', 'error-note', assistantNotice));
     }
   }
 
@@ -550,10 +550,10 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   // conversation), as chips: a click sends one as if it were typed. They are gone
   // once the conversation moves on.
   function renderAssistantSuggestions(message, setup) {
-    const row = accEl('div', 'chat__suggestions');
+    const row = newEl('div', 'chat__suggestions');
     const busy = !!assistantSend || assistantWriting() || !!setup.problem;
     for (const text of message.suggestions) {
-      const chip = accEl('button', 'chip chip--action', text);
+      const chip = newEl('button', 'chip chip--action', text);
       chip.type = 'button';
       chip.title = t('chat.ask_this');
       chip.disabled = busy;
@@ -570,7 +570,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   // What keeps the picked model from answering, with the way out as its
   // button (`aiFix`): the menu of models, or Accounts.
   function renderAssistantGuide(setup) {
-    const guide = accEl('div', 'chat__hint chat__guide');
+    const guide = newEl('div', 'chat__hint chat__guide');
     const name = setup.account ? aiProvider(setup.account.kind).name : '';
     let text;
     if (setup.problem === 'provider') text = t('chat.guide.provider');
@@ -581,13 +581,13 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     else if (setup.problem === 'unpriced') text = t('ai.unpriced_under_limit', { model: setup.model });
     else text = aiAnyOffered() ? t('chat.guide.pick') : t('chat.guide.tick');
     const fix = aiFix(setup, vaultSettings().chat_model, assistantPickModel);
-    const button = accEl('button', 'btn', fix.label);
+    const button = newEl('button', 'btn', fix.label);
     button.type = 'button';
     button.addEventListener('click', ev => {
       if (fix.menu) ev.stopPropagation();
       fix.run(button);
     });
-    guide.append(accEl('div', '', text), button);
+    guide.append(newEl('div', '', text), button);
     return guide;
   }
 
@@ -609,16 +609,16 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
       const time = assistantTime(message.date);
       who = message.status === 'stopped' ? t('chat.stopped_at', { time }) : t('chat.assistant_at', { time });
     }
-    const whoEl = accEl('span', '', who);
+    const whoEl = newEl('span', '', who);
     if (message.model) whoEl.title = message.model;
     node.label.append(whoEl);
 
     const siblings = [...siblingsOf(message, children).list].sort((a, b) => (a.id < b.id ? -1 : 1));
     if (siblings.length < 2) return;
     const index = siblings.findIndex(m => m.id === message.id);
-    const nav = accEl('span', 'chat__nav');
+    const nav = newEl('span', 'chat__nav');
     const step = (text, title, target) => {
-      const button = accEl('button', 'tool', text);
+      const button = newEl('button', 'tool', text);
       button.type = 'button';
       titled(button, title);
       button.disabled = !target;
@@ -627,27 +627,27 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     };
     nav.append(
       step('\u2039', t('chat.previous_version'), siblings[index - 1]),
-      accEl('span', 'chat__nav-count', `${index + 1} / ${siblings.length}`),
+      newEl('span', 'chat__nav-count', `${index + 1} / ${siblings.length}`),
       step('\u203A', t('chat.next_version'), siblings[index + 1]));
     node.label.append(nav);
   }
 
   function createAssistantUserNode(message) {
-    const el = accEl('div', 'chat__msg chat__msg--user');
-    const label = accEl('div', 'chat__label label');
+    const el = newEl('div', 'chat__msg chat__msg--user');
+    const label = newEl('div', 'chat__label label');
     // the message, its pen at the end of its first line (ui.md#the-pen), as
     // a click on it does; the bubble is the editor's own, so the pen is
     // beside it
-    const said = accEl('div', 'chat__said');
-    const body = accEl('div', 'editor prose chat__bubble');
+    const said = newEl('div', 'chat__said');
+    const body = newEl('div', 'editor prose chat__bubble');
     body.title = t('chat.click_to_edit');
     said.append(body, penButton(t('panel.edit_message'), () => assistantStartEdit(message.id)));
-    const actions = accEl('div', 'chat__actions');
+    const actions = newEl('div', 'chat__actions');
     actions.hidden = true;
-    const cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
+    const cancel = newEl('button', 'btn btn--ghost', t('field.cancel'));
     cancel.type = 'button';
     cancel.addEventListener('click', () => assistantEndEdit());
-    const send = accEl('button', 'chat__send chat__send--small');
+    const send = newEl('button', 'chat__send chat__send--small');
     send.type = 'button';
     send.append(iconEl('#i-send'));
     send.title = t('chat.send_again');
@@ -671,15 +671,15 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   // A reply, its notes (`renderAssistantNotes`), and below them once written:
   // "+ Task from this" and Save as document (`renderAssistantReplyActions`).
   function createAssistantReplyNode(message) {
-    const el = accEl('div', 'chat__msg');
-    const label = accEl('div', 'chat__label label');
-    const body = accEl('div', 'editor prose chat__reply');
-    const looked = accEl('details', 'meta chat__looked');
+    const el = newEl('div', 'chat__msg');
+    const label = newEl('div', 'chat__label label');
+    const body = newEl('div', 'editor prose chat__reply');
+    const looked = newEl('details', 'meta chat__looked');
     looked.hidden = true;
-    const notes = accEl('div', 'chat__notes');
-    const actions = accEl('div', 'chat__actions');
+    const notes = newEl('div', 'chat__notes');
+    const actions = newEl('div', 'chat__actions');
     actions.hidden = true;
-    const task = accEl('button', 'btn', t('chat.task_from_this'));
+    const task = newEl('button', 'btn', t('chat.task_from_this'));
     task.type = 'button';
     task.title = inLens ? t('chat.task_from_this_lens') : t('chat.task_from_this_title');
     el.append(label, body, looked, notes, actions);
@@ -702,7 +702,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
       node.actions.replaceChildren(node.task, createdNote(t('chat.saved_as', { title: saved.title }), saved.id, t('chat.show_document')));
       return;
     }
-    const save = accEl('button', 'btn', key ? t('chat.saving') : t('chat.save_as_document'));
+    const save = newEl('button', 'btn', key ? t('chat.saving') : t('chat.save_as_document'));
     save.type = 'button';
     save.disabled = !!key;
     save.title = inLens ? t('chat.save_as_document_lens') : t('chat.save_as_document_title');
@@ -748,7 +748,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
       return;
     }
     if (!node.proposalsEl) {
-      node.proposalsEl = accEl('div', 'chat__proposals');
+      node.proposalsEl = newEl('div', 'chat__proposals');
       node.actions.before(node.proposalsEl);
     }
     renderProposals(node.proposalsEl, assistantOpen, proposals, message => {

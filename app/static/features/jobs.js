@@ -5,7 +5,7 @@
 // started tells its result in the status bar (`answered`), so its card
 // goes after `JOB_REMOVE_DELAY_MS`, as one without a summary does.
 
-import { $, accEl } from '../core/dom.js';
+import { $, newEl } from '../core/dom.js';
 import { rpcCall, rpcOn } from '../core/rpc.js';
 import { t, textOf } from '../core/text.js';
 import { iconEl } from '../ui/icons.js';
@@ -21,7 +21,7 @@ const JOB_SUMMARY_DELAY_MS = 8000;
 function renderJob(job) {
   let el = jobCards.get(job.id);
   if (!el) {
-    el = accEl('div', 'job');
+    el = newEl('div', 'job');
     el.innerHTML = `
       <div class="job__head"><span class="job__name"></span><span class="job__buttons push"></span></div>
       <div class="progress"><i style="width:0%"></i></div>
@@ -70,7 +70,7 @@ function renderJobButtons(el, job) {
   const focused = buttons.contains(document.activeElement);
   buttons.dataset.shown = shown;
   buttons.replaceChildren(...wanted.map(([cmd, icon, title]) => {
-    const button = accEl('button', 'icon-btn icon-btn--quiet');
+    const button = newEl('button', 'icon-btn icon-btn--quiet');
     button.append(iconEl(icon));
     button.type = 'button';
     button.title = title;

@@ -2,7 +2,7 @@
 // attachments, then the symbol of the file a document stands for (its
 // original). Only signs: a click on one is a click on the row.
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { fileSize } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { attachmentsOf } from '../../model/links.js';
@@ -11,7 +11,7 @@ import { fileIcon, iconEl } from '../../ui/icons.js';
 const shown = new WeakMap(); // a row's `filesCell` -> what its signs say
 
 // The row's place for them, right after its title.
-export const filesCell = () => accEl('span', 'row-files');
+export const filesCell = () => newEl('span', 'row-files');
 
 // Show in `cell` the attachments of `docs` (the row's entity, or a thread's
 // members) and `original`, if the row's entity has one. Called on every
@@ -26,7 +26,7 @@ export function showFiles(cell, docs, original) {
   if ((shown.get(cell) ?? '') === key) return;
   shown.set(cell, key);
   cell.replaceChildren(...says.map(([icon, title]) => {
-    const sign = accEl('span', 'row-files__sign');
+    const sign = newEl('span', 'row-files__sign');
     sign.setAttribute('role', 'img');
     sign.setAttribute('aria-label', title);
     sign.title = title;

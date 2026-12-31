@@ -2,7 +2,7 @@
 // Ctrl+Enter do on it (ui.md#keys-and-actions); `replaceVaultPage` shows it in
 // place of the one shown as it opens, and a change fills the page in place.
 
-import { $, accEl, oncePerFrame, placeChildren } from '../core/dom.js';
+import { $, newEl, oncePerFrame, placeChildren } from '../core/dom.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
@@ -151,32 +151,32 @@ $('vault-area-close-btn').addEventListener('click', closeVaultArea);
 // is built from the component classes (css/components.css).
 
 export function listDetailPage(list, detail) {
-  const page = accEl('div', 'list-detail');
+  const page = newEl('div', 'list-detail');
   page.append(list, detail);
   return page;
 }
 
 // The list, under the page's title and what the page is about.
 export function pageList(title, text) {
-  const list = accEl('div', 'page list-detail__list');
-  list.append(accEl('div', 'page-title', title), accEl('div', 'page-text', text));
+  const list = newEl('div', 'page list-detail__list');
+  list.append(newEl('div', 'page-title', title), newEl('div', 'page-text', text));
   return list;
 }
 
 // A heading over a part of the list.
 export function listSection(label) {
-  return accEl('div', 'label list-detail__section', label);
+  return newEl('div', 'label list-detail__section', label);
 }
 
 // An item of the list, its `icon` (if any) before its kind, `onSelect` on a
 // click; `fillItemCard` fills it.
 export function itemCard({ icon, onSelect }) {
-  const card = accEl('button', 'tile item-card');
+  const card = newEl('button', 'tile item-card');
   card.type = 'button';
-  const head = accEl('div', 'label item-card__head');
+  const head = newEl('div', 'label item-card__head');
   if (icon) head.append(iconEl(icon));
-  head.append(accEl('span', 'item-card__kind'), accEl('span', 'item-card__status'));
-  card.append(head, accEl('div', 'item-card__title'), accEl('div', 'meta'));
+  head.append(newEl('span', 'item-card__kind'), newEl('span', 'item-card__status'));
+  card.append(head, newEl('div', 'item-card__title'), newEl('div', 'meta'));
   card.addEventListener('click', onSelect);
   return card;
 }
@@ -203,25 +203,25 @@ export function markCurrent(el, current) {
 // caret); `onClick(tile)` on a click, with the tile to anchor a menu to.
 // A page that keeps it sets `aria-current` itself.
 export function addTile({ label, hint, current, onClick }) {
-  const tile = accEl('button', 'tile add-tile');
+  const tile = newEl('button', 'tile add-tile');
   tile.type = 'button';
   if (current) tile.setAttribute('aria-current', 'true');
-  tile.append(label, accEl('span', 'label', hint));
+  tile.append(label, newEl('span', 'label', hint));
   tile.addEventListener('click', () => onClick(tile));
   return tile;
 }
 
 // The detail of the selected item, or of a new one.
 export function detailPane() {
-  return accEl('div', 'page list-detail__detail');
+  return newEl('div', 'page list-detail__detail');
 }
 
 // The detail's head: the kind's `icon`, if any, its kind and state
 // (`label`), and an action (`button`) at its right.
 export function detailHead(label, { icon, button } = {}) {
-  const head = accEl('div', 'detail-head');
+  const head = newEl('div', 'detail-head');
   if (icon) head.append(iconEl(icon));
-  head.append(accEl('span', 'label', label));
+  head.append(newEl('span', 'label', label));
   if (button) head.append(button);
   return head;
 }
@@ -229,24 +229,24 @@ export function detailHead(label, { icon, button } = {}) {
 // The row of facts under the detail's title; a fact is a label, a value
 // (text or an element) and an optional note (text or an element).
 export function stats(...cells) {
-  const row = accEl('div', 'stats');
+  const row = newEl('div', 'stats');
   row.append(...cells);
   return row;
 }
 
 export function stat(label, value, note) {
-  const cell = accEl('div', 'stat');
-  cell.append(accEl('span', 'label', label));
-  cell.append(typeof value === 'string' ? accEl('span', 'subtitle', value) : value);
-  if (note) cell.append(typeof note === 'string' ? accEl('span', 'meta', note) : note);
+  const cell = newEl('div', 'stat');
+  cell.append(newEl('span', 'label', label));
+  cell.append(typeof value === 'string' ? newEl('span', 'subtitle', value) : value);
+  if (note) cell.append(typeof note === 'string' ? newEl('span', 'meta', note) : note);
   return cell;
 }
 
 // A fact of text kept by its page: `fillStat` writes its value and its
 // note, which is hidden while there is none.
 export function statCell(label) {
-  const value = accEl('span', 'subtitle');
-  const note = accEl('span', 'meta');
+  const value = newEl('span', 'subtitle');
+  const note = newEl('span', 'meta');
   return { el: stat(label, value, note), value, note };
 }
 
@@ -261,14 +261,14 @@ export function fillStat(cell, value, note = null) {
 const NOTICE_TYPES = { info: 'prose', error: 'error-note', hint: 'note' };
 
 export function notice(kind, ...content) {
-  const el = accEl('div', `notice ${NOTICE_TYPES[kind]}`);
+  const el = newEl('div', `notice ${NOTICE_TYPES[kind]}`);
   el.append(...content);
   return el;
 }
 
 // What failed (`message`), with Retry, which calls `retry`.
 export function failedRetry(message, retry) {
-  const button = accEl('button', 'btn', t('page.retry'));
+  const button = newEl('button', 'btn', t('page.retry'));
   button.type = 'button';
   button.addEventListener('click', retry);
   return notice('error', message, button);
@@ -283,8 +283,8 @@ export function keptFailedRetry(retry) {
 
 // The detail's foot: what its action does (`text`), then the action.
 export function detailFooter(text, button) {
-  const footer = accEl('div', 'detail-footer');
-  footer.append(accEl('span', 'page-text', text), button);
+  const footer = newEl('div', 'detail-footer');
+  footer.append(newEl('span', 'page-text', text), button);
   return footer;
 }
 
@@ -300,18 +300,18 @@ export function detailFooter(text, button) {
 // the page keeps.
 export function partsPage({ title, text, elsewhere, places, ids }) {
   const parts = new Map(ids.map(id => [id, pagePart(id)]));
-  const links = accEl('div', 'parts__links');
+  const links = newEl('div', 'parts__links');
   links.append(...[...parts.values()].map(part => part.link));
-  const others = accEl('div', 'parts__links');
+  const others = newEl('div', 'parts__links');
   others.append(...places.map(([name, where, open]) => {
-    const end = accEl('span', 'meta parts__place', where);
+    const end = newEl('span', 'meta parts__place', where);
     end.append(iconEl('#i-chevron-right'));
     return partLink(name, end, open);
   }));
-  const inner = accEl('div', 'parts__list');
-  inner.append(accEl('div', 'page-title', title), accEl('div', 'page-text', text),
+  const inner = newEl('div', 'parts__list');
+  inner.append(newEl('div', 'page-title', title), newEl('div', 'page-text', text),
     listSection(t('page.here')), links, listSection(elsewhere), others);
-  const list = accEl('div', 'page list-detail__list');
+  const list = newEl('div', 'page list-detail__list');
   list.append(inner);
 
   const detail = detailPane();
@@ -324,9 +324,9 @@ export function partsPage({ title, text, elsewhere, places, ids }) {
 
 // A row of the list: its name, and at its end what it is now or where.
 function partLink(name, end, open) {
-  const row = accEl('button', 'list-row parts__link');
+  const row = newEl('button', 'list-row parts__link');
   row.type = 'button';
-  const title = accEl('span', 'row-title', name);
+  const title = newEl('span', 'row-title', name);
   title.title = name;
   row.append(title, end);
   row.addEventListener('click', open);
@@ -336,13 +336,13 @@ function partLink(name, end, open) {
 // A part and its row of the list, filled with its `title`, what it holds
 // for (`scope`), what it is now (`now`) and its `rows`.
 function pagePart(id) {
-  const now = accEl('span', 'meta');
+  const now = newEl('span', 'meta');
   const link = partLink('', now, () => showPart(id));
-  const el = accEl('section', 'parts__part');
+  const el = newEl('section', 'parts__part');
   el.id = `part-${id}`;
   const name = document.createTextNode('');
-  const scopeEl = accEl('span', 'section-head__note');
-  const head = accEl('div', 'label section-head');
+  const scopeEl = newEl('span', 'section-head__note');
+  const head = newEl('div', 'label section-head');
   head.append(name, scopeEl);
   el.append(head);
   const fill = ({ title, scope, now: nowText, rows }) => {
@@ -366,10 +366,10 @@ function showPart(id) {
 // A row of a part: its name over what it is (`note`, texts and elements), its
 // controls at the end.
 export function partRow(name, note, ...controls) {
-  const row = accEl('div', 'part-row');
-  const text = accEl('div', 'part-row__text');
-  text.append(accEl('span', 'part-row__name', name), accEl('span', 'note'));
-  row.append(text, accEl('div', 'part-row__control'));
+  const row = newEl('div', 'part-row');
+  const text = newEl('div', 'part-row__text');
+  text.append(newEl('span', 'part-row__name', name), newEl('span', 'note'));
+  row.append(text, newEl('div', 'part-row__control'));
   fillPartRow(row, note, controls);
   return row;
 }

@@ -34,7 +34,7 @@ sequenceDiagram
     L->>L: panelMode(state) -- 'thread': set panels' hidden first
     L->>L: renderThread(selected_thread, selected_entity) -- only if thread or cards_rev changed
     L->>L: threadMembers() -- filter entities, sort by date, then id
-    L->>L: one createMessageController() per member, focus + scroll
+    L->>L: one createCard() per member, focus + scroll
 ```
 
 What the panel shows is state, not a sequence of render calls: the store
@@ -45,7 +45,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
 
 ## Cards <a id="cards"></a>
 
-`createMessageController(doc, { selectable, thread, occurrence })`
+`createCard(doc, { selectable, thread, occurrence })`
 (`app/static/features/panel/panel.js`) builds a `.msg` card:
 
 - a header: icon (a contact's face, a button for its photo, `ui.md#faces`), title, dirty dot, a pen that renames it
@@ -290,16 +290,16 @@ one in view":
   `aria-selected` (`markSelection`, `features/lenses/documents.js`), and
   the rows of the thread the panel shows, whether or not the entity is a
   thread member (`ui.md#documents`).
-- **Card focus.** `focusMessage(doc_id)` (`features/panel/panel.js`) sets
+- **Card focus.** `focusCard(doc_id)` (`features/panel/panel.js`) sets
   `aria-selected="true"` on that entity's `.msg` card (clearing it from
   whichever card had it before), mirroring the row's own
   `[aria-selected="true"]` — no new visual language. It is not preserved
   across a rebuild; `renderThread` re-applies it for `selected_entity`.
-- **Scrolling.** `scrollIntoView(doc_id)` (`{ block: 'center', behavior:
+- **Scrolling.** `scrollToCard(doc_id)` (`{ block: 'center', behavior:
   'instant' }`, a card taller than the panel to its top) runs when the
   thread's cards are rebuilt. The cards' texts arrive after that: while one
   does, the selected card stays where it stands (`keepSelectedInPlace`). Selecting
-  another member of the thread already shown only calls `focusMessage`,
+  another member of the thread already shown only calls `focusCard`,
   which never tears down and rebuilds every card's editor. But the
   selected card is always in view: selected from anywhere else (a link, a
   row, Go to), the selected one again too (`selected_rev`), it is scrolled
@@ -568,12 +568,12 @@ renamed or deleted.
   transfer's other half (Transfer: a ⇄ chip of its account that selects
   it, its amount and day, and Not a transfer, two clicks, while both
   statements can be written: `unpair_transfer` through
-  `unpairTransferLocal`, `model/structure.js`; a posted transaction that is no
+  `unpairTransfer`, `model/structure.js`; a posted transaction that is no
   half, its statement writable, has "+" there instead while there are halves
   it may pair with: the unpaired posted transactions of the vault's other
   accounts with the opposite amount, within 14 days of its day, nearest
   first, each its account, amount and day, a pick pairing the two,
-  `pair_transfer` through `pairTransferLocal`, `pairCandidates`,
+  `pair_transfer` through `pairTransfer`, `pairCandidates`,
   `model/bank.js`), the memo and the bank's
   reference, the statement (a chip that selects it), the account's
   balance after it (`ledger`); a pending transaction has none yet.
@@ -584,7 +584,7 @@ renamed or deleted.
   name or a similar one, `similarNames`, `model/bank.js`), then New
   recurring payment, made from the transaction (`#a-new-recurring`). A
   pick or × sends `set_transaction_recurring_payment`
-  (`setTransactionRecurringPaymentLocal`, `model/structure.js`).
+  (`setTransactionRecurringPayment`, `model/structure.js`).
 - The projects it is in through its link, else its recurring payment
   (`linkProjects`), without ×, and "through" what it links to.
 - The link: a chip with × while the statement can be written, then "+",
@@ -592,7 +592,7 @@ renamed or deleted.
   and threads in the vault panel's filter (`linkedResults`,
   `features/linked.js`, `#links`), the search finding the others, but the
   statement and the current link. A pick or × sends `set_transaction_link`
-  (`setTransactionLinkLocal`, `model/structure.js`), and the statement's
+  (`setTransactionLink`, `model/structure.js`), and the statement's
   `entity` brings it back; a pick that replaces a link is said with Undo
   (`replacing`, `ui.md#status-bar`).
 
@@ -617,7 +617,7 @@ is its link, so the contract's card shows the recurring payment as an incoming l
   and the earlier ones), Varies by and the category (the app's categories
   and those the vault's recurring payments use offered, `CATEGORIES`); each written as
   a task's fields are (`#field-edits`), the whole role through
-  `set_recurring_payment` (`setRecurringPaymentLocal`, `model/structure.js`); else as
+  `set_recurring_payment` (`setRecurringPayment`, `model/structure.js`); else as
   text. Then the next occurrence after the statements that no transaction pays
   yet (`nextOccurrence`).
 - **The occurrences**, after the details, newest first, as far as the
@@ -673,8 +673,8 @@ entity (`renderCardChips`, `features/panel/panel.js`).
   already has is left out. Typing keeps the entries that contain the text,
   and a text that names no label (in any case) adds "New label". Up and
   down move the highlight, Enter or a click picks, Esc closes.
-- A project picked joins it (`joinProjectLocal`), a label
-  is added (`setLabelsLocal`); a label chip's × removes it. Both are
+- A project picked joins it (`joinProject`), a label
+  is added (`setLabels`); a label chip's × removes it. Both are
   `edit_entities`' changes.
 - The filter is `showMenu`'s (`ui/menu.js`), its `filter` option.
 
@@ -735,8 +735,8 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
 - **Members**: an entity's row dropped on a project pill or on the
   project's row in the Documents lens (`ui.md#documents`), or a project
   picked in a card's "+" menu (`panel.md#labels`), joins the project
-  (`joinProjectLocal`, `{project: {join}}`); the × on a project chip of a
-  card (`projectChips`) leaves it (`leaveProjectLocal`,
+  (`joinProject`, `{project: {join}}`); the × on a project chip of a
+  card (`projectChips`) leaves it (`leaveProject`,
   `{project: {leave}}`). Only a pill is a valid target (`features/sidebar.js`),
   highlighted (`.is-drop-target`) while dragged over. A card's head dragged
   out of a thread joins a project the same way.
@@ -817,7 +817,7 @@ entry is gone.
   values) by a click on its value, a faint line under it on hover, a
   chip's name in it still opening what it names. Enter or
   leaving the inputs writes the whole block through `set_project`
-  (`setProjectLocal`, `model/structure.js`) if the value changed, Esc puts
+  (`setProject`, `model/structure.js`) if the value changed, Esc puts
   it back; empty removes the fact. The budget says what the project's
   transactions have spent ("3,148.00 spent"). + Fact at the end adds one the
   blueprint doesn't name, while the host can write the project: its name
@@ -1017,7 +1017,7 @@ Change… and + Lane (below).
   proposes 2 planned stays, 5 planned journeys, the days off · nothing is written
   before Apply"). None fitting says so instead.
 
-Each edit writes the block through `set_project` (`setProjectLocal`):
+Each edit writes the block through `set_project` (`setProject`):
 
 - **Change…** (Add a window, without one), in words with no pen: an edit
   line under the head with the window's first and last day and the
@@ -1052,12 +1052,12 @@ from the selection. The edits:
 
 - **Add to a thread…** (the card's menu, Thread ▸, a thread picked), or
   **a drop on the thread panel** (`#thread-messages`):
-  `joinThreadLocal(doc_id, thread_id)` sends `join_thread` (nothing, if
+  `joinThread(doc_id, thread_id)` sends `join_thread` (nothing, if
   the entity already is a member) and selects the entity in the thread, so
   its new card appears, focused, in its date position.
 - **New thread with…** (the card's menu, Thread ▸, the card the target and
   the entity picked), or **a drop on a standalone entity's card**
-  (`#doc-content`): `createThreadLocal(target_id, dropped_id)` sends
+  (`#doc-content`): `createThread(target_id, dropped_id)` sends
   `create_thread` with
   the target's title and both entities as members; the thread's projects
   are theirs. The host
@@ -1068,7 +1068,7 @@ from the selection. The edits:
   target is then selected in the new thread. Dropping an entity on itself
   does nothing; an entity already in other threads just gains one more.
 - **Remove from thread** (the card's menu, Thread ▸, on cards shown as
-  members of the open thread): `leaveThreadLocal(doc_id,
+  members of the open thread): `leaveThread(doc_id,
   renderedThreadId)` sends `leave_thread`. The host (`Index::leave_thread`)
   removes the thread from the entity's `message.threads` (dropping an empty
   `message` role); if fewer than two members are left, the remaining one
@@ -1088,14 +1088,14 @@ from the selection. The edits:
   lens (`#lens-documents`) and the Timeline lens (`#lens-timeline`) accept
   only such drags (`takeMemberDrops`, `ui/dropzone.js`), highlighted
   (`.is-drop-target`) while dragged over; a drop there calls
-  `leaveThreadLocal`, exactly as Remove from thread does. Both card panels
+  `leaveThread`, exactly as Remove from thread does. Both card panels
   ignore them, so a card can't be dropped back into its own thread.
 - **Delete button** (`data-cmd="delete"`, enabled when the entity's
   `deletable` is set: it has a file, and the file isn't read-only). Two
   clicks, no dialog, as every two-click confirm of the page (`armedButton`,
   `ui/confirm.js`): the first arms the button (`[data-armed]`, filled red,
   "Delete?" beside its icon), which disarms after 3 s or when the
-  pointer leaves it; the second calls `deleteEntityLocal(doc_id,
+  pointer leaves it; the second calls `deleteEntity(doc_id,
   thread_id)`, as a group of its own (`newGroup`), and once it is done the
   status bar says so with Undo, which brings the entity back and shows it
   (`informUndoable`, `ui.md#status-bar`). A card being edited is saved first (the save reaches the host
@@ -1154,7 +1154,7 @@ one shows them as text:
   block (`vault.md#message`).
 - **A bank account's Bank, Number and Holder** (`bankAccountFields`,
   `vault.md#bank-account`): typed in, the holder as the Author is, each
-  through `set_bank_account` (`setBankAccountLocal`, `model/structure.js`),
+  through `set_bank_account` (`setBankAccount`, `model/structure.js`),
   an empty one removing it; its balance is the statements'.
 - **Type** (a document, and a mail: `document: {type}` beside its
   `email` block, its kind a mail's still): typed in, with the types the
@@ -1197,7 +1197,7 @@ one shows them as text:
   click writes it. Read-only, it shows only with a value.
 - **A recurring payment's fields** (`#a-recurring-card`): typed in, the
   period a segmented button; each writes the whole role through
-  `set_recurring_payment` (`setRecurringPaymentLocal`), an empty Until, Varies by or
+  `set_recurring_payment` (`setRecurringPayment`), an empty Until, Varies by or
   category removing its key.
 - **A project's facts** (`#blueprint`): edited in place under the lens
   header, each writing the whole block through `set_project`.
@@ -1208,7 +1208,7 @@ A field writes when Enter is pressed or it is left, if its value changed;
 Esc puts back what it held (`editField`, `ui/field.js`). A date input's
 change fires for every digit typed, so it isn't what writes. Each edit of
 a title, the labels, the link, a project joined or left, a task, a type, an event's Work or a trip event is one `edit_entities`
-for the one entity (`editEntityLocal`, `model/structure.js`). It
+for the one entity (`editEntity`, `model/structure.js`). It
 publishes no selection, nor do the labels, the link, a document's projects and a recurring payment's fields, so the cards aren't rebuilt: they follow the entity's push (`refreshCardChips`). That draws every row of a block anew but the one
 that is typed in, which stays until it is left, so what is typed and the
 caret stay, or pressed, until its click has run (`drawRows`,
@@ -1348,7 +1348,7 @@ recurring event keeps its own. While the host can write it:
   place's zone.
 - **Where**: the address, `location`.
 
-Each writes by itself (`editEntityLocal(id, {event: {…}})`); the times
+Each writes by itself (`editEntity(id, {event: {…}})`); the times
 and Where are every event's (`timeFields`, `whereField`,
 `features/panel/event-fields.js`). A time goes
 with its zone: a new start keeps how long the event takes (the end moves
@@ -1433,39 +1433,39 @@ and save their bodies at once.
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
 | D1 | Open | an entity's row in Documents → `selectDocument` (`features/selection.js`) → `openPanel`, `selected_entity` / `selected_thread` → `renderPanel` (`features/panel/panel.js`) → `panelMode` | — | one card, or the thread's cards |
-| D3 | Edit | the content's pen (if `editable`) → `setMessageEditMode` | — | one card in edit mode at a time; the pen again or Esc leaves |
-| D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntityLocal` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
-| D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabelsLocal` | `edit_entities {labels}` → `entity` | the card's chips follow |
+| D3 | Edit | the content's pen (if `editable`) → `setCardEditMode` | — | one card in edit mode at a time; the pen again or Esc leaves |
+| D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntity` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
+| D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabels` | `edit_entities {labels}` → `entity` | the card's chips follow |
 | D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `newTaskFor`, + Subtask → `newSubtask` → `makeNew('task')` | `create_entity`, a task `linked-to` the card, or a task's `subtask-of` it → `entity`, `ok {id}`; `set_editing` | the task's card over the card, its title being typed, the Tasks tab listing it; left, the card shows again |
-| D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLinkLocal` | `edit_entities {link}` → `entity` | the card's chips and the tab follow; an older link is replaced |
-| D10 | Unlink | × on a link chip or a Linked tab row → `setLinkLocal(id, null)` on the entity holding the link | `edit_entities {link: null}` → `entity` | the key removed |
+| D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLink` | `edit_entities {link}` → `entity` | the card's chips and the tab follow; an older link is replaced |
+| D10 | Unlink | × on a link chip or a Linked tab row → `setLink(id, null)` on the entity holding the link | `edit_entities {link: null}` → `entity` | the key removed |
 | D11 | Follow a link | a link chip, a Linked tab row, or an `id:` link in a preview or a reply (`openLink`) → `selectById` | — | the entity, thread, project or transaction selected |
 | D12 | Rename | the pen in a card's head or the thread header → `renameEntity` → `editTextInPlace`; Enter or blur | `edit_entities {title}` → `entity` | the card's head, the thread header, chips and links follow; the file keeps its name |
-| D13 | A task's field | a Status button; the Due input or the Assignee typed in, Enter or blur; the Due × → `editEntityLocal(id, {task: {…}})` | `edit_entities {ids: [id], change}` → `Index::edit_entities` (done also writes `task.done`) → `entity`, `ok {changed, skipped}` | the card, the lenses and the dashboard follow; the field keeps the focus; a skip as `changed_outside` opens the conflict dialog |
-| D14 | Type | the Type typed in, Enter or blur → `editEntityLocal(id, {type})` | `edit_entities` → `entity` | the card's icon and the rows' follow |
-| D15 | A transaction's link | a transaction's row in the Bank lens → `selectTransaction`; its card's "+" → a pick, or × → `setTransactionLinkLocal` | `set_transaction_link {id, transaction, to}` → `Index::set_transaction_link` → `entity` (the statement) | the card's link and projects, the lens's Linked to |
-| D16 | Not a transfer | a transfer's card → Not a transfer, twice (`armedButton`) → `unpairTransferLocal` | `unpair_transfer {id, transaction}` → `Index::unpair_transfer` → `entity` (both statements) | both halves in In and Out again |
-| D17 | A transaction's recurring payment | a transaction's card → its Recurring payment "+" → a recurring payment, or ×; a recurring payment's card → an occurrence's ×, Not in it's "+" or Add those that fit → `setTransactionRecurringPaymentLocal` | `set_transaction_recurring_payment {transactions, to}` → `Index::set_transaction_recurring_payment` → `entity` (the statement) | the row's icon and chip, the recurring payment's occurrences follow |
+| D13 | A task's field | a Status button; the Due input or the Assignee typed in, Enter or blur; the Due × → `editEntity(id, {task: {…}})` | `edit_entities {ids: [id], change}` → `Index::edit_entities` (done also writes `task.done`) → `entity`, `ok {changed, skipped}` | the card, the lenses and the dashboard follow; the field keeps the focus; a skip as `changed_outside` opens the conflict dialog |
+| D14 | Type | the Type typed in, Enter or blur → `editEntity(id, {type})` | `edit_entities` → `entity` | the card's icon and the rows' follow |
+| D15 | A transaction's link | a transaction's row in the Bank lens → `selectTransaction`; its card's "+" → a pick, or × → `setTransactionLink` | `set_transaction_link {id, transaction, to}` → `Index::set_transaction_link` → `entity` (the statement) | the card's link and projects, the lens's Linked to |
+| D16 | Not a transfer | a transfer's card → Not a transfer, twice (`armedButton`) → `unpairTransfer` | `unpair_transfer {id, transaction}` → `Index::unpair_transfer` → `entity` (both statements) | both halves in In and Out again |
+| D17 | A transaction's recurring payment | a transaction's card → its Recurring payment "+" → a recurring payment, or ×; a recurring payment's card → an occurrence's ×, Not in it's "+" or Add those that fit → `setTransactionRecurringPayment` | `set_transaction_recurring_payment {transactions, to}` → `Index::set_transaction_recurring_payment` → `entity` (the statement) | the row's icon and chip, the recurring payment's occurrences follow |
 | D18 | New recurring payment | the Recurring payment menu's New recurring payment → `newRecurringPayment` | `create_recurring_payment` → `entity`, `ok {id}`; then `set_transaction_recurring_payment` → `entity`, one step | its card shown as a new one (`openNew`), the transaction in it |
-| D19 | A recurring payment's fields | a recurring payment's card: a field typed in, Enter or blur; a period; Take it → `setRecurringPaymentLocal` | `set_recurring_payment {id, recurring_payment}` → `entity` | the card's sum, fields and occurrences follow |
-| D20 | A trip event's field | a Type, State or By button; a place, day, time or booking typed in, Enter or blur; a zone picked → `editEntityLocal(id, {event: {…}})` | `edit_entities` → `Index::edit_entities` (a new start also the entity's `date`; a recurring event's times refused) → `entity` | the card, the lenses' rows and icons follow; a synced event is pushed by its next sync |
-| D21 | An event's Work | an Off or Remote button, the × → `editEntityLocal(id, {event: {work}})` | `edit_entities` → `Index::edit_entities` → `entity` | the card follows; `work` stays the vault's, not Google's (`calendar.md`) |
+| D19 | A recurring payment's fields | a recurring payment's card: a field typed in, Enter or blur; a period; Take it → `setRecurringPayment` | `set_recurring_payment {id, recurring_payment}` → `entity` | the card's sum, fields and occurrences follow |
+| D20 | A trip event's field | a Type, State or By button; a place, day, time or booking typed in, Enter or blur; a zone picked → `editEntity(id, {event: {…}})` | `edit_entities` → `Index::edit_entities` (a new start also the entity's `date`; a recurring event's times refused) → `entity` | the card, the lenses' rows and icons follow; a synced event is pushed by its next sync |
+| D21 | An event's Work | an Off or Remote button, the × → `editEntity(id, {event: {work}})` | `edit_entities` → `Index::edit_entities` → `entity` | the card follows; `work` stays the vault's, not Google's (`calendar.md`) |
 | E1 | Show a thread | select a member → `threadOf` → `renderThread` | — | members by date, then id; focused and scrolled |
-| E2 | Join | Add to a thread… in a card's menu, a thread picked; drop a row on `#thread-messages`, or a row or card on a thread's row in Documents → `joinThreadLocal` | `join_thread` → `entity` | card appears in date position |
-| E3 | Create a thread | New thread with… in a card's menu, an entity picked; drop a row on a standalone card → `createThreadLocal` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
-| E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThreadLocal` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
+| E2 | Join | Add to a thread… in a card's menu, a thread picked; drop a row on `#thread-messages`, or a row or card on a thread's row in Documents → `joinThread` | `join_thread` → `entity` | card appears in date position |
+| E3 | Create a thread | New thread with… in a card's menu, an entity picked; drop a row on a standalone card → `createThread` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
+| E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThread` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
 | C1 | Create a project | "+ Project" → the New project menu → Project (`addProject`) or a blueprint (`addBlueprintProject`) → `structureCall('create_project', {title, project?})` | `Index::create_project` in `Projects/` → `entity`, `ok {id}` | Project: the new pill in rename mode; a blueprint: the project the filter, its details unfolded, its name in rename mode |
 | C2 | Rename a project | pill pen or the header's pen → inline input, Enter/blur | `edit_entities {title}` → `entity` | header and chips follow (`projects_rev`) |
 | C3 | Star | star icon, or Star in the pill's menu → `toggleStar` | `edit_entities {starred}` → `entity` | starred first |
-| C4 | Add to a project | drag an entity's row onto a pill or a project's row in Documents, or a project in a card's "+" menu → `joinProjectLocal` | `edit_entities {project: {join}}` → `entity` | the card's chips and the counts update |
-| C5 | Remove from a project | × on a project chip → `leaveProjectLocal` | `edit_entities {project: {leave}}` → `entity` | chip gone, counts update |
+| C4 | Add to a project | drag an entity's row onto a pill or a project's row in Documents, or a project in a card's "+" menu → `joinProject` | `edit_entities {project: {join}}` → `entity` | the card's chips and the counts update |
+| C5 | Remove from a project | × on a project chip → `leaveProject` | `edit_entities {project: {leave}}` → `entity` | chip gone, counts update |
 | C6 | Description | Details unfolded → the pen or "+ Description" → `#project-desc` editor via `bindDocContent` | `load_doc_content` / `save_doc_content` as D2/D4 (`saving.md#flows`) | project file body edited in place |
 | C7 | Archive | Archive in the pill's or the header's menu → `toggleArchive` | `edit_entities {archived}` → `entity` | pill moves under the folded "Archived" row, or back |
 | C8 | Delete a project | Delete in the pill's or the header's menu, two presses within 3 s (the header's saves the description first) → `deleteProject` → `structureCall('delete_entity')` | `Index::delete`: members leave the project, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | filter back to all documents |
 | C9 | A trip's route | a stop of a dated route → `selectDocument` (its first stay) and `showWeeks`; a leg → `selectLeg` (its parts), one of one part `selectDocument`; a gap → `fillGap` (C11) | — | the card and its Meets; the Timeline kept to the stop's weeks; the gap's menu |
-| C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setProjectLocal(id, {…, sketch})` | `set_project {id, project}` → `entity` | the route follows |
-| C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinProjectLocal`, `editEntityLocal(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `edit_entities {ids, change}`, twice → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |
+| C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setProject(id, {…, sketch})` | `set_project {id, project}` → `entity` | the route follows |
+| C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinProject`, `editEntity(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `edit_entities {ids, change}`, twice → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |
 | C12 | A trip's When | When (the tab); a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D22) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
-| C13 | When's lanes edited | Change…: the window's days or the length typed in, Enter or blur → `writeSketch`; + Lane: a calendar or an event picked, a lane named and its days added; a lane's or a span's menu: how it counts, Rename, Add days, Edit, Remove, Leave out → `setProjectLocal(id, {…, lanes})` | `set_project {id, project}` → `entity` | the lanes, the fits and their costs follow |
-| C14 | A blueprint for a project | Blueprint ▸ (the header's menu, a project without one) → a shipped blueprint → `setProjectLocal(id, withBlueprint(…))` | `set_project {id, project}` → `entity` | the blueprint's block under the description, its facts and checks |
+| C13 | When's lanes edited | Change…: the window's days or the length typed in, Enter or blur → `writeSketch`; + Lane: a calendar or an event picked, a lane named and its days added; a lane's or a span's menu: how it counts, Rename, Add days, Edit, Remove, Leave out → `setProject(id, {…, lanes})` | `set_project {id, project}` → `entity` | the lanes, the fits and their costs follow |
+| C14 | A blueprint for a project | Blueprint ▸ (the header's menu, a project without one) → a shipped blueprint → `setProject(id, withBlueprint(…))` | `set_project {id, project}` → `entity` | the blueprint's block under the description, its facts and checks |

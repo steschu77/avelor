@@ -5,7 +5,7 @@
 // A drop nothing takes is refused: a file dropped onto the window never
 // replaces the app (architecture.md#platforms).
 
-import { accEl } from '../core/dom.js';
+import { newEl } from '../core/dom.js';
 import { iconEl } from './icons.js';
 
 // ----------------------------------------------------------------------------
@@ -90,7 +90,7 @@ export function dropTarget(target, { over, drop, effect = 'copy' }) {
 let dragPreviewEl = null;
 
 export function startDragPreview(ev, icon, title, effectAllowed = 'copy') {
-  dragPreviewEl = accEl('span', 'chip drag-preview');
+  dragPreviewEl = newEl('span', 'chip drag-preview');
 
   dragPreviewEl.appendChild(iconEl(icon));
   dragPreviewEl.appendChild(document.createTextNode(' ' + title));

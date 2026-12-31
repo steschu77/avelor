@@ -8,7 +8,7 @@
 // account's pane under Sources, and Go to. Esc closes it, Ctrl+Enter
 // imports (`registerVaultPage`). Built as it opens, then filled on a change.
 
-import { accEl, keyedList, placeChildren } from '../../core/dom.js';
+import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { registerActions, runAction, shortcutText } from '../../core/actions.js';
 import { DATE_FORMAT, compareText, pageDate, parseDate } from '../../core/format.js';
 import { wordsOf } from '../../core/match.js';
@@ -239,16 +239,16 @@ function build(m) {
   els.errorOf = null;
   els.left = null;
   els.leftOf = null;
-  els.page = accEl('div', 'page cimp');
-  els.head = accEl('div', 'page-head');
-  els.where = accEl('span', 'meta cimp__where');
-  els.head.append(accEl('span', 'page-title', t('contacts_import.title')), els.where);
-  els.reading = accEl('div', 'page-text');
-  els.intro = accEl('div', 'page-text');
+  els.page = newEl('div', 'page cimp');
+  els.head = newEl('div', 'page-head');
+  els.where = newEl('span', 'meta cimp__where');
+  els.head.append(newEl('span', 'page-title', t('contacts_import.title')), els.where);
+  els.reading = newEl('div', 'page-text');
+  els.intro = newEl('div', 'page-text');
   els.labels = { ...part(t('contacts_import.labels'), t('contacts_import.labels_note')), rows: keyedList(({ label }) => label ?? '', labelRow) };
-  els.nothing = accEl('div', 'page-text', t('contacts_import.nothing_new'));
+  els.nothing = newEl('div', 'page-text', t('contacts_import.nothing_new'));
   buildBar();
-  els.noneFound = accEl('div', 'page-text');
+  els.noneFound = newEl('div', 'page-text');
   els.parts = {
     matches: rowsPart('matches', t('contacts_import.matches'), t('contacts_import.vault_stays'), matchRow),
     news: rowsPart('news', t('contacts_import.news'), t('contacts_import.circle_note'), newRow),
@@ -309,7 +309,7 @@ function errorEl(m) {
 // The filter over the parts' rows and All or Ticked, each part starting
 // again from the top; Refresh while Ticked shows a row unticked since.
 function buildBar() {
-  const box = els.filter = accEl('input', 'input cimp__filter');
+  const box = els.filter = newEl('input', 'input cimp__filter');
   box.type = 'search';
   box.placeholder = t('contacts_import.filter');
   box.setAttribute('aria-label', t('contacts_import.filter'));
@@ -331,7 +331,7 @@ function buildBar() {
     render();
     els.view.children[1].focus();
   });
-  els.bar = accEl('div', 'cimp__bar');
+  els.bar = newEl('div', 'cimp__bar');
 }
 
 function fillBar(m) {
@@ -341,16 +341,16 @@ function fillBar(m) {
 }
 
 function button(label, run, className = 'btn') {
-  const el = accEl('button', className, label);
+  const el = newEl('button', className, label);
   el.type = 'button';
   el.addEventListener('click', run);
   return el;
 }
 
 function part(title, note = '') {
-  const section = accEl('section', 'cimp__part');
-  const head = accEl('div', 'section-head', title);
-  const noteEl = accEl('span', 'section-head__note', note);
+  const section = newEl('section', 'cimp__part');
+  const head = newEl('div', 'section-head', title);
+  const noteEl = newEl('span', 'section-head__note', note);
   head.append(noteEl);
   section.append(head);
   return { section, head, note: noteEl };
@@ -365,9 +365,9 @@ function rowsPart(which, title, barNote, draw) {
     for (const row of p.rows) imp.ticks.set(keyOf(row), on);
     render();
   };
-  p.bar = accEl('div', 'select-bar');
+  p.bar = newEl('div', 'select-bar');
   p.bar.append(button(t('email.select.all'), all(true), ''), button(t('email.select.none'), all(false), ''),
-    accEl('span', 'select-bar__note', barNote));
+    newEl('span', 'select-bar__note', barNote));
   p.more = button('', () => {
     imp.shown[which] += PAGE;
     render();
@@ -398,9 +398,9 @@ function labelRow({ label }) {
     else imp.circles[label] = circle;
     render();
   });
-  const count = accEl('span', 'meta');
-  const el = accEl('div', 'list-row cimp-map');
-  el.append(accEl('span', 'cimp-map__name', name), count, seg);
+  const count = newEl('span', 'meta');
+  const el = newEl('div', 'list-row cimp-map');
+  el.append(newEl('span', 'cimp-map__name', name), count, seg);
   const fill = ({ n }) => {
     count.textContent = String(n);
     setSeg(seg, label === null ? imp.noLabel : imp.circles[label] ?? 'known');
@@ -434,19 +434,19 @@ function leftPart(m) {
 }
 
 function leftRow(name, note, n) {
-  const row = accEl('div', 'list-row cimp__left');
-  const cell = accEl('span', 'cimp-map__name', name);
-  if (note) cell.append(accEl('span', 'meta cimp__left-note', note));
-  row.append(cell, accEl('span', 'meta', String(n)));
+  const row = newEl('div', 'list-row cimp__left');
+  const cell = newEl('span', 'cimp-map__name', name);
+  if (note) cell.append(newEl('span', 'meta cimp__left-note', note));
+  row.append(cell, newEl('span', 'meta', String(n)));
   return row;
 }
 
 function buildFoot() {
-  els.goLabel = accEl('span', '');
+  els.goLabel = newEl('span', '');
   els.go = button('', importContacts, 'btn btn--primary');
   els.go.append(iconEl(IMPORT_ICON), els.goLabel);
-  els.foot = accEl('div', 'cimp__foot');
-  els.foot.append(els.go, accEl('span', 'meta', shortcutText('Ctrl+Enter')), accEl('span', 'note cimp__stay', t('contacts_import.stay')));
+  els.foot = newEl('div', 'cimp__foot');
+  els.foot.append(els.go, newEl('span', 'meta', shortcutText('Ctrl+Enter')), newEl('span', 'note cimp__stay', t('contacts_import.stay')));
 }
 
 // Import 25, merge 7, move 1 to the trash; Mark as reviewed with nothing
@@ -492,9 +492,9 @@ function tickOf(row) {
 }
 
 function who(title, meta) {
-  const cell = accEl('span', 'cimp-row__who');
-  cell.append(accEl('span', 'row-title', title));
-  if (meta) cell.append(accEl('span', 'meta', meta));
+  const cell = newEl('span', 'cimp-row__who');
+  cell.append(newEl('span', 'row-title', title));
+  if (meta) cell.append(newEl('span', 'meta', meta));
   return cell;
 }
 
@@ -505,20 +505,20 @@ function matchRow(kept) {
   const { doc, person } = row;
   const circle = CIRCLES.find(([c]) => c === circleOf(doc))?.[1];
   const meta = [circle, foundBy(row), ...notes(person)];
-  const diff = accEl('span', 'diff');
-  if (row.same) diff.append(line(accEl('span', 'diff__same', t('contacts_import.same'))));
+  const diff = newEl('span', 'diff');
+  if (row.same) diff.append(line(newEl('span', 'diff__same', t('contacts_import.same'))));
   for (const { field, entry, value } of row.adds) {
     if (field === 'photo') {
-      diff.append(line(accEl('span', 'diff__add', FIELD_NAMES.photo)));
+      diff.append(line(newEl('span', 'diff__add', FIELD_NAMES.photo)));
       continue;
     }
     const text = entry === undefined ? shown(field, value) : entryText(entry);
-    diff.append(line(accEl('span', 'diff__add', text), accEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
+    diff.append(line(newEl('span', 'diff__add', text), newEl('span', 'meta', entry?.label ?? FIELD_NAMES[field])));
   }
   for (const { field, vault, google } of row.differs) {
     const seg = accSeg(FIELD_NAMES[field], PICKS, 'vault', value => pick(imp, row, field, value));
-    const inVault = accEl('span', '', t('contacts_import.in_vault', { value: shown(field, vault) }));
-    const inGoogle = accEl('span', '', t('contacts_import.in_google', { value: shown(field, google) }));
+    const inVault = newEl('span', '', t('contacts_import.in_vault', { value: shown(field, vault) }));
+    const inGoogle = newEl('span', '', t('contacts_import.in_google', { value: shown(field, google) }));
     diff.append(line(`${FIELD_NAMES[field]}:`, inVault, '\u00b7', inGoogle, seg));
     kept.fills.push(m => {
       const current = picked(m, row).has(field) ? 'google' : 'vault';
@@ -527,7 +527,7 @@ function matchRow(kept) {
       setSeg(seg, current);
     });
   }
-  const el = accEl('div', 'list-row cimp-row cimp-row--match');
+  const el = newEl('div', 'list-row cimp-row cimp-row--match');
   el.append(kept.tick, faceEl(doc), who(doc.title, meta.filter(Boolean).join(' \u00b7 ')), diff);
   return el;
 }
@@ -548,7 +548,7 @@ function notes(person) {
 }
 
 function line(...parts) {
-  const el = accEl('span', 'diff__line');
+  const el = newEl('span', 'diff__line');
   el.append(...parts);
   return el;
 }
@@ -565,18 +565,18 @@ function newRow(kept) {
   const { called, org, role } = person.contact;
   const about = called ? t('contacts_import.called', { called }) : [role, org].filter(Boolean).join(', ') || noteOf(person);
   const labels = person.labels.length
-    ? accEl('span', 'chip cimp-row__labels', person.labels.join(', '))
-    : accEl('span', 'meta', t('contacts_import.no_label'));
+    ? newEl('span', 'chip cimp-row__labels', person.labels.join(', '))
+    : newEl('span', 'meta', t('contacts_import.no_label'));
   labels.title = person.labels.join(', ');
   const seg = accSeg(`${t('contact.circle')}: ${person.title}`, CHOICES, 'known', circle => {
     imp.circle.set(keyOf(row), circle);
     render();
   });
   kept.fills.push(m => setSeg(seg, circleOfRow(m, row)));
-  const el = accEl('div', 'list-row cimp-row');
+  const el = newEl('div', 'list-row cimp-row');
   const face = faceEl({ title: person.title, doc_id: person.resource, contact: person.contact });
   el.append(kept.tick, face, who(person.title, [about, ...notes(person)].filter(Boolean).join(' \u00b7 ')),
-    accEl('span', 'meta cimp-row__reach', reachOf(person)), labels, seg);
+    newEl('span', 'meta cimp-row__reach', reachOf(person)), labels, seg);
   return el;
 }
 
@@ -585,7 +585,7 @@ function newRow(kept) {
 function goneRow(kept) {
   const { doc } = kept.row;
   const circle = CIRCLES.find(([c]) => c === circleOf(doc))?.[1];
-  const el = accEl('div', 'list-row cimp-row');
+  const el = newEl('div', 'list-row cimp-row');
   el.append(kept.tick, faceEl(doc), who(doc.title, [circle, reachOf({ contact: doc.contact ?? {} })].filter(Boolean).join(' \u00b7 ')));
   return el;
 }

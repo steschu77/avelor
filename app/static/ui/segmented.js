@@ -1,7 +1,7 @@
 // The segmented control (the `seg` component), a named group of buttons: what
 // is beside it names it for the eye alone.
 
-import { accEl } from '../core/dom.js';
+import { newEl } from '../core/dom.js';
 import { iconEl } from './icons.js';
 
 // The segmented control `name` of `options` ([value, label, { title,
@@ -13,7 +13,7 @@ import { iconEl } from './icons.js';
 const segValues = new WeakMap(); // a seg -> its options' values
 
 function segEl(name) {
-  const seg = accEl('span', 'seg');
+  const seg = newEl('span', 'seg');
   seg.setAttribute('role', 'group');
   seg.setAttribute('aria-label', name);
   return seg;
@@ -23,7 +23,7 @@ export function accSeg(name, options, current, onPick, disabled = false) {
   const seg = segEl(name);
   segValues.set(seg, options.map(([value]) => value));
   for (const [value, label, extra = {}] of options) {
-    const option = accEl('button', '', extra.icon ? undefined : label);
+    const option = newEl('button', '', extra.icon ? undefined : label);
     if (extra.icon) {
       option.append(iconEl(extra.icon));
       option.setAttribute('aria-label', label);
@@ -67,7 +67,7 @@ export function keyedSeg(seg, options, key) {
 export function accSegMany(name, options, current, onPick) {
   const seg = segEl(name);
   for (const [value, label] of options) {
-    const option = accEl('button', '', label);
+    const option = newEl('button', '', label);
     const on = current.includes(value);
     option.type = 'button';
     option.setAttribute('aria-pressed', String(on));

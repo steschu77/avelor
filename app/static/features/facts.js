@@ -3,12 +3,12 @@
 // place by its type (blueprints.rs): typed in (text, an amount), a date, a
 // trip's days (from and to), or picked from a menu (contacts, a calendar, a
 // choice). An edit writes the whole block through `set_project`
-// (`setProjectLocal`), if the value changed; empty removes the fact. While
+// (`setProject`), if the value changed; empty removes the fact. While
 // a trip's dates aren't set, they show what its sketch says of them, and
 // setting them opens Set the dates (features/set-dates.js) instead. The
 // menus of calendars and contacts serve New and Sources too.
 
-import { accEl, pressable } from '../core/dom.js';
+import { newEl, pressable } from '../core/dom.js';
 import {
   DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR, amountText, compareText, dayStart, daysBetween, parseAmount,
   parseDate,
@@ -17,7 +17,7 @@ import { t } from '../core/text.js';
 import { entities, parseContact, projects } from '../model/entities.js';
 import { factsOf, withFact } from '../model/blueprint.js';
 import { idDocumentType, idDocumentState, idDocumentsOf } from '../model/id-documents.js';
-import { setProjectLocal } from '../model/structure.js';
+import { setProject } from '../model/structure.js';
 import { daysText, tripEndOf } from '../model/trip.js';
 import { fieldInput, nameFields, penButton } from '../ui/field.js';
 import { iconEl } from '../ui/icons.js';
@@ -38,18 +38,18 @@ const PICKED = new Set(['contacts', 'calendar', 'choice', 'date', 'days']);
 // A write starts from the block as the host last pushed it (`blockOf`): a
 // fact being edited outlives the write of the one before it.
 export function factEl(fact, { id, project, writable }, meta = null) {
-  const el = accEl('div', 'bp__fact');
-  const value = accEl('span', 'bp__value');
-  el.append(accEl('span', 'label', fact.label), value);
+  const el = newEl('div', 'bp__fact');
+  const value = newEl('span', 'bp__value');
+  el.append(newEl('span', 'label', fact.label), value);
   const save = next => {
     if (JSON.stringify(next ?? null) === JSON.stringify(fact.value ?? null)) return;
     const block = blockOf(id, project);
     if (fact.type === 'days' && block.sketch && parseDate(next?.to) > parseDate(next?.from)) return openSetDates(id, next);
-    setProjectLocal(id, withFact(block, fact.name, next));
+    setProject(id, withFact(block, fact.name, next));
   };
   const picked = PICKED.has(fact.type);
   const show = () => {
-    value.replaceChildren(...valueParts(fact, project), ...(meta ? [accEl('span', 'meta', meta)] : []));
+    value.replaceChildren(...valueParts(fact, project), ...(meta ? [newEl('span', 'meta', meta)] : []));
     if (!writable || picked) return;
     const pen = penButton(t('facts.change', { label: fact.label }), () => edit(fact, value, pen, save, show));
     pen.dataset.focusKey = `fact:${fact.name}`;
@@ -76,8 +76,8 @@ const blockOf = (id, project) => projects.get(id)?.project ?? project;
 // drops it. A name the project has a fact of already isn't written: the
 // fact is edited by its own pencil.
 export function newFactEl({ id, project }) {
-  const el = accEl('div', 'bp__add-fact');
-  const add = accEl('button', 'tool label', t('facts.add'));
+  const el = newEl('div', 'bp__add-fact');
+  const add = newEl('button', 'tool label', t('facts.add'));
   add.type = 'button';
   add.dataset.focusKey = 'fact-new';
   add.addEventListener('click', () => {
@@ -87,7 +87,7 @@ export function newFactEl({ id, project }) {
     const value = fieldInput('text', 'fact-new:value', '', 'form-input');
     value.placeholder = t('facts.value');
     nameFields(value.placeholder, [value]);
-    const line = accEl('span', 'bp__new-fact');
+    const line = newEl('span', 'bp__new-fact');
     line.append(name, value);
     add.replaceWith(line);
     name.focus();
@@ -101,7 +101,7 @@ export function newFactEl({ id, project }) {
         return;
       }
       line.replaceWith(add);
-      if (write && key && value.value.trim()) setProjectLocal(id, withFact(block, key, value.value.trim()));
+      if (write && key && value.value.trim()) setProject(id, withFact(block, key, value.value.trim()));
     };
     for (const input of [name, value]) {
       input.addEventListener('keydown', e => {
@@ -127,7 +127,7 @@ export function factText(fact, project) {
 function valueParts(fact, project) {
   const { type, value } = fact;
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) {
-    return (type === 'days' && openParts(project.sketch)) || [accEl('span', 'meta', '\u2014')];
+    return (type === 'days' && openParts(project.sketch)) || [newEl('span', 'meta', '\u2014')];
   }
   if (type === 'date') return [DATE_FORMAT.format(parseDate(String(value)))];
   if (type === 'amount') return [amountText(Number(value))];
@@ -168,7 +168,7 @@ function daysParts(days) {
   if (!from || !to) return [String(days?.from ?? days)];
   const ahead = daysBetween(dayStart(new Date()), from);
   const meta = [t('trip.nights', { n: daysBetween(from, to) }), ahead > 0 ? t('facts.in_days', { n: ahead }) : null];
-  return [daysText(days), accEl('span', 'meta', meta.filter(Boolean).join(' \u00b7 '))];
+  return [daysText(days), newEl('span', 'meta', meta.filter(Boolean).join(' \u00b7 '))];
 }
 
 // A trip's days while they are open (vault.md#project): the window its
@@ -183,7 +183,7 @@ function openParts(sketch) {
   const window = from && to ? windowText(from, to) : null;
   if (!window && !nights) return null;
   const meta = [window && nights, t('facts.not_set')].filter(Boolean).join(' \u00b7 ');
-  return [window ?? nights, accEl('span', 'meta', meta)];
+  return [window ?? nights, newEl('span', 'meta', meta)];
 }
 
 function windowText(from, to) {
@@ -221,7 +221,7 @@ function edit(fact, value, anchor, save, show) {
 }
 
 function input(type, value, label) {
-  const el = accEl('input', 'form-input bp__input');
+  const el = newEl('input', 'form-input bp__input');
   el.type = type;
   el.value = value;
   el.setAttribute('aria-label', label);
@@ -232,7 +232,7 @@ function input(type, value, label) {
 // Inputs in place of the value: Enter, or the focus leaving them, writes
 // what `read()` gives; Esc puts the value back.
 function editInPlace(value, inputs, read, save, show) {
-  const group = accEl('span', 'bp__edit');
+  const group = newEl('span', 'bp__edit');
   group.append(...inputs);
   value.replaceChildren(group);
   inputs[0].focus();

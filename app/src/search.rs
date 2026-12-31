@@ -34,7 +34,7 @@ impl By {
     fn channel(self) -> &'static str {
         match self {
             By::Filter => "search",
-            By::GoTo => "search-go-to",
+            By::GoTo => "search_go_to",
         }
     }
 }

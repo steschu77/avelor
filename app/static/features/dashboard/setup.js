@@ -7,7 +7,7 @@
 // nothing, a line under the steps says it won't stay so. Once all are done
 // the card closes itself (`setupDone`, features/dashboard/dashboard.js).
 
-import { accEl, placeChildren } from '../../core/dom.js';
+import { newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { entities, makeMe, me, vaultSettings } from '../../model/entities.js';
@@ -60,9 +60,9 @@ export function setupDone() {
 // The card's head (how many are done), its steps, and while the vault holds
 // nothing the line under them; built once, so a control of a step keeps its
 // focus, and filled.
-const count = accEl('span', 'meta');
-const list = accEl('div', 'setup');
-const empty = accEl('p', 'note setup__empty', t('dash.empty_vault'));
+const count = newEl('span', 'meta');
+const list = newEl('div', 'setup');
+const empty = newEl('p', 'note setup__empty', t('dash.empty_vault'));
 const stepEls = [];
 
 export function renderSetup() {
@@ -74,13 +74,13 @@ export function renderSetup() {
 }
 
 function stepEl({ title, tag }) {
-  const el = accEl('div');
-  const mark = accEl('span', 'setup__mark');
+  const el = newEl('div');
+  const mark = newEl('span', 'setup__mark');
   mark.setAttribute('role', 'img');
-  const head = accEl('span', 'row-title', title);
-  if (tag) head.append(' ', accEl('span', 'label', tag));
-  const note = accEl('span', 'note');
-  const body = accEl('div', 'setup__body');
+  const head = newEl('span', 'row-title', title);
+  if (tag) head.append(' ', newEl('span', 'label', tag));
+  const note = newEl('span', 'note');
+  const body = newEl('div', 'setup__body');
   body.append(head, note);
   el.append(mark, body);
   return { el, mark, body, note, done: null };
@@ -98,12 +98,12 @@ function fillStep(step, { done, note, action }) {
 }
 
 // The name and Save.
-const nameInput = accEl('input', 'input');
+const nameInput = newEl('input', 'input');
 nameInput.placeholder = t('setup.your_name');
 nameInput.setAttribute('aria-label', t('setup.your_name'));
-const nameSave = accEl('button', 'btn', t('field.save'));
+const nameSave = newEl('button', 'btn', t('field.save'));
 nameSave.type = 'button';
-const nameRow = accEl('span', 'setup__answer');
+const nameRow = newEl('span', 'setup__answer');
 nameRow.append(nameInput, nameSave);
 const saveName = () => {
   const name = nameInput.value.trim();
@@ -114,7 +114,7 @@ nameInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') saveName();
 });
 
-const sourceButton = accEl('button', 'btn', t('setup.add_source'));
+const sourceButton = newEl('button', 'btn', t('setup.add_source'));
 sourceButton.type = 'button';
 sourceButton.setAttribute('aria-haspopup', 'menu');
 sourceButton.addEventListener('click', ev => {
@@ -131,7 +131,7 @@ function chatFix() {
   });
 }
 
-const aiButton = accEl('button', 'btn');
+const aiButton = newEl('button', 'btn');
 aiButton.type = 'button';
 aiButton.addEventListener('click', ev => {
   const fix = chatFix();

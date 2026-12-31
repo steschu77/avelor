@@ -13,7 +13,7 @@ import { writableCalendar } from '../model/calendar.js';
 import { entities } from '../model/entities.js';
 import { showError } from '../model/state.js';
 import { nightsText } from '../model/trip.js';
-import { editEntityLocal, joinProjectLocal } from '../model/structure.js';
+import { editEntity, joinProject } from '../model/structure.js';
 import { docIcon } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { makeNew } from '../model/new-entry.js';
@@ -127,7 +127,7 @@ function whenText(doc) {
 // step to undo.
 function pickFor(doc, trip, need) {
   const step = newGroup('gap');
-  joinProjectLocal(doc.doc_id, trip, step);
+  joinProject(doc.doc_id, trip, step);
   const event = doc.event ?? {};
   const change = event.type ? {} : { type: need.type };
   if ((event.type ?? need.type) === need.type) {
@@ -135,6 +135,6 @@ function pickFor(doc, trip, need) {
       if (!event[key] && need[key]) change[key] = need[key];
     }
   }
-  if (Object.keys(change).length) editEntityLocal(doc.doc_id, { event: change }, step);
+  if (Object.keys(change).length) editEntity(doc.doc_id, { event: change }, step);
   selectDocument(doc.doc_id);
 }

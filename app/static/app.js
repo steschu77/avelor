@@ -20,7 +20,7 @@ import './ui/dropzone.js';
 import { shownVaultPage } from './ui/page.js';
 import './ui/statusbar.js';
 import { invalidateLenses, restoreLens } from './features/lenses/registry.js';
-import { msgControllers } from './features/panel/panel.js';
+import { shownCards } from './features/panel/panel.js';
 import './features/dashboard/dashboard.js';
 import './features/close.js';
 import './features/jobs.js';
@@ -82,7 +82,7 @@ store.subscribe(state => state.watches_rev, () => invalidateLenses('bank'));
 
 function updateDirtyIndicator(doc_id) {
   for (const row of getDocRows(doc_id)) row.querySelector('.dirty-dot').hidden = !isDirty(doc_id);
-  const controller = msgControllers.get(doc_id);
+  const controller = shownCards.get(doc_id);
   if (controller) controller.dirtyDot.hidden = !isDirty(doc_id);
 }
 

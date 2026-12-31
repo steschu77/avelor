@@ -9,7 +9,7 @@
 // Disconnect and Remove, Fetch email and Import scans replacing text, a
 // transaction's Not a transfer.
 
-import { accEl } from '../core/dom.js';
+import { newEl } from '../core/dom.js';
 
 let armed = null; // { key, button, restore, timer } of the armed button
 
@@ -23,7 +23,7 @@ function disarm() {
 export function armedButton(button, armedText, run, key = null) {
   // an icon button shows its sprite icon (ui/icons.js), no text
   const icon = Boolean(button.querySelector(':scope > .icon'));
-  const word = icon ? accEl('span', 'label', armedText) : null;
+  const word = icon ? newEl('span', 'label', armedText) : null;
   let shown = null; // the name or label to come back to
   const arm = () => {
     button.setAttribute('data-armed', '');

@@ -23,7 +23,7 @@ use crate::texts::Text;
 // ----------------------------------------------------------------------------
 /// The superseding channel of `email_search` and `email_headers`: a newer
 /// preview request aborts the older one.
-const PREVIEW: &str = "email-preview";
+const PREVIEW: &str = "email_preview";
 /// Matches per preview page; `email_search` answers with the first page's
 /// headers.
 const PAGE_SIZE: usize = 50;

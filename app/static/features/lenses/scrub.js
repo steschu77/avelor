@@ -6,7 +6,7 @@
 // once with `scrubber`, draws each week's bar and keeps to the range
 // (`holds`); a change of the range renders the lens again.
 
-import { accEl, placeChildren } from '../../core/dom.js';
+import { newEl, placeChildren } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import {
     DAY_MONTH_YEAR, MONTH, SHORT_MONTH_YEAR, addDays, dayStart, daysBetween, localDay, weekStartOf,
@@ -54,19 +54,19 @@ function labelsOf(weeks, by) {
 // it, the caller renders; `pick(from, to)` picks the weeks from
 // `from`'s to `to`'s, as a drag across them would.
 export function scrubber({ lens, meta = null, track = null, onToday = null }) {
-  const titleEl = accEl('span', 'label');
-  const rangeEl = accEl('span', 'label scrub__range');
-  const clearBtn = accEl('button', 'tool label', t('scrub.clear'));
-  const todayBtn = accEl('button', 'tool label push', t('cal.today'));
+  const titleEl = newEl('span', 'label');
+  const rangeEl = newEl('span', 'label scrub__range');
+  const clearBtn = newEl('button', 'tool label', t('scrub.clear'));
+  const todayBtn = newEl('button', 'tool label push', t('cal.today'));
   clearBtn.type = todayBtn.type = 'button';
   rangeEl.hidden = clearBtn.hidden = true;
-  const head = accEl('div', 'scrub__head');
-  head.append(titleEl, ...(meta ? [accEl('span', 'meta', meta)] : []), rangeEl, clearBtn, todayBtn);
-  const trackEl = accEl('div', track ? `scrub__track ${track}` : 'scrub__track');
+  const head = newEl('div', 'scrub__head');
+  head.append(titleEl, ...(meta ? [newEl('span', 'meta', meta)] : []), rangeEl, clearBtn, todayBtn);
+  const trackEl = newEl('div', track ? `scrub__track ${track}` : 'scrub__track');
   trackEl.title = t('scrub.drag');
-  const labelsEl = accEl('div', 'scrub__years');
-  const todayEl = accEl('span', 'scrub__today');
-  const el = accEl('div', 'scrub');
+  const labelsEl = newEl('div', 'scrub__years');
+  const todayEl = newEl('span', 'scrub__today');
+  const el = newEl('div', 'scrub');
   el.append(head, trackEl, labelsEl);
 
   let range = null;
@@ -105,7 +105,7 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
     todayEl.style.left = `${trackPos(today)}%`;
     placeChildren(trackEl, [...bars.values(), todayEl]);
     labelsEl.replaceChildren(...labelsOf(weeks, labels).map(({ day, text }) => {
-      const label = accEl('span', 'label scrub__year', text);
+      const label = newEl('span', 'label scrub__year', text);
       label.style.left = `${trackPos(day)}%`;
       return label;
     }));

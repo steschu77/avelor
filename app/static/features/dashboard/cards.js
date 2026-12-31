@@ -13,9 +13,9 @@
 // or Enter; it carries `data-id`, so the dashboard marks the selected one (a
 // transaction's row selects the transaction, and also carries `data-transaction`). A
 // task dragged to another column of the Tasks card takes its status
-// (`editEntityLocal`).
+// (`editEntity`).
 
-import { accEl, pressable } from '../../core/dom.js';
+import { newEl, pressable } from '../../core/dom.js';
 import { runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import {
@@ -23,7 +23,7 @@ import {
   dayStart, parseDate, sameDay, shortDate, signedAmount, weekStartOf,
 } from '../../core/format.js';
 import { savePrefs, store } from '../../model/state.js';
-import { editEntityLocal } from '../../model/structure.js';
+import { editEntity } from '../../model/structure.js';
 import {
   entities, isAiConversation, matchesFilter, projectNames,
 } from '../../model/entities.js';
@@ -43,7 +43,7 @@ import { renderSetup, setupDone } from './setup.js';
 // An element that selects the entity `id` on a click, or Enter or Space, or
 // does `open` instead.
 function entityEl(tag, className, id, open = () => selectDocument(id)) {
-  const el = accEl(tag, className);
+  const el = newEl(tag, className);
   el.dataset.id = id;
   if (tag === 'button') el.type = 'button';
   else pressable(el);
@@ -53,7 +53,7 @@ function entityEl(tag, className, id, open = () => selectDocument(id)) {
 
 // A tool button of a card's head.
 function toolButton(className, text, title, onClick) {
-  const btn = accEl('button', className, text);
+  const btn = newEl('button', className, text);
   btn.type = 'button';
   if (title) btn.title = title;
   btn.addEventListener('click', onClick);
@@ -78,11 +78,11 @@ function weekBase(today) {
 }
 
 let weekRefresh = () => {};
-const weekRangeEl = accEl('span', 'meta');
+const weekRangeEl = newEl('span', 'meta');
 const weekTodayBtn = toolButton('tool', t('cal.today'), '', () => moveWeek(-weekOffset));
 const weekGearBtn = toolIcon('#i-settings', t('dash.week_settings'), showWeekMenu);
 weekGearBtn.setAttribute('aria-haspopup', 'menu');
-const weekTools = accEl('span', 'toolbar');
+const weekTools = newEl('span', 'toolbar');
 weekTools.append(
   toolIcon('#i-chevron-left', t('dash.previous_week'), () => moveWeek(-1)),
   toolIcon('#i-chevron-right', t('dash.next_week'), () => moveWeek(1)),
@@ -112,19 +112,19 @@ function renderWeek({ today, refresh }) {
   const events = eventsBetween(start, end, getEvents());
   const tasks = getDueTasks().filter(task => task.due >= start && task.due < end);
 
-  const week = accEl('div', 'week');
+  const week = newEl('div', 'week');
   for (let i = 0; i < 7; i++) {
     const day = addDays(start, i);
     let cls = 'week__day';
     if (day < today) cls += ' week__day--past';
     if (sameDay(day, today)) cls += ' week__day--today';
     if (day.getDay() % 6 === 0) cls += ' week__day--weekend';
-    const dayEl = accEl('div', cls);
-    const head = accEl('div', 'week__head');
+    const dayEl = newEl('div', cls);
+    const head = newEl('div', 'week__head');
     head.append(
-      accEl('b', 'week__num', String(day.getDate())),
-      accEl('span', 'label week__dow', WEEKDAY.format(day)),
-      accEl('span', 'meta week__month', i === 0 || day.getDate() === 1 ? MONTH.format(day) : ''));
+      newEl('b', 'week__num', String(day.getDate())),
+      newEl('span', 'label week__dow', WEEKDAY.format(day)),
+      newEl('span', 'meta week__month', i === 0 || day.getDate() === 1 ? MONTH.format(day) : ''));
     dayEl.append(head);
     for (const task of tasks.filter(t => sameDay(t.due, day))) dayEl.append(weekItem(task, 'due'));
     for (const ev of eventsOnDay(day, events)) dayEl.append(weekItem(ev, ev.all_day ? '' : TIME_FORMAT.format(ev.date)));
@@ -140,7 +140,7 @@ function renderWeek({ today, refresh }) {
 function weekItem(doc, time) {
   const el = entityEl('button', 'week__event', doc.doc_id);
   el.title = doc.title;
-  el.append(accEl('span', 'week__time', time), accEl('span', 'week__title', doc.title));
+  el.append(newEl('span', 'week__time', time), newEl('span', 'week__title', doc.title));
   markUnread(el, doc);
   return el;
 }
@@ -164,22 +164,22 @@ function renderTasks({ today, refresh }) {
   const statusOf = doc => (statuses.has(doc.task.status) ? doc.task.status : 'todo');
   const tasks = [...entities.values()].filter(doc => doc.task && matchesFilter(doc));
 
-  const board = accEl('div', 'board');
+  const board = newEl('div', 'board');
   for (const [status, name] of TASK_STATUSES) {
     const done = status === 'done';
     const list = tasks.filter(task => statusOf(task) === status).sort(done ? byDoneDesc : byDue);
-    const col = accEl('div', 'board__col');
+    const col = newEl('div', 'board__col');
     dropColumn(col, status);
-    const head = accEl('div', 'board__head label');
-    head.append(accEl('span', 'board__name', name), accEl('span', '', String(list.length)));
+    const head = newEl('div', 'board__head label');
+    head.append(newEl('span', 'board__name', name), newEl('span', '', String(list.length)));
     col.append(head);
     const clipped = done && list.length > DONE_SHOWN;
     for (const task of clipped && !doneUnfolded ? list.slice(0, DONE_SHOWN) : list) {
       col.append(taskCard(task, status, today));
     }
     // Without any task, To do says how one is made, and the others say nothing.
-    if (!list.length && tasks.length) col.append(accEl('p', 'note board__empty', t('dash.no_tasks')));
-    if (!tasks.length && status === TASK_STATUSES[0][0]) col.append(accEl('p', 'note board__empty', t('dash.no_tasks_yet')));
+    if (!list.length && tasks.length) col.append(newEl('p', 'note board__empty', t('dash.no_tasks')));
+    if (!tasks.length && status === TASK_STATUSES[0][0]) col.append(newEl('p', 'note board__empty', t('dash.no_tasks_yet')));
     if (clipped) {
       const more = doneUnfolded ? t('dash.show_fewer') : t('dash.n_more', { n: list.length - DONE_SHOWN });
       col.append(toolButton('btn btn--ghost board__more', more, '', () => {
@@ -193,7 +193,7 @@ function renderTasks({ today, refresh }) {
   const open = tasks.filter(task => statusOf(task) !== 'done');
   const overdue = open.filter(task => isOverdue(task, today)).length;
   const count = [t('dash.open_n', { n: open.length }), overdue ? t('cal.overdue_n', { n: overdue }) : null].filter(Boolean).join(' \u00b7 ');
-  return { head: [accEl('span', 'meta', count)], body: [board] };
+  return { head: [newEl('span', 'meta', count)], body: [board] };
 }
 
 // Whether `date` is one (a host date that didn't parse isn't).
@@ -231,11 +231,11 @@ export function byDoneDesc(a, b) {
 // (`done`); null for neither. The board's, and the Tasks tab's
 // (features/new.js).
 export function taskWhen(task, done, today) {
-  if (done) return isDate(task.done) ? accEl('span', 'meta', t('dash.done_on', { day: shortDate(task.done) })) : null;
+  if (done) return isDate(task.done) ? newEl('span', 'meta', t('dash.done_on', { day: shortDate(task.done) })) : null;
   if (!isDate(task.due)) return null;
   return isOverdue(task, today)
-    ? accEl('span', 'chip chip--danger', t('dash.overdue_on', { day: shortDate(task.due) }))
-    : accEl('span', 'meta', t('dash.due_on', { day: shortDate(task.due) }));
+    ? newEl('span', 'chip chip--danger', t('dash.overdue_on', { day: shortDate(task.due) }))
+    : newEl('span', 'meta', t('dash.due_on', { day: shortDate(task.due) }));
 }
 
 // A task on the board in its column's `status`: its title, when
@@ -243,12 +243,12 @@ export function taskWhen(task, done, today) {
 function taskCard(task, status, today) {
   const done = status === 'done';
   const el = entityEl('div', done ? 'task task--done' : 'task', task.doc_id);
-  const meta = accEl('span', 'task__meta');
+  const meta = newEl('span', 'task__meta');
   const when = taskWhen(task, done, today);
   if (when) meta.append(when);
   const names = projectNames(task);
-  if (names) meta.append(accEl('span', 'meta', names));
-  el.append(accEl('span', 'task__title', task.title), meta);
+  if (names) meta.append(newEl('span', 'meta', names));
+  el.append(newEl('span', 'task__title', task.title), meta);
   if (task.writable) dragTask(el, task.doc_id, status);
   return el;
 }
@@ -281,7 +281,7 @@ function dropColumn(col, status) {
     drop: (_at, e) => {
       const id = e.dataTransfer.getData(TASK_DRAG);
       draggedTask = null;
-      if (id) editEntityLocal(id, { task: { status } });
+      if (id) editEntity(id, { task: { status } });
     },
     effect: 'move',
   });
@@ -308,13 +308,13 @@ function renderUpcoming({ today, shown }) {
   const rows = items.map(({ doc, day, time }) => {
     const row = entityEl('div', 'list-row feed__row feed__row--event', doc.doc_id);
     row.append(
-      accEl('span', 'meta', `${WEEKDAY.format(day)} ${DAY_MONTH.format(day)}`),
+      newEl('span', 'meta', `${WEEKDAY.format(day)} ${DAY_MONTH.format(day)}`),
       iconEl(docIcon(doc), 'table__icon'),
-      accEl('span', 'row-title', doc.title),
-      accEl('span', 'meta', time));
+      newEl('span', 'row-title', doc.title),
+      newEl('span', 'meta', time));
     return row;
   });
-  const note = sameDay(from, today) ? [] : [accEl('span', 'meta', t('recurring.from', { day: DAY_SHORT_MONTH.format(from) }))];
+  const note = sameDay(from, today) ? [] : [newEl('span', 'meta', t('recurring.from', { day: DAY_SHORT_MONTH.format(from) }))];
   return { head: note, body: [feed(rows, t('dash.nothing_planned'))] };
 }
 
@@ -354,12 +354,12 @@ function renderPayments({ today }) {
   const dueRows = [...missed.map(entry => ({ ...entry, missed: true })), ...due].slice(0, DUE_SHOWN).map(dueRow);
   const postedRows = posted.slice(0, POSTED_SHOWN).map(postedRow);
   const rows = [];
-  if (dueRows.length) rows.push(accEl('span', 'label feed__head', t('props.due')), ...dueRows);
-  if (postedRows.length) rows.push(accEl('span', 'label feed__head', t('dash.posted')), ...postedRows);
+  if (dueRows.length) rows.push(newEl('span', 'label feed__head', t('props.due')), ...dueRows);
+  if (postedRows.length) rows.push(newEl('span', 'label feed__head', t('dash.posted')), ...postedRows);
   const counts = [missed.length ? t('occurrence.count_missed', { n: missed.length }) : null,
     due.length ? t('dash.due_to', { n: due.length, day: DAY_SHORT_MONTH.format(horizon) }) : null].filter(Boolean);
   return {
-    head: counts.length ? [accEl('span', 'meta', counts.join(' \u00b7 '))] : [],
+    head: counts.length ? [newEl('span', 'meta', counts.join(' \u00b7 '))] : [],
     body: [feed(rows, t('dash.no_payments'))],
   };
 }
@@ -368,13 +368,13 @@ function renderPayments({ today }) {
 // Overdue), its amount; not there yet, as a pending transaction.
 function dueRow({ recurringPayment, day, amount, missed = false }) {
   const row = entityEl('div', 'list-row feed__row feed__row--event feed__row--due', recurringPayment.doc_id);
-  const title = accEl('span', 'row-title', recurringPayment.title || t('untitled'));
+  const title = newEl('span', 'row-title', recurringPayment.title || t('untitled'));
   if (missed) {
-    const tag = accEl('span', 'chip chip--danger', t('occurrence.missed'));
+    const tag = newEl('span', 'chip chip--danger', t('occurrence.missed'));
     tag.title = t('dash.no_transaction_for', { day: DAY_MONTH_YEAR.format(day) });
     title.append(tag);
   }
-  row.append(accEl('span', 'meta', `${WEEKDAY.format(day)} ${DAY_MONTH.format(day)}`),
+  row.append(newEl('span', 'meta', `${WEEKDAY.format(day)} ${DAY_MONTH.format(day)}`),
     iconEl(KIND_ICONS['recurring-payment'].icon, 'table__icon'), title, amountEl(amount));
   return row;
 }
@@ -385,16 +385,16 @@ function postedRow({ statement, transaction, date }) {
   const open = transaction.id ? () => selectTransaction(statement.doc_id, transaction.id) : () => selectDocument(statement.doc_id);
   const row = entityEl('div', 'list-row feed__row feed__row--event', statement.doc_id, open);
   if (transaction.id) row.dataset.transaction = transaction.id;
-  const title = accEl('span', 'row-title', transactionName(transaction, null));
-  if (transaction.status === 'pending') title.append(accEl('span', 'chip chip--pending', t('bank.pending_chip')));
-  row.append(accEl('span', 'meta', `${WEEKDAY.format(date)} ${DAY_MONTH.format(date)}`),
+  const title = newEl('span', 'row-title', transactionName(transaction, null));
+  if (transaction.status === 'pending') title.append(newEl('span', 'chip chip--pending', t('bank.pending_chip')));
+  row.append(newEl('span', 'meta', `${WEEKDAY.format(date)} ${DAY_MONTH.format(date)}`),
     iconEl(transactionIcon(null, recurringPaymentOf(transaction)), 'table__icon'), title, amountEl(transaction.amount ?? 0));
   return row;
 }
 
 // An amount, signed; money in bold, as in the Bank lens.
 function amountEl(amount) {
-  return accEl('span', `feed__amount${amount > 0 ? ' feed__amount--in' : ''}`, signedAmount(amount));
+  return newEl('span', `feed__amount${amount > 0 ? ' feed__amount--in' : ''}`, signedAmount(amount));
 }
 
 // ----------------------------------------------------------------------------
@@ -414,8 +414,8 @@ function renderFiles() {
     const row = entityEl('div', 'list-row feed__row', doc.doc_id);
     row.append(
       iconEl(docIcon(doc), 'table__icon'),
-      accEl('span', 'row-title', doc.title),
-      accEl('span', 'meta', shortDate(doc.date)));
+      newEl('span', 'row-title', doc.title),
+      newEl('span', 'meta', shortDate(doc.date)));
     return row;
   });
   return { head: [], body: [feed(rows, t('dash.no_files'))] };
@@ -438,8 +438,8 @@ function renderConversations() {
     const when = isDate(doc.date) ? shortDate(doc.date) : '';
     row.append(
       iconEl(docIcon(doc), 'table__icon'),
-      accEl('span', 'row-title', doc.title),
-      accEl('span', 'meta', [projectNames(doc), when].filter(Boolean).join(' \u00b7 ')));
+      newEl('span', 'row-title', doc.title),
+      newEl('span', 'meta', [projectNames(doc), when].filter(Boolean).join(' \u00b7 ')));
     return row;
   });
   return { head: [newChatBtn], body: [feed(rows, t('dash.no_conversations'))] };
@@ -448,8 +448,8 @@ function renderConversations() {
 // ----------------------------------------------------------------------------
 // A list of one-line rows, or `empty` without any.
 function feed(rows, empty) {
-  const list = accEl('div', 'feed');
-  list.append(...(rows.length ? rows : [accEl('p', 'note feed__empty', empty)]));
+  const list = newEl('div', 'feed');
+  list.append(...(rows.length ? rows : [newEl('p', 'note feed__empty', empty)]));
   return list;
 }
 

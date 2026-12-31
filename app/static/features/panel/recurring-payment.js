@@ -10,7 +10,7 @@
 // (`recurringPaymentFields`, features/panel/details.js). New recurring
 // payment makes one from a transaction (`newRecurringPayment`).
 
-import { accEl, titled } from '../../core/dom.js';
+import { newEl, titled } from '../../core/dom.js';
 import { DAY_MONTH, DAY_SHORT_MONTH, MONTH_YEAR, dayStart, localDay, parseDate, signedAmount, signedMoney } from '../../core/format.js';
 import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
@@ -22,7 +22,7 @@ import {
 import { openNew } from '../../model/new-entry.js';
 import { scheduleLine } from '../../model/schedule.js';
 import { showError } from '../../model/state.js';
-import { setRecurringPaymentLocal, setTransactionRecurringPaymentLocal } from '../../model/structure.js';
+import { setRecurringPayment, setTransactionRecurringPayment } from '../../model/structure.js';
 import { linkChip } from '../chips.js';
 import { selectTransaction } from '../selection.js';
 import { registerCardBlock } from './panel.js';
@@ -42,8 +42,8 @@ function recurringPaymentSum(doc) {
   const amount = amountOn(doc, new Date()) ?? 0;
   const times = perYear(doc);
   const facts = [howOften(doc), times != null ? t('recurring.a_year', { amount: signedAmount(amount * times) }) : null, doc['recurring-payment'].category];
-  return [accEl('span', 'figure figure--lg', signedMoney(amount, currency)),
-    accEl('span', 'meta', facts.filter(Boolean).join(' \u00b7 '))];
+  return [newEl('span', 'figure figure--lg', signedMoney(amount, currency)),
+    newEl('span', 'meta', facts.filter(Boolean).join(' \u00b7 '))];
 }
 
 // The occurrences, newest first, under a head counting them.
@@ -55,10 +55,10 @@ function recurringPaymentOccurrences(doc) {
     const n = list.filter(occurrence => occurrence.state === state).length;
     return n ? STATE_COUNTS[state](n) : null;
   });
-  const head = accEl('div', 'occurrences__head');
-  head.append(accEl('span', 'label', t('occurrence.head')),
-    accEl('span', 'meta', [end ? t('occurrence.to', { day: DAY_SHORT_MONTH.format(end) }) : null, ...counts].filter(Boolean).join(' \u00b7 ')));
-  if (!list.length) return [head, accEl('span', 'meta', t('occurrence.none'))];
+  const head = newEl('div', 'occurrences__head');
+  head.append(newEl('span', 'label', t('occurrence.head')),
+    newEl('span', 'meta', [end ? t('occurrence.to', { day: DAY_SHORT_MONTH.format(end) }) : null, ...counts].filter(Boolean).join(' \u00b7 ')));
+  if (!list.length) return [head, newEl('span', 'meta', t('occurrence.none'))];
   return [head, ...list.map(occurrence => renderOccurrence(doc, occurrence))];
 }
 
@@ -66,21 +66,21 @@ function recurringPaymentOccurrences(doc) {
 // that selects it, its x taking it out while its statement can be written),
 // and an off one's offer while the recurring payment can be written.
 function renderOccurrence(doc, { day, state, transaction, statement }) {
-  const row = accEl('div', 'list-row occurrence');
+  const row = newEl('div', 'list-row occurrence');
   const flagged = state === 'off' || state === 'missed';
-  const stateEl = accEl('span', flagged ? 'chip chip--danger' : 'meta', STATES[state]);
+  const stateEl = newEl('span', flagged ? 'chip chip--danger' : 'meta', STATES[state]);
   if (state === 'off') stateEl.title = t('occurrence.off_title');
-  row.append(accEl('span', 'meta', DAY_MONTH.format(day)), stateEl);
+  row.append(newEl('span', 'meta', DAY_MONTH.format(day)), stateEl);
   if (!transaction) {
-    row.append(accEl('span', 'meta', t('occurrence.no_transaction')), accEl('span'));
+    row.append(newEl('span', 'meta', t('occurrence.no_transaction')), newEl('span'));
     return row;
   }
   const paidOn = parseDate(transaction.date);
   const label = [paidOn ? DAY_SHORT_MONTH.format(paidOn) : null, signedAmount(transaction.amount ?? 0)].filter(Boolean).join(' \u00b7 ');
-  const takeOut = () => setTransactionRecurringPaymentLocal([{ id: statement.doc_id, transaction: transaction.id }], null);
+  const takeOut = () => setTransactionRecurringPayment([{ id: statement.doc_id, transaction: transaction.id }], null);
   row.append(linkChip(statement.doc_id, {
     label, onSelect: () => selectTransaction(statement.doc_id, transaction.id), onRemove: statement.writable ? takeOut : null,
-  }), accEl('span'));
+  }), newEl('span'));
   if (state === 'off' && doc.writable) row.append(renderOffer(doc, day, transaction.amount ?? 0));
   return row;
 }
@@ -88,13 +88,13 @@ function renderOccurrence(doc, { day, state, transaction, statement }) {
 // "-72.15 since November 2026: take it as the amount?" and Take it, which
 // adds the amount from the occurrence's day on (`withAmount`).
 function renderOffer(doc, day, amount) {
-  const offer = accEl('span', 'occurrence__offer');
-  const take = accEl('button', 'tool label', t('occurrence.take'));
+  const offer = newEl('span', 'occurrence__offer');
+  const take = newEl('button', 'tool label', t('occurrence.take'));
   take.type = 'button';
   take.title = t('occurrence.take_title', { day: DAY_SHORT_MONTH.format(day) });
-  take.addEventListener('click', () => setRecurringPaymentLocal(doc.doc_id, withAmount(doc['recurring-payment'], localDay(day), amount)));
+  take.addEventListener('click', () => setRecurringPayment(doc.doc_id, withAmount(doc['recurring-payment'], localDay(day), amount)));
   const since = MONTH_YEAR.format(day);
-  offer.append(accEl('span', 'note', t('occurrence.offer', { amount: signedAmount(amount), since })), take);
+  offer.append(newEl('span', 'note', t('occurrence.offer', { amount: signedAmount(amount), since })), take);
   return offer;
 }
 
@@ -108,21 +108,21 @@ function recurringPaymentLoose(doc) {
   const writable = recurringPayment => looseTransactions(recurringPayment).filter(entry => entry.statement.writable);
   const loose = writable(doc);
   if (!loose.length) return null;
-  const join = (entries, step) => setTransactionRecurringPaymentLocal(
+  const join = (entries, step) => setTransactionRecurringPayment(
     entries.map(entry => ({ id: entry.statement.doc_id, transaction: entry.transaction.id })), doc.doc_id, step);
   const add = entry => {
     const recurring = entities.get(doc.doc_id)?.['recurring-payment'];
     if (!recurring) return;
     const step = newGroup('recurring-payment');
     const day = localDay(entry.day);
-    if (day < localDay(parseDate(recurring.from))) setRecurringPaymentLocal(doc.doc_id, withFrom(recurring, day), step);
+    if (day < localDay(parseDate(recurring.from))) setRecurringPayment(doc.doc_id, withFrom(recurring, day), step);
     join([entry], step);
   };
-  const head = accEl('div', 'occurrences__head');
-  head.append(accEl('span', 'label', t('loose.head')));
+  const head = newEl('div', 'occurrences__head');
+  head.append(newEl('span', 'label', t('loose.head')));
   const fit = fittingTransactions(doc, loose);
   if (fit.length) {
-    const all = accEl('button', 'tool label push', t('loose.fit'));
+    const all = newEl('button', 'tool label push', t('loose.fit'));
     all.type = 'button';
     all.title = t('loose.fit_title', { n: fit.length });
     all.addEventListener('click', () => {
@@ -136,8 +136,8 @@ function recurringPaymentLoose(doc) {
   const similar = loose.filter(entry => !entry.same);
   const parts = [head, ...same.map(entry => looseRow(entry, () => add(entry)))];
   if (similar.length) {
-    const names = accEl('div', 'loose__similar');
-    names.append(accEl('span', 'label', t('loose.similar')), accEl('span', 'meta', [...new Set(similar.map(entry => entry.name))].join(', ')));
+    const names = newEl('div', 'loose__similar');
+    names.append(newEl('span', 'label', t('loose.similar')), newEl('span', 'meta', [...new Set(similar.map(entry => entry.name))].join(', ')));
     parts.push(names, ...similar.map(entry => looseRow(entry, () => add(entry))));
   }
   return parts;
@@ -146,17 +146,17 @@ function recurringPaymentLoose(doc) {
 // A transaction that may join: its "+", which adds it (`onAdd`), its day,
 // name and memo, and amount.
 function looseRow(entry, onAdd) {
-  const row = accEl('div', 'list-row loose');
-  const add = accEl('button', 'chip chip--action', '+');
+  const row = newEl('div', 'list-row loose');
+  const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
   titled(add, t('loose.add_it'));
   add.addEventListener('click', onAdd);
   const { transaction } = entry;
-  const cell = accEl('span', 'bank__cell');
-  cell.append(accEl('span', 'row-title', entry.name || transaction.title || ''),
-    accEl('span', 'meta bank__detail', transaction.memo || transaction.title || ''));
-  row.append(add, accEl('span', 'meta', DAY_MONTH.format(entry.day)), cell,
-    accEl('span', 'bank__amount', signedAmount(transaction.amount ?? 0)));
+  const cell = newEl('span', 'bank__cell');
+  cell.append(newEl('span', 'row-title', entry.name || transaction.title || ''),
+    newEl('span', 'meta bank__detail', transaction.memo || transaction.title || ''));
+  row.append(add, newEl('span', 'meta', DAY_MONTH.format(entry.day)), cell,
+    newEl('span', 'bank__amount', signedAmount(transaction.amount ?? 0)));
   return row;
 }
 
@@ -179,7 +179,7 @@ export function newRecurringPayment(statement, transaction) {
   const title = party || transaction.title?.trim() || t('kind.recurring_payment');
   const step = newGroup('recurring-payment');
   rpcCall('create_recurring_payment', { title, recurring_payment: recurring, projects: [], labels: [] }, { step }).then(({ id }) => {
-    setTransactionRecurringPaymentLocal([{ id: statement.doc_id, transaction: transaction.id }], id, step);
+    setTransactionRecurringPayment([{ id: statement.doc_id, transaction: transaction.id }], id, step);
     openNew(id);
   }, e => {
     if (e.code !== 'cancelled') showError(e.message);

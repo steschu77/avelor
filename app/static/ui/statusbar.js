@@ -4,7 +4,7 @@
 // jobs.rs's `Answer`. A file changed outside the app is asked about in a
 // dialog instead (features/conflict.js).
 
-import { accEl, titled } from '../core/dom.js';
+import { newEl, titled } from '../core/dom.js';
 import { RpcError, rpcCall, rpcOn } from '../core/rpc.js';
 import { runAction } from '../core/actions.js';
 import { t, textOf } from '../core/text.js';
@@ -111,11 +111,11 @@ function renderStatusbar(notices) {
   if (!notice) return;
 
   statusbarEl.replaceChildren();
-  const el = accEl('div', notice.level === 'info' ? 'statusbar__notice' : 'statusbar__notice error-note');
-  const text = accEl('span', 'statusbar__text', notice.text);
+  const el = newEl('div', notice.level === 'info' ? 'statusbar__notice' : 'statusbar__notice error-note');
+  const text = newEl('span', 'statusbar__text', notice.text);
   text.title = notice.text;
   const actions = (notice.actions ?? []).map(({ label, run }) => {
-    const btn = accEl('button', 'tool label', label);
+    const btn = newEl('button', 'tool label', label);
     btn.type = 'button';
     btn.addEventListener('click', () => {
       clearNotice(notice.key);
@@ -123,12 +123,12 @@ function renderStatusbar(notices) {
     });
     return btn;
   });
-  const dismiss = accEl('button', 'tool', '\u00d7');
+  const dismiss = newEl('button', 'tool', '\u00d7');
   dismiss.type = 'button';
   titled(dismiss, t('status.dismiss'));
   dismiss.addEventListener('click', () => clearNotice(notice.key));
   el.append(text, ...actions, dismiss);
-  if (notices.length > 1) el.append(accEl('span', 'meta', t('status.more', { n: notices.length - 1 })));
+  if (notices.length > 1) el.append(newEl('span', 'meta', t('status.more', { n: notices.length - 1 })));
   statusbarEl.append(el);
 }
 

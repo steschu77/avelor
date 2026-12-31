@@ -7,7 +7,7 @@
 // lists comes back (an undone delete). A failure shows in the host's words.
 
 import { runAction } from '../../core/actions.js';
-import { accEl, keyedList, placeChildren } from '../../core/dom.js';
+import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { DATE_FORMAT, parseDate } from '../../core/format.js';
 import { t, textOf } from '../../core/text.js';
@@ -68,35 +68,35 @@ function buildTrash() {
   // by the whole item: a file deleted again under its path is another row, its
   // Delete not armed
   els.rows = keyedList(JSON.stringify, trashRow);
-  els.page = accEl('div', 'page trash');
-  els.head = accEl('div', 'page-head');
-  els.title = accEl('div', 'page-title', t('workspace.trash'));
-  els.count = accEl('span', 'meta');
-  els.empty = accEl('button', 'btn push', t('trash.empty'));
+  els.page = newEl('div', 'page trash');
+  els.head = newEl('div', 'page-head');
+  els.title = newEl('div', 'page-title', t('workspace.trash'));
+  els.count = newEl('span', 'meta');
+  els.empty = newEl('button', 'btn push', t('trash.empty'));
   els.empty.type = 'button';
   els.empty.title = t('trash.empty_title');
   armedButton(els.empty, t('trash.empty_again'), emptyTrash);
-  els.none = accEl('div', 'page-text', t('trash.is_empty'));
-  els.list = accEl('div', 'trash__list');
+  els.none = newEl('div', 'page-text', t('trash.is_empty'));
+  els.list = newEl('div', 'trash__list');
   return els.page;
 }
 
 // One file: its icon, title, folder and date (or what is wrong with it),
 // then Restore -- not for a file that couldn't be read -- and Delete.
 function trashRow(item) {
-  const row = accEl('div', 'list-row trash__row');
+  const row = newEl('div', 'list-row trash__row');
   const name = item.title || item.path.split(/[\\/]/).pop();
   const icon = iconEl(item.kind ? docIcon(item) : '', 'table__icon');
-  const title = accEl('span', 'row-title', name);
+  const title = newEl('span', 'row-title', name);
   title.title = name;
-  const folder = accEl('span', 'mono truncate-start', item.path);
+  const folder = newEl('span', 'mono truncate-start', item.path);
   folder.title = item.path;
   const date = parseDate(item.date);
   const error = item.error && textOf(item.error);
-  const when = accEl('span', 'meta truncate-start', error || (date ? DATE_FORMAT.format(date) : '\u2014'));
+  const when = newEl('span', 'meta truncate-start', error || (date ? DATE_FORMAT.format(date) : '\u2014'));
   if (error) when.title = error;
 
-  const restore = accEl('button', 'tool');
+  const restore = newEl('button', 'tool');
   restore.type = 'button';
   restore.append(iconEl('#i-arrow-undo'));
   restore.title = item.kind ? t('trash.restore') : t('trash.unreadable');
@@ -105,7 +105,7 @@ function trashRow(item) {
     if (restore.getAttribute('aria-disabled') !== 'true') restoreTrashed(item);
   });
 
-  const remove = accEl('button', 'tool tool--danger');
+  const remove = newEl('button', 'tool tool--danger');
   remove.type = 'button';
   remove.append(iconEl('#i-delete'));
   remove.title = t('trash.delete');

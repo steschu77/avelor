@@ -4,14 +4,14 @@
 // opens, so what it offers is what the host may do now.
 
 import { registerAction, runAction } from '../../core/actions.js';
-import { accEl, titled } from '../../core/dom.js';
+import { newEl, titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';
 import { entities, getMeta, knownThreads, threads } from '../../model/entities.js';
 import { duplicateEntity } from '../../model/new-entry.js';
 import { showError, store, vaultOpen } from '../../model/state.js';
-import { createThreadLocal, joinThreadLocal, leaveThreadLocal } from '../../model/structure.js';
+import { createThread, joinThread, leaveThread } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../../ui/menu.js';
@@ -27,19 +27,19 @@ import { classificationOf } from './classification.js';
 // Returns the row, Ask, Delete and the more button (`renderCardChat` and
 // `renderCardActions` keep their titles and Delete's state).
 export function cardActions(doc_id, head, menu, remove) {
-  const row = accEl('div', 'doc-head__acts');
+  const row = newEl('div', 'doc-head__acts');
   const chatBtn = toolButton(t('card.ask'), '', () => toggleCardChat(doc_id), '#i-chat');
   chatBtn.dataset.cmd = 'chat';
   chatBtn.setAttribute('aria-pressed', String(store.getState().panel_size === 'chat'));
   const taskBtn = toolButton(t('card.task'), '', () => openTaskTab(doc_id), '#i-clipboard-task');
   const linkBtn = toolButton(t('card.link'), '', () => openLinkedTab(doc_id), '#i-link');
-  const deleteBtn = accEl('button', 'tool tool--danger push');
+  const deleteBtn = newEl('button', 'tool tool--danger push');
   deleteBtn.type = 'button';
   deleteBtn.dataset.cmd = 'delete';
   deleteBtn.setAttribute('aria-label', t('card.delete'));
   deleteBtn.append(iconEl('#i-delete'));
   armedButton(deleteBtn, t('panel.delete_armed'), remove);
-  const moreBtn = accEl('button', 'icon-btn icon-btn--quiet', '\u22ef');
+  const moreBtn = newEl('button', 'icon-btn icon-btn--quiet', '\u22ef');
   moreBtn.type = 'button';
   moreBtn.setAttribute('aria-haspopup', 'menu');
   moreBtn.addEventListener('click', () => showMenu(moreBtn, menu(moreBtn)));
@@ -75,8 +75,8 @@ export function cardMenu(doc_id, { anchor, thread = null }) {
 }
 
 // Thread's entries for the card of `doc`: Add to a thread... (one it isn't
-// in, `joinThreadLocal`) and New thread with... (another entity,
-// `createThreadLocal`), each picked as a link is, in a menu at `anchor`
+// in, `joinThread`) and New thread with... (another entity,
+// `createThread`), each picked as a link is, in a menu at `anchor`
 // (`linked.pick`: features/linked.js's `showLinkMenu`), and in the thread
 // `thread` shown Remove from thread.
 // While the host can't write the entity, the first two are dim, Add to a
@@ -88,13 +88,13 @@ function threadItems(doc, anchor, thread) {
   return [
     {
       label: t('card.add_to_thread'), dim: !others,
-      run: others ? () => runAction('linked.pick', anchor, { target: id, which: 'threads', skip: mine, onPick: to => joinThreadLocal(id, to) }) : undefined,
+      run: others ? () => runAction('linked.pick', anchor, { target: id, which: 'threads', skip: mine, onPick: to => joinThread(id, to) }) : undefined,
     },
     {
       label: t('card.new_thread'), dim: !doc.writable,
-      run: doc.writable ? () => runAction('linked.pick', anchor, { target: id, which: 'entities', onPick: other => createThreadLocal(id, other) }) : undefined,
+      run: doc.writable ? () => runAction('linked.pick', anchor, { target: id, which: 'entities', onPick: other => createThread(id, other) }) : undefined,
     },
-    ...(thread ? [{ label: t('card.leave_thread'), separator: true, run: () => leaveThreadLocal(id, thread) }] : []),
+    ...(thread ? [{ label: t('card.leave_thread'), separator: true, run: () => leaveThread(id, thread) }] : []),
   ];
 }
 

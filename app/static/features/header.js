@@ -7,7 +7,7 @@
 // `leaveEditModes`, which takes every editor out of edit mode, the cards'
 // and the description (closing the app, switching the vault).
 
-import { $, accEl, oncePerFrame, titled } from '../core/dom.js';
+import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { compareText } from '../core/format.js';
 import { t } from '../core/text.js';
 import { createEditor } from '../editor/editor.js';
@@ -18,7 +18,7 @@ import { NO_PROJECT, assistantConversations, entities, matchesFilter, projectSco
 import {
   beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
 } from '../model/documents.js';
-import { setLabelsLocal, setLinkLocal, setProjectLocal, setTitleLocal } from '../model/structure.js';
+import { setLabels, setLink, setProject, setTitle } from '../model/structure.js';
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
@@ -80,10 +80,10 @@ function renderFilterChips() {
 
 // The words' chip: the words searched, and an x that empties the box.
 function wordsChip(text) {
-  const chip = accEl('span', 'chip chip--words');
+  const chip = newEl('span', 'chip chip--words');
   chip.title = t('header.every_word');
   const remove = chipRemove(t('header.clear_filter'), () => selectFilter({ ...NO_WORDS }), 'words-remove');
-  chip.append(iconEl('#i-search'), accEl('span', '', text.trim()), remove);
+  chip.append(iconEl('#i-search'), newEl('span', '', text.trim()), remove);
   return chip;
 }
 
@@ -92,9 +92,9 @@ function wordsChip(text) {
 function sourceChips(selected_source) {
   const source = selected_source && vaultSources().find(s => s.key === selected_source);
   if (!source) return [];
-  const chip = accEl('span', 'chip chip--source');
+  const chip = newEl('span', 'chip chip--source');
   const remove = chipRemove(t('header.stop_source', { source: source.name }), () => selectFilter({ selected_source: null }), 'source-remove');
-  chip.append(iconEl(source.icon), accEl('span', '', source.name), remove);
+  chip.append(iconEl(source.icon), newEl('span', '', source.name), remove);
   return [chip];
 }
 const scheduleLabelAdd = oncePerFrame(() => {
@@ -178,7 +178,7 @@ function updateProjectDesc() {
 // under the head: its labels as a card's chips with an x and "+" (labels
 // only, `addChip`), its link as a chip with an x, or "+" that picks one
 // (`linkMenuChip`, offering entities beyond the project itself), while the
-// host can write the project (`setLabelsLocal`, `setLinkLocal`). The label chips
+// host can write the project (`setLabels`, `setLink`). The label chips
 // after the name are the filter's. Drawn as those (`drawRows`).
 const projectPropsEl = $('project-props');
 
@@ -187,10 +187,10 @@ function renderProjectProps() {
   const rows = [];
   if (project) {
     const { id, labels, linked_to: to, writable } = project;
-    rows.push(...labelChips(labels, writable ? next => setLabelsLocal(id, next) : null)
+    rows.push(...labelChips(labels, writable ? next => setLabels(id, next) : null)
       .map((chip, i) => [`${id}:label:${labels[i]}`, chip]));
-    if (writable) rows.push([`${id}:add`, addChip({ projects: [], labels }, { onAddLabel: label => setLabelsLocal(id, [...labels, label]) })]);
-    if (to) rows.push([`${id}:to:${to}`, linkChip(to, { key: `to:${to}`, onRemove: writable ? () => setLinkLocal(id, null) : null })]);
+    if (writable) rows.push([`${id}:add`, addChip({ projects: [], labels }, { onAddLabel: label => setLabels(id, [...labels, label]) })]);
+    if (to) rows.push([`${id}:to:${to}`, linkChip(to, { key: `to:${to}`, onRemove: writable ? () => setLink(id, null) : null })]);
     else if (writable) rows.push([`${id}:link`, linkMenuChip(t('header.link_to'), linkPick(id))]);
   }
   drawRows(projectPropsEl, rows, renderProjectProps);
@@ -225,7 +225,7 @@ function editProjectName() {
   const project_id = descProjectId;
   if (!project_id) return;
   editTextInPlace(projectNameEl, () => projects.get(project_id)?.name ?? '',
-    title => setTitleLocal(project_id, title));
+    title => setTitle(project_id, title));
 }
 
 // Folding while the description is edited saves it first.
@@ -267,10 +267,10 @@ const scheduleProjectDesc = oncePerFrame(updateProjectDesc);
 store.subscribe([state => state.projects_rev, state => state.entities_rev, state => state.prefs], () => scheduleProjectDesc());
 
 function checkChip(label, n, list) {
-  const chip = accEl('button', 'tool label', label);
+  const chip = newEl('button', 'tool label', label);
   chip.type = 'button';
   chip.dataset.focusKey = list;
-  chip.append(accEl('span', 'meta', String(n)));
+  chip.append(newEl('span', 'meta', String(n)));
   chip.addEventListener('click', () => {
     foldProjectDetails(true);
     showBlueprint(descProjectId, list);
@@ -340,7 +340,7 @@ function headerMenu() {
       label: t('project.blueprint'),
       items: BLUEPRINTS.map(blueprint => ({
         label: blueprint.title, icon: blueprint.icon, desc: blueprint.note,
-        run: () => setProjectLocal(id, withBlueprint(project.project, blueprint)),
+        run: () => setProject(id, withBlueprint(project.project, blueprint)),
       })),
     });
   }
@@ -355,7 +355,7 @@ function headerMenu() {
 
 // What a project may link to: the entities beyond the project itself.
 function linkPick(id) {
-  return { target: id, scope: state => ({ ...state, selected_project: null }), onPick: other => setLinkLocal(id, other) };
+  return { target: id, scope: state => ({ ...state, selected_project: null }), onPick: other => setLink(id, other) };
 }
 
 // The pen and the menu follow the selected project: the pen while the host

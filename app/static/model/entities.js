@@ -132,17 +132,17 @@ function compareMembers(a, b) {
 }
 
 // ----------------------------------------------------------------------------
-// The members of the thread `threadId`, in thread order.
-export function threadMembers(threadId) {
+// The members of the thread `thread_id`, in thread order.
+export function threadMembers(thread_id) {
   return [...entities.values()]
-    .filter(doc => doc.threads?.includes(threadId))
+    .filter(doc => doc.threads?.includes(thread_id))
     .sort(compareMembers);
 }
 
 // A thread's projects are its members' (vault.md#thread): those in the
 // vault, each once, in thread order.
-export function threadProjects(threadId) {
-  return [...new Set(threadMembers(threadId).flatMap(projectsOf))];
+export function threadProjects(thread_id) {
+  return [...new Set(threadMembers(thread_id).flatMap(projectsOf))];
 }
 
 // ----------------------------------------------------------------------------

@@ -3,13 +3,13 @@
 // organization's in a square. A contact with a photo shows it once the
 // host sent it (model/photos.js), and a new one once it changed.
 
-import { accEl } from '../core/dom.js';
+import { newEl } from '../core/dom.js';
 import { onPhoto, photoOf } from '../model/photos.js';
 
 // `size`: 'sm' in a row and the card's head, 'lg' on a tile.
 export function faceEl(doc, size = 'sm') {
   const org = doc.contact?.type === 'org';
-  const face = accEl('span', `face${size === 'sm' ? '' : ` face--${size}`}${org ? ' face--org' : ''}`, initialsOf(doc.title));
+  const face = newEl('span', `face${size === 'sm' ? '' : ` face--${size}`}${org ? ' face--org' : ''}`, initialsOf(doc.title));
   face.style.setProperty('--face-tint', `var(--c-face-${tintOf(doc.doc_id)})`);
   face.setAttribute('aria-hidden', 'true');
   if (doc.contact?.photo) {
@@ -33,7 +33,7 @@ function showPhoto(face, url) {
   face.classList.toggle('face--photo', Boolean(url));
   if (!url) return img?.remove();
   if (!img) {
-    img = accEl('img', 'face__photo');
+    img = newEl('img', 'face__photo');
     img.alt = '';
     face.append(img);
   }

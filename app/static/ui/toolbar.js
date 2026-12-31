@@ -2,7 +2,7 @@
 // editor (features/panel/panel.js) and the project description
 // (features/header.js); a tool button with a label (`toolButton`).
 
-import { $, accEl } from '../core/dom.js';
+import { $, newEl } from '../core/dom.js';
 import { shortcutText } from '../core/actions.js';
 import { EDITOR_KEYS } from '../editor/editor.js';
 import { iconEl } from './icons.js';
@@ -25,7 +25,7 @@ export function createEditorToolbar() {
 // A tool button labelled `label`, `title` its tooltip (none if empty),
 // `icon` an icon before the label: `run(btn)` on a click.
 export function toolButton(label, title, run, icon = '', key = null) {
-  const btn = accEl('button', 'tool label', label);
+  const btn = newEl('button', 'tool label', label);
   btn.type = 'button';
   if (title) btn.title = title;
   if (icon) btn.prepend(iconEl(icon));

@@ -7,7 +7,7 @@
 // the host can write them (`edit_entities`),
 // a recurring payment's too (`set_recurring_payment`).
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import {
   DATE_FORMAT, TIME_FORMAT, addDays, amountText, fileSize, isoInstant, localDay, money, parseAmount,
   parseDate, relativeDay, sameDay,
@@ -20,7 +20,7 @@ import { PERIODS, eventRuleOf, eventScheduleLines, scheduleLine, periodOf } from
 import {
   CATEGORIES, amountsOf, nextOccurrence, withAmount,
 } from '../../model/bank.js';
-import { editEntityLocal, setBankAccountLocal, setFieldsLocal, setRecurringPaymentLocal } from '../../model/structure.js';
+import { editEntity, setBankAccount, setFields, setRecurringPayment } from '../../model/structure.js';
 import { LOCAL_ZONE, isTripEvent } from '../../model/trip.js';
 import { contactField, editField, drawRows, fieldInput, nameFields } from '../../ui/field.js';
 import { fileIcon, iconEl } from '../../ui/icons.js';
@@ -66,8 +66,8 @@ export function renderCardDetails(row, doc, occurrence = null) {
   const rows = [];
   const labels = new Map(); // how many rows a label has: a record's own field may be called as another row
   const add = (label, ...content) => {
-    const dt = accEl('dt', 'label', label);
-    const dd = accEl('dd');
+    const dt = newEl('dt', 'label', label);
+    const dd = newEl('dd');
     nameFields(label, content);
     dd.append(...content);
     labels.set(label, (labels.get(label) ?? 0) + 1);
@@ -116,12 +116,12 @@ function classificationRow(doc, add) {
   const { own, fallback, name, means, choices } = classificationOf(doc);
   if (!own || own === fallback) return;
   if (!doc.writable) {
-    const value = accEl('span', '', name(own));
+    const value = newEl('span', '', name(own));
     value.title = means(own);
     add(t('class.which_models'), value);
     return;
   }
-  const button = accEl('button', 'tool label', name(own));
+  const button = newEl('button', 'tool label', name(own));
   button.type = 'button';
   button.title = means(own);
   button.dataset.focusKey = 'classification';
@@ -167,7 +167,7 @@ function pickRow(row, doc, key, focus, occurrence) {
 
 // + Field: a menu of the `keys` that are empty.
 function addFieldButton(row, doc, keys, occurrence) {
-  const button = accEl('button', 'tool label', t('props.add_field'));
+  const button = newEl('button', 'tool label', t('props.add_field'));
   button.type = 'button';
   button.dataset.focusKey = 'field-add';
   button.setAttribute('aria-haspopup', 'menu');
@@ -193,7 +193,7 @@ function eventFields(doc, add, occurrence) {
   const { event } = doc;
   const trip = isTripEvent(doc) && !event.schedule?.length;
   const editable = !trip && doc.writable && !googleLocked(doc);
-  const edit = change => editEntityLocal(doc.doc_id, { event: change });
+  const edit = change => editEntity(doc.doc_id, { event: change });
   if (!trip && doc.writable) add(t('props.type'), eventTypeField(event, edit));
   if (trip) {
     tripFields(doc, add);
@@ -236,7 +236,7 @@ function known(ref) {
 // button naming it, or none, which opens the vault's calendars but those
 // read-only in Google.
 function calendarButton(doc, edit) {
-  const btn = accEl('button', 'tool label', entities.get(doc.event.calendar)?.title || t('watch.none'));
+  const btn = newEl('button', 'tool label', entities.get(doc.event.calendar)?.title || t('watch.none'));
   btn.type = 'button';
   btn.dataset.focusKey = 'calendar:pick';
   btn.addEventListener('click', () => calendarMenu(btn, doc.event.calendar ?? null,
@@ -257,7 +257,7 @@ function moveButton(doc, edit) {
   const targets = [...entities.values()].filter(other => other.kind === 'calendar' && other.access === 'two-way'
     && other.doc_id !== current?.doc_id && (!current || other.source?.remote?.account === account));
   if (!targets.length) return null;
-  const btn = accEl('button', 'tool label', t('event.move'));
+  const btn = newEl('button', 'tool label', t('event.move'));
   btn.type = 'button';
   btn.dataset.focusKey = 'calendar:move';
   btn.addEventListener('click', () => showMenu(btn, targets.map(other => ({
@@ -307,7 +307,7 @@ function accessText(doc, calendar) {
   // one Gmail made, which a change replaces in Google
   if (googleType(doc) === 'fromGmail') texts.push([t('event.from_gmail'), t('event.from_gmail_title')]);
   return texts.map(([text, title]) => {
-    const el = accEl('span', 'meta', text);
+    const el = newEl('span', 'meta', text);
     el.title = title;
     return el;
   });
@@ -323,7 +323,7 @@ function taskPlaceRows(doc, add) {
   const parent = parentTask(doc);
   if (parent) add(t('props.subtask_of'), entityChip(parent.doc_id, parent.title || t('untitled')));
   const list = entities.get(task.list);
-  const access = list?.access ? [accEl('span', 'meta', CALENDAR_ACCESS[list.access][0])] : [];
+  const access = list?.access ? [newEl('span', 'meta', CALENDAR_ACCESS[list.access][0])] : [];
   for (const el of access) el.title = TASK_LIST_ACCESS[list.access] ?? CALENDAR_ACCESS[list.access][1];
   if (doc.writable && !isGoogleTask(doc) && !task['subtask-of']) {
     const lists = [...entities.values()].some(other => other.kind === 'task-list');
@@ -336,31 +336,31 @@ function taskPlaceRows(doc, add) {
 // The task list `list` of the task `doc`, or None, as a button that opens the
 // menu of those it can go into.
 function taskListButton(doc, list) {
-  const btn = accEl('button', 'tool label', list?.title || (list ? t('untitled') : t('watch.none')));
+  const btn = newEl('button', 'tool label', list?.title || (list ? t('untitled') : t('watch.none')));
   btn.type = 'button';
   btn.dataset.focusKey = 'list:pick';
   btn.addEventListener('click', () => taskListMenu(btn, doc.task.list ?? null,
-    picked => editEntityLocal(doc.doc_id, { task: { list: picked } })));
+    picked => editEntity(doc.doc_id, { task: { list: picked } })));
   return btn;
 }
 
 // ----------------------------------------------------------------------------
 // A task's fields while the host can write it, each written by itself
-// (`editEntityLocal`): the status buttons (an unknown status as text after
+// (`editEntity`): the status buttons (an unknown status as text after
 // them), the due date with when that is, the Overdue tag and an x to remove
 // it, the assignee typed in (a contact of the vault shown by its name), and
 // when it was done. One Google keeps as it is (`googleLocked`) has its due
 // date as text, and no way into Done or out of it.
 function taskFields(doc, add) {
   const { doc_id: id, task } = doc;
-  const edit = change => editEntityLocal(id, { task: change });
+  const edit = change => editEntity(id, { task: change });
 
   const statuses = TASK_STATUSES.map(([status, label]) =>
     [status, label, takesStatus(doc, status) ? {} : { disabled: true, title: t('task.list_read_only_title') }]);
   const seg = accSeg(t('props.status'), statuses, task.status, status => edit({ status }));
   keyedSeg(seg, TASK_STATUSES, 'status');
   const known = TASK_STATUSES.some(([status]) => status === task.status);
-  add(t('props.status'), seg, ...(task.status && !known ? [accEl('span', 'meta', task.status)] : []));
+  add(t('props.status'), seg, ...(task.status && !known ? [newEl('span', 'meta', task.status)] : []));
 
   if (googleLocked(doc)) taskDueText(doc, add);
   else taskDueField(doc, add, edit);
@@ -379,9 +379,9 @@ function taskDueField(doc, add, edit) {
   const dueParts = [due];
   if (hasDue) {
     const at = task.due.length === 10 ? '' : `${TIME_FORMAT.format(doc.due)} \u00b7 `;
-    dueParts.push(accEl('span', 'meta', at + relativeDay(doc.due)));
+    dueParts.push(newEl('span', 'meta', at + relativeDay(doc.due)));
     if (isOverdue(doc)) dueParts.push(dueTag(t('task.overdue')));
-    const clear = accEl('button', 'tool');
+    const clear = newEl('button', 'tool');
     clear.type = 'button';
     clear.append(iconEl('#i-dismiss'));
     clear.title = t('task.no_due');
@@ -421,7 +421,7 @@ function sameTimeOn(day, date) {
 function dateField(doc) {
   const input = fieldInput('date', 'date', doc.date ? localDay(doc.date) : '', 'form-input props__date');
   editField(input, day => {
-    if (day) editEntityLocal(doc.doc_id, { date: doc.all_day || !doc.date ? day : sameTimeOn(day, doc.date) });
+    if (day) editEntity(doc.doc_id, { date: doc.all_day || !doc.date ? day : sameTimeOn(day, doc.date) });
   });
   return input;
 }
@@ -431,7 +431,7 @@ function dateField(doc) {
 // the vault's contacts are picked there.
 function authorField(doc) {
   return contactField('author', doc.document?.author, t('contact.unknown'),
-    author => setFieldsLocal(doc.doc_id, { 'document.author': author }));
+    author => setFields(doc.doc_id, { 'document.author': author }));
 }
 
 // ----------------------------------------------------------------------------
@@ -474,7 +474,7 @@ const takesPeople = doc => !doc?.email && (!!doc?.message || doc?.kind === 'docu
 function messageFields(doc, add, shows) {
   for (const [key, label] of MESSAGE_PEOPLE) {
     const ref = doc.message?.[key];
-    const write = value => setFieldsLocal(doc.doc_id, { [`message.${key}`]: value });
+    const write = value => setFields(doc.doc_id, { [`message.${key}`]: value });
     if (doc.writable && shows(key)) add(label, contactField(key, ref, t('contact.unknown'), write));
     else if (ref) add(label, contactChip(ref));
   }
@@ -484,20 +484,20 @@ function messageFields(doc, add, shows) {
 // An event's Work in a work calendar (`work`, vault.md#event), while the host
 // can write it: Off or Remote, another value as text after them, and an x
 // that makes it neither (a meeting, say), written by itself
-// (`editEntityLocal`); else as text, none without a value.
+// (`editEntity`); else as text, none without a value.
 const WORK_DAYS = [['off', t('work.off')], ['remote', t('work.remote')]];
 
 function workField(doc) {
   const { doc_id: id, event } = doc;
   const words = Object.fromEntries(WORK_DAYS)[event.work];
   if (!doc.writable) return event.work ? [words ?? event.work] : null;
-  const edit = work => editEntityLocal(id, { event: { work } });
+  const edit = work => editEntity(id, { event: { work } });
   const seg = accSeg(t('props.work'), WORK_DAYS, event.work ?? null, edit);
   keyedSeg(seg, WORK_DAYS, 'work');
   const parts = [seg];
-  if (event.work && !words) parts.push(accEl('span', 'meta', event.work));
+  if (event.work && !words) parts.push(newEl('span', 'meta', event.work));
   if (event.work) {
-    const clear = accEl('button', 'tool');
+    const clear = newEl('button', 'tool');
     clear.type = 'button';
     clear.append(iconEl('#i-dismiss'));
     clear.title = t('work.neither');
@@ -514,7 +514,7 @@ function workField(doc) {
 // documents and mails use are offered (`typeList`).
 const takesType = doc => doc?.kind === 'document' || doc?.kind === 'email';
 
-const typeList = accEl('datalist');
+const typeList = newEl('datalist');
 typeList.id = 'type-list';
 document.body.append(typeList);
 
@@ -526,12 +526,12 @@ function docTypeField(doc) {
     const used = new Set([...entities.values()].map(other => takesType(other) && other.type));
     used.delete(false);
     typeList.replaceChildren(...[...used].sort().map(type => {
-      const option = accEl('option');
+      const option = newEl('option');
       option.value = type;
       return option;
     }));
   });
-  editField(input, value => editEntityLocal(doc.doc_id, { type: value.trim() || null }));
+  editField(input, value => editEntity(doc.doc_id, { type: value.trim() || null }));
   return input;
 }
 
@@ -550,13 +550,13 @@ function recordValue(doc, key, value) {
   if (!scalar) return [JSON.stringify(value)];
   if (!doc.writable) return [String(value ?? '')];
   const input = fieldInput('text', `field:${key}`, value == null ? '' : String(value), 'form-input');
-  editField(input, typed => setFieldsLocal(doc.doc_id, { [key]: typedAs(typed.trim(), value) }));
-  const remove = accEl('button', 'icon-btn icon-btn--quiet');
+  editField(input, typed => setFields(doc.doc_id, { [key]: typedAs(typed.trim(), value) }));
+  const remove = newEl('button', 'icon-btn icon-btn--quiet');
   remove.type = 'button';
   remove.title = t('record.remove_field', { key });
   remove.dataset.focusKey = `field-remove:${key}`;
   remove.append(iconEl('#i-dismiss'));
-  remove.addEventListener('click', () => setFieldsLocal(doc.doc_id, { [key]: null }));
+  remove.addEventListener('click', () => setFields(doc.doc_id, { [key]: null }));
   return [input, remove];
 }
 
@@ -570,7 +570,7 @@ function typedAs(text, before) {
 }
 
 function newRecordField(doc) {
-  const add = accEl('button', 'tool label', t('props.add_field'));
+  const add = newEl('button', 'tool label', t('props.add_field'));
   add.type = 'button';
   add.dataset.focusKey = 'field-new';
   add.addEventListener('click', () => {
@@ -580,7 +580,7 @@ function newRecordField(doc) {
     const value = fieldInput('text', 'field-new:value', '', 'form-input');
     value.placeholder = t('record.field_value');
     nameFields(value.placeholder, [value]);
-    const line = accEl('span', 'props__new-field');
+    const line = newEl('span', 'props__new-field');
     line.append(name, value);
     add.replaceWith(line);
     name.focus();
@@ -588,7 +588,7 @@ function newRecordField(doc) {
       const key = name.value.trim();
       line.replaceWith(add);
       if (write && key && !/[.\s]/.test(key) && value.value.trim()) {
-        setFieldsLocal(doc.doc_id, { [key]: value.value.trim() });
+        setFields(doc.doc_id, { [key]: value.value.trim() });
       }
     };
     for (const input of [name, value]) {
@@ -610,12 +610,12 @@ function listFields(doc, add) {
   const items = doc.list.items ?? [];
   if (!doc.writable) {
     if (!items.length) return;
-    const list = accEl('span', 'text-list');
-    list.append(...items.map(item => accEl('span', '', item)));
+    const list = newEl('span', 'text-list');
+    list.append(...items.map(item => newEl('span', '', item)));
     add(t('list.items'), list);
     return;
   }
-  const write = values => setFieldsLocal(doc.doc_id, { 'list.items': values.length ? values : null });
+  const write = values => setFields(doc.doc_id, { 'list.items': values.length ? values : null });
   add(t('list.items'), textListField(t('list.item'), items, 'list-item', write, { placeholder: t('list.item') }));
 }
 
@@ -626,7 +626,7 @@ function listFields(doc, add) {
 // removing it; while empty, + Add); the balance the statements'.
 function bankAccountFields(doc, add) {
   const account = doc['bank-account'];
-  const write = change => setBankAccountLocal(doc.doc_id, change);
+  const write = change => setBankAccount(doc.doc_id, change);
   const text = (key, value) => {
     const input = fieldInput('text', key, value ?? '', 'form-input');
     input.placeholder = t('list.add');
@@ -664,7 +664,7 @@ function statementFields(doc, add) {
 // its day, as `scheduleLine` writes them, `scheduleField`; another schedule
 // in words), first and last day,
 // current amount (since when, and the earlier ones), how far a transaction may
-// vary and its category, each writing the whole role (`setRecurringPaymentLocal`);
+// vary and its category, each writing the whole role (`setRecurringPayment`);
 // else as text. Then its next occurrence after the statements.
 // The rule a recurring payment's schedule field gave last, by its id: the
 // schedule written keeps a week's days or the day of the month, so another
@@ -677,7 +677,7 @@ function recurringPaymentFields(doc, add) {
   const account = entities.get(recurring.account);
   if (account) {
     add(t('props.account'), entityChip(account.id, account.title || t('untitled')),
-      accEl('span', 'meta', account['bank-account']?.number ?? ''));
+      newEl('span', 'meta', account['bank-account']?.number ?? ''));
   }
   const amounts = amountsOf(recurring);
   const current = amounts.at(-1);
@@ -686,7 +686,7 @@ function recurringPaymentFields(doc, add) {
     .map(entry => t('recurring.amount_from', { amount: amountText(entry.amount), day: day(entry.from) })).join(', ');
   const sinceText = current && t('recurring.since', { day: day(current.from) })
     + (earlier ? ` \u00b7 ${t('recurring.before', { earlier })}` : '');
-  const since = current ? [accEl('span', 'meta', sinceText)] : [];
+  const since = current ? [newEl('span', 'meta', sinceText)] : [];
   const schedule = periodOf(recurring.schedule);
   if (!doc.writable) {
     if (recurring.party) add(t('props.party'), contactChip(recurring.party));
@@ -702,7 +702,7 @@ function recurringPaymentFields(doc, add) {
     const write = change => {
       const next = { ...(entities.get(id)?.['recurring-payment'] ?? recurring), ...change };
       for (const key of Object.keys(next)) if (next[key] == null) delete next[key];
-      setRecurringPaymentLocal(id, next);
+      setRecurringPayment(id, next);
     };
     add(t('props.party'), contactField('party', recurring.party, t('recurring.party_placeholder'), party => write({ party })));
 
@@ -725,7 +725,7 @@ function recurringPaymentFields(doc, add) {
     add(t('props.from'), from);
     const until = fieldInput('date', 'until', recurring.until ? localDay(parseDate(recurring.until)) : '', 'form-input props__date');
     editField(until, value => write({ until: value || null }));
-    add(t('props.until'), until, ...(recurring.until ? [] : [accEl('span', 'meta', t('recurring.open_ended'))]));
+    add(t('props.until'), until, ...(recurring.until ? [] : [newEl('span', 'meta', t('recurring.open_ended'))]));
 
     const amount = fieldInput('text', 'amount', current ? amountText(current.amount) : '', 'form-input recurring-payment-amount');
     editField(amount, value => {
@@ -742,7 +742,7 @@ function recurringPaymentFields(doc, add) {
       if (n == null && value.trim()) return;
       write({ vary: n == null ? null : Math.abs(n) });
     });
-    add(t('props.varies'), vary, accEl('span', 'meta', t('recurring.vary_note')));
+    add(t('props.varies'), vary, newEl('span', 'meta', t('recurring.vary_note')));
 
     const category = fieldInput('text', 'category', recurring.category ?? '', 'form-input');
     category.placeholder = t('category.none');
@@ -751,12 +751,12 @@ function recurringPaymentFields(doc, add) {
     add(t('props.category'), category);
   }
   const next = nextOccurrence(doc);
-  if (next) add(t('props.next'), DATE_FORMAT.format(next), ' ', accEl('span', 'meta', t('recurring.after_statements')));
+  if (next) add(t('props.next'), DATE_FORMAT.format(next), ' ', newEl('span', 'meta', t('recurring.after_statements')));
 }
 
 // `input` offers the categories of a recurring payment: the app's (`CATEGORIES`) and
 // those the vault's recurring payments use.
-const categoryList = accEl('datalist');
+const categoryList = newEl('datalist');
 categoryList.id = 'category-list';
 document.body.append(categoryList);
 
@@ -766,7 +766,7 @@ function offerCategories(input) {
     const used = new Set(CATEGORIES);
     for (const other of entities.values()) if (other['recurring-payment']?.category) used.add(other['recurring-payment'].category);
     categoryList.replaceChildren(...[...used].sort().map(name => {
-      const option = accEl('option');
+      const option = newEl('option');
       option.value = name;
       return option;
     }));
@@ -782,7 +782,7 @@ function originalField(doc) {
   const name = original.name ?? original.file ?? '';
   const size = original.size != null ? ` \u00b7 ${fileSize(original.size)}` : '';
   const encrypted = original.encrypted ? ` \u00b7 ${t('file.encrypted')}` : '';
-  const open = accEl('button', 'icon-btn icon-btn--quiet');
+  const open = newEl('button', 'icon-btn icon-btn--quiet');
   open.type = 'button';
   open.title = t('file.open');
   open.dataset.focusKey = 'open-file';

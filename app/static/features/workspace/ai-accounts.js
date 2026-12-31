@@ -5,7 +5,7 @@
 // shows as text with its pen. A model picker's way here is the `models.open`
 // action.
 
-import { accEl, keyedList, placeChildren } from '../../core/dom.js';
+import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
@@ -293,7 +293,7 @@ function buildModels(open) {
   els.list = pageList(t('workspace.models'), t('models.intro'));
   els.detail = null;
   if (!open) {
-    els.list.append(accEl('div', 'page-text', t('accounts.no_vault')), vaultButtons());
+    els.list.append(newEl('div', 'page-text', t('accounts.no_vault')), vaultButtons());
     els.page = listDetailPage(els.list, detailPane());
     return els.page;
   }
@@ -333,7 +333,7 @@ function fillDetail() {
 
 function noProvider() {
   const el = detailPane();
-  el.append(accEl('div', 'page-text', t('models.none_yet')));
+  el.append(newEl('div', 'page-text', t('models.none_yet')));
   return { el, fill: () => {} };
 }
 
@@ -388,12 +388,12 @@ function fillAiCard(card, account) {
 const classification = () => vaultSettings().classification ?? 'open';
 
 function readsPart() {
-  const el = accEl('div', 'ai-reads');
+  const el = newEl('div', 'ai-reads');
   const options = CLASSIFICATIONS.map(([value, label, means]) => [value, label, { title: means }]);
   const seg = accSeg(t('models.reads'), options, classification(), picked => {
     rpcCall('set_vault_settings', { classification: picked }).catch(e => showError(e.message));
   });
-  const note = accEl('div', 'meta');
+  const note = newEl('div', 'meta');
   el.append(seg, note);
   const fill = () => {
     const current = classification();
@@ -464,8 +464,8 @@ function aiKeyStat(id, kind) {
 // sent without a key, the host takes the variable's and checks it as it
 // checks a typed one, the key field showing the check.
 function aiEnvKeyNotice(id, kind) {
-  const text = accEl('span', '');
-  const button = accEl('button', 'btn');
+  const text = newEl('span', '');
+  const button = newEl('button', 'btn');
   button.type = 'button';
   button.addEventListener('click', () => aiConnect(id, 'key', undefined));
   const el = notice('hint', text, button);
@@ -538,7 +538,7 @@ function aiContextText(length) {
 }
 
 function aiContextStat(id) {
-  const box = accEl('button');
+  const box = newEl('button');
   box.addEventListener('click', ev => {
     ev.stopPropagation();
     const current = aiSettings(id).context_length;
@@ -551,7 +551,7 @@ function aiContextStat(id) {
     }));
     showMenu(box, items, { matchWidth: true });
   });
-  const note = accEl('span', 'meta');
+  const note = newEl('span', 'meta');
   const fill = () => {
     const current = aiSettings(id).context_length;
     dropBox(box, aiContextText(current));
@@ -569,7 +569,7 @@ function aiStats(id, kind) {
   const isNew = !!draftKind(id);
   const accountId = isNew
     ? stat(t('accounts.account_id'), '\u2014', t('accounts.given_on_connect'))
-    : stat(t('accounts.account_id'), accEl('span', 'edit-field__text mono mono--small', `${id.slice(0, 8)}\u2026${id.slice(-4)}`));
+    : stat(t('accounts.account_id'), newEl('span', 'edit-field__text mono mono--small', `${id.slice(0, 8)}\u2026${id.slice(-4)}`));
 
   if (!provider.local) {
     const key = aiKeyStat(id, kind);
@@ -622,8 +622,8 @@ function aiStats(id, kind) {
 // listed models, with their prices, for them: ticked and picked at once
 // (`aiUseForConversations`).
 function aiForConversations(id) {
-  const el = accEl('div', 'ai-conversations');
-  const pick = accEl('button', 'btn btn--primary', t('models.pick'));
+  const el = newEl('div', 'ai-conversations');
+  const pick = newEl('button', 'btn btn--primary', t('models.pick'));
   pick.type = 'button';
   pick.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -631,7 +631,7 @@ function aiForConversations(id) {
       label: model.id, hint: aiPrice(model.price), run: () => aiUseForConversations(id, model.id),
     })), { matchWidth: false });
   });
-  el.append(accEl('span', 'label', t('accounts.for_conversations')), pick);
+  el.append(newEl('span', 'label', t('accounts.for_conversations')), pick);
   const fill = () => {
     const list = aiModels.get(id);
     pick.disabled = !Array.isArray(list) || !list.length;
@@ -654,20 +654,20 @@ function aiUseForConversations(account, model) {
 // picked it is shown, not chosen, here. A row is kept by model id.
 function aiModelsPart(id, kind) {
   const provider = aiProvider(kind);
-  const el = accEl('div', 'ai-models');
-  const head = accEl('div', 'ai-models__head');
-  const title = accEl('span', 'subtitle ai-models__title', t('accounts.models_head'));
-  const ticked = accEl('span', 'page-text', t('accounts.ticked_note'));
-  const refresh = accEl('button', 'btn btn--ghost', t('accounts.refresh_list'));
+  const el = newEl('div', 'ai-models');
+  const head = newEl('div', 'ai-models__head');
+  const title = newEl('span', 'subtitle ai-models__title', t('accounts.models_head'));
+  const ticked = newEl('span', 'page-text', t('accounts.ticked_note'));
+  const refresh = newEl('button', 'btn btn--ghost', t('accounts.refresh_list'));
   refresh.type = 'button';
   refresh.addEventListener('click', () => aiListModels(id));
-  const keyFirst = accEl('div', 'page-text', t('accounts.key_to_list'));
-  const loading = accEl('div', 'page-text', t('accounts.loading_models'));
+  const keyFirst = newEl('div', 'page-text', t('accounts.key_to_list'));
+  const loading = newEl('div', 'page-text', t('accounts.loading_models'));
   const failed = keptFailedRetry(() => aiListModels(id));
-  const columns = accEl('div', 'list-row ai-models__row ai-models__row--head label');
-  columns.append(accEl('span'), accEl('span', '', t('accounts.model')), accEl('span', '', t('accounts.per_million')),
-    accEl('span', '', t('accounts.used_by')));
-  const none = accEl('div', 'page-text', provider.local ? t('accounts.no_local_models') : t('accounts.no_key_models'));
+  const columns = newEl('div', 'list-row ai-models__row ai-models__row--head label');
+  columns.append(newEl('span'), newEl('span', '', t('accounts.model')), newEl('span', '', t('accounts.per_million')),
+    newEl('span', '', t('accounts.used_by')));
+  const none = newEl('div', 'page-text', provider.local ? t('accounts.no_local_models') : t('accounts.no_key_models'));
   const rows = keyedList(({ model }) => model.id, ({ model }) => aiModelRow(id, model.id));
 
   // The provider's order, ticked or not, so a tick moves nothing; the
@@ -701,11 +701,11 @@ function aiModelsPart(id, kind) {
 }
 
 function aiModelRow(account, modelId) {
-  const el = accEl('div', 'list-row ai-models__row');
+  const el = newEl('div', 'list-row ai-models__row');
   const check = checkButton(() => aiToggleOffered(account, modelId, !aiSettings(account).offered.includes(modelId)));
-  const name = accEl('span', 'mono ai-models__id', modelId);
-  const price = accEl('span', 'mono mono--small ai-models__price');
-  const uses = accEl('span', 'ai-models__uses');
+  const name = newEl('span', 'mono ai-models__id', modelId);
+  const price = newEl('span', 'mono mono--small ai-models__price');
+  const uses = newEl('span', 'ai-models__uses');
   el.append(check, name, price, uses);
 
   const fill = ({ model, ticked }) => {
@@ -720,10 +720,10 @@ function aiModelRow(account, modelId) {
     // unticked model still names them: they are refused until they pick
     // another.
     const users = aiUsersOf(account, modelId);
-    uses.replaceChildren(...users.map(user => accEl('span', 'chip', user)));
-    if (!ticked) uses.append(accEl('span', 'note', users.length ? t('accounts.not_offered') : t('accounts.hidden_from_pickers')));
-    else if (!users.length) uses.append(accEl('span', 'note', '\u2014'));
-    if (model.missing) uses.append(accEl('span', 'note', t('accounts.no_longer_listed')));
+    uses.replaceChildren(...users.map(user => newEl('span', 'chip', user)));
+    if (!ticked) uses.append(newEl('span', 'note', users.length ? t('accounts.not_offered') : t('accounts.hidden_from_pickers')));
+    else if (!users.length) uses.append(newEl('span', 'note', '\u2014'));
+    if (model.missing) uses.append(newEl('span', 'note', t('accounts.no_longer_listed')));
   };
   return { el, fill };
 }
@@ -734,14 +734,14 @@ function aiPane(id, kind) {
   const provider = aiProvider(kind);
   const isNew = !!draftKind(id);
   const el = detailPane();
-  const test = accEl('button', 'btn');
+  const test = newEl('button', 'btn');
   test.type = 'button';
   test.addEventListener('click', () => aiListModels(id, 'test'));
   const head = detailHead('');
   const label = head.querySelector('.label');
-  const title = accEl('div', 'pane-title');
+  const title = newEl('div', 'pane-title');
   const intro = isNew
-    ? [accEl('div', 'page-text', provider.local
+    ? [newEl('div', 'page-text', provider.local
       ? t('accounts.address_checked', { name: provider.name })
       : ON_WINDOWS ? t('accounts.key_checked_windows', { name: provider.name }) : t('accounts.key_checked_file', { name: provider.name }))]
     : [];
@@ -750,15 +750,15 @@ function aiPane(id, kind) {
   const tested = notice('info');
   const testFailed = notice('error');
   const error = notice('error');
-  const listedAfter = accEl('div', 'page-text', provider.local
+  const listedAfter = newEl('div', 'page-text', provider.local
     ? t('accounts.listed_after_address')
     : t('accounts.listed_after_key'));
   const conversations = isNew ? null : aiForConversations(id);
   const models = isNew ? null : aiModelsPart(id, kind);
   // What leaves this PC, in words: nothing for an Ollama here.
-  const sendsText = accEl('span', '');
-  const sends = accEl('div', 'ai-sends');
-  sends.append(accEl('span', 'label', t('accounts.sends')), sendsText);
+  const sendsText = newEl('span', '');
+  const sends = newEl('div', 'ai-sends');
+  sends.append(newEl('span', 'label', t('accounts.sends')), sendsText);
   let footer = null;
 
   const fill = () => {

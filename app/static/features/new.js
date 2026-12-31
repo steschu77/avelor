@@ -5,7 +5,7 @@
 // button opens it), whose + Subtask or + Task makes one more. "+ Task from this" of an assistant reply
 // runs the `task.with` action (`newTaskWith`).
 
-import { $, accEl, oncePerFrame } from '../core/dom.js';
+import { $, newEl, oncePerFrame } from '../core/dom.js';
 import { dayStart, localDay } from '../core/format.js';
 import { registerAction } from '../core/actions.js';
 import { t } from '../core/text.js';
@@ -126,12 +126,12 @@ function renderTaskTab(focus = false) {
 function buildTaskTab(target) {
   tasksShown = { target, els: {} };
   if (!target) {
-    taskTabEl.replaceChildren(accEl('div', 'note', t('task.select_hint')));
+    taskTabEl.replaceChildren(newEl('div', 'note', t('task.select_hint')));
     return;
   }
   const els = tasksShown.els;
-  els.list = accEl('div');
-  els.add = accEl('button', 'tool label tasks__add', t('task.add'));
+  els.list = newEl('div');
+  els.add = newEl('button', 'tool label tasks__add', t('task.add'));
   els.add.type = 'button';
   els.add.addEventListener('click', () => (entities.get(target)?.task ? newSubtask(target) : newTaskFor(target)));
   taskTabEl.replaceChildren(els.list, els.add);
@@ -156,11 +156,11 @@ function renderTaskList() {
   };
   const today = dayStart(new Date());
   const rows = [...ordered(subtasks), ...ordered(from.filter(id => !subtasks.includes(id)))].map(doc => {
-    const row = linkedRow(doc.doc_id, { key: doc.doc_id, meta: taskWhen(doc, done(doc), today) ?? accEl('span', 'meta') });
+    const row = linkedRow(doc.doc_id, { key: doc.doc_id, meta: taskWhen(doc, done(doc), today) ?? newEl('span', 'meta') });
     row.classList.toggle('linked__row--done', done(doc));
     return [doc.doc_id, row];
   });
-  drawRows(tasksShown.els.list, rows.length ? rows : [['', accEl('div', 'meta linked__none', takesSubtasks(own) ? t('task.no_subtasks') : t('task.none'))]], renderTaskList);
+  drawRows(tasksShown.els.list, rows.length ? rows : [['', newEl('div', 'meta linked__none', takesSubtasks(own) ? t('task.no_subtasks') : t('task.none'))]], renderTaskList);
 }
 
 // A new task for `target` ('' for nothing shown): linked to it, in its

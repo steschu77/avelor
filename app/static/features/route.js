@@ -13,12 +13,12 @@
 // nights and note, a leg's means, a stop added or removed, each written
 // through `set_project`.
 
-import { accEl } from '../core/dom.js';
+import { newEl } from '../core/dom.js';
 import { DAY_MONTH, WEEKDAY, durationText } from '../core/format.js';
 import { t } from '../core/text.js';
 import { projects } from '../model/entities.js';
 import { store } from '../model/state.js';
-import { setProjectLocal } from '../model/structure.js';
+import { setProject } from '../model/structure.js';
 import { MEANS, issueText, nightsOf, routeOf, tripSummary } from '../model/trip.js';
 import { MEANS_ICONS, iconEl } from '../ui/icons.js';
 import { editField } from '../ui/field.js';
@@ -54,14 +54,14 @@ export function routeEls(ctx, render) {
   if (!route.parts.length) {
     if (!ctx.writable) return [];
     if (picked?.adding === undefined) {
-      const line = accEl('div', 'route__edit');
+      const line = newEl('div', 'route__edit');
       line.append(toolButton(t('route.add_stop'), t('route.add_stop_title'), () => pick({ adding: 0 })));
       return [line];
     }
     return [editLine(ctx, route, pick)];
   }
 
-  const strip = accEl('div', 'route');
+  const strip = newEl('div', 'route');
   strip.style.setProperty('--legs', String(route.parts.filter(part => part.type === 'leg').length));
   const selected = store.getState().selected_entity;
   strip.append(homeEl(route.home));
@@ -88,16 +88,16 @@ const samePick = (a, b) => a && a.type === b.type && a.index === b.index && a.ad
 
 // ----------------------------------------------------------------------------
 function homeEl(home) {
-  const el = accEl('span', 'route__home');
+  const el = newEl('span', 'route__home');
   el.title = home ? t('route.home_named', { home }) : t('route.home');
-  const box = accEl('span', 'route__box');
+  const box = newEl('span', 'route__box');
   box.append(iconEl('#i-home'));
   el.append(box);
   return el;
 }
 
 function partEl(className, part, weight, title) {
-  const el = accEl('button', className);
+  const el = newEl('button', className);
   el.type = 'button';
   el.title = title;
   if (weight) el.style.setProperty('--n', String(weight));
@@ -107,8 +107,8 @@ function partEl(className, part, weight, title) {
 
 // A cell per night: booked, planned, missing, sketched (a maybe faded).
 function nightsEl(nights) {
-  const el = accEl('span', 'route__nights');
-  el.append(...nights.map(night => accEl('i', {
+  const el = newEl('span', 'route__nights');
+  el.append(...nights.map(night => newEl('i', {
     booked: '', planned: 'is-planned', missing: 'is-gap', idea: night.maybe ? 'is-idea is-maybe' : 'is-idea',
   }[night.state])));
   return el;
@@ -136,7 +136,7 @@ function stopEl(stop, sketched) {
     const last = stop.to;
     const long = n === 1 ? dayText(stop.from) : `${dayText(stop.from)} \u2013 ${dayText(last)}`;
     const short = n === 1 ? String(stop.from.getDate()) : `${stop.from.getDate()}\u2013${last.getDate()}`;
-    when = [accEl('span', 'route__long', long), accEl('span', 'route__short', short)];
+    when = [newEl('span', 'route__long', long), newEl('span', 'route__short', short)];
     const state = {
       booked: t('route.nights_booked', { n }), planned: t('route.nights_planned', { n }),
       partial: t('route.nights_partial', { at: covered, n }), missing: t('route.nights_missing', { n }),
@@ -147,9 +147,9 @@ function stopEl(stop, sketched) {
   const weight = sketched ? (stop.count ? (stop.count.min + stop.count.max) / 2 : 1) : n;
   const el = partEl('route__stop', stop, weight, title);
   if (stop.issues?.length) el.dataset.warn = '';
-  const box = accEl('span', 'route__box');
-  box.append(accEl('span', 'route__name', name), accEl('span', 'meta route__count', count), nightsEl(stop.nights));
-  const whenEl = accEl('span', 'meta route__when');
+  const box = newEl('span', 'route__box');
+  box.append(newEl('span', 'route__name', name), newEl('span', 'meta route__count', count), nightsEl(stop.nights));
+  const whenEl = newEl('span', 'meta route__when');
   whenEl.append(...when);
   el.append(box, whenEl);
   return el;
@@ -159,7 +159,7 @@ function stopEl(stop, sketched) {
 // over; under it what it is: planned, not booked; booked, its vias, how long
 // it takes or its means; sketched, its means guessed; missing, none.
 function legEl(leg) {
-  const line = accEl('span', 'route__line');
+  const line = newEl('span', 'route__line');
   let text;
   let title;
   if (leg.state === 'missing') {
@@ -169,7 +169,7 @@ function legEl(leg) {
     title = leg.day ? t('route.no_journey_on', { ...places, day: dayText(leg.day) }) : t('route.no_journey_title', places);
   } else {
     leg.means.forEach((by, i) => {
-      if (i) line.append(accEl('i', 'route__via'));
+      if (i) line.append(newEl('i', 'route__via'));
       line.append(iconEl(MEANS_ICONS[by] ?? '#i-calendar'));
     });
     if (leg.state === 'idea') {
@@ -195,7 +195,7 @@ function legEl(leg) {
   if (leg.nights.length) line.append(nightsEl(leg.nights));
   const el = partEl('route__leg', leg, leg.nights.length, title);
   if (issues.length) el.dataset.warn = '';
-  el.append(line, accEl('span', 'meta route__when', text));
+  el.append(line, newEl('span', 'meta route__when', text));
   return el;
 }
 
@@ -224,7 +224,7 @@ function openPart(part, el, id) {
 // leg's means, each a menu, one more for a via, and over night for the journey
 // to a stop; the place of a stop to add, which Enter adds.
 function editLine({ id }, route, pick) {
-  const line = accEl('div', 'route__edit');
+  const line = newEl('div', 'route__edit');
   const stops = route.parts.filter(part => part.type === 'stop');
   if (picked.adding !== undefined) {
     const place = editInput('', t('props.place'), 'route:new');
@@ -238,7 +238,7 @@ function editLine({ id }, route, pick) {
       picked = { id, type: 'stop', index: at };
       place.blur();
     });
-    line.append(accEl('span', 'label', t('route.new_stop')), place, toolButton(t('field.cancel'), t('route.add_no_stop'), () => pick(null)));
+    line.append(newEl('span', 'label', t('route.new_stop')), place, toolButton(t('field.cancel'), t('route.add_no_stop'), () => pick(null)));
     // once, as the line opens: drawn anew it would take the focus back
     if (!picked.focused) {
       picked.focused = true;
@@ -266,7 +266,7 @@ function editLine({ id }, route, pick) {
     });
     const note = editInput(stop.note ?? '', t('when.note'), 'route:note');
     editField(note, typed => setStop('note', typed.trim() || null));
-    line.append(accEl('span', 'label', t('route.stop')), place, nights, note,
+    line.append(newEl('span', 'label', t('route.stop')), place, nights, note,
       toolButton(t('route.add_stop'), t('route.add_stop_after'), () => pick({ adding: index + 1 })),
       toolButton(t('id_documents.remove'), t('route.remove_stop'), () => {
         writeSketch(id, sketch => ({ ...sketch, stops: (sketch.stops ?? []).filter((_, i) => i !== index) }));
@@ -284,7 +284,7 @@ function editLine({ id }, route, pick) {
   const meansItems = (current, onPick) => MEANS.map(([value, label]) => ({
     label, icon: MEANS_ICONS[value], checked: value === current, run: () => onPick(value),
   }));
-  line.append(accEl('span', 'label', back ? t('route.journey_home') : t('props.by')));
+  line.append(newEl('span', 'label', back ? t('route.journey_home') : t('props.by')));
   leg.means.forEach((by, i) => {
     const btn = toolButton(MEANS.find(([value]) => value === by)?.[1] ?? String(by), t('route.another_journey'), () => showMenu(btn, [
       ...meansItems(by, value => setMeans(leg.means.map((w, j) => (j === i ? value : w)))),
@@ -334,13 +334,13 @@ export function writeSketch(id, change) {
   let sketch = change(project.sketch ?? {});
   if (!sketch.stops?.length) sketch = withKey(sketch, 'stops', null);
   if (sketch.back && !Object.keys(sketch.back).length) sketch = withKey(sketch, 'back', null);
-  setProjectLocal(id, withKey(project, 'sketch', Object.keys(sketch).length ? sketch : null));
+  setProject(id, withKey(project, 'sketch', Object.keys(sketch).length ? sketch : null));
 }
 
 // A text input of an edit line; `key` finds it again once it is drawn
 // anew. Also When's (features/when.js).
 export function editInput(value, label, key) {
-  const input = accEl('input', 'form-input bp__input');
+  const input = newEl('input', 'form-input bp__input');
   input.type = 'text';
   input.value = value;
   input.placeholder = label;

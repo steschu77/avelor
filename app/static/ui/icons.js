@@ -113,7 +113,7 @@ export function fileIcon(name) {
 // ----------------------------------------------------------------------------
 // An `<svg class="icon">` showing the symbol `href` (`#i-<name>`): the
 // markup's icons are written as such, a script's are made here, since an
-// element made with `accEl` is no SVG element.
+// element made with `newEl` is no SVG element.
 export function iconEl(href, className) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', className ? `icon ${className}` : 'icon');

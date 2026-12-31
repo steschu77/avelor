@@ -653,7 +653,7 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     let manual = start_fetch(&mut h.app, Text::new("email.fetching"), plan);
     on_sync_listed(&mut h.app, account, root, now, Ok(vec!["g2".into()]));
     let fetch = h.app.email.fetch.as_ref().unwrap();
-    assert_eq!(fetch.job_id, manual, "the manual fetch goes on");
+    assert_eq!(fetch.job, manual, "the manual fetch goes on");
     let next = h.app.email.auto.next[&account];
     assert!(next <= DateTime::now(), "again at the next tick");
 }

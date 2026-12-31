@@ -12,14 +12,14 @@
 // nights and journeys missing show as rows of their own on their days, with
 // Add (features/gaps.js).
 
-import { $, accEl, placeChildren, pressable } from '../../core/dom.js';
+import { $, newEl, placeChildren, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, dayStart, everyMidnight, localDay, shortDate } from '../../core/format.js';
 import { store } from '../../model/state.js';
 import { entities, matchesFilter, parseContact, projectNames, projects } from '../../model/entities.js';
 import { TASK_STATUSES } from '../../model/calendar.js';
 import { entryText } from '../../model/people.js';
-import { leaveThreadLocal } from '../../model/structure.js';
+import { leaveThread } from '../../model/structure.js';
 import { isPlanned, tripGaps, tripSummary } from '../../model/trip.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
 import { excerptNodes, markedNodes } from '../../ui/marks.js';
@@ -142,7 +142,7 @@ function renderTrack(entries, today, title) {
   scrub.render({
     title, weeks, today, labels: 'years',
     bar(i, kept) {
-      const bar = kept ?? accEl('i', 'scrub__bar');
+      const bar = kept ?? newEl('i', 'scrub__bar');
       bar.style.height = counts[i] ? `max(2px, ${counts[i] / busiest * 100}%)` : '0';
       bar.title = t('week.of', { day: DAY_MONTH_YEAR.format(weeks[i]), what: t('count.entries', { n: counts[i] }) });
       return bar;
@@ -157,13 +157,13 @@ const monthEls = new Map(); // year * 12 + month -> its heading
 const dayEls = new Map(); // `YYYY-MM-DD` -> its block
 const rowEls = new Map(); // doc id -> its row
 const rowFills = new WeakMap(); // a row -> { doc, fill, word_filter } it was filled from
-const todayEl = accEl('div', 'label tl__today');
-const emptyEl = accEl('p', 'note tl__empty');
+const todayEl = newEl('div', 'label tl__today');
+const emptyEl = newEl('p', 'note tl__empty');
 
 const monthKey = day => day.getFullYear() * 12 + day.getMonth();
 
 function monthEl(day) {
-  if (!monthEls.has(monthKey(day))) monthEls.set(monthKey(day), accEl('div', 'tl__month', MONTH_YEAR.format(day)));
+  if (!monthEls.has(monthKey(day))) monthEls.set(monthKey(day), newEl('div', 'tl__month', MONTH_YEAR.format(day)));
   return monthEls.get(monthKey(day));
 }
 
@@ -171,12 +171,12 @@ function dayEl(day) {
   const key = localDay(day);
   let el = dayEls.get(key);
   if (!el) {
-    el = accEl('div', 'tl__day');
-    const date = accEl('div', 'tl__date');
+    el = newEl('div', 'tl__day');
+    const date = newEl('div', 'tl__date');
     date.append(
-      accEl('span', 'tl__num', String(day.getDate())),
-      accEl('span', 'label', `${WEEKDAY.format(day)} \u00b7 ${SHORT_MONTH_YEAR.format(day)}`));
-    el.append(date, accEl('div', 'tl__entries'));
+      newEl('span', 'tl__num', String(day.getDate())),
+      newEl('span', 'label', `${WEEKDAY.format(day)} \u00b7 ${SHORT_MONTH_YEAR.format(day)}`));
+    el.append(date, newEl('div', 'tl__entries'));
     dayEls.set(key, el);
   }
   return el;
@@ -190,12 +190,12 @@ function dayEl(day) {
 function rowEl(doc, fill, word_filter) {
   let el = rowEls.get(doc.doc_id);
   if (!el) {
-    el = pressable(accEl('div', 'tl__row'));
+    el = pressable(newEl('div', 'tl__row'));
     el.dataset.id = doc.doc_id;
     el.draggable = true;
-    const text = accEl('span', 'tl__text');
-    text.append(accEl('span', 'tl__title'), filesCell(), accEl('span', 'row-tag'), accEl('span', 'meta tl__meta'));
-    el.append(iconEl('', 'table__icon'), text, accEl('span', 'label tl__labels'));
+    const text = newEl('span', 'tl__text');
+    text.append(newEl('span', 'tl__title'), filesCell(), newEl('span', 'row-tag'), newEl('span', 'meta tl__meta'));
+    el.append(iconEl('', 'table__icon'), text, newEl('span', 'label tl__labels'));
     rowEls.set(doc.doc_id, el);
   }
   const filled = rowFills.get(el);
@@ -222,11 +222,11 @@ function rowEl(doc, fill, word_filter) {
 // A gap of the trip `trip` on its day (`tripGaps`): what is missing, and
 // Add, the menu that fills it. Built anew on every render.
 function gapRowEl({ gap, trip }) {
-  const el = accEl('div', 'tl__row tl__row--gap');
+  const el = newEl('div', 'tl__row tl__row--gap');
   const { title, when } = gapText(gap);
-  const text = accEl('span', 'tl__text');
-  text.append(accEl('span', 'tl__title', title), accEl('span', 'meta tl__meta', when));
-  const add = accEl('button', 'tool label', t('timeline.add'));
+  const text = newEl('span', 'tl__text');
+  text.append(newEl('span', 'tl__title', title), newEl('span', 'meta tl__meta', when));
+  const add = newEl('button', 'tool label', t('timeline.add'));
   add.type = 'button';
   add.title = gap.kind === 'night' ? t('timeline.add_stay') : t('timeline.add_journey');
   add.addEventListener('click', () => fillGap(add, trip, gap));
@@ -341,8 +341,8 @@ feedEl.addEventListener('dragstart', ev => {
 feedEl.addEventListener('dragend', endDragPreview);
 
 // A card dragged out of its thread (features/panel/panel.js) and dropped
-// on the lens leaves the thread (`leaveThreadLocal`).
-takeMemberDrops(lensEl, leaveThreadLocal);
+// on the lens leaves the thread (`leaveThread`).
+takeMemberDrops(lensEl, leaveThread);
 
 // ----------------------------------------------------------------------------
 // Once a vault is open, the next render starts at today; at midnight, today

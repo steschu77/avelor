@@ -11,7 +11,7 @@
 // imports a statements watch's files into its account at once. The sidebar
 // follows `watches_rev` (app.js).
 
-import { accEl, placeChildren, titled } from '../../core/dom.js';
+import { newEl, placeChildren, titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerActions, runAction } from '../../core/actions.js';
@@ -19,7 +19,7 @@ import { t } from '../../core/text.js';
 import { canRun, showError } from '../../model/state.js';
 import { entities, parseContact, watches } from '../../model/entities.js';
 import { ACCOUNT_TYPES, ledger, statementsOf } from '../../model/bank.js';
-import { editEntityLocal, setBankAccountLocal } from '../../model/structure.js';
+import { editEntity, setBankAccount } from '../../model/structure.js';
 import { showMenu } from '../../ui/menu.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
@@ -429,12 +429,12 @@ export function watchDetail(selected) {
 // A grid of form rows; `row(label, ...content)` adds one and returns its
 // field.
 function watchFormGrid() {
-  const grid = accEl('div', 'form-grid');
+  const grid = newEl('div', 'form-grid');
   const row = (label, ...content) => {
-    const field = accEl('div', 'form-field');
+    const field = newEl('div', 'form-field');
     nameFields(label, content);
     field.append(...content);
-    grid.append(accEl('span', 'label', label), field);
+    grid.append(newEl('span', 'label', label), field);
     return field;
   };
   return [grid, row];
@@ -454,7 +454,7 @@ function watchFolder(id) {
   const field = penField(id, 'folder', t('watch.folder'));
   field.wrap.classList.add('watch__folder');
   field.note.classList.add('watch__note');
-  const browse = accEl('button', 'btn', t('watch.browse'));
+  const browse = newEl('button', 'btn', t('watch.browse'));
   browse.type = 'button';
   browse.addEventListener('click', () => watchBrowse(id));
   const fill = (saved, { value = saved, placeholder = value } = {}) => {
@@ -481,14 +481,14 @@ function newWatchPane(type) {
   const el = detailPane();
   el.append(
     detailHead(t('watch.new_head', { kind: type.kind }), { icon: type.icon }),
-    accEl('div', 'pane-title', type.name),
-    accEl('div', 'page-text', t('watch.new_note', { patterns: type.patterns.join(' '), files: type.files })));
-  const part = accEl('div', 'watch__part');
+    newEl('div', 'pane-title', type.name),
+    newEl('div', 'page-text', t('watch.new_note', { patterns: type.patterns.join(' '), files: type.files })));
+  const part = newEl('div', 'watch__part');
   const [grid, row] = watchFormGrid();
   const folder = watchFolder(id);
   row(t('watch.folder'), ...folder.els);
-  part.append(accEl('div', 'section-head', t('watch.folder')), grid);
-  el.append(part, accEl('div', 'page-text', t('watch.set_once_saved')));
+  part.append(newEl('div', 'section-head', t('watch.folder')), grid);
+  el.append(part, newEl('div', 'page-text', t('watch.set_once_saved')));
   return { el, first: () => folder.field.input, fill: () => folder.fill(null, { value: type.folder }) };
 }
 
@@ -499,18 +499,18 @@ function newWatchPane(type) {
 // account saves both (`addAccount`).
 function newAccountPane(type) {
   const el = detailPane();
-  const title = accEl('div', 'pane-title');
+  const title = newEl('div', 'pane-title');
   el.append(detailHead(t('watch.new_account_head', { kind: type.kind }), { icon: type.icon }), title,
-    accEl('div', 'page-text', t('watch.new_account_note')));
+    newEl('div', 'page-text', t('watch.new_account_note')));
 
-  const add = accEl('button', 'btn btn--primary', t('watch.add_account'));
+  const add = newEl('button', 'btn btn--primary', t('watch.add_account'));
   add.type = 'button';
   add.addEventListener('click', addAccount);
   // An input of the draft's `field`, in a field as wide as the row: typing
   // keeps it there and updates Add account, Enter adds.
   const inputs = new Map();
   const input = (field, placeholder, mono = false) => {
-    const input = accEl('input', mono ? 'input input--mono edit-field__input' : 'input edit-field__input');
+    const input = newEl('input', mono ? 'input input--mono edit-field__input' : 'input edit-field__input');
     input.type = 'text';
     input.placeholder = placeholder;
     input.spellcheck = false;
@@ -526,18 +526,18 @@ function newAccountPane(type) {
       }
     });
     inputs.set(field, input);
-    const wrap = accEl('span', 'edit-field edit-field--edit watch__folder');
+    const wrap = newEl('span', 'edit-field edit-field--edit watch__folder');
     wrap.append(input);
     return wrap;
   };
 
-  const account = accEl('div', 'watch__part');
+  const account = newEl('div', 'watch__part');
   const [grid, row] = watchFormGrid();
   const pick = renderAccountPick();
   const pickRow = row(t('props.account'), pick);
-  const bank = accEl('span');
-  const number = accEl('span', 'mono');
-  const kind = accEl('span');
+  const bank = newEl('span');
+  const number = newEl('span', 'mono');
+  const kind = newEl('span');
   const pickedRows = [row(t('props.bank'), bank), row(t('props.number'), number), row(t('props.type'), kind)];
   const types = accSeg(t('props.type'), ACCOUNT_TYPES, null, value => {
     accountDraft.type = value;
@@ -546,18 +546,18 @@ function newAccountPane(type) {
   const newRows = [
     row(t('docs.name'), input('title', t('watch.name_placeholder'))),
     row(t('props.number'), input('number', t('watch.number_placeholder'), true),
-      accEl('span', 'note watch__note', t('watch.number_note'))),
+      newEl('span', 'note watch__note', t('watch.number_note'))),
     row(t('props.type'), types),
     row(t('props.bank'), input('bank', t('watch.optional'))),
   ];
-  account.append(accEl('div', 'section-head', t('props.account')), grid);
+  account.append(newEl('div', 'section-head', t('props.account')), grid);
 
-  const statements = accEl('div', 'watch__part');
-  const head = accEl('div', 'section-head', t('watch.statements'));
-  head.append(accEl('span', 'section-head__note', t('watch.can_wait')));
+  const statements = newEl('div', 'watch__part');
+  const head = newEl('div', 'section-head', t('watch.statements'));
+  head.append(newEl('span', 'section-head__note', t('watch.can_wait')));
   const [folderGrid, folderRow] = watchFormGrid();
   const folder = input('folder', type.folder, true);
-  const browse = accEl('button', 'btn', t('watch.browse'));
+  const browse = newEl('button', 'btn', t('watch.browse'));
   browse.type = 'button';
   browse.addEventListener('click', () => {
     const d = accountDraft;
@@ -568,9 +568,9 @@ function newAccountPane(type) {
     });
   });
   folder.append(browse);
-  const folderError = accEl('span', 'error-note watch__note');
+  const folderError = newEl('span', 'error-note watch__note');
   folderRow(t('watch.folder'), folder, folderError);
-  folderRow(t('watch.format'), accEl('span', '', 'comdirect (CSV)'), accEl('span', 'note watch__note',
+  folderRow(t('watch.format'), newEl('span', '', 'comdirect (CSV)'), newEl('span', 'note watch__note',
     t('watch.takes_statements', { patterns: type.patterns.join(' ') })));
   statements.append(head, folderGrid);
 
@@ -611,7 +611,7 @@ function newAccountPane(type) {
 // The new bank account's pick: a new account, or one of the vault's that
 // no watch has.
 function renderAccountPick() {
-  const pick = accEl('button', 'tool');
+  const pick = newEl('button', 'tool');
   pick.type = 'button';
   pick.setAttribute('aria-haspopup', 'menu');
   pick.append(document.createTextNode(''), iconEl('#i-chevron-down'));
@@ -633,7 +633,7 @@ function renderAccountPick() {
 // The pane's Import button (`importWatch`), named by what it does
 // (`importLabel`); while it can't start (`importWaits`) it is greyed.
 function importButton(id) {
-  const button = accEl('button', 'btn');
+  const button = newEl('button', 'btn');
   button.type = 'button';
   button.append(iconEl(IMPORT_ICON), document.createTextNode(''));
   button.addEventListener('click', () => importWatch(id));
@@ -663,7 +663,7 @@ function watchPane(watch) {
   const folder = watchFolderPart(id);
   const steps = statements ? statementSteps(id) : watchSteps(id, type);
   const error = notice('error');
-  const remove = accEl('button', 'btn btn--ghost', t('watch.remove_dots'));
+  const remove = newEl('button', 'btn btn--ghost', t('watch.remove_dots'));
   remove.type = 'button';
   armedButton(remove, t('watch.remove_again'), () => watchRemove(id));
   el.append(...name.els, folder.el, steps.el, error,
@@ -708,7 +708,7 @@ function watchNamePart(id) {
 function statementsParts(id, accountId) {
   if (!entities.has(accountId)) {
     return {
-      els: [accEl('div', 'pane-title', t('kind.bank_account')), notice('error', t('watch.account_gone_note'))],
+      els: [newEl('div', 'pane-title', t('kind.bank_account')), notice('error', t('watch.account_gone_note'))],
       fill: () => {},
     };
   }
@@ -738,7 +738,7 @@ function accountNamePart(id, accountId) {
     byClick: true,
     onSave: title => {
       fieldEdits.delete(field.key);
-      editEntityLocal(accountId, { title });
+      editEntity(accountId, { title });
       render();
     },
     rerender: render,
@@ -784,7 +784,7 @@ function accountPart(id, accountId) {
         editTitle: title,
         onSave: next => {
           fieldEdits.delete(pen.key);
-          setBankAccountLocal(accountId, { [field]: next });
+          setBankAccount(accountId, { [field]: next });
           render();
         },
         rerender: render,
@@ -792,20 +792,20 @@ function accountPart(id, accountId) {
     });
     return [pen.wrap, pen.note];
   };
-  const part = accEl('div', 'watch__part');
-  const head = accEl('div', 'section-head', t('props.account'));
-  head.append(accEl('span', 'section-head__note', t('watch.name_is_source')));
+  const part = newEl('div', 'watch__part');
+  const head = newEl('div', 'section-head', t('props.account'));
+  head.append(newEl('span', 'section-head__note', t('watch.name_is_source')));
   const [grid, row] = watchFormGrid();
   row(t('props.bank'), ...edit(t('props.bank'), 'bank', t('watch.change_bank')));
   row(t('props.number'), ...edit(t('props.number'), 'number', t('watch.change_number'), true),
-    accEl('span', 'note watch__note', t('watch.number_note')));
-  const type = accSeg(t('props.type'), ACCOUNT_TYPES, null, value => setBankAccountLocal(accountId, { type: value }));
+    newEl('span', 'note watch__note', t('watch.number_note')));
+  const type = accSeg(t('props.type'), ACCOUNT_TYPES, null, value => setBankAccount(accountId, { type: value }));
   row(t('props.type'), type);
-  const currency = accEl('span');
+  const currency = newEl('span');
   row(t('watch.currency'), currency);
   row(t('props.holder'), ...edit(t('props.holder'), 'holder', t('watch.change_holder'), false,
     fields => (fields.holder ? parseContact(fields.holder).name : null)));
-  const path = accEl('span', 'meta truncate-start');
+  const path = newEl('span', 'meta truncate-start');
   row(t('accounts.in_vault'), path);
   part.append(head, grid);
   const fill = account => {
@@ -822,9 +822,9 @@ function accountPart(id, accountId) {
 // The steps a statement takes (import.md#statements), each always but
 // Pair transfers, switched by its check (`pair_transfers`).
 function statementSteps(id) {
-  const part = accEl('div', 'watch__part');
-  const head = accEl('div', 'section-head', t('watch.import_process'));
-  head.append(accEl('span', 'section-head__note', t('watch.for_each_file')));
+  const part = newEl('div', 'watch__part');
+  const head = newEl('div', 'section-head', t('watch.import_process'));
+  head.append(newEl('span', 'section-head__note', t('watch.for_each_file')));
   const always = (name, label, note) => {
     const step = watchStep(name, label);
     step.fill({ note });
@@ -836,7 +836,7 @@ function statementSteps(id) {
     watchSet(id, { pair_transfers: watchSettings(id).pair_transfers === false });
   });
   const balance = always(t('watch.step.balance'), t('watch.label.rule'), t('watch.step.balance_note'));
-  const steps = accEl('div', 'steps');
+  const steps = newEl('div', 'steps');
   steps.append(read.row, skip.row, pair.row, balance.row);
   part.append(head, steps);
   const fill = settings => {
@@ -849,9 +849,9 @@ function statementSteps(id) {
 // A check and a note of what holds now, which switches it too:
 // `fill(on, name, note)`.
 function noteCheck(onToggle) {
-  const el = accEl('label', 'check-label');
+  const el = newEl('label', 'check-label');
   const check = checkButton(onToggle);
-  const noteEl = accEl('span', 'note');
+  const noteEl = newEl('span', 'note');
   el.append(check, noteEl);
   const fill = (on, name, note) => {
     setCheck(check, !!on, name);
@@ -863,7 +863,7 @@ function noteCheck(onToggle) {
 // Where to look and which files to take, and whether the watch is a source.
 // A statements watch's folder may not be chosen yet: then its field is open.
 function watchFolderPart(id) {
-  const part = accEl('div', 'watch__part');
+  const part = newEl('div', 'watch__part');
   const [grid, row] = watchFormGrid();
   const folder = watchFolder(id);
   row(t('watch.folder'), ...folder.els);
@@ -872,7 +872,7 @@ function watchFolderPart(id) {
   const patterns = patternField(row(t('watch.file_types')), t('watch.file_types'), id, value => watchSet(id, { patterns: value }));
   const source = noteCheck(() => watchSet(id, { enabled: !watchSettings(id).enabled }));
   row(t('watch.source'), source.el);
-  part.append(accEl('div', 'section-head', t('watch.folder')), grid);
+  part.append(newEl('div', 'section-head', t('watch.folder')), grid);
   const fill = settings => {
     folder.fill(settings.folder || null, { value: settings.folder, placeholder: watchType(settings.type)?.folder });
     sub.fill(settings.subfolders, t('watch.subfolders'), settings.subfolders ? t('watch.subfolders_in') : t('watch.subfolders_out'));
@@ -887,9 +887,9 @@ function watchFolderPart(id) {
 // (import.md#watch-panes); a step that sends the file to an AI shows
 // the model it runs with, picked there (accounts.md#model-choice).
 function watchSteps(id, type) {
-  const part = accEl('div', 'watch__part');
-  const head = accEl('div', 'section-head', t('watch.import_process'));
-  head.append(accEl('span', 'section-head__note', t('watch.for_each_file')));
+  const part = newEl('div', 'watch__part');
+  const head = newEl('div', 'section-head', t('watch.import_process'));
+  head.append(newEl('span', 'section-head__note', t('watch.for_each_file')));
 
   const read = watchStep(type.read.name, t('watch.label.read'));
   const readModel = type.read.ocr ? watchModel(id, WATCH_READ_STEP, type.read.what) : null;
@@ -898,7 +898,7 @@ function watchSteps(id, type) {
   const keep = watchStep(t('watch.step.keep'), t('watch.label.keep'), () => {
     watchSet(id, { keep_original: !watchSettings(id).keep_original });
   });
-  const steps = accEl('div', 'steps');
+  const steps = newEl('div', 'steps');
   steps.append(read.row, analysis.row, keep.row);
   part.append(head, steps);
   const fill = settings => {
@@ -917,7 +917,7 @@ function watchSteps(id, type) {
 // kept, and what keeps the picked model from it (`aiPickerWithHint`), the
 // hint kept while it says the same.
 function watchModel(id, step, what) {
-  const button = accEl('button');
+  const button = newEl('button');
   let shown = null;
   return settings => {
     const choice = settings.models?.[step] ?? null;
@@ -938,14 +938,14 @@ function watchAnalysis(id, type) {
     const analysis = analysisOf();
     set({ ...analysis, level: analysis.level !== 'off' ? 'off' : 'lite' });
   });
-  const button = accEl('button');
+  const button = newEl('button');
   let shown = null;
-  const options = accEl('dl', 'props step__opts');
-  const value = accEl('dd');
+  const options = newEl('dl', 'props step__opts');
+  const value = newEl('dd');
   const level = accSeg(t('watch.level'), [['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]], null,
     next => set({ ...analysisOf(), level: next }));
   value.append(level);
-  options.append(accEl('dt', 'label', t('watch.level')), value);
+  options.append(newEl('dt', 'label', t('watch.level')), value);
   const fill = settings => {
     const analysis = { ...AI_ANALYSIS_OFF, ...settings.analysis };
     if (analysis.level === 'off') {
@@ -974,17 +974,17 @@ export function watchSetModel(id, step, choice, onError = null) {
 // note, options and what keeps its model from it (`hint`), and the picker
 // of the model it runs with (`where`), if it sends the file to an AI.
 function watchStep(name, label, onToggle = null) {
-  const row = accEl('div', 'step');
+  const row = newEl('div', 'step');
   const check = checkButton(onToggle);
   if (!onToggle) {
     check.setAttribute('aria-disabled', 'true');
     titled(check, t('watch.always_runs'));
   }
-  const body = accEl('span', 'step__body');
-  const title = accEl('span', 'step__title', name);
-  title.append(accEl('span', 'label', label));
-  const noteEl = accEl('span', 'note');
-  const model = accEl('span', 'meta step__model');
+  const body = newEl('span', 'step__body');
+  const title = newEl('span', 'step__title', name);
+  title.append(newEl('span', 'label', label));
+  const noteEl = newEl('span', 'note');
+  const model = newEl('span', 'meta step__model');
   row.append(check, body, model);
   const fill = ({ on = true, note, options = null, hint = null, where = null }) => {
     setCheck(check, on, onToggle && (on ? t('watch.turn_off') : t('watch.turn_on')));
@@ -997,12 +997,12 @@ function watchStep(name, label, onToggle = null) {
 
 // Images: whether images taken together are one document.
 function watchCollect(id) {
-  const options = accEl('dl', 'props step__opts');
-  const value = accEl('dd');
+  const options = newEl('dl', 'props step__opts');
+  const value = newEl('dd');
   const seg = accSeg(t('watch.collect'), [['together', t('watch.collect.together')], ['single', t('watch.collect.single')]],
     null, collect => watchSet(id, { collect }));
   value.append(seg);
-  options.append(accEl('dt', 'label', t('watch.collect')), value);
+  options.append(newEl('dt', 'label', t('watch.collect')), value);
   return settings => {
     setSeg(seg, settings.collect ?? 'together');
     return options;

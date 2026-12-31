@@ -12,7 +12,7 @@
 // brings a Google account's contacts (features/import/contacts.js), with
 // how many wait to be reviewed (model/contacts-sync.js).
 
-import { $, accEl, placeChildren, pressable, setAria } from '../../core/dom.js';
+import { $, newEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 import { wordsOf } from '../../core/match.js';
 import { t } from '../../core/text.js';
@@ -33,7 +33,7 @@ import { invalidateLenses, registerLens } from './registry.js';
 
 const lensEl = $('lens-people');
 const countEl = $('people-count');
-const newEl = $('people-new');
+const newBtn = $('people-new');
 const importEl = $('people-import');
 
 // The order within a circle, for the session.
@@ -46,14 +46,14 @@ const ORDERS = [
 ];
 
 // The bar stays while the lens renders, so the box keeps its focus.
-const bar = accEl('div', 'filter-bar people-bar');
-const box = accEl('input', 'input people-bar__box');
+const bar = newEl('div', 'filter-bar people-bar');
+const box = newEl('input', 'input people-bar__box');
 box.type = 'search';
 box.placeholder = t('people.filter');
 box.setAttribute('aria-label', t('people.filter'));
 box.spellcheck = false;
 box.addEventListener('input', () => invalidateLenses('people'));
-const listEl = accEl('div', 'people');
+const listEl = newEl('div', 'people');
 
 // The head's count, New contact and Import, while the lens is shown;
 // without a contact, New contact and Import are the lens's own. The box is
@@ -62,18 +62,18 @@ let anyContact = false;
 function showHead() {
   const shown = store.getState().selected_lens === 'people';
   countEl.hidden = !shown;
-  newEl.hidden = !shown || !anyContact;
-  importEl.hidden = newEl.hidden;
+  newBtn.hidden = !shown || !anyContact;
+  importEl.hidden = newBtn.hidden;
   if (!shown && box.value) {
     box.value = '';
     invalidateLenses('people');
   }
 }
 store.subscribe(state => state.selected_lens, showHead);
-newEl.addEventListener('click', () => pickNew(newEl));
+newBtn.addEventListener('click', () => pickNew(newBtn));
 importEl.addEventListener('click', () => pickContactsImport(importEl));
 
-const waitingEl = accEl('span', 'chip chip--label people__waiting');
+const waitingEl = newEl('span', 'chip chip--label people__waiting');
 importEl.append(waitingEl);
 function showWaiting() {
   const n = [...accounts.values()].filter(readsContacts).reduce((sum, account) => sum + waitingOf(account.id), 0);
@@ -126,7 +126,7 @@ function renderPeopleLens() {
   placeChildren(bar, [box, orderSeg()]);
   const groups = CIRCLES.map(([circle, word, note]) => renderCircle(circle, word, note,
     shown.filter(doc => circleOf(doc) === circle), entries)).filter(Boolean);
-  listEl.replaceChildren(...(groups.length ? groups : [accEl('p', 'note people__none', t('people.none_here'))]));
+  listEl.replaceChildren(...(groups.length ? groups : [newEl('p', 'note people__none', t('people.none_here'))]));
   placeChildren(lensEl, [bar, listEl]);
   markSelected();
 }
@@ -156,13 +156,13 @@ function sorted(contacts, entries) {
 // its organizations after its persons.
 function renderCircle(circle, word, note, contacts, entries) {
   if (!contacts.length) return null;
-  const group = accEl('section', 'people__circle');
-  const head = accEl('div', 'section-head label people__head', word);
-  head.append(accEl('span', 'meta', String(contacts.length)), accEl('span', 'section-head__note', note));
+  const group = newEl('section', 'people__circle');
+  const head = newEl('div', 'section-head label people__head', word);
+  head.append(newEl('span', 'meta', String(contacts.length)), newEl('span', 'section-head__note', note));
   group.append(head);
   const inOrder = sorted(contacts, entries);
   if (circle === 'household') {
-    const tiles = accEl('div', 'people__tiles');
+    const tiles = newEl('div', 'people__tiles');
     tiles.append(...inOrder.map(renderTile));
     group.append(tiles);
     return group;
@@ -171,7 +171,7 @@ function renderCircle(circle, word, note, contacts, entries) {
   const orgs = inOrder.filter(doc => doc.contact?.type === 'org');
   group.append(...persons.map(doc => renderRow(doc, entries)));
   if (orgs.length) {
-    group.append(accEl('div', 'label people__orgs', t('people.organizations')), ...orgs.map(doc => renderRow(doc, entries)));
+    group.append(newEl('div', 'label people__orgs', t('people.organizations')), ...orgs.map(doc => renderRow(doc, entries)));
   }
   return group;
 }
@@ -180,7 +180,7 @@ function renderCircle(circle, word, note, contacts, entries) {
 // the ID document that runs out first.
 function renderTile(doc) {
   const name = doc.title || t('untitled');
-  const tile = accEl('button', 'tile people-tile');
+  const tile = newEl('button', 'tile people-tile');
   tile.type = 'button';
   tile.dataset.contact = doc.doc_id;
   tile.title = t('open.named', { name });
@@ -188,7 +188,7 @@ function renderTile(doc) {
   const next = nextExpiry(doc);
   if (next) {
     const args = { document: idDocumentType(next.item.type), day: DATE_FORMAT.format(next.state.expiry) };
-    const due = accEl('span', `meta people-tile__due${next.state.expired ? ' is-expired' : next.state.soon ? ' is-soon' : ''}`);
+    const due = newEl('span', `meta people-tile__due${next.state.expired ? ' is-expired' : next.state.soon ? ' is-soon' : ''}`);
     due.append(iconEl(idDocumentIcon(next.item.type)), next.state.expired ? t('people.ran_out', args) : t('people.expires', args));
     tile.append(due);
   }
@@ -200,21 +200,21 @@ function renderTile(doc) {
 function renderRow(doc, entries) {
   const name = doc.title || t('untitled');
   const { n, latest } = entries.get(doc.doc_id) ?? { n: 0, latest: null };
-  const row = pressable(accEl('div', 'list-row table__row people-row'));
+  const row = pressable(newEl('div', 'list-row table__row people-row'));
   row.dataset.contact = doc.doc_id;
   row.title = t('open.named', { name });
   const reach = entryText(doc.contact?.email?.[0] ?? doc.contact?.phone?.[0]) ?? '';
-  row.append(faceEl(doc), nameCell(doc, name, 'people-row__name'), accEl('span', 'meta people-row__reach', reach),
-    accEl('span', 'meta people-row__n', n ? t('count.entries', { n }) : ''),
-    accEl('span', 'meta people-row__last', latest ? shortDate(latest) : ''));
+  row.append(faceEl(doc), nameCell(doc, name, 'people-row__name'), newEl('span', 'meta people-row__reach', reach),
+    newEl('span', 'meta people-row__n', n ? t('count.entries', { n }) : ''),
+    newEl('span', 'meta people-row__last', latest ? shortDate(latest) : ''));
   return row;
 }
 
 // The name, "me" after the user's.
 function nameCell(doc, name, className) {
-  const cell = accEl('span', className);
-  cell.append(accEl('span', 'row-title', name));
-  if (doc.doc_id === me()) cell.append(accEl('span', 'chip people__me', t('people.me')));
+  const cell = newEl('span', className);
+  cell.append(newEl('span', 'row-title', name));
+  if (doc.doc_id === me()) cell.append(newEl('span', 'chip people__me', t('people.me')));
   return cell;
 }
 
@@ -225,18 +225,18 @@ function pickNew(anchor) {
 
 // No contact yet: a line, New contact and Import.
 function renderEmpty() {
-  const empty = accEl('div', 'empty');
-  const add = accEl('button', 'btn btn--primary', t('new.contact'));
+  const empty = newEl('div', 'empty');
+  const add = newEl('button', 'btn btn--primary', t('new.contact'));
   add.type = 'button';
   add.setAttribute('aria-haspopup', 'menu');
   add.addEventListener('click', () => pickNew(add));
-  const bring = accEl('button', 'btn', t('contacts_import.button'));
+  const bring = newEl('button', 'btn', t('contacts_import.button'));
   bring.type = 'button';
   bring.setAttribute('aria-haspopup', 'menu');
   bring.addEventListener('click', () => pickContactsImport(bring));
-  const buttons = accEl('span', 'empty__actions');
+  const buttons = newEl('span', 'empty__actions');
   buttons.append(add, bring);
-  empty.append(iconEl(KIND_ICONS.contact.icon, 'empty__icon'), accEl('span', 'empty__title', t('people.none')), buttons);
+  empty.append(iconEl(KIND_ICONS.contact.icon, 'empty__icon'), newEl('span', 'empty__title', t('people.none')), buttons);
   return empty;
 }
 

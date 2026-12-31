@@ -1,7 +1,7 @@
 // What the Google and the AI accounts share (accounts.md): the last failed call,
 // and Disconnect... and Remove....
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { accounts } from '../../model/entities.js';
@@ -58,7 +58,7 @@ function accountOp(cmd, id, rerender) {
 // Disconnect... or Remove... (`op`), armed by its first click; a new one
 // for another op. Its text is filled by the pane.
 export function accountFooter(id, op, label, armed, rerender) {
-  const button = accEl('button', 'btn btn--ghost', label);
+  const button = newEl('button', 'btn btn--ghost', label);
   button.type = 'button';
   armedButton(button, armed, () => accountOp(op, id, rerender));
   const el = detailFooter('', button);

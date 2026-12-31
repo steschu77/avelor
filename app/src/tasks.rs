@@ -75,7 +75,7 @@ pub struct TasksState {
 // ----------------------------------------------------------------------------
 /// A task list's sync in progress (`TasksState::sync`).
 struct TaskListSync {
-    job_id: Id,
+    job: Id,
     account: Id,
     /// Google's id of the list.
     source: String,
@@ -134,8 +134,8 @@ pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
 
     let push = client.scope().tasks == ScopeAccess::Full;
     let built = build_job(app, account, list, &source.id, push, None);
-    let job_id = start(app, client, account, list, source, built);
-    req.ok(json!({ "job": job_id }));
+    let job = start(app, client, account, list, source, built);
+    req.ok(json!({ "job": job }));
 }
 
 // ----------------------------------------------------------------------------
@@ -206,23 +206,23 @@ fn start(
     account: Id,
     list: Id,
     source: TaskListSource,
-    (job, tasks): (TaskListJob, PlannedTasks),
+    (work, tasks): (TaskListJob, PlannedTasks),
 ) -> Id {
     let label = Text::new("tasks.syncing").arg("name", source.name.as_str());
-    let job_id = app.start_job(&SYNC, label, 1);
-    let auto_sync = job.listed.is_some();
+    let job = app.start_job(&SYNC, label, 1);
+    let auto_sync = work.listed.is_some();
     log::info!(
-        "Task list sync {job_id}: {} of {account}, {} tasks, {}{}",
+        "Task list sync {job}: {} of {account}, {} tasks, {}{}",
         source.id,
-        job.tasks.len(),
-        if job.push { "two-way" } else { "pull only" },
+        work.tasks.len(),
+        if work.push { "two-way" } else { "pull only" },
         if auto_sync { ", auto-sync" } else { "" }
     );
     let key = (account, source.id.clone());
     app.tasks.auto.ran(key, DateTime::now());
     app.tasks.started += 1;
     app.tasks.sync = Some(TaskListSync {
-        job_id,
+        job,
         account,
         source: source.id,
         name: source.name,
@@ -231,11 +231,11 @@ fn start(
         auto_sync,
     });
     app.run_job(
-        job_id,
-        move |cancel| tasks_sync::run_sync(&client, cancel, &job),
-        move |app, result| apply(app, job_id, result),
+        job,
+        move |cancel| tasks_sync::run_sync(&client, cancel, &work),
+        move |app, result| apply(app, job, result),
     );
-    job_id
+    job
 }
 
 // ----------------------------------------------------------------------------

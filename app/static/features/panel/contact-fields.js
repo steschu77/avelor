@@ -5,15 +5,15 @@
 // and its IBAN. Its details show filled; the empty ones are behind
 // + Detail, under the circle that keeps each. Editable while the host can
 // write the contact, as text otherwise; what is written is the contact's
-// own fields (`setFieldsLocal`), an empty value removing its key.
+// own fields (`setFields`), an empty value removing its key.
 
-import { accEl, titled } from '../../core/dom.js';
+import { newEl, titled } from '../../core/dom.js';
 import { runAction } from '../../core/actions.js';
 import { DATE_FORMAT, localDay, parseDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { parseContact } from '../../model/entities.js';
 import { CIRCLES, circleOf, contactOf, entryText } from '../../model/people.js';
-import { setFieldsLocal } from '../../model/structure.js';
+import { setFields } from '../../model/structure.js';
 import { copyButton } from '../../ui/clipboard.js';
 import { faceEl } from '../../ui/face.js';
 import { contactField, editField, fieldInput, nameFields } from '../../ui/field.js';
@@ -67,7 +67,7 @@ export function contactFields(doc, add, rows) {
   }
   const options = contact.type === 'org'
     ? CIRCLE_OPTIONS.filter(([value]) => ORG_CIRCLES.includes(value) || value === circle) : CIRCLE_OPTIONS;
-  const set = (key, value) => setFieldsLocal(doc.doc_id, { [`contact.${key}`]: value });
+  const set = (key, value) => setFields(doc.doc_id, { [`contact.${key}`]: value });
   const seg = accSeg(t('contact.circle'), options, circle, value => set('circle', value === 'known' ? null : value));
   add(t('contact.circle'), keyedSeg(seg, options, 'contact-circle'));
   for (const key of shown) {
@@ -85,7 +85,7 @@ export function contactFields(doc, add, rows) {
 function detailText(contact, key) {
   if (key === 'work') return workText(contact);
   if (key === 'birthday') return [DATE_FORMAT.format(parseDate(contact.birthday))];
-  if (key === 'iban') return [accEl('span', 'mono', contact.iban)];
+  if (key === 'iban') return [newEl('span', 'mono', contact.iban)];
   return [DETAILS[key].list ? contact[key].map(entryInWords).join(', ') : contact[key]];
 }
 
@@ -113,7 +113,7 @@ function detailField(contact, key, write) {
     return [input];
   }
   editField(input, value => write(value.replace(/\s+/g, '').toUpperCase() || null));
-  const row = accEl('span', 'text-list__item');
+  const row = newEl('span', 'text-list__item');
   row.append(input, copyButton(() => input.value));
   return [row];
 }
@@ -129,7 +129,7 @@ function workField(contact, write) {
   nameFields(orgInput.placeholder, [orgInput]);
   nameFields(roleInput.placeholder, [roleInput]);
   editField(roleInput, value => write(value.trim() || null, 'role'));
-  const field = accEl('span', 'work-field');
+  const field = newEl('span', 'work-field');
   field.append(...(org ? [orgButton(org)] : []), orgInput, roleInput);
   return [field];
 }
@@ -141,7 +141,7 @@ function workText(contact) {
 }
 
 function orgButton(org, name = '') {
-  const button = accEl('button', 'tool label work-field__org', name);
+  const button = newEl('button', 'tool label work-field__org', name);
   button.type = 'button';
   button.dataset.focusKey = 'contact-org-card';
   button.prepend(faceEl(org));
@@ -155,7 +155,7 @@ function orgButton(org, name = '') {
 // keeps each; a pick leaves the contact in its own. None if it has all.
 function addDetailButton(doc, shown, rows) {
   const isOrg = doc.contact?.type === 'org';
-  const button = accEl('button', 'tool label', t('contact.add_detail'));
+  const button = newEl('button', 'tool label', t('contact.add_detail'));
   const groups = KEPT_BY.map(([circle, keys]) => [circle, keys
     .filter(key => !shown.includes(key) && !(isOrg && DETAILS[key].person))
     .map(key => ({ label: DETAILS[key].label, run: () => rows.pick(key, DETAILS[key].focus) }))]);

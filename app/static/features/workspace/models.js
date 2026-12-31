@@ -3,7 +3,7 @@
 // from working. The way to the AI models page is the `models.open` action
 // (features/workspace/ai-accounts.js).
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { locale, t } from '../../core/text.js';
 import { runAction } from '../../core/actions.js';
 import { accounts } from '../../model/entities.js';
@@ -91,11 +91,11 @@ export function aiMissingHint(ai, feature, { open = true } = {}) {
     unpriced: t('ai.unpriced_under_limit', { model: ai.model }),
   }[ai.problem];
   const atModels = !['gone', 'unpriced'].includes(ai.problem) && (ai.problem !== 'pick' || !aiAnyOffered());
-  if (!atModels || !open) return [accEl('span', '', text)];
-  const button = accEl('button', 'btn btn--ghost', t('workspace.models'));
+  if (!atModels || !open) return [newEl('span', '', text)];
+  const button = newEl('button', 'btn btn--ghost', t('workspace.models'));
   button.type = 'button';
   button.addEventListener('click', () => aiOpenModels(ai.account?.id));
-  return [accEl('span', '', text), button];
+  return [newEl('span', '', text), button];
 }
 
 // The way out of what `aiModelOf` found wrong (`setup.problem`), as the
@@ -146,7 +146,7 @@ export function aiPickerWithHint(choice, onPick, feature, { box = false, button,
 // click opens the menu of the models every AI account offers, by account;
 // picking one calls `onPick({ account, model })`. Fills `button` (one the
 // page keeps), or a new one.
-export function aiModelPicker(choice, onPick, { button = accEl('button'), box = false } = {}) {
+export function aiModelPicker(choice, onPick, { button = newEl('button'), box = false } = {}) {
   const ai = aiModelOf(choice);
   const name = choice?.model ?? t('models.pick');
   if (box) {
@@ -155,7 +155,7 @@ export function aiModelPicker(choice, onPick, { button = accEl('button'), box = 
     button.type = 'button';
     button.className = 'tool ai-pick';
     button.setAttribute('aria-haspopup', 'menu');
-    button.replaceChildren(accEl('span', 'ai-pick__name', name), accEl('span', '', '\u2304'));
+    button.replaceChildren(newEl('span', 'ai-pick__name', name), newEl('span', '', '\u2304'));
   }
   if (ai.problem) button.setAttribute('aria-invalid', 'true');
   else button.removeAttribute('aria-invalid');

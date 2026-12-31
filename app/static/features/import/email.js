@@ -14,7 +14,7 @@
 // stale until Update. A fetch runs as a job; the page follows its `job` events
 // to read the matches again.
 
-import { $, accEl, keyedList, oncePerFrame, placeChildren, pressable, titled } from '../../core/dom.js';
+import { $, keyedList, newEl, oncePerFrame, placeChildren, pressable, titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { addMonths, isoInstant, localDay, pageDate, shortMonthDate } from '../../core/format.js';
 import { shortcutText } from '../../core/actions.js';
@@ -283,7 +283,7 @@ function emailSearch() {
   m.error = null;
   scheduleRenderEmailMatches();
   if (!canRun('email_search')) return;
-  rpcCall('email_search', { account: m.account, filter }, { channel: 'email-preview' }).then(reply => {
+  rpcCall('email_search', { account: m.account, filter }, { channel: 'email_preview' }).then(reply => {
     if (email === m) onEmailMatches(reply);
   }, e => emailPreviewFailed(m, e));
 }
@@ -326,7 +326,7 @@ function emailShowPage(page) {
   if (missing.length) {
     const m = email;
     m.searching = true;
-    rpcCall('email_headers', { account: m.account, ids: missing }, { channel: 'email-preview' }).then(({ headers }) => {
+    rpcCall('email_headers', { account: m.account, ids: missing }, { channel: 'email_preview' }).then(({ headers }) => {
       if (email === m) onEmailHeaders(headers);
     }, e => emailPreviewFailed(m, e));
   }
@@ -405,18 +405,18 @@ function emailFetch() {
 
 function renderEmailPage() {
   const els = email.els;
-  const page = accEl('div', 'page email');
+  const page = newEl('div', 'page email');
 
-  const head = accEl('div', 'page-head');
-  els.subtitle = accEl('span', 'meta');
-  head.append(accEl('div', 'page-title', t('sidebar.fetch_email')), els.subtitle);
-  page.append(head, accEl('div', 'page-text', t('email.intro')));
+  const head = newEl('div', 'page-head');
+  els.subtitle = newEl('span', 'meta');
+  head.append(newEl('div', 'page-title', t('sidebar.fetch_email')), els.subtitle);
+  page.append(head, newEl('div', 'page-text', t('email.intro')));
 
-  const grid = accEl('div', 'email__grid');
-  const form = accEl('div', 'email__form');
-  const section = accEl('div', 'section-head', t('email.section.filter'));
-  section.append(accEl('span', 'section-head__note', t('email.all_must_match')));
-  const filter = accEl('div', 'section-body');
+  const grid = newEl('div', 'email__grid');
+  const form = newEl('div', 'email__form');
+  const section = newEl('div', 'section-head', t('email.section.filter'));
+  section.append(newEl('span', 'section-head__note', t('email.all_must_match')));
+  const filter = newEl('div', 'section-body');
   filter.append(renderEmailFilterForm(email.form));
   form.append(section, filter);
 
@@ -428,11 +428,11 @@ function renderEmailPage() {
     renderEmailAttachmentsSection();
     scheduleRenderEmailMatches();
   });
-  const attachmentsHead = accEl('div', 'section-head');
-  const attachmentsLabel = accEl('label', 'check-label');
-  attachmentsLabel.append(els.attachments.check, accEl('span', '', t('email.section.attachments')));
+  const attachmentsHead = newEl('div', 'section-head');
+  const attachmentsLabel = newEl('label', 'check-label');
+  attachmentsLabel.append(els.attachments.check, newEl('span', '', t('email.section.attachments')));
   attachmentsHead.append(attachmentsLabel);
-  const attachments = accEl('div');
+  const attachments = newEl('div');
   attachments.append(attachmentsHead, els.attachments.body);
 
   els.analysis = emailAnalysisPart(analysis => {
@@ -441,15 +441,15 @@ function renderEmailPage() {
     renderEmailAnalysisSection();
     scheduleRenderEmailMatches();
   }, true);
-  const analysisHead = accEl('div', 'section-head', t('email.section.analysis'));
+  const analysisHead = newEl('div', 'section-head', t('email.section.analysis'));
   analysisHead.append(els.analysis.seg);
-  const analysisGrid = accEl('div', 'form-grid');
+  const analysisGrid = newEl('div', 'form-grid');
   analysisGrid.append(...els.analysis.model);
-  const analysis = accEl('div');
+  const analysis = newEl('div');
   analysis.append(analysisHead, analysisGrid, els.analysis.body);
   form.append(attachments, analysis);
 
-  els.matches = accEl('div', 'email__matches');
+  els.matches = newEl('div', 'email__matches');
   buildEmailMatches();
   grid.append(form, els.matches);
   page.append(grid);
@@ -481,18 +481,18 @@ function renderEmailSubtitle() {
 
 function renderEmailFilterForm(form) {
   const els = form.els;
-  const box = accEl('div', 'email__filter');
-  const rows = accEl('div', 'form-grid');
+  const box = newEl('div', 'email__filter');
+  const rows = newEl('div', 'form-grid');
   const row = (key, field) => {
-    rows.append(accEl('span', 'label', key), field);
+    rows.append(newEl('span', 'label', key), field);
     return field;
   };
 
-  els.labels = row(t('email.labels'), accEl('div', 'form-field'));
+  els.labels = row(t('email.labels'), newEl('div', 'form-field'));
 
-  const only = row(t('email.only'), accEl('div', 'form-field'));
+  const only = row(t('email.only'), newEl('div', 'form-field'));
   for (const [key, name] of EMAIL_ONLY) {
-    const toggle = accEl('button', 'email__toggle', name);
+    const toggle = newEl('button', 'email__toggle', name);
     toggle.type = 'button';
     toggle.setAttribute('aria-pressed', String(!!form.filter[key]));
     toggle.addEventListener('click', () => {
@@ -504,8 +504,8 @@ function renderEmailFilterForm(form) {
   }
 
   const textRow = (key, name, placeholder, list) => {
-    const field = row(name, accEl('div', 'form-field'));
-    const input = accEl('input', 'form-input');
+    const field = row(name, newEl('div', 'form-field'));
+    const input = newEl('input', 'form-input');
     input.type = 'text';
     input.placeholder = placeholder;
     nameFields(name, [input]);
@@ -524,7 +524,7 @@ function renderEmailFilterForm(form) {
   textRow('to', t('email.to'), t('email.to_placeholder'), true);
   textRow('words', t('email.words'), t('email.words_placeholder'), false);
 
-  if (form.withDate) els.date = row(t('docs.date'), accEl('div', 'form-field form-field--wrap'));
+  if (form.withDate) els.date = row(t('docs.date'), newEl('div', 'form-field form-field--wrap'));
   box.append(rows);
 
   buildEmailLabels(form);
@@ -541,7 +541,7 @@ function renderEmailFilterForm(form) {
 function buildEmailLabels(form) {
   const els = form.els;
   els.chips = keyedList(name => name, name => emailLabelChip(form, name));
-  els.add = accEl('button', 'email__add');
+  els.add = newEl('button', 'email__add');
   els.add.type = 'button';
   titled(els.add, t('email.add_label_title'));
   els.add.addEventListener('click', ev => {
@@ -575,7 +575,7 @@ function fillEmailLabels(form) {
 }
 
 function emailLabelChip(form, name) {
-  const el = accEl('button', 'chip chip--action', `${name} \u00d7`);
+  const el = newEl('button', 'chip chip--action', `${name} \u00d7`);
   el.type = 'button';
   el.title = t('id_documents.remove');
   el.addEventListener('click', () => {
@@ -594,7 +594,7 @@ function buildEmailDate(form) {
     return after ? shortMonthDate(after) : '';
   };
   els.dateHint = hint;
-  els.since = accEl('button');
+  els.since = newEl('button');
   els.since.addEventListener('click', ev => {
     ev.stopPropagation();
     const lastFetch = accounts.get(form.account)?.fetch_email?.last_fetch;
@@ -613,10 +613,10 @@ function buildEmailDate(form) {
       };
     }));
   });
-  els.range = accEl('span', 'email__range');
+  els.range = newEl('span', 'email__range');
   els.rangeInputs = {};
   for (const [key, name] of [['from', t('props.from')], ['to', t('email.to')]]) {
-    const input = accEl('input', 'input');
+    const input = newEl('input', 'input');
     input.type = 'date';
     nameFields(name, [input]);
     input.addEventListener('change', () => {
@@ -624,11 +624,11 @@ function buildEmailDate(form) {
       form.onChange();
     });
     els.rangeInputs[key] = input;
-    const end = accEl('span', 'email__end');
-    end.append(accEl('span', 'label', name), input);
+    const end = newEl('span', 'email__end');
+    end.append(newEl('span', 'label', name), input);
     els.range.append(end);
   }
-  els.range.append(accEl('span', 'meta', t('email.both_optional')));
+  els.range.append(newEl('span', 'meta', t('email.both_optional')));
 }
 
 function fillEmailDate(form) {
@@ -667,15 +667,15 @@ export function fillEmailSync(account, rerender) {
 }
 
 function emailSyncView(form) {
-  const el = accEl('div', 'accounts__sub');
-  const head = accEl('div', 'accounts__sync');
+  const el = newEl('div', 'accounts__sub');
+  const head = newEl('div', 'accounts__sync');
   const enabled = () => !!accounts.get(form.account)?.fetch_email?.auto_sync?.enabled;
   const check = checkButton(() => emailSetSync(form.account, { enabled: !enabled() }));
-  const note = accEl('span', 'note');
-  const fetch = accEl('button', 'btn push', t('sidebar.menu_fetch'));
+  const note = newEl('span', 'note');
+  const fetch = newEl('button', 'btn push', t('sidebar.menu_fetch'));
   fetch.type = 'button';
   fetch.addEventListener('click', () => openEmailFetch(form.account));
-  head.append(check, accEl('span', 'subtitle', t('accounts.auto_sync')), note, fetch);
+  head.append(check, newEl('span', 'subtitle', t('accounts.auto_sync')), note, fetch);
   const filter = renderEmailFilterForm(form);
 
   // the attachments and the analysis, under the filter; saved at once
@@ -683,7 +683,7 @@ function emailSyncView(form) {
   const attachmentsBox = emailSyncRows([t('email.attachments'), attachments.check], [], attachments.body);
   const analysis = emailAnalysisPart(next => emailSetSync(form.account, { analysis: next }));
   const analysisBox = emailSyncRows([t('watch.step.analysis'), analysis.seg], analysis.model, analysis.body);
-  const error = accEl('div', 'error-note');
+  const error = newEl('div', 'error-note');
 
   const fill = account => {
     const sync = account.fetch_email?.auto_sync;
@@ -703,11 +703,11 @@ function emailSyncView(form) {
 // An auto-sync's part: a grid of its first row (`[label, control]`) and the
 // rows `more`, then `body`.
 function emailSyncRows([label, control], more, body) {
-  const grid = accEl('div', 'form-grid');
-  const field = accEl('div', 'form-field');
+  const grid = newEl('div', 'form-grid');
+  const field = newEl('div', 'form-field');
   field.append(control);
-  grid.append(accEl('span', 'label', label), field, ...more);
-  const box = accEl('div', 'email__filter');
+  grid.append(newEl('span', 'label', label), field, ...more);
+  const box = newEl('div', 'email__filter');
   box.append(grid, body);
   return box;
 }
@@ -785,13 +785,13 @@ function emailAttachmentsPart(owner, onChange) {
   let shown = EMAIL_ATTACHMENTS_OFF;
   const change = more => onChange({ ...shown, ...more });
   const check = checkButton(() => change({ enabled: !shown.enabled }));
-  const body = accEl('div');
-  const off = accEl('div', 'page-text email__text', t('email.attachments_off'));
-  const grid = accEl('div', 'form-grid');
+  const body = newEl('div');
+  const off = newEl('div', 'page-text email__text', t('email.attachments_off'));
+  const grid = newEl('div', 'form-grid');
   const row = (label, content) => {
-    const field = accEl('div', 'form-field');
+    const field = newEl('div', 'form-field');
     if (content) field.append(content);
-    grid.append(accEl('span', 'label', label), field);
+    grid.append(newEl('span', 'label', label), field);
     return field;
   };
   const types = patternField(row(t('watch.file_types')), t('watch.file_types'), owner, patterns => change({ patterns }));
@@ -799,10 +799,10 @@ function emailAttachmentsPart(owner, onChange) {
   row(t('email.up_to'), size);
   const read = checkButton(() => change({ read: !shown.read }));
   row(t('watch.label.read'), read);
-  const model = accEl('button');
+  const model = newEl('button');
   const modelField = row(t('accounts.model'), model);
-  const on = accEl('div', 'page-text email__text', t('email.attachments_on'));
-  const reads = accEl('div', 'page-text email__text');
+  const on = newEl('div', 'page-text email__text', t('email.attachments_on'));
+  const reads = newEl('div', 'page-text email__text');
   let hint = null;
 
   const fill = attachments => {
@@ -857,11 +857,11 @@ function emailAnalysisPart(onChange, replaces = false) {
   const levels = [['off', t('watch.off')], ['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]];
   const seg = accSeg(t('watch.step.analysis'), levels, 'off',
     level => onChange({ ...shown, level }));
-  const button = accEl('button');
-  const label = accEl('span', 'label', t('accounts.model'));
-  const field = accEl('div', 'form-field');
+  const button = newEl('button');
+  const label = newEl('span', 'label', t('accounts.model'));
+  const field = newEl('div', 'form-field');
   field.append(button);
-  const body = accEl('div', 'page-text email__text');
+  const body = newEl('div', 'page-text email__text');
   let hint = null;
 
   const fill = analysis => {
@@ -905,48 +905,48 @@ const scheduleRenderEmailMatches = oncePerFrame(() => {
 
 function buildEmailMatches() {
   const els = email.els;
-  els.box = accEl('div', 'email__box');
+  els.box = newEl('div', 'email__box');
 
-  els.matchesHead = accEl('div', 'section-head', t('email.matches'));
+  els.matchesHead = newEl('div', 'section-head', t('email.matches'));
   els.auto = accSeg(t('email.matches'), [[true, t('email.auto_update')], [false, t('email.manual')]], email.auto, auto => {
     email.auto = auto;
     if (auto && emailIsStale()) emailSearch();
     scheduleRenderEmailMatches();
   });
-  els.refresh = accEl('button', 'icon-btn');
+  els.refresh = newEl('button', 'icon-btn');
   els.refresh.append(iconEl('#i-arrow-sync'));
   els.refresh.type = 'button';
   els.refresh.title = t('email.update_matches');
   els.refresh.addEventListener('click', emailSearch);
   els.matchesHead.append(els.auto, els.refresh);
 
-  els.stale = accEl('div', 'email__stale', t('email.stale'));
-  const update = accEl('button', 'btn btn--primary', t('email.update'));
+  els.stale = newEl('div', 'email__stale', t('email.stale'));
+  const update = newEl('button', 'btn btn--primary', t('email.update'));
   update.type = 'button';
   update.addEventListener('click', emailSearch);
   els.stale.append(update);
-  els.matchesError = accEl('div', 'error-note');
-  els.empty = accEl('div', 'page-text email__empty');
+  els.matchesError = newEl('div', 'error-note');
+  els.empty = newEl('div', 'page-text email__empty');
 
-  els.count = accEl('div', 'email__count');
-  els.countTotal = accEl('span', 'subtitle');
-  els.countParts = accEl('span', 'meta');
-  els.countState = accEl('span', 'meta push');
+  els.count = newEl('div', 'email__count');
+  els.countTotal = newEl('span', 'subtitle');
+  els.countParts = newEl('span', 'meta');
+  els.countState = newEl('span', 'meta push');
   els.count.append(els.countTotal, els.countParts, els.countState);
-  els.truncated = accEl('div', 'note email__note');
+  els.truncated = newEl('div', 'note email__note');
 
-  els.select = accEl('div', 'select-bar');
+  els.select = newEl('div', 'select-bar');
   for (const [which, name] of [['new', t('email.select.new')], ['all', t('email.select.all')], ['none', t('email.select.none')]]) {
-    const button = accEl('button', '', name);
+    const button = newEl('button', '', name);
     button.type = 'button';
     button.addEventListener('click', () => emailSelect(which));
     els.select.append(button);
   }
-  els.select.append(accEl('span', 'select-bar__note', t('email.select_note')));
+  els.select.append(newEl('span', 'select-bar__note', t('email.select_note')));
 
-  els.list = accEl('div', 'email__list');
+  els.list = newEl('div', 'email__list');
   els.rows = keyedList(match => match.id, match => emailRow(match.id));
-  els.noMatches = accEl('div', 'page-text email__empty', t('email.no_matches'));
+  els.noMatches = newEl('div', 'page-text email__empty', t('email.no_matches'));
   buildEmailPager();
   buildEmailFooter();
   els.matches.append(els.box, els.footer);
@@ -999,12 +999,12 @@ function fillEmailRows(matches) {
 }
 
 function emailRow(id) {
-  const el = pressable(accEl('div', 'list-row email__row'));
-  const box = accEl('span', 'check');
-  const subject = accEl('span', 'row-title');
-  const date = accEl('span', 'meta email__date-cell');
-  const from = accEl('span', 'meta email__from');
-  const status = accEl('span', 'label email__status');
+  const el = pressable(newEl('div', 'list-row email__row'));
+  const box = newEl('span', 'check');
+  const subject = newEl('span', 'row-title');
+  const date = newEl('span', 'meta email__date-cell');
+  const from = newEl('span', 'meta email__from');
+  const status = newEl('span', 'label email__status');
   el.append(box, subject, date, from, status);
   el.addEventListener('click', () => emailToggle(id));
   const fill = match => {
@@ -1030,16 +1030,16 @@ function emailSender(from) {
 
 function buildEmailPager() {
   const els = email.els;
-  els.pager = accEl('div', 'meta email__pager');
+  els.pager = newEl('div', 'meta email__pager');
   const step = (label, title, by) => {
-    const button = accEl('button', 'btn', label);
+    const button = newEl('button', 'btn', label);
     button.type = 'button';
     titled(button, title);
     button.addEventListener('click', () => emailShowPage(email.page + by));
     return button;
   };
   els.previous = step('\u2039', t('email.previous_page'), -1);
-  els.pageOf = accEl('span', '');
+  els.pageOf = newEl('span', '');
   els.next = step('\u203a', t('email.next_page'), 1);
   els.pager.append(els.previous, els.pageOf, els.next);
 }
@@ -1055,17 +1055,17 @@ function fillEmailPager() {
 
 function buildEmailFooter() {
   const els = email.els;
-  els.footer = accEl('div', 'email__footer');
+  els.footer = newEl('div', 'email__footer');
   els.fetch = null;
   els.fetchFor = null;
-  els.cancel = accEl('button', 'btn btn--ghost', t('field.cancel'));
+  els.cancel = newEl('button', 'btn btn--ghost', t('field.cancel'));
   els.cancel.type = 'button';
   els.cancel.title = shortcutText('Escape');
   els.cancel.addEventListener('click', closeEmailPage);
-  els.replacing = accEl('div', 'note email__warning');
-  els.readingBlocked = accEl('div', 'note email__warning', t('email.reading_blocked'));
-  els.analysisBlocked = accEl('div', 'note email__warning', t('email.analysis_blocked'));
-  els.fetchError = accEl('div', 'error-note');
+  els.replacing = newEl('div', 'note email__warning');
+  els.readingBlocked = newEl('div', 'note email__warning', t('email.reading_blocked'));
+  els.analysisBlocked = newEl('div', 'note email__warning', t('email.analysis_blocked'));
+  els.fetchError = newEl('div', 'error-note');
 }
 
 function fillEmailFooter() {
@@ -1079,7 +1079,7 @@ function fillEmailFooter() {
   const armedFor = replacing && canFetch ? replace.join(' ') : '';
   if (!els.fetch || els.fetchFor !== armedFor) {
     els.fetchFor = armedFor;
-    els.fetch = accEl('button', 'btn btn--primary');
+    els.fetch = newEl('button', 'btn btn--primary');
     els.fetch.type = 'button';
     els.fetch.title = shortcutText('Ctrl+Enter');
     if (armedFor) {

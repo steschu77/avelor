@@ -3,7 +3,7 @@
 // deletes and reloads, each a host round trip that ends in a published
 // selection (`commitExistingSelection`, model/selection.js); joining and
 // leaving threads and projects, labels, links and the entity edits as
-// requests of their own (`joinThreadLocal`, ..., `editEntityLocal`).
+// requests of their own (`joinThread`, ..., `editEntity`).
 // The panel's drops and buttons (features/panel/panel.js), the table, the
 // sidebar and the project header (features/sidebar.js, features/header.js)
 // and the Linked tab send them.
@@ -103,7 +103,7 @@ export function selectionWithout(doc_id, thread_id) {
 
 // ----------------------------------------------------------------------------
 // Makes `doc_id` a member of `thread_id` and selects it there.
-export function joinThreadLocal(doc_id, thread_id) {
+export function joinThread(doc_id, thread_id) {
   const doc = entities.get(doc_id);
   if (!doc || doc.threads?.includes(thread_id)) return;
 
@@ -116,7 +116,7 @@ export function joinThreadLocal(doc_id, thread_id) {
 // menu, or the card dragged onto the table). A thread left with fewer than two members
 // is dissolved by the host. See `selectionWithout` for what is selected
 // afterwards.
-export function leaveThreadLocal(doc_id, thread_id) {
+export function leaveThread(doc_id, thread_id) {
   const doc = entities.get(doc_id);
   if (!doc || !thread_id || !doc.threads?.includes(thread_id)) return;
 
@@ -128,20 +128,20 @@ export function leaveThreadLocal(doc_id, thread_id) {
 // or its group row in the Documents lens); nothing is published, the cards
 // follow the entity's push. `step`: the group it is one step with
 // (`newGroup`).
-export function joinProjectLocal(doc_id, project_id, step = undefined) {
+export function joinProject(doc_id, project_id, step = undefined) {
   const doc = entities.get(doc_id);
   if (!doc || doc.projects?.includes(project_id)) return;
 
-  editEntityLocal(doc_id, { project: { join: project_id } }, step);
+  editEntity(doc_id, { project: { join: project_id } }, step);
 }
 
 // ----------------------------------------------------------------------------
 // Removes `doc_id` from the project `project_id`; nothing is published.
-export function leaveProjectLocal(doc_id, project_id) {
+export function leaveProject(doc_id, project_id) {
   const doc = entities.get(doc_id);
   if (!doc || !doc.projects?.includes(project_id)) return;
 
-  editEntityLocal(doc_id, { project: { leave: project_id } });
+  editEntity(doc_id, { project: { leave: project_id } });
 }
 
 // ----------------------------------------------------------------------------
@@ -149,7 +149,7 @@ export function leaveProjectLocal(doc_id, project_id) {
 // `dropped_id`, titled after the target; its projects are its members'
 // (vault.md#thread). The host writes the thread file next to the target.
 // Selects the target in the new thread.
-export function createThreadLocal(target_id, dropped_id) {
+export function createThread(target_id, dropped_id) {
   const target = entities.get(target_id);
   const dropped = entities.get(dropped_id);
   if (!target || !dropped || target_id === dropped_id) return;
@@ -162,40 +162,40 @@ export function createThreadLocal(target_id, dropped_id) {
 // ----------------------------------------------------------------------------
 // Set `doc_id`'s labels to `labels`; the host writes them and pushes the
 // entity back, which the cards follow. Nothing is published.
-export function setLabelsLocal(doc_id, labels) {
-  editEntityLocal(doc_id, { labels });
+export function setLabels(doc_id, labels) {
+  editEntity(doc_id, { labels });
 }
 
 // Link `id` to `to`, null to remove its link; the host writes it and pushes
 // the entity back, which the cards follow. Nothing is published.
-export function setLinkLocal(id, to, step = undefined) {
-  return editEntityLocal(id, { link: to }, step);
+export function setLink(id, to, step = undefined) {
+  return editEntity(id, { link: to }, step);
 }
 
 // Title `id` `title`, an empty one removing it; the host pushes it back.
 // `select` as `structureCall`'s: the selection as it is, published.
-export function setTitleLocal(id, title, select = () => store.getState()) {
-  editEntityLocal(id, { title }, undefined, select);
+export function setTitle(id, title, select = () => store.getState()) {
+  editEntity(id, { title }, undefined, select);
 }
 
 // Link the transaction `transaction` of the statement `statement` to `to`, null to
 // remove its link; the host writes the statement and pushes it back. The
 // selection stays.
-export function setTransactionLinkLocal(statement, transaction, to, step = undefined) {
+export function setTransactionLink(statement, transaction, to, step = undefined) {
   return structureCall('set_transaction_link', { id: statement, transaction, to }, () => store.getState(), step);
 }
 
 // Unpair the transfer whose half is the transaction `transaction` of the statement
 // `statement`: both halves count in In and Out again. The host writes both
 // statements and pushes them back. The selection stays.
-export function unpairTransferLocal(statement, transaction) {
+export function unpairTransfer(statement, transaction) {
   structureCall('unpair_transfer', { id: statement, transaction }, () => store.getState());
 }
 
 // Pair the transaction `transaction` of the statement `statement` with `other`
 // (`{ id: statement, transaction }`) as a transfer's two halves; the host writes
 // both statements and pushes them back. The selection stays.
-export function pairTransferLocal(statement, transaction, other) {
+export function pairTransfer(statement, transaction, other) {
   structureCall('pair_transfer', { id: statement, transaction, other }, () => store.getState());
 }
 
@@ -203,21 +203,21 @@ export function pairTransferLocal(statement, transaction, other) {
 // recurring payment `to`, null taking them out of theirs; the host writes
 // each statement once and pushes it back. The selection stays. `step`: the
 // group it is one step with (`newGroup`).
-export function setTransactionRecurringPaymentLocal(transactions, to, step = undefined) {
+export function setTransactionRecurringPayment(transactions, to, step = undefined) {
   structureCall('set_transaction_recurring_payment', { transactions, to }, () => store.getState(), step);
 }
 
 // Change the bank account `id`'s fields in `change` (`set_bank_account`: its
 // bank, number, kind or holder, an empty one removing it); the host pushes it
 // back. Nothing is published, so a field keeps the focus.
-export function setBankAccountLocal(id, change) {
+export function setBankAccount(id, change) {
   structureCall('set_bank_account', { entity: id, ...change });
 }
 
 // Write the recurring payment `id`'s role as `recurring` (vault.md#recurring);
 // the host pushes the entity back. Nothing is published, so a field keeps
 // the focus. `step`: the group it is one step with (`newGroup`).
-export function setRecurringPaymentLocal(id, recurring, step = undefined) {
+export function setRecurringPayment(id, recurring, step = undefined) {
   structureCall('set_recurring_payment', { id, recurring_payment: recurring }, null, step);
 }
 
@@ -225,7 +225,7 @@ export function setRecurringPaymentLocal(id, recurring, step = undefined) {
 // the documents that meet what it expects, ...; the host pushes the project
 // back, which its header follows. No selection is published, so the cards
 // aren't rebuilt. `step`: the group it is one step with (`newGroup`).
-export function setProjectLocal(id, project, step = undefined) {
+export function setProject(id, project, step = undefined) {
   structureCall('set_project', { id, project }, null, step);
 }
 
@@ -238,15 +238,15 @@ export function setProjectLocal(id, project, step = undefined) {
 // the cards, the lenses and the dashboard follow; the selection stays as it
 // is, published again only with `select` (`structureCall`). `step`: the group
 // it is one step with (`newGroup`).
-export function editEntityLocal(id, change, step = undefined, select = null) {
+export function editEntity(id, change, step = undefined, select = null) {
   return structureCall('edit_entities', { ids: [id], change }, select, step);
 }
 
 // Write the entity `id`'s own `fields` by path (vault.md#record): `key`,
 // `role.key`, or `role.<item id>.key` of a list's item, null removing it,
 // a map under an item id not there adding the item.
-export function setFieldsLocal(id, fields) {
-  editEntityLocal(id, { fields });
+export function setFields(id, fields) {
+  editEntity(id, { fields });
 }
 
 // Why `edit_entities` skipped an entity, by the reason it names.

@@ -5,7 +5,7 @@
 // WebKitGTK gives the page no dropped file, and a pasted image only from
 // 2.54.1 on (architecture.md#platforms).
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { newGroup } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { entities } from '../../model/entities.js';
@@ -18,7 +18,7 @@ import { informUndoable } from '../../ui/statusbar.js';
 
 // The button of the card `doc_id`, shown by `renderPhotoButton`.
 export function photoButton(doc_id) {
-  const button = accEl('button', 'face-btn');
+  const button = newEl('button', 'face-btn');
   button.type = 'button';
   button.hidden = true;
   button.dataset.id = doc_id;

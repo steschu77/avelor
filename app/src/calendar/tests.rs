@@ -77,11 +77,11 @@ fn ended(sent: &[Value]) -> &Value {
 // ----------------------------------------------------------------------------
 /// A sync of `CAL` that has started, planned with `events`; its job.
 fn begin(h: &mut Harness, events: HashMap<PathBuf, (Id, String)>) -> Id {
-    let job_id = h
+    let job = h
         .app
         .start_job(&crate::calendar::SYNC, Text::new("email.fetching"), 1);
     h.app.calendar.sync = Some(CalendarSync {
-        job_id,
+        job,
         account: connected(),
         source: "cal1".into(),
         name: "Family".into(),
@@ -90,7 +90,7 @@ fn begin(h: &mut Harness, events: HashMap<PathBuf, (Id, String)>) -> Id {
         auto_sync: false,
     });
     h.take();
-    job_id
+    job
 }
 
 // ----------------------------------------------------------------------------
@@ -156,7 +156,7 @@ fn a_sync_writes_its_events_and_finishes_the_accounts_sync() {
     let calendar = calendar_entity(&mut h.app, connected(), &source).unwrap();
     assert_eq!(calendar.to_string(), CAL, "found, not made again");
 
-    let job_id = begin(&mut h, HashMap::new());
+    let job = begin(&mut h, HashMap::new());
     let output = SyncOutput {
         effects: vec![
             Effect::CreateLocal {
@@ -175,7 +175,7 @@ fn a_sync_writes_its_events_and_finishes_the_accounts_sync() {
         ],
         report: Report::default(),
     };
-    apply(&mut h.app, job_id, Ok(output));
+    apply(&mut h.app, job, Ok(output));
     h.run_queue();
     let sent = parse(&h.take());
     assert_eq!(
@@ -217,7 +217,7 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
     let entry = h.app.vault.index().entry(&id).unwrap();
     let path = entry.local().to_path_buf();
     let planned = calendar_sync::snapshot(&payload_of(entry.doc()));
-    let job_id = begin(&mut h, HashMap::from([(path.clone(), (id, planned))]));
+    let job = begin(&mut h, HashMap::from([(path.clone(), (id, planned))]));
     let output = SyncOutput {
         effects: vec![Effect::Conflict {
             path,
@@ -229,7 +229,7 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
             ..Report::default()
         },
     };
-    apply(&mut h.app, job_id, Ok(output));
+    apply(&mut h.app, job, Ok(output));
     h.run_queue();
     let sent = parse(&h.take());
 
@@ -255,12 +255,12 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
 // ----------------------------------------------------------------------------
 /// Apply `effect` as the sync of `CAL` planned with the event `id` at `path`.
 fn sync_effect(h: &mut Harness, path: PathBuf, id: Id, effect: Effect) {
-    let job_id = begin(h, HashMap::from([(path, (id, String::new()))]));
+    let job = begin(h, HashMap::from([(path, (id, String::new()))]));
     let output = SyncOutput {
         effects: vec![effect],
         report: Report::default(),
     };
-    apply(&mut h.app, job_id, Ok(output));
+    apply(&mut h.app, job, Ok(output));
     h.run_queue();
     h.take();
 }
@@ -372,7 +372,7 @@ fn a_recurring_event_takes_googles_instances_and_its_conflict_copy_doesnt() {
     let entry = h.app.vault.index().entry(&id).unwrap();
     let path = entry.local().to_path_buf();
     let planned = calendar_sync::snapshot(&payload_of(entry.doc()));
-    let job_id = begin(&mut h, HashMap::from([(path.clone(), (id, planned))]));
+    let job = begin(&mut h, HashMap::from([(path.clone(), (id, planned))]));
     let as_recurring = |instance: GoogleEvent| GoogleEvent {
         summary: Some("Dentist at 10".into()),
         location: None,
@@ -398,7 +398,7 @@ fn a_recurring_event_takes_googles_instances_and_its_conflict_copy_doesnt() {
         }],
         report: Report::default(),
     };
-    apply(&mut h.app, job_id, Ok(output));
+    apply(&mut h.app, job, Ok(output));
     h.run_queue();
     let sent = parse(&h.take());
     assert_eq!(
@@ -756,7 +756,7 @@ fn googles_kind_of_event_is_kept_and_a_kept_one_locked() {
     let path = entry.local().to_path_buf();
     let planned = calendar_sync::snapshot(&payload_of(entry.doc()));
     let set_remote = |h: &mut Harness, kind: Option<&str>| {
-        let job_id = begin(h, HashMap::from([(path.clone(), (id, planned.clone()))]));
+        let job = begin(h, HashMap::from([(path.clone(), (id, planned.clone()))]));
         let remote = GoogleEvent {
             event_type: kind.map(str::to_string),
             ..google_event()
@@ -772,7 +772,7 @@ fn googles_kind_of_event_is_kept_and_a_kept_one_locked() {
             }],
             report: Report::default(),
         };
-        apply(&mut h.app, job_id, Ok(output));
+        apply(&mut h.app, job, Ok(output));
         h.run_queue();
         h.take();
         fs::read_to_string(h.vault().join(&path)).unwrap()
@@ -1026,7 +1026,7 @@ fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
 
     let (job, events) = planned(&h, true);
     let path = job.calendar.events[0].path.clone();
-    let job_id = begin(&mut h, events);
+    let job = begin(&mut h, events);
     let output = SyncOutput {
         effects: vec![Effect::CancelTrashed {
             path,
@@ -1037,7 +1037,7 @@ fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
             ..Report::default()
         },
     };
-    apply(&mut h.app, job_id, Ok(output));
+    apply(&mut h.app, job, Ok(output));
     h.run_queue();
     let sent = parse(&h.take());
     assert_eq!(shown(&ended(&sent)["data"]["summary"]), "1 deleted");
@@ -1075,7 +1075,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
     let come_back = |h: &mut Harness| {
         let (job, events) = planned(h, true);
         let path = job.calendar.events[0].path.clone();
-        let job_id = begin(h, events);
+        let job = begin(h, events);
         let output = SyncOutput {
             effects: vec![Effect::RestoreLocal {
                 path,
@@ -1085,7 +1085,7 @@ fn a_deleted_event_changed_in_google_comes_back_from_the_trash() {
             }],
             report: Report::default(),
         };
-        apply(&mut h.app, job_id, Ok(output));
+        apply(&mut h.app, job, Ok(output));
         h.run_queue();
         parse(&h.take())
     };
@@ -1161,10 +1161,10 @@ fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
     assert!(h.app.calendar.auto.listing.is_none(), "not due yet");
 
     h.app.calendar.auto.next.clear();
-    let job_id = begin(&mut h, HashMap::new());
+    let job = begin(&mut h, HashMap::new());
     tick::<CalendarAutoSync>(&mut h.app, now);
     assert!(h.app.calendar.auto.listing.is_none(), "a sync runs");
-    apply(&mut h.app, job_id, Err(Error::Cancelled));
+    apply(&mut h.app, job, Err(Error::Cancelled));
 
     // Opening the vault again: the indexing runs first.
     let root = h.vault();
@@ -1216,7 +1216,7 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     let manual = begin(&mut h, HashMap::new());
     answered::<CalendarAutoSync>(&mut h.app, key.clone(), root, listed(true));
     let sync = h.app.calendar.sync.as_ref().unwrap();
-    assert_eq!(sync.job_id, manual, "the running sync goes on");
+    assert_eq!(sync.job, manual, "the running sync goes on");
     let next = h.app.calendar.auto.next[&key];
     assert!(next <= DateTime::now(), "again at the next tick");
 }
@@ -1254,9 +1254,9 @@ fn an_auto_syncs_failures_are_shown_until_a_run_succeeds() {
         },
     };
     let run = |h: &mut Harness, output: SyncOutput| {
-        let job_id = begin(h, HashMap::new());
+        let job = begin(h, HashMap::new());
         h.app.calendar.sync.as_mut().unwrap().auto_sync = true;
-        apply(&mut h.app, job_id, Ok(output));
+        apply(&mut h.app, job, Ok(output));
         h.run_queue();
         let sent = parse(&h.take());
         sent.iter().filter(|m| m["ev"] == "notice").count()

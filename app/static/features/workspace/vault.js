@@ -4,7 +4,7 @@
 // Also `switchVault` and `revealVault`, which the sidebar's vault menu
 // offers too.
 
-import { accEl, placeChildren } from '../../core/dom.js';
+import { newEl, placeChildren } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 
 import { newGroup, rpcCall } from '../../core/rpc.js';
@@ -42,21 +42,21 @@ const render = registerView({
 });
 
 function buildVault(open) {
-  els.page = accEl('div', 'page vault');
+  els.page = newEl('div', 'page vault');
   if (!open) {
-    els.page.append(accEl('div', 'page-title', t('workspace.vault')),
-      accEl('div', 'page-text', t('vault.none_text')),
+    els.page.append(newEl('div', 'page-title', t('workspace.vault')),
+      newEl('div', 'page-text', t('vault.none_text')),
       vaultButtons());
     return els.page;
   }
-  els.name = accEl('div', 'page-title');
-  els.summary = accEl('span', 'meta');
-  const head = accEl('div', 'page-head');
+  els.name = newEl('div', 'page-title');
+  els.summary = newEl('span', 'meta');
+  const head = newEl('div', 'page-head');
   head.append(els.name, els.summary);
-  els.path = accEl('div', 'mono truncate-start');
+  els.path = newEl('div', 'mono truncate-start');
   els.always = [head, els.path, vaultActions()];
   els.merged = mergedPart();
-  els.errors = accEl('div', 'vault__errors');
+  els.errors = newEl('div', 'vault__errors');
   els.errorsOf = null;
   return els.page;
 }
@@ -80,15 +80,15 @@ function vaultSummary({ vault_state, files_total }) {
 
 // The open vault's Show in folder, Rebuild index and Switch vault.
 function vaultActions() {
-  const actions = accEl('div', 'vault__actions');
-  const reveal = accEl('button', 'btn', t('sidebar.show_in_folder'));
+  const actions = newEl('div', 'vault__actions');
+  const reveal = newEl('button', 'btn', t('sidebar.show_in_folder'));
   reveal.type = 'button';
   reveal.addEventListener('click', revealVault);
-  const rebuild = accEl('button', 'btn', t('vault.rebuild'));
+  const rebuild = newEl('button', 'btn', t('vault.rebuild'));
   rebuild.type = 'button';
   rebuild.title = t('vault.rebuild_title');
   rebuild.addEventListener('click', rebuildIndex);
-  const change = accEl('button', 'btn', t('sidebar.switch_vault'));
+  const change = newEl('button', 'btn', t('sidebar.switch_vault'));
   change.type = 'button';
   change.addEventListener('click', switchVault);
   actions.append(reveal, rebuild, change);
@@ -98,12 +98,12 @@ function vaultActions() {
 // The contacts merged into others, whose old ids still find the kept ones
 // (vault.md#contact), how many entries still name them, and Tidy up.
 function mergedPart() {
-  const part = accEl('div', 'vault__merged');
-  els.mergedCount = accEl('span', 'section-head__note');
-  const head = accEl('div', 'label section-head', t('vault.merged'));
+  const part = newEl('div', 'vault__merged');
+  els.mergedCount = newEl('span', 'section-head__note');
+  const head = newEl('div', 'label section-head', t('vault.merged'));
   head.append(els.mergedCount);
-  els.named = accEl('div', 'meta');
-  els.tidy = accEl('button', 'btn', t('vault.tidy'));
+  els.named = newEl('div', 'meta');
+  els.tidy = newEl('button', 'btn', t('vault.tidy'));
   els.tidy.type = 'button';
   els.tidy.addEventListener('click', tidyContacts);
   part.append(head, els.named, els.tidy);
@@ -142,13 +142,13 @@ function namedText({ rewritten, kept }) {
 // each list of them.
 function fillErrors(errors) {
   els.errorsOf = errors;
-  const head = accEl('div', 'label section-head', t('vault.unreadable_files'));
-  head.append(accEl('span', 'section-head__note', String(errors.length)));
+  const head = newEl('div', 'label section-head', t('vault.unreadable_files'));
+  head.append(newEl('span', 'section-head__note', String(errors.length)));
   els.errors.replaceChildren(head, ...errors.map(({ path, error }) => {
-    const row = accEl('div', 'list-row vault__file');
-    const name = accEl('span', 'mono truncate-start', path);
+    const row = newEl('div', 'list-row vault__file');
+    const name = newEl('span', 'mono truncate-start', path);
     name.title = path;
-    row.append(name, accEl('span', 'meta', error));
+    row.append(name, newEl('span', 'meta', error));
     return row;
   }));
 }

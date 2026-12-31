@@ -2,13 +2,13 @@
 // open tasks due as chips (today also counts the overdue ones); a chip's
 // click selects its day and its card in the panel's day stack
 // (features/panel/panel.js's `renderDay`, scrolled to with its
-// `scrollIntoView`). The events, their recurring events expanded, and the tasks due
+// `scrollToCard`). The events, their recurring events expanded, and the tasks due
 // are model/calendar.js's, a task's tag features/panel/details.js's, the
 // selection features/selection.js's; the lens registers itself
 // (features/lenses/registry.js). A planned event (tentative) is hatched, and
 // a trip's part has its own icon (`docIcon`).
 
-import { $, accEl, pressable } from '../../core/dom.js';
+import { $, newEl, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import { MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, everyMidnight, monthEndOf, monthStartOf, sameDay, weekStartOf } from '../../core/format.js';
 import { store } from '../../model/state.js';
@@ -20,7 +20,7 @@ import { dueTag, taskTag } from '../chips.js';
 import { markSelection, selectDay } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
 import { markUnread } from '../panel/schedule-field.js';
-import { refreshDay, scrollIntoView, scrollToOverdue } from '../panel/panel.js';
+import { refreshDay, scrollToCard, scrollToOverdue } from '../panel/panel.js';
 
 const calContainerEl = $('lens-calendar');
 const calHeadRowEl = $('calendar-headrow');
@@ -36,7 +36,7 @@ const markSelected = markSelection(calWeeksContainerEl);
 export function initCalendarLens() {
   // Monday first (5 Jan 2026 was a Monday), the weekend last.
   for (let i = 0; i < 7; i++) {
-    const dayEl = accEl('div', '', WEEKDAY.format(new Date(2026, 0, 5 + i)));
+    const dayEl = newEl('div', '', WEEKDAY.format(new Date(2026, 0, 5 + i)));
     if (i >= 5) {
       dayEl.classList.add('is-weekend');
     }
@@ -104,7 +104,7 @@ function renderCalendar() {
   const today = dayStart(new Date());
   const overdue = allTasks.filter(task => task.due < today).length;
   for (let weekStart = start; weekStart < end; weekStart = addDays(weekStart, 7)) {
-    const row = accEl('div', 'cal__week');
+    const row = newEl('div', 'cal__week');
     for (let i = 0; i < 7; i++) {
       const d = addDays(weekStart, i);
       const isToday = sameDay(d, today);
@@ -132,13 +132,13 @@ function renderCalendar() {
 // first counts the overdue tasks; a click on the count shows them, at the
 // end of today's stack.
 function monthCell(d, { events, tasks, overdue }, inMonth, isToday, isSelected) {
-  const cell = pressable(accEl('div', 'cal__day' + (inMonth ? '' : ' cal__day--out') + (isToday ? ' cal__day--today' : '')));
+  const cell = pressable(newEl('div', 'cal__day' + (inMonth ? '' : ' cal__day--out') + (isToday ? ' cal__day--today' : '')));
   cell.dataset.day = String(d.getTime());
   cell.setAttribute('aria-selected', String(isSelected));
   cell.addEventListener('click', () => {
     selectDay(d);
   });
-  const num = accEl('div', 'cal__num');
+  const num = newEl('div', 'cal__num');
   num.innerHTML = `<b>${d.getDate()}</b>`;
   cell.appendChild(num);
 
@@ -154,7 +154,7 @@ function monthCell(d, { events, tasks, overdue }, inMonth, isToday, isSelected) 
   for (const ev of events) {
     const evEl = calChip(ev.title, ev.doc_id, () => {
       selectDay(d, ev.doc_id);
-      scrollIntoView(ev.doc_id);
+      scrollToCard(ev.doc_id);
     });
 
     evEl.classList.toggle('cal__event--planned', isPlanned(ev.event));
@@ -163,7 +163,7 @@ function monthCell(d, { events, tasks, overdue }, inMonth, isToday, isSelected) 
     evEl.appendChild(calChipTitle(ev.title));
 
     if (!ev.all_day) {
-      const timeEl = accEl('span', 'cal__event-time', TIME_FORMAT.format(ev.date));
+      const timeEl = newEl('span', 'cal__event-time', TIME_FORMAT.format(ev.date));
       evEl.appendChild(timeEl);
     }
     markUnread(evEl, ev);
@@ -174,7 +174,7 @@ function monthCell(d, { events, tasks, overdue }, inMonth, isToday, isSelected) 
   for (const task of tasks) {
     const taskEl = calChip(task.title, task.doc_id, () => {
       selectDay(d, task.doc_id);
-      scrollIntoView(task.doc_id);
+      scrollToCard(task.doc_id);
     });
     taskEl.append(taskTag(task), calChipTitle(task.title));
     cell.appendChild(taskEl);
@@ -187,7 +187,7 @@ function monthCell(d, { events, tasks, overdue }, inMonth, isToday, isSelected) 
 // `id` (none: the overdue count); a click runs `onClick` instead of
 // selecting the cell's day.
 function calChip(title, id, onClick) {
-  const chip = pressable(accEl('div', 'cal__event'));
+  const chip = pressable(newEl('div', 'cal__event'));
   chip.title = title;
   if (id) chip.dataset.id = id;
   chip.addEventListener('click', e => {
@@ -199,7 +199,7 @@ function calChip(title, id, onClick) {
 
 // ----------------------------------------------------------------------------
 function calChipTitle(title) {
-  const titleEl = accEl('span', 'cal__event-title', title);
+  const titleEl = newEl('span', 'cal__event-title', title);
   return titleEl;
 }
 

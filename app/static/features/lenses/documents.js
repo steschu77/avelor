@@ -10,7 +10,7 @@
 // file owns the rows, the folds and the sort-state UI, model/entities.js
 // the entities and features/selection.js the selection.
 
-import { $, accEl, placeChildren, pressable, setAria } from '../../core/dom.js';
+import { $, newEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 
 import { registerAction } from '../../core/actions.js';
@@ -21,7 +21,7 @@ import {
   entities, knownThreads, matchesFilter, projects, projectsInOrder, projectsOf, threadMembers, threads,
 } from '../../model/entities.js';
 import { calendarDayOf } from '../../model/calendar.js';
-import { joinProjectLocal, joinThreadLocal, leaveThreadLocal } from '../../model/structure.js';
+import { joinProject, joinThread, leaveThread } from '../../model/structure.js';
 import { KIND_ICONS, docIcon, iconEl } from '../../ui/icons.js';
 import { excerptNodes, markedNodes } from '../../ui/marks.js';
 import {
@@ -44,8 +44,8 @@ const hiddenTextEl = $('doc-hidden-text');
 // rows' end under a head of their own, each a row in no group or thread
 // (the group key `FOUND`).
 const FOUND = '*found';
-const foundEl = accEl('div', 'lens-hidden docs__found');
-const foundTextEl = accEl('span', 'note');
+const foundEl = newEl('div', 'lens-hidden docs__found');
+const foundTextEl = newEl('span', 'note');
 foundEl.append(foundTextEl);
 
 // ----------------------------------------------------------------------------
@@ -206,13 +206,13 @@ function cachedRow(key, info, create) {
 
 // A cell of the name column, one level deeper per `depth`.
 function nameCell(depth) {
-  const cell = accEl('span', depth ? `docs__cell docs__cell--l${depth}` : 'docs__cell');
+  const cell = newEl('span', depth ? `docs__cell docs__cell--l${depth}` : 'docs__cell');
   return cell;
 }
 
 // A fold's chevron: a thread's is a button, a group row folds as a whole.
 function foldEl(tag) {
-  const fold = accEl(tag, 'docs__fold');
+  const fold = newEl(tag, 'docs__fold');
   if (tag === 'button') fold.type = 'button';
   fold.append(iconEl('#i-chevron-down', 'disclosure'));
   return fold;
@@ -222,16 +222,16 @@ function foldEl(tag) {
 // the filter). A click anywhere else folds it.
 function groupRow(group) {
   const el = cachedRow(groupKey(group.key), { group: group.key }, () => {
-    const row = pressable(accEl('div', 'list-row group-row'));
+    const row = pressable(newEl('div', 'list-row group-row'));
     row.dataset.group = group.key;
     const cell = nameCell(0);
     const icon = iconEl(KIND_ICONS.project.icon, 'group-row__icon');
-    const name = accEl('span', 'group-row__name');
-    const count = accEl('span', 'meta');
-    const open = accEl('button', 'tool label group-row__open', t('context.open'));
+    const name = newEl('span', 'group-row__name');
+    const count = newEl('span', 'meta');
+    const open = newEl('button', 'tool label group-row__open', t('context.open'));
     open.type = 'button';
     cell.append(foldEl('span'), icon, name, count, open);
-    row.append(cell, accEl('span'));
+    row.append(cell, newEl('span'));
     return row;
   });
   const [fold, , name, count, open] = el.firstChild.children;
@@ -247,7 +247,7 @@ function groupRow(group) {
 // The projects' groups sit in a box of their own, so a group's row stays
 // under the head only while the groups scroll, not over the entities in no
 // project after them; its end is the separator between the two.
-const projectsEl = accEl('div', 'docs__projects');
+const projectsEl = newEl('div', 'docs__projects');
 
 // A thread's row: its fold, icon, title (the words marked), "5 of 6,
 // 14/08 - 23/09" (its members shown here of all of them, and their days)
@@ -255,14 +255,14 @@ const projectsEl = accEl('div', 'docs__projects');
 function threadRow(group, item, depth, total, word_filter) {
   const key = threadKey(group, item.thread_id);
   const el = cachedRow(key, { group, thread_id: item.thread_id }, () => {
-    const row = pressable(accEl('div', 'list-row table__row'));
+    const row = pressable(newEl('div', 'list-row table__row'));
     row.dataset.thread = item.thread_id;
     const cell = nameCell(depth);
     const icon = iconEl(KIND_ICONS.thread.icon, 'table__icon');
-    const title = accEl('span', 'row-title');
-    const members = accEl('span', 'meta docs__members');
+    const title = newEl('span', 'row-title');
+    const members = newEl('span', 'meta docs__members');
     cell.append(foldEl('button'), icon, title, filesCell(), members);
-    const date = accEl('span', 'row-title docs__date');
+    const date = newEl('span', 'row-title docs__date');
     row.append(cell, date);
     return row;
   });
@@ -294,20 +294,20 @@ function memberDays(members) {
 // (ui.md#words). Any entity can be dragged into a thread or a project.
 function docRow(group, thread_id, doc, depth, word_filter) {
   const el = cachedRow(docKey(group, thread_id, doc.doc_id), { group, thread_id, doc_id: doc.doc_id }, () => {
-    const row = pressable(accEl('div', 'list-row table__row'));
+    const row = pressable(newEl('div', 'list-row table__row'));
     row.dataset.id = doc.doc_id;
     if (thread_id) row.dataset.thread = thread_id;
     row.draggable = true;
     const cell = nameCell(depth);
-    const gap = accEl('span', 'docs__gap');
+    const gap = newEl('span', 'docs__gap');
     // the dot comes last, so refilling the title keeps it
-    const title = accEl('span', 'row-title');
-    const dirtyDot = accEl('span', 'dirty-dot');
+    const title = newEl('span', 'row-title');
+    const dirtyDot = newEl('span', 'dirty-dot');
     dirtyDot.title = t('docs.unsaved');
     dirtyDot.hidden = !isDirty(doc.doc_id);
     title.appendChild(dirtyDot);
-    cell.append(gap, iconEl('', 'table__icon'), title, filesCell(), accEl('span', 'row-tag'));
-    const date = accEl('span', 'row-title docs__date');
+    cell.append(gap, iconEl('', 'table__icon'), title, filesCell(), newEl('span', 'row-tag'));
+    const date = newEl('span', 'row-title docs__date');
     row.append(cell, date);
     return row;
   });
@@ -323,7 +323,7 @@ function docRow(group, thread_id, doc, depth, word_filter) {
     let hitEl = tag.nextElementSibling;
     if (hit?.excerpt) {
       if (!hitEl) {
-        hitEl = accEl('span', 'docs__hit');
+        hitEl = newEl('span', 'docs__hit');
         tag.after(hitEl);
       }
       hitEl.replaceChildren(...excerptNodes(hit, word_filter.terms));
@@ -469,7 +469,7 @@ rowsEl.addEventListener('dragend', endDragPreview);
 // ----------------------------------------------------------------------------
 // An entity dragged (its id as `text/plain`: a row here, or a card's head
 // in the panel) and dropped on a project's row joins the project
-// (`joinProjectLocal`), on a thread's row the thread (`joinThreadLocal`,
+// (`joinProject`), on a thread's row the thread (`joinThread`,
 // which shows it there), as on a project pill or in the thread panel. The
 // row is highlighted while one is over it; other rows aren't targets.
 function dropRowOf(ev) {
@@ -485,17 +485,17 @@ dropTarget(rowsEl, {
   },
   drop: ({ el: row }, ev) => {
     const doc_id = ev.dataTransfer.getData('text/plain');
-    if (row.dataset.group) joinProjectLocal(doc_id, row.dataset.group);
-    else joinThreadLocal(doc_id, row.dataset.thread);
+    if (row.dataset.group) joinProject(doc_id, row.dataset.group);
+    else joinThread(doc_id, row.dataset.thread);
   },
 });
 
 // A card dragged out of its thread by its head (features/panel/panel.js)
 // and dropped anywhere else in the lens than on a project's or a thread's
 // row (which take it, see above: their listeners run first and cancel the
-// event) leaves the thread (`leaveThreadLocal`), as with its remove
+// event) leaves the thread (`leaveThread`), as with its remove
 // button; a row dragged within the lens isn't such a drag.
-takeMemberDrops(lensEl, leaveThreadLocal);
+takeMemberDrops(lensEl, leaveThread);
 
 // ----------------------------------------------------------------------------
 function renderSortHead() {

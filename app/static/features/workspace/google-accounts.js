@@ -4,13 +4,13 @@
 // synced calendar's Work of is its vault entity's (`workOf`); the user's own
 // Google client, in a build without one, is client.js's.
 
-import { accEl, keyedList, placeChildren } from '../../core/dom.js';
+import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { pageDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { canRun } from '../../model/state.js';
 import { accounts, entities, calendarEntityOf, parseContact } from '../../model/entities.js';
-import { editEntityLocal } from '../../model/structure.js';
+import { editEntity } from '../../model/structure.js';
 import { IMPORT_ICON, iconEl, kindName } from '../../ui/icons.js';
 import {
   detailHead, detailPane, keptFailedRetry, fillItemCard, fillStat, itemCard, notice, statCell, stats,
@@ -233,11 +233,11 @@ function fillGoogleCard(card, account) {
 // its calendars, each of which can become a source, its contacts' import, and
 // its task lists, sources likewise.
 function accessRows(account) {
-  const el = accEl('div', 'accounts__access');
+  const el = newEl('div', 'accounts__access');
   const rows = ACCOUNT_SERVICES.map(({ key, name, product }) => {
-    const row = accEl('div', 'accounts__access-row');
-    const label = accEl('div', 'accounts__service');
-    label.append(accEl('span', 'subtitle', name), accEl('span', 'label', product));
+    const row = newEl('div', 'accounts__access-row');
+    const label = newEl('div', 'accounts__service');
+    label.append(newEl('span', 'subtitle', name), newEl('span', 'label', product));
     const seg = accSeg(name, ACCOUNT_LEVELS.map(level => [level, ACCOUNT_LEVEL_NAMES[level]]), 'off',
       level => setAccountLevel(account, key, level));
     row.append(label, seg);
@@ -285,9 +285,9 @@ function fillSyncCheck(check, on, start) {
 }
 
 function syncCheck(onClick) {
-  const auto = accEl('label', 'accounts__auto');
+  const auto = newEl('label', 'accounts__auto');
   const check = checkButton(onClick);
-  auto.append(check, accEl('span', 'label', t('accounts.auto_sync')));
+  auto.append(check, newEl('span', 'label', t('accounts.auto_sync')));
   return { el: auto, check };
 }
 
@@ -295,8 +295,8 @@ function syncCheck(onClick) {
 // waits (features/import/contacts.js), and their auto-sync: a check that
 // has the host read them daily (`set_contacts_sync`).
 function contactsImport(account) {
-  const el = accEl('div', 'accounts__sub');
-  const open = accEl('button', 'btn accounts__import', t('contacts_import.open'));
+  const el = newEl('div', 'accounts__sub');
+  const open = newEl('button', 'btn accounts__import', t('contacts_import.open'));
   open.type = 'button';
   open.prepend(iconEl(IMPORT_ICON));
   open.addEventListener('click', () => openContactsImport(account));
@@ -320,12 +320,12 @@ function setContactsSync(account, enabled) {
 // is kept by its id.
 function listedSources(kind, account) {
   const texts = LISTED[kind];
-  const el = accEl('div', 'accounts__sub');
-  const label = accEl('span', 'label', texts.shown);
-  const needsClient = accEl('span', 'page-text', texts.needsClient);
-  const loading = accEl('span', 'page-text', texts.loading);
+  const el = newEl('div', 'accounts__sub');
+  const label = newEl('span', 'label', texts.shown);
+  const needsClient = newEl('span', 'page-text', texts.needsClient);
+  const loading = newEl('span', 'page-text', texts.loading);
   const failed = keptFailedRetry(() => requestListed(kind, account));
-  const none = accEl('span', 'page-text', texts.none);
+  const none = newEl('span', 'page-text', texts.none);
   const rows = keyedList(({ item }) => item.id, () => texts.row(account));
   const listed = items => {
     // Checked ones Google no longer lists stay, so they can be unchecked.
@@ -354,7 +354,7 @@ function listedSources(kind, account) {
 
 // A row's Sync now, dim while the vault is being read (`fillSyncNow`).
 function syncNowButton(onClick) {
-  const now = accEl('button', 'btn', t('sidebar.menu_sync_now'));
+  const now = newEl('button', 'btn', t('sidebar.menu_sync_now'));
   now.type = 'button';
   now.addEventListener('click', onClick);
   return now;
@@ -376,12 +376,12 @@ function fillPick(box, account, id, source) {
 // A task list's row: its check and its name; checked, its auto-sync and Sync
 // now (`syncTaskList`).
 function taskListRow(account) {
-  const el = accEl('div', 'accounts__calendar');
-  const pick = accEl('label', 'accounts__pick');
-  const box = accEl('input', 'check');
+  const el = newEl('div', 'accounts__calendar');
+  const pick = newEl('label', 'accounts__pick');
+  const box = newEl('input', 'check');
   box.type = 'checkbox';
-  const name = accEl('span');
-  const gone = accEl('span', 'label', t('accounts.not_on_google'));
+  const name = newEl('span');
+  const gone = newEl('span', 'label', t('accounts.not_on_google'));
   let shown = null; // { item, source }
   box.addEventListener('change', () => setTaskListSource(account, shown.item, box.checked));
   const now = syncNowButton(() => syncTaskList(account, shown.source.id, shown.source.name));
@@ -405,15 +405,15 @@ function taskListRow(account) {
 // its Work of, its auto-sync and Sync now (`syncCalendar`). Its controls act on the calendar
 // it was last filled with.
 function calendarRow(account) {
-  const el = accEl('div', 'accounts__calendar');
-  const pick = accEl('label', 'accounts__pick');
-  const box = accEl('input', 'check');
+  const el = newEl('div', 'accounts__calendar');
+  const pick = newEl('label', 'accounts__pick');
+  const box = newEl('input', 'check');
   box.type = 'checkbox';
-  const swatch = accEl('span', 'accounts__swatch');
-  const name = accEl('span');
-  const primary = accEl('span', 'label', t('accounts.primary'));
-  const gone = accEl('span', 'label', t('accounts.not_on_google'));
-  const readOnly = accEl('span', 'label', t('accounts.read_only'));
+  const swatch = newEl('span', 'accounts__swatch');
+  const name = newEl('span');
+  const primary = newEl('span', 'label', t('accounts.primary'));
+  const gone = newEl('span', 'label', t('accounts.not_on_google'));
+  const readOnly = newEl('span', 'label', t('accounts.read_only'));
   readOnly.title = t('accounts.read_only_title');
   const work = workOf();
   let shown = null; // { calendar, source }
@@ -446,17 +446,17 @@ function calendarRow(account) {
 // menu of the vault's contacts writes it to the vault's calendar entity
 // (`edit_entities`), whose push fills the page again.
 function workOf() {
-  const el = accEl('span', 'accounts__work');
-  const label = accEl('span', 'label', t('accounts.work_of'));
-  const name = accEl('span');
-  const button = accEl('button', 'tool');
+  const el = newEl('span', 'accounts__work');
+  const label = newEl('span', 'label', t('accounts.work_of'));
+  const name = newEl('span');
+  const button = newEl('button', 'tool');
   button.type = 'button';
   button.title = t('accounts.work_of_title');
   let calendar = null;
   button.addEventListener('click', () => {
     const owner = calendar.calendar?.['work-of'] ?? null;
     contactMenu(button, owner, ref => {
-      if (ref !== owner) editEntityLocal(calendar.doc_id, { calendar: { 'work-of': ref } });
+      if (ref !== owner) editEntity(calendar.doc_id, { calendar: { 'work-of': ref } });
     }, t('accounts.work_of'));
   });
   const fill = entity => {
@@ -473,10 +473,10 @@ function workOf() {
 // "Continue in your browser..." with Cancel, or the last error, if any:
 // what to show for `account`.
 function connectState(account) {
-  const cancel = accEl('button', 'btn', t('field.cancel'));
+  const cancel = newEl('button', 'btn', t('field.cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', cancelConnect);
-  const browser = notice('info', accEl('span', '', t('accounts.continue_in_browser')), cancel);
+  const browser = notice('info', newEl('span', '', t('accounts.continue_in_browser')), cancel);
   const error = notice('error');
   return () => {
     if (pendingConnect?.account === account) return [browser];
@@ -490,13 +490,13 @@ export function connectPane() {
   const el = detailPane();
   const top = [
     detailHead(t('accounts.connect_google_head')),
-    accEl('div', 'pane-title', t('accounts.google_account')),
-    accEl('div', 'page-text', t('accounts.connect_google_text')),
+    newEl('div', 'pane-title', t('accounts.google_account')),
+    newEl('div', 'page-text', t('accounts.connect_google_text')),
   ];
   const client = googleClientPart(render);
   const access = accessRows('new');
-  const actions = accEl('div', 'accounts__actions');
-  const signIn = accEl('button', 'btn btn--primary', t('accounts.sign_in_google'));
+  const actions = newEl('div', 'accounts__actions');
+  const signIn = newEl('button', 'btn btn--primary', t('accounts.sign_in_google'));
   signIn.type = 'button';
   signIn.addEventListener('click', () => connectGoogle('new'));
   actions.append(signIn);
@@ -525,12 +525,12 @@ function accountEntityCounts(id) {
 
 export function googlePane(id) {
   const el = detailPane();
-  const reconnect = accEl('button', 'btn');
+  const reconnect = newEl('button', 'btn');
   reconnect.type = 'button';
   reconnect.addEventListener('click', () => connectGoogle(id));
   const head = detailHead('', { button: reconnect });
   const label = head.querySelector('.label');
-  const title = accEl('div', 'pane-title');
+  const title = newEl('div', 'pane-title');
   const lastSync = statCell(t('accounts.last_sync'));
   const since = statCell(t('accounts.connected_since'));
   const inVault = statCell(t('accounts.in_vault'));

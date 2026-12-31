@@ -4,7 +4,7 @@
 // counted by kind, and the newest few. Each is there while it has something,
 // whatever the vault panel's filter shows (`entriesOf`, model/people.js).
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { TIME_FORMAT, WEEKDAY, addDays, dayStart, shortDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { eventsBetween } from '../../model/calendar.js';
@@ -44,9 +44,9 @@ registerCardBlock('parts', 'contact-parts', doc => {
 });
 
 function partEl(title, note, ...rows) {
-  const part = accEl('div', 'pane-section pane-section--ruled card-part');
-  const head = accEl('div', 'card-part__head');
-  head.append(accEl('span', 'label', title), ...(note ? [accEl('span', 'meta', note)] : []));
+  const part = newEl('div', 'pane-section pane-section--ruled card-part');
+  const head = newEl('div', 'card-part__head');
+  head.append(newEl('span', 'label', title), ...(note ? [newEl('span', 'meta', note)] : []));
   part.append(head, ...rows);
   return part;
 }
@@ -66,12 +66,12 @@ function peoplePart(doc) {
 }
 
 function personRow(person) {
-  const row = accEl('div', 'list-row linked__row');
-  const name = accEl('button', 'row-title linked__name', person.title || t('untitled'));
+  const row = newEl('div', 'list-row linked__row');
+  const name = newEl('button', 'row-title linked__name', person.title || t('untitled'));
   name.type = 'button';
   name.title = t('linked.show_it');
   name.addEventListener('click', () => selectById(person.doc_id));
-  row.append(faceEl(person), name, accEl('span', 'meta', person.contact.role ?? ''));
+  row.append(faceEl(person), name, newEl('span', 'meta', person.contact.role ?? ''));
   return refocused(row, 'person', person.doc_id);
 }
 
@@ -88,18 +88,18 @@ function nextPart(entries) {
 
 function eventRow(event) {
   const when = [WEEKDAY.format(event.date), shortDate(event.date), ...(event.all_day ? [] : [TIME_FORMAT.format(event.date)])];
-  return refocused(linkedRow(event.doc_id, { label: event.title || null, meta: accEl('span', 'meta', when.join(' ')) }), 'next', event.doc_id);
+  return refocused(linkedRow(event.doc_id, { label: event.title || null, meta: newEl('span', 'meta', when.join(' ')) }), 'next', event.doc_id);
 }
 
 // How many `entries` there are of each kind, and the newest that aren't
 // still to come.
 function vaultPart(entries) {
   if (!entries.length) return null;
-  const kinds = accEl('div', 'contact-parts__kinds');
+  const kinds = newEl('div', 'contact-parts__kinds');
   const left = new Map();
   for (const entry of entries) left.set(kindOf(entry), (left.get(kindOf(entry)) ?? 0) + 1);
   const add = (icon, text) => {
-    const kind = accEl('span', 'meta contact-parts__kind', text);
+    const kind = newEl('span', 'meta contact-parts__kind', text);
     if (icon) kind.prepend(iconEl(icon));
     kinds.append(kind);
   };
@@ -116,7 +116,7 @@ function vaultPart(entries) {
 
 function entryRow({ doc, transaction, date }) {
   const row = linkedRow(doc.doc_id, {
-    meta: accEl('span', 'meta', shortDate(date)),
+    meta: newEl('span', 'meta', shortDate(date)),
     ...(transaction && {
       label: transactionName(transaction, pairOf(transaction)),
       onPick: () => selectTransaction(doc.doc_id, transaction.id),

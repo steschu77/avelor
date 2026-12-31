@@ -10,7 +10,7 @@
 // settings, who the user is, the layout or the day change; the selected
 // entity is marked on its rows.
 
-import { $, accEl, placeChildren } from '../../core/dom.js';
+import { $, newEl, placeChildren } from '../../core/dom.js';
 import { LONG_DATE, dayStart, everyMidnight } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { registerAction, runAction } from '../../core/actions.js';
@@ -90,12 +90,12 @@ const SECTION_CLASSES = {
 const DROP_CLASSES = { left: 'is-drop-left', right: 'is-drop-right', top: 'is-drop-top', bottom: 'is-drop-bottom' };
 
 for (const card of CARDS) {
-  const section = accEl('section', SECTION_CLASSES[card.size] ?? 'dash__section');
-  const head = accEl('div', 'section-head dash__head');
+  const section = newEl('section', SECTION_CLASSES[card.size] ?? 'dash__section');
+  const head = newEl('div', 'section-head dash__head');
   head.draggable = true;
   head.title = t('dash.drag');
-  const title = accEl('span', '', card.title);
-  const close = accEl('button', 'tool dash__close');
+  const title = newEl('span', '', card.title);
+  const close = newEl('button', 'tool dash__close');
   close.type = 'button';
   close.append(iconEl('#i-dismiss'));
   close.title = t('dash.close_card');

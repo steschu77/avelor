@@ -8,15 +8,15 @@
 // the task to renew it, with Open (`tripsShortOf`, model/trip.js). While the host can
 // write the contact a click on a row opens its fields under it, with
 // Link... and Remove. Each writes the contact's own fields by path
-// (`setFieldsLocal`), an item's as `id-documents.<its id>.<key>`.
+// (`setFields`), an item's as `id-documents.<its id>.<key>`.
 
-import { accEl, pressable } from '../../core/dom.js';
+import { newEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, parseDate, relativeDay } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { registerAction } from '../../core/actions.js';
 import { entities, vaultSettings } from '../../model/entities.js';
 import { ID_DOCUMENT_TYPES, idDocumentExtras, idDocumentIcon, idDocumentType, idDocumentState, newItemId } from '../../model/id-documents.js';
-import { setFieldsLocal } from '../../model/structure.js';
+import { setFields } from '../../model/structure.js';
 import { tripsShortOf } from '../../model/trip.js';
 import { COPIED_MS, copyText } from '../../ui/clipboard.js';
 import { armedButton } from '../../ui/confirm.js';
@@ -46,11 +46,11 @@ function idDocumentsPart(doc, redraw) {
   const items = doc?.['id-documents'] ?? [];
   if (!items.length) return null;
   const [note, why] = REACH[doc.classification ?? vaultSettings().classification ?? 'open'] ?? REACH.sealed;
-  const privacy = accEl('span', 'meta private', t('id_documents.private', { note }));
+  const privacy = newEl('span', 'meta private', t('id_documents.private', { note }));
   privacy.prepend(iconEl('#i-lock-closed'));
   privacy.title = why;
-  const head = accEl('div', 'card-part__head');
-  head.append(accEl('span', 'label', t('id_documents.head')), privacy);
+  const head = newEl('div', 'card-part__head');
+  head.append(newEl('span', 'label', t('id_documents.head')), privacy);
   if (doc.writable) head.append(addButton(doc));
   const short = tripsShortOf(doc.doc_id);
   return [head, ...items.flatMap((item, i) => idDocumentEls(doc, item, item.id ?? String(i), short.get(String(item.id)) ?? [], redraw))];
@@ -67,16 +67,16 @@ const pathOf = (key, field) => (field ? `id-documents.${key}.${field}` : `id-doc
 // its dates at the end. A click on it opens its fields, or closes them.
 function idDocumentEls(doc, item, key, trips, redraw) {
   const open = doc.writable && editing?.contact === doc.doc_id && editing.key === key;
-  const row = accEl('div', ['id-document', trips.length && 'id-document--gap', doc.writable && 'is-writable'].filter(Boolean).join(' '));
-  const main = accEl('span', 'id-document__main', idDocumentType(item.type));
-  const line = accEl('span', 'id-document__line');
+  const row = newEl('div', ['id-document', trips.length && 'id-document--gap', doc.writable && 'is-writable'].filter(Boolean).join(' '));
+  const main = newEl('span', 'id-document__main', idDocumentType(item.type));
+  const line = newEl('span', 'id-document__line');
   if (item.number) line.append(...numberEls(String(item.number)));
   const about = [...idDocumentExtras(item), item['issued-by'], item.country].filter(Boolean).join(' \u00b7 ');
-  if (about) line.append(accEl('span', 'meta id-document__about', about));
+  if (about) line.append(newEl('span', 'meta id-document__about', about));
   if (line.childNodes.length) main.append(line);
   const links = linkedIds(item);
   if (links.length) {
-    const chips = accEl('span', 'id-document__links');
+    const chips = newEl('span', 'id-document__links');
     chips.append(...links.map(id => linkEl(doc, item, key, id)));
     main.append(chips);
   }
@@ -102,7 +102,7 @@ function numberEls(number) {
       copy.textContent = t('clipboard.copy');
     }, COPIED_MS);
   });
-  return [accEl('span', 'id-document__number', number), copy];
+  return [newEl('span', 'id-document__number', number), copy];
 }
 
 // "Runs out before Summer with Oma 2027 ends 07/18/2027 \u00b7 Renew Maya's
@@ -112,19 +112,19 @@ function gapEl([{ trip, end, task }, ...more]) {
   const title = task?.title || t('untitled');
   if (task) parts.push(task.due && !isNaN(task.due) ? t('id_documents.task_due', { title, due: DATE_FORMAT.format(task.due) }) : title);
   if (more.length) parts.push(t('id_documents.more_trips', { n: more.length }));
-  return accEl('span', 'meta id-document__gap', parts.join(' \u00b7 '));
+  return newEl('span', 'meta id-document__gap', parts.join(' \u00b7 '));
 }
 
 // Its expiry ("to 09/02/2027", "ran out 01/02/2026"), then with a trip it
 // runs out before Open, the task to renew it or else the trip; else "runs
 // out in 30 days" once `SOON_DAYS` are left, else when it was issued.
 function endEl(item, gap) {
-  const end = accEl('span', 'id-document__end');
+  const end = newEl('span', 'id-document__end');
   const state = idDocumentState(item);
   if (state.expiry) {
     const day = DATE_FORMAT.format(state.expiry);
-    end.append(state.expired ? accEl('span', 'meta is-expired', t('id_documents.ran_out', { day }))
-      : accEl('span', 'meta', t('id_documents.valid_to', { day })));
+    end.append(state.expired ? newEl('span', 'meta is-expired', t('id_documents.ran_out', { day }))
+      : newEl('span', 'meta', t('id_documents.valid_to', { day })));
   }
   if (gap) {
     const target = gap.task ? gap.task.doc_id : gap.trip.id;
@@ -133,23 +133,23 @@ function endEl(item, gap) {
     return end;
   }
   const issued = parseDate(item.issued ? String(item.issued).slice(0, 10) : null);
-  if (state.soon) end.append(accEl('span', 'meta is-soon', t('id_documents.runs_out', { when: relativeDay(state.expiry) })));
-  else if (issued && !isNaN(issued)) end.append(accEl('span', 'meta', t('id_documents.issued_on', { day: DATE_FORMAT.format(issued) })));
+  if (state.soon) end.append(newEl('span', 'meta is-soon', t('id_documents.runs_out', { when: relativeDay(state.expiry) })));
+  else if (issued && !isNaN(issued)) end.append(newEl('span', 'meta', t('id_documents.issued_on', { day: DATE_FORMAT.format(issued) })));
   return end;
 }
 
 // What the item links to: a chip that selects it, x unlinking it.
 function linkEl(doc, item, key, id) {
   const target = entities.get(id);
-  const chip = accEl('span', 'chip chip--link');
-  const name = accEl('button', 'chip__name', target?.title || t('untitled'));
+  const chip = newEl('span', 'chip chip--link');
+  const name = newEl('button', 'chip__name', target?.title || t('untitled'));
   name.type = 'button';
   name.addEventListener('click', () => selectById(id));
   chip.append('\u2192', iconEl(target ? docIcon(target) : ''), name);
   if (doc.writable) {
     chip.append(chipRemove(t('id_documents.unlink'), () => {
       const rest = linkedIds(item).filter(other => other !== id);
-      setFieldsLocal(doc.doc_id, { [pathOf(key, 'linked-to')]: rest.length ? rest : null });
+      setFields(doc.doc_id, { [pathOf(key, 'linked-to')]: rest.length ? rest : null });
     }));
   }
   return chip;
@@ -160,13 +160,13 @@ function linkEl(doc, item, key, id) {
 // typed), number, country, issued, expiry and issuer, each written by
 // itself on Enter or leaving it; then Link..., Remove and Done.
 function formEl(doc, item, key, redraw) {
-  const set = (field, value) => setFieldsLocal(doc.doc_id, { [pathOf(key, field)]: value || null });
+  const set = (field, value) => setFields(doc.doc_id, { [pathOf(key, field)]: value || null });
   const field = (name, label, type) => {
     const value = item[name] == null ? '' : String(item[name]);
     const input = fieldInput(type, `id-document:${key}:${name}`, type === 'date' ? value.slice(0, 10) : value, 'form-input');
     editField(input, text => set(name, type === 'date' ? text : text.trim()));
-    const el = accEl('label', 'id-document__field');
-    el.append(accEl('span', 'label', label), input);
+    const el = newEl('label', 'id-document__field');
+    el.append(newEl('span', 'label', label), input);
     return [el, input];
   };
   const [typeEl, type] = field('type', t('props.type'), 'text');
@@ -179,24 +179,24 @@ function formEl(doc, item, key, redraw) {
   const remove = toolButton(t('id_documents.remove'), t('id_documents.remove_title'), () => {});
   armedButton(remove, t('id_documents.remove_armed'), () => {
     editing = null;
-    setFieldsLocal(doc.doc_id, { [pathOf(key)]: null });
+    setFields(doc.doc_id, { [pathOf(key)]: null });
   }, `id-document:${key}`);
   const done = toolButton(t('id_documents.done'), t('id_documents.close_fields'), () => {
     editing = null;
     redraw();
   });
-  const acts = accEl('div', 'id-document__acts');
+  const acts = newEl('div', 'id-document__acts');
   acts.append(link, remove, done);
-  const form = accEl('div', 'id-document__form');
+  const form = newEl('div', 'id-document__form');
   form.append(...fields, acts);
   return form;
 }
 
 // The types the app names, offered as a type is typed.
-const typeList = accEl('datalist');
+const typeList = newEl('datalist');
 typeList.id = 'id-document-types';
 typeList.append(...ID_DOCUMENT_TYPES.map(([value]) => {
-  const option = accEl('option');
+  const option = newEl('option');
   option.value = value;
   return option;
 }));
@@ -211,7 +211,7 @@ function linkMenu(anchor, doc, item, key) {
     .sort((a, b) => (b.date?.getTime?.() ?? 0) - (a.date?.getTime?.() ?? 0));
   const itemOf = other => ({
     label: other.title || t('untitled'), icon: docIcon(other),
-    run: () => setFieldsLocal(doc.doc_id, { [pathOf(key, 'linked-to')]: [...linked, other.doc_id] }),
+    run: () => setFields(doc.doc_id, { [pathOf(key, 'linked-to')]: [...linked, other.doc_id] }),
   });
   showMenu(anchor, candidates.slice(0, 20).map(itemOf), {
     head: t('id_documents.link_head', { type: idDocumentType(item.type) }),
@@ -244,6 +244,6 @@ registerAction({ id: 'id_document.new', run: showTypes });
 function addIdDocument(doc, type) {
   const id = newItemId();
   const items = doc['id-documents'] ?? [];
-  setFieldsLocal(doc.doc_id, items.length ? { [pathOf(id)]: { type } } : { 'id-documents': [{ id, type }] });
+  setFields(doc.doc_id, items.length ? { [pathOf(id)]: { type } } : { 'id-documents': [{ id, type }] });
   editing = { contact: doc.doc_id, key: id };
 }

@@ -187,8 +187,8 @@ flowchart LR
 
 Three variants: plain (`run`), with ordered progress callbacks
 (`run_with_progress`), and superseding per channel (`run_superseding`;
-channels `connect_ai`, `google_client`, `email-preview`, `search`,
-`search-go-to`); continuations are
+channels `connect_ai`, `google_client`, `email_preview`, `search`,
+`search_go_to`); continuations are
 `FnOnce(&mut App, T)`. `run_on_catalog` and `run_superseding_on_catalog`
 run the work on the catalog's thread instead, after the changes queued
 there before it (`catalog.rs`). One OS thread per task is right without an async runtime:
@@ -197,7 +197,7 @@ queue previews behind a sign-in. `Task(Cancel)` aborts
 (`av-utils/cancel.rs`) and skips `apply` if it isn't queued yet;
 dropping a `Task` leaves its work running. A sign-in runs under a
 `Cancel` of its own (`accounts.md#design`). Continuations re-check identity themselves
-(`writing.id`, `job_id`, batch ids), because an already queued `apply`
+(`writing.id`, `job`, batch ids), because an already queued `apply`
 still runs, and so does progress queued before the abort.
 
 ### Coalesced progress <a id="progress"></a>
@@ -684,7 +684,7 @@ nothing imports `app.js`.
 
 | File | Role |
 |---|---|
-| `core/dom.js`, `core/store.js`, `core/cache.js`, `core/format.js` | `$`, the element factory `accEl` (every element `features/` and `ui/` make), `pressable` (with the keydown that presses one), `titled`, `oncePerFrame`, `placeChildren`, `keyedList`, `typing`; observable store (`setState`/`subscribe` with `Object.is`, one selector or an array of them, a subscriber's error reported as uncaught, `reportLater`); per-id content cache; the date helpers (`parseDate`, `isoInstant`, `dayStart`, `daysBetween`, `addDays`, `sameDay`, `weekStartOf`, `monthStartOf`, `monthEndOf`, `localDay`, `everyMidnight`, `relativeDay`), and every date format of the page (`TIME_FORMAT`, `MONTH_YEAR`, …, `shortDate`, `pageDate`) and the order of texts (`compareText`), in the page's locale |
+| `core/dom.js`, `core/store.js`, `core/cache.js`, `core/format.js` | `$`, the element factory `newEl` (every element `features/` and `ui/` make), `pressable` (with the keydown that presses one), `titled`, `oncePerFrame`, `placeChildren`, `keyedList`, `typing`; observable store (`setState`/`subscribe` with `Object.is`, one selector or an array of them, a subscriber's error reported as uncaught, `reportLater`); per-id content cache; the date helpers (`parseDate`, `isoInstant`, `dayStart`, `daysBetween`, `addDays`, `sameDay`, `weekStartOf`, `monthStartOf`, `monthEndOf`, `localDay`, `everyMidnight`, `relativeDay`), and every date format of the page (`TIME_FORMAT`, `MONTH_YEAR`, …, `shortDate`, `pageDate`) and the order of texts (`compareText`), in the page's locale |
 | `core/text.js` | the page's texts: `t`, a text of the run's catalog, `parts`, one with an element in it, `textOf`, one the host sent, `ordinal`, and the run's `locale` (`localization.md`) |
 | `core/rpc.js` | the protocol: `rpcCall`, `rpcOn`, `RpcError` (`api.md#the-page-side`); an undo step's group (`newGroup`) |
 | `core/actions.js`, `core/match.js` | the action registry, the commands and the keys Go to lists (`listedActions`, `keyedActions`), the one global key handler and the keys' names (`shortcutKeys`, `shortcutText`); names found by words typed (`fit`) |
@@ -702,7 +702,7 @@ nothing imports `app.js`.
 | `model/people.js` | the contacts' circles (`CIRCLES`, `circleOf`), the vault's contacts by their keys (`contactIndex`, `phoneKey`), the contact a ContactRef names (`contactOf`), whether a contact is in the vault panel's filter (`contactInScope`) and its entries there (`entriesOfContacts`, `ui.md#people`) |
 | `model/when.js` | a sketched trip's When: its window's days, its lanes and their spans, the windows that fit and what each costs in workdays (`whenOf`) |
 | `model/blueprint.js` | the shipped blueprints from the page's blueprints block (`BLUEPRINTS`, `blueprintOf`), and the block a new project of one starts with (`newProjectBlock`); a project's facts as its header shows them (`factsOf`, `withFact`), its entries (`membersOf`), what it has spent (`spentIn`), and what its checks find: the gaps, the next steps, how far it is (`checksOf`) |
-| `model/structure.js`, `model/events.js`, `model/new-entry.js` | the structural requests (`structureCall`, the panel's `joinThreadLocal`, …, `setProjectLocal`, `editEntityLocal`, `setTitleLocal`, `reloadEntity`); New's entities, made at once and what each starts with (`makeNew`, `openNew`, `forgetNew`, `panel.md#new-entries`); the host's events into the model (`entity`, `entity_deleted`, `content`, the accounts and watches, `vault`, `vault_settings`, `activated`; `forgetVault`), the only writer of the Maps |
+| `model/structure.js`, `model/events.js`, `model/new-entry.js` | the structural requests (`structureCall`, the panel's `joinThread`, …, `setProject`, `editEntity`, `setTitle`, `reloadEntity`); New's entities, made at once and what each starts with (`makeNew`, `openNew`, `forgetNew`, `panel.md#new-entries`); the host's events into the model (`entity`, `entity_deleted`, `content`, the accounts and watches, `vault`, `vault_settings`, `activated`; `forgetVault`), the only writer of the Maps |
 | `ui/icons.js`, `ui/menu.js`, `ui/confirm.js`, `ui/toolbar.js` | the icons (`KIND_ICONS`, an entity's by its kind, type or part of a trip: `docIcon`, `iconEl`) and a kind in words (`kindName`); the popup menu (`showMenu`) with its Esc, and a drop-down box that opens one (`dropBox`); the two-click confirm (`armedButton`: one armed button page-wide, which a page rebuilt on every change names by a key); the editors' toolbar, and a tool button with a label and an icon (`toolButton`) |
 | `ui/page.js`, `ui/field.js`, `ui/segmented.js`, `ui/check.js`, `ui/text-list.js`, `ui/clipboard.js` | the vault area (`openVaultOp`, `closeVaultArea`) and its pages: their Esc and Ctrl+Enter (`registerVaultPage`), `registerView`, a page declared with what it follows, its `build` and its `fill`; `focusOnPage`, a control focused while the area slides open; `replaceVaultPage`, which shows one as it opens; the parts of a list + detail page (`listDetailPage`, `pageList`, `itemCard` filled by `fillItemCard`, `markCurrent`, `addTile`, `detailPane`, `detailHead`, `stats`, `statCell` filled by `fillStat`, `notice`, `failedRetry`, `detailFooter`), a page of parts beside a list that stays (`partsPage`, `partRow`, `fillPartRow`) and the changes a page shows until the host has them (`sentDrafts`); editing in place (`editTextInPlace`), a card's fields (`fieldInput`, `editField`, a contact typed in: `contactField`), its blocks drawn anew but for the row typed in or pressed (`drawRows`), the Workspace pages' editable field (`penField`, `fillPenField`) and file patterns (`patternField`, `fillPatternField`); the segmented control (`accSeg`, pressed in place by `setSeg`; `accSegMany`), its options words or icons; a check, for what is on or off (`checkButton`, `setCheck`), its mark drawn by the CSS, as each system's font has another; a list of texts as a field (`textListField`); a text on the clipboard and the Copy beside it (`copyText`, `copyButton`) |
 | `ui/tab-strip.js` | a strip of tabs, the lens tabs and the context column's: one Tab stop, the arrow keys, Home and End (`tabStrip`), each tab tied to the part it shows (`tieTab`) |

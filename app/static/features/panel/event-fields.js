@@ -5,7 +5,7 @@
 // Where (`whereField`); a plain event's rows (`plainEventFields`) and its
 // status (`statusField`).
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import {
   DATE_FORMAT, addDays, daysBetween, durationText, isoInstant, localDay, parseDate, timeFormatIn,
   zonedInstant, zonedTime,
@@ -115,7 +115,7 @@ export function timeFields(doc, end, edit) {
     parts.push(zoneButton(`${end}:zone`, zone, next => {
       if (next !== zone) edit(zoneChange(latest(doc), end, next));
     }, issue ? issueText(issue) : null));
-    if (end === 'end' && doc.end) parts.push(accEl('span', 'meta', durationText(doc.end - doc.date)));
+    if (end === 'end' && doc.end) parts.push(newEl('span', 'meta', durationText(doc.end - doc.date)));
   }
   return parts;
 }
@@ -181,7 +181,7 @@ export function whereField(event, edit) {
 // finds it again once the block is drawn anew. With `warning`, the zone
 // isn't the one the trip arrived in (`zoneIssuesOf`), marked and said.
 function zoneButton(key, zone, onPick, warning = null) {
-  const button = accEl('button', 'tool label props__zone', zoneLabel(zone));
+  const button = newEl('button', 'tool label props__zone', zoneLabel(zone));
   button.type = 'button';
   button.title = [t('zone.another', { zone: zone.replace(/_/g, ' ') }), warning].filter(Boolean).join('\n');
   button.classList.toggle('tool--danger', Boolean(warning));

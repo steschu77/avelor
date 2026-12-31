@@ -9,7 +9,7 @@
 // (`askForVault`).
 
 import { registerAction, runAction } from '../core/actions.js';
-import { $, accEl } from '../core/dom.js';
+import { $, newEl } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { showError, store } from '../model/state.js';
@@ -31,10 +31,10 @@ function renderWelcome() {
     welcomeEl.replaceChildren();
     return;
   }
-  const col = accEl('div', 'welcome__col');
+  const col = newEl('div', 'welcome__col');
   const text = unfinished ? t('welcome.unfinished', { name: unfinished.name }) : t('welcome.text');
-  col.append(accEl('h1', 'page-title', t('welcome.title')), accEl('p', 'page-text', text));
-  const tiles = accEl('div', 'welcome__tiles');
+  col.append(newEl('h1', 'page-title', t('welcome.title')), newEl('p', 'page-text', text));
+  const tiles = newEl('div', 'welcome__tiles');
   const make = welcomeTile(t('vault.new_dots'), t('welcome.new_note'), t('welcome.new_tag'), () => {
     making = !making;
     renderWelcome();
@@ -56,15 +56,15 @@ function renderWelcome() {
       renderWelcome();
     }));
   }
-  col.append(accEl('p', 'note', t('welcome.foot')));
+  col.append(newEl('p', 'note', t('welcome.foot')));
   welcomeEl.replaceChildren(col);
   if (making) welcomeEl.querySelector('input')?.focus();
 }
 
 function welcomeTile(name, note, tag, run) {
-  const tile = accEl('button', 'tile welcome__tile');
+  const tile = newEl('button', 'tile welcome__tile');
   tile.type = 'button';
-  tile.append(accEl('span', 'subtitle', name), accEl('span', 'note', note), accEl('span', 'label', tag));
+  tile.append(newEl('span', 'subtitle', name), newEl('span', 'note', note), newEl('span', 'label', tag));
   tile.addEventListener('click', run);
   return tile;
 }
@@ -85,7 +85,7 @@ function newVault() {
     return renderWelcome();
   }
   openVaultOp('new-vault', t('vault.new_head'));
-  const page = accEl('div', 'page');
+  const page = newEl('div', 'page');
   page.append(newVaultSheet(closeVaultArea));
   replaceVaultPage(page);
   page.querySelector('input').focus();
@@ -95,11 +95,11 @@ registerAction({ id: 'vault.new', group: 'vault', title: t('vault.new_dots'), ic
 
 // New vault... and Open a vault..., where a page says it needs a vault.
 export function vaultButtons() {
-  const row = accEl('div', 'welcome__actions');
-  const make = accEl('button', 'btn btn--primary', t('vault.new_dots'));
+  const row = newEl('div', 'welcome__actions');
+  const make = newEl('button', 'btn btn--primary', t('vault.new_dots'));
   make.type = 'button';
   make.addEventListener('click', newVault);
-  const open = accEl('button', 'btn', t('vault.open_dots'));
+  const open = newEl('button', 'btn', t('vault.open_dots'));
   open.type = 'button';
   open.addEventListener('click', openVault);
   row.append(make, open);
@@ -154,19 +154,19 @@ document.addEventListener('click', e => {
 // on the sheet. `cancel()` closes it.
 function newVaultSheet(cancel) {
   let parent = store.getState().vaults_in;
-  const sheet = accEl('div', 'welcome__sheet');
-  const form = accEl('div', 'form-grid');
-  const name = accEl('input', 'form-input');
+  const sheet = newEl('div', 'welcome__sheet');
+  const form = newEl('div', 'form-grid');
+  const name = newEl('input', 'form-input');
   name.id = 'new-vault-name';
   name.autocomplete = 'off';
   name.spellcheck = false;
-  const nameLabel = accEl('label', 'label', t('vault.new_name'));
+  const nameLabel = newEl('label', 'label', t('vault.new_name'));
   nameLabel.htmlFor = name.id;
-  const nameField = accEl('div', 'form-field');
+  const nameField = newEl('div', 'form-field');
   nameField.append(name);
-  const folder = accEl('span', 'mono truncate-start', parent);
+  const folder = newEl('span', 'mono truncate-start', parent);
   folder.title = parent;
-  const browse = accEl('button', 'btn push', t('watch.browse'));
+  const browse = newEl('button', 'btn push', t('watch.browse'));
   browse.type = 'button';
   browse.addEventListener('click', () => {
     rpcCall('pick_folder', { title: t('vault.new_pick'), full: true }).then(({ path }) => {
@@ -175,16 +175,16 @@ function newVaultSheet(cancel) {
       folder.textContent = folder.title = path;
     });
   });
-  const folderField = accEl('div', 'form-field');
+  const folderField = newEl('div', 'form-field');
   folderField.append(folder, browse);
-  form.append(nameLabel, nameField, accEl('span', 'label', t('vault.new_folder')), folderField);
+  form.append(nameLabel, nameField, newEl('span', 'label', t('vault.new_folder')), folderField);
 
-  const error = accEl('p', 'error-note');
+  const error = newEl('p', 'error-note');
   error.hidden = true;
-  const create = accEl('button', 'btn btn--primary', t('vault.new_create'));
+  const create = newEl('button', 'btn btn--primary', t('vault.new_create'));
   create.type = 'button';
   create.disabled = true;
-  const cancelBtn = accEl('button', 'btn btn--ghost', t('field.cancel'));
+  const cancelBtn = newEl('button', 'btn btn--ghost', t('field.cancel'));
   cancelBtn.type = 'button';
   cancelBtn.addEventListener('click', cancel);
   const send = () => {
@@ -204,9 +204,9 @@ function newVaultSheet(cancel) {
   name.addEventListener('keydown', e => {
     if (e.key === 'Enter') send();
   });
-  const actions = accEl('div', 'welcome__actions');
+  const actions = newEl('div', 'welcome__actions');
   actions.append(create, cancelBtn);
-  sheet.append(accEl('div', 'label', t('vault.new_head')), form, accEl('p', 'note', t('vault.new_note')), error, actions);
+  sheet.append(newEl('div', 'label', t('vault.new_head')), form, newEl('p', 'note', t('vault.new_note')), error, actions);
   return sheet;
 }
 

@@ -3,7 +3,7 @@
 // write, or of an event or task Google keeps as it is (`googleLocked`), its tooltip
 // saying which.
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import { googleKept, googleLocked } from '../../model/calendar.js';
 
@@ -15,7 +15,7 @@ export function readOnlyTag(doc) {
       : !googleLocked(doc) ? null
         : doc.task ? t('task.list_read_only_title') : t('event.calendar_read_only_title');
   if (!why) return [];
-  const tag = accEl('span', 'label', t('lens.read_only'));
+  const tag = newEl('span', 'label', t('lens.read_only'));
   tag.title = why;
   return [' ', tag];
 }

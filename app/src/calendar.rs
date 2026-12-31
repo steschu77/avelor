@@ -83,7 +83,7 @@ pub struct CalendarState {
 // ----------------------------------------------------------------------------
 /// A calendar sync in progress (`CalendarState::sync`).
 struct CalendarSync {
-    job_id: Id,
+    job: Id,
     account: Id,
     /// Google's id of the synced calendar.
     source: String,
@@ -148,8 +148,8 @@ pub fn calendar_sync(app: &mut App, req: Req, request: SyncRequest) {
     };
     let push = two_way(access, &source);
     let built = build_job(app, account, calendar, &source, push, None);
-    let job_id = start(app, client, account, calendar, &source, built);
-    req.ok(json!({ "job": job_id }));
+    let job = start(app, client, account, calendar, &source, built);
+    req.ok(json!({ "job": job }));
 }
 
 // ----------------------------------------------------------------------------
@@ -399,22 +399,22 @@ fn start(
     account: Id,
     calendar: Id,
     source: &CalendarSource,
-    (job, events): (SyncJob, PlannedEvents),
+    (work, events): (SyncJob, PlannedEvents),
 ) -> Id {
     let label = Text::new("calendar.syncing").arg("name", source.name.as_str());
-    let job_id = app.start_job(&SYNC, label, 1);
-    let auto_sync = job.calendar.listed.is_some();
+    let job = app.start_job(&SYNC, label, 1);
+    let auto_sync = work.calendar.listed.is_some();
     log::info!(
-        "Calendar sync {job_id}: {} of {account}, {} events, {}{}",
+        "Calendar sync {job}: {} of {account}, {} events, {}{}",
         source.id,
         events.len(),
-        if job.push { "two-way" } else { "pull only" },
+        if work.push { "two-way" } else { "pull only" },
         if auto_sync { ", auto-sync" } else { "" }
     );
     let key = (account, source.id.clone());
     app.calendar.auto.ran(key, DateTime::now());
     app.calendar.sync = Some(CalendarSync {
-        job_id,
+        job,
         account,
         source: source.id.clone(),
         name: source.name.clone(),
@@ -423,11 +423,11 @@ fn start(
         auto_sync,
     });
     app.run_job(
-        job_id,
-        move |cancel| calendar_sync::run_sync(&client, cancel, job),
-        move |app, result| apply(app, job_id, result),
+        job,
+        move |cancel| calendar_sync::run_sync(&client, cancel, work),
+        move |app, result| apply(app, job, result),
     );
-    job_id
+    job
 }
 
 // ----------------------------------------------------------------------------

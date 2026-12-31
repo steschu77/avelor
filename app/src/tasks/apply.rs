@@ -61,20 +61,20 @@ impl Counts {
 /// The sync ran, or was stopped while it wrote to Google and returned what it
 /// did so far: apply its effects in order, and end the job. Ignored if the job
 /// is gone.
-pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
-    let Some(sync) = app.tasks.sync.take_if(|s| s.job_id == job_id) else {
+pub(super) fn apply(app: &mut App, job: Id, result: Result<SyncOutput>) {
+    let Some(sync) = app.tasks.sync.take_if(|s| s.job == job) else {
         return;
     };
     let SyncOutput { effects, report } = match result {
         Ok(output) => output,
-        Err(Error::Cancelled) => return app.end_job(job_id, vec![Text::new("job.stopped")]),
+        Err(Error::Cancelled) => return app.end_job(job, vec![Text::new("job.stopped")]),
         Err(e) => {
-            log::warn!("Task list sync {job_id}: {e}");
+            log::warn!("Task list sync {job}: {e}");
             let why = match e {
                 Error::Expired => Text::new("calendar.reconnect"),
                 e => Text::new("job.failed").arg("error", e.to_string()),
             };
-            return app.end_job_answering(job_id, vec![why], answer(&sync, Wrote::Failed));
+            return app.end_job_answering(job, vec![why], answer(&sync, Wrote::Failed));
         }
     };
 
@@ -110,7 +110,7 @@ pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
     let mut clean = true;
     for effect in effects {
         if matches!(effect, Effect::SetMarker { .. }) && !clean {
-            log::info!("Task list sync {job_id}: marker kept for the next run");
+            log::info!("Task list sync {job}: marker kept for the next run");
             continue;
         }
         match apply_effect(app, &sync, effect, &mut counts) {
@@ -132,7 +132,7 @@ pub(super) fn apply(app: &mut App, job_id: Id, result: Result<SyncOutput>) {
 
     google::finish_sync(app, sync.account, |_| {});
     let wrote = Wrote::task_list(sync.account, &sync.source).if_any(counts.wrote());
-    app.end_job_with(job_id, counts.summary(), answer(&sync, wrote));
+    app.end_job_with(job, counts.summary(), answer(&sync, wrote));
 }
 
 // ----------------------------------------------------------------------------

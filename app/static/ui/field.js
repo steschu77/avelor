@@ -4,7 +4,7 @@
 // patterns, and blocks of rows drawn anew that keep what is typed and the
 // focus (`drawRows`).
 
-import { accEl, keyedList, placeChildren, titled } from '../core/dom.js';
+import { keyedList, newEl, placeChildren, titled } from '../core/dom.js';
 import { t } from '../core/text.js';
 import { parseContact } from '../model/entities.js';
 import { iconEl } from './icons.js';
@@ -13,7 +13,7 @@ import { iconEl } from './icons.js';
 // content, and nothing else, and looks the same everywhere; `title` says
 // what it changes.
 export function penButton(title, onClick = null) {
-  const pen = accEl('button', 'icon-btn icon-btn--quiet pen');
+  const pen = newEl('button', 'icon-btn icon-btn--quiet pen');
   pen.type = 'button';
   titled(pen, title);
   pen.append(iconEl('#i-edit'));
@@ -76,7 +76,7 @@ export function editTextInPlace(el, current, commit, focus = undefined) {
 // `type`, holding `value`; `key` finds it again once the block is drawn
 // anew.
 export function fieldInput(type, key, value, className) {
-  const input = accEl('input', className);
+  const input = newEl('input', className);
   input.type = type;
   input.value = value;
   input.dataset.focusKey = key;
@@ -231,7 +231,7 @@ export function fieldEditKey(owner, field) {
 export function penField(owner, field, name) {
   return {
     name, key: fieldEditKey(owner, field), opts: null, checking: false,
-    wrap: accEl('span', 'edit-field'), note: accEl('span', 'meta'),
+    wrap: newEl('span', 'edit-field'), note: newEl('span', 'meta'),
     text: null, pen: null, input: null, save: null, close: null,
   };
 }
@@ -258,7 +258,7 @@ export function fillPenField(f, opts) {
 function showPenText(f) {
   const { opts } = f;
   if (!f.text) {
-    f.text = accEl('span');
+    f.text = newEl('span');
     const start = () => {
       fieldEdits.set(f.key, { value: f.opts.value ?? '' });
       fillPenField(f, f.opts);
@@ -304,15 +304,15 @@ function penCanSave(f) {
 
 function makePenInput(f) {
   const { opts, key } = f;
-  const input = accEl('input', opts.mono ? 'input input--mono edit-field__input' : 'input edit-field__input');
+  const input = newEl('input', opts.mono ? 'input input--mono edit-field__input' : 'input edit-field__input');
   input.type = opts.type ?? 'text';
   input.setAttribute('aria-label', f.name);
   input.spellcheck = false;
   input.autocomplete = 'off';
   f.input = input;
-  f.save = accEl('button', 'btn btn--primary', t('field.save'));
+  f.save = newEl('button', 'btn btn--primary', t('field.save'));
   f.save.type = 'button';
-  f.close = accEl('button', 'btn btn--ghost', '\u00d7');
+  f.close = newEl('button', 'btn btn--ghost', '\u00d7');
   f.close.type = 'button';
   titled(f.close, t('field.cancel'));
 
@@ -364,7 +364,7 @@ function makePenInput(f) {
 // empties the input.
 export function patternField(field, name, owner, onChange) {
   const f = { field, key: fieldEditKey(owner, 'pattern'), onChange, patterns: [], chips: keyedList(pattern => pattern, pattern => patternChip(f, pattern)) };
-  const input = accEl('input', 'form-input mono mono--small');
+  const input = newEl('input', 'form-input mono mono--small');
   input.type = 'text';
   input.setAttribute('aria-label', name);
   input.spellcheck = false;
@@ -390,7 +390,7 @@ export function fillPatternField(f, patterns) {
 }
 
 function patternChip(f, pattern) {
-  const el = accEl('button', 'chip chip--action chip--mono', `${pattern} \u00d7`);
+  const el = newEl('button', 'chip chip--action chip--mono', `${pattern} \u00d7`);
   el.type = 'button';
   el.title = t('field.remove_pattern', { pattern });
   el.addEventListener('click', () => f.onChange(f.patterns.filter(p => p !== pattern)));

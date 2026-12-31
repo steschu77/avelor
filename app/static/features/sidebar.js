@@ -6,13 +6,13 @@
 // once per frame (`scheduleRenderSidebar`), following the model (app.js).
 // The labels filter from the lens head (features/header.js).
 
-import { $, accEl, keyedList, oncePerFrame, placeChildren, pressable, setAria, titled } from '../core/dom.js';
+import { $, keyedList, newEl, oncePerFrame, placeChildren, pressable, setAria, titled } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { registerAction, registerActions, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { canRun, showError, store, vaultOpen } from '../model/state.js';
 import { NO_PROJECT, accounts, entities, projects, projectsInOrder, projectsOf, sourceKeyOf } from '../model/entities.js';
-import { joinProjectLocal, setTitleLocal, structureCall } from '../model/structure.js';
+import { joinProject, setTitle, structureCall } from '../model/structure.js';
 import { BLUEPRINTS, newProjectBlock } from '../model/blueprint.js';
 import { IMPORT_ICON, KIND_ICONS, iconEl } from '../ui/icons.js';
 import { onEditEnd, penButton } from '../ui/field.js';
@@ -52,9 +52,9 @@ onWaiting(scheduleRenderSidebar);
 // the focus. A right-click on the row (the Menu key and Shift+F10 too) opens
 // the same menu, at its point. `onClick`s get the row.
 function sidebarNavItem(className, name, classIcon, icon, onClick, { pen, menu } = {}) {
-  const el = pressable(accEl('a', className));
-  const elName = accEl('span', 'nav-item__name', name);
-  const elCount = accEl('span', 'meta nav-item__count');
+  const el = pressable(newEl('a', className));
+  const elName = newEl('span', 'nav-item__name', name);
+  const elCount = newEl('span', 'meta nav-item__count');
   const elIcon = iconEl(icon, classIcon);
   el.append(elIcon, elName);
   if (pen) {
@@ -67,7 +67,7 @@ function sidebarNavItem(className, name, classIcon, icon, onClick, { pen, menu }
   }
   el.appendChild(elCount);
   if (menu) {
-    const btn = accEl('button', 'icon-btn icon-btn--quiet nav-item__more', '\u22ef');
+    const btn = newEl('button', 'icon-btn icon-btn--quiet nav-item__more', '\u22ef');
     btn.type = 'button';
     btn.setAttribute('aria-haspopup', 'menu');
     titled(btn, t('menu.actions', { name }));
@@ -107,7 +107,7 @@ let sidebarEditing = false;
 // `commit` with the trimmed text if it changed), Esc cancels.
 function editSidebarName(row, name, commit) {
   const nameEl = row.querySelector('.nav-item__name');
-  const input = accEl('input', 'nav-item__edit');
+  const input = newEl('input', 'nav-item__edit');
   input.value = name;
   input.setAttribute('aria-label', t('docs.name'));
   nameEl.replaceWith(input);
@@ -137,7 +137,7 @@ let archivedRow = null; // the "Archived" row, once there is an archived project
 function buildProjectRow({ id, name }) {
   const el = sidebarNavItem('nav-item nav-item--project', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => selectProject(id),
     { pen: { title: t('header.rename'), onClick: row => editProject(id, row) }, menu: () => projectMenu(id) });
-  el.dataset.id = id; // the drop target of `joinProjectLocal`, see below
+  el.dataset.id = id; // the drop target of `joinProject`, see below
   // the mouse's star; the keyboard's is in the menu
   const star = el.querySelector('.nav-item__icon');
   star.addEventListener('click', e => {
@@ -164,9 +164,9 @@ function buildSourceRow({ source }) {
   const pen = sourcePen(source);
   const el = sidebarNavItem('nav-item nav-item--compact', name, 'nav-item__icon', icon, () => selectSource(key),
     watch || account ? { pen: pen && { title: pen.title, onClick: row => sourcePen(shown)?.onClick(row) }, menu: () => sourceMenu(key) } : {});
-  const auto = accEl('span', 'meta nav-item__auto', t('sidebar.auto'));
+  const auto = newEl('span', 'meta nav-item__auto', t('sidebar.auto'));
   auto.title = t('sidebar.auto_title');
-  const waiting = accEl('span', 'chip chip--label nav-item__waiting');
+  const waiting = newEl('span', 'chip chip--label nav-item__waiting');
   if (account) el.querySelector('.nav-item__name').after(auto);
   if (kind === 'contacts') auto.after(waiting);
   const fill = ({ source: now, count, current }) => {
@@ -253,7 +253,7 @@ function sourceFilter(key) {
 // removes it) and pushes the project back as `entity`.
 function editProject(project_id, row) {
   const name = projects.get(project_id)?.name ?? '';
-  editSidebarName(row, name, title => setTitleLocal(project_id, title));
+  editSidebarName(row, name, title => setTitle(project_id, title));
 }
 
 // The project `addProject` created, to be renamed in place as soon as
@@ -328,7 +328,7 @@ dropTarget(projectsContainer, {
   },
   drop: ({ el: row }, ev) => {
     const doc_id = ev.dataTransfer.getData('text/plain');
-    if (doc_id) joinProjectLocal(doc_id, row.dataset.id);
+    if (doc_id) joinProject(doc_id, row.dataset.id);
   },
 });
 
@@ -359,7 +359,7 @@ function sourcePen({ watch }) {
   return {
     title: t('watch.rename_account'),
     onClick: row => editSidebarName(row, account.title ?? '', title => {
-      if (title) setTitleLocal(account.id, title);
+      if (title) setTitle(account.id, title);
     }),
   };
 }

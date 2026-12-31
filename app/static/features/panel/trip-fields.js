@@ -4,7 +4,7 @@
 // place's time zone with how long it takes, and its booking; a stay's place
 // and nights; an activity's place and times -- and where it is. While the
 // host can write it, each field writes by itself through `edit_entities`
-// (`editEntityLocal`, an `{event: {...}}` change); a time goes with its zone.
+// (`editEntity`, an `{event: {...}}` change); a time goes with its zone.
 // In a calendar Google keeps as it is (`googleLocked`), what it syncs -- planned
 // or booked, the times, where -- is shown as text, the rest still edited.
 // The place inputs offer the places of the vault's trip events, and a
@@ -12,11 +12,11 @@
 // calendar, what it meets on its trip's route (`meetsField`). The times and
 // Where are every event's (features/panel/event-fields.js).
 
-import { accEl } from '../../core/dom.js';
+import { newEl } from '../../core/dom.js';
 import { addDays, daysBetween, localDay, parseDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';
-import { editEntityLocal } from '../../model/structure.js';
+import { editEntity } from '../../model/structure.js';
 import {
   EVENT_TYPES, STATES, TRIP_TYPES, MEANS, byNights, isPlanned, nightsText, placeZone, routeSpot, tripPlaces,
 } from '../../model/trip.js';
@@ -34,7 +34,7 @@ export function tripFields(doc, add) {
   if (!doc.writable) return tripText(doc, add);
   const { doc_id: id, event } = doc;
   const locked = googleLocked(doc);
-  const edit = change => editEntityLocal(id, { event: change });
+  const edit = change => editEntity(id, { event: change });
   // a place named moves its end into the place's zone, but where Google
   // keeps the times
   const move = (end, place) => (locked ? {} : placeMove(latest(doc), end, place));
@@ -81,7 +81,7 @@ function tripText(doc, add) {
     add(t('props.leaves'), whenIn(doc, 'start'));
     if (event.to) add(t('props.to'), event.to);
     if (doc.end) add(t('props.arrives'), whenIn(doc, 'end'));
-    if (event.booking) add(t('props.booking'), accEl('span', 'mono', event.booking));
+    if (event.booking) add(t('props.booking'), newEl('span', 'mono', event.booking));
   } else {
     if (event.place) add(t('props.place'), event.place);
     add(byNights(event) ? t('props.nights') : t('props.when'), whenIn(doc, 'start'));
@@ -124,8 +124,8 @@ function nightFields(doc, edit) {
     edit({ start: value, end, tz: null, 'end-tz': null });
   });
   editField(until, value => { if (value) edit({ end: value }); });
-  return [from, accEl('span', 'meta', t('trip.until')), until,
-    accEl('span', 'meta', nights > 0 ? t('trip.nights_count', { n: nights }) : '')];
+  return [from, newEl('span', 'meta', t('trip.until')), until,
+    newEl('span', 'meta', nights > 0 ? t('trip.nights_count', { n: nights }) : '')];
 }
 
 // What the trip event `doc` meets on its trip's route (`routeSpot`): a
@@ -146,7 +146,7 @@ export function meetsField(doc) {
 }
 
 function meets(text, notes) {
-  return [accEl('span', '', text), accEl('span', 'meta props__meets', notes.filter(Boolean).join(' \u00b7 '))];
+  return [newEl('span', '', text), newEl('span', 'meta props__meets', notes.filter(Boolean).join(' \u00b7 '))];
 }
 
 // ----------------------------------------------------------------------------
@@ -160,7 +160,7 @@ function placeField(key, value, write) {
 }
 
 // `input` offers the places of the vault's trip events (`tripPlaces`).
-const placeList = accEl('datalist');
+const placeList = newEl('datalist');
 placeList.id = 'trip-places';
 document.body.append(placeList);
 
@@ -169,7 +169,7 @@ function placeInput(input) {
   input.placeholder ||= t('trip.place');
   input.addEventListener('focus', () => {
     placeList.replaceChildren(...tripPlaces().places.map(place => {
-      const option = accEl('option');
+      const option = newEl('option');
       option.value = place;
       return option;
     }));

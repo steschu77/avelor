@@ -4,10 +4,10 @@
 // the vault panel's filter to link it to another. The card's Link button
 // opens it (`openLinkedTab`). A target's part is built once, so the search
 // keeps its focus and its text; the lists are drawn anew as the entities
-// or the filter change (`drawRows`). Links are written with `setLinkLocal`.
+// or the filter change (`drawRows`). Links are written with `setLink`.
 
 import { registerAction } from '../core/actions.js';
-import { $, accEl, oncePerFrame, titled } from '../core/dom.js';
+import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { linkFrom } from '../editor/links.js';
 import { newGroup } from '../core/rpc.js';
 import { DATE_FORMAT } from '../core/format.js';
@@ -17,7 +17,7 @@ import {
   entities, likelyFirst, matchesFilter, projectsInOrder, threadMatchesFilter, threads,
 } from '../model/entities.js';
 import { linksOf } from '../model/links.js';
-import { setLinkLocal } from '../model/structure.js';
+import { setLink } from '../model/structure.js';
 import { drawRows } from '../ui/field.js';
 import { informUndoable } from '../ui/statusbar.js';
 import { iconEl } from '../ui/icons.js';
@@ -70,19 +70,19 @@ function renderLinkedTab(focus = false) {
 function buildLinkedTab(target) {
   linkedShown = { target, query: '', els: {} };
   if (!target) {
-    linkedTabEl.replaceChildren(accEl('div', 'note', t('linked.select_hint')));
+    linkedTabEl.replaceChildren(newEl('div', 'note', t('linked.select_hint')));
     return;
   }
   const els = linkedShown.els;
-  els.to = accEl('div');
-  els.from = accEl('div');
+  els.to = newEl('div');
+  els.from = newEl('div');
   const parts = [
-    accEl('div', 'section-head', t('linked.to')), els.to,
-    accEl('div', 'section-head linked__head', t('linked.from')), els.from,
+    newEl('div', 'section-head', t('linked.to')), els.to,
+    newEl('div', 'section-head linked__head', t('linked.from')), els.from,
   ];
   if (linkedWritable(target)) {
-    els.head = accEl('div', 'section-head linked__head');
-    els.search = accEl('input', 'input linked__search');
+    els.head = newEl('div', 'section-head linked__head');
+    els.search = newEl('input', 'input linked__search');
     els.search.type = 'search';
     els.search.placeholder = t('linked.search');
     els.search.setAttribute('aria-label', t('linked.search'));
@@ -96,7 +96,7 @@ function buildLinkedTab(target) {
       const first = linkedResults(target, linkedShown.query)[0];
       if (first) relink(target, first);
     });
-    els.results = accEl('div');
+    els.results = newEl('div');
     parts.push(els.head, els.search, els.results);
   }
   linkedTabEl.replaceChildren(...parts);
@@ -109,8 +109,8 @@ function renderLinkedLists() {
   if (!target) return;
   const { to, from, items } = linksOf(target);
   if (linkedShown.els.head) linkedShown.els.head.textContent = to ? t('linked.change') : t('linked.link_to');
-  const unlink = id => (linkedWritable(id) ? () => setLinkLocal(id, null) : null);
-  const none = () => accEl('div', 'meta linked__none', t('linked.none'));
+  const unlink = id => (linkedWritable(id) ? () => setLink(id, null) : null);
+  const none = () => newEl('div', 'meta linked__none', t('linked.none'));
 
   const keyed = (key, id, options) => [key, linkedRow(id, { key, ...options })];
   const rows = [
@@ -134,13 +134,13 @@ function renderLinkedResults() {
     title: t('linked.link_this'),
     onPick: () => relink(target, id),
   })]);
-  drawRows(els.results, rows.length ? rows : [['', accEl('div', 'meta linked__none', t('linked.no_match'))]], renderLinkedResults);
+  drawRows(els.results, rows.length ? rows : [['', newEl('div', 'meta linked__none', t('linked.no_match'))]], renderLinkedResults);
 }
 
-// Link `target` to `to` (`setLinkLocal`), the Linked tab's pick.
+// Link `target` to `to` (`setLink`), the Linked tab's pick.
 function relink(target, to) {
   const was = (entities.get(target) ?? threads.get(target))?.linked_to;
-  replacing(was, to, step => setLinkLocal(target, to, step));
+  replacing(was, to, step => setLink(target, to, step));
 }
 
 // `send(step)` links something to `to` in place of `was`: a link replaced is
@@ -180,7 +180,7 @@ function linkedResults(target, query, {
 // (`showLinkMenu`). A transaction's link (features/panel/transaction.js) and
 // a project's own (features/header.js).
 export function linkMenuChip(title, pick) {
-  const add = accEl('button', 'chip chip--action', '+');
+  const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
   add.dataset.focusKey = 'link-add';
   titled(add, title);
@@ -262,16 +262,16 @@ registerAction({ id: 'linked.text', run: showTextLinkMenu });
 // its own among the rows beside it, makes the focus keys (`drawRows`).
 export function linkedRow(id, { key = null, label = null, title = t('linked.show_it'), meta = null, onPick = null, onRemove = null } = {}) {
   const target = linkTarget(id);
-  const row = accEl('div', 'list-row linked__row');
-  const name = accEl('button', 'row-title linked__name', label ?? (target?.title || t('untitled')));
+  const row = newEl('div', 'list-row linked__row');
+  const name = newEl('button', 'row-title linked__name', label ?? (target?.title || t('untitled')));
   name.type = 'button';
   name.title = title;
   if (key) name.dataset.focusKey = key;
   name.addEventListener('click', onPick ?? (() => selectById(id)));
-  const date = meta ?? accEl('span', 'meta', target?.date ? DATE_FORMAT.format(target.date) : '');
+  const date = meta ?? newEl('span', 'meta', target?.date ? DATE_FORMAT.format(target.date) : '');
   row.append(iconEl(target?.icon ?? '', 'linked__icon'), name, date);
   if (onRemove) {
-    const remove = accEl('button', 'tool');
+    const remove = newEl('button', 'tool');
     remove.type = 'button';
     remove.append(iconEl('#i-dismiss'));
     remove.title = t('panel.unlink');

@@ -72,9 +72,9 @@ fn id(text: &str) -> Id {
 /// A sync of `LIST`, planned with the vault as it is; its job.
 fn begin(h: &mut Harness) -> Id {
     let (_, tasks) = build_job(&h.app, connected(), id(LIST), "list1", true, None);
-    let job_id = h.app.start_job(&SYNC, Text::new("email.fetching"), 1);
+    let job = h.app.start_job(&SYNC, Text::new("email.fetching"), 1);
     h.app.tasks.sync = Some(TaskListSync {
-        job_id,
+        job,
         account: connected(),
         source: "list1".into(),
         name: "Shopping".into(),
@@ -83,7 +83,7 @@ fn begin(h: &mut Harness) -> Id {
         auto_sync: false,
     });
     h.take();
-    job_id
+    job
 }
 
 // ----------------------------------------------------------------------------
@@ -96,8 +96,8 @@ fn output(effects: Vec<Effect>) -> SyncOutput {
 
 // ----------------------------------------------------------------------------
 fn sync(h: &mut Harness, effects: Vec<Effect>) -> Vec<Value> {
-    let job_id = begin(h);
-    apply(&mut h.app, job_id, Ok(output(effects)));
+    let job = begin(h);
+    apply(&mut h.app, job, Ok(output(effects)));
     parse(&h.take())
 }
 
@@ -363,11 +363,11 @@ fn a_task_deleted_in_google_but_changed_here_stays_without_a_list() {
 #[test]
 fn a_task_changed_meanwhile_is_left_and_the_marker_stays() {
     let mut h = with_google("tasks-meanwhile", FULL, &[list_file(), task_file()]);
-    let job_id = begin(&mut h);
+    let job = begin(&mut h);
     let sent = h.edit(TASK, json!({ "title": "Mine" }));
     assert_eq!(refused(&sent), Value::Null, "{sent:?}");
     let effects = vec![Effect::Trash { path: PATH.into() }, marker()];
-    apply(&mut h.app, job_id, Ok(output(effects)));
+    apply(&mut h.app, job, Ok(output(effects)));
     assert_eq!(doc(&h, &id(TASK)).title(), "Mine");
     assert!(!has_marker(&h));
 
@@ -384,8 +384,8 @@ fn a_sync_that_failed_or_was_stopped_writes_nothing() {
         (Error::Expired, "reconnect the account"),
         (Error::Cancelled, "Stopped"),
     ] {
-        let job_id = begin(&mut h);
-        apply(&mut h.app, job_id, Err(error));
+        let job = begin(&mut h);
+        apply(&mut h.app, job, Err(error));
         let sent = parse(&h.take());
         let end = sent.iter().find(|m| m["ev"] == "job").unwrap();
         let said = shown(&end["data"]["summary"][0]);
@@ -650,9 +650,9 @@ fn a_deleted_task_is_googles_to_delete_and_new_once_restored() {
         ..Report::default()
     };
     let forget = |t: LocalTask| Effect::Forget { path: t.path };
-    let job_id = begin(&mut h);
+    let job = begin(&mut h);
     let effects = vec![forget(sub), forget(milk)];
-    apply(&mut h.app, job_id, Ok(SyncOutput { effects, report }));
+    apply(&mut h.app, job, Ok(SyncOutput { effects, report }));
     let sent = parse(&h.take());
     let job = sent.iter().rfind(|e| e["ev"] == "job").unwrap();
     assert_eq!(shown(&job["data"]["summary"]), "2 deleted");
@@ -721,9 +721,9 @@ fn a_written_task_is_recorded_and_what_wasnt_written_is_said() {
         }],
         ..Report::default()
     };
-    let job_id = begin(&mut h);
+    let job = begin(&mut h);
     let effects = vec![effect];
-    apply(&mut h.app, job_id, Ok(SyncOutput { effects, report }));
+    apply(&mut h.app, job, Ok(SyncOutput { effects, report }));
     let sent = parse(&h.take());
     let notices = sent.iter().filter(|e| e["ev"] == "notice");
     let said: Vec<_> = notices.map(|e| shown(&e["data"]["text"])).collect();
@@ -946,7 +946,7 @@ fn an_auto_syncs_failure_is_said_once() {
 
     // Too long, at every run: said by the first only.
     let mut too_long = |auto_sync| {
-        let job_id = begin(&mut h);
+        let job = begin(&mut h);
         h.app.tasks.sync.as_mut().unwrap().auto_sync = auto_sync;
         let report = Report {
             too_long: vec!["Novel".into()],
@@ -956,7 +956,7 @@ fn an_auto_syncs_failure_is_said_once() {
             report,
             ..SyncOutput::default()
         };
-        apply(&mut h.app, job_id, Ok(output));
+        apply(&mut h.app, job, Ok(output));
         let sent = parse(&h.take());
         let texts = sent.iter().filter(|e| e["ev"] == "notice");
         let mut texts = texts.map(|e| shown(&e["data"]["text"]));
