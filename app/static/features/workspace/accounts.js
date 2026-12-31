@@ -37,7 +37,7 @@ export function accountErrorText(e, account) {
       return t('accounts.not_connected');
     case 'not_found':
       return t('accounts.gone');
-    case 'invalid_path':
+    case 'not_initialized':
       return t('accounts.open_vault_first');
     default:
       return e.message;

@@ -91,9 +91,6 @@ pub fn search(app: &mut App, req: Req, text: String) {
         let arg = "no words to search for".to_string();
         return req.err(Error::InvalidArgument { arg });
     }
-    if app.vault.root().is_none() {
-        return req.fail(Error::NotInitialized, Text::new("vault.none_open"));
-    }
     let work = move |state: &CatalogState, cancel: &Cancel| {
         let rows = rows_holding(state, &terms, cancel);
         (terms, rows)
@@ -493,6 +490,7 @@ mod tests {
     fn a_search_needs_words_and_a_vault() {
         let mut h = Harness::new("search-refused");
         assert_eq!(reply(&mut h, "x")["err"]["code"], "not_initialized");
+        let mut h = Harness::with_vault("search-no-words", &[("Note.md", "Words\n")]);
         assert_eq!(reply(&mut h, " ")["err"]["code"], "invalid_argument");
     }
 }

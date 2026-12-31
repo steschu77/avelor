@@ -13,7 +13,7 @@ import { titled } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { registerAction, registerActions, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
-import { store, vaultIndexing, vaultOpen } from '../model/state.js';
+import { canRun, store, vaultOpen } from '../model/state.js';
 import { showError } from '../model/state.js';
 import { NO_PROJECT, entities, projectsInOrder, projectsOf } from '../model/entities.js';
 import { projects } from '../model/entities.js';
@@ -374,6 +374,9 @@ function sourcePen({ watch }) {
   };
 }
 
+// What an account's source syncs with at once, by its kind.
+const SYNC_CMDS = { calendar: 'calendar_sync', tasks: 'task_list_sync' };
+
 // The menu of the source `key`, as it is when it opens: first what gets new
 // things from it -- a watch's import (`importWatch`, dim while it can't,
 // `canImport`), an account's email, calendar or task list sync (`syncSource`,
@@ -389,7 +392,7 @@ function sourceMenu(key) {
       { label: t('sidebar.menu_settings'), run: () => openWatch(watch.id) },
     ];
   }
-  const waits = (kind === 'calendar' || kind === 'tasks') && vaultIndexing();
+  const waits = !canRun(SYNC_CMDS[kind]);
   const gets = kind === 'contacts'
     ? { label: t('contacts_import.open'), run: () => openContactsImport(account) }
     : { label: kind === 'email' ? t('sidebar.menu_fetch') : t('sidebar.menu_sync_now'), dim: waits, run: waits ? undefined : () => syncSource(source) };
@@ -452,7 +455,7 @@ registerActions(() => [...accounts.values()].flatMap(accountSources).filter(sour
   id: `sync.${source.key}`, group: 'get', also: source.also,
   ...(source.kind === 'email'
     ? { title: t('sidebar.fetch_email_for', { name: source.name }), icon: IMPORT_ICON, page: true }
-    : { title: t('sidebar.sync_now', { name: source.name }), icon: '#i-arrow-sync', when: () => !vaultIndexing() }),
+    : { title: t('sidebar.sync_now', { name: source.name }), icon: '#i-arrow-sync', when: () => canRun(SYNC_CMDS[source.kind]) }),
   run: () => syncSource(source),
 })));
 

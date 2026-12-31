@@ -129,9 +129,9 @@ fn check_folder(folder: &str) -> Result<String, (Error, Text)> {
 /// watch may wait for its folder; it imports into `account`, a bank account
 /// no other watch has, or into the new account `new_account`
 /// (`bank_accounts::new_account`, its `entity` event first). Answers its id, after
-/// the `watch` event; nothing is stored if the folder isn't there, the
-/// account can't be taken, or no vault is open. If saving the watch fails,
-/// a new account written before it stays.
+/// the `watch` event; nothing is stored if the folder isn't there or the
+/// account can't be taken. If saving the watch fails, a new account written
+/// before it stays.
 pub fn create_watch(app: &mut App, req: Req, new: NewWatch) {
     let statements = new.kind == WatchKind::Statements;
     let folder = if statements && new.folder.trim().is_empty() {
@@ -142,14 +142,6 @@ pub fn create_watch(app: &mut App, req: Req, new: NewWatch) {
             Err((error, message)) => return req.fail(error, message),
         }
     };
-    if app.watches.folder().as_os_str().is_empty() {
-        return req.fail(
-            Error::InvalidPath {
-                path: Default::default(),
-            },
-            Text::new("watch.open_vault_first"),
-        );
-    }
     let mut settings = WatchSettings::new(new.kind, folder);
     settings.patterns = unique_trimmed(new.patterns);
     if new.kind == WatchKind::Images {
@@ -525,7 +517,7 @@ mod tests {
         let mut h = Harness::new("watch-no-vault");
         let here = std::env::temp_dir();
         let sent = h.call("create_watch", json!({ "type": "images", "folder": here }));
-        assert_eq!(sent[0]["err"]["code"], "invalid_path");
+        assert_eq!(sent[0]["err"]["code"], "not_initialized");
         assert!(h.app.watches.iter().next().is_none());
     }
 

@@ -13,7 +13,7 @@ import { TIME_FORMAT, compareText, pageDate, parseDate } from '../../core/format
 import { fileSize } from '../../core/format.js';
 import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
-import { store, vaultIndexing } from '../../model/state.js';
+import { canRun, store } from '../../model/state.js';
 import { entities, watchSourceKey, watches } from '../../model/entities.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
@@ -226,7 +226,7 @@ function scanAnalysisBlocked() {
 // Whether importing waits: for the vault being read (the host refuses it
 // then), for the import under way, or for the analysis's model.
 function scanImportBlocked() {
-  return vaultIndexing() || scan.importing || scanAnalysisBlocked();
+  return !canRun('scan_import') || scan.importing || scanAnalysisBlocked();
 }
 
 // Whether reading waits: for a model that works, where the watch needs one
@@ -345,7 +345,7 @@ function scanList() {
   const s = scan;
   s.listing = true;
   scheduleRenderScans();
-  if (vaultIndexing()) return;
+  if (!canRun('scan_list')) return;
   rpcCall('scan_list', { watch: s.watch }, { channel: 'scan_list' }).then(listing => {
     if (scan === s) onScanFiles(listing);
   }, e => {
@@ -607,7 +607,7 @@ function fillScanFiles() {
   const inVault = files.filter(file => file.in_vault).length;
   const fresh = scanUnread().filter(file => !file.in_vault).length;
   // The files kept from before stay shown while the list waits.
-  f.note.textContent = vaultIndexing() ? t('scans.waiting')
+  f.note.textContent = !canRun('scan_list') ? t('scans.waiting')
     : !scan.listed ? t('scans.listing')
     : [t('scans.to_read', { n: fresh }), inVault && t('email.in_vault_n', { n: inVault }),
       t('scans.listed_at', { time: TIME_FORMAT.format(scan.listed) })]
@@ -839,7 +839,7 @@ function fillScanImport() {
     ? t('scans.import_all', { n: checked.length })
     : t('scans.import_n', { n: checked.length });
   i.button.disabled = !checked.length || scanImportBlocked();
-  i.meta.textContent = scan.importing ? t('scans.importing') : vaultIndexing() ? t('scans.waiting') : shortcutText('Ctrl+Enter');
+  i.meta.textContent = scan.importing ? t('scans.importing') : !canRun('scan_import') ? t('scans.waiting') : shortcutText('Ctrl+Enter');
   i.replacing.textContent = t('scans.replacing', { n: replacing.length });
   placeChildren(i.foot, [i.button, i.meta, ...(replacing.length ? [i.replacing] : []),
     ...(scanAnalysisBlocked() ? [i.analysis] : [])]);
@@ -931,7 +931,7 @@ function fillScanDoc(k, doc, pages, arranges) {
     }
   }
   if (!k.importOne.hasAttribute('data-armed')) {
-    k.importOne.title = vaultIndexing() ? t('vault.being_read') : t('scans.import_as', { title });
+    k.importOne.title = canRun('scan_import') ? t('scans.import_as', { title }) : t('vault.being_read');
   }
   k.importOne.disabled = busy || scanImportBlocked();
   placeChildren(k.acts, [k.read, ...(k.split ? [k.split] : []), k.importOne]);

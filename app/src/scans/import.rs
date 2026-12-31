@@ -69,9 +69,6 @@ pub(super) struct NotImported<'a> {
 /// title the user gave kept (`analysis::analyse`). Refused while the vault
 /// is indexed: what the index doesn't hold yet would be imported again.
 pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     let (watch, root, name, kind, keep) = match app.watches.get(request.watch) {
         Ok(watch) => {
             let settings = watch.settings();

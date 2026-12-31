@@ -187,9 +187,6 @@ fn analysis_works(app: &App, settings: &WatchSettings) -> Result<(), (Error, Tex
 /// reading this watch's files, if one is running. Refused while the vault is
 /// indexed.
 pub fn scan_list(app: &mut App, req: Req, id: Id) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     let settings = match app.watches.get(id) {
         Ok(watch) => watch.settings().clone(),
         Err(e) => return req.err(e),

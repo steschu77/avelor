@@ -288,9 +288,6 @@ pub struct TidyRequest {
 /// be written. An alias that is an entity's id again (restored from the
 /// trash) is only dropped: what names it names that entity.
 pub fn contacts_tidy(app: &mut App, req: Req, request: TidyRequest) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     let plan = Plan::of(app.vault.index());
     if request.dry {
         req.ok(plan.tidied());

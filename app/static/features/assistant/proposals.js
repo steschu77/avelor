@@ -8,7 +8,7 @@ import { DAY_MONTH, WEEKDAY, parseDate } from '../../core/format.js';
 import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { entities } from '../../model/entities.js';
-import { vaultIndexing } from '../../model/state.js';
+import { canRun } from '../../model/state.js';
 import { docIcon, iconEl } from '../../ui/icons.js';
 import { proposalRow } from '../../ui/proposal.js';
 import { informUndoable } from '../../ui/statusbar.js';
@@ -25,7 +25,7 @@ const isTicked = proposal => isOpen(proposal) && !unticked.has(proposal.id);
 // Draw the `proposals` of a reply in `conversation` into `el`, unless it
 // shows them as they are; `failed` is told what went wrong.
 export function renderProposals(el, conversation, proposals, failed) {
-  const waits = vaultIndexing();
+  const waits = !canRun('apply_proposals');
   const shown = JSON.stringify([conversation, waits, applying.has(conversation), proposals.map(p => [p.id, isOpen(p)])]);
   if (el.shown === shown) return;
   el.shown = shown;

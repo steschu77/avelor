@@ -10,7 +10,7 @@ import { rpcCall } from '../../core/rpc.js';
 import { locale, t } from '../../core/text.js';
 import { newEventCalendar, pickNewEventCalendar } from '../../model/calendar.js';
 import { entities, makeMe, me, setMe } from '../../model/entities.js';
-import { showError, store, vaultIndexing, vaultOpen } from '../../model/state.js';
+import { canRun, showError, store, vaultOpen } from '../../model/state.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
 import { tabStrip } from '../../ui/tab-strip.js';
@@ -222,9 +222,9 @@ function youPart() {
   if (!vaultOpen()) return { title: t('settings.you_none'), scope: '', now: '', rows: [els.noVault] };
   const who = me();
   const calendar = newEventCalendar();
-  fillBox(els.whoBox, t('settings.who'), who ? entities.get(who).title || t('untitled') : t('facts.nobody'), '', vaultIndexing());
+  fillBox(els.whoBox, t('settings.who'), who ? entities.get(who).title || t('untitled') : t('facts.nobody'), '', !canRun('set_me'));
   fillBox(els.calendarBox, t('settings.calendar'), calendar ? entities.get(calendar).title || t('untitled') : t('watch.none'), '',
-    vaultIndexing());
+    store.getState().vault_state !== 'open');
   return {
     title: t('settings.you', { vault: store.getState().vault_name }), scope: t('settings.this_vault'),
     now: entities.get(who)?.title ?? '', rows: [els.who, els.calendar],

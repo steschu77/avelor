@@ -3,8 +3,6 @@
 //! using an account cost (`account_used`). The accounts themselves:
 //! `ai::accounts`.
 
-use std::path::PathBuf;
-
 use av_llm::{Client, Provider};
 use av_utils::cancel::Cancel;
 use av_utils::error::{Error, Result};
@@ -167,11 +165,6 @@ pub fn connect_ai(
 ) {
     // The vault the account is kept in; a switch meanwhile drops the result.
     let folder = app.ai.folder().to_path_buf();
-    if folder.as_os_str().is_empty() {
-        return req.err(Error::InvalidPath {
-            path: PathBuf::new(),
-        });
-    }
     let account = match target.map(|id| app.ai.get(id)).transpose() {
         Ok(account) => account,
         Err(e) => return req.err(e),
@@ -475,7 +468,7 @@ mod tests {
         let mut h = Harness::new("ai-no-vault");
         let args = json!({ "provider": "openai", "key": "sk-0123456789abcdef" });
         let sent = h.call("connect_ai", args);
-        assert_eq!(sent[0]["err"]["code"], "invalid_path");
+        assert_eq!(sent[0]["err"]["code"], "not_initialized");
 
         let mut h = with_vault("ai-no-key");
         let sent = h.call("connect_ai", json!({ "provider": "openai", "key": " " }));

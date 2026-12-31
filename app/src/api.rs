@@ -7,6 +7,7 @@ use serde_json::json;
 
 use crate::app::App;
 use crate::app::Prefs;
+use crate::commands;
 use crate::google::oauth;
 use crate::protocol::Req;
 use crate::settings;
@@ -43,6 +44,7 @@ pub fn ready(app: &mut App, req: Req) {
         "me": app.config.me(),
         "vaults_in": vaults_in(),
         "env_keys": app.env_keys.meta(),
+        "needs": commands::needs(),
     }));
 }
 

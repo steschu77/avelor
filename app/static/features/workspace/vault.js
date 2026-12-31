@@ -11,7 +11,7 @@ import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { aliases } from '../../model/entities.js';
 import { showError } from '../../model/state.js';
-import { store, vaultOpen } from '../../model/state.js';
+import { canRun, store, vaultOpen } from '../../model/state.js';
 import { trySave } from '../../model/documents.js';
 import { structureCall } from '../../model/structure.js';
 import { registerView } from '../../ui/page.js';
@@ -20,8 +20,8 @@ import { leaveEditModes } from '../header.js';
 import { vaultButtons } from '../welcome.js';
 
 let tidying = false; // while contacts_tidy runs
-// contacts_tidy's dry run, `{ key, reply }`, for the aliases and the vault's
-// state of `key`; null to ask again, as when the page opens
+// contacts_tidy's dry run, `{ key, reply }`, for the aliases of `key`; null to
+// ask again, as when the page opens and once the vault is read
 let counted = null;
 let counting = false;
 
@@ -66,7 +66,7 @@ function fillVault(state) {
   els.name.textContent = state.vault_name;
   els.summary.textContent = vaultSummary(state);
   els.path.textContent = state.vault_path;
-  if (aliases.size) fillMerged(state);
+  if (aliases.size) fillMerged();
   if (state.vault_errors !== els.errorsOf) fillErrors(state.vault_errors);
   placeChildren(els.page, [
     ...els.always, ...(aliases.size ? [els.merged] : []), ...(state.vault_errors.length ? [els.errors] : []),
@@ -111,13 +111,17 @@ function mergedPart() {
   return part;
 }
 
-function fillMerged(state) {
-  const key = [state.vault_state, ...[...aliases].map(pair => pair.join('>')).sort()].join();
-  if (counted?.key !== key) countNamed(key);
+function fillMerged() {
+  const waits = !canRun('contacts_tidy');
+  const key = [...aliases].map(pair => pair.join('>')).sort().join();
+  if (waits) counted = null;
+  else if (counted?.key !== key) countNamed(key);
   const reply = counted?.key === key ? counted.reply : null;
   els.mergedCount.textContent = String(aliases.size);
   els.named.textContent = reply ? namedText(reply) : t('vault.merged_note');
-  els.tidy.disabled = tidying;
+  els.tidy.disabled = tidying || waits;
+  if (waits) els.tidy.title = t('vault.being_read');
+  else els.tidy.removeAttribute('title');
 }
 
 function countNamed(key) {
@@ -221,15 +225,15 @@ registerAction({
 });
 registerAction({
   id: 'vault.reveal', group: 'vault', title: t('vault.reveal'), icon: '#i-folder', also: t('vault.reveal_also'),
-  when: vaultOpen, run: revealVault,
+  when: () => canRun('reveal_vault'), run: revealVault,
 });
 registerAction({
   id: 'vault.rebuild', group: 'vault', title: t('vault.rebuild'), icon: '#i-arrow-sync', also: t('vault.rebuild_also'),
-  when: vaultOpen, run: rebuildIndex,
+  when: () => canRun('rebuild_index'), run: rebuildIndex,
 });
 registerAction({
   id: 'contacts.tidy', group: 'vault', title: t('contacts_tidy.go'), icon: '#i-person', also: t('contacts_tidy.also'),
-  when: () => vaultOpen() && aliases.size > 0, run: tidyContacts,
+  when: () => canRun('contacts_tidy') && aliases.size > 0, run: tidyContacts,
 });
 
 // Show the open vault's folder in Explorer (the vault menu, the Vault

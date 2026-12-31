@@ -2474,7 +2474,6 @@
   "watch.number_note": "Checked in each file that names it: a file of another account is left out and named on import.",
   "watch.number_placeholder": "as the bank writes it",
   "watch.off": "Off",
-  "watch.open_vault_first": "Open a vault first: folder watches are kept in it.",
   "watch.optional": "optional",
   "watch.pick_statements_title": "Folder of the statements",
   "watch.pick_title": "Folder to watch",

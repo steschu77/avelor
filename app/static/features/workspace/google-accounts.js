@@ -8,7 +8,7 @@ import { accEl, keyedList, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { pageDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
-import { vaultIndexing } from '../../model/state.js';
+import { canRun } from '../../model/state.js';
 import { accounts, entities, calendarEntityOf, parseContact } from '../../model/entities.js';
 import { editEntityLocal } from '../../model/structure.js';
 import { IMPORT_ICON, iconEl, kindName } from '../../ui/icons.js';
@@ -360,8 +360,8 @@ function syncNowButton(onClick) {
   return now;
 }
 
-function fillSyncNow(now) {
-  now.disabled = vaultIndexing();
+function fillSyncNow(now, cmd) {
+  now.disabled = !canRun(cmd);
   if (now.disabled) now.title = t('vault.being_read');
   else now.removeAttribute('title');
 }
@@ -393,7 +393,7 @@ function taskListRow(account) {
     const synced = !!source && !box.disabled;
     if (synced) {
       fillSyncCheck(auto.check, !!source.auto_sync, t('accounts.sync_every'));
-      fillSyncNow(now);
+      fillSyncNow(now, 'task_list_sync');
     }
     placeChildren(pick, [box, name, ...(missing ? [gone] : [])]);
     placeChildren(el, [pick, ...(synced ? [auto.el, now] : [])]);
@@ -434,7 +434,7 @@ function calendarRow(account) {
     if (entity) work.fill(entity);
     if (synced) {
       fillSyncCheck(auto.check, !!source.auto_sync, t('accounts.sync_every'));
-      fillSyncNow(now);
+      fillSyncNow(now, 'calendar_sync');
     }
     placeChildren(el, [pick, ...(entity ? [work.el] : []), ...(synced ? [auto.el, now] : [])]);
   };

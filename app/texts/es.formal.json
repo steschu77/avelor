@@ -149,7 +149,6 @@
   "watch.choose_account": "Elija la cuenta bancaria.",
   "watch.choose_folder_first": "Elija primero la carpeta de sus extractos",
   "watch.enter_folder": "Indique una carpeta.",
-  "watch.open_vault_first": "Abra primero una bóveda: las carpetas vigiladas se guardan en ella.",
   "watch.remove_again": "Haga clic de nuevo para quitar",
   "watch.step.pair_off": "Los movimientos hacia y desde sus otras cuentas cuentan en Entradas y Salidas. Las transferencias emparejadas antes siguen emparejadas.",
   "watch.step.pair_on": "Un movimiento de salida de esta cuenta a otra suya, nombrada por su IBAN, y el mismo importe de entrada en esa cuenta en 3 días se convierten en una transferencia. No cuenta ni en Entradas ni en Salidas.",

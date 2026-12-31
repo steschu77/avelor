@@ -2550,7 +2550,6 @@
   "watch.number_note": "Se comprueba en cada archivo que lo nombra: un archivo de otra cuenta se deja fuera y se nombra al importar.",
   "watch.number_placeholder": "tal como lo escribe el banco",
   "watch.off": "No",
-  "watch.open_vault_first": "Abre primero una bóveda: las carpetas vigiladas se guardan en ella.",
   "watch.optional": "opcional",
   "watch.pick_statements_title": "Carpeta de los extractos",
   "watch.pick_title": "Carpeta que vigilar",

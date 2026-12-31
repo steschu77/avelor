@@ -188,7 +188,6 @@ pub fn set_vault_settings(app: &mut App, req: Req, change: SettingsChange) {
             post(app);
             req.ok(());
         }
-        Err(e @ Error::InvalidPath { .. }) => req.err(e),
         Err(e) => req.save_failed(e, Text::new("save.vault_settings")),
     }
 }
@@ -245,6 +244,6 @@ mod tests {
         let mut h = Harness::new("settings-no-vault");
         let model = json!({ "account": OLLAMA, "model": "llama" });
         let sent = h.call("set_vault_settings", json!({ "chat_model": model }));
-        assert_eq!(sent[0]["err"]["code"], "invalid_path");
+        assert_eq!(sent[0]["err"]["code"], "not_initialized");
     }
 }

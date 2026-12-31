@@ -3,7 +3,7 @@
 //! and the connect that waits for the browser, one at a time.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use av_google::auth::{self, OAuth, PendingConsent};
 use av_google::client::Client;
@@ -126,11 +126,6 @@ pub fn connect_google(
     levels: BTreeMap<String, Level>,
 ) {
     let scope = accounts::scope_from_levels(&levels);
-    if app.vault.root().is_none() {
-        return req.err(Error::InvalidPath {
-            path: PathBuf::new(),
-        }); // no vault to keep the account in
-    }
     // A reconnect preselects the account's email in the browser.
     let login_hint = match target.map(|id| app.google.get(id)) {
         None => None,

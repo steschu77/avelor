@@ -442,7 +442,7 @@ mod tests {
             serde_json::json!({ "levels": { "email": "read" } }),
         );
         assert_eq!(
-            sent[0]["err"]["code"], "invalid_path",
+            sent[0]["err"]["code"], "not_initialized",
             "no vault to keep it in"
         );
     }

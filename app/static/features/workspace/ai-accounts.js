@@ -81,7 +81,7 @@ function aiErrorText(e, account) {
     case 'superseded':
       return null;
     case 'not_found':
-    case 'invalid_path':
+    case 'not_initialized':
       return accountErrorText(e, account);
     default:
       return e.message;

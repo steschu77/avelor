@@ -107,9 +107,6 @@ pub(crate) struct SyncRequest {
 /// that isn't connected or has no tasks access, and for a list that isn't one
 /// of its sources.
 pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     new_entries::leave_all(app);
     if app.tasks.sync.is_some() {
         let what = "a second task list sync".to_string();

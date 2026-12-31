@@ -27,12 +27,6 @@ pub struct Pick {
 /// vaults stay, which are told by what the index has: not while it is being
 /// filled. Answers `me` as it is now.
 pub fn set_me(app: &mut App, req: Req, pick: Pick) {
-    if app.vault.root().is_none() {
-        return req.fail(Error::NotInitialized, Text::new("vault.none_open"));
-    }
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     if let Some(id) = pick.contact {
         if app.vault.index().entry(&id).is_none() {
             return req.err(Error::NotFound);

@@ -37,9 +37,6 @@ pub(crate) struct DropRequest {
 /// what it wrote. Refused while the vault is indexed: the task of one applied
 /// already, or what the conversation is linked to, may not be read yet.
 pub fn apply_proposals(app: &mut App, req: Req, request: ApplyRequest) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     let tasks = match tasks_of(app, &request) {
         Ok(tasks) => tasks,
         Err(e) => return req.fail(e, Text::new("proposal.gone")),

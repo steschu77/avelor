@@ -17,7 +17,7 @@ import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { money, pageDate } from '../../core/format.js';
 import { registerActions, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { showError, vaultIndexing } from '../../model/state.js';
+import { canRun, showError } from '../../model/state.js';
 import { entities, parseContact, watches } from '../../model/entities.js';
 import { ACCOUNT_TYPES, ledger, statementsOf } from '../../model/bank.js';
 import { setBankAccountLocal, structureCall } from '../../model/structure.js';
@@ -154,7 +154,7 @@ export function importWatch(id) {
 // Whether a watch's Import works now: its folder is chosen, and a statements
 // watch's, which imports at once, waits until the vault is read.
 export function canImport(watch) {
-  return !!watch.folder && !(watch.type === 'statements' && vaultIndexing());
+  return !!watch.folder && (watch.type !== 'statements' || canRun('statements_import'));
 }
 
 // Why a watch's Import can't start now, for its greyed button's tooltip;

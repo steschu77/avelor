@@ -193,24 +193,18 @@ fn open_pending_vault(app: &mut App) {
 // ----------------------------------------------------------------------------
 /// Rebuild index: open the vault again with its catalog emptied, as a
 /// switch to it does. With a switch waiting, its vault is the one rebuilt.
-/// False when no vault is open or waiting.
-fn rebuild_when_stopped(app: &mut App) -> bool {
+fn rebuild_when_stopped(app: &mut App) {
     let waiting = app.vaults.pending.as_ref().map(|(root, _)| root.clone());
-    let Some(root) = waiting.or_else(|| app.vault.root().map(Path::to_path_buf)) else {
-        return false;
-    };
-    switch_vault_when_stopped(app, root, true);
-    true
+    if let Some(root) = waiting.or_else(|| app.vault.root().map(Path::to_path_buf)) {
+        switch_vault_when_stopped(app, root, true);
+    }
 }
 
 // ----------------------------------------------------------------------------
 /// `rebuild_index` (`api.md#vault-cmds`).
 pub fn rebuild_index(app: &mut App, req: Req) {
-    if rebuild_when_stopped(app) {
-        req.ok(());
-    } else {
-        req.fail(Error::NotInitialized, Text::new("vault.none_open"));
-    }
+    rebuild_when_stopped(app);
+    req.ok(());
 }
 
 // ----------------------------------------------------------------------------
@@ -254,10 +248,7 @@ pub fn vault_shown(app: &mut App, req: Req) {
 /// `reveal_vault` (`api.md#vault-cmds`).
 pub fn reveal_vault(app: &mut App, req: Req) {
     let Some(root) = app.vault.root().map(Path::to_path_buf) else {
-        let error = Error::InvalidPath {
-            path: PathBuf::new(),
-        };
-        return req.fail(error, Text::new("vault.none_open"));
+        return;
     };
     reveal(app, req, root, Text::new("vault.show_failed"));
 }
@@ -471,7 +462,7 @@ mod tests {
     fn revealing_the_vault_needs_one() {
         let mut h = Harness::new("reveal");
         let sent = h.call("reveal_vault", json!({}));
-        let err = json!({ "code": "invalid_path", "text": { "key": "vault.none_open" } });
+        let err = json!({ "code": "not_initialized", "text": { "key": "vault.none_open" } });
         assert_eq!(sent, [json!({ "re": 1, "err": err })]);
     }
 
@@ -538,7 +529,7 @@ mod tests {
             .app
             .start_job(&calendar::SYNC, Text::new("email.fetching"), 1);
         switch_to(&mut h.app, other.clone());
-        assert!(rebuild_when_stopped(&mut h.app));
+        rebuild_when_stopped(&mut h.app);
         h.run_queue();
         assert_eq!(h.app.vault.root(), Some(h.vault().as_path()), "still waits");
 

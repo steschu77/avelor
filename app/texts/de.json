@@ -2469,7 +2469,6 @@
   "watch.number_note": "Wird in jeder Datei geprüft, die sie nennt: Eine Datei eines anderen Kontos wird ausgelassen und beim Import genannt.",
   "watch.number_placeholder": "wie die Bank sie schreibt",
   "watch.off": "Aus",
-  "watch.open_vault_first": "Öffne zuerst einen Tresor: Ordnerüberwachungen werden darin gespeichert.",
   "watch.optional": "optional",
   "watch.pick_statements_title": "Ordner der Kontoauszüge",
   "watch.pick_title": "Zu überwachender Ordner",

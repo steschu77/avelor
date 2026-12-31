@@ -118,9 +118,6 @@ pub(crate) struct SyncRequest {
 /// its sources. It is the user's Sync now, so a new entity whose card is open
 /// counts as left (`new_entries`) and goes along.
 pub fn calendar_sync(app: &mut App, req: Req, request: SyncRequest) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     new_entries::leave_all(app);
     if app.calendar.sync.is_some() {
         let what = "a second calendar sync".to_string();

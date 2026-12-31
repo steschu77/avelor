@@ -6,7 +6,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 use av_store::catalog::{CachedFile, Catalog, Words};
 use av_utils::cancel::Cancel;
-use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::vault::{self, FileText, IndexControl, IndexEvent};
 use serde::Serialize;
@@ -18,7 +17,6 @@ use crate::catalog::CatalogThread;
 use crate::email;
 use crate::jobs::JobKind;
 use crate::journal::{self, Work};
-use crate::protocol::Req;
 use crate::search;
 use crate::texts::Text;
 
@@ -95,18 +93,6 @@ impl App {
     /// know every entity.
     pub fn indexing(&self) -> bool {
         self.indexing.running.is_some()
-    }
-
-    // ------------------------------------------------------------------------
-    /// `req` back, unless the indexing still runs, which refuses it: for what
-    /// looks up in the index whether the vault has an entity already, and
-    /// would make one not read yet a second time.
-    pub fn once_indexed(&self, req: Req) -> Option<Req> {
-        if !self.indexing() {
-            return Some(req);
-        }
-        req.fail(Error::NotInitialized, Text::new("vault.being_read"));
-        None
     }
 
     // ------------------------------------------------------------------------

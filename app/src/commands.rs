@@ -38,7 +38,7 @@ use av_vault::change::Change;
 use av_vault::vault::{Index, Op};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -46,11 +46,52 @@ use std::path::PathBuf;
 /// A command of the page.
 struct Command {
     name: &'static str,
+    needs: Needs,
     run: fn(Call),
 }
 
+/// What a command needs of the vault; without it, it is refused before its
+/// `args` are decoded.
+#[derive(Clone, Copy, PartialEq)]
+enum Needs {
+    Nothing,
+    /// A vault open, or being read.
+    Vault,
+    /// The vault read to its end: for what looks up in the index whether the
+    /// vault has an entity already, and would make one not read yet a second
+    /// time.
+    Indexed,
+}
+
+impl Needs {
+    /// Why `app` can't run what needs this now; none if it can.
+    fn missing(self, app: &App) -> Option<Text> {
+        if self == Needs::Nothing {
+            None
+        } else if app.vault.root().is_none() {
+            Some(Text::new("vault.none_open"))
+        } else if self == Needs::Indexed && app.indexing() {
+            Some(Text::new("vault.being_read"))
+        } else {
+            None
+        }
+    }
+}
+
+/// A command that needs nothing, or checks for itself what it needs.
 const fn command(name: &'static str, run: fn(Call)) -> Command {
-    Command { name, run }
+    let needs = Needs::Nothing;
+    Command { name, needs, run }
+}
+
+const fn in_vault(name: &'static str, run: fn(Call)) -> Command {
+    let needs = Needs::Vault;
+    Command { name, needs, run }
+}
+
+const fn once_read(name: &'static str, run: fn(Call)) -> Command {
+    let needs = Needs::Indexed;
+    Command { name, needs, run }
 }
 
 // ----------------------------------------------------------------------------
@@ -73,15 +114,28 @@ impl Call<'_> {
 }
 
 // ----------------------------------------------------------------------------
-/// Run the command `name` for `req`; an unknown one is a bad request.
+/// Run the command `name` for `req`, unless what it needs is missing; an
+/// unknown one is a bad request.
 pub fn run(app: &mut App, req: Req, name: &str, args: Value) {
-    match COMMANDS.iter().find(|c| c.name == name) {
-        Some(command) => (command.run)(Call { app, req, args }),
-        None => {
-            let msg = format!("unknown command `{name}`");
-            req.err(Error::BadRequest { msg });
-        }
+    let Some(command) = COMMANDS.iter().find(|c| c.name == name) else {
+        let msg = format!("unknown command `{name}`");
+        return req.err(Error::BadRequest { msg });
+    };
+    if let Some(why) = command.needs.missing(app) {
+        return req.fail(Error::NotInitialized, why);
     }
+    (command.run)(Call { app, req, args });
+}
+
+// ----------------------------------------------------------------------------
+/// The commands that need a vault, and those that need it read, by name, as
+/// `ready` tells the page.
+pub fn needs() -> Value {
+    let names = |needs| -> Vec<&str> {
+        let with = COMMANDS.iter().filter(|c| c.needs == needs);
+        with.map(|c| c.name).collect()
+    };
+    json!({ "vault": names(Needs::Vault), "indexed": names(Needs::Indexed) })
 }
 
 // ----------------------------------------------------------------------------
@@ -100,7 +154,7 @@ const COMMANDS: &[Command] = &[
     // The Settings page (`settings`).
     command("set_language", |c| c.with(settings::set_language)),
     command("set_theme", |c| c.with(settings::set_theme)),
-    command("set_me", |c| c.with(me::set_me)),
+    once_read("set_me", |c| c.with(me::set_me)),
     // What Avelor keeps on this PC (`kept`).
     command("kept", |c| kept::kept(c.app, c.req)),
     command("reveal_data", |c| kept::reveal_data(c.app, c.req)),
@@ -109,18 +163,18 @@ const COMMANDS: &[Command] = &[
     command("about", |c| about::about(c.app, c.req)),
     command("reveal_log", |c| about::reveal_log(c.app, c.req)),
     // The vault's own settings (`vault_settings`).
-    command("set_vault_settings", |c| {
+    in_vault("set_vault_settings", |c| {
         c.with(vault_settings::set_vault_settings)
     }),
-    command("reveal_vault", |c| vaults::reveal_vault(c.app, c.req)),
-    command("rebuild_index", |c| vaults::rebuild_index(c.app, c.req)),
+    in_vault("reveal_vault", |c| vaults::reveal_vault(c.app, c.req)),
+    in_vault("rebuild_index", |c| vaults::rebuild_index(c.app, c.req)),
     command("vault_shown", |c| vaults::vault_shown(c.app, c.req)),
     // The window's zoom or fullscreen (`api::window`).
     command("window", |c| {
         c.with(|app, req, a: Step| api::window(app, req, a.step))
     }),
     // The entities holding the words (`search`).
-    command("search", |c| {
+    in_vault("search", |c| {
         c.with(|app, req, a: Query| search::search(app, req, a.text))
     }),
     // What opens outside the app (`open`).
@@ -285,7 +339,7 @@ const COMMANDS: &[Command] = &[
     command("redo", |c| undo::replay(c.app, c.req, Op::Redo, None)),
     // Google accounts (`google`), and what both kinds of account do alike
     // (`accounts`).
-    command("connect_google", |c| {
+    in_vault("connect_google", |c| {
         c.with(|app, req, a: Connect| {
             google::sign_in::connect_google(app, req, a.account, a.levels)
         })
@@ -326,7 +380,7 @@ const COMMANDS: &[Command] = &[
     }),
     // Two contacts made one, and contacts' photos (`contacts`).
     command("contacts_merge", |c| c.with(contacts::contacts_merge)),
-    command("contacts_tidy", |c| c.with(contacts::contacts_tidy)),
+    once_read("contacts_tidy", |c| c.with(contacts::contacts_tidy)),
     command("contact_photos", |c| {
         c.with(|app, req, a: Ids| contacts::photos::contact_photos(app, req, a.ids))
     }),
@@ -346,7 +400,7 @@ const COMMANDS: &[Command] = &[
         c.with(|app, req, a: OfAccount| accounts::remove_account(app, req, a.account))
     }),
     // AI accounts (`ai`).
-    command("connect_ai", |c| {
+    in_vault("connect_ai", |c| {
         c.with(|app, req, a: ConnectAi| {
             ai::connect_ai(app, req, a.account, a.provider, a.key, a.address)
         })
@@ -356,7 +410,7 @@ const COMMANDS: &[Command] = &[
     }),
     command("set_ai_settings", |c| c.with(ai::set_ai_settings)),
     // Folder watches (`watches::folders`).
-    command("create_watch", |c| c.with(watches::folders::create_watch)),
+    in_vault("create_watch", |c| c.with(watches::folders::create_watch)),
     command("set_watch", |c| c.with(watches::folders::set_watch)),
     command("remove_watch", |c| {
         c.with(|app, req, a: OfWatch| watches::folders::remove_watch(app, req, a.watch))
@@ -365,15 +419,15 @@ const COMMANDS: &[Command] = &[
         c.with(|app, req, a: PickFolder| watches::folders::pick_folder(app, req, a.title, a.full))
     }),
     // Import scans (`scans`).
-    command("scan_list", |c| {
+    once_read("scan_list", |c| {
         c.with(|app, req, a: OfWatch| scans::scan_list(app, req, a.watch))
     }),
     command("scan_read", |c| c.with(scans::scan_read)),
     command("scan_previews", |c| c.with(scans::scan_previews)),
     command("scan_open", |c| c.with(scans::scan_open)),
-    command("scan_import", |c| c.with(scans::scan_import)),
+    once_read("scan_import", |c| c.with(scans::scan_import)),
     // Account statements (`bank`).
-    command("statements_import", |c| {
+    once_read("statements_import", |c| {
         c.with(|app, req, a: OfWatch| bank::statements_import(app, req, a.watch))
     }),
     command("set_bank_account", |c| c.with(bank::set_bank_account)),
@@ -391,19 +445,19 @@ const COMMANDS: &[Command] = &[
     command("email_labels", |c| {
         c.with(|app, req, a: OfAccount| email::email_labels(app, req, a.account))
     }),
-    command("email_search", |c| c.with(email::email_search)),
+    once_read("email_search", |c| c.with(email::email_search)),
     command("email_headers", |c| c.with(email::email_headers)),
-    command("email_fetch", |c| c.with(email::email_fetch)),
+    once_read("email_fetch", |c| c.with(email::email_fetch)),
     command("set_email_sync", |c| c.with(email::set_email_sync)),
     command("set_fetch_email", |c| c.with(email::set_fetch_email)),
     // Calendar sync (`calendar`).
-    command("calendar_sync", |c| c.with(calendar::calendar_sync)),
+    once_read("calendar_sync", |c| c.with(calendar::calendar_sync)),
     command("set_calendar_sync", |c| c.with(calendar::set_calendar_sync)),
     command("set_contacts_sync", |c| {
         c.with(google::contacts::set_contacts_sync)
     }),
     // The task lists' sync (`tasks`).
-    command("task_list_sync", |c| c.with(tasks::task_list_sync)),
+    once_read("task_list_sync", |c| c.with(tasks::task_list_sync)),
     command("set_task_list_sync", |c| c.with(tasks::set_task_list_sync)),
     // The assistant's conversations (`chat`).
     command("chat_open", |c| {
@@ -415,7 +469,7 @@ const COMMANDS: &[Command] = &[
     }),
     command("chat_select", |c| c.with(chat::chat_select)),
     // The proposals under a reply (`proposals`).
-    command("apply_proposals", |c| c.with(proposals::apply_proposals)),
+    once_read("apply_proposals", |c| c.with(proposals::apply_proposals)),
     command("drop_proposal", |c| c.with(proposals::drop_proposal)),
 ];
 
@@ -670,6 +724,7 @@ struct PickFolder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Harness;
     use std::collections::BTreeSet;
 
     // ------------------------------------------------------------------------
@@ -680,6 +735,35 @@ mod tests {
         for Command { name, .. } in COMMANDS {
             assert!(names.insert(name), "{name} is declared twice");
             assert!(api.contains(&format!("| `{name}`")), "{name} in api.md");
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// The command `name` sent without `args`: the key of the refusal's text.
+    fn refusal(h: &mut Harness, name: &str) -> Value {
+        h.take();
+        let request = json!({ "id": 7, "cmd": name, "args": null });
+        h.app.on_web_message(request.to_string());
+        let sent = h.call("vault_shown", json!({}));
+        let reply = sent.iter().find(|m| m["re"] == 7).unwrap();
+        assert_eq!(reply["err"]["code"], "not_initialized", "{name}: {reply}");
+        reply["err"]["text"]["key"].clone()
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn what_a_command_needs_is_checked_before_its_args() {
+        let mut h = Harness::new("needs");
+        for Command { name, .. } in COMMANDS.iter().filter(|c| c.needs != Needs::Nothing) {
+            assert_eq!(refusal(&mut h, name), "vault.none_open", "{name}");
+        }
+        for Command { name, .. } in COMMANDS.iter().filter(|c| c.needs == Needs::Indexed) {
+            // Opened again each time: the reading's end comes through the
+            // queue, which runs after the request.
+            let root = h.vault();
+            crate::vaults::switch_to(&mut h.app, root);
+            assert_eq!(refusal(&mut h, name), "vault.being_read", "{name}");
+            h.wait_indexed();
         }
     }
 }

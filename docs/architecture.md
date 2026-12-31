@@ -526,7 +526,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `search.rs` | `search` (`vault.md#search`): an entity's words (`words_of`), the catalog's rows on its thread (`rows_holding`, the agent's `vault_search` too), one rule for them (`holds`), the excerpt; its dispatch tests |
 | `indexing.rs` | the indexing (`vault.md#opening`): `run_indexing` with av-vault's `index_vault` on a worker, its batches into the index, the catalog and the page (`Vault::apply_indexed`, `keep_indexed`, `indexing_done`), `indexing`; then the jobs whose journals say what is left (`go_on`); its dispatch tests |
 | `protocol.rs` | the protocol: envelope, `Req`; the dispatch tests |
-| `commands.rs` | the table of the page's commands (`COMMANDS`), their args, `run` |
+| `commands.rs` | the table of the page's commands (`COMMANDS`), what each needs of the vault (`Needs`, `needs`), their args, `run` |
 | `testing.rs` | the test harness: a temporary vault, `Harness::call`, the collected events, `undoes`, `FakeOllama` (with tools and tool calls too) |
 | `close.rs` | closing the app (`CloseState`): the `close` event, its answer `close_ready`, the wait for a page that doesn't answer; the session ending, answered without the page (`on_session_end`); its dispatch tests |
 | `jobs.rs` | the jobs helper: a job's kind (`JobKind`); start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, what waits for the end of the vault's jobs (`stop_vault_jobs`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |

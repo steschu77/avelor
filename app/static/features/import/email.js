@@ -22,7 +22,7 @@ import { addMonths, isoInstant, localDay, shortMonthDate } from '../../core/form
 import { pageDate } from '../../core/format.js';
 import { shortcutText } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { store, vaultIndexing } from '../../model/state.js';
+import { canRun, store } from '../../model/state.js';
 import { accounts } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { checkButton, setCheck } from '../../ui/check.js';
@@ -285,7 +285,7 @@ function emailSearch() {
   m.searching = true;
   m.error = null;
   scheduleRenderEmailMatches();
-  if (vaultIndexing()) return;
+  if (!canRun('email_search')) return;
   rpcCall('email_search', { account: m.account, filter }, { channel: 'email-preview' }).then(reply => {
     if (email === m) onEmailMatches(reply);
   }, e => emailPreviewFailed(m, e));
@@ -966,7 +966,7 @@ function renderEmailMatches() {
 
   const matches = email.matches;
   if (matches === null) {
-    const reading = vaultIndexing() ? t('email.waiting') : t('email.reading_matches');
+    const reading = canRun('email_search') ? t('email.reading_matches') : t('email.waiting');
     els.empty.textContent = email.searching ? reading : t('email.press_update');
     nodes.push(els.empty);
   } else {

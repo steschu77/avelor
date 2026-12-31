@@ -196,9 +196,6 @@ pub fn set_fetch_email(app: &mut App, req: Req, change: FetchChange) {
 /// refused, nothing is fetched; else the attachments are read and the new
 /// emails analysed after the fetch. Refused while the vault is indexed.
 pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     if app.email.fetch.is_some() {
         let what = "a second email fetch".to_string();
         return req.fail(

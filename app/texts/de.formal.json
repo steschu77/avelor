@@ -127,7 +127,6 @@
   "watch.choose_account": "Wählen Sie das Bankkonto.",
   "watch.choose_folder_first": "Wählen Sie zuerst den Ordner seiner Kontoauszüge",
   "watch.enter_folder": "Geben Sie einen Ordner an.",
-  "watch.open_vault_first": "Öffnen Sie zuerst einen Tresor: Ordnerüberwachungen werden darin gespeichert.",
   "watch.step.pair_off": "Buchungen von und zu Ihren anderen Konten zählen bei Ein und Aus. Früher gepaarte Umbuchungen bleiben gepaart.",
   "watch.step.pair_on": "Eine Buchung aus diesem Konto auf ein anderes Ihrer Konten, genannt durch seine IBAN, und derselbe Betrag auf jenes Konto innerhalb von 3 Tagen werden eine Umbuchung. Sie zählt weder bei Ein noch bei Aus.",
   "welcome.foot": "Nichts verlässt diesen PC, bevor Sie ein Konto verbinden.",

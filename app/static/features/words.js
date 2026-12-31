@@ -8,7 +8,7 @@ import { $ } from '../core/dom.js';
 import { registerAction } from '../core/actions.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { NO_WORDS, showError, store, vaultOpen } from '../model/state.js';
+import { canRun, NO_WORDS, showError, store } from '../model/state.js';
 import { selectFilter } from './selection.js';
 
 // At most one search this often, with the words as they are then.
@@ -71,7 +71,7 @@ function searchSoon() {
 function search() {
   searchTimer = null;
   const { words: text } = store.getState();
-  if (!text.trim() || !vaultOpen()) return;
+  if (!text.trim() || !canRun('search')) return;
   rpcCall('search', { text }, { channel: 'search' }).then(({ terms, hits }) => {
     if (store.getState().words !== text) return;
     const byId = new Map(hits.map(({ id, excerpt, where }) => [id, { excerpt, where }]));

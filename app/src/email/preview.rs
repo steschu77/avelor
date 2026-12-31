@@ -156,9 +156,6 @@ pub fn email_labels(app: &mut App, req: Req, account: Id) {
 /// page's. Supersedes any preview request still running, which then
 /// answers `cancelled`. Refused while the vault is indexed.
 pub fn email_search(app: &mut App, req: Req, request: SearchRequest) {
-    let Some(req) = app.once_indexed(req) else {
-        return;
-    };
     let account = request.account;
     let client = match app.google.connected(account) {
         Ok(client) => client,
