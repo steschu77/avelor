@@ -85,11 +85,15 @@ def build(f):
     def model(provider, name):
         return {'account': ids['ai:' + provider], 'model': name}
 
-    # The vault's settings: the assistant answers with Sonnet.
-    files.append(('vault.yaml', dump({'chat-model': model('anthropic', 'claude-sonnet-5-5')})))
+    # The vault's settings: the assistant answers with Sonnet, Gemini reads
+    # the scans, the analysis runs on this PC (Maya's rule).
+    files.append(('vault.yaml', dump({
+        'chat-model': model('anthropic', 'claude-sonnet-5-5'),
+        'reading': {'auto': True, 'model': model('gemini', 'gemini-3.8-flash')},
+        'analysis': {'level': 'medium', 'auto': True, 'model': model('ollama', 'qwen3')}})))
 
     def watch(key, name, kind, folder, patterns, when, label=None, collect=None, account=None,
-              read=None, analysis=None, keep_original=False):
+              keep_original=False):
         w = {'type': kind}
         if label:
             w['name'] = label
@@ -99,23 +103,16 @@ def build(f):
             w['collect'] = collect
         if account:
             w['account'] = ids[account]
-        if read:
-            w['models'] = {'read': read}
-        if analysis:
-            w['analysis'] = analysis
         if keep_original:
             w['keep-original'] = True
         w['added'] = t(when)
         files.append((name, dump({'id': ids['watch:' + key], 'folder-watch': w})))
 
-    # Gemini reads the scans; the analysis runs on this PC (Maya's rule).
-    gemini = model('gemini', 'gemini-3.8-flash')
-    medium = {'level': 'medium', 'model': model('ollama', 'qwen3')}
     watch('shoebox', 'watch_images.yaml', 'images', '%USERPROFILE%\\Pictures\\Shoebox',
           ['*.jpg', '*.jpeg', '*.png', '*.heic'], '2026-09-05 12:50', label='Shoebox',
-          collect='together', read=gemini, analysis=medium, keep_original=True)
+          collect='together', keep_original=True)
     watch('downloads', 'watch_pdf.yaml', 'pdf', '%USERPROFILE%\\Downloads', ['*.pdf'],
-          '2026-08-21 19:30', label='Downloads', read=gemini, analysis=medium)
+          '2026-08-21 19:30', label='Downloads')
     # One Bank folder for both accounts: the patterns keep their files apart.
     watch('bank', 'watch_statements.yaml', 'statements', '%USERPROFILE%\\Documents\\Bank',
           ['statement_*.csv'], '2026-09-02 20:00', account='bnk:checking')

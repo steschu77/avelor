@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
 use crate::config::files::{free_stem, load_config_files, remove_if_exists, write_yaml};
-use crate::feature_settings::{Analysis, ModelChoice, WatchKind};
+use crate::feature_settings::WatchKind;
 use crate::sys;
 
 pub(crate) mod folders;
@@ -70,15 +70,6 @@ pub struct WatchSettings {
     /// the vault's other accounts (import.md#statements).
     #[serde(default = "on_by_default", skip_serializing_if = "is_on")]
     pub pair_transfers: bool,
-    /// The model each step that sends a file to an AI picked, by step:
-    /// `READ_STEP` for reading images and scanned pages
-    /// (accounts.md#model-choice).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub models: BTreeMap<String, ModelChoice>,
-    /// The analysis of the documents it imports (import.md#import-scans);
-    /// absent: off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub analysis: Option<Analysis>,
     /// Whether a document keeps its file beside it (`document.original`), one
     /// of several images a PDF of them (import.md#import-scans); an encrypted
     /// PDF keeps its file either way.
@@ -116,8 +107,6 @@ impl WatchSettings {
             collect: None,
             account: None,
             pair_transfers: true,
-            models: BTreeMap::new(),
-            analysis: None,
             keep_original: false,
             enabled: true,
             added: None,
@@ -133,12 +122,6 @@ impl WatchSettings {
         } else {
             self.name.clone()
         }
-    }
-
-    // ------------------------------------------------------------------------
-    /// The model `step` picked, if it did.
-    pub fn model(&self, step: &str) -> Option<&ModelChoice> {
-        self.models.get(step)
     }
 
     // ------------------------------------------------------------------------
@@ -184,8 +167,6 @@ pub struct WatchMeta<'a> {
     pub collect: Option<Collect>,
     pub account: Option<Id>,
     pub pair_transfers: bool,
-    pub models: &'a BTreeMap<String, ModelChoice>,
-    pub analysis: Option<&'a Analysis>,
     pub keep_original: bool,
     pub enabled: bool,
     pub added: Option<DateTime>,
@@ -237,8 +218,6 @@ impl Watch {
             collect: settings.collect,
             account: settings.account,
             pair_transfers: settings.pair_transfers,
-            models: &settings.models,
-            analysis: settings.analysis.as_ref(),
             keep_original: settings.keep_original,
             enabled: settings.enabled,
             added: settings.added,

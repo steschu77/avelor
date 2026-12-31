@@ -21,7 +21,7 @@ import { entities, parseContact, watches } from '../../model/entities.js';
 import { ACCOUNT_TYPES, ledger, statementsOf } from '../../model/bank.js';
 import { editEntity, setBankAccount } from '../../model/structure.js';
 import { showMenu } from '../../ui/menu.js';
-import { checkButton, setCheck } from '../../ui/check.js';
+import { checkButton, noteCheck, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
 import { IMPORT_ICON, KIND_ICONS, iconEl } from '../../ui/icons.js';
 import {
@@ -33,19 +33,15 @@ import {
   penField, resumeFieldEdit,
 } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
-import { AI_ANALYSIS_OFF, aiPickerWithHint } from './models.js';
 import { sourceShown } from './source-shown.js';
-
-// The reading step's key in a watch's `models` (the host's `READ_STEP`).
-export const WATCH_READ_STEP = 'read';
 
 // The watch types (`type` in the watch file): how they show, what a new one
 // suggests, how a file is read (`read`, always the first step: `collect` for
 // pages joined into documents, `optional` if a file reads without a model,
-// `what` the model reads in a refusal's words, `used` in "Used by",
-// `previews` if the files have previews), the steps' notes and the import
-// page's title, blurb and a file's date (an image's taken, a PDF's date, the
-// earlier of its created and modified times either way). Account statements
+// `what` the model reads in a refusal's words, `previews` if the files have
+// previews), the steps' notes and the import page's title, blurb and a file's
+// date (an image's taken, a PDF's date, the earlier of its created and
+// modified times either way). Account statements
 // have none of these: each file goes into the watch's bank account as it is
 // (import.md#statements). A new watch suggests the user's pictures or
 // documents, on Linux under `~`.
@@ -58,12 +54,8 @@ const WATCH_TYPES = [
     folder: `${WATCH_HOME}Pictures`,
     patterns: ['*.jpg', '*.jpeg', '*.png', '*.webp'],
     read: {
-      name: t('watch.read.image_ocr'), ocr: true, collect: true, previews: true, what: t('feature.ocr'), used: t('feature.ocr'),
+      name: t('watch.read.image_ocr'), collect: true, previews: true, what: t('feature.ocr'),
       note: t('watch.read.images_note'),
-    },
-    analysis: {
-      what: t('feature.scan_analysis'),
-      off: t('watch.analysis_off.images'),
     },
     keep: {
       on: t('watch.keep_on.images'),
@@ -82,12 +74,8 @@ const WATCH_TYPES = [
     folder: `${WATCH_HOME}Documents`,
     patterns: ['*.pdf'],
     read: {
-      name: t('watch.read.pdf'), ocr: true, optional: true, what: t('feature.scanned_pages'), used: t('accounts.step.reading'),
+      name: t('watch.read.pdf'), optional: true, what: t('feature.scanned_pages'),
       note: t('watch.read.pdf_note'),
-    },
-    analysis: {
-      what: t('feature.pdf_analysis'),
-      off: t('watch.analysis_off.pdf'),
     },
     keep: {
       on: t('watch.keep_on.pdf'),
@@ -132,7 +120,7 @@ export function watchType(type) {
 }
 
 // The watch's settings, with what was sent but isn't confirmed yet.
-export function watchSettings(id) {
+function watchSettings(id) {
   return { ...watches.get(id), ...watchDrafts.get(id) };
 }
 
@@ -844,20 +832,6 @@ function statementSteps(id) {
   return { el: part, fill };
 }
 
-// A check and a note of what holds now, which switches it too:
-// `fill(on, name, note)`.
-function noteCheck(onToggle) {
-  const el = newEl('label', 'check-label');
-  const check = checkButton(onToggle);
-  const noteEl = newEl('span', 'note');
-  el.append(check, noteEl);
-  const fill = (on, name, note) => {
-    setCheck(check, !!on, name);
-    noteEl.textContent = note;
-  };
-  return { el, fill };
-}
-
 // Where to look and which files to take, and whether the watch is a source.
 // A statements watch's folder may not be chosen yet: then its field is open.
 function watchFolderPart(id) {
@@ -880,97 +854,32 @@ function watchFolderPart(id) {
   return { el: part, fill };
 }
 
-// The import process: the type's read step, which always runs, then the
-// analysis and Keep original, each switched by its check
-// (import.md#watch-panes); a step that sends the file to an AI shows
-// the model it runs with, picked there (accounts.md#model-choice).
+// The import process: the type's read step, which always runs, then Keep
+// original, switched by its check (import.md#watch-panes).
 function watchSteps(id, type) {
   const part = newEl('div', 'watch__part');
   const head = newEl('div', 'section-head', t('watch.import_process'));
   head.append(newEl('span', 'section-head__note', t('watch.for_each_file')));
 
   const read = watchStep(type.read.name, t('watch.label.read'));
-  const readModel = type.read.ocr ? watchModel(id, WATCH_READ_STEP, type.read.what) : null;
   const collect = type.read.collect ? watchCollect(id) : null;
-  const analysis = watchAnalysis(id, type);
   const keep = watchStep(t('watch.step.keep'), t('watch.label.keep'), () => {
     watchSet(id, { keep_original: !watchSettings(id).keep_original });
   });
   const steps = newEl('div', 'steps');
-  steps.append(read.row, analysis.row, keep.row);
+  steps.append(read.row, keep.row);
   part.append(head, steps);
   const fill = settings => {
-    read.fill({
-      note: type.read.note, ...(readModel ? readModel(settings) : {}),
-      options: collect ? collect(settings) : null,
-    });
-    analysis.fill(settings);
+    read.fill({ note: type.read.note, options: collect ? collect(settings) : null });
     const on = !!settings.keep_original;
     keep.fill({ on, note: on ? type.keep.on : type.keep.off });
   };
   return { el: part, fill };
 }
 
-// The model `step` runs with (`WATCH_READ_STEP` for reading): its picker,
-// kept, and what keeps the picked model from it (`aiPickerWithHint`), the
-// hint kept while it says the same.
-function watchModel(id, step, what) {
-  const button = newEl('button');
-  let shown = null;
-  return settings => {
-    const choice = settings.models?.[step] ?? null;
-    const { picker, hint } = aiPickerWithHint(choice, pick => watchSetModel(id, step, pick), what,
-      { button, hint: shown });
-    shown = hint;
-    return { where: picker, hint };
-  };
-}
-
-// The analysis of the documents imported (`analysis`, as an email filter's):
-// its check switches it on at Lite, or off, keeping the model; while on,
-// its level and the model it runs with.
-function watchAnalysis(id, type) {
-  const analysisOf = () => ({ ...AI_ANALYSIS_OFF, ...watchSettings(id).analysis });
-  const set = next => watchSet(id, { analysis: next });
-  const step = watchStep(t('watch.step.analysis'), t('watch.label.analyse'), () => {
-    const analysis = analysisOf();
-    set({ ...analysis, level: analysis.level !== 'off' ? 'off' : 'lite' });
-  });
-  const button = newEl('button');
-  let shown = null;
-  const options = newEl('dl', 'props step__opts');
-  const value = newEl('dd');
-  const level = accSeg(t('watch.level'), [['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]], null,
-    next => set({ ...analysisOf(), level: next }));
-  value.append(level);
-  options.append(newEl('dt', 'label', t('watch.level')), value);
-  const fill = settings => {
-    const analysis = { ...AI_ANALYSIS_OFF, ...settings.analysis };
-    if (analysis.level === 'off') {
-      step.fill({ on: false, note: type.analysis.off });
-      return;
-    }
-    const { picker, hint } = aiPickerWithHint(analysis.model,
-      model => set({ ...analysisOf(), model }), type.analysis.what, { button, hint: shown });
-    shown = hint;
-    setSeg(level, analysis.level);
-    const note = analysis.level === 'medium' ? t('watch.analysis_note_medium') : t('watch.analysis_note_lite');
-    step.fill({ on: true, note, where: picker, hint, options });
-  };
-  return { row: step.row, fill };
-}
-
-// Pick `step`'s model. The whole map is sent, so the watch shows the other
-// steps' picks while this one is unconfirmed (`watchSettings`).
-export function watchSetModel(id, step, choice, onError = null) {
-  const models = { ...watchSettings(id).models, [step]: choice };
-  watchSet(id, { models }, onError);
-}
-
 // One step: its check -- switching it (`onToggle`), or always on --, its
-// title and kind (`label`); `fill({ on, note, options, hint, where })` its
-// note, options and what keeps its model from it (`hint`), and the picker
-// of the model it runs with (`where`), if it sends the file to an AI.
+// title and kind (`label`); `fill({ on, note, options })` its note and
+// options.
 function watchStep(name, label, onToggle = null) {
   const row = newEl('div', 'step');
   const check = checkButton(onToggle);
@@ -982,13 +891,11 @@ function watchStep(name, label, onToggle = null) {
   const title = newEl('span', 'step__title', name);
   title.append(newEl('span', 'label', label));
   const noteEl = newEl('span', 'note');
-  const model = newEl('span', 'meta step__model');
-  row.append(check, body, model);
-  const fill = ({ on = true, note, options = null, hint = null, where = null }) => {
+  row.append(check, body);
+  const fill = ({ on = true, note, options = null }) => {
     setCheck(check, on, onToggle && (on ? t('watch.turn_off') : t('watch.turn_on')));
     noteEl.textContent = note;
-    placeChildren(body, [title, noteEl, ...(options ? [options] : []), ...(hint ? [hint] : [])]);
-    placeChildren(model, where ? [where] : []);
+    placeChildren(body, [title, noteEl, ...(options ? [options] : [])]);
   };
   return { row, fill };
 }

@@ -38,13 +38,13 @@ account's last filter (`accounts.md#google-file`).
   minute, the jobs panel says that it waits for the limit, and Stop works.
   After five waits in a row without an email, the rest counts as failed,
   told by one notice.
-- **Attachments** (section 2), a check: the file types, the size they
-  are saved up to, and whether they are read, with the model that reads
-  them in a Model row; on, the fetch saves the emails' attached files
-  (`email.md#attachments`).
-- **Analysis** (section 3): Off, Lite or Medium, with the model it runs
-  with in a Model row; the new emails are analysed after the fetch
-  (`email.md#analysis`).
+- **Attachments** (section 2), a check: the file types and the size they
+  are saved up to; on, the fetch saves the emails' attached files
+  (`email.md#attachments`). Under them, what becomes of their text.
+- **What follows**: beside Fetch the page says how many of the emails picked
+  go to which model for the analysis, that Auto-analysis is off, or what
+  keeps its pick from working (`email.md#analysis`). Fetch waits for none of
+  it.
 
 ## Email auto-sync <a id="email-auto-sync"></a>
 
@@ -61,9 +61,9 @@ switched on, then since its last complete run.
   "Syncing email · <email>" job, and the account's `last-sync` moves on.
 - Emails already in the vault are skipped, never replaced.
 - It takes every match: Fetch email's limit of 2000 is only that page's.
-- Its own attachments, set under its filter, are saved and read with the
-  new emails (`email.md#attachments`); its own analysis, under them, takes
-  the new emails after a run (`email.md#analysis`).
+- Its own attachments, set under its filter, are saved with the new emails
+  (`email.md#attachments`); they are read, and the emails analysed after a
+  run, as after a fetch.
 - A failed run (the search, or an email that couldn't be fetched) is
   shown once in the status bar, not again until a run finds nothing new
   or fetches every new email.
@@ -102,8 +102,7 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
 - **The job's summary** counts them, "12 new · 5 attachments"; a file that
   couldn't be written counts as "1 attachment failed" and is logged, and
   the fetch still counts as complete, since the email is in the vault.
-- **Read**: with Read on (`read`, and the model in `models.read`, picked
-  as every feature picks its model, `accounts.md#model-choice`), the saved
+- **Read**: the saved
   files' text becomes their documents' bodies, so the search finds a
   bill's words. When the fetch ends (not when it was stopped), "Reading
   attachments · <email>" reads them one after another (`attachments.rs`,
@@ -113,23 +112,18 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
   and CSV line by line, HTML and an attached email converted. A file of
   another type stays unread; an encrypted PDF is marked, not read; one
   that fails keeps its document without text. A body is written only while
-  it is still empty. The spend limit is checked before each file the model
-  reads, and the read pauses at it; the filter's model is looked up then too, and
-  Read switched off ends the read, on to the analysis
+  it is still empty. What takes a model is read by the vault's, with
+  Auto-read on (`accounts.md#model-choice`), looked up before each file; the
+  spend limit is checked then too, and the read pauses at it. With Auto-read
+  off, a refused pick (told in a notice), or a classification that keeps the
+  file from the model, only what needs no model is read, and the others stay
+  unread
   (`architecture.md#jobs`). The summary: "3 read · 1 failed · 1 unread · 1 encrypted · 2
   unchanged" (documents that got text meanwhile, or were removed); one
   notice names the first failure. Stop ends it; a vault switch leaves it
   for when the vault is open again (`architecture.md#journal`). The
   analysis starts as it ends, unless it was stopped, and takes the
   attachments read too (`email.md#analysis`).
-- **Explicit picks**: with Read on, the model is a row of its own under
-  Read, a drop-down box (`aiModelPicker`, `accounts.md#model-choice`).
-  Until a pick works, what keeps it shows in red under the attachments'
-  text ("For reading attachments, pick a model."); once it does, the
-  sentence of what is read with it, naming the model. Fetch waits for a
-  pick that works, and the host refuses `email_fetch` before anything is
-  fetched, as for the analysis. An auto-sync's pick is checked when a run saved files; refused,
-  a notice says why, and the files stay unread.
 - **Read later**: a fetch with Replace also reads the replaced email's
   attachments still without text: those saved while reading was off, or
   whose reading failed.
@@ -146,32 +140,22 @@ end on their job cards, so the fetch's notice is its one.
 
 ## Email analysis <a id="analysis"></a>
 
-A filter can have its new email analysed: Fetch email's (section 3,
-Analysis, saved at once as `fetch-email.analysis`) and each
-auto-sync's (under its filter, `fetch-email.auto-sync.analysis`;
-`accounts.md#google-file`). It is off by default. A filter's analysis has
-a level, Off, Lite or Medium, and the model it runs with, picked as every
-feature picks its model (`accounts.md#model-choice`).
+New email is analysed by itself while the vault's Auto-analysis is on
+(AI models, `accounts.md#model-choice`), whichever way it came in: Fetch
+email's and each auto-sync's. The vault has one level, Lite or Medium, and one
+model for it. A pick that doesn't work is told in a notice, and the emails
+stay as they were fetched.
 
-- **Explicit picks**: with the analysis on, its model is a row of its
-  own, a drop-down box as the reading's (`email.md#attachments`); until a
-  pick works, what keeps it shows in red ("For the email analysis, pick a
-  model."), and the sentence of what is sent to the model, naming it, only
-  once it does. Fetch waits for a pick that works; the page says why under
-  it, and the host refuses `email_fetch` too, before anything is
-  fetched. An auto-sync's pick is checked when a run has new
-  email; refused, a notice says why, and the emails stay fetched without it.
 - **The job**: when a fetch ends (not when it was stopped), the emails it
   created go to "Analysing email · <email>", after the attachments' reading
-  if the filter reads them (`email.md#attachments`), one email after
+  (`email.md#attachments`), one email after
   another, then those it replaced that lack a type, then the
   attachments read. A replaced email is asked at Lite, whatever the
-  filter's level, and gets only that; it is asked again at the next
-  Replace while it still lacks one (a reply has none). The
-  section says so under the sentence of what is sent; Stop ends it; a
+  vault's level, and gets only that; it is asked again at the next
+  Replace while it still lacks one (a reply has none). Stop ends it; a
   vault switch leaves it for when the vault is open again
-  (`architecture.md#journal`). The filter's level and model are looked up before each email and
-  attachment, so a change counts from the next one on; Off ends the
+  (`architecture.md#journal`). The vault's level and model are looked up before each email and
+  attachment, so a change counts from the next one on; switched off, it ends the
   analysis. The spend limit is checked then too; once
   it is reached, the analysis pauses, a notice says so, and Resume goes on
   (`architecture.md#jobs`).
@@ -235,7 +219,7 @@ feature picks its model (`accounts.md#model-choice`).
   only its type. A title the user changed meanwhile stays. A
   wrong label or
   project is removed on the card like any other.
-- **Scans**: a watch's analysis takes the documents Import scans wrote
+- **Scans**: the documents Import scans wrote are analysed
   the same way (`import.md#import-scans`), named "Analysing scans ·
   <watch>" and "Scan analysis · <watch>" (`analysis::Batch`). A scan has no
   email, so at Medium it is asked for `check`, `questions` and `tasks` too
@@ -273,18 +257,16 @@ feature picks its model (`accounts.md#model-choice`).
   told in one notice at its end:
   "Email analysis · jan@gmail.com: 2 of 20 emails couldn't be analysed;
   “<title>”: <the first error>".
-- The AI models page's "Used by" names "Fetch email · <email>" and
-  "Auto-sync · <email>" while their analysis is on.
 
 ## Flows
 
 | # | Flow | Trigger → page | Host → events | Result |
 |---|---|---|---|---|
-| G3 | Fetch email | Email source's Fetch email… → `openEmailFetch` (`features/import/email.js`) in the expanded vault area → `email_labels`; filter edits (500 ms debounce) → `email_search` (Auto-update; Manual: on Update); paging → `email_headers`; the attachments' types, size and reading, with its model; the analysis's level and model, each saved at once (`set_fetch_email`); Fetch or Ctrl+Enter → `email_fetch` | answers `{labels}`, `{matches, truncated, headers}`, `{headers}`; then `email_fetch` → `ok {job}` (page closes), job events, `entity` / `content` per email, `entity` per attachment, `account`; the job's end reads the matches again; then G7, G5 | emails in `Email/`, their attachments in `Attachments/`; filter remembered |
-| G4 | Auto-sync email | Email row of the account pane → Auto-sync check, filter form (500 ms debounce), its attachments, its analysis | `set_email_sync {account, enabled?, filter?, analysis?, attachments?}` → `account`; later, on the clock: a quiet `list_message_ids` → for new email a "Syncing email" job, `entity` per email and attachment, `account`; then G7, G5 | emails in `Email/` on their own |
+| G3 | Fetch email | Email source's Fetch email… → `openEmailFetch` (`features/import/email.js`) in the expanded vault area → `email_labels`; filter edits (500 ms debounce) → `email_search` (Auto-update; Manual: on Update); paging → `email_headers`; the attachments' types and size, saved at once (`set_fetch_email`); Fetch or Ctrl+Enter → `email_fetch` | answers `{labels}`, `{matches, truncated, headers}`, `{headers}`; then `email_fetch` → `ok {job}` (page closes), job events, `entity` / `content` per email, `entity` per attachment, `account`; the job's end reads the matches again; then G7, G5 | emails in `Email/`, their attachments in `Attachments/`; filter remembered |
+| G4 | Auto-sync email | Email row of the account pane → Auto-sync check, filter form (500 ms debounce), its attachments | `set_email_sync {account, enabled?, filter?, attachments?}` → `account`; later, on the clock: a quiet `list_message_ids` → for new email a "Syncing email" job, `entity` per email and attachment, `account`; then G7, G5 | emails in `Email/` on their own |
 | G6 | Open an attachment | the card's Attachments block: Open, or a double-click on a row; an attachment's card: its File row's Open → `openOriginal` (`features/selection.js`) | `open_file {id}` → `on_ui` → ShellExecute (a `FileLauncher` on Linux) | the file in its app |
-| G7 | Read attachments | a fetch or an auto-sync run with Read on ends with saved files, or a Replace's without text | `attachments::read` → `AiAccounts::choose` (refused: a `notice`) → job "Reading attachments"; per document `step_for`, for an image or a PDF `check_limit`, then `reader::read` on a worker (an image, or a PDF's scans or the whole file, by `reader::ask`; a PDF's text layer and a text file without a model); `set_content` through the vault edit → `entity`, `content`, `job`, `account`; at the end one `notice` for the failures, then G5 | the files' text in their documents |
-| G5 | Analyse new email | a fetch or an auto-sync run with its analysis on ends with new emails, replaced ones lacking a type, or attachments read | `analysis::analyse` → `AiAccounts::choose` (refused: a `notice`) → job "Analysing email"; per email, then per attachment, `check_limit`, `chat_stream` on a worker, `parse` / `parse_document`, `apply_lite` / `apply_document` through the vault edit, Medium's conversation through `chat::create` → `entity`, `job`, `account`; at the end one `notice` for the failures | emails retitled, labelled, in projects, their type kept (a replaced one only that); `email.subject` kept; Medium: a chat linked to the email |
+| G7 | Read attachments | a fetch or an auto-sync run ends with saved files, or a Replace's without text | `attachments::read` → `AiAccounts::choose` (refused: a `notice`) → job "Reading attachments"; per document `step_for`, for an image or a PDF `check_limit`, then `reader::read` on a worker (an image, or a PDF's scans or the whole file, by `reader::ask`; a PDF's text layer and a text file without a model); `set_content` through the vault edit → `entity`, `content`, `job`, `account`; at the end one `notice` for the failures, then G5 | the files' text in their documents |
+| G5 | Analyse new email | a fetch or an auto-sync run ends with new emails while Auto-analysis is on, replaced ones lacking a type, or attachments read | `analysis::analyse` → `AiAccounts::choose` (refused: a `notice`) → job "Analysing email"; per email, then per attachment, `check_limit`, `chat_stream` on a worker, `parse` / `parse_document`, `apply_lite` / `apply_document` through the vault edit, Medium's conversation through `chat::create` → `entity`, `job`, `account`; at the end one `notice` for the failures | emails retitled, labelled, in projects, their type kept (a replaced one only that); `email.subject` kept; Medium: a chat linked to the email |
 
 ## Design <a id="design"></a>
 

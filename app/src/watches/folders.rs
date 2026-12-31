@@ -3,7 +3,6 @@
 //! watches (`watches`, `watch`, `watch_removed`). The watches themselves:
 //! `watches`.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use av_utils::error::Error;
@@ -14,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::app::App;
-use crate::feature_settings::{Analysis, ModelChoice, WatchKind};
+use crate::feature_settings::WatchKind;
 use crate::protocol::Req;
 use crate::texts::Text;
 use crate::watches::{Collect, Watch, WatchMeta, WatchSettings, Watches};
@@ -91,11 +90,6 @@ pub(crate) struct WatchChange {
     subfolders: Option<bool>,
     patterns: Option<Vec<String>>,
     collect: Option<Collect>,
-    /// Picks by step, set in the watch's `models`; the other steps keep
-    /// theirs.
-    models: Option<BTreeMap<String, ModelChoice>>,
-    /// Stored whole: its model kept while it is off.
-    analysis: Option<Analysis>,
     keep_original: Option<bool>,
     pair_transfers: Option<bool>,
     enabled: Option<bool>,
@@ -194,11 +188,9 @@ fn take_account(
 
 // ----------------------------------------------------------------------------
 /// `set_watch {watch, name?, folder?, subfolders?, patterns?, collect?,
-/// models?, analysis?, keep_original?, pair_transfers?, enabled?}`: change
-/// the fields given (`models` sets the picks of the steps it names; a model
-/// is checked when it is used); a new folder is checked like a new watch's.
-/// Answered after the `watch` event; nothing changes if the check or saving
-/// fails.
+/// keep_original?, pair_transfers?, enabled?}`: change the fields given; a
+/// new folder is checked like a new watch's. Answered after the `watch` event;
+/// nothing changes if the check or saving fails.
 pub fn set_watch(app: &mut App, req: Req, change: WatchChange) {
     let id = change.watch;
     if let Err(e) = app.watches.get(id) {
@@ -223,12 +215,6 @@ pub fn set_watch(app: &mut App, req: Req, change: WatchChange) {
         }
         if let Some(collect) = change.collect {
             settings.collect = Some(collect);
-        }
-        if let Some(models) = change.models {
-            settings.models.extend(models);
-        }
-        if let Some(analysis) = change.analysis {
-            settings.analysis = Some(analysis);
         }
         if let Some(keep_original) = change.keep_original {
             settings.keep_original = keep_original;
@@ -445,50 +431,17 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_steps_pick_leaves_the_other_steps_picks() {
-        let (mut h, _) = with_watch("set-watch-models");
+    fn keep_original_is_stored_only_when_on() {
+        let (mut h, _) = with_watch("set-watch-original");
         h.take();
-        let pick = |model: &str| json!({ "account": Id::generate(), "model": model });
-        let (read, titles) = (pick("ocr"), pick("small"));
-        let models = json!({ "read": read, "title-date": pick("first") });
-        h.call("set_watch", json!({ "watch": WATCH_ID, "models": models }));
-        let models = json!({ "title-date": titles });
-        let sent = h.call("set_watch", json!({ "watch": WATCH_ID, "models": models }));
-        assert_eq!(shape(&sent), ["watch", "reply"]);
-        let models = &sent[0]["data"]["models"];
-        assert_eq!(*models, json!({ "read": read, "title-date": titles }));
-        let text = fs::read_to_string(watch_file(&h, "watch_images.yaml")).unwrap();
-        assert!(
-            text.contains("models:")
-                && text.contains("title-date:")
-                && text.contains("model: small"),
-            "{text}"
-        );
-    }
-
-    // ------------------------------------------------------------------------
-    #[test]
-    fn a_watchs_analysis_and_keep_original_are_stored() {
-        let (mut h, _) = with_watch("set-watch-analysis");
-        h.take();
-        let model = json!({ "account": Id::generate(), "model": "m" });
-        let analysis = json!({ "level": "off", "model": model });
-        let args = json!({ "watch": WATCH_ID, "analysis": analysis, "keep_original": true });
+        let args = json!({ "watch": WATCH_ID, "keep_original": true });
         let sent = h.call("set_watch", args);
         assert_eq!(shape(&sent), ["watch", "reply"]);
         let watch = &sent[0]["data"];
-        assert_eq!(watch["analysis"], analysis, "off, its model kept");
         assert_eq!(watch["keep_original"], true);
         let file = watch_file(&h, "watch_images.yaml");
         let text = fs::read_to_string(&file).unwrap();
-        assert!(
-            text.contains(
-                "analysis:
-    level: off
-    model:"
-            ) && text.contains("keep-original: true"),
-            "{text}"
-        );
+        assert!(text.contains("keep-original: true"), "{text}");
         h.call(
             "set_watch",
             json!({ "watch": WATCH_ID, "keep_original": false }),
@@ -498,7 +451,6 @@ mod tests {
             !text.contains("keep-original"),
             "written only when on: {text}"
         );
-        assert!(text.contains("level: off"), "the analysis stays: {text}");
     }
 
     // ------------------------------------------------------------------------

@@ -11,11 +11,10 @@ use av_vault::envelope::DocumentType;
 use av_vault::schema::remote::GMAIL_ID;
 use serde::Deserialize;
 
-use super::fetch::{FetchPlan, find_account_email, plan_fetch, pump, start_fetch};
+use super::fetch::{FetchPlan, Origin, find_account_email, plan_fetch, pump, start_fetch};
 use crate::app::App;
 use crate::auto_sync::{AutoSyncs, Look, Source, Turn};
-use crate::email_filter::Origin;
-use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync};
+use crate::feature_settings::{AttachmentSettings, AutoSync};
 use crate::google;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -30,15 +29,12 @@ pub(crate) struct SyncChange {
     #[serde(default)]
     pub(super) filter: Option<EmailFilter>,
     #[serde(default)]
-    pub(super) analysis: Option<Analysis>,
-    #[serde(default)]
     pub(super) attachments: Option<AttachmentSettings>,
 }
 
 // ----------------------------------------------------------------------------
-/// `set_email_sync {account, enabled?, filter?, analysis?, attachments?}`:
-/// change the account's auto-sync. Its filter drops the dates (the host
-/// sets them); its analysis (its pick is checked when it runs) and
+/// `set_email_sync {account, enabled?, filter?, attachments?}`: change the
+/// account's auto-sync. Its filter drops the dates (the host sets them); its
 /// attachments are stored as given; switching it on starts it from now --
 /// only email that arrives from then on is fetched -- and switching it off
 /// keeps the filter. Answered after the `account` event.
@@ -49,9 +45,6 @@ pub fn set_email_sync(app: &mut App, req: Req, change: SyncChange) {
         let sync = email.auto_sync.get_or_insert_with(|| AutoSync::new(now));
         if let Some(filter) = change.filter {
             sync.filter = without_dates(filter);
-        }
-        if let Some(analysis) = change.analysis {
-            sync.analysis = Some(analysis);
         }
         if let Some(attachments) = change.attachments {
             sync.attachments = Some(attachments);

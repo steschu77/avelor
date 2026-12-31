@@ -11,12 +11,12 @@ use av_vault::markdown::plain_title;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::{Ocr, analysis_works, refuse, refuse_statements};
+use super::{Ocr, refuse, refuse_statements};
 use crate::ai;
 use crate::ai::policy::Reach;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
-use crate::feature_settings::{READ_STEP, WatchKind};
+use crate::feature_settings::WatchKind;
 use crate::jobs::{JobKind, count_summary};
 use crate::protocol::Req;
 use crate::reader::{self, Engine, Kind, ReadError};
@@ -141,8 +141,8 @@ fn post_page(app: &App, watch: Id, file: &str, status: &PageStatus) {
 }
 
 // ----------------------------------------------------------------------------
-/// `scan_read {watch, files, again?}`: read the files with the model the watch
-/// picked for OCR (`AiAccounts::choose`), as a job: a `scan_page` event per
+/// `scan_read {watch, files, again?}`: read the files with the vault's model
+/// for reading (`AiAccounts::choose`), as a job: a `scan_page` event per
 /// file as it is queued, read and done. Files read before (and unchanged) are
 /// answered at once, unless `again`. One read at a time: a request for the
 /// watch being read adds to it. Answers `{job}`, the read of this watch (null
@@ -152,9 +152,6 @@ pub fn scan_read(app: &mut App, req: Req, request: ReadRequest) {
     let (root, watch_name, kind) = match app.watches.get(request.watch) {
         Ok(watch) => {
             let settings = watch.settings();
-            if let Err((error, message)) = analysis_works(app, settings) {
-                return refuse(req, error, message);
-            }
             (settings.root(), settings.display_name(), settings.kind)
         }
         Err(e) => return req.err(e),
@@ -243,9 +240,9 @@ fn files_to_read(
 }
 
 // ----------------------------------------------------------------------------
-/// What reads the files of `watch` now: the model it picked, if the vault's
+/// What reads the files of `watch` now: the vault's reading model, if its
 /// default classification lets that one read them, as the files aren't in the
-/// vault yet (`ai::policy`). A PDF watch whose files are kept from its model
+/// vault yet (`ai::policy`). A PDF watch whose files are kept from the model
 /// reads their text layers alone. Refused with why.
 fn engine_of(app: &App, watch: Id) -> Result<Engine, (Error, Text)> {
     let settings = match app.watches.get(watch) {
@@ -257,7 +254,7 @@ fn engine_of(app: &App, watch: Id) -> Result<Engine, (Error, Text)> {
         WatchKind::Images | WatchKind::Statements => Text::new("feature.ocr"),
     };
     let ai = (app.ai)
-        .choose(settings.model(READ_STEP), what, DateTime::now())
+        .choose(app.settings.reading().model.as_ref(), what, DateTime::now())
         .map_err(|refusal| (refusal.error, refusal.text))?;
     let default = app.settings.classification();
     let local = ai::policy::is_local(ai.provider, &ai.address, &ai.model);
@@ -274,7 +271,7 @@ fn engine_of(app: &App, watch: Id) -> Result<Engine, (Error, Text)> {
 }
 
 // ----------------------------------------------------------------------------
-/// Start reading the next file with the model the watch has picked now
+/// Start reading the next file with the model the vault has picked now
 /// (`engine_of`), or finish the read if none is left, or stop it if the watch
 /// is gone. A refused pick, the spend limit among it, pauses the read; one of
 /// PDFs no model has read goes on with their text layers.
@@ -296,10 +293,10 @@ fn pump(app: &mut App) {
         return;
     };
     let (watch, by_model) = (read.watch, read.queue.account().is_some());
-    let Ok(picked) = (app.watches.get(watch)).map(|w| w.settings().model(READ_STEP).is_some())
-    else {
+    if app.watches.get(watch).is_err() {
         return stop_read(app);
-    };
+    }
+    let picked = app.settings.reading().model.is_some();
     let engine = match engine_of(app, watch) {
         Ok(engine) => engine,
         Err((_, why)) if kind == WatchKind::Pdf && !(by_model && picked) => Engine::None { why },

@@ -11,7 +11,7 @@ use av_vault::schema::layout;
 use av_vault::shared::OneOrMany;
 use serde::{Deserialize, Serialize};
 
-use super::{analysis_works, refuse, refuse_statements};
+use super::refuse_statements;
 use crate::analysis::{self, Batch};
 use crate::app::App;
 use crate::feature_settings::WatchKind;
@@ -67,7 +67,7 @@ pub(super) struct NotImported<'a> {
 /// pages' text (`scan_document`), its file kept beside it as
 /// import.md#import-scans says (`write_document`). Answers `{imported,
 /// failed}` after an `entity` event per document written; then, with the
-/// watch's analysis on, the documents written are analysed as a job, a
+/// vault's analysis on, the documents written are analysed as a job, a
 /// title the user gave kept (`analysis::analyse`). Refused while the vault
 /// is indexed: what the index doesn't hold yet would be imported again.
 pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
@@ -76,9 +76,6 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
             let settings = watch.settings();
             if settings.kind == WatchKind::Statements {
                 return refuse_statements(req);
-            }
-            if let Err((error, message)) = analysis_works(app, settings) {
-                return refuse(req, error, message);
             }
             let keep = settings.keep_original;
             (
@@ -117,7 +114,7 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     log::info!("Scan import of {watch}: {imported} imported, {not} failed");
     let documents: Vec<Id> = reply.imported.iter().map(|doc| doc.id).collect();
     req.ok(reply);
-    analysis::analyse(app, Batch::scans(kind, watch, name, documents, titled));
+    analysis::analyse(app, Batch::scans(kind, name, documents, titled));
 }
 
 // ----------------------------------------------------------------------------

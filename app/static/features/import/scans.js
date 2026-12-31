@@ -10,7 +10,7 @@ import { TIME_FORMAT, compareText, fileSize, pageDate, parseDate } from '../../c
 import { registerAction, shortcutText } from '../../core/actions.js';
 import { parts, t, textOf } from '../../core/text.js';
 import { canRun, store } from '../../model/state.js';
-import { entities, watchSourceKey, watches } from '../../model/entities.js';
+import { entities, vaultSettings, watchSourceKey, watches } from '../../model/entities.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
@@ -23,9 +23,7 @@ import {
 import {
   aiFix, aiMissingHint, aiModelOf, aiModelPicker,
 } from '../workspace/models.js';
-import {
-  WATCH_READ_STEP, watchName, watchSetModel, watchSettings, watchType,
-} from '../workspace/folders.js';
+import { watchName, watchType } from '../workspace/folders.js';
 
 const SCAN_GROUP_MS = 2 * 60 * 1000; // pages taken this close are one document
 const SCAN_STRIP = 3; // thumbnails a document's strip shows at once
@@ -212,23 +210,16 @@ function scanDocReplaces(doc) {
   return scanFile(doc.pages[0])?.in_vault ?? null;
 }
 
-// Whether the watch's analysis is on without a model that works: then
-// nothing is read or imported (the host refuses both).
-function scanAnalysisBlocked() {
-  const analysis = watchSettings(scan.watch).analysis;
-  return !!analysis && analysis.level !== 'off' && !!aiModelOf(analysis.model).problem;
-}
-
 // Whether importing waits: for the vault being read (the host refuses it
-// then), for the import under way, or for the analysis's model.
+// then), or for the import under way.
 function scanImportBlocked() {
-  return !canRun('scan_import') || scan.importing || scanAnalysisBlocked();
+  return !canRun('scan_import') || scan.importing;
 }
 
 // Whether reading waits: for a model that works, where the watch needs one
-// to read, or for the analysis's.
+// to read.
 function scanReadBlocked() {
-  return (!!scanSetup().problem && !scanType()?.read.optional) || scanAnalysisBlocked();
+  return !!scanSetup().problem && !scanType()?.read.optional;
 }
 
 // The file shown large: the one chosen, else the first of `listed`.
@@ -352,26 +343,25 @@ function scanList() {
   });
 }
 
-// The model the watch picked for reading its files, or what keeps it from
-// reading (`aiModelOf`).
+// The vault's model for reading, or what keeps it from reading
+// (`aiModelOf`).
 function scanSetup() {
   return aiModelOf(scanReadModel());
 }
 
-// The model the watch picked for reading its files, or null.
+// The vault's model for reading, or null.
 function scanReadModel() {
-  return watchSettings(scan.watch).models?.[WATCH_READ_STEP] ?? null;
+  return vaultSettings().reading.model ?? null;
 }
 
-// Pick the model that reads the watch's files: kept in the watch.
+// Pick the vault's model for reading.
 function scanPickModel(choice) {
   const s = scan;
-  watchSetModel(s.watch, WATCH_READ_STEP, choice, e => {
+  rpcCall('set_vault_settings', { reading: { ...vaultSettings().reading, model: choice } }).catch(e => {
     if (scan !== s) return;
     s.error = e.message;
     scheduleRenderScans();
   });
-  scheduleRenderScans();
 }
 
 // Read `files` with the OCR model; `again` reads files read before too, as
@@ -657,7 +647,6 @@ function buildScanRead() {
   r.picker = newEl('button');
   r.by = newEl('span', 'note');
   r.by.append(...parts('scans.read_by', { picker: r.picker }));
-  r.analysis = newEl('div', 'note scans__warning', t('scans.analysis_blocked'));
   r.error = newEl('div', 'error-note');
 }
 
@@ -689,7 +678,6 @@ function fillScanRead() {
   aiModelPicker(scanReadModel(), scanPickModel, { button: r.picker });
   foot.push(r.by);
   if (ai.problem) foot.push(...scanHint(ai, !fix));
-  if (scanAnalysisBlocked()) foot.push(r.analysis);
   placeChildren(r.foot, foot);
   r.error.textContent = scan.error ?? '';
   placeChildren(r.part, [r.head, r.foot, ...(scan.error ? [r.error] : [])]);
@@ -807,7 +795,6 @@ function buildScanImport() {
   i.label = document.createTextNode('');
   i.meta = newEl('span', 'meta');
   i.replacing = newEl('div', 'note scans__warning');
-  i.analysis = newEl('div', 'note scans__warning', t('scans.analysis_blocked'));
   i.part.append(newEl('div', 'section-head', t('scans.section.import')), i.foot);
 }
 
@@ -837,8 +824,7 @@ function fillScanImport() {
   i.button.disabled = !checked.length || scanImportBlocked();
   i.meta.textContent = scan.importing ? t('scans.importing') : !canRun('scan_import') ? t('scans.waiting') : shortcutText('Ctrl+Enter');
   i.replacing.textContent = t('scans.replacing', { n: replacing.length });
-  placeChildren(i.foot, [i.button, i.meta, ...(replacing.length ? [i.replacing] : []),
-    ...(scanAnalysisBlocked() ? [i.analysis] : [])]);
+  placeChildren(i.foot, [i.button, i.meta, ...(replacing.length ? [i.replacing] : [])]);
   return i.part;
 }
 
@@ -1091,10 +1077,11 @@ store.subscribe(state => state.vault_state, vault_state => {
 });
 
 // Re-render while shown when the op, the watch (its folder, patterns,
-// Collect) or the AI accounts (the OCR model) change. A removed watch takes
+// Collect), the AI accounts or the vault's model for reading change. A removed watch takes
 // its page along.
 store.subscribe(
-  [state => state.vault_op, state => state.vault_expanded, state => state.watches_rev, state => state.accounts_rev],
+  [state => state.vault_op, state => state.vault_expanded, state => state.watches_rev, state => state.accounts_rev,
+    state => state.settings_rev],
   ([vault_op]) => {
     if (scan && !watches.has(scan.watch)) {
       scan = null;

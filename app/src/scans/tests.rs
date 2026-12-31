@@ -29,6 +29,18 @@ fn with_scans(name: &str) -> (Harness, PathBuf) {
 }
 
 // ----------------------------------------------------------------------------
+/// The vault's settings: it reads with `m` of the Ollama account.
+fn read_by_m() -> String {
+    format!("reading:\n  model:\n    account: {OLLAMA_ID}\n    model: m\n")
+}
+
+// ----------------------------------------------------------------------------
+/// The vault reads with `model` of the Ollama account.
+fn read_by(model: &str) -> Value {
+    json!({ "reading": { "model": { "account": OLLAMA_ID, "model": model } } })
+}
+
+// ----------------------------------------------------------------------------
 /// `with_scans`, with the vault files `more` too (an AI account).
 fn with_scans_and(name: &str, more: &[(&str, String)]) -> (Harness, PathBuf) {
     let mut h = Harness::new(name);
@@ -39,13 +51,14 @@ fn with_scans_and(name: &str, more: &[(&str, String)]) -> (Harness, PathBuf) {
         fs::write(folder.join(file), file).unwrap();
     }
     let watch = format!(
-        "id: {WATCH_ID}\nfolder-watch:\n  type: images\n  folder: '{}'\n  patterns: ['*.jpg']\n  models:\n    read:\n      account: {OLLAMA_ID}\n      model: m\n",
+        "id: {WATCH_ID}\nfolder-watch:\n  type: images\n  folder: '{}'\n  patterns: ['*.jpg']\n",
         folder.display()
     );
     let imported = format!(
         "---\nid: {IMPORTED_ID}\ntitle: Old\ndocument: {{}}\nscan:\n  watch: {WATCH_ID}\n  origin: c.jpg\n---\nOld\n"
     );
     let files = [
+        (".avelor/vault.yaml", read_by_m()),
         (".avelor/watches/watch_images.yaml", watch),
         ("Scans/old.md", imported),
     ];
@@ -87,14 +100,8 @@ fn with_pdf_watch(name: &str, account: Option<String>) -> (Harness, PathBuf) {
     for (file, bytes) in files {
         fs::write(folder.join(file), bytes).unwrap();
     }
-    let models = match account {
-        Some(_) => {
-            format!("\n  models:\n    read:\n      account: {OLLAMA_ID}\n      model: m")
-        }
-        None => String::new(),
-    };
     let watch = format!(
-        "id: {WATCH_ID}\nfolder-watch:\n  type: pdf\n  folder: '{}'\n  patterns: ['*.pdf', '*.jpg']{models}\n",
+        "id: {WATCH_ID}\nfolder-watch:\n  type: pdf\n  folder: '{}'\n  patterns: ['*.pdf', '*.jpg']\n",
         folder.display()
     );
     let dir = root.join(".avelor/watches");
@@ -104,6 +111,7 @@ fn with_pdf_watch(name: &str, account: Option<String>) -> (Harness, PathBuf) {
         let dir = root.join(".avelor/accounts");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("ollama.yaml"), account).unwrap();
+        fs::write(root.join(".avelor/vault.yaml"), read_by_m()).unwrap();
     }
     crate::vaults::switch_to(&mut h.app, root);
     h.wait_indexed();
@@ -206,8 +214,9 @@ fn an_import_keeps_a_single_image_and_hands_its_documents_to_the_analysis() {
     ] {
         read_page(&mut h, &folder, name, text);
     }
-    let analysis = json!({ "level": "lite", "model": { "account": OLLAMA_ID, "model": "m" } });
-    let settings = json!({ "watch": WATCH_ID, "analysis": analysis, "keep_original": true });
+    let analysis = json!({ "auto": true, "model": { "account": OLLAMA_ID, "model": "m" } });
+    h.call("set_vault_settings", json!({ "analysis": analysis }));
+    let settings = json!({ "watch": WATCH_ID, "keep_original": true });
     h.call("set_watch", settings);
     let docs = json!([
         { "title": "", "files": ["a.jpg"] },
@@ -408,28 +417,21 @@ fn import_waits_for_the_index() {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn a_watch_whose_analysis_has_no_working_pick_neither_reads_nor_imports() {
-    let (mut h, folder) = with_scans("scan-analysis-blocked");
+fn an_analysis_without_a_working_pick_is_told_and_keeps_nothing_out() {
+    let (mut h, folder) = with_scans("scan-analysis-no-pick");
     read_page(&mut h, &folder, "a.jpg", "# A");
-    let analysis = json!({ "level": "lite", "model": null });
     h.call(
-        "set_watch",
-        json!({ "watch": WATCH_ID, "analysis": analysis }),
+        "set_vault_settings",
+        json!({ "analysis": { "auto": true } }),
     );
-    let read = json!({ "watch": WATCH_ID, "files": ["b.jpg"] });
     let import = json!({ "watch": WATCH_ID, "docs": [{ "files": ["a.jpg"] }] });
-    for (cmd, args) in [("scan_read", read), ("scan_import", import)] {
-        let sent = h.call(cmd, args);
-        let message = shown(&sent[0]["err"]["text"]);
-        assert!(
-            message.starts_with("For the scan analysis,"),
-            "{cmd}: {sent:?}"
-        );
-    }
-    assert!(h.app.scans.read.is_none());
+    let sent = h.call("scan_import", import);
+    let notice = sent.iter().find(|m| m["ev"] == "notice").unwrap();
+    let notice = shown(&notice["data"]["text"]);
+    assert!(notice.contains("For the analysis, "), "{notice}");
     let index = h.app.vault.index();
     let origins = index.scan_origins(&Id::parse(WATCH_ID).unwrap());
-    assert!(!origins.contains_key("a.jpg"), "nothing imported");
+    assert!(origins.contains_key("a.jpg"), "imported");
 }
 
 // ----------------------------------------------------------------------------
@@ -660,12 +662,7 @@ fn files_that_join_a_read_take_the_newest_pick() {
         "scan_read",
         json!({ "watch": WATCH_ID, "files": ["a.jpg"] }),
     );
-    let pick = json!({ "read": { "account": OLLAMA_ID, "model": "n" } });
-    send(
-        &mut h,
-        "set_watch",
-        json!({ "watch": WATCH_ID, "models": pick }),
-    );
+    send(&mut h, "set_vault_settings", read_by("n"));
     send(
         &mut h,
         "scan_read",
@@ -851,8 +848,7 @@ fn a_model_switched_while_paused_reads_the_rest() {
         .recording(&requests)
         .start();
     let (mut h, job) = paused_then_at("scan-switched", address);
-    let pick = json!({ "read": { "account": OLLAMA_ID, "model": "n" } });
-    h.call("set_watch", json!({ "watch": WATCH_ID, "models": pick }));
+    h.call("set_vault_settings", read_by("n"));
     assert_eq!(resumed(&mut h, job), "2 read");
     let requests = requests.lock().unwrap();
     let asks = |r: &&Value| r["messages"].as_array().is_some_and(|m| !m.is_empty());
@@ -879,8 +875,7 @@ fn scans_kept_for_this_pc_wait_for_a_model_here() {
     let id = Id::parse(OLLAMA_ID).unwrap();
     let offered = vec!["big:cloud".to_string()];
     h.app.ai.update(id, |s| s.offered = offered).unwrap();
-    let pick = json!({ "read": { "account": OLLAMA_ID, "model": "big:cloud" } });
-    h.call("set_watch", json!({ "watch": WATCH_ID, "models": pick }));
+    h.call("set_vault_settings", read_by("big:cloud"));
     let sent = h.call("resume_job", json!({ "id": job }));
     let last = sent.iter().rfind(|m| m["ev"] == "job").unwrap();
     assert_eq!(last["data"]["state"], "paused", "{sent:?}");

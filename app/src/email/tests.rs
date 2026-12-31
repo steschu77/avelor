@@ -16,18 +16,15 @@ use super::apply::{Action, Saved, Stored, apply_email, existing_email, fetch_act
 use super::auto_sync::{Searched, sync_query};
 use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
 use super::fetch::{
-    FetchPlan, LIMIT_WAITS, finish, new_email_notice, on_downloaded, on_limit_waited, plan_fetch,
-    pump, start_fetch,
+    FetchPlan, LIMIT_WAITS, Origin, finish, new_email_notice, on_downloaded, on_limit_waited,
+    plan_fetch, pump, start_fetch,
 };
 use super::preview::KnownEmails;
 use super::*;
 use crate::app::App;
 use crate::auto_sync::{answered, tick};
-use crate::email_filter::Origin;
-use crate::feature_settings::{Analysis, AnalysisLevel, AttachmentSettings};
-use crate::testing::{
-    CONNECTED, DISCONNECTED, Harness, parse, reply, set_filter, shape, shown, with_google,
-};
+use crate::feature_settings::{Analysis, AttachmentSettings, Reading};
+use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 use crate::texts::Text;
 
 /// The accounts' access (`with_google`).
@@ -1001,56 +998,13 @@ fn a_fetch_wrote_one_email(origin: Origin) {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn a_fetch_with_the_analysis_on_needs_a_model() {
-    let mut h = with_google("email-fetch-analysis", EMAIL, &[]);
-    let model = json!({ "account": Id::generate(), "model": "m" });
-    let set = |h: &mut Harness, level: &str| {
-        let analysis = json!({ "level": level, "model": model });
-        let args = json!({ "account": CONNECTED, "analysis": analysis });
-        let sent = h.call("set_fetch_email", args);
-        assert_eq!(shape(&sent), ["account", "reply"]);
-        assert_eq!(sent[0]["data"]["fetch_email"]["analysis"], analysis);
-    };
-    let fetch = json!({ "account": CONNECTED, "ids": [] });
-    set(&mut h, "lite");
-    let sent = h.call("email_fetch", fetch.clone());
-    assert_eq!(shape(&sent), ["reply"], "nothing fetched: {sent:?}");
-    assert_eq!(sent[0]["err"]["code"], "invalid_argument");
-    assert_eq!(
-        shown(&sent[0]["err"]["text"]),
-        "For the email analysis, the picked model\u{2019}s account is gone; pick another model."
+fn the_auto_syncs_attachments_are_stored_as_given() {
+    let mut h = with_google("email-sync-attachments", EMAIL, &[]);
+    h.call(
+        "set_email_sync",
+        json!({ "account": CONNECTED, "enabled": true }),
     );
     let file = h.vault().join(".avelor/accounts/google_a.yaml");
-
-    set(&mut h, "off");
-    let sent = h.call("email_fetch", fetch);
-    assert!(sent.iter().any(|m| m["ok"]["job"].is_string()), "{sent:?}");
-    h.run_queue();
-    let text = fs::read_to_string(&file).unwrap();
-    assert!(
-        text.contains("analysis:") && text.contains("level: off") && text.contains("model: m"),
-        "off, the model kept: {text}"
-    );
-}
-
-// ----------------------------------------------------------------------------
-#[test]
-fn the_auto_syncs_analysis_is_stored_as_given() {
-    let mut h = with_google("email-sync-analysis", EMAIL, &[]);
-    let analysis = json!({ "level": "medium" });
-    let args = json!({ "account": CONNECTED, "enabled": true, "analysis": analysis });
-    let sent = h.call("set_email_sync", args);
-    assert_eq!(shape(&sent), ["account", "reply"]);
-    let sync = &sent[0]["data"]["fetch_email"]["auto_sync"];
-    assert_eq!(
-        sync["analysis"],
-        json!({ "level": "medium" }),
-        "no model yet"
-    );
-    let file = h.vault().join(".avelor/accounts/google_a.yaml");
-    let text = fs::read_to_string(&file).unwrap();
-    assert!(text.contains("level: medium"), "{text}");
-
     let attachments = json!({ "enabled": true, "patterns": ["*.pdf"], "max-size": 5 });
     let args = json!({ "account": CONNECTED, "attachments": attachments });
     let sent = h.call("set_email_sync", args);
@@ -1082,18 +1036,6 @@ fn a_fetch_takes_the_attachments_set() {
         account["data"]["fetch_email"]["attachments"], attachments,
         "kept while off"
     );
-
-    // Read on, the pick is checked first.
-    let model = json!({ "account": Id::generate(), "model": "m" });
-    let attachments = json!({ "enabled": true, "read": true, "models": { "read": model } });
-    let args = json!({ "account": CONNECTED, "attachments": attachments });
-    h.call("set_fetch_email", args);
-    let sent = h.call("email_fetch", fetch);
-    assert_eq!(shape(&sent), ["reply"], "nothing fetched: {sent:?}");
-    assert_eq!(
-        shown(&sent[0]["err"]["text"]),
-        "For reading attachments, the picked model\u{2019}s account is gone; pick another model."
-    );
 }
 
 // ----------------------------------------------------------------------------
@@ -1108,16 +1050,25 @@ fn a_mail() -> [(&'static str, String); 1] {
 // ----------------------------------------------------------------------------
 #[test]
 fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
-    let mut h = with_google("email-read-after", EMAIL, &a_mail());
+    let scan = Id::generate();
+    let document = format!(
+        "---\nid: {scan}\ntitle: Scan\ndocument:\n  original:\n    file: scan.jpg\n    name: scan.jpg\n---\n"
+    );
+    let [mail] = a_mail();
+    let files = [
+        mail,
+        ("Attachments/scan.jpg.md", document),
+        ("Attachments/scan.jpg", "scan".to_string()),
+    ];
+    let mut h = with_google("email-read-after", EMAIL, &files);
     let account = connected_id();
-    let lite = Analysis {
-        level: AnalysisLevel::Lite,
+    h.app.settings.set_analysis(Analysis {
+        auto: true,
+        ..Analysis::default()
+    });
+    h.app.settings.set_reading(Reading {
+        auto: true,
         model: None,
-    };
-    let reading = json!({ "enabled": true, "patterns": ["*.pdf"], "read": true });
-    set_filter(&mut h.app, |f| {
-        f.analysis = Some(lite);
-        f.attachments = Some(serde_json::from_value(reading).unwrap());
     });
     let client = h.app.google.connected(account).unwrap();
     let plan = FetchPlan {
@@ -1133,7 +1084,7 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
     let email = Id::parse(MAIL).unwrap();
     let fetch = h.app.email.fetch.as_mut().unwrap();
     fetch.counts.created.push(email);
-    fetch.counts.attachments.unread.push(email);
+    fetch.counts.attachments.unread.push(scan);
     finish(&mut h.app);
     let sent = parse(&h.take());
     // No AI account in this vault: the reading says so, then the
@@ -1148,8 +1099,11 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
         notices[0].starts_with("Reading attachments \u{b7} "),
         "{notices:?}"
     );
-    assert!(notices[0].ends_with("For reading attachments, add an AI provider under AI models."));
-    assert!(notices[1].contains("For the email analysis, add an AI provider"));
+    assert!(
+        notices[0]
+            .ends_with("For reading scans and attachments, add an AI provider under AI models.")
+    );
+    assert!(notices[1].contains("For the analysis, add an AI provider"));
 }
 
 // ----------------------------------------------------------------------------
@@ -1157,11 +1111,10 @@ fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
 fn a_finished_fetch_hands_its_new_mails_to_the_analysis() {
     let mut h = with_google("email-analyse-after", EMAIL, &a_mail());
     let account = connected_id();
-    let lite = Analysis {
-        level: AnalysisLevel::Lite,
-        model: None,
-    };
-    set_filter(&mut h.app, |f| f.analysis = Some(lite));
+    h.app.settings.set_analysis(Analysis {
+        auto: true,
+        ..Analysis::default()
+    });
     for stopped in [false, true] {
         let client = h.app.google.connected(account).unwrap();
         let plan = FetchPlan {
@@ -1185,7 +1138,7 @@ fn a_finished_fetch_hands_its_new_mails_to_the_analysis() {
         // No AI account in this vault: the analysis says so.
         let refused = sent.iter().any(|m| {
             let message = shown(&m["data"]["text"]);
-            message.contains("For the email analysis, add an AI provider")
+            message.contains("For the analysis, add an AI provider")
         });
         assert_eq!(refused, !stopped, "stopped: {stopped}, {sent:?}");
     }
@@ -1205,11 +1158,10 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
     ];
     let mut h = with_google("email-analyse-replaced", EMAIL, &files);
     let account = connected_id();
-    let lite = Analysis {
-        level: AnalysisLevel::Lite,
-        model: None,
-    };
-    set_filter(&mut h.app, |f| f.analysis = Some(lite));
+    h.app.settings.set_analysis(Analysis {
+        auto: true,
+        ..Analysis::default()
+    });
     for (replaced, asked) in [(sorted, false), (bare, true)] {
         let client = h.app.google.connected(account).unwrap();
         let plan = FetchPlan {
@@ -1229,7 +1181,7 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
         // No AI account in this vault: an analysis that starts says so.
         let refused = sent.iter().any(|m| {
             let message = shown(&m["data"]["text"]);
-            message.contains("For the email analysis, add an AI provider")
+            message.contains("For the analysis, add an AI provider")
         });
         assert_eq!(refused, asked, "{replaced}: {sent:?}");
     }
@@ -1253,10 +1205,9 @@ fn with_fetched(name: &str, address: &str) -> Harness {
     ];
     let mut h = with_google(name, EMAIL, &files);
     let model = json!({ "account": OLLAMA, "model": "m" });
-    let lite = json!({ "level": "lite", "model": model });
-    set_filter(&mut h.app, |f| {
-        f.analysis = Some(serde_json::from_value(lite).unwrap());
-    });
+    let analysis = json!({ "auto": true, "model": model });
+    let analysis = serde_json::from_value(analysis).unwrap();
+    h.app.settings.set_analysis(analysis);
     h
 }
 
@@ -1335,8 +1286,7 @@ fn a_fetch_that_handed_on_goes_and_the_next_job_goes_on() {
         .start();
     let mut h = with_fetched("email-journal-after", &address);
     let fetch = fetch_journal(&h);
-    let of =
-        json!({ "email": { "account": CONNECTED, "origin": "manual", "email": "a@example.com" } });
+    let of = json!({ "email": "a@example.com" });
     let head = json!({
         "work": { "analysis": { "of": of, "emails": [FETCHED] } },
         "after": fetch,

@@ -2,8 +2,8 @@
 // account, opened from the sync button of its Email source and rendered into
 // the expanded vault area while its op is "email". Also the account's
 // auto-sync under the Email row of its pane, with the same filter form. Both
-// can save the attachments of new email (which file types, up to what size),
-// and turn on its analysis, with the model it runs with. On the page, Esc
+// can save the attachments of new email (which file types, up to what size);
+// whether they are read and it is analysed is the vault's. On the page, Esc
 // closes it and Ctrl+Enter fetches (`registerVaultPage`).
 //
 // The page is built once per opening and filled on a change, so its inputs
@@ -19,7 +19,7 @@ import { addMonths, isoInstant, localDay, pageDate, shortMonthDate } from '../..
 import { shortcutText } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { canRun, store } from '../../model/state.js';
-import { accounts } from '../../model/entities.js';
+import { accounts, vaultSettings } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
@@ -29,10 +29,7 @@ import {
 import { fillPatternField, nameFields, patternField } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { iconEl } from '../../ui/icons.js';
-import {
-  AI_ANALYSIS_OFF, aiModelOf, aiPickerWithHint,
-} from '../workspace/models.js';
-import { WATCH_READ_STEP } from '../workspace/folders.js';
+import { aiMissingHint, aiModelOf } from '../workspace/models.js';
 
 const EMAIL_PAGE_SIZE = 50; // matches per page, as the host pages them
 const EMAIL_DEBOUNCE_MS = 500;
@@ -112,16 +109,15 @@ store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vaul
 });
 
 // The account changed (e.g. its last fetch after a fetch): refresh the
-// header line and the date presets that depend on it; and the attachments'
-// reading and the analysis, whose picks may have changed with the AI
-// accounts.
-store.subscribe(state => state.accounts_rev, () => {
+// header line and the date presets that depend on it; and what becomes of the
+// attachments and the emails, as the vault's settings and its AI accounts
+// have it.
+store.subscribe([state => state.accounts_rev, state => state.settings_rev], () => {
   if (!email) return;
   if (!accounts.has(email.account)) return closeEmailPage();
   renderEmailSubtitle();
   fillEmailDate(email.form);
   renderEmailAttachmentsSection();
-  renderEmailAnalysisSection();
   scheduleRenderEmailMatches();
 });
 
@@ -333,17 +329,16 @@ function emailShowPage(page) {
   scheduleRenderEmailMatches();
 }
 
-// Fetch email's attachments and analysis as `account` has them.
+// Fetch email's attachments as `account` has them.
 function emailSavedSettings(account) {
   const saved = account?.fetch_email;
   return {
-    analysis: { ...AI_ANALYSIS_OFF, ...saved?.analysis },
     attachments: { ...EMAIL_ATTACHMENTS_OFF, ...saved?.attachments },
   };
 }
 
-// Save `change` of the attachments or the analysis: the jobs of a fetch look
-// them up there. One that wasn't saved is taken back, with why under Fetch.
+// Save `change` of the attachments: a fetch looks them up there. One that
+// wasn't saved is taken back, with why under Fetch.
 function emailSetFetch(change) {
   const m = email;
   m.fetchError = null;
@@ -352,7 +347,6 @@ function emailSetFetch(change) {
     Object.assign(m, emailSavedSettings(accounts.get(m.account)));
     m.fetchError = e.message;
     renderEmailAttachmentsSection();
-    renderEmailAnalysisSection();
     scheduleRenderEmailMatches();
   });
 }
@@ -363,12 +357,10 @@ function emailReplacing() {
 }
 
 // Whether Fetch can run: a list to fetch from, not about to be replaced by
-// a pending Auto-update search, and the attachments' reading and the
-// analysis off or with a working pick.
+// a pending Auto-update search.
 function emailCanFetch() {
   return email.matches !== null && email.selected.size > 0 && !email.fetching
-    && !email.searching && !(email.auto && email.timer !== null)
-    && !emailReadingBlocked(email.attachments) && !emailAnalysisBlocked(email.analysis);
+    && !email.searching && !(email.auto && email.timer !== null);
 }
 
 // Fetch the selection; replacing bodies takes a second click on Fetch
@@ -420,8 +412,7 @@ function renderEmailPage() {
   filter.append(renderEmailFilterForm(email.form));
   form.append(section, filter);
 
-  // the attachments and the analysis, each changed in `email`, saved at once
-  // and filled
+  // the attachments, changed in `email`, saved at once and filled
   els.attachments = emailAttachmentsPart('email-fetch', attachments => {
     email.attachments = attachments;
     emailSetFetch({ attachments });
@@ -435,19 +426,7 @@ function renderEmailPage() {
   const attachments = newEl('div');
   attachments.append(attachmentsHead, els.attachments.body);
 
-  els.analysis = emailAnalysisPart(analysis => {
-    email.analysis = analysis;
-    emailSetFetch({ analysis });
-    renderEmailAnalysisSection();
-    scheduleRenderEmailMatches();
-  }, true);
-  const analysisHead = newEl('div', 'section-head', t('email.section.analysis'));
-  analysisHead.append(els.analysis.seg);
-  const analysisGrid = newEl('div', 'form-grid');
-  analysisGrid.append(...els.analysis.model);
-  const analysis = newEl('div');
-  analysis.append(analysisHead, analysisGrid, els.analysis.body);
-  form.append(attachments, analysis);
+  form.append(attachments);
 
   els.matches = newEl('div', 'email__matches');
   buildEmailMatches();
@@ -456,7 +435,6 @@ function renderEmailPage() {
   $('vault-area-body').replaceChildren(page);
 
   renderEmailAttachmentsSection();
-  renderEmailAnalysisSection();
   renderEmailSubtitle();
   renderEmailMatches();
 }
@@ -678,11 +656,9 @@ function emailSyncView(form) {
   head.append(check, newEl('span', 'subtitle', t('accounts.auto_sync')), note, fetch);
   const filter = renderEmailFilterForm(form);
 
-  // the attachments and the analysis, under the filter; saved at once
+  // the attachments, under the filter; saved at once
   const attachments = emailAttachmentsPart(form.owner, next => emailSetSync(form.account, { attachments: next }));
-  const attachmentsBox = emailSyncRows([t('email.attachments'), attachments.check], [], attachments.body);
-  const analysis = emailAnalysisPart(next => emailSetSync(form.account, { analysis: next }));
-  const analysisBox = emailSyncRows([t('watch.step.analysis'), analysis.seg], analysis.model, analysis.body);
+  const attachmentsBox = emailSyncRows(t('email.attachments'), attachments.check, attachments.body);
   const error = newEl('div', 'error-note');
 
   const fill = account => {
@@ -690,23 +666,19 @@ function emailSyncView(form) {
     const on = !!sync?.enabled;
     setCheck(check, on, on ? t('accounts.stop_sync') : t('email.sync_title'));
     note.textContent = on ? t('email.sync_on', { date: pageDate(sync.since, true) }) : t('email.sync_off');
-    if (on) {
-      attachments.fill({ ...EMAIL_ATTACHMENTS_OFF, ...sync.attachments });
-      analysis.fill({ ...AI_ANALYSIS_OFF, ...sync.analysis });
-    }
+    if (on) attachments.fill({ ...EMAIL_ATTACHMENTS_OFF, ...sync.attachments });
     error.textContent = form.error ?? '';
-    placeChildren(el, [head, ...(on ? [filter, attachmentsBox, analysisBox] : []), ...(form.error ? [error] : [])]);
+    placeChildren(el, [head, ...(on ? [filter, attachmentsBox] : []), ...(form.error ? [error] : [])]);
   };
   return { el, fill };
 }
 
-// An auto-sync's part: a grid of its first row (`[label, control]`) and the
-// rows `more`, then `body`.
-function emailSyncRows([label, control], more, body) {
+// An auto-sync's part: a row of its `label` and `control`, then `body`.
+function emailSyncRows(label, control, body) {
   const grid = newEl('div', 'form-grid');
   const field = newEl('div', 'form-field');
   field.append(control);
-  grid.append(newEl('span', 'label', label), field, ...more);
+  grid.append(newEl('span', 'label', label), field);
   const box = newEl('div', 'email__filter');
   box.append(grid, body);
   return box;
@@ -759,28 +731,27 @@ function emailSetSync(account, change) {
 
 // ----------------------------------------------------------------------------
 // the attachments of new email (email.md#attachments), of Fetch email and of an
-// account's auto-sync: whether they are saved, which ones, up to what size,
-// and whether they are read, with which model
+// account's auto-sync: whether they are saved, which ones, up to what size
 
 const EMAIL_ATTACHMENTS_OFF = {
   enabled: false, patterns: ['*.pdf', '*.jpg', '*.jpeg', '*.png'], 'max-size': 10,
-  read: false, models: {},
 };
 const EMAIL_ATTACHMENT_SIZES = [[5, '5 MB'], [10, '10 MB'], [25, '25 MB']];
 
-// The text of a part: `hint` (kept while it says the same), else `text`.
-function hintOrText(el, hint, text) {
-  if (!hint) el.textContent = text;
-  else if (el.childNodes.length !== 1 || el.firstChild !== hint) el.replaceChildren(hint);
+// What the vault does by itself, as elements: `off` while `settings` (its
+// reading or its analysis) has it off, `on(model)` while the pick works, else
+// what `feature`'s pick lacks (`aiMissingHint`).
+function emailByItself(settings, feature, on, off) {
+  if (!settings.auto) return [newEl('span', '', off)];
+  const ai = aiModelOf(settings.model ?? null);
+  return ai.problem ? aiMissingHint(ai, feature) : [newEl('span', '', on(settings.model.model))];
 }
 
-// The attachments ({ enabled, patterns, 'max-size', read, models }) as a
-// check and a body: while on, the file types (`patternField`, of
-// `owner`), the size they are saved up to, and whether they are read, with
-// the model that reads them and the sentence of what it reads with that
-// model while the pick works, else what keeps it from working
-// (`aiPickerWithHint`). `fill(attachments)` shows them; a control changes
-// what was filled last and gives it to `onChange`.
+// The attachments ({ enabled, patterns, 'max-size' }) as a check and a
+// body: while on, the file types (`patternField`, of `owner`), the size they
+// are saved up to, and what becomes of their text (`emailByItself`).
+// `fill(attachments)` shows them; a control changes what was filled last and
+// gives it to `onChange`.
 function emailAttachmentsPart(owner, onChange) {
   let shown = EMAIL_ATTACHMENTS_OFF;
   const change = more => onChange({ ...shown, ...more });
@@ -797,13 +768,8 @@ function emailAttachmentsPart(owner, onChange) {
   const types = patternField(row(t('watch.file_types')), t('watch.file_types'), owner, patterns => change({ patterns }));
   const size = accSeg(t('email.up_to'), EMAIL_ATTACHMENT_SIZES, 10, max => change({ 'max-size': max }));
   row(t('email.up_to'), size);
-  const read = checkButton(() => change({ read: !shown.read }));
-  row(t('watch.label.read'), read);
-  const model = newEl('button');
-  const modelField = row(t('accounts.model'), model);
   const on = newEl('div', 'page-text email__text', t('email.attachments_on'));
   const reads = newEl('div', 'page-text email__text');
-  let hint = null;
 
   const fill = attachments => {
     shown = attachments;
@@ -814,85 +780,16 @@ function emailAttachmentsPart(owner, onChange) {
     }
     fillPatternField(types, attachments.patterns);
     setSeg(size, attachments['max-size']);
-    setCheck(read, !!attachments.read, t('watch.label.read'));
-    modelField.hidden = !attachments.read;
-    modelField.previousElementSibling.hidden = !attachments.read;
-    if (attachments.read) {
-      const pick = attachments.models?.[WATCH_READ_STEP] ?? null;
-      ({ hint } = aiPickerWithHint(pick,
-        picked => change({ models: { ...shown.models, [WATCH_READ_STEP]: picked } }),
-        t('feature.reading_attachments'), { box: true, button: model, hint }));
-      hintOrText(reads, hint, t('email.reads_with', { model: pick?.model }));
-    }
-    placeChildren(body, [grid, on, ...(attachments.read ? [reads] : [])]);
+    reads.replaceChildren(...emailByItself(vaultSettings().reading, t('feature.reading'),
+      model => t('email.reads_with', { model }), t('email.reads_own')));
+    placeChildren(body, [grid, on, reads]);
   };
   return { check, body, fill };
-}
-
-// Whether `attachments` are saved and read, but the reading's pick wouldn't
-// work (the host refuses a fetch then).
-function emailReadingBlocked(attachments) {
-  return attachments.enabled && !!attachments.read
-    && !!aiModelOf(attachments.models?.[WATCH_READ_STEP] ?? null).problem;
 }
 
 // Fetch email's second section, Attachments.
 function renderEmailAttachmentsSection() {
   email.els.attachments.fill(email.attachments);
-}
-
-// ----------------------------------------------------------------------------
-// the analysis of new email (email.md#analysis), of Fetch email and of an
-// account's auto-sync: a level, and the model it runs with
-
-// The analysis ({ level, model }) as a seg of its levels, the row of its
-// model (`model`: its label and field, hidden while it is off), and a body:
-// the sentence of what it sends to that model while the pick works (Fetch
-// email's, which `replaces` bodies, saying what goes of a replaced one),
-// else what keeps it from working (`aiPickerWithHint`). `fill(analysis)`
-// shows it; a control changes what was filled last and gives it to
-// `onChange`.
-function emailAnalysisPart(onChange, replaces = false) {
-  let shown = AI_ANALYSIS_OFF;
-  const levels = [['off', t('watch.off')], ['lite', t('watch.level.lite')], ['medium', t('watch.level.medium')]];
-  const seg = accSeg(t('watch.step.analysis'), levels, 'off',
-    level => onChange({ ...shown, level }));
-  const button = newEl('button');
-  const label = newEl('span', 'label', t('accounts.model'));
-  const field = newEl('div', 'form-field');
-  field.append(button);
-  const body = newEl('div', 'page-text email__text');
-  let hint = null;
-
-  const fill = analysis => {
-    shown = analysis;
-    setSeg(seg, analysis.level);
-    const off = analysis.level === 'off';
-    label.hidden = off;
-    field.hidden = off;
-    if (off) {
-      body.textContent = t('email.analysis_off');
-      return;
-    }
-    ({ hint } = aiPickerWithHint(analysis.model, model => onChange({ ...shown, model }),
-      t('feature.email_analysis'), { box: true, button, hint }));
-    const model = analysis.model?.model;
-    const text = analysis.level === 'medium' ? t('email.analysis_medium', { model }) : t('email.analysis_lite', { model });
-    hintOrText(body, hint, replaces ? `${text} ${t('email.analysis_refill')}` : text);
-  };
-  return { seg, model: [label, field], body, fill };
-}
-
-// Whether `analysis` is on but its pick wouldn't work (the host refuses a
-// fetch then).
-function emailAnalysisBlocked(analysis) {
-  return analysis.level !== 'off' && !!aiModelOf(analysis.model).problem;
-}
-
-// Fetch email's third section, Analysis: filled on its changes, and when
-// the accounts change (the pick's problems).
-function renderEmailAnalysisSection() {
-  email.els.analysis.fill(email.analysis);
 }
 
 // ----------------------------------------------------------------------------
@@ -1064,8 +961,7 @@ function buildEmailFooter() {
   els.cancel.title = shortcutText('Escape');
   els.cancel.addEventListener('click', closeEmailPage);
   els.replacing = newEl('div', 'note email__warning');
-  els.readingBlocked = newEl('div', 'note email__warning', t('email.reading_blocked'));
-  els.analysisBlocked = newEl('div', 'note email__warning', t('email.analysis_blocked'));
+  els.analysis = newEl('div', 'note');
   els.fetchError = newEl('div', 'error-note');
 }
 
@@ -1098,9 +994,11 @@ function fillEmailFooter() {
   els.fetch.disabled = !canFetch;
   els.replacing.textContent = t('email.replacing', { n: replacing });
   els.fetchError.textContent = email.fetchError ?? '';
+  const fresh = n - replacing;
+  els.analysis.replaceChildren(...emailByItself(vaultSettings().analysis, t('feature.analysis'),
+    model => t('email.analyses', { n: fresh, model }), t('email.analysis_off')));
   placeChildren(els.footer, [els.fetch, els.cancel,
     ...(replacing ? [els.replacing] : []),
-    ...(emailReadingBlocked(email.attachments) ? [els.readingBlocked] : []),
-    ...(emailAnalysisBlocked(email.analysis) ? [els.analysisBlocked] : []),
+    ...(fresh ? [els.analysis] : []),
     ...(email.fetchError ? [els.fetchError] : [])]);
 }

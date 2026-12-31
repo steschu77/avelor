@@ -18,10 +18,9 @@ use serde_json::json;
 use super::apply::{Saved, Stored, apply_email};
 use super::auto_sync::answer_saved;
 use super::entities::Downloaded;
-use crate::analysis::{self, Batch};
+use crate::analysis::Batch;
 use crate::app::App;
-use crate::email_filter::{FilterOf, Origin};
-use crate::feature_settings::{Analysis, AttachmentSettings, FetchFilter, READ_STEP};
+use crate::feature_settings::{AttachmentSettings, FetchFilter};
 use crate::jobs::{Answer, JobKind, Wrote, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::protocol::Req;
@@ -135,6 +134,15 @@ impl FetchCounts {
 }
 
 // ----------------------------------------------------------------------------
+/// Why a fetch runs: the page's Fetch, or an account's auto-sync.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    Manual,
+    AutoSync,
+}
+
+// ----------------------------------------------------------------------------
 /// `email_fetch`'s args.
 #[derive(Deserialize)]
 pub(crate) struct FetchRequest {
@@ -150,29 +158,20 @@ pub(crate) struct FetchRequest {
 }
 
 // ----------------------------------------------------------------------------
-/// `set_fetch_email`'s args: the settings that change.
+/// `set_fetch_email`'s args.
 #[derive(Deserialize)]
 pub(crate) struct FetchChange {
     account: Id,
-    #[serde(default)]
-    analysis: Option<Analysis>,
-    #[serde(default)]
-    attachments: Option<AttachmentSettings>,
+    attachments: AttachmentSettings,
 }
 
 // ----------------------------------------------------------------------------
-/// `set_fetch_email {account, analysis?, attachments?}`: change what Fetch
-/// email does with the account's new emails; the picks are checked when it
-/// fetches. Answered after the `account` event.
+/// `set_fetch_email {account, attachments}`: change what Fetch email does with
+/// the attachments of the account's new emails. Answered after the `account`
+/// event.
 pub fn set_fetch_email(app: &mut App, req: Req, change: FetchChange) {
     let updated = app.google.update(change.account, |account| {
-        let email = account.fetch_email_mut();
-        if let Some(analysis) = change.analysis {
-            email.analysis = Some(analysis);
-        }
-        if let Some(attachments) = change.attachments {
-            email.attachments = Some(attachments);
-        }
+        account.fetch_email_mut().attachments = Some(change.attachments);
         true
     });
     answer_saved(app, req, change.account, updated);
@@ -185,10 +184,8 @@ pub fn set_fetch_email(app: &mut App, req: Req, change: FetchChange) {
 /// email and attachment written (with `content` for a replaced body), a
 /// `notice` per email that failed, and finally the account (`account`: its
 /// last fetch and sync). The filter and mode are remembered in the account
-/// first. With its analysis on, or its attachments read
-/// (`set_fetch_email`), their picks are checked first (`AiAccounts::choose`):
-/// refused, nothing is fetched; else the attachments are read and the new
-/// emails analysed after the fetch. Refused while the vault is indexed.
+/// first. Its attachments are read and the new emails analysed after it, as
+/// the vault is set (`hand_on`). Refused while the vault is indexed.
 pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
     if app.email.fetch.is_some() {
         let what = "a second email fetch".to_string();
@@ -202,22 +199,6 @@ pub fn email_fetch(app: &mut App, req: Req, request: FetchRequest) {
         Ok(client) => client,
         Err(e) => return google::refuse_account(req, e),
     };
-    let filter = filter_of(app, account, Origin::Manual);
-    let (analysis, attachments) = (filter.analysis(app), filter.attachments(app));
-    if let Some(analysis) = &analysis
-        && let Err(refusal) = analysis.check(&app.ai, analysis::email_analysis())
-    {
-        return req.fail(refusal.error, refusal.text);
-    }
-    if let Some(reading) = attachments.as_ref().filter(|a| a.read) {
-        let picked = reading.model(READ_STEP);
-        if let Err(refusal) = app
-            .ai
-            .choose(picked, attachments::reading(), DateTime::now())
-        {
-            return req.fail(refusal.error, refusal.text);
-        }
-    }
     let remembered = Remembered {
         filter: request.filter,
         auto_update: request.auto_update,
@@ -313,8 +294,7 @@ pub fn go_on(app: &mut App, work: FetchWork, going_on: GoingOn) {
             app.notice(Text::new("job.notice").arg("job", label).arg("text", why));
             counts.failed += queue.len();
             let after = Some(going_on.journal.id());
-            let filter = filter_of(app, account, origin);
-            app.hand_over_from(after, |app| hand_on(app, filter, counts));
+            app.hand_over_from(after, |app| hand_on(app, email, counts));
             return going_on.journal.remove();
         }
     };
@@ -400,9 +380,15 @@ pub(super) fn find_account_email(app: &App, account: Id) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// The filter a fetch of `account` runs with.
-fn filter_of(app: &App, account: Id, origin: Origin) -> FilterOf {
-    FilterOf::new(account, origin, find_account_email(app, account))
+/// What a fetch of `account` that runs for `origin` does with the attachments
+/// now; none while they aren't saved, or the account gone.
+fn attachments_of(app: &App, account: Id, origin: Origin) -> Option<AttachmentSettings> {
+    let settings = app.google.get(account).ok()?.fetch_email()?;
+    let attachments = match origin {
+        Origin::Manual => &settings.attachments,
+        Origin::AutoSync => &settings.auto_sync.as_ref()?.attachments,
+    };
+    attachments.clone().filter(|a| a.enabled)
 }
 
 // ----------------------------------------------------------------------------
@@ -434,7 +420,7 @@ pub(super) fn pump(app: &mut App) {
     let Some(fetch) = app.email.fetch.as_ref().filter(|f| !f.waiting) else {
         return;
     };
-    let attachments = filter_of(app, fetch.plan.account, fetch.plan.origin).attachments(app);
+    let attachments = attachments_of(app, fetch.plan.account, fetch.plan.origin);
     let Some(fetch) = app.email.fetch.as_mut() else {
         return;
     };
@@ -670,8 +656,7 @@ pub(super) fn finish(app: &mut App) {
     // this one goes (`journal.rs`).
     if !stopped {
         let job = fetch.job;
-        let filter = filter_of(app, fetch.plan.account, origin);
-        app.hand_over(job, |app| hand_on(app, filter, fetch.counts));
+        app.hand_over(job, |app| hand_on(app, email, fetch.counts));
         app.end_job_with(job, summary, answer);
     } else {
         app.end_job_with(fetch.job, summary, answer);
@@ -682,11 +667,11 @@ pub(super) fn finish(app: &mut App) {
 }
 
 // ----------------------------------------------------------------------------
-/// What a fetch wrote (`counts`) handed on: the attachments it saved, and
-/// those of a replaced email without text, are read if `filter` is
-/// set so now, then its analysis starts on the emails it created, and on
-/// those it replaced for the type they lack (`Batch::replaced`).
-fn hand_on(app: &mut App, filter: FilterOf, counts: FetchCounts) {
+/// What a fetch of the account `email` wrote (`counts`) handed on: the
+/// attachments it saved, and those of a replaced email without text, are read,
+/// then the emails it created analysed, and those it replaced, for the type
+/// they lack (`Batch::replaced`).
+fn hand_on(app: &mut App, email: String, counts: FetchCounts) {
     let FetchCounts {
         created,
         replaced,
@@ -694,8 +679,8 @@ fn hand_on(app: &mut App, filter: FilterOf, counts: FetchCounts) {
         ..
     } = counts;
     let to_read: Vec<Id> = saved.created.into_iter().chain(saved.unread).collect();
-    let then = Batch::email(filter.clone(), created, Vec::new()).replaced(replaced);
-    attachments::read(app, filter, to_read, then);
+    let then = Batch::email(email.clone(), created, Vec::new()).replaced(replaced);
+    attachments::read(app, email, to_read, then);
 }
 
 // ----------------------------------------------------------------------------

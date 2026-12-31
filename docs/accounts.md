@@ -109,7 +109,7 @@ A Google account file also has:
   * `connected`: when the account was first connected
   * `disconnected`: when the account was disconnected (`accounts.md#connection`)
   * `fetch-email`: what the email import remembers (`email.md`), written on each
-    fetch, `analysis` and `attachments` as they change:
+    fetch, `attachments` as they change:
     * `filter`: the filter of the last fetch, filled in when Fetch email
       opens again: `labels` (names), `every` (all labels instead of any),
       `starred`, `attachment`, `unread`, `important`, `sent` (by the
@@ -120,19 +120,14 @@ A Google account file also has:
       edited (default) or only on request
     * `last-fetch`: when the last fetch without failures started; the
       "Since last time" preset
-    * `analysis`: Fetch email's analysis of new email (`email.md#analysis`):
-      `level` (`off`, `lite`, `medium`) and the `model` it runs with,
-      `{account, model}`, kept while the level is off; absent: off
     * `attachments`: what Fetch email saves of the files new email brings
       (`email.md#attachments`): `enabled`; `patterns`, the file types, as a
-      watch's; `max-size`, in MB (absent: 10); `read`, whether they are
-      read (absent: not), with the model in `models`, by step as a watch's
-      (`read`, `{account, model}`); kept while off; absent: off
+      watch's; `max-size`, in MB (absent: 10); kept while off; absent: off
     * `auto-sync`: the account's email auto-sync (`email.md#email-auto-sync`),
       absent until it is first switched on: `enabled`; `filter`, its own
       filter, apart from the one above and without dates; `since`, from when
       email is fetched: when it was switched on, then the start of the last
-      complete run; `analysis` and `attachments`, its own, as above
+      complete run; `attachments`, its own, as above
   * `contacts`: what Import contacts keeps (`#contacts`), written on each
     import: `circles`, the circle each of Google's labels puts its
     contacts in (`close`, `known`, `other`), by the label's name;
@@ -164,20 +159,10 @@ google:
       after: 2026-09-20T22:00:00Z
     auto-update: true
     last-fetch: 2026-09-22T12:10:00Z
-    analysis:
-      level: medium
-      model:
-        account: 0193a7c1-4b0e-7c1a-9d2f-3a51c8e05be0
-        model: gpt-5-mini
     attachments:
       enabled: true
       patterns: ['*.pdf', '*.jpg', '*.jpeg', '*.png']
       max-size: 10
-      read: true
-      models:
-        read:
-          account: 0193a7c1-4b0e-7c1a-9d2f-3a51c8e05be0
-          model: gpt-5-mini
     auto-sync:
       enabled: true
       filter:
@@ -372,9 +357,10 @@ their tokens were issued to the one before: each signs in again.
 The open vault's Google accounts are on the Sources page (`ui.md#sources`;
 `features/workspace/google-accounts.js`), its AI providers on the next tab
 of Settings, AI models (`features/workspace/ai-accounts.js`): a list with a
-detail pane, which without a provider says what to add. Under the list, What AI
-may read sets the classification of what has none of its own
-(`set_vault_settings`, `vault.md#vault-config`). A model picker opens the page
+detail pane, which without a provider says what to add. Under the list, Which
+model does what has the vault's picks, its analysis's level and what runs by
+itself (`#model-choice`), and What AI may read sets the classification of what
+has none of its own (`set_vault_settings`, `vault.md#vault-config`). A model picker opens the page
 (the action `models.open`). What both share is `features/workspace/accounts.js`.
 
 - **Google**: in a build without a client of its own, the connect pane
@@ -423,9 +409,7 @@ may read sets the classification of what has none of its own
   the provider no longer lists after them in red: ticking one offers it in
   the features' pickers, which offer them in that order, and
   "Used by" names, read only, what picked it (`accounts.md#model-choice`):
-  Conversations, a watch with its steps that run with it ("Scanner · OCR,
-  analysis", a PDF watch's reading as "reading"), or an email filter with
-  its ("Fetch email · jan@gmail.com · analysis, reading"); an unticked
+  Conversations, Reading, Analysis; an unticked
   model still names them, as they are refused until they pick another.
   Under them, what leaves this PC: the question and the entries it is
   about, as their classification allows (`vault.md#metadata`), or nothing
@@ -447,19 +431,24 @@ may read sets the classification of what has none of its own
 
 ## Model choice and the spend limit <a id="model-choice"></a>
 
-Every feature that calls an AI picks its model: one of the models the
-vault's AI accounts offer, `{account, model}` (a `ModelChoice`), kept with
-the feature's own settings:
+What calls an AI has its model picked: one of the models the vault's AI
+accounts offer, `{account, model}` (a `ModelChoice`), kept in the vault's
+settings (`vault.md#vault-config`; `set_vault_settings`):
 
-| Feature | Kept in | Picked in |
+| Use | Kept in `.avelor/vault.yaml` | Picked in |
 |---|---|---|
-| The assistant | the vault's settings, `.avelor/vault.yaml` `chat-model` (`vault.md#vault-config`; `set_vault_settings`) | the assistant's head |
-| A watch's steps: reading its files (OCR, a PDF watch's scanned pages) | the watch file's `models`, by step (`import.md#watch-files`; `set_watch`) | the step's row in the watch's pane; Import scans for reading |
-| A watch's analysis | the watch file's `analysis` (`import.md#watch-files`; `set_watch`) | the Analysis step of the watch's pane |
-| Fetch email's analysis | the Google account file's `fetch-email.analysis` (`email.md#analysis`; `set_fetch_email`) | Fetch email, section Analysis |
-| An auto-sync's analysis | the Google account file's `fetch-email.auto-sync.analysis` (`set_email_sync`) | the account's pane, under the auto-sync's filter |
-| Fetch email's reading of attachments | the Google account file's `fetch-email.attachments.models`, by step (`email.md#attachments`; `set_fetch_email`) | Fetch email, section Attachments |
-| An auto-sync's reading of attachments | the Google account file's `fetch-email.auto-sync.attachments.models` (`set_email_sync`) | the account's pane, under the auto-sync's filter |
+| The assistant | `chat-model` | AI models; the assistant's head |
+| Reading images and scanned pages, of Import scans (`import.md#import-scans`) and of an email's attachments (`email.md#attachments`) | `reading` | AI models; Import scans, "Read by" |
+| The analysis of email and documents (`email.md#analysis`), whichever way they came in | `analysis`, with its `level`, Lite or Medium | AI models |
+
+Two switches there, both off at first, say what runs by itself as something
+comes in: **Auto-read** (`reading.auto`) reads the attachments a fetch saved
+that take a model, **Auto-analysis** (`analysis.auto`) analyses new email, the
+attachments read and the documents Import scans wrote. What needs no model, a
+PDF's text layer or a text file, is read either way, and Import scans' Read is
+the user's own. A pick that doesn't work keeps nothing out: the email is
+fetched, the scans are imported, and a notice says why they weren't read or
+analysed.
 
 The host reads the pick where it is kept and checks it,
 `AiAccounts::choose(choice, what, now)`: a `Resolved` (account, model,
@@ -486,9 +475,8 @@ a request; `aiModelOf(choice)` mirrors the check for its hints. Refused:
 No other model is ever tried in place of the pick: it could send a
 document to another provider. The picker (`aiModelPicker`, `aiShowModels`
 in `features/workspace/models.js`) names the picked model, marked while it is refused:
-a tool in a feature's line (the assistant's head, a watch's step, Import
-scans), or a drop-down box in a form's Model row (Fetch email's reading
-and analysis, an auto-sync's). It opens a menu of every account's offered models, by account,
+a tool in a feature's line (the assistant's head, Import scans), or a
+drop-down box in a form (AI models). It opens a menu of every account's offered models, by account,
 each with its price, in and out per million tokens (the account's
 `prices`, the list prices the host knows; `aiPrice`); an
 account without its key is dimmed, and a model on this PC
@@ -513,7 +501,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 | I1 | Add an AI provider | "AI provider" menu → draft pane → key or address → Save → `aiConnect` | `connect_ai {provider, key \| address}` (channel `connect_ai`) → models listed with the new values on a worker → only then stored in `.avelor/accounts/` (the key as `<id>.key`) → `account`, `ok {id, models}` | card with models |
 | I2 | Models, refresh, test | pane renders, Refresh, Test | `list_ai_models {account}` → `account` (Ollama: running?), `ok {models}` | — |
 | I3 | Offer a model | tick | `set_ai_settings {account, offered}` → `account`, `ok` | pickers offer it |
-| I8 | Pick a model | a feature's picker → `aiShowModels` → a model | the feature's own command: `set_vault_settings {chat_model}` → `vault_settings`, `ok`; `set_watch {watch, models}` → `watch`, `ok`; `email_fetch {…, analysis}`, `set_email_sync {account, analysis}` → `account` | the feature uses it; "Used by" names the feature |
+| I8 | Pick a model | a feature's picker → `aiShowModels` → a model | `set_vault_settings {chat_model \| reading \| analysis}` → `vault_settings`, `ok` | the feature uses it; "Used by" names the feature |
 | I4 | Spend limit | its pen, then Enter or leaving it | `set_ai_settings {account, spend_limit}` → `account`, `ok` | enforced: at the limit a chat is refused and a job that asks the model pauses before its next item |
 | I9 | Context length | an Ollama account's box → a length, or Ollama's own setting | `set_ai_settings {account, context_length}` → `account`, `ok` | every request from then on; Ollama loads the model anew once |
 | I5 | Replace key | edit key | `connect_ai {account, key}` | — |

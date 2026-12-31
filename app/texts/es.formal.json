@@ -74,10 +74,8 @@
   "dash.empty_vault": "Esto se ve bastante vacío ahora. Pero no se preocupe: con el tiempo estará más desordenado de lo que puede imaginar.",
   "dash.no_conversations": "Aún no hay conversaciones. Empiece una con «+ Conversación nueva» o con «Preguntar» en una ficha.",
   "dash.no_files": "Aún nada. Aquí aparece lo que añade o cambia.",
-  "email.analysis_blocked": "El análisis está activado: elija un modelo que funcione para él o desactívelo.",
   "email.intro": "Para contar las coincidencias solo se leen los encabezados. Los cuerpos se descargan y convierten cuando pulsa Recoger.",
   "email.press_update": "Pulse Actualizar para leer las coincidencias.",
-  "email.reading_blocked": "La lectura de adjuntos está activada: elija un modelo que funcione para ella o desactívela.",
   "email.replace_again": {
     "one": "Haga clic de nuevo para sustituir {n} cuerpo",
     "other": "Haga clic de nuevo para sustituir {n} cuerpos"
@@ -101,7 +99,6 @@
   "recurring.none": "Aún no hay pagos recurrentes aquí: cree uno desde la tarjeta de un movimiento, en su fila Pago recurrente.",
   "route.no_journey_on": "No hay trayecto de {from} a {to} el {day}: añada uno",
   "route.no_journey_title": "No hay trayecto de {from} a {to}: añada uno",
-  "scans.analysis_blocked": "El análisis está activado: elija en el panel de la vigilancia un modelo que funcione para él o desactívelo.",
   "scans.blurb_single": "Cada imagen es un documento propio; arrastre páginas juntas para unirlas. Solo los archivos que lee se envían al OCR.",
   "scans.blurb_together": "Las imágenes tomadas con menos de dos minutos de diferencia son las páginas de un documento. Solo los archivos que lee se envían al OCR.",
   "scans.drag_to_arrange": "arrastre las páginas para ordenarlas",

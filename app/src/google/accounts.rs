@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
 use crate::config::files::{ConnectionStatus, SecretFile, remove_if_exists, write_yaml};
-use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync, FetchEmail, FetchFilter};
+use crate::feature_settings::{AttachmentSettings, AutoSync, FetchEmail, FetchFilter};
 
 /// The extension of a Google account's secret, its refresh token.
 const TOKEN: &str = "token";
@@ -345,7 +345,6 @@ pub struct FetchEmailMeta<'a> {
     pub auto_update: bool,
     pub last_fetch: Option<DateTime>,
     pub auto_sync: Option<&'a AutoSync>,
-    pub analysis: Option<&'a Analysis>,
     pub attachments: Option<&'a AttachmentSettings>,
 }
 
@@ -483,7 +482,6 @@ impl Account {
                 auto_update: email.auto_update,
                 last_fetch: email.last_fetch,
                 auto_sync: email.auto_sync.as_ref(),
-                analysis: email.analysis.as_ref(),
                 attachments: email.attachments.as_ref(),
             }),
             contacts_auto_sync: self.contacts().is_some_and(|c| c.auto_sync),
@@ -923,7 +921,7 @@ last-sync: 2026-09-27T10:30:00Z
     // ------------------------------------------------------------------------
     #[test]
     fn email_settings_round_trip_in_the_account_file() {
-        let email = "  fetch-email:\n    filter:\n      labels: [Umzug]\n      since: week\n      after: 2026-09-15T22:00:00Z\n    last-fetch: 2026-09-22T12:10:00Z\n    attachments:\n      enabled: true\n      patterns: ['*.pdf']\n      read: true\n      models:\n        read:\n          account: 01a0e1cc-a24c-7490-82fe-e75669985b42\n          model: gemini-3.8-flash\n      custom: kept\n";
+        let email = "  fetch-email:\n    filter:\n      labels: [Umzug]\n      since: week\n      after: 2026-09-15T22:00:00Z\n    last-fetch: 2026-09-22T12:10:00Z\n    attachments:\n      enabled: true\n      patterns: ['*.pdf']\n      custom: kept\n";
         let yaml = GOOGLE.replacen("  custom: kept\n", &format!("  custom: kept\n{email}"), 1);
         let file: AccountFile = serde_yaml_ng::from_str(&yaml).unwrap();
         let email = file.google.fetch_email.as_ref().unwrap();
@@ -938,17 +936,9 @@ last-sync: 2026-09-27T10:30:00Z
         let attachments = email.attachments.as_ref().unwrap();
         assert!(attachments.enabled && attachments.patterns == ["*.pdf"]);
         assert_eq!(attachments.max_size, 10, "10 MB unless set");
-        let read = attachments
-            .model(crate::feature_settings::READ_STEP)
-            .unwrap();
-        assert!(attachments.read && read.model == "gemini-3.8-flash");
         let text = serde_yaml_ng::to_string(&file).unwrap();
         assert!(
-            text.contains("max-size: 10\n      read: true\n      models:\n        read:\n"),
-            "{text}"
-        );
-        assert!(
-            text.contains("gemini-3.8-flash\n      custom: kept\n"),
+            text.contains("max-size: 10\n      custom: kept\n"),
             "{text}"
         );
         let again: AccountFile =

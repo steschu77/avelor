@@ -19,3 +19,17 @@ export function setCheck(check, on, title = null) {
   check.setAttribute('aria-pressed', String(on));
   if (title) titled(check, title);
 }
+
+// A check and a note of what holds now, which switches it too:
+// `fill(on, name, note)`.
+export function noteCheck(onToggle) {
+  const el = newEl('label', 'check-label');
+  const check = checkButton(onToggle);
+  const noteEl = newEl('span', 'note');
+  el.append(check, noteEl);
+  const fill = (on, name, note) => {
+    setCheck(check, !!on, name);
+    noteEl.textContent = note;
+  };
+  return { el, fill };
+}

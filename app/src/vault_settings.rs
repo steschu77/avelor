@@ -1,8 +1,8 @@
 //! The vault's own settings (vault.md#vault-config): `.avelor/vault.yaml`,
 //! beside the vault's accounts and watches, read when the vault opens. The
-//! model the assistant answers with (accounts.md#model-choice), and the
-//! classification of what has none of its own (vault.md#metadata). Keys
-//! the app doesn't know are kept.
+//! model the assistant answers with, how files are read and entities analysed
+//! (accounts.md#model-choice), and the classification of what has none of its
+//! own (vault.md#metadata). Keys the app doesn't know are kept.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -17,7 +17,7 @@ use serde_yaml_ng::Value;
 
 use crate::app::App;
 use crate::config::files::write_yaml;
-use crate::feature_settings::ModelChoice;
+use crate::feature_settings::{Analysis, ModelChoice, Reading};
 use crate::protocol::Req;
 use crate::texts::Text;
 
@@ -33,11 +33,20 @@ struct SettingsFile {
     /// The model the assistant answers with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     chat_model: Option<ModelChoice>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    reading: Reading,
+    #[serde(default, skip_serializing_if = "is_default")]
+    analysis: Analysis,
     /// The classification of an entity without one of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     classification: Option<Classification>,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
+}
+
+// ----------------------------------------------------------------------------
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 // ----------------------------------------------------------------------------
@@ -55,6 +64,8 @@ pub struct VaultSettings {
 #[derive(Serialize)]
 struct SettingsMeta<'a> {
     chat_model: Option<&'a ModelChoice>,
+    reading: &'a Reading,
+    analysis: &'a Analysis,
     classification: Classification,
 }
 
@@ -85,6 +96,30 @@ impl VaultSettings {
     }
 
     // ------------------------------------------------------------------------
+    pub fn reading(&self) -> &Reading {
+        &self.file.reading
+    }
+
+    // ------------------------------------------------------------------------
+    pub fn analysis(&self) -> &Analysis {
+        &self.file.analysis
+    }
+
+    // ------------------------------------------------------------------------
+    /// Change how files are read, and save it.
+    #[cfg(test)]
+    pub fn set_reading(&mut self, reading: Reading) {
+        self.update(|file| file.reading = reading).unwrap();
+    }
+
+    // ------------------------------------------------------------------------
+    /// Change the analysis, and save it.
+    #[cfg(test)]
+    pub fn set_analysis(&mut self, analysis: Analysis) {
+        self.update(|file| file.analysis = analysis).unwrap();
+    }
+
+    // ------------------------------------------------------------------------
     /// The classification of an entity without one of its own: `open`
     /// unless the vault says otherwise.
     pub fn classification(&self) -> Classification {
@@ -98,6 +133,8 @@ impl VaultSettings {
     fn meta(&self) -> SettingsMeta<'_> {
         SettingsMeta {
             chat_model: self.chat_model(),
+            reading: self.reading(),
+            analysis: self.analysis(),
             classification: self.classification(),
         }
     }
@@ -159,24 +196,35 @@ fn post(app: &App) {
 }
 
 // ----------------------------------------------------------------------------
-/// `set_vault_settings`' arguments; only the fields given change.
+/// `set_vault_settings`' arguments; only the fields given change, each stored
+/// whole.
 #[derive(Deserialize)]
 pub(crate) struct SettingsChange {
     #[serde(default)]
     chat_model: Option<ModelChoice>,
     #[serde(default)]
+    reading: Option<Reading>,
+    #[serde(default)]
+    analysis: Option<Analysis>,
+    #[serde(default)]
     classification: Option<Classification>,
 }
 
 // ----------------------------------------------------------------------------
-/// `set_vault_settings {chat_model?, classification?}`: change the open
-/// vault's settings.
-/// Answered after the `vault_settings` event; nothing changes if saving
-/// fails. The model is checked when it is used (`AiAccounts::choose`).
+/// `set_vault_settings {chat_model?, reading?, analysis?, classification?}`:
+/// change the open vault's settings. Answered after the `vault_settings`
+/// event; nothing changes if saving fails. A model is checked when it is used
+/// (`AiAccounts::choose`).
 pub fn set_vault_settings(app: &mut App, req: Req, change: SettingsChange) {
     let updated = app.settings.update(|file| {
         if let Some(model) = change.chat_model {
             file.chat_model = Some(model);
+        }
+        if let Some(reading) = change.reading {
+            file.reading = reading;
+        }
+        if let Some(analysis) = change.analysis {
+            file.analysis = analysis;
         }
         if let Some(class) = change.classification {
             file.classification = (class != Classification::Open).then_some(class);
@@ -238,6 +286,29 @@ mod tests {
         );
         assert!(text.contains("rename: false"), "{text}");
         assert!(text.starts_with("format: 1\n"), "{text}");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn reading_and_analysis_are_each_stored_whole() {
+        let files: [(&str, &str); 0] = [];
+        let mut h = Harness::with_vault("settings-uses", &files);
+        let model = json!({ "account": OLLAMA, "model": "qwen" });
+        let reading = json!({ "auto": true, "model": model });
+        let sent = h.call("set_vault_settings", json!({ "reading": reading }));
+        assert_eq!(sent[0]["data"]["reading"], reading);
+        assert_eq!(sent[0]["data"]["analysis"], json!({ "level": "lite" }));
+
+        let analysis = json!({ "level": "medium", "model": model });
+        let sent = h.call("set_vault_settings", json!({ "analysis": analysis }));
+        assert_eq!(sent[0]["data"]["reading"], reading, "as it was");
+        assert_eq!(sent[0]["data"]["analysis"], analysis);
+        let text = fs::read_to_string(h.vault().join(".avelor/vault.yaml")).unwrap();
+        assert!(text.contains("reading:\n  auto: true\n  model:"), "{text}");
+        assert!(
+            text.contains("analysis:\n  level: medium\n  model:"),
+            "{text}"
+        );
     }
 
     // ------------------------------------------------------------------------

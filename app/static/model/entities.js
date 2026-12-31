@@ -21,7 +21,7 @@ export const aliases = new Map();
 // The open vault's own settings (the `vault_settings` event,
 // vault.md#vault-config): { chat_model, classification }. Read through
 // `vaultSettings()`.
-let openVaultSettings = { chat_model: null, classification: 'open' };
+let openVaultSettings = { chat_model: null, reading: {}, analysis: { level: 'lite' }, classification: 'open' };
 
 export function vaultSettings() {
   return openVaultSettings;

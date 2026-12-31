@@ -8,14 +8,13 @@ use std::path::PathBuf;
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 use av_vault::document::Document;
+use av_vault::vault::Index;
 use serde::{Deserialize, Serialize};
 
 use crate::ai;
 use crate::ai::queue::AiQueue;
 use crate::analysis::{self, Batch};
 use crate::app::App;
-use crate::email_filter::FilterOf;
-use crate::feature_settings::READ_STEP;
 use crate::jobs::{JobKind, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::reader::{self, Engine, Kind, ReadError};
@@ -24,8 +23,8 @@ use crate::texts::Text;
 // ----------------------------------------------------------------------------
 /// What the reading is called where its pick is refused
 /// (`AiAccounts::choose`).
-pub fn reading() -> Text {
-    Text::new("feature.reading_attachments")
+fn reading() -> Text {
+    Text::new("feature.reading")
 }
 
 // ----------------------------------------------------------------------------
@@ -46,11 +45,10 @@ pub struct AttachmentState {
 
 // ----------------------------------------------------------------------------
 /// A read as its journal keeps it (`journal.rs`): the documents to read, the
-/// filter they came through, which has the settings, and the analysis it
-/// hands on to.
+/// address of the account they came to, and the analysis it hands on to.
 #[derive(Serialize, Deserialize)]
 pub struct ReadWork {
-    filter: FilterOf,
+    email: String,
     ids: Vec<Id>,
     then: Batch,
 }
@@ -59,8 +57,11 @@ pub struct ReadWork {
 /// One read: the documents left and the one being read, and the analysis to
 /// start when it ends.
 struct Read {
-    /// Whose attachments they are, and where the settings are.
-    filter: FilterOf,
+    /// Whose attachments they are: the account's address.
+    email: String,
+    /// The model's pick was refused as it started: what needs one stays
+    /// unread.
+    refused: bool,
     /// On the model the last file was read with.
     queue: AiQueue<Id>,
     counts: Counts,
@@ -148,26 +149,46 @@ fn step_for(doc: Option<&Document>, path: Option<PathBuf>) -> Step {
 }
 
 // ----------------------------------------------------------------------------
-/// Read the attachment documents `ids` that came through `filter` as a job
-/// ("Reading attachments · <email>"), then analyse the emails `then`, and the
-/// attachments read. The model is looked up before each (`pump`). A refused
-/// pick is a notice, and the analysis starts at once; so it does if there is
-/// nothing to read, or the reading is off. Its journal keeps what is left
-/// (`journal.rs`).
-pub fn read(app: &mut App, filter: FilterOf, ids: Vec<Id>, then: Batch) {
+/// What reading the document `id` of `index` takes (`step_for`).
+fn step_of(index: &Index, id: &Id) -> Step {
+    step_for(
+        index.entry(id).map(|e| e.doc()),
+        index.original_path(id).filter(|p| p.is_file()),
+    )
+}
+
+// ----------------------------------------------------------------------------
+/// Read the attachment documents `ids` that came to the account `email` as a
+/// job ("Reading attachments · <email>"), then analyse the emails `then`, and
+/// the attachments read. Those that take a model are read by the vault's, if
+/// it reads by itself (`Reading::auto`), looked up before each (`pump`); a
+/// refused pick is a notice, and leaves them unread. With nothing to read the
+/// analysis starts at once. Its journal keeps what is left (`journal.rs`).
+pub fn read(app: &mut App, email: String, ids: Vec<Id>, then: Batch) {
     let ids = present(app, ids);
-    let reading_on = filter.attachments(app).filter(|a| a.read);
-    let Some(settings) = reading_on.filter(|_| !ids.is_empty()) else {
-        return analysis::analyse(app, then);
-    };
-    let pick = settings.model(READ_STEP);
-    if let Err(refusal) = app.ai.choose(pick, reading(), DateTime::now()) {
-        let notice = Text::new("job.notice").arg("job", label(&filter));
-        app.notice(notice.arg("text", refusal.text));
+    let index = app.vault.index();
+    let kinds: Vec<Kind> = (ids.iter())
+        .filter_map(|id| match step_of(index, id) {
+            Step::Read { kind, .. } => Some(kind),
+            Step::Keep | Step::Unread | Step::Encrypted => None,
+        })
+        .collect();
+    let settings = app.settings.reading();
+    let mut refused = false;
+    if settings.auto && kinds.iter().any(|kind| kind.by_model()) {
+        let pick = settings.model.as_ref();
+        if let Err(refusal) = app.ai.choose(pick, reading(), DateTime::now()) {
+            let notice = Text::new("job.notice").arg("job", label(&email));
+            app.notice(notice.arg("text", refusal.text));
+            refused = true;
+        }
+    }
+    let by_model = app.settings.reading().auto && !refused;
+    if !kinds.iter().any(|kind| by_model || *kind != Kind::Image) {
         return analysis::analyse(app, then);
     }
-    let work = ReadWork { filter, ids, then };
-    start(app, work, Vec::new(), None);
+    let work = ReadWork { email, ids, then };
+    start(app, work, refused, Vec::new(), None);
 }
 
 // ----------------------------------------------------------------------------
@@ -182,7 +203,7 @@ pub fn go_on(app: &mut App, mut work: ReadWork, going_on: GoingOn) {
         .collect();
     work.ids.retain(|id| !going_on.handled(&id.to_string()));
     work.ids = present(app, work.ids);
-    start(app, work, written, Some(going_on));
+    start(app, work, false, written, Some(going_on));
 }
 
 // ----------------------------------------------------------------------------
@@ -194,20 +215,23 @@ fn present(app: &App, mut ids: Vec<Id>) -> Vec<Id> {
 
 // ----------------------------------------------------------------------------
 /// The job's label: "Reading attachments · <email>".
-fn label(filter: &FilterOf) -> Text {
-    Text::new("attachments.reading").arg("email", filter.email.as_str())
+fn label(email: &str) -> Text {
+    Text::new("attachments.reading").arg("email", email)
 }
 
 // ----------------------------------------------------------------------------
 /// The job of `read`, or of `go_on` with `going_on` and its journal, after
-/// the documents `written`.
-fn start(app: &mut App, work: ReadWork, written: Vec<Id>, going_on: Option<GoingOn>) {
+/// the documents `written`; `refused` as `Read` has it.
+fn start(
+    app: &mut App,
+    work: ReadWork,
+    refused: bool,
+    written: Vec<Id>,
+    going_on: Option<GoingOn>,
+) {
     let total = work.ids.len();
-    let job = app.start_job(&READ, label(&work.filter), total);
-    log::info!(
-        "Attachment read {job}: {total} files of {}",
-        work.filter.email
-    );
+    let job = app.start_job(&READ, label(&work.email), total);
+    log::info!("Attachment read {job}: {total} files of {}", work.email);
     let mut queue = AiQueue::new(None, work.ids.iter().copied().collect());
     match going_on {
         Some(going_on) => {
@@ -217,7 +241,8 @@ fn start(app: &mut App, work: ReadWork, written: Vec<Id>, going_on: Option<Going
         None => app.journal_job(job, Work::Read, &work),
     }
     let read = Read {
-        filter: work.filter,
+        email: work.email,
+        refused,
         queue,
         counts: Counts::default(),
         written,
@@ -228,11 +253,18 @@ fn start(app: &mut App, work: ReadWork, written: Vec<Id>, going_on: Option<Going
 }
 
 // ----------------------------------------------------------------------------
-/// Read the next document of the read `job` with the model set now, or finish
-/// it if none is left, or the reading is off now. A refused pick, the spend
-/// limit among it for a file the model reads, pauses the job. Documents that
-/// need nothing, or that their classification keeps from the model, are
-/// counted on the way.
+/// What reads a file while no model may.
+fn without_model() -> Engine {
+    let why = Text::new("reader.no_text");
+    Engine::None { why }
+}
+
+// ----------------------------------------------------------------------------
+/// Read the next document of the read `job`, or finish it if none is left: one
+/// that may take a model with the model set now, unless the vault doesn't read
+/// by itself; then, and where its classification keeps it from the model, what
+/// can be read without one. A refused pick, the spend limit among it, pauses
+/// the job. Documents that need nothing are counted on the way.
 fn pump(app: &mut App, job: Id) {
     loop {
         let Some(read) = app.attachments.reads.get(&job) else {
@@ -247,22 +279,9 @@ fn pump(app: &mut App, job: Id) {
         if app.job_rests(job) {
             return;
         }
-        let Some(read) = app.attachments.reads.get(&job) else {
-            return;
-        };
-        let settings = read.filter.attachments(app).filter(|a| a.read);
-        let index = app.vault.index();
-        let step = step_for(
-            index.entry(&id).map(|e| e.doc()),
-            index.original_path(&id).filter(|p| p.is_file()),
-        );
+        let step = step_of(app.vault.index(), &id);
         let Some(read) = app.attachments.reads.get_mut(&job) else {
             return;
-        };
-        let Some(settings) = settings else {
-            log::info!("Attachment read {job}: off now");
-            read.queue.stop();
-            return finish(app, job);
         };
         let (kind, path, name) = match step {
             Step::Keep => {
@@ -283,28 +302,25 @@ fn pump(app: &mut App, job: Id) {
             }
             Step::Read { kind, path, name } => (kind, path, name),
         };
-        let pick = settings.model(READ_STEP);
-        let resolved = if kind.by_model() {
-            app.ai.choose(pick, reading(), DateTime::now())
-        } else {
-            app.ai.resolve(pick, reading())
-        };
-        let ai = match resolved {
-            Ok(ai) => ai,
-            Err(refusal) => return app.hold_job(job, refusal.text),
-        };
-        let local = ai::policy::is_local(ai.provider, &ai.address, &ai.model);
-        let default = app.settings.classification();
-        let entry = app.vault.index().entry(&id);
-        if !entry.is_some_and(|e| ai::policy::reads_whole(e.doc(), &default, local)) {
-            read.queue.skip();
-            read.counts.barred += 1;
-            app.job_done(job, Done::of(id));
-            continue;
+        let settings = app.settings.reading();
+        let (mut engine, mut barred) = (without_model(), false);
+        if kind.by_model() && settings.auto && !read.refused {
+            let pick = settings.model.as_ref();
+            let ai = match app.ai.choose(pick, reading(), DateTime::now()) {
+                Ok(ai) => ai,
+                Err(refusal) => return app.hold_job(job, refusal.text),
+            };
+            let local = ai::policy::is_local(ai.provider, &ai.address, &ai.model);
+            let default = app.settings.classification();
+            let entry = app.vault.index().entry(&id);
+            if entry.is_some_and(|e| ai::policy::reads_whole(e.doc(), &default, local)) {
+                read.queue.pick(Some(ai.choice()));
+                engine = Engine::Ai(ai);
+            } else {
+                barred = true;
+            }
         }
-        read.queue.pick(Some(ai.choice()));
         read.queue.start();
-        let engine = Engine::Ai(ai);
         let (reader, used) = (engine.clone(), engine.clone());
         app.job_begun(job, Begun::of(id));
         return app.read_for_job(
@@ -315,21 +331,22 @@ fn pump(app: &mut App, job: Id) {
                 let data = std::fs::read(&path).map_err(|e| ReadError::File(e.into()))?;
                 reader::read(&reader, cancel, &name, kind, data, |_| {})
             },
-            move |app, result| on_read(app, job, id, (kind, used), result),
+            move |app, result| on_read(app, job, id, (used, barred), result),
         );
     }
 }
 
 // ----------------------------------------------------------------------------
-/// The document `id` of the kind `kind` was read with `engine`: write its
-/// text, or count the failure; then the next. A failure that would meet every
+/// The document `id` was read with `engine`: write its text, or count the
+/// failure; then the next. What takes a model where there was none is unread,
+/// or `barred` from it by its classification. A failure that would meet every
 /// document pauses the read, this one left for then (`ReadError::meets_all`).
 /// Ignored if the read is gone (stopped).
 fn on_read(
     app: &mut App,
     job: Id,
     id: Id,
-    (kind, engine): (Kind, Engine),
+    (engine, barred): (Engine, bool),
     result: Result<String, ReadError>,
 ) {
     let Some(read) = app.attachments.reads.get_mut(&job) else {
@@ -345,6 +362,15 @@ fn on_read(
     }
     if let Err(ReadError::File(e)) = &result {
         log::warn!("Attachment read {job}: could not read the file of {id}: {e}");
+    }
+    if matches!(engine, Engine::None { .. })
+        && let Err(ReadError::Unreadable(_)) = &result
+    {
+        let counts = &mut read.counts;
+        counts.barred += usize::from(barred);
+        counts.unread += usize::from(!barred);
+        app.job_done(job, Done::of(id));
+        return pump(app, job);
     }
     let encrypted = matches!(result, Err(ReadError::Encrypted));
     let text = result.map_err(|e| e.words(&engine));
@@ -384,7 +410,7 @@ fn on_read(
     }
     let queue = &read.queue;
     let (account, done, total) = (queue.account(), queue.done(), queue.total());
-    if let Some(account) = account.filter(|_| kind.by_model()) {
+    if let Some(account) = account.filter(|_| matches!(engine, Engine::Ai(_))) {
         // Saved per file, so a long read keeps what it spent.
         ai::account_used(app, account);
     }
@@ -466,7 +492,7 @@ fn finish(app: &mut App, job: Id) {
     if let Some(account) = read.queue.account() {
         ai::account_used(app, account);
     }
-    let label = label(&read.filter);
+    let label = label(&read.email);
     if read.counts.barred > 0 {
         let notice = Text::new("job.notice").arg("job", label.clone());
         app.notice(notice.arg("text", ai::policy::kept_from(read.counts.barred)));
@@ -485,10 +511,8 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice};
-    use crate::testing::{
-        FakeOllama, Harness, TestPage, encrypted, filter, parse, pdf_of, set_filter, shown, words,
-    };
+    use crate::feature_settings::{Analysis, ModelChoice, Reading};
+    use crate::testing::{FakeOllama, Harness, TestPage, encrypted, parse, pdf_of, shown, words};
 
     const OLLAMA_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b70";
     const SCAN: &str = "01a0e1cc-a24c-7490-82fe-e75669985b71";
@@ -562,8 +586,13 @@ mod tests {
     }
 
     // ------------------------------------------------------------------------
-    /// `super::read` with Fetch email set to read with `pick`, and to analyse
-    /// as `then` says, off without it.
+    fn jan() -> String {
+        "jan@example.com".to_string()
+    }
+
+    // ------------------------------------------------------------------------
+    /// `super::read` in a vault that reads by itself with `pick`, and
+    /// analyses as `then` says, not without it.
     fn read(
         app: &mut App,
         ids: Vec<Id>,
@@ -572,22 +601,18 @@ mod tests {
     ) {
         let (batch, analysis) = then.unzip();
         set_reading(app, pick);
-        set_filter(app, |f| f.analysis = analysis);
-        let none = || Batch::email(filter(), Vec::new(), Vec::new());
-        super::read(app, filter(), ids, batch.unwrap_or_else(none));
+        app.settings.set_analysis(analysis.unwrap_or_default());
+        let none = || Batch::email(jan(), Vec::new(), Vec::new());
+        super::read(app, jan(), ids, batch.unwrap_or_else(none));
     }
 
     // ------------------------------------------------------------------------
-    /// Fetch email reads its attachments, with `pick`.
+    /// The vault reads by itself, with `pick`.
     fn set_reading(app: &mut App, pick: Option<&ModelChoice>) {
-        let models = json!(
-            pick.map(|pick| ("read", pick))
-                .into_iter()
-                .collect::<HashMap<_, _>>()
-        );
-        let reading = json!({ "enabled": true, "read": true, "models": models });
-        let reading = serde_json::from_value(reading).unwrap();
-        set_filter(app, |f| f.attachments = Some(reading));
+        app.settings.set_reading(Reading {
+            auto: true,
+            model: pick.cloned(),
+        });
     }
 
     // ------------------------------------------------------------------------
@@ -662,15 +687,16 @@ mod tests {
             .start();
         let mut h = with_attachments("attachments-read", &address);
         let then = Analysis {
-            level: AnalysisLevel::Lite,
+            auto: true,
             model: Some(pick()),
+            ..Analysis::default()
         };
         let all = ids(&[SCAN, NOTES, BILL, ZIP, TYPED]);
         read(
             &mut h.app,
             all,
             Some(&pick()),
-            Some((Batch::email(filter(), ids(&[EMAIL]), Vec::new()), then)),
+            Some((Batch::email(jan(), ids(&[EMAIL]), Vec::new()), then)),
         );
         let sent = until_done(&mut h, 2);
 
@@ -718,10 +744,11 @@ mod tests {
     fn a_read_paused_by_its_server_goes_on_to_the_analysis() {
         let mut h = with_attachments("attachments-paused", "http://127.0.0.1:9");
         let then = Analysis {
-            level: AnalysisLevel::Lite,
+            auto: true,
             model: Some(pick()),
+            ..Analysis::default()
         };
-        let emails = Batch::email(filter(), ids(&[EMAIL]), Vec::new());
+        let emails = Batch::email(jan(), ids(&[EMAIL]), Vec::new());
         read(
             &mut h.app,
             ids(&[NOTES, SCAN]),
@@ -755,10 +782,11 @@ mod tests {
     fn a_read_left_at_a_vault_switch_goes_on_with_the_texts_it_wrote() {
         let mut h = with_attachments("attachments-journal", "http://127.0.0.1:9");
         let then = Analysis {
-            level: AnalysisLevel::Lite,
+            auto: true,
             model: Some(pick()),
+            ..Analysis::default()
         };
-        let emails = Batch::email(filter(), ids(&[EMAIL]), Vec::new());
+        let emails = Batch::email(jan(), ids(&[EMAIL]), Vec::new());
         let files = ids(&[NOTES, SCAN]);
         read(&mut h.app, files, Some(&pick()), Some((emails, then)));
         let paused = |sent: &[String]| sent.iter().any(|m| m.contains(r#""state":"paused""#));
@@ -853,14 +881,15 @@ mod tests {
             .start();
         let mut h = with_attachments("attachments-refused", &address);
         let then = Analysis {
-            level: AnalysisLevel::Lite,
+            auto: true,
             model: Some(pick()),
+            ..Analysis::default()
         };
         read(
             &mut h.app,
             ids(&[SCAN]),
             None,
-            Some((Batch::email(filter(), ids(&[EMAIL]), Vec::new()), then)),
+            Some((Batch::email(jan(), ids(&[EMAIL]), Vec::new()), then)),
         );
         let sent = until_done(&mut h, 1);
 
@@ -872,7 +901,7 @@ mod tests {
         let notices = of(&sent, "notice");
         assert_eq!(
             shown(&notices[0]["text"]),
-            "Reading attachments · jan@example.com: For reading attachments, pick a model."
+            "Reading attachments · jan@example.com: For reading scans and attachments, pick a model."
         );
         assert_eq!(body(&h, "scan.jpg.md"), "");
     }
@@ -903,10 +932,11 @@ mod tests {
     fn paused_then_at(name: &str, address: String) -> (Harness, Value) {
         let mut h = with_attachments(name, "http://127.0.0.1:9");
         let then = Analysis {
-            level: AnalysisLevel::Lite,
+            auto: true,
             model: Some(pick()),
+            ..Analysis::default()
         };
-        let emails = Batch::email(filter(), ids(&[EMAIL]), Vec::new());
+        let emails = Batch::email(jan(), ids(&[EMAIL]), Vec::new());
         read(
             &mut h.app,
             ids(&[NOTES, SCAN]),
@@ -960,18 +990,44 @@ mod tests {
         let analysis = r#"{"type": "notification", "title": "Abschlag Oktober"}"#;
         let address = FakeOllama::new(&["m"]).replying(&[analysis]).start();
         let (mut h, job) = paused_then_at("attachments-off", address);
-        set_filter(&mut h.app, |f| f.attachments = None);
+        h.app.settings.set_reading(Reading::default());
         let sent = parse(&h.call_until("resume_job", json!({ "id": job }), Harness::analysed));
         let summaries: Vec<String> = of(&sent, "job")
             .iter()
             .map(|job| shown(&job["summary"]))
             .collect();
         assert!(
-            summaries.contains(&"1 read \u{b7} 1 left".to_string()),
+            summaries.contains(&"1 read \u{b7} 1 unread".to_string()),
             "{summaries:?}"
         );
         assert_eq!(body(&h, "scan.jpg.md"), "", "not read");
         let email = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
         assert!(email.contains("title: Abschlag Oktober"), "{email}");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn what_needs_no_model_is_read_without_one() {
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let address = FakeOllama::new(&["m"]).recording(&requests).start();
+        for refused in [false, true] {
+            let name = format!("attachments-no-model-{refused}");
+            let mut h = with_attachments(&name, &address);
+            // Off with a pick that works, or on without one.
+            h.app.settings.set_reading(Reading {
+                auto: refused,
+                model: (!refused).then(pick),
+            });
+            let none = Batch::email(jan(), Vec::new(), Vec::new());
+            super::read(&mut h.app, jan(), ids(&[SCAN, NOTES, BILL]), none);
+            let sent = until_done(&mut h, 1);
+            let job = shown(&of(&sent, "job").last().unwrap()["summary"]);
+            assert_eq!(job, "2 read \u{b7} 1 unread", "refused: {refused}");
+            assert_eq!(of(&sent, "notice").len(), usize::from(refused), "{sent:?}");
+            assert_eq!(body(&h, "scan.jpg.md"), "");
+            assert_eq!(body(&h, "notes.txt.md"), "Gr\u{fc}\u{df}e\n");
+            assert!(body(&h, "bill.pdf.md").contains("Betrag: 42,00 EUR"));
+        }
+        assert!(requests.lock().unwrap().is_empty());
     }
 }

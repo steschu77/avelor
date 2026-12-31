@@ -24,7 +24,6 @@ mod contacts;
 mod documents;
 mod edits;
 mod email;
-mod email_filter;
 mod embedded;
 mod feature_settings;
 mod google;

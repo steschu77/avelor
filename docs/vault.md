@@ -1118,7 +1118,11 @@ the indexing skips like every dot-folder:
 - `.avelor/vault.yaml` (`av_vault::schema::layout::VAULT_SETTINGS`): the
   vault's own settings, read when it opens (`vault_settings.rs`; changed
   with `set_vault_settings`, pushed as `vault_settings`). `chat-model`, the model the assistant answers with, `{account, model}`
-  (`accounts.md#model-choice`); `classification`, that of an entity
+  (`accounts.md#model-choice`); `reading`, how files are read: the `model`, and
+  `auto`, `true` if attachments that take one are read as they come in;
+  `analysis`: its `level` (`lite`, when absent, or `medium`), its `model`, and
+  `auto`, `true` if what comes in is analysed (`email.md#analysis`);
+  `classification`, that of an entity
   without one of its own (`#metadata`), `open` when absent, set under
   AI models (`accounts.md#account-panes`); a missing file is the defaults, a broken one too (logged),
   and keys the app doesn't know are kept. `format`, the vault's format
@@ -1134,6 +1138,17 @@ format: 1
 chat-model:
   account: 0193a7c1-4b0e-7c1a-9d2f-3a51c8e05be0
   model: gpt-5-mini
+reading:
+  auto: true
+  model:
+    account: 019ff8a6-aa60-7e31-ab4b-3e861cb75fe1
+    model: gemini-3.8-flash
+analysis:
+  level: medium
+  auto: true
+  model:
+    account: 0193a7c1-4b0e-7c1a-9d2f-3a51c8e05be0
+    model: gpt-5-mini
 classification: masked
 ```
 

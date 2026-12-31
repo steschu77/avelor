@@ -296,20 +296,20 @@ Remembered mail filters (`fetch-email.filter`):
 | `ollama.yaml` | Ollama, `http://localhost:11434` | import (`qwen3`) | Maya's rule: money stays on this PC. Lisa picks it in the chat too: "it's free, Dad" |
 | `mistral.yaml` | Mistral | — | disconnected: key forgotten after the free credits ran out |
 
-The uses are the story's; the files name no model, each feature picks its
-own (`accounts.md#model-choice`). The assistant's pick, Sonnet, is in
-`vault.yaml` (`chat-model`, for the vault's `.avelor/`); the watches' picks
-in their files (§4.3): Gemini reads the scans, Ollama analyses them. Mistral's
+The uses are the story's; the files name no model, the vault picks one for
+each use (`accounts.md#model-choice`) in `vault.yaml`, for its `.avelor/`:
+Sonnet answers, Gemini reads the scans, Ollama (`qwen3`) analyses what comes
+in, at Medium. Mistral's
 file marks it `disconnected`.
 
 ### 4.3 Folder watches
 
-| File | Type | Name | Folder | Patterns | Reading, analysis | Notes |
-|---|---|---|---|---|---|---|
-| `watch_images.yaml` | images | Shoebox | `%USERPROFILE%\Pictures\Shoebox` | `*.jpg` `*.jpeg` `*.png` `*.heic` | Gemini (`gemini-3.8-flash`); Medium with Ollama (`qwen3`) | collect: together; keep-original |
-| `watch_pdf.yaml` | pdf | Downloads | `%USERPROFILE%\Downloads` | `*.pdf` | Gemini (`gemini-3.8-flash`); Medium with Ollama (`qwen3`) | |
-| `watch_statements.yaml` | statements | Checking account (its account's) | `%USERPROFILE%\Documents\Bank` | `statement_*.csv` | — | account: Checking account |
-| `watch_statements_2.yaml` | statements | House fund (its account's) | `%USERPROFILE%\Documents\Bank` | `housefund_*.csv` | — | account: House fund |
+| File | Type | Name | Folder | Patterns | Notes |
+|---|---|---|---|---|---|
+| `watch_images.yaml` | images | Shoebox | `%USERPROFILE%\Pictures\Shoebox` | `*.jpg` `*.jpeg` `*.png` `*.heic` | collect: together; keep-original |
+| `watch_pdf.yaml` | pdf | Downloads | `%USERPROFILE%\Downloads` | `*.pdf` | |
+| `watch_statements.yaml` | statements | Checking account (its account's) | `%USERPROFILE%\Documents\Bank` | `statement_*.csv` | account: Checking account |
+| `watch_statements_2.yaml` | statements | House fund (its account's) | `%USERPROFILE%\Documents\Bank` | `housefund_*.csv` | account: House fund |
 
 The two statements watches share the Bank folder; their patterns keep each
 account's files apart. Pair transfers is on in both (the default).

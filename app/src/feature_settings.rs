@@ -1,5 +1,5 @@
 //! The settings several features share, as their files keep them: the model a
-//! feature picked, an analysis, what a watch takes, and an account's email
+//! feature picked, the reading, the analysis, what a watch takes, and an account's email
 //! import, a block of the account file (accounts.md#google-file). Types only:
 //! what a setting does is up to the feature, so nothing here knows one.
 
@@ -12,10 +12,6 @@ use av_utils::is_false;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
-/// The key of the reading step's model in `WatchSettings::models` and
-/// `AttachmentSettings::models`.
-pub const READ_STEP: &str = "read";
-
 // ----------------------------------------------------------------------------
 /// The model a feature picked (accounts.md#model-choice): one of the models
 /// an AI account offers, kept with the feature's settings.
@@ -26,32 +22,40 @@ pub struct ModelChoice {
 }
 
 // ----------------------------------------------------------------------------
-/// How closely what comes in is analysed (email.md#analysis): Lite sorts it,
+/// How scans, and the files that come with an email, are read
+/// (accounts.md#model-choice): by which model, and whether `auto`, as they
+/// come in. What needs no model is read either way.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Reading {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub auto: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<ModelChoice>,
+}
+
+// ----------------------------------------------------------------------------
+/// How closely an entity is analysed (email.md#analysis): Lite sorts it,
 /// Medium also drafts what to check, an email's reply too, as a conversation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AnalysisLevel {
-    Off,
+    #[default]
     Lite,
     Medium,
 }
 
 // ----------------------------------------------------------------------------
-/// An email filter's or a watch's analysis: its level, and the model it runs
-/// with (accounts.md#model-choice), kept while the level is off.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// The vault's analysis: its level, the model it runs with
+/// (accounts.md#model-choice), and whether it runs `auto`, as something comes
+/// in.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Analysis {
+    #[serde(default)]
     pub level: AnalysisLevel,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub auto: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ModelChoice>,
-}
-
-impl Analysis {
-    // ------------------------------------------------------------------------
-    /// Whether anything is analysed at all.
-    pub fn is_on(&self) -> bool {
-        self.level != AnalysisLevel::Off
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -97,9 +101,6 @@ pub struct FetchEmail {
     /// Absent until auto-sync is first switched on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_sync: Option<AutoSync>,
-    /// Fetch email's analysis, remembered with the filter; absent: off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub analysis: Option<Analysis>,
     /// Fetch email's attachments, remembered with the filter; absent: off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachments: Option<AttachmentSettings>,
@@ -115,7 +116,6 @@ impl Default for FetchEmail {
             auto_update: auto_update_default(),
             last_fetch: None,
             auto_sync: None,
-            analysis: None,
             attachments: None,
             rest: BTreeMap::new(),
         }
@@ -141,10 +141,8 @@ pub struct FetchFilter {
 
 // ----------------------------------------------------------------------------
 /// What a filter does with an email's attached files (email.md#attachments):
-/// whether they are saved, which ones (`patterns`, as a watch has them),
-/// up to what size, in MB, and whether they are read, with the model the
-/// reading step picked (`models`, by step, as a watch has them), kept while
-/// reading is off.
+/// whether they are saved, which ones (`patterns`, as a watch has them), and
+/// up to what size, in MB.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct AttachmentSettings {
@@ -154,20 +152,8 @@ pub struct AttachmentSettings {
     pub patterns: Vec<String>,
     #[serde(default = "max_size_default")]
     pub max_size: u32,
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub read: bool,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub models: BTreeMap<String, ModelChoice>,
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
-}
-
-impl AttachmentSettings {
-    // ------------------------------------------------------------------------
-    /// The model `step` picked, if it has one.
-    pub fn model(&self, step: &str) -> Option<&ModelChoice> {
-        self.models.get(step)
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -188,9 +174,6 @@ pub struct AutoSync {
     /// Email from then on is fetched: when auto-sync was switched on, then
     /// the start of the last complete run.
     pub since: DateTime,
-    /// The analysis of the email it fetches; absent: off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub analysis: Option<Analysis>,
     /// The attachments of the email it fetches; absent: off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachments: Option<AttachmentSettings>,
@@ -206,7 +189,6 @@ impl AutoSync {
             enabled: false,
             filter: EmailFilter::default(),
             since,
-            analysis: None,
             attachments: None,
             rest: BTreeMap::new(),
         }

@@ -115,10 +115,6 @@ export function aiFix(setup, choice, onPick) {
   return { label: t('models.pick'), run: button => aiShowModels(button, choice, onPick), menu: true };
 }
 
-// An analysis that is off (`{level, model}`, an email filter's or a watch's;
-// the model kept while it is off).
-export const AI_ANALYSIS_OFF = { level: 'off', model: null };
-
 // The picker of `choice` (`aiModelPicker`, calling `onPick`, as a `box`,
 // filling `button` if the page keeps one) and, when the pick wouldn't work,
 // why, for `feature` (`aiMissingHint`): `{ picker, hint }`, `hint` null

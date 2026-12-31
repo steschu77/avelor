@@ -24,9 +24,9 @@ use self::read::ScanRead;
 use crate::app::{App, Task};
 use crate::open::may_open;
 use crate::protocol::Req;
+use crate::sys;
 use crate::texts::Text;
-use crate::watches::{self, FolderFile, WatchSettings};
-use crate::{analysis, sys};
+use crate::watches::{self, FolderFile};
 
 mod import;
 mod previews;
@@ -171,20 +171,6 @@ fn refuse_statements(req: Req) {
     let what = "reading statements as scans".to_string();
     let text = Text::new("scans.statements_watch");
     refuse(req, Error::Unsupported { what }, text);
-}
-
-// ----------------------------------------------------------------------------
-/// Whether the analysis of the watch of `settings` can run, if it is on;
-/// else the refused pick: a watch neither reads nor imports while its
-/// analysis waits for a model that works, as Fetch email doesn't fetch.
-fn analysis_works(app: &App, settings: &WatchSettings) -> Result<(), (Error, Text)> {
-    let Some(analysis) = &settings.analysis else {
-        return Ok(());
-    };
-    let what = analysis::scan_analysis(settings.kind);
-    analysis
-        .check(&app.ai, what)
-        .map_err(|refusal| (refusal.error, refusal.text))
 }
 
 // ----------------------------------------------------------------------------

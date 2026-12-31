@@ -1,5 +1,6 @@
 // Workspace -> AI models (accounts.md#account-panes): the open vault's AI
-// providers, the menu that adds one and what AI may read, an account's card
+// providers, the menu that adds one, which model does what and what AI may
+// read, an account's card
 // and pane, and the pane of a new one until its key or address checks out. A
 // required field (the key, Ollama's address) stays an input until the host
 // has checked it; then it shows as text with its pen. A model picker's way
@@ -11,22 +12,21 @@ import { money, pageDate } from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { showError, store } from '../../model/state.js';
-import { accounts, vaultSettings, watches } from '../../model/entities.js';
+import { accounts, vaultSettings } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import {
   addTile, detailHead, detailPane, draftKind, fillItemCard, fillStat, focusOnPage, itemCard, keptFailedRetry, listDetailPage,
   listSection, markCurrent, notice, openVaultOp, pageList, registerView, sentDrafts, stat, statCell, stats,
 } from '../../ui/page.js';
-import { checkButton, setCheck } from '../../ui/check.js';
+import { checkButton, noteCheck, setCheck } from '../../ui/check.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { vaultButtons } from '../welcome.js';
 import {
   checkFieldEdit, endFieldEdit, fillPenField, forgetFieldEdits, isFieldChecking, penField, resumeFieldEdit,
 } from '../../ui/field.js';
 import {
-  AI_PROVIDERS, CLASSIFICATIONS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
+  AI_PROVIDERS, CLASSIFICATIONS, aiHost, aiModelOf, aiPickerWithHint, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
 } from './models.js';
-import { WATCH_READ_STEP, watchType } from './folders.js';
 import { accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
 
 const AI_STATUS_LABELS = {
@@ -90,45 +90,17 @@ function aiErrorText(e, account) {
   }
 }
 
-// What picked `model` of the AI account `account`: the names the Accounts
-// page shows in its "Used by" column. A watch is named once, with its steps
-// that run with the model (the reading step as its type names it, the
-// analysis); so is a Google account's email filter, Fetch email's or the
-// auto-sync's (only while it runs), with its steps while they are on: the
-// analysis, and the attachments' reading.
+// What `model` of the AI account `account` is picked for: the names the
+// Accounts page shows in its "Used by" column.
 function aiUsersOf(account, model) {
-  const is = choice => choice?.account === account && choice?.model === model;
-  const steps = filter => [
-    !!filter?.analysis && filter.analysis.level !== 'off' && is(filter.analysis.model) && t('accounts.step.analysis'),
-    !!filter?.attachments?.enabled && !!filter.attachments.read
-      && is(filter.attachments.models?.[WATCH_READ_STEP]) && t('accounts.step.reading'),
-  ].filter(Boolean);
-  const users = [];
-  if (is(vaultSettings().chat_model)) users.push(t('types.conversations'));
-  for (const google of accounts.values()) {
-    const fetchEmail = google.fetch_email;
-    const fetching = steps(fetchEmail);
-    if (fetching.length) users.push(t('accounts.used_fetch', { email: google.email, steps: fetching.join(', ') }));
-    const sync = fetchEmail?.auto_sync;
-    const syncing = sync?.enabled ? steps(sync) : [];
-    if (syncing.length) users.push(t('accounts.used_sync', { email: google.email, steps: syncing.join(', ') }));
-  }
-  for (const watch of watches.values()) {
-    const models = watch.models ?? {};
-    const analysis = watch.analysis;
-    const steps = [
-      is(models[WATCH_READ_STEP]) && (watchType(watch.type)?.read.used ?? t('feature.ocr')),
-      !!analysis && analysis.level !== 'off' && is(analysis.model) && t('accounts.step.analysis'),
-    ].filter(Boolean);
-    if (steps.length) users.push(`${watch.name} \u00b7 ${steps.join(', ')}`);
-  }
-  return users;
+  const { chat_model, reading, analysis } = vaultSettings();
+  return [
+    [chat_model, t('types.conversations')],
+    [reading.model, t('models.reading')],
+    [analysis.model, t('watch.step.analysis')],
+  ].filter(([choice]) => choice?.account === account && choice?.model === model).map(([, name]) => name);
 }
 
-// ----------------------------------------------------------------------------
-// actions
-
-// Show a new account's pane, its required field ready for input.
 function aiStartDraft(kind) {
   const draft = `new:${kind}`;
   for (const field of ['key', 'address']) endFieldEdit(draft, field);
@@ -295,6 +267,8 @@ function buildModels(open) {
   els.providersHead = listSection(t('accounts.ai_providers'));
   els.addHead = listSection(t('models.section.add'));
   els.add = renderAiConnect();
+  els.usesHead = listSection(t('models.uses'));
+  els.uses = usesPart();
   els.readsHead = listSection(t('models.reads'));
   els.reads = readsPart();
   els.page = listDetailPage(els.list, detailPane());
@@ -310,8 +284,9 @@ function fillList() {
   placeChildren(els.list, [
     ...els.listTop,
     ...(all.length ? [els.providersHead, ...els.cards(all)] : []),
-    els.addHead, els.add, els.readsHead, els.reads.el,
+    els.addHead, els.add, els.usesHead, els.uses.el, els.readsHead, els.reads.el,
   ]);
+  els.uses.fill();
   els.reads.fill();
 }
 
@@ -373,6 +348,62 @@ function fillAiCard(card, account) {
     sub: meta,
     current: account.id === shownProvider(),
   });
+}
+
+// ----------------------------------------------------------------------------
+// which model does what (accounts.md#model-choice): the conversations', the
+// reading's and the analysis's, whether the last two run by themselves as
+// something comes in, and the analysis's level (`set_vault_settings`)
+
+function usesPart() {
+  const el = newEl('div', 'ai-uses');
+  const save = change => {
+    rpcCall('set_vault_settings', change).catch(e => showError(e.message));
+  };
+  const setReading = change => save({ reading: { ...vaultSettings().reading, ...change } });
+  const setAnalysis = change => save({ analysis: { ...vaultSettings().analysis, ...change } });
+
+  const chat = useRow(t('types.conversations'), t('feature.conversations'), chat_model => save({ chat_model }));
+  const reading = useRow(t('models.reading'), t('feature.reading'), model => setReading({ model }));
+  const autoRead = noteCheck(() => setReading({ auto: !vaultSettings().reading.auto }));
+  const analysis = useRow(t('watch.step.analysis'), t('feature.analysis'), model => setAnalysis({ model }));
+  const level = accSeg(t('watch.level'), [
+    ['lite', t('watch.level.lite'), { title: t('models.level_lite') }],
+    ['medium', t('watch.level.medium'), { title: t('models.level_medium') }],
+  ], null, picked => setAnalysis({ level: picked }));
+  const levelNote = newEl('div', 'meta');
+  const autoAnalyse = noteCheck(() => setAnalysis({ auto: !vaultSettings().analysis.auto }));
+
+  const fill = () => {
+    const settings = vaultSettings();
+    const reads = settings.reading;
+    const analyses = settings.analysis;
+    autoRead.fill(reads.auto, t('models.auto_read'), reads.auto ? t('models.auto_read_on') : t('models.auto_read_off'));
+    setSeg(level, analyses.level);
+    levelNote.textContent = analyses.level === 'medium' ? t('models.level_medium') : t('models.level_lite');
+    autoAnalyse.fill(analyses.auto, t('models.auto_analysis'),
+      analyses.auto ? t('models.auto_analysis_on') : t('models.auto_analysis_off'));
+    placeChildren(el, [
+      ...chat(settings.chat_model),
+      ...reading(reads.model, reads.auto), autoRead.el,
+      ...analysis(analyses.model, analyses.auto), level, levelNote, autoAnalyse.el,
+    ]);
+  };
+  return { el, fill };
+}
+
+// A use of a model, `label`: its picker, calling `onPick`, and what keeps the
+// pick from working for `feature` -- once there is one, or it is `needed`.
+function useRow(label, feature, onPick) {
+  const row = newEl('div', 'ai-uses__row');
+  const button = newEl('button');
+  row.append(newEl('span', 'label', label), button);
+  let shown = null;
+  return (choice, needed = false) => {
+    const { hint } = aiPickerWithHint(choice ?? null, onPick, feature, { box: true, button, hint: shown });
+    shown = hint;
+    return [row, ...(hint && (choice || needed) ? [hint] : [])];
+  };
 }
 
 // ----------------------------------------------------------------------------

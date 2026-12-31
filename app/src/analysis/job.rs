@@ -17,12 +17,11 @@ use super::context::{Context, DocText, EmailText, attachment_texts, context};
 use super::request::{
     DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, again, document_request, request_for, shape,
 };
-use super::{email_analysis, scan_analysis};
+use super::what;
 use crate::ai::accounts::Resolved;
 use crate::ai::calls::Caller;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
-use crate::email_filter::FilterOf;
 use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
 use crate::jobs::{JobKind, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
@@ -48,7 +47,7 @@ pub static ANALYSIS: JobKind = JobKind {
 /// One analysis: what it takes, the vault's context, what is left to ask about
 /// and the one being asked about.
 pub(super) struct Run {
-    /// Its names, and where its settings are.
+    /// What it takes, and its names.
     pub(super) batch: Batch,
     context: Context,
     /// On the model the last item was asked about with.
@@ -267,8 +266,8 @@ impl Counts {
 }
 
 // ----------------------------------------------------------------------------
-/// What an analysis takes, and whose it is, which names its job and notices
-/// and has its settings. Its journal keeps it (`journal.rs`).
+/// What an analysis takes, and whose it is, which names its job and notices.
+/// Its journal keeps it (`journal.rs`).
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Batch {
     of: BatchOf,
@@ -285,25 +284,23 @@ pub struct Batch {
 }
 
 // ----------------------------------------------------------------------------
-/// Whose a batch is: an email filter's, or a watch's.
+/// Whose a batch is: an account's new email, or a watch's scans.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum BatchOf {
-    Email(FilterOf),
-    Scans {
-        kind: WatchKind,
-        watch: Id,
-        name: String,
-    },
+    /// The account's address.
+    Email(String),
+    /// The watch's type and name.
+    Scans { kind: WatchKind, name: String },
 }
 
 impl Batch {
     // ------------------------------------------------------------------------
-    /// The new emails `emails` that came through `filter`, then the
-    /// attachments read `documents`.
-    pub fn email(filter: FilterOf, emails: Vec<Id>, documents: Vec<Id>) -> Self {
+    /// The new emails `emails` of the account `email`, then the attachments
+    /// read `documents`.
+    pub fn email(email: String, emails: Vec<Id>, documents: Vec<Id>) -> Self {
         Self {
-            of: BatchOf::Email(filter),
+            of: BatchOf::Email(email),
             emails,
             replaced: Vec::new(),
             documents,
@@ -315,9 +312,7 @@ impl Batch {
     /// The job's label: "Analysing email · <email>".
     pub(super) fn label(&self) -> Text {
         match &self.of {
-            BatchOf::Email(filter) => {
-                Text::new("analysis.label.email").arg("email", filter.email.as_str())
-            }
+            BatchOf::Email(email) => Text::new("analysis.label.email").arg("email", email.as_str()),
             BatchOf::Scans { kind, name, .. } => match kind {
                 WatchKind::Pdf => Text::new("analysis.label.pdfs"),
                 // A statements watch imports no documents to analyse.
@@ -331,8 +326,8 @@ impl Batch {
     /// What its notices start with: "Email analysis · <email>".
     pub(super) fn notices(&self) -> Text {
         match &self.of {
-            BatchOf::Email(filter) => {
-                Text::new("analysis.notices.email").arg("email", filter.email.as_str())
+            BatchOf::Email(email) => {
+                Text::new("analysis.notices.email").arg("email", email.as_str())
             }
             BatchOf::Scans { kind, name, .. } => match kind {
                 WatchKind::Pdf => Text::new("analysis.notices.pdfs"),
@@ -343,25 +338,10 @@ impl Batch {
     }
 
     // ------------------------------------------------------------------------
-    /// What it is called where its pick is refused (`AiAccounts::choose`).
-    pub(super) fn what(&self) -> Text {
-        match &self.of {
-            BatchOf::Email(_) => email_analysis(),
-            BatchOf::Scans { kind, .. } => scan_analysis(*kind),
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    /// Its level and model as they are set now, in its filter or watch; none
-    /// while they are off, or that is gone.
+    /// The vault's analysis as it is set now; none while nothing is analysed
+    /// by itself.
     fn analysis(&self, app: &App) -> Option<Analysis> {
-        match &self.of {
-            BatchOf::Email(filter) => filter.analysis(app),
-            BatchOf::Scans { watch, .. } => {
-                let settings = app.watches.get(*watch).ok()?.settings();
-                settings.analysis.clone().filter(Analysis::is_on)
-            }
-        }
+        Some(app.settings.analysis().clone()).filter(|analysis| analysis.auto)
     }
 
     // ------------------------------------------------------------------------
@@ -389,18 +369,11 @@ impl Batch {
     }
 
     // ------------------------------------------------------------------------
-    /// The documents `documents` imported from the watch `watch`, called
-    /// `name`, of the type `kind`, those in `titled` with the title the user
-    /// gave.
-    pub fn scans(
-        kind: WatchKind,
-        watch: Id,
-        name: String,
-        documents: Vec<Id>,
-        titled: Vec<Id>,
-    ) -> Self {
+    /// The documents `documents` imported from the watch `name` of the type
+    /// `kind`, those in `titled` with the title the user gave.
+    pub fn scans(kind: WatchKind, name: String, documents: Vec<Id>, titled: Vec<Id>) -> Self {
         Self {
-            of: BatchOf::Scans { kind, watch, name },
+            of: BatchOf::Scans { kind, name },
             emails: Vec::new(),
             replaced: Vec::new(),
             documents,
@@ -410,7 +383,7 @@ impl Batch {
 }
 
 // ----------------------------------------------------------------------------
-/// Analyse `batch` as its filter or watch is set, as a job: its emails, each
+/// Analyse `batch` as the vault is set, as a job: its emails, each
 /// with its attachments' text, then the replaced ones that lack a type, for
 /// that alone, then its documents (an attachment as Lite, a scan at the
 /// analysis' level). The settings are looked up before each (`pump`). Nothing
@@ -425,7 +398,8 @@ pub fn analyse(app: &mut App, batch: Batch) {
     let Some(analysis) = batch.analysis(app) else {
         return;
     };
-    if let Err(refusal) = analysis.check(&app.ai, batch.what()) {
+    let pick = analysis.model.as_ref();
+    if let Err(refusal) = app.ai.choose(pick, what(), DateTime::now()) {
         let notice = Text::new("job.notice").arg("job", batch.notices());
         return app.notice(notice.arg("text", refusal.text));
     }
@@ -550,7 +524,7 @@ fn pump(app: &mut App, job: Id) {
         };
         let level = analysis.level;
         let choice = analysis.model.as_ref();
-        let ai = match app.ai.choose(choice, run.batch.what(), DateTime::now()) {
+        let ai = match app.ai.choose(choice, what(), DateTime::now()) {
             Ok(ai) => ai,
             Err(refusal) => return app.hold_job(job, refusal.text),
         };

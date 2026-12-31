@@ -1,6 +1,7 @@
 use std::fs;
 use std::sync::{Arc, Mutex};
 
+use av_utils::datetime::DateTime;
 use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{DocumentType, Email, Roles, Source};
 use av_vault::shared::{DocType, OneOrMany};
@@ -20,9 +21,8 @@ use super::*;
 use crate::ai;
 use crate::app::App;
 use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
-use crate::testing::{FakeOllama, Harness, filter, parse as parse_sent, set_filter, shown};
+use crate::testing::{FakeOllama, Harness, parse as parse_sent, shown};
 use crate::texts::Text;
-use crate::watches::WatchSettings;
 
 const OLLAMA_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b60";
 const EMAIL_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
@@ -693,7 +693,7 @@ fn with_emails(name: &str, address: &str, extra: &str) -> Harness {
 }
 
 // ----------------------------------------------------------------------------
-/// The analysis at `level` with `m` of the Ollama account.
+/// The analysis at `level`, run by itself, with `m` of the Ollama account.
 fn at(level: AnalysisLevel) -> Analysis {
     let model = ModelChoice {
         account: Id::parse(OLLAMA_ID).unwrap(),
@@ -701,6 +701,7 @@ fn at(level: AnalysisLevel) -> Analysis {
     };
     Analysis {
         level,
+        auto: true,
         model: Some(model),
     }
 }
@@ -708,22 +709,14 @@ fn at(level: AnalysisLevel) -> Analysis {
 // ----------------------------------------------------------------------------
 /// The emails `emails` and the documents `documents` of Fetch email.
 fn emails(emails: Vec<Id>, documents: Vec<Id>) -> Batch {
-    Batch::email(filter(), emails, documents)
+    Batch::email("jan@example.com".to_string(), emails, documents)
 }
 
 // ----------------------------------------------------------------------------
-/// `batch` analysed with Fetch email set to `analysis`.
+/// `batch` analysed with the vault set to `analysis`.
 fn analyse(app: &mut App, batch: Batch, analysis: &Analysis) {
-    set_filter(app, |f| f.analysis = Some(analysis.clone()));
+    app.settings.set_analysis(analysis.clone());
     super::analyse(app, batch);
-}
-
-// ----------------------------------------------------------------------------
-/// A watch of `kind` added, its analysis `analysis`.
-fn watch(h: &mut Harness, kind: WatchKind, analysis: Analysis) -> Id {
-    let mut settings = WatchSettings::new(kind, "/scans".to_string());
-    settings.analysis = Some(analysis);
-    h.app.watches.create(settings).unwrap()
 }
 
 // ----------------------------------------------------------------------------
@@ -1033,11 +1026,9 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
         ),
     ];
     let mut h = Harness::with_vault("analysis-scan", &files);
-    let medium = at(AnalysisLevel::Medium);
-    let watch = watch(&mut h, WatchKind::Images, medium);
     let name = "Scanner".to_string();
-    let batch = Batch::scans(WatchKind::Images, watch, name, vec![scan], vec![scan]);
-    super::analyse(&mut h.app, batch);
+    let batch = Batch::scans(WatchKind::Images, name, vec![scan], vec![scan]);
+    analyse(&mut h.app, batch, &at(AnalysisLevel::Medium));
     let sent = until_done(&mut h);
 
     let jobs = of(&sent, "job");
@@ -1073,28 +1064,26 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
 fn a_refused_scan_pick_is_told_in_the_watchs_words() {
     let mut h = with_emails("analysis-scan-no-pick", "http://127.0.0.1:9", "");
     let unpicked = Analysis {
-        level: AnalysisLevel::Lite,
-        model: None,
+        auto: true,
+        ..Analysis::default()
     };
     let documents = || vec![Id::parse(EMAIL_ID).unwrap()];
-    let images = watch(&mut h, WatchKind::Images, unpicked.clone());
     let name = "Scanner".to_string();
-    let batch = Batch::scans(WatchKind::Images, images, name, documents(), Vec::new());
-    super::analyse(&mut h.app, batch);
+    let batch = Batch::scans(WatchKind::Images, name, documents(), Vec::new());
+    analyse(&mut h.app, batch, &unpicked);
     let sent = parse_sent(&h.take());
     assert_eq!(
         shown(&sent[0]["data"]["text"]),
-        "Scan analysis \u{b7} Scanner: For the scan analysis, pick a model."
+        "Scan analysis \u{b7} Scanner: For the analysis, pick a model."
     );
-    let pdfs = watch(&mut h, WatchKind::Pdf, unpicked);
     let name = "Bills".to_string();
-    let batch = Batch::scans(WatchKind::Pdf, pdfs, name, documents(), Vec::new());
+    let batch = Batch::scans(WatchKind::Pdf, name, documents(), Vec::new());
     assert_eq!(batch.label().render(), "Analysing PDFs \u{b7} Bills");
-    super::analyse(&mut h.app, batch);
+    analyse(&mut h.app, batch, &unpicked);
     let sent = parse_sent(&h.take());
     assert_eq!(
         shown(&sent[0]["data"]["text"]),
-        "PDF analysis \u{b7} Bills: For the PDF analysis, pick a model."
+        "PDF analysis \u{b7} Bills: For the analysis, pick a model."
     );
 }
 
@@ -1103,8 +1092,8 @@ fn a_refused_scan_pick_is_told_in_the_watchs_words() {
 fn nothing_to_analyse_starts_nothing() {
     let mut h = with_emails("analysis-nothing", "http://127.0.0.1:9", "");
     let unpicked = Analysis {
-        level: AnalysisLevel::Lite,
-        model: None,
+        auto: true,
+        ..Analysis::default()
     };
     analyse(&mut h.app, emails(Vec::new(), Vec::new()), &unpicked);
     assert!(h.take().is_empty(), "not even the refused pick");
@@ -1395,7 +1384,7 @@ fn an_analysis_left_at_a_close_goes_on_when_its_vault_opens() {
     assert_eq!(journals.len(), 1);
     let lines = &journals[0];
     let head: Value = serde_json::from_str(&lines[0]).unwrap();
-    assert!(head["work"]["analysis"]["of"]["email"].is_object());
+    assert!(head["work"]["analysis"]["of"]["email"].is_string());
     let begun_a = format!(r#"{{"begun":{{"item":"{EMAIL_ID}"}}}}"#);
     let done_a = format!(r#"{{"done":{{"item":"{EMAIL_ID}"}}}}"#);
     for line in [&begun_a, &done_a, r#""paused""#] {
@@ -1440,7 +1429,7 @@ fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
     fs::write(vault.join("Email/d.md"), email_file(EMAIL_3, "Mahnung", "")).unwrap();
 
     let ids = [EMAIL_ID, EMAIL_2, EMAIL_3].map(|id| Id::parse(id).unwrap());
-    set_filter(&mut h.app, |f| f.analysis = Some(at(AnalysisLevel::Lite)));
+    h.app.settings.set_analysis(at(AnalysisLevel::Lite));
     let work = emails(ids.to_vec(), Vec::new());
     let head = crate::journal::Head {
         work: crate::journal::Work::Analysis(serde_json::to_value(work).unwrap()),
@@ -1488,8 +1477,8 @@ fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
 fn a_refused_pick_is_told_and_starts_nothing() {
     let mut h = with_emails("analysis-no-pick", "http://127.0.0.1:9", "");
     let unpicked = Analysis {
-        level: AnalysisLevel::Lite,
-        model: None,
+        auto: true,
+        ..Analysis::default()
     };
     analyse(
         &mut h.app,
@@ -1501,7 +1490,7 @@ fn a_refused_pick_is_told_and_starts_nothing() {
     assert_eq!(sent[0]["data"]["level"], "error");
     assert_eq!(
         shown(&sent[0]["data"]["text"]),
-        "Email analysis · jan@example.com: For the email analysis, pick a model."
+        "Email analysis · jan@example.com: For the analysis, pick a model."
     );
     assert!(h.app.analysis.runs.is_empty());
 }
@@ -1574,9 +1563,7 @@ fn a_model_switched_while_paused_takes_the_rest_after_resume_or_a_restart() {
             .recording(&requests)
             .start();
         let (mut h, job) = paused_then_at(&format!("analysis-switched-{restart}"), address);
-        set_filter(&mut h.app, |f| {
-            f.analysis = Some(by(AnalysisLevel::Medium, "n"));
-        });
+        h.app.settings.set_analysis(by(AnalysisLevel::Medium, "n"));
         let summary = if restart {
             let sent = parse_sent(&h.reopen_until(|sent| {
                 // Not the end of the one the vault's closing stopped.
@@ -1615,9 +1602,7 @@ fn a_model_switched_while_it_runs_takes_the_next_email() {
     let set = h.app.ai.update(account, |s| s.offered = offered);
     set.unwrap();
     analyse(&mut h.app, two_emails(), &at(AnalysisLevel::Lite));
-    set_filter(&mut h.app, |f| {
-        f.analysis = Some(by(AnalysisLevel::Lite, "n"));
-    });
+    h.app.settings.set_analysis(by(AnalysisLevel::Lite, "n"));
     until_done(&mut h);
     let requests = asked(&requests);
     let models: Vec<&str> = requests
@@ -1631,23 +1616,13 @@ fn a_model_switched_while_it_runs_takes_the_next_email() {
 #[test]
 fn one_switched_off_while_paused_ends_with_the_rest_left() {
     let (mut h, job) = paused_then_at("analysis-off", "http://127.0.0.1:9".to_string());
-    set_filter(&mut h.app, |f| f.analysis = Some(at(AnalysisLevel::Off)));
+    let off = Analysis {
+        auto: false,
+        ..at(AnalysisLevel::Lite)
+    };
+    h.app.settings.set_analysis(off);
     assert_eq!(resumed(&mut h, job), "2 left");
     assert!(h.journals().is_empty());
-}
-
-// ----------------------------------------------------------------------------
-#[test]
-fn one_whose_watch_is_gone_ends() {
-    let mut h = with_emails("analysis-watch-gone", "http://127.0.0.1:9", "");
-    let watch = watch(&mut h, WatchKind::Images, at(AnalysisLevel::Lite));
-    let scans = vec![Id::parse(EMAIL_ID).unwrap()];
-    let name = "Scanner".to_string();
-    let batch = Batch::scans(WatchKind::Images, watch, name, scans, Vec::new());
-    super::analyse(&mut h.app, batch);
-    let (job, _) = until_paused(&mut h);
-    h.app.watches.remove(watch).unwrap();
-    assert_eq!(resumed(&mut h, job), "1 left");
 }
 
 // ----------------------------------------------------------------------------
@@ -1656,18 +1631,14 @@ fn a_pick_refused_after_a_restart_pauses_it_until_another_is_picked() {
     let answer = r#"{"title": "Abschlag Oktober"}"#;
     let address = FakeOllama::new(&["m", "n"]).replying(&[answer]).start();
     let (mut h, _) = paused_then_at("analysis-refused-restart", address);
-    set_filter(&mut h.app, |f| {
-        f.analysis = Some(by(AnalysisLevel::Lite, "gone"));
-    });
+    h.app.settings.set_analysis(by(AnalysisLevel::Lite, "gone"));
     let sent = parse_sent(&h.reopen());
     let held = *of(&sent, "job").last().unwrap();
     assert_eq!(held["state"], "paused", "{sent:?}");
     let why = shown(&held["why"]);
     assert!(why.contains("gone"), "{why}");
     let job: Id = serde_json::from_value(held["id"].clone()).unwrap();
-    set_filter(&mut h.app, |f| {
-        f.analysis = Some(by(AnalysisLevel::Lite, "n"));
-    });
+    h.app.settings.set_analysis(by(AnalysisLevel::Lite, "n"));
     assert_eq!(resumed(&mut h, job), "2 analysed");
 }
 
@@ -1702,9 +1673,9 @@ fn a_cloud_model_switched_to_gets_nothing_kept_for_this_pc() {
     let id = Id::parse(OLLAMA_ID).unwrap();
     let set = h.app.ai.update(id, |s| s.address = Some(address));
     set.unwrap();
-    set_filter(&mut h.app, |f| {
-        f.analysis = Some(by(AnalysisLevel::Lite, "big:cloud"));
-    });
+    h.app
+        .settings
+        .set_analysis(by(AnalysisLevel::Lite, "big:cloud"));
     let ended = |sent: &[String]| sent.iter().any(|m| m.contains("ai.kept_from"));
     let sent = parse_sent(&h.call_until("resume_job", json!({ "id": job }), ended));
     let summary = shown(&of(&sent, "job").last().unwrap()["summary"]);

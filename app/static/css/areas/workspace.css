@@ -322,9 +322,6 @@
   margin: 8px 0 0;
 }
 
-.step__model {
-  white-space: nowrap;
-}
 
 /* Vault (Workspace -> Vault, features/workspace/vault.js): the open vault, then the files its
    scan couldn't read */
@@ -338,11 +335,19 @@
 }
 
 /* what AI may read (features/workspace/ai-accounts.js) */
-.ai-reads {
+.ai-reads,
+.ai-uses {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+}
+
+.ai-uses__row {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
 }
 
 /* two by two: the four in a row are wider than the list in some languages */
