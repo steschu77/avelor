@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Component;
 use std::path::{Path, PathBuf};
 
-use super::indexing::{Found, walk};
+use super::indexing::{Found, Walk, walk};
 use super::{
     Changes, Entry, FileState, FileStep, InTrash, Index, SaveOutcome, load, original_file,
 };
@@ -357,17 +357,10 @@ impl Index {
     /// The markdown and YAML files under `<root>/.trash`, as the indexing's
     /// walk finds them, `local` relative to the trash. None without a vault.
     fn trash_files(&self) -> Vec<Found> {
-        let mut files = Vec::new();
         if self.open_root().is_err() {
-            return files;
+            return Vec::new();
         }
-        let mut failed = Vec::new();
-        walk(
-            &self.root.join(layout::TRASH),
-            Path::new(""),
-            &mut |found| files.push(found),
-            &mut failed,
-        );
+        let Walk { files, failed, .. } = walk(&self.root.join(layout::TRASH));
         for (path, error) in failed {
             log::warn!("The trash's {}: {error}", path.display());
         }

@@ -538,7 +538,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `api.rs` | the app's own commands: `ready`, `set_prefs`, `window`, `page_error` |
 | `vaults.rs` | the vault's lifecycle: `switch_vault`, once the old vault's jobs have ended (`switch_to`), `new_vault`, a vault opened with its accounts, watches and settings (`open_vault`), `vault_shown`, `rebuild_index`, `reveal_vault` |
 | `open.rs` | what Avelor opens outside: `open_url`, `open_file` and the types it opens (`may_open`), `show_file`, a folder shown (`reveal`), a navigation the web view refused (`open_refused`) |
-| `outside.rs` | files changed outside the app: a look at all the vault's files on a worker (`look`, `saving.md#look-at-all`), what it found taken in, the event `files_changed`; its tests |
+| `outside.rs` | files changed outside the app: a look at all the vault's files on a worker (`look`, `saving.md#look-at-all`), what it found taken in, the event `files_changed`; the watch that asks for one (`watch`, `rung`); its tests |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app; `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the versions held, kept when nobody answers (`keep_held`); their dispatch tests |
 | `edits.rs` | what the commands that edit the vault share: an edit's answer (`answer`, with `Conflict`), what a step names an entity by (`named`), the copy a conflict leaves (`keep_conflict_copy`, calendar sync's too) |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |

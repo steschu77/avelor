@@ -3,6 +3,7 @@
 mod dialogs;
 mod images;
 mod paths;
+mod watch;
 
 use gtk::glib;
 
@@ -11,6 +12,7 @@ pub use dialogs::show_error;
 pub use dialogs::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 pub use images::{ImageThread, preview, preview_bytes};
 pub use paths::{collapse_env, documents_dir, expand_env, folders, home_dir, mark_downloaded};
+pub use watch::FolderWatch;
 
 // ----------------------------------------------------------------------------
 /// The user's languages as GLib reads them from the environment

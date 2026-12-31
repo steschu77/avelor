@@ -115,13 +115,7 @@ pub fn index_vault(
     mut known: impl FnMut(&Path) -> Option<FileText>,
     mut on_event: impl FnMut(IndexEvent) -> IndexControl,
 ) {
-    let (mut files, mut failed) = (Vec::new(), Vec::new());
-    walk(
-        root,
-        &PathBuf::new(),
-        &mut |found| files.push(found),
-        &mut failed,
-    );
+    let Walk { files, failed, .. } = walk(root);
 
     let total = files.len();
     let start = IndexEvent::Start {
@@ -202,7 +196,7 @@ pub(super) struct Found {
 }
 
 // ----------------------------------------------------------------------------
-fn visit(root: &Path, local: &Path, file: &DirEntry, cb: &mut impl FnMut(Found)) {
+fn visit(root: &Path, local: &Path, file: &DirEntry, files: &mut Vec<Found>) {
     let path = root.join(local);
     let Some(format) = FileFormat::of_path(&path) else {
         return;
@@ -215,7 +209,7 @@ fn visit(root: &Path, local: &Path, file: &DirEntry, cb: &mut impl FnMut(Found))
         .is_some_and(|m| m.permissions().readonly());
     let stamp = metadata.as_ref().map(FileStamp::of);
 
-    cb(Found {
+    files.push(Found {
         path,
         local: local.to_path_buf(),
         readonly,
@@ -225,25 +219,36 @@ fn visit(root: &Path, local: &Path, file: &DirEntry, cb: &mut impl FnMut(Found))
 }
 
 // ----------------------------------------------------------------------------
-/// Recursive walk, skipping every name that starts with a dot, files and
-/// folders (`.obsidian`, `.trash`, …). A folder, or an entry of one, that
-/// can't be read goes to `failed`, with why.
-pub(super) fn walk(
-    root: &Path,
-    folders: &Path,
-    cb: &mut impl FnMut(Found),
-    failed: &mut Vec<(PathBuf, String)>,
-) {
-    let path = root.join(folders);
+/// What a walk found.
+#[derive(Default)]
+pub(super) struct Walk {
+    pub(super) files: Vec<Found>,
+    /// The folders it listed, the root the first.
+    pub(super) folders: Vec<PathBuf>,
+    /// The folders, or entries of one, that couldn't be read, with why.
+    pub(super) failed: Vec<(PathBuf, String)>,
+}
+
+/// Walk `root`, skipping every name that starts with a dot, files and
+/// folders (`.obsidian`, `.trash`, …).
+pub(super) fn walk(root: &Path) -> Walk {
+    let mut found = Walk::default();
+    walk_folder(root, Path::new(""), &mut found);
+    found
+}
+
+fn walk_folder(root: &Path, folder: &Path, found: &mut Walk) {
+    let path = root.join(folder);
     let listed = match fs::read_dir(&path) {
         Ok(listed) => listed,
-        Err(e) => return failed.push((path, e.to_string())),
+        Err(e) => return found.failed.push((path, e.to_string())),
     };
+    found.folders.push(path.clone());
     let mut entries = Vec::new();
     for entry in listed {
         match entry {
             Ok(entry) => entries.push(entry),
-            Err(e) => failed.push((path.clone(), e.to_string())),
+            Err(e) => found.failed.push((path.clone(), e.to_string())),
         }
     }
     // Sorted: the index's order is the same on every file system.
@@ -254,14 +259,14 @@ pub(super) fn walk(
             continue;
         }
 
-        let local = folders.join(entry.file_name());
+        let local = folder.join(entry.file_name());
 
         match entry.file_type() {
-            Ok(t) if t.is_dir() => walk(root, &local, cb, failed),
-            Ok(t) if t.is_file() => visit(root, &local, &entry, cb),
+            Ok(t) if t.is_dir() => walk_folder(root, &local, found),
+            Ok(t) if t.is_file() => visit(root, &local, &entry, &mut found.files),
             // A symbolic link, which isn't followed.
             Ok(_) => {}
-            Err(e) => failed.push((root.join(&local), e.to_string())),
+            Err(e) => found.failed.push((root.join(&local), e.to_string())),
         }
     }
 }

@@ -31,6 +31,9 @@
 //!   (`texts::init`); the web view is given the run's (`texts::locale`).
 //! - `utc_offset(unix) -> i64`: how many seconds this PC's clock is ahead of
 //!   UTC at that moment.
+//! - `FolderWatch::new(ring)`, `set(folders)`: calls `ring` on the UI thread
+//!   when something in one of the folders changes (GIO's monitors on Linux;
+//!   never on Windows); `set` tells whether it watches a new one.
 //! - `release_memory()`: the memory freed so far goes back to the system
 //!   (glibc keeps it for the threads that used it; nothing on Windows).
 
@@ -43,7 +46,7 @@ mod win32;
 #[cfg(target_os = "windows")]
 pub use win32::open_url;
 #[cfg(target_os = "windows")]
-pub use win32::{ImageThread, preview, preview_bytes};
+pub use win32::{FolderWatch, ImageThread, preview, preview_bytes};
 #[cfg(target_os = "windows")]
 pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
@@ -56,7 +59,7 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::open_url;
 #[cfg(target_os = "linux")]
-pub use linux::{ImageThread, preview, preview_bytes};
+pub use linux::{FolderWatch, ImageThread, preview, preview_bytes};
 #[cfg(target_os = "linux")]
 pub use linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]

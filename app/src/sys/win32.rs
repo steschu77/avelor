@@ -67,3 +67,17 @@ pub fn utc_offset(unix: i64) -> i64 {
 /// Nothing: every thread shares the process's heap, which gives large blocks
 /// back as they are freed.
 pub fn release_memory() {}
+
+// ----------------------------------------------------------------------------
+/// Watches nothing: the look when the window becomes active finds the changes.
+pub struct FolderWatch;
+
+impl FolderWatch {
+    pub fn new(_ring: impl Fn() + 'static) -> Self {
+        Self
+    }
+
+    pub fn set(&mut self, _folders: Vec<std::path::PathBuf>) -> bool {
+        false
+    }
+}

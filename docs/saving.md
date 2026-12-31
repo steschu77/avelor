@@ -223,7 +223,8 @@ Before every write; when a document's content is loaded
 again. Then the page saves unsaved edits at once and asks for a look at the
 files of the other documents in an editor (the `activated` event,
 `check_files`), and the host looks at all the vault's files
-(`#look-at-all`).
+(`#look-at-all`). On Linux it also does so whenever something in the vault's
+folders changes, the window active or not.
 
 What it does:
 
@@ -257,6 +258,16 @@ aren't gone, and a vault that lists no file at all (a drive unmounted)
 changes nothing. A file the app writes during a look is looked at again. The
 look waits for the indexing to end, and one asked for during another follows
 it.
+
+On Linux a watch on the vault's folders asks for a look
+(`sys::FolderWatch`, one GIO monitor per folder), those the last look listed;
+folders starting with a dot aren't watched. Its events only ring: they come
+incomplete and may be lost, so the look finds what changed. It starts once
+the watch was quiet for 0.5 s, at the latest 2 s after the first ring, and not
+before ten times the last look's length has passed, so a slow drive isn't
+listed all the time. The app's own saves ring too; their look finds nothing. A
+folder that can't be watched (a network drive, the system's limit) still has
+the look when the window becomes active.
 
 The page then hears which entities' files changed (`files_changed`), and
 rebuilds the panel if it shows one of them; not while a document is being
@@ -332,8 +343,8 @@ the status bar).
   client's cache: a change that leaves the listing's stamp as the catalog
   has it shows the row's text, until the first save or file check finds
   the change, or Rebuild index.
-- A file changed outside the app is found before a write, on load and when
-  the window becomes active — not while the app stays in front.
+- On Windows, a file changed outside the app is found before a write, on
+  load and when the window becomes active — not while the app stays in front.
 - An event or task whose file is deleted outside the app isn't deleted in
   Google: only the trash tells a sync of a delete (`calendar.md`).
 - Typing in the very instant a taken-in file arrives (one round trip)

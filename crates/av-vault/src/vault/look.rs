@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use super::indexing::{IndexControl, walk};
+use super::indexing::{IndexControl, Walk, walk};
 use super::{Changes, Entry, Index, parse_file, read_file};
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
@@ -60,25 +60,25 @@ pub struct Taken {
 ///
 /// A file counts as gone only if its folder could be listed, and never when
 /// no file is found at all: a drive that went away empties no vault.
+///
+/// Returns the folders it listed, to watch.
 pub fn look(
     root: &Path,
     known: &KnownFiles,
     left: &KnownFiles,
     mut on_seen: impl FnMut(Seen) -> IndexControl,
-) {
-    let (mut files, mut failed) = (Vec::new(), Vec::new());
-    walk(
-        root,
-        &PathBuf::new(),
-        &mut |found| files.push(found),
-        &mut failed,
-    );
+) -> Vec<PathBuf> {
+    let Walk {
+        files,
+        folders,
+        failed,
+    } = walk(root);
     for (path, error) in &failed {
         log::warn!("{path:?}: {error}");
     }
     if files.is_empty() && !known.is_empty() {
         log::info!("No file found in {root:?}: nothing taken in");
-        return;
+        return folders;
     }
 
     let there: HashSet<&Path> = files.iter().map(|found| found.local.as_path()).collect();
@@ -116,14 +116,15 @@ pub fn look(
             }
         };
         if matches!(on_seen(seen), IndexControl::Stop) {
-            return;
+            return folders;
         }
     }
     for (local, was) in gone {
         if matches!(on_seen(Seen::Gone { local, was }), IndexControl::Stop) {
-            return;
+            return folders;
         }
     }
+    folders
 }
 
 // ----------------------------------------------------------------------------

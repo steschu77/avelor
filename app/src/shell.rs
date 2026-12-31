@@ -86,7 +86,8 @@ impl Shell {
         };
         let prefs = config.prefs().clone();
         let folders = self.folders.clone();
-        let app = App::new(Arc::clone(&ui), outbox, config, folders, EnvKeys::read());
+        let mut app = App::new(Arc::clone(&ui), outbox, config, folders, EnvKeys::read());
+        crate::outside::watch(&mut app);
         if let Ok(mut slot) = self.app.try_borrow_mut() {
             *slot = Some(app);
         }

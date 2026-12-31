@@ -1,15 +1,30 @@
 //! Files changed outside the app while it runs (`saving.md#file-checks`):
 //! a look at the vault's files on a worker (av-vault's `look`), what it finds
-//! taken into the index, the catalog and the page (`App::edit`).
+//! taken into the index, the catalog and the page (`App::edit`). A watch on
+//! its folders asks for one (`sys::FolderWatch`): its events differ by
+//! platform, come incomplete and may be lost, so they only ring.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use av_utils::id::Id;
 use av_vault::vault::{self, IndexControl, KnownFiles, Seen};
 
 use crate::app::{App, Task};
+use crate::sys::FolderWatch;
 
 /// What a look found is taken in by this many files at a time, so the window
 /// goes on in between.
 const BATCH_SIZE: usize = 100;
+
+/// After the watch rang, the look waits until it was quiet for this long ...
+const QUIET: Duration = Duration::from_millis(500);
+/// ... but no longer than this after the first ring ...
+const LATEST: Duration = Duration::from_secs(2);
+/// ... and, whatever rings, until this many times the last look's length has
+/// passed since it: a slow drive isn't listed all the time.
+const REST: u32 = 10;
 
 // ----------------------------------------------------------------------------
 /// The looks at the open vault's files (`App::outside`).
@@ -21,6 +36,12 @@ pub struct OutsideChanges {
     again: bool,
     /// The files a look left as they are (`Taken::left`).
     left: KnownFiles,
+    /// The watch on the vault's folders (`watch`); none in tests.
+    watch: Option<FolderWatch>,
+    /// The watch rang: when it last did, and what waits for the look.
+    rung: Option<(Arc<Mutex<Instant>>, Task)>,
+    /// When the next look the watch asks for may start (`REST`).
+    rested: Option<Instant>,
 }
 
 impl OutsideChanges {
@@ -50,8 +71,52 @@ struct Look {
     /// Names the look in its continuations.
     id: Id,
     task: Task,
+    started: Instant,
     /// The entities whose files it found changed so far.
     changed: Vec<Id>,
+}
+
+// ----------------------------------------------------------------------------
+/// Watch the vault's folders from now on, those of the last look.
+pub fn watch(app: &mut App) {
+    let rings = app.progress(|app, ()| rung(app));
+    app.outside.watch = Some(FolderWatch::new(move || rings.send(())));
+}
+
+// ----------------------------------------------------------------------------
+/// The watch rang: a look follows once it is quiet (`look_at`).
+fn rung(app: &mut App) {
+    let first = Instant::now();
+    if let Some((last, _)) = &app.outside.rung {
+        *last.lock().unwrap() = first;
+        return;
+    }
+    let last = Arc::new(Mutex::new(first));
+    let rested = app.outside.rested;
+    let ringing = Arc::clone(&last);
+    let task = app.run(
+        move |_| {
+            loop {
+                let at = look_at(first, *ringing.lock().unwrap(), rested);
+                let wait = at.saturating_duration_since(Instant::now());
+                if wait.is_zero() {
+                    return;
+                }
+                std::thread::sleep(wait);
+            }
+        },
+        |app, ()| {
+            app.outside.rung = None;
+            look(app);
+        },
+    );
+    app.outside.rung = Some((last, task));
+}
+
+/// When to look, the watch having rung at `first` and lately at `last`.
+fn look_at(first: Instant, last: Instant, rested: Option<Instant>) -> Instant {
+    let quiet = (last + QUIET).min(first + LATEST);
+    rested.map_or(quiet, |rested| rested.max(quiet))
 }
 
 // ----------------------------------------------------------------------------
@@ -61,11 +126,32 @@ pub fn vault_opened(app: &mut App) {
     if let Some(look) = before.running {
         look.task.abort();
     }
+    if let Some((_, task)) = before.rung {
+        task.abort();
+    }
+    app.outside.watch = before.watch;
+    set_watched(app, Vec::new());
 }
 
 // ----------------------------------------------------------------------------
-/// The vault is indexed: the look asked for meanwhile, if one was.
+/// Watch `folders`; whether one of them is new.
+fn set_watched(app: &mut App, folders: Vec<PathBuf>) -> bool {
+    let watch = app.outside.watch.as_mut();
+    watch.is_some_and(|watch| watch.set(folders))
+}
+
+// ----------------------------------------------------------------------------
+/// The vault is indexed: the look asked for meanwhile, if one was, or the one
+/// that finds the folders to watch.
 pub fn indexed(app: &mut App) {
+    if app.outside.watch.is_some() {
+        look(app);
+    } else {
+        look_again(app);
+    }
+}
+
+fn look_again(app: &mut App) {
     if std::mem::take(&mut app.outside.again) {
         look(app);
     }
@@ -82,13 +168,14 @@ pub fn look(app: &mut App) {
         app.outside.again = true;
         return;
     }
+    app.outside.again = false;
     let known = app.vault.index().files();
     let left = app.outside.left.clone();
     let id = Id::generate();
     let task = app.run_with_progress(
         move |progress, cancel| {
             let mut batch = Vec::new();
-            vault::look(&root, &known, &left, |seen| {
+            let folders = vault::look(&root, &known, &left, |seen| {
                 batch.push(seen);
                 if batch.len() >= BATCH_SIZE {
                     progress.send(std::mem::take(&mut batch));
@@ -102,13 +189,15 @@ pub fn look(app: &mut App) {
             if !batch.is_empty() {
                 progress.send(batch);
             }
+            folders
         },
         move |app, batch| take_in(app, id, batch),
-        move |app, ()| ended(app, id),
+        move |app, folders| ended(app, id, folders),
     );
     app.outside.running = Some(Look {
         id,
         task,
+        started: Instant::now(),
         changed: Vec::new(),
     });
 }
@@ -145,7 +234,7 @@ fn take_in(app: &mut App, id: Id, seen: Vec<Seen>) {
 // ----------------------------------------------------------------------------
 /// The look `id` ended: the page hears which entities' files changed
 /// (`files_changed`), once they are all taken in.
-fn ended(app: &mut App, id: Id) {
+fn ended(app: &mut App, id: Id, folders: Vec<PathBuf>) {
     let Some(look) = app.outside.running.take_if(|look| look.id == id) else {
         return;
     };
@@ -153,7 +242,12 @@ fn ended(app: &mut App, id: Id) {
         log::info!("{} files changed outside the app", look.changed.len());
         app.post_event("files_changed", serde_json::json!({ "ids": look.changed }));
     }
-    indexed(app);
+    app.outside.rested = Some(Instant::now() + look.started.elapsed() * REST);
+    if set_watched(app, folders) {
+        // What changed in it before it was watched.
+        app.outside.again = true;
+    }
+    look_again(app);
 }
 
 // ----------------------------------------------------------------------------
@@ -163,10 +257,33 @@ mod tests {
     use av_utils::id::Id;
     use serde_json::json;
     use std::fs;
+    use std::time::{Duration, Instant};
 
     // ------------------------------------------------------------------------
     fn note(id: Id, body: &str) -> String {
         format!("---\nid: {id}\ntitle: Theirs\ndocument: {{}}\n---\n{body}\n")
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_look_waits_for_quiet_but_not_forever() {
+        let first = Instant::now();
+        let ms = |ms| first + Duration::from_millis(ms);
+        assert_eq!(super::look_at(first, first, None), ms(500));
+        assert_eq!(super::look_at(first, ms(1200), None), ms(1700));
+        assert_eq!(super::look_at(first, ms(1900), None), ms(2000));
+        assert_eq!(super::look_at(first, first, Some(ms(3000))), ms(3000));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_ring_is_followed_by_a_look() {
+        let (mut h, ids) = notes("outside-ring", 1);
+        fs::write(h.vault().join("Notes/n0.md"), note(ids[0], "Theirs")).unwrap();
+        super::rung(&mut h.app);
+        super::rung(&mut h.app);
+        h.wait_for(|sent| sent.iter().any(|m| m.contains("files_changed")));
+        assert!(h.app.outside.rung.is_none());
     }
 
     // ------------------------------------------------------------------------
