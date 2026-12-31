@@ -28,3 +28,13 @@ pub fn languages() -> Vec<String> {
 pub fn utc_offset(unix: i64) -> i64 {
     glib::DateTime::from_unix_local(unix).map_or(0, |time| time.utc_offset().as_seconds())
 }
+
+// ----------------------------------------------------------------------------
+/// Give the memory freed so far back to the system. glibc keeps what a thread
+/// freed in a pool of its own; a new thread may get another pool, and take as
+/// much again.
+pub fn release_memory() {
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}

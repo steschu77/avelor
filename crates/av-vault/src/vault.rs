@@ -629,6 +629,17 @@ fn load(path: PathBuf, local: PathBuf, readonly: bool, format: FileFormat) -> Re
 }
 
 // ----------------------------------------------------------------------------
+/// The entity's file at `local` in the vault `root` as it is now, in no
+/// index: its text and its entity.
+pub fn read_document(root: &Path, local: &Path) -> Result<(FileText, Document)> {
+    let format = FileFormat::of_path(local).ok_or(Error::NotFound)?;
+    let path = root.join(local);
+    let file = read_file(&path)?;
+    let entry = parse_file(path, local.to_path_buf(), false, format, file.clone());
+    Ok((file, entry.doc))
+}
+
+// ----------------------------------------------------------------------------
 fn read_file(path: &Path) -> Result<FileText> {
     let mut file = fs::File::open(path)?;
     // Stamped before reading: a change in between shows up as a conflict

@@ -62,3 +62,8 @@ pub fn utc_offset(unix: i64) -> i64 {
     let local = (i64::from(back.dwHighDateTime) << 32) | i64::from(back.dwLowDateTime);
     (local - ticks) / 10_000_000
 }
+
+// ----------------------------------------------------------------------------
+/// Nothing: every thread shares the process's heap, which gives large blocks
+/// back as they are freed.
+pub fn release_memory() {}

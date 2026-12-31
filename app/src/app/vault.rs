@@ -10,7 +10,7 @@ use av_utils::error::{Error, Result};
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 use av_vault::markdown;
-use av_vault::vault::{Changes, Index, IndexEvent, Refresh, SaveOutcome};
+use av_vault::vault::{self, Changes, Index, IndexEvent, Refresh, SaveOutcome};
 
 use crate::catalog::CatalogThread;
 use crate::search;
@@ -94,9 +94,22 @@ impl Vault {
     }
 
     // ------------------------------------------------------------------------
-    /// The indexing's batch is in the index: its reads go to the catalog.
+    /// The indexing's batch is in the index: its reads go to the catalog,
+    /// their texts too unless too many wait there already; those files are
+    /// read again (`CatalogThread::put_later`).
     pub fn keep_indexed(&mut self) {
-        self.catalog.put(std::mem::take(&mut self.indexed));
+        let rows = std::mem::take(&mut self.indexed);
+        match &self.root {
+            Some(root) if self.catalog.is_full() => {
+                let bytes = |row: &FileRow| row.text.len() + row.words.body.len();
+                let files = rows.into_iter().map(|row| (bytes(&row), row.local));
+                let files = files.map(|(bytes, local)| (local, bytes)).collect();
+                let root = root.clone();
+                let read = move |local: &str| read_row(&root, local);
+                self.catalog.put_later(files, read);
+            }
+            _ => self.catalog.put(rows),
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -287,6 +300,22 @@ impl Vault {
 }
 
 // ----------------------------------------------------------------------------
+/// The row of the file at `local` in `root`, read now.
+fn read_row(root: &Path, local: &str) -> Result<FileRow> {
+    let (file, doc) = vault::read_document(root, Path::new(local))?;
+    let read = Read {
+        stamp: file.stamp,
+        at: SystemTime::now(),
+    };
+    Ok(FileRow {
+        local: local.to_string(),
+        text: file.text,
+        read: Some(read),
+        words: search::words_of(&doc),
+    })
+}
+
+// ----------------------------------------------------------------------------
 /// A vault-relative path as the catalog keeps it: its parts joined by `/`,
 /// whichever separator it was written with; `None` if it isn't Unicode.
 pub fn catalog_key(local: &Path) -> Option<String> {
@@ -295,4 +324,25 @@ pub fn catalog_key(local: &Path) -> Option<String> {
         .map(|part| part.as_os_str().to_str())
         .collect();
     parts.map(|parts| parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Harness;
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_row_read_later_is_the_one_the_indexing_would_keep() {
+        let text = "\u{feff}---\r\ntitle: Rent\r\nlabels: [Flat]\r\n---\r\n*Due* soon\r\n";
+        let h = Harness::with_vault("vault-read-row", &[("Notes/n.md", text)]);
+        let row = read_row(&h.vault(), "Notes/n.md").unwrap();
+        assert_eq!(row.text, text, "as read");
+        let stamp = FileStamp::read(&h.vault().join("Notes/n.md")).unwrap();
+        assert_eq!(row.read.map(|read| read.stamp), stamp);
+        let entry = &h.app.vault.index().all()[0];
+        assert_eq!(row.words, search::words_of(entry.doc()));
+        assert_eq!(row.words.title, "Rent");
+        assert!(read_row(&h.vault(), "Notes/gone.md").is_err());
+    }
 }

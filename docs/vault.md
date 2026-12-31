@@ -1344,6 +1344,13 @@ holds nothing the files don't: deleting it costs one full read.
   next open. What is asked of the catalog after a change sees it. Writes
   still queued when another vault opens, or the same one again, are dropped:
   their files are read again at that vault's next open.
+- **What waits**: an indexing reads far faster than the catalog writes. Once
+  64 MB of texts and words wait, the reads of its next batches wait as paths
+  only, and the catalog's thread reads those files again at their turn
+  (`CatalogThread::put_later`); one gone by then has no row.
+  When a vault opens, what the one before held goes back to the system
+  (`sys::release_memory`), or each read of a large vault could take as much
+  memory again.
 - **What goes**: once an indexing read every file, the catalog keeps exactly
   the index's files: the rows of the files gone or unreadable go with
   their words, and those of a file whose id another file has. A file the app made meanwhile
