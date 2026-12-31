@@ -1,9 +1,10 @@
 use std::io::Write;
 use std::sync::RwLock;
 
+use log::Log;
+
 use crate::datetime::{Date, DateTime};
 use crate::error::{Error, Result};
-use log::Log;
 
 // ----------------------------------------------------------------------------
 /// How long a run's log is kept: a start removes the older ones (`prune`).

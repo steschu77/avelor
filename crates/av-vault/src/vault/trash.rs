@@ -2,8 +2,12 @@
 //! good.
 
 use std::fs;
-use std::path::Component;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+
+use av_utils::datetime::DateTime;
+use av_utils::error::{Error, Result};
+use av_utils::fs::{FileStamp, write_atomic};
+use av_utils::id::Id;
 
 use super::indexing::{Found, Walk, walk};
 use super::{
@@ -12,12 +16,6 @@ use super::{
 use crate::document::{Document, FileFormat};
 use crate::envelope::DocumentType;
 use crate::schema::layout;
-use av_utils::datetime::DateTime;
-use av_utils::error::Error;
-use av_utils::error::Result;
-use av_utils::fs::FileStamp;
-use av_utils::fs::write_atomic;
-use av_utils::id::Id;
 
 // ----------------------------------------------------------------------------
 /// A file in the trash ([`Index::trashed`], vault.md#trash): where it

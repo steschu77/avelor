@@ -3,11 +3,10 @@
 //! (`people/me/connections`), its labels (`contactGroups`), and their
 //! photos.
 
-use serde::Deserialize;
-
 use av_http::Method;
 use av_utils::cancel::Cancel;
 use av_utils::error::{Error, Result};
+use serde::Deserialize;
 
 use crate::client::{Client, Page, reason};
 

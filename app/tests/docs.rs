@@ -5,10 +5,11 @@
 // repository, a link its file. Each id is short, unique in its doc and
 // referred to; the docs are LF.
 
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 const SOURCES: [&str; 4] = [".rs", ".js", ".css", ".html"];
 

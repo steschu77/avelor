@@ -8,16 +8,15 @@ use std::io::Read;
 use av_http::Method;
 use av_utils::cancel::Cancel;
 use av_utils::error::Result;
-use serde_json::Value;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::client::data_url;
-use crate::client::{CHAT_TIMEOUT, cut_short, open, stream_error};
-use crate::client::{Client, count, parse, send_json, string};
+use crate::client::{
+    CHAT_TIMEOUT, Client, count, cut_short, data_url, open, parse, send_json, stream_error, string,
+};
 use crate::stream::read_sse;
-use crate::types::ModelInfo;
-use crate::types::{ChatRequest, ChatResponse, Part, Role, StopReason};
-use crate::types::{Provider, ToolCall, ToolChoice};
+use crate::types::{
+    ChatRequest, ChatResponse, ModelInfo, Part, Provider, Role, StopReason, ToolCall, ToolChoice,
+};
 use crate::usage::Usage;
 
 // ----------------------------------------------------------------------------
@@ -252,11 +251,10 @@ fn read_stream(body: impl Read, on_delta: &mut dyn FnMut(&str)) -> Result<ChatRe
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::types::FileData;
-    use crate::types::Message;
-    use crate::types::{Echo, Tool, ToolResult};
     use av_utils::error::Error;
+
+    use super::*;
+    use crate::types::{Echo, FileData, Message, Tool, ToolResult};
 
     // ------------------------------------------------------------------------
     #[test]

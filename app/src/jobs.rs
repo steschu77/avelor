@@ -660,11 +660,13 @@ pub(crate) fn count_summary(counts: Vec<(usize, Text)>, none: Text) -> Vec<Text>
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use serde_json::{Value, json};
+
     use super::*;
     use crate::testing::{Harness, shown};
     use crate::{attachments, bank, calendar, email, indexing, scans};
-    use serde_json::{Value, json};
-    use std::path::Path;
 
     // ------------------------------------------------------------------------
     /// The data of every `ev` event among `sent`.

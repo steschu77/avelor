@@ -1,9 +1,11 @@
-use super::*;
-use av_vault::document::Document;
-use av_vault::envelope::DocumentType;
-use av_vault::shared::DocType;
+use std::fs;
+use std::sync::{Arc, Mutex};
+
+use av_vault::document::{Document, FileFormat};
+use av_vault::envelope::{DocumentType, Email, Roles, Source};
+use av_vault::shared::{DocType, OneOrMany};
 use av_vault::vault::SaveOutcome;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::answer::{
     CHECKS_PER_EMAIL, FoundTask, Lite, Medium, POINT_CHARS, TITLE_CHARS, parse, parse_document,
@@ -14,19 +16,13 @@ use super::request::{
     DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, LITE_SHAPE, LITE_TOKENS, MEDIUM_SHAPE, MEDIUM_TOKENS,
     again, document_request, request_for,
 };
+use super::*;
 use crate::ai;
 use crate::app::App;
 use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
-use crate::testing::{FakeOllama, Harness, parse as parse_sent, shown};
-use crate::testing::{filter, set_filter};
+use crate::testing::{FakeOllama, Harness, filter, parse as parse_sent, set_filter, shown};
 use crate::texts::Text;
 use crate::watches::WatchSettings;
-use av_vault::document::FileFormat;
-use av_vault::envelope::{Email, Roles, Source};
-use av_vault::shared::OneOrMany;
-use serde_json::json;
-use std::fs;
-use std::sync::{Arc, Mutex};
 
 const OLLAMA_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b60";
 const EMAIL_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";

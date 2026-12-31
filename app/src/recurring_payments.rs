@@ -21,11 +21,10 @@ use av_vault::vault::{Index, SaveOutcome};
 use serde::Deserialize;
 
 use crate::app::App;
-use crate::bank_accounts;
 use crate::commands::TransactionRef;
-use crate::edits;
 use crate::protocol::Req;
 use crate::texts::Text;
+use crate::{bank_accounts, edits};
 
 /// How many days from an occurrence a transaction still pays it: a debit
 /// posted after a weekend or a holiday. Half the smaller gap to the
@@ -381,12 +380,13 @@ pub(crate) fn join(payments: &mut [Joinable], transactions: &mut [Transaction]) 
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use av_utils::datetime::DateTime;
+    use serde_json::{Value, json};
+
     use super::*;
     use crate::testing::{Harness, parse, reply, shape, shown, undoes};
-    use av_utils::datetime::DateTime;
-    use serde_json::Value;
-    use serde_json::json;
-    use std::fs;
 
     fn day(text: &str) -> Date {
         DateTime::from_iso8601(text).unwrap().date

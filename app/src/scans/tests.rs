@@ -1,19 +1,20 @@
-use super::*;
-use av_vault::envelope::Source;
-use serde_json::json;
-
-use super::import::{ScanPage, scan_document};
-use super::read::{PageEvent, PageStatus, ReadCounts, TITLE_LEN, readable, title_of};
-use crate::ai;
-use crate::feature_settings::WatchKind;
-use crate::reader::{self, Kind};
-use crate::testing::Harness;
-use crate::testing::{FakeOllama, TestPage, encrypted, parse, pdf_of, reply, shape, shown, words};
-use crate::texts::Text;
-use serde_json::Value;
 use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
+
+use av_vault::envelope::Source;
+use serde_json::{Value, json};
+
+use super::import::{ScanPage, scan_document};
+use super::read::{PageEvent, PageStatus, ReadCounts, TITLE_LEN, readable, title_of};
+use super::*;
+use crate::ai;
+use crate::feature_settings::WatchKind;
+use crate::reader::{self, Kind};
+use crate::testing::{
+    FakeOllama, Harness, TestPage, encrypted, parse, pdf_of, reply, shape, shown, words,
+};
+use crate::texts::Text;
 
 const WATCH_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b40";
 const IMPORTED_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b41";

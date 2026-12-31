@@ -16,13 +16,13 @@ use av_utils::error::{Error, Result};
 use av_utils::fs::FileStamp;
 use av_utils::glob::glob_match;
 use av_utils::id::Id;
+use av_utils::is_false;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
 use crate::config::files::{free_stem, load_config_files, remove_if_exists, write_yaml};
 use crate::feature_settings::{Analysis, ModelChoice, WatchKind};
 use crate::sys;
-use av_utils::is_false;
 
 pub(crate) mod folders;
 

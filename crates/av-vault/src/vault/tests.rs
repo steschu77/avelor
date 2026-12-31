@@ -1,16 +1,15 @@
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+use av_utils::datetime::DateTime;
+use av_utils::id::Id;
+
 use super::steps::Place;
 use super::trash::{trash_prefix, untrashed};
 use super::*;
 use crate::change::Change;
-use crate::envelope::Conversation;
-use crate::envelope::DocumentType;
-use crate::envelope::Transaction;
-use crate::envelope::{Bare, Project, Roles, Task};
+use crate::envelope::{Bare, Conversation, DocumentType, Project, Roles, Task, Transaction};
 use crate::schema::layout;
-use av_utils::datetime::DateTime;
-use av_utils::id::Id;
-use std::collections::BTreeMap;
-use std::time::{Duration, SystemTime};
 
 fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
     let vault_id = Id::generate();

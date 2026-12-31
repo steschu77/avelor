@@ -10,6 +10,8 @@ use av_utils::id::Id;
 use av_vault::document::Document;
 use av_vault::envelope::{Event, Remote, Source};
 use av_vault::filename;
+use av_vault::schema::layout;
+use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT, SYNC_TOKEN, TIME_MIN};
 
 use super::mapping::{
     apply_to, event_entity, from_google, payload_of, set_event_type, take_exceptions, take_guests,
@@ -17,13 +19,9 @@ use super::mapping::{
 };
 use super::{CANCELLED, CalendarSync};
 use crate::app::App;
-use crate::edits;
-use crate::google;
-use crate::jobs;
 use crate::jobs::{Answer, Wrote};
 use crate::texts::Text;
-use av_vault::schema::layout;
-use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT, SYNC_TOKEN, TIME_MIN};
+use crate::{edits, google, jobs};
 
 /// What a sync came to, for the job's summary.
 #[derive(Default)]

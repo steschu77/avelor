@@ -8,10 +8,8 @@ use windows::Win32::UI::Shell::{
     FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, ILCreateFromPathW, ILFree, IShellItem,
     SHOpenFolderAndSelectItems, SIGDN_FILESYSPATH, ShellExecuteW,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
-use windows::core::HSTRING;
-use windows::core::PCWSTR;
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL};
+use windows::core::{HSTRING, PCWSTR};
 
 // ----------------------------------------------------------------------------
 /// The owner of the app's dialogs: the main window.

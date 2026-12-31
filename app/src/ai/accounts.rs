@@ -13,8 +13,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use av_llm::{Client, PROVIDERS, Price, Provider};
-use av_llm::{Ledger, Totals};
+use av_llm::{Client, Ledger, PROVIDERS, Price, Provider, Totals};
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
@@ -948,8 +947,9 @@ impl AiAccounts {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::fs;
+
+    use super::*;
 
     const OPENAI: &str = "id: 01a0e1cc-a24c-7490-82fe-e75669985b30
 openai:

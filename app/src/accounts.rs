@@ -16,13 +16,12 @@ use serde::Serialize;
 use serde_json::json;
 use serde_yaml_ng::Value;
 
-use crate::ai;
 use crate::ai::accounts::{AiAccount, AiAccountMeta, AiAccounts, EnvKeys};
 use crate::app::App;
 use crate::config::files::load_config_files;
-use crate::google;
 use crate::google::accounts::{Account, AccountMeta, GoogleAccounts};
 use crate::protocol::Req;
+use crate::{ai, google};
 
 // ----------------------------------------------------------------------------
 /// An account file, read.
@@ -164,10 +163,11 @@ pub fn remove_account(app: &mut App, req: Req, id: Id) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::testing::{Harness, parse, shape};
     use av_utils::secret;
     use serde_json::Value as Json;
+
+    use super::*;
+    use crate::testing::{Harness, parse, shape};
 
     const GOOGLE_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b24";
     const OPENAI_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b30";

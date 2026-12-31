@@ -1,14 +1,15 @@
-use super::*;
 use std::collections::HashSet;
+use std::fs;
 use std::path::Path;
 
-use av_google::calendar::{CalendarListEntry, Event as GoogleEvent, EventTime};
-use av_google::calendar_sync::Changes;
-use av_google::calendar_sync::{Effect, SyncOutput};
+use av_google::calendar::{Attendee, CalendarListEntry, Event as GoogleEvent, EventTime};
+use av_google::calendar_sync::{Changes, Effect, Failure, Report, SyncOutput};
 use av_utils::error::Result;
 use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::Source;
+use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT};
 use av_vault::shared::ContactRef;
+use serde_json::Value;
 
 use super::apply::{Counts, apply, keep_local_version};
 use super::auto_sync::{auto_sync_sources, waiting_push};
@@ -18,17 +19,12 @@ use super::mapping::{
 };
 use super::plan::{build_job, calendar_entity, find_calendar, first_sync_start, local_event};
 use super::sources::take_calendars;
-use crate::auto_sync::activated;
-use crate::auto_sync::{answered, tick};
-use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
-use crate::testing::{trashed, words};
+use super::*;
+use crate::auto_sync::{activated, answered, tick};
+use crate::testing::{
+    CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, trashed, with_google, words,
+};
 use crate::texts::Text;
-use av_google::calendar::Attendee;
-use av_google::calendar_sync::Failure;
-use av_google::calendar_sync::Report;
-use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT};
-use serde_json::Value;
-use std::fs;
 
 /// The accounts' access and checked calendar (`with_google`).
 const FULL: &str =

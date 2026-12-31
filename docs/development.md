@@ -50,6 +50,11 @@
   `cargo clippy --workspace --all-targets -- -D warnings`. With
   `--target x86_64-pc-windows-msvc` clippy reads the Windows code on Linux
   too, once `rustup target add` has the target; the tests need Windows.
+- `bash tools/imports.sh --check`, the order of the Rust imports
+  (`architecture.md#conventions`), run by hand and not in CI; without
+  `--check` it sorts them. Its two rules are unstable in rustfmt, so it uses
+  a fixed nightly, and says how to install it; `cargo fmt` leaves the imports'
+  groups as they are.
 - `python tools/notices.py --check`, the third-party notices as
   `Cargo.lock` has them now (`development.md#notices`).
 - `markdown.selftest.html` for the editor's markdown: the build's copy in

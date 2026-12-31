@@ -4,10 +4,11 @@
 use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 
-use super::{Entry, FileText, Index, parse_file, read_file};
-use crate::document::FileFormat;
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
+
+use super::{Entry, FileText, Index, parse_file, read_file};
+use crate::document::FileFormat;
 
 // ----------------------------------------------------------------------------
 /// One step of an indexing in progress, reported as entries are loaded. Carries

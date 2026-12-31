@@ -2,15 +2,14 @@
 //! English, a language's texts over English's, and the keys the page and the
 //! host use.
 
-use oxc::{
-    allocator::Allocator,
-    ast::ast::{Argument, CallExpression, Expression},
-    ast_visit::{Visit, walk},
-    parser::Parser,
-    span::SourceType,
-};
-use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
+
+use oxc::allocator::Allocator;
+use oxc::ast::ast::{Argument, CallExpression, Expression};
+use oxc::ast_visit::{Visit, walk};
+use oxc::parser::Parser;
+use oxc::span::SourceType;
+use serde_json::{Map, Value};
 
 /// The categories of `Intl.PluralRules` a count's forms are keyed by.
 const CATEGORIES: &[&str] = &["zero", "one", "two", "few", "many", "other"];

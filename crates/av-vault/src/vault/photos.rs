@@ -7,11 +7,12 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::{Changes, Entry, FileStep, Index, SaveOutcome, original_file};
-use crate::envelope::DocumentType;
 use av_utils::error::{Error, Result};
 use av_utils::fs::write_atomic;
 use av_utils::id::Id;
+
+use super::{Changes, Entry, FileStep, Index, SaveOutcome, original_file};
+use crate::envelope::DocumentType;
 
 // ----------------------------------------------------------------------------
 /// A contact's photo as a step keeps it.

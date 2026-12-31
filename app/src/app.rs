@@ -1,16 +1,23 @@
 //! `App`, the host's one coordinator (`architecture.md#principles`,
 //! principle 7).
-use std::collections::BTreeMap;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
+
+use av_utils::datetime::DateTime;
+use av_utils::error::{Error, Result};
+use av_utils::id::Id;
+use av_vault::change::Change;
+use av_vault::envelope::{DocumentType, Roles, Source};
+use av_vault::shared::{Classification, DocType};
+use av_vault::vault::{Changes, Entry, Index, SaveOutcome};
+use serde::Serialize;
 
 use crate::ai::accounts::{AiAccounts, EnvKeys};
 use crate::ai::calls::ModelCalls;
 use crate::analysis::AnalysisState;
 use crate::attachments::AttachmentState;
 use crate::auto_sync::{self, AutoSyncs};
-use crate::calendar;
 use crate::calendar::{CalendarAutoSync, CalendarState};
 use crate::chat::ChatState;
 use crate::close::CloseState;
@@ -22,7 +29,6 @@ use crate::google::contacts::{self, ContactsAutoSync};
 use crate::google::sign_in::SignIn;
 use crate::indexing::Indexing;
 use crate::jobs::Jobs;
-use crate::me;
 use crate::new_entries::NewEntries;
 use crate::outside::{self, OutsideChanges};
 use crate::protocol::{self, Req};
@@ -33,22 +39,13 @@ use crate::texts::Text;
 use crate::vault_settings::VaultSettings;
 use crate::vaults::VaultsState;
 use crate::watches::Watches;
-use av_utils::datetime::DateTime;
-use av_utils::error::{Error, Result};
-use av_utils::id::Id;
-use av_vault::change::Change;
-use av_vault::envelope::{DocumentType, Roles, Source};
-use av_vault::shared::{Classification, DocType};
-use av_vault::vault::Changes;
-use av_vault::vault::SaveOutcome;
-use av_vault::vault::{Entry, Index};
-use serde::Serialize;
+use crate::{calendar, me};
 
 mod runtime;
 mod vault;
 
-pub use runtime::{Progress, Task, UiQueue, UiTask};
-pub use vault::{Vault, catalog_key};
+pub use self::runtime::{Progress, Task, UiQueue, UiTask};
+pub use self::vault::{Vault, catalog_key};
 
 // ----------------------------------------------------------------------------
 pub type Prefs = BTreeMap<String, String>;

@@ -16,8 +16,7 @@ use crate::analysis::{self, Batch};
 use crate::app::App;
 use crate::email_filter::FilterOf;
 use crate::feature_settings::READ_STEP;
-use crate::jobs::JobKind;
-use crate::jobs::count_summary;
+use crate::jobs::{JobKind, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::reader::{self, Engine, Kind, ReadError};
 use crate::texts::Text;
@@ -476,15 +475,17 @@ fn finish(app: &mut App, job: Id) {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::VecDeque;
+    use std::fs;
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::{Value, json};
+
     use super::*;
     use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice};
     use crate::testing::{
         FakeOllama, Harness, TestPage, encrypted, filter, parse, pdf_of, set_filter, shown, words,
     };
-    use serde_json::{Value, json};
-    use std::collections::VecDeque;
-    use std::fs;
-    use std::sync::{Arc, Mutex};
 
     const OLLAMA_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b70";
     const SCAN: &str = "01a0e1cc-a24c-7490-82fe-e75669985b71";

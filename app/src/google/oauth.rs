@@ -228,9 +228,10 @@ fn check_and_keep(app: &mut App, req: Req, client: OAuthClient) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::testing::Harness;
-    use serde_json::json;
 
     const ID: &str = "123-abc.apps.googleusercontent.com";
 

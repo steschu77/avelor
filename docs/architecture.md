@@ -1082,6 +1082,12 @@ abort. Where the bundle lands and how to measure the size:
   same change.
 - **Formatting**: Rust code is rustfmt-formatted; `cargo fmt --all` is
   fine on any file at any time.
+- **Imports**: three groups, each after a blank line: the standard
+  library, other crates (`av_*` among them), then `crate`, `super` and the
+  file's own modules, written `self::`, which rustfmt takes for other crates
+  without it. One `use` per module, its names in braces. What a file passes on
+  (`pub use`) from its own modules follows their `mod` lines.
+  `bash tools/imports.sh` sorts them (`development.md#checks`).
 
 ## Ownership <a id="ownership"></a>
 

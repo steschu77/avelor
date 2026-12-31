@@ -7,10 +7,8 @@ use av_utils::base64::to_base64;
 use av_utils::sha256::sha256;
 
 use crate::app::Prefs;
-use crate::blueprints;
 use crate::config::Theme;
-use crate::embedded;
-use crate::texts;
+use crate::{blueprints, embedded, texts};
 
 // ----------------------------------------------------------------------------
 /// The page as the build bundled it, compressed.

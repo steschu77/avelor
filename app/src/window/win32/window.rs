@@ -1,8 +1,19 @@
-use std::cell::Cell;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+
+use av_utils::error::{Error, Result};
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, ICoreWebView2, ICoreWebView2Controller,
+};
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 use crate::app::UiQueue;
 use crate::config::{Theme, WindowState};
@@ -10,20 +21,6 @@ use crate::page;
 use crate::shell::Shell;
 use crate::sys::{Owner, WindowStep, Zoom};
 use crate::window::win32::webview;
-use av_utils::error::{Error, Result};
-use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
-use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, ICoreWebView2Controller,
-};
-use windows::Win32::{
-    Foundation::*,
-    Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute},
-    Graphics::Gdi::*,
-    System::LibraryLoader::GetModuleHandleW,
-    System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
-    UI::WindowsAndMessaging::*,
-};
-use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 /// The app's queue has tasks to run (`UiSignal::wake`).
 const WM_TASK: u32 = WM_USER + 1;

@@ -92,8 +92,9 @@ fn gtk_error(e: glib::Error) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::fs;
+
+    use super::*;
 
     /// The size of the image in `bytes`.
     fn size_of(bytes: &[u8]) -> (u32, u32) {

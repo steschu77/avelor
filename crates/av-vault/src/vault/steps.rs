@@ -3,15 +3,15 @@
 
 use std::path::{Path, PathBuf};
 
+use av_utils::error::{Error, Result};
+use av_utils::fs::FileStamp;
+use av_utils::id::Id;
+
 use super::photos::{Photo, photo_path};
 use super::{Index, SaveOutcome};
 use crate::document::Document;
 use crate::envelope::Envelope;
 use crate::shared::ContactRef;
-use av_utils::error::Error;
-use av_utils::error::Result;
-use av_utils::fs::FileStamp;
-use av_utils::id::Id;
 
 // ----------------------------------------------------------------------------
 /// What an operation did to the entities, an edit or taking in a change made

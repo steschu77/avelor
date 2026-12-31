@@ -11,6 +11,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
+use av_vault::schema::remote::GMAIL_ID;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -19,17 +20,13 @@ use super::auto_sync::answer_saved;
 use super::entities::Downloaded;
 use crate::analysis::{self, Batch};
 use crate::app::App;
-use crate::attachments;
 use crate::email_filter::{FilterOf, Origin};
 use crate::feature_settings::{Analysis, AttachmentSettings, FetchFilter, READ_STEP};
-use crate::google;
-use crate::jobs::JobKind;
-use crate::jobs::count_summary;
-use crate::jobs::{Answer, Wrote};
+use crate::jobs::{Answer, JobKind, Wrote, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::protocol::Req;
 use crate::texts::Text;
-use av_vault::schema::remote::GMAIL_ID;
+use crate::{attachments, google};
 
 /// Message downloads in flight per fetch.
 const FETCH_PARALLEL: usize = 4;

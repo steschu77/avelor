@@ -197,8 +197,9 @@ pub fn replay(app: &mut App, req: Req, op: Op, group: Option<String>) {
 
 #[cfg(test)]
 mod tests {
-    use crate::testing::{notes, shown};
     use serde_json::{Value, json};
+
+    use crate::testing::{notes, shown};
 
     /// The notice the page got: its level and its text in English.
     fn notice(sent: &[Value]) -> (String, String) {

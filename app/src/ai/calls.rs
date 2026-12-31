@@ -255,13 +255,15 @@ fn unload(before: &Resolved, next: &str) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc::{Sender, channel};
+    use std::sync::{Arc, Mutex};
+
+    use av_llm::{Client, Provider};
+    use serde_json::Value;
+
     use super::*;
     use crate::jobs;
     use crate::testing::{FakeOllama, Harness, parse, shown};
-    use av_llm::{Client, Provider};
-    use serde_json::Value;
-    use std::sync::mpsc::{Sender, channel};
-    use std::sync::{Arc, Mutex};
 
     // ------------------------------------------------------------------------
     /// `model` of the Ollama at `address`.

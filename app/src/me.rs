@@ -86,17 +86,19 @@ fn is_contact(app: &App, id: &Id) -> bool {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use super::by;
-    use crate::config::load_config;
-    use crate::testing::Harness;
-    use crate::{chat, edits, vaults};
+    use std::fs;
+    use std::path::Path;
+
     use av_utils::id::Id;
     use av_vault::document::{Document, FileFormat};
     use av_vault::envelope::{ConversationMessage, Roles, Source};
     use av_vault::shared::ContactRef;
     use serde_json::{Value, json};
-    use std::fs;
-    use std::path::Path;
+
+    use super::by;
+    use crate::config::load_config;
+    use crate::testing::Harness;
+    use crate::{chat, edits, vaults};
 
     const ALEX: &str = "01a0e1cc-a24c-7490-82fe-e75669985b01";
     const MAYA: &str = "01a0e1cc-a24c-7490-82fe-e75669985b02";

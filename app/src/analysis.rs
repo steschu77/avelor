@@ -8,10 +8,10 @@ use std::collections::HashMap;
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 
+use self::job::Run;
 use crate::ai::accounts::{AiAccounts, Refusal};
 use crate::feature_settings::{Analysis, WatchKind};
 use crate::texts::Text;
-use job::Run;
 
 mod answer;
 mod apply;
@@ -20,8 +20,8 @@ mod job;
 mod request;
 
 #[cfg(test)]
-pub(crate) use job::ANALYSIS;
-pub(crate) use job::{Batch, analyse, go_on, left_out};
+pub(crate) use self::job::ANALYSIS;
+pub(crate) use self::job::{Batch, analyse, go_on, left_out};
 
 /// What the email analysis is called in a refused pick's words
 /// (`AiAccounts::choose`).

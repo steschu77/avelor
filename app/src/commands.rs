@@ -1,36 +1,9 @@
 //! The page's commands (`api.md#rules`), each declared once: its name and
 //! what it runs.
 
-use crate::about;
-use crate::api;
-use crate::app::{App, Prefs};
-use crate::bank;
-use crate::calendar;
-use crate::close;
-use crate::contacts;
-use crate::documents;
-use crate::google;
-use crate::google::accounts::{CalendarSource, Level, TaskListSource};
-use crate::kept;
-use crate::me;
-use crate::open;
-use crate::proposals;
-use crate::protocol::Req;
-use crate::recurring_payments;
-use crate::scans;
-use crate::search;
-use crate::settings;
-use crate::structure;
-use crate::sys::WindowStep;
-use crate::tasks;
-use crate::texts::Text;
-use crate::trash;
-use crate::undo;
-use crate::vaults;
-use crate::watches;
-use crate::{accounts, ai};
-use crate::{chat, vault_settings};
-use crate::{email, jobs};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
 use av_llm::Provider;
 use av_utils::error::Error;
 use av_utils::id::Id;
@@ -39,8 +12,17 @@ use av_vault::vault::{Index, Op};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use std::path::PathBuf;
+
+use crate::app::{App, Prefs};
+use crate::google::accounts::{CalendarSource, Level, TaskListSource};
+use crate::protocol::Req;
+use crate::sys::WindowStep;
+use crate::texts::Text;
+use crate::{
+    about, accounts, ai, api, bank, calendar, chat, close, contacts, documents, email, google,
+    jobs, kept, me, open, proposals, recurring_payments, scans, search, settings, structure, tasks,
+    trash, undo, vault_settings, vaults, watches,
+};
 
 // ----------------------------------------------------------------------------
 /// A command of the page.
@@ -643,9 +625,10 @@ struct PickFolder {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::testing::Harness;
-    use std::collections::BTreeSet;
 
     // ------------------------------------------------------------------------
     #[test]

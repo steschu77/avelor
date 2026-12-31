@@ -2,20 +2,17 @@
 //! (`architecture.md#platforms`). Each platform's window only turns its
 //! native events into calls on it.
 
-use std::cell::RefCell;
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::sync::Arc;
 use std::time::Duration;
 
+use av_utils::error::{Error, Result};
+
 use crate::ai::accounts::EnvKeys;
-use crate::app::Prefs;
-use crate::app::{App, Outbox, UiQueue, UiTask};
+use crate::app::{App, Outbox, Prefs, UiQueue, UiTask};
 use crate::close;
 use crate::config::{ConfigStore, Theme, WindowState};
-use crate::sys::Folders;
-use crate::sys::Owner;
-use av_utils::error::Error;
-use av_utils::error::Result;
+use crate::sys::{Folders, Owner};
 
 // ----------------------------------------------------------------------------
 /// The main window's title.

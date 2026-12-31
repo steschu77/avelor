@@ -7,25 +7,22 @@
 //! kept as a conflict copy if no one is left to answer (`keep_held`):
 //! `saving.md#held-saves`.
 
-use std::collections::HashMap;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
-use av_vault::vault::Refresh;
-use av_vault::vault::{Changes, SaveOutcome};
+use av_utils::is_false;
+use av_vault::vault::{Changes, Refresh, SaveOutcome};
 use serde::Serialize;
 
 use crate::app::App;
-use crate::auto_sync;
 use crate::calendar::CalendarAutoSync;
 use crate::edits::{self, Conflict, keep_conflict_copy};
-use crate::new_entries;
 use crate::protocol::Req;
 use crate::tasks::TasksAutoSync;
 use crate::texts::Text;
-use av_utils::is_false;
+use crate::{auto_sync, new_entries};
 
 // ----------------------------------------------------------------------------
 /// The documents in the page's editors (`App::documents`).
@@ -291,11 +288,13 @@ fn refresh(app: &mut App, id: &Id) -> Option<Refresh> {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use super::keep_conflict_copy;
-    use crate::testing::{Harness, notes, parse, shape};
+    use std::fs;
+
     use av_utils::id::Id;
     use serde_json::json;
-    use std::fs;
+
+    use super::keep_conflict_copy;
+    use crate::testing::{Harness, notes, parse, shape};
 
     // ------------------------------------------------------------------------
     /// The text of `Notes/n0.md` as changed by another program: longer, so

@@ -2,8 +2,9 @@
 //! over the frontmatter, `{YYYYMMDDThhmm}.{slug(title)}.{id4}.{type-id}.{ext}`.
 //! Identity never depends on it -- that is the frontmatter `id`.
 
-use crate::document::{Document, FileFormat};
 use av_utils::datetime::DateTime;
+
+use crate::document::{Document, FileFormat};
 
 // ----------------------------------------------------------------------------
 const SLUG_LEN: usize = 20;

@@ -8,13 +8,13 @@ use av_utils::error::Result;
 use av_utils::id::Id;
 use av_vault::email;
 use av_vault::envelope::DocumentType;
+use av_vault::schema::layout;
+use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
+use av_vault::vault::Index;
 
 use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
 use crate::app::App;
 use crate::sys;
-use av_vault::schema::layout;
-use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
-use av_vault::vault::Index;
 
 // ----------------------------------------------------------------------------
 /// How one email ended up in the vault.

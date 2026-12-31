@@ -5,13 +5,12 @@ mod window;
 
 use av_utils::error::Result;
 
+#[cfg(test)]
+pub use self::webview::BRIDGE_JS;
+pub use self::window::UiSignal;
 use crate::config::ConfigStore;
 use crate::shell::{Shell, TITLE};
 use crate::sys::Folders;
-
-#[cfg(test)]
-pub use webview::BRIDGE_JS;
-pub use window::UiSignal;
 
 // ----------------------------------------------------------------------------
 /// Show the main window in the state `config` saved, with the page in its

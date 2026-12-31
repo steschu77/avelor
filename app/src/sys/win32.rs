@@ -11,11 +11,13 @@ use windows::Win32::System::Time::{
 };
 use windows::core::PWSTR;
 
-pub use dialogs::open_url;
-pub use dialogs::show_error;
-pub use dialogs::{Owner, open_path, pick_file, pick_folder, show_in_folder};
-pub use images::{ComThread as ImageThread, preview, preview_bytes};
-pub use paths::{collapse_env, documents_dir, expand_env, folders, home_dir, mark_downloaded};
+pub use self::dialogs::{
+    Owner, open_path, open_url, pick_file, pick_folder, show_error, show_in_folder,
+};
+pub use self::images::{ComThread as ImageThread, preview, preview_bytes};
+pub use self::paths::{
+    collapse_env, documents_dir, expand_env, folders, home_dir, mark_downloaded,
+};
 
 // ----------------------------------------------------------------------------
 /// The user's preferred UI languages, the one Windows shows first

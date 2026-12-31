@@ -11,14 +11,13 @@ use gtk::gio;
 use gtk::prelude::*;
 use webkit6::prelude::WebViewExt;
 
+pub use self::webview::BRIDGE_JS;
+pub use self::window::UiSignal;
 use crate::app::UiQueue;
 use crate::config::ConfigStore;
 use crate::page;
 use crate::shell::Shell;
 use crate::sys::{Folders, Owner};
-
-pub use webview::BRIDGE_JS;
-pub use window::UiSignal;
 
 // ----------------------------------------------------------------------------
 /// The app's id with the session manager and D-Bus.

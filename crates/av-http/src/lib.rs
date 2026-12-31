@@ -36,8 +36,8 @@ mod linux;
 #[cfg(target_os = "linux")]
 use linux as backend;
 
-pub use client::{Client, FormPart, Method, Request};
-pub use response::Response;
+pub use self::client::{Client, FormPart, Method, Request};
+pub use self::response::Response;
 
 #[cfg(test)]
 mod tests;

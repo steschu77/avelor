@@ -16,8 +16,9 @@ use av_utils::datetime::{Date, DateTime};
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::{Document, FileFormat};
-use av_vault::envelope::{Circle, Contact, ContactType, DocumentType, Labeled, Remote};
-use av_vault::envelope::{Roles, Source};
+use av_vault::envelope::{
+    Circle, Contact, ContactType, DocumentType, Labeled, Remote, Roles, Source,
+};
 use av_vault::schema::layout;
 use av_vault::schema::remote::{ETAG, RESOURCE_NAME};
 use av_vault::shared::ContactRef;
@@ -29,11 +30,10 @@ use crate::auto_sync::{AutoSyncs, Look, Source as SyncSource, Turn};
 use crate::commands::Needs;
 use crate::contacts::join_contact;
 use crate::contacts::photos::SIZE;
-use crate::google;
 use crate::google::refuse_account;
 use crate::protocol::Req;
-use crate::sys;
 use crate::texts::Text;
+use crate::{google, sys};
 
 /// How many photos are downloaded at once.
 const PHOTOS_AT_ONCE: usize = 4;

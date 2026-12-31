@@ -355,9 +355,10 @@ fn given(field: &Option<Option<String>>) -> Option<&str> {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use av_utils::id::Id;
+
     use super::*;
     use crate::document::FileFormat;
-    use av_utils::id::Id;
 
     fn task(text: &str) -> Document {
         Document::load(format!("---\ntask:\n{text}---\n"), FileFormat::Markdown)

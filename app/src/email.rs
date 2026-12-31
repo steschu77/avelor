@@ -9,8 +9,8 @@
 
 use av_utils::id::Id;
 
+use self::fetch::EmailFetch;
 use crate::auto_sync::AutoSyncs;
-use fetch::EmailFetch;
 
 mod apply;
 mod auto_sync;
@@ -18,11 +18,12 @@ mod entities;
 mod fetch;
 mod preview;
 
-pub(crate) use auto_sync::{EmailAutoSync, set_email_sync, vault_opened};
+pub(crate) use self::auto_sync::{EmailAutoSync, set_email_sync, vault_opened};
 #[cfg(test)]
-pub(crate) use fetch::FETCH;
-pub(crate) use fetch::{email_fetch, go_on, set_fetch_email};
-pub(crate) use preview::{email_headers, email_labels, email_search};
+pub(crate) use self::fetch::FETCH;
+pub(crate) use self::fetch::{email_fetch, go_on, set_fetch_email};
+pub(crate) use self::preview::{email_headers, email_labels, email_search};
+
 /// The most matches Fetch email's search lists.
 const MATCH_CAP: usize = 2000;
 

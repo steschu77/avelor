@@ -74,10 +74,12 @@ fn finish(app: &mut App, id: &Id) {
 
 #[cfg(test)]
 mod tests {
-    use crate::testing::{Harness, notes, shape, shown};
+    use std::path::PathBuf;
+
     use av_utils::id::Id;
     use serde_json::{Value, json};
-    use std::path::PathBuf;
+
+    use crate::testing::{Harness, notes, shape, shown};
 
     /// Make an entity without a title of `roles`, with `more` of
     /// `create_entity`'s args, and open its card; its id.

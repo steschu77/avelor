@@ -1,9 +1,12 @@
-use super::*;
-use av_google::people::{Biography, Birthday, Date as GoogleDate, GroupMembership};
-use av_google::people::{Membership, Name, Organization, Photo, Text as Nickname};
-use serde_json::{Value, json};
 use std::path::PathBuf;
 
+use av_google::people::{
+    Biography, Birthday, Date as GoogleDate, GroupMembership, Membership, Name, Organization,
+    Photo, Text as Nickname,
+};
+use serde_json::{Value, json};
+
+use super::*;
 use crate::auto_sync::answered;
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 use crate::vaults;

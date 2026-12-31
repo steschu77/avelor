@@ -10,6 +10,7 @@ use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 use av_vault::document::Document;
 use av_vault::envelope::Source;
+use av_vault::schema::remote::CALENDAR_ID;
 
 use super::plan::{
     build_job, calendar_entity, calendar_job, find_calendar, first_sync_start, local_event,
@@ -18,7 +19,6 @@ use super::{SourceKey, find_source, start, two_way};
 use crate::app::App;
 use crate::auto_sync::{AutoSyncs, Look, Source as SyncSource, Turn, due};
 use crate::texts::Text;
-use av_vault::schema::remote::CALENDAR_ID;
 
 // ----------------------------------------------------------------------------
 /// The calendars whose auto-sync may run, in the accounts' order: switched

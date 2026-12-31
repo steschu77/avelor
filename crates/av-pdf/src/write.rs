@@ -2,10 +2,10 @@
 //! cross-reference table and trailer; and a PDF of image pages (JPEG,
 //! PNG).
 
-use crate::jpeg;
-use crate::object::{Dict, Object, Ref, Stream};
-use crate::png;
 use av_utils::error::{Error, Result};
+
+use crate::object::{Dict, Object, Ref, Stream};
+use crate::{jpeg, png};
 
 /// A4, in points.
 const A4: (f64, f64) = (595.0, 842.0);
@@ -273,11 +273,12 @@ pub fn zlib_stored(data: &[u8]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use av_utils::inflate;
+
     use super::*;
     use crate::Document;
     use crate::jpeg::tests::header;
     use crate::png::tests::png;
-    use av_utils::inflate;
 
     // ------------------------------------------------------------------------
     /// The objects of the first page of `pdf`: its dictionary, and its

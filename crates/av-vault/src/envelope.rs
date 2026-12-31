@@ -8,12 +8,13 @@
 use core::fmt;
 use std::collections::BTreeMap;
 
-use crate::shared::{Classification, ColorRef, ContactRef, DocType, OneOrMany};
 use av_utils::datetime::{Date, DateTime};
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_utils::is_false;
 use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::shared::{Classification, ColorRef, ContactRef, DocType, OneOrMany};
 
 // ----------------------------------------------------------------------------
 type Extra = BTreeMap<String, serde_yaml_ng::Value>;
@@ -1502,9 +1503,10 @@ fn strings<'a>(out: &mut Vec<&'a str>, value: &'a serde_yaml_ng::Value) {
 
 #[cfg(test)]
 mod tests {
+    use serde_yaml_ng::Value;
+
     use super::*;
     use crate::shared::OneOrMany::Many;
-    use serde_yaml_ng::Value;
 
     const DOC: &str = "\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\nprojects: [01a077f7-7e89-7263-b36d-ad63c20809e2]\ntitle: Test\ntags: [a, b]\ncustom_key: kept\nremote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\nemail:\n  to: []";
     const ID: &str = "01a06d07-2b70-708c-9c71-7ddfaa46c0f5";

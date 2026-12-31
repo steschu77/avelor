@@ -310,8 +310,9 @@ fn weekdays_in_month(year: i32, month: Month, length: i32, by: ByDay) -> Vec<i32
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use super::*;
     use av_utils::datetime::DateTime;
+
+    use super::*;
 
     fn day(text: &str) -> Date {
         DateTime::from_iso8601(text).unwrap().date

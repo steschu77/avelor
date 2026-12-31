@@ -14,17 +14,14 @@ use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::change::{Change, Membership, TaskChange};
 use av_vault::envelope::Project;
-use av_vault::vault::SaveOutcome;
-use av_vault::vault::{Changes, Index};
-use av_vault::vault::{Copy, NewEntity};
+use av_vault::vault::{Changes, Copy, Index, NewEntity, SaveOutcome};
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
-use crate::calendar;
 use crate::edits::{Conflict, answer, named, titled};
 use crate::protocol::Req;
-use crate::tasks;
 use crate::texts::Text;
+use crate::{calendar, tasks};
 
 // ----------------------------------------------------------------------------
 /// `create_thread`: a thread of `members`, titled `title`; it is written
@@ -409,15 +406,14 @@ pub fn reload_entity(app: &mut App, req: Req, id: Id) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use crate::testing::parse;
-    use crate::testing::trashed;
-    use crate::testing::{Harness, notes, reply, shape, shown, undoes};
+    use std::fs;
+
     use av_utils::error::Error;
     use av_utils::id::Id;
     use av_vault::vault::SaveOutcome;
-    use serde_json::Value;
-    use serde_json::json;
-    use std::fs;
+    use serde_json::{Value, json};
+
+    use crate::testing::{Harness, notes, parse, reply, shape, shown, trashed, undoes};
 
     // ------------------------------------------------------------------------
     /// The vault-relative path and the text of the copy of `id` that

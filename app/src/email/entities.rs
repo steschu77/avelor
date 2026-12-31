@@ -2,16 +2,16 @@
 //! message.
 
 use av_utils::datetime::DateTime;
+use av_utils::glob::glob_match;
 use av_utils::id::Id;
 use av_vault::document::{Document, FileFormat};
 use av_vault::email;
 use av_vault::envelope::{Email, Remote, Roles, Source};
+use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 use av_vault::shared::OneOrMany;
 
 use crate::feature_settings::AttachmentSettings;
 use crate::texts;
-use av_utils::glob::glob_match;
-use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 
 // ----------------------------------------------------------------------------
 /// A downloaded email, parsed and converted, ready to be written.

@@ -1,8 +1,8 @@
-use super::*;
 use av_vault::document::FileFormat;
 use av_vault::shared::ContactRef;
 use serde_json::{Value, json};
 
+use super::*;
 use crate::config::load_config;
 use crate::testing::{Harness, reply, shape, trashed, undoes};
 

@@ -1,16 +1,13 @@
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::{env, fs};
+
 use av_bundle::texts::{self, Catalog, Used};
-use oxc::{
-    allocator::Allocator,
-    codegen::{Codegen, CodegenOptions, CommentOptions},
-    minifier::{Minifier, MinifierOptions},
-    parser::Parser,
-    span::SourceType,
-};
-use std::{
-    collections::BTreeSet,
-    env, fs,
-    path::{Path, PathBuf},
-};
+use oxc::allocator::Allocator;
+use oxc::codegen::{Codegen, CodegenOptions, CommentOptions};
+use oxc::minifier::{Minifier, MinifierOptions};
+use oxc::parser::Parser;
+use oxc::span::SourceType;
 // ----------------------------------------------------------------------------
 /// The page's layers, lowest first: a module in one of these folders imports
 /// only from its own layer or a lower one, and every module but an entry is

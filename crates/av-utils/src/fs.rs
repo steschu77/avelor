@@ -149,8 +149,7 @@ impl FileStamp {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::process;
+    use std::{fs, process};
 
     use super::*;
 

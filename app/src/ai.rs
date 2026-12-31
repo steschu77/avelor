@@ -8,13 +8,13 @@ use av_utils::cancel::Cancel;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_utils::patch::present;
+use av_utils::text::unique_trimmed;
 use serde::{Deserialize, Serialize};
 
 use self::accounts::{ContextLength, Key, PriceEntry};
 use crate::app::App;
 use crate::protocol::Req;
 use crate::texts::Text;
-use av_utils::text::unique_trimmed;
 
 pub(crate) mod accounts;
 pub(crate) mod calls;
@@ -371,10 +371,11 @@ pub fn disconnect(app: &mut App, id: Id) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::{Value, json};
+
     use super::*;
     use crate::ai::accounts::EnvKeys;
     use crate::testing::{FakeOllama, Harness, shape, shown};
-    use serde_json::{Value, json};
 
     // ------------------------------------------------------------------------
     #[test]

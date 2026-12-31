@@ -11,15 +11,14 @@ pub mod css;
 pub mod icons;
 pub mod texts;
 
-use oxc::{
-    allocator::Allocator,
-    ast::ast::{Declaration, ImportDeclarationSpecifier, Statement},
-    parser::Parser,
-    semantic::SemanticBuilder,
-    span::{GetSpan, SourceType, Span},
-};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
+
+use oxc::allocator::Allocator;
+use oxc::ast::ast::{Declaration, ImportDeclarationSpecifier, Statement};
+use oxc::parser::Parser;
+use oxc::semantic::SemanticBuilder;
+use oxc::span::{GetSpan, SourceType, Span};
 
 // ----------------------------------------------------------------------------
 /// The bundle of an entry module.

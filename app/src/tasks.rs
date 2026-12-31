@@ -22,17 +22,16 @@ use av_vault::schema::remote::{TASK_ID, TASK_LIST_ID};
 use serde::Deserialize;
 use serde_json::json;
 
+use self::apply::apply;
+use self::plan::{build_job, list_entity};
 use crate::app::App;
 use crate::auto_sync::AutoSyncs;
 use crate::calendar::Access;
-use crate::google;
 use crate::google::accounts::TaskListSource;
 use crate::jobs::JobKind;
-use crate::new_entries;
 use crate::protocol::Req;
 use crate::texts::Text;
-use apply::apply;
-use plan::{build_job, list_entity};
+use crate::{google, new_entries};
 
 mod apply;
 mod auto_sync;
@@ -40,8 +39,8 @@ mod mapping;
 mod plan;
 mod sources;
 
-pub(crate) use auto_sync::{TasksAutoSync, deleted, waiting_delete};
-pub(crate) use sources::{list_task_lists, set_task_list_source};
+pub(crate) use self::auto_sync::{TasksAutoSync, deleted, waiting_delete};
+pub(crate) use self::sources::{list_task_lists, set_task_list_source};
 
 // ----------------------------------------------------------------------------
 /// A task list's sync. Stopped, it ends itself: its continuation runs with

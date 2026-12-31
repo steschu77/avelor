@@ -2,13 +2,15 @@
 //! `api.md#rules`): a JSON envelope per request, exactly
 //! one reply to each, events pushed.
 
-use crate::app::{App, UiQueue};
-use crate::commands;
-use crate::texts::Text;
+use std::sync::Arc;
+
 use av_utils::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::sync::Arc;
+
+use crate::app::{App, UiQueue};
+use crate::commands;
+use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
 /// A request from the page: `{"id": 17, "cmd": "open_url", "args": {…}}`,

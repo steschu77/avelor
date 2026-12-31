@@ -44,28 +44,28 @@ use serde::Deserialize;
 #[cfg(target_os = "windows")]
 mod win32;
 #[cfg(target_os = "windows")]
-pub use win32::open_url;
+pub use self::win32::open_url;
 #[cfg(target_os = "windows")]
-pub use win32::{FolderWatch, ImageThread, preview, preview_bytes};
+pub use self::win32::{FolderWatch, ImageThread, preview, preview_bytes};
 #[cfg(target_os = "windows")]
-pub use win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
+pub use self::win32::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "windows")]
-pub use win32::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
+pub use self::win32::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 #[cfg(target_os = "windows")]
-pub use win32::{folders, languages, release_memory, show_error, utc_offset};
+pub use self::win32::{folders, languages, release_memory, show_error, utc_offset};
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::open_url;
+pub use self::linux::open_url;
 #[cfg(target_os = "linux")]
-pub use linux::{FolderWatch, ImageThread, preview, preview_bytes};
+pub use self::linux::{FolderWatch, ImageThread, preview, preview_bytes};
 #[cfg(target_os = "linux")]
-pub use linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
+pub use self::linux::{Owner, open_path, pick_file, pick_folder, show_in_folder};
 #[cfg(target_os = "linux")]
-pub use linux::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
+pub use self::linux::{collapse_env, documents_dir, expand_env, home_dir, mark_downloaded};
 #[cfg(target_os = "linux")]
-pub use linux::{folders, languages, release_memory, show_error, utc_offset};
+pub use self::linux::{folders, languages, release_memory, show_error, utc_offset};
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 compile_error!("Windows and Linux only.");

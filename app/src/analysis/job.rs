@@ -7,7 +7,9 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::Document;
-use av_vault::vault::SaveOutcome;
+use av_vault::markdown::plain_title;
+use av_vault::vault::{Index, SaveOutcome};
+use serde::{Deserialize, Serialize};
 
 use super::answer::{Lite, Medium, parse, parse_document};
 use super::apply::{apply_document, apply_lite, medium_messages};
@@ -16,21 +18,16 @@ use super::request::{
     DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, again, document_request, request_for, shape,
 };
 use super::{email_analysis, scan_analysis};
-use crate::ai;
 use crate::ai::accounts::Resolved;
 use crate::ai::calls::Caller;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
-use crate::chat;
 use crate::email_filter::FilterOf;
 use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
-use crate::jobs::JobKind;
-use crate::jobs::count_summary;
+use crate::jobs::{JobKind, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
 use crate::texts::{self, Text};
-use av_vault::markdown::plain_title;
-use av_vault::vault::Index;
-use serde::{Deserialize, Serialize};
+use crate::{ai, chat};
 
 /// A longer title of Medium's conversation is cut.
 const CHAT_TITLE_CHARS: usize = 60;

@@ -287,9 +287,10 @@ fn in_parts<T>(items: Vec<T>, bytes: impl Fn(&T) -> usize) -> Vec<(usize, Vec<T>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use av_store::catalog::Words;
     use av_utils::error::Error;
+
+    use super::*;
 
     // ------------------------------------------------------------------------
     /// Whether the catalog answers, once what was queued has run.

@@ -9,10 +9,10 @@ use av_utils::text::cut_marked;
 use av_vault::document::Document;
 use av_vault::envelope::DocumentType;
 use av_vault::shared::DocType;
+use av_vault::vault::Index;
 
 use super::same;
 use crate::feature_settings::AnalysisLevel;
-use av_vault::vault::Index;
 
 /// The most of an email's body that is sent, in characters.
 pub(super) const BODY_CHARS: usize = 8000;

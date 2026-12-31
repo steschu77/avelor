@@ -10,15 +10,13 @@ use av_utils::id::Id;
 use av_utils::text::cut_marked;
 use av_vault::document::Document;
 use av_vault::envelope::{DocumentType, Event};
-use av_vault::markdown;
-use av_vault::schedule;
+use av_vault::{markdown, schedule};
 use serde_json::Value;
 
 use super::run::Outcome;
 use super::tools::{self, BUDGET, Ctx};
-use crate::ai::context;
 use crate::ai::policy::Reach;
-use crate::ai::related;
+use crate::ai::{context, related};
 use crate::app::catalog_key;
 use crate::search::{self, Excerpt, Rows};
 

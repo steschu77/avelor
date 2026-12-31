@@ -19,11 +19,12 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::md_writer::{self, MdWriter};
 use av_utils::base64::from_base64;
 use av_utils::charsets::{from_iso8859_15, from_utf8, from_windows1252};
 use av_utils::mime::extension_for;
 use av_utils::text::normalize;
+
+use crate::md_writer::{self, MdWriter};
 
 // ----------------------------------------------------------------------------
 #[derive(Debug)]
@@ -631,8 +632,9 @@ fn decode_charset(bytes: &[u8], charset: &str) -> String {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use super::*;
     use av_utils::base64::to_base64;
+
+    use super::*;
 
     fn attachment(filename: &str, content_type: &str, bytes: &[u8]) -> Attachment {
         Attachment {

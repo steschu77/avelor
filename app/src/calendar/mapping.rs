@@ -6,12 +6,12 @@ use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{Bare, Event, Exception, Remote, Roles, Source};
+use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, EVENT_TYPE, SNAPSHOT};
 use av_vault::shared::ContactRef;
 use av_vault::{html, markdown, md_writer};
 
 use super::CANCELLED;
 use super::apply::set_bookkeeping;
-use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, EVENT_TYPE, SNAPSHOT};
 
 /// What the sync keeps of an event, both ways: exactly what `to_google` sends.
 /// Guests are only pulled (`guests_of`), and so are the occurrences of a

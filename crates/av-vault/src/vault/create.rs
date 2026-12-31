@@ -6,25 +6,22 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use av_utils::datetime::DateTime;
+use av_utils::error::{Error, Result};
+use av_utils::fs::FileStamp;
+use av_utils::id::Id;
+use av_utils::text::{LineEnding, unique_trimmed};
+use serde::Deserialize;
+
 use super::{
     Changes, Entry, FileStep, Index, Op, SaveOutcome, names_original, original_file,
     set_original_file,
 };
 use crate::document::{Document, FileFormat};
-use crate::envelope::DocumentType;
-use crate::envelope::Original;
-use crate::envelope::Thread;
-use crate::envelope::{Bare, Project, Roles, Source};
+use crate::envelope::{Bare, DocumentType, Original, Project, Roles, Source, Thread};
 use crate::filename;
 use crate::schema::layout;
 use crate::shared::Classification;
-use av_utils::datetime::DateTime;
-use av_utils::error::Error;
-use av_utils::error::Result;
-use av_utils::fs::FileStamp;
-use av_utils::id::Id;
-use av_utils::text::{LineEnding, unique_trimmed};
-use serde::Deserialize;
 
 // ----------------------------------------------------------------------------
 /// An entity to make in the app (New, [`Index::create_new`]): its role

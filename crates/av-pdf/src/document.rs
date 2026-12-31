@@ -7,13 +7,14 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use av_utils::error::{Error, Result};
+
 use crate::budget::{self, Budget, Cost};
 use crate::content::{self, Page};
 use crate::filter::{self, Decoded};
 use crate::font::Font;
 use crate::lexer::{Lexer, Token, is_space};
 use crate::object::{Dict, Object, Ref, Stream};
-use av_utils::error::{Error, Result};
 
 /// How deep the page tree, and resolving one object for another, go.
 const MAX_DEPTH: u32 = 32;

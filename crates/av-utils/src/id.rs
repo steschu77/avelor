@@ -4,8 +4,10 @@
 use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
 use crate::random::os_random;
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 
 // ----------------------------------------------------------------------------
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

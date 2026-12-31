@@ -4,31 +4,19 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use serde_yaml_ng::Value;
-
-use crate::envelope::BankAccount;
-use crate::envelope::Bare;
-use crate::envelope::Calendar;
-use crate::envelope::Contact;
-use crate::envelope::Conversation;
-use crate::envelope::Email;
-use crate::envelope::Event;
-use crate::envelope::IdDocument;
-use crate::envelope::Message;
-use crate::envelope::Original;
-use crate::envelope::Project;
-use crate::envelope::RecurringPayment;
-use crate::envelope::Remote;
-use crate::envelope::Statement;
-use crate::envelope::Task;
-use crate::envelope::{DocumentType, Envelope, Roles, Source};
-use crate::markdown;
-use crate::shared::Classification;
-use crate::shared::{ContactRef, DocType};
 use av_utils::datetime::DateTime;
 use av_utils::error::Result;
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
+use serde_yaml_ng::Value;
+
+use crate::envelope::{
+    BankAccount, Bare, Calendar, Contact, Conversation, DocumentType, Email, Envelope, Event,
+    IdDocument, Message, Original, Project, RecurringPayment, Remote, Roles, Source, Statement,
+    Task,
+};
+use crate::markdown;
+use crate::shared::{Classification, ContactRef, DocType};
 
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

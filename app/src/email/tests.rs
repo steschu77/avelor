@@ -1,5 +1,6 @@
-use super::*;
 use std::collections::{HashSet, VecDeque};
+use std::fs;
+use std::path::PathBuf;
 
 use av_google::auth::OAuth;
 use av_google::gmail::EmailFilter;
@@ -7,27 +8,27 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_vault::email;
 use av_vault::envelope::{DocumentType, Source};
+use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 use av_vault::shared::OneOrMany;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::apply::{Action, Saved, Stored, apply_email, existing_email, fetch_action};
 use super::auto_sync::{Searched, sync_query};
 use super::entities::{AttachedTo, Downloaded, attachment_entity, email_entity};
-use super::fetch::{FetchPlan, finish, new_email_notice, on_downloaded, plan_fetch, start_fetch};
-use super::fetch::{LIMIT_WAITS, on_limit_waited, pump};
+use super::fetch::{
+    FetchPlan, LIMIT_WAITS, finish, new_email_notice, on_downloaded, on_limit_waited, plan_fetch,
+    pump, start_fetch,
+};
 use super::preview::KnownEmails;
+use super::*;
 use crate::app::App;
 use crate::auto_sync::{answered, tick};
 use crate::email_filter::Origin;
 use crate::feature_settings::{Analysis, AnalysisLevel, AttachmentSettings};
-use crate::testing::Harness;
-use crate::testing::set_filter;
-use crate::testing::{CONNECTED, DISCONNECTED, parse, reply, shape, shown, with_google};
+use crate::testing::{
+    CONNECTED, DISCONNECTED, Harness, parse, reply, set_filter, shape, shown, with_google,
+};
 use crate::texts::Text;
-use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
-use serde_json::Value;
-use std::fs;
-use std::path::PathBuf;
 
 /// The accounts' access (`with_google`).
 const EMAIL: &str = "  scopes:\n    - email: read\n";

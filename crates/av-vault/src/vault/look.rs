@@ -6,10 +6,11 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use super::indexing::{IndexControl, Walk, walk};
-use super::{Changes, Entry, Index, parse_file, read_file};
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
+
+use super::indexing::{IndexControl, Walk, walk};
+use super::{Changes, Entry, Index, parse_file, read_file};
 
 // ----------------------------------------------------------------------------
 /// Files by vault-relative path, each with its stamp; `None` for one that has

@@ -194,9 +194,11 @@ pub fn set_vault_settings(app: &mut App, req: Req, change: SettingsChange) {
 
 #[cfg(test)]
 mod tests {
-    use crate::testing::{Harness, parse, shape};
-    use serde_json::{Value, json};
     use std::fs;
+
+    use serde_json::{Value, json};
+
+    use crate::testing::{Harness, parse, shape};
 
     const OLLAMA: &str = "01a0e1cc-a24c-7490-82fe-e75669985b40";
 

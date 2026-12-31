@@ -17,29 +17,26 @@ use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
-use serde::Deserialize;
-use serde::Serialize;
+use av_utils::is_false;
+use serde::{Deserialize, Serialize};
 
-use crate::analysis;
-use crate::app::App;
-use crate::app::Task;
+use self::read::ScanRead;
+use crate::app::{App, Task};
 use crate::open::may_open;
 use crate::protocol::Req;
-use crate::sys;
 use crate::texts::Text;
 use crate::watches::{self, FolderFile, WatchSettings};
-use av_utils::is_false;
-use read::ScanRead;
+use crate::{analysis, sys};
 
 mod import;
 mod previews;
 mod read;
 
-pub(crate) use import::scan_import;
-pub(crate) use previews::scan_previews;
+pub(crate) use self::import::scan_import;
+pub(crate) use self::previews::scan_previews;
 #[cfg(test)]
-pub(crate) use read::READ;
-pub(crate) use read::scan_read;
+pub(crate) use self::read::READ;
+pub(crate) use self::read::scan_read;
 
 // ----------------------------------------------------------------------------
 /// What the app keeps for Import scans.

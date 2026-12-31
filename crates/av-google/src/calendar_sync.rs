@@ -969,8 +969,9 @@ fn delete_one(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::path::Path;
+
+    use super::*;
 
     #[test]
     fn a_failed_push_keeps_the_sync_token_back() {

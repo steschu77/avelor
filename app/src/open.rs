@@ -156,9 +156,10 @@ pub fn reveal(app: &mut App, req: Req, path: PathBuf, failed: Text) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::testing::{Harness, shown};
-    use serde_json::json;
 
     // ------------------------------------------------------------------------
     #[test]

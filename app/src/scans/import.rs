@@ -9,8 +9,7 @@ use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{Document as DocumentRole, Original, Roles, Scan, Source};
 use av_vault::schema::layout;
 use av_vault::shared::OneOrMany;
-use serde::Deserialize;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{analysis_works, refuse, refuse_statements};
 use crate::analysis::{self, Batch};

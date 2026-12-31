@@ -1,10 +1,3 @@
-use super::apply::apply;
-use super::auto_sync::{auto_sync_sources, waiting_push};
-use super::mapping::{day_of, fields_of, from_google, take, task_entity};
-use super::plan::{build_job, find_list};
-use super::sources::take_lists;
-use super::*;
-
 use av_google::calendar_sync::Failure;
 use av_google::tasks::{Task as GoogleTask, TaskList};
 use av_google::tasks_sync::{Effect, LocalTask, Report, SyncOutput};
@@ -14,6 +7,12 @@ use av_vault::document::Document;
 use av_vault::schema::remote::{TASK_ID, UPDATED_MIN};
 use serde_json::Value;
 
+use super::apply::apply;
+use super::auto_sync::{auto_sync_sources, waiting_push};
+use super::mapping::{day_of, fields_of, from_google, take, task_entity};
+use super::plan::{build_job, find_list};
+use super::sources::take_lists;
+use super::*;
 use crate::auto_sync::{activated, answered, tick};
 use crate::testing::{CONNECTED, DISCONNECTED, Harness, parse, reply, shape, shown, with_google};
 

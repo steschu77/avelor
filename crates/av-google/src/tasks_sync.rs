@@ -655,8 +655,9 @@ fn change_of(local: &LocalTask, remote: &Task, there: &Fields, push: bool) -> Ch
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::cell::RefCell;
+
+    use super::*;
 
     const FIRST: &str = "2026-10-01T08:00:00Z";
     const SEEN: &str = "2026-10-02T08:00:00.000Z";

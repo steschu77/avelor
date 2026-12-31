@@ -12,9 +12,7 @@ use std::net::IpAddr;
 
 use av_llm::Provider;
 use av_utils::id::Id;
-use av_vault::document::Document;
-use av_vault::document::item_key;
-use av_vault::document::item_position;
+use av_vault::document::{Document, item_key, item_position};
 use av_vault::envelope::Placeholder;
 use av_vault::shared::{Classification, ContactRef};
 use av_vault::vault::Index;

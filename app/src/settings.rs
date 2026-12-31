@@ -94,10 +94,12 @@ pub fn set_theme(app: &mut App, req: Req, change: ThemeChange) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use serde_json::{Value, json};
+
     use crate::config::{Theme, load_config};
     use crate::testing::Harness;
-    use serde_json::{Value, json};
-    use std::fs;
 
     // ------------------------------------------------------------------------
     /// The language as `ready` says it.

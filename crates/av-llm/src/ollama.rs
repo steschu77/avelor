@@ -7,18 +7,17 @@ use std::time::Duration;
 use av_http::Method;
 use av_utils::base64::to_base64;
 use av_utils::cancel::Cancel;
-use av_utils::error::Error;
-use av_utils::error::Result;
-use serde_json::Value;
-use serde_json::json;
+use av_utils::error::{Error, Result};
+use serde_json::{Value, json};
 
-use crate::client::{CHAT_TIMEOUT, count, cut_short, open, stream_error};
-use crate::client::{Client, parse, send_json, string};
+use crate::client::{
+    CHAT_TIMEOUT, Client, count, cut_short, open, parse, send_json, stream_error, string,
+};
 use crate::stream::read_lines;
-use crate::types::FileData;
-use crate::types::ModelInfo;
-use crate::types::{ChatRequest, ChatResponse, Part, StopReason};
-use crate::types::{Provider, Role, ToolCall, ToolChoice, made_up_id};
+use crate::types::{
+    ChatRequest, ChatResponse, FileData, ModelInfo, Part, Provider, Role, StopReason, ToolCall,
+    ToolChoice, made_up_id,
+};
 use crate::usage::Usage;
 
 /// Limits each request of `unload`.
@@ -272,8 +271,7 @@ fn split_thinking(text: &str) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::Message;
-    use crate::types::{Echo, Tool, ToolResult};
+    use crate::types::{Echo, Message, Tool, ToolResult};
 
     // ------------------------------------------------------------------------
     #[test]

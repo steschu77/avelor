@@ -8,9 +8,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
-use crate::documents;
-use crate::new_entries;
 use crate::protocol::Req;
+use crate::{documents, new_entries};
 
 // ----------------------------------------------------------------------------
 /// How long the page has to answer a close.
@@ -135,11 +134,12 @@ pub fn on_session_end(app: &mut App) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::testing::notes;
-    use crate::testing::{Harness, parse, shape};
-    use serde_json::Value;
     use std::fs;
+
+    use serde_json::Value;
+
+    use super::*;
+    use crate::testing::{Harness, notes, parse, shape};
 
     // ------------------------------------------------------------------------
     /// Close as the window's Close does; the id the page was asked with.

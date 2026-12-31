@@ -14,13 +14,12 @@ use av_utils::logger::is_run_log;
 use serde::Serialize;
 
 use crate::app::App;
-use crate::close;
-use crate::config;
 use crate::google::oauth;
 use crate::journal::is_journal_file;
 use crate::protocol::Req;
 use crate::sys::{self, Folders};
 use crate::texts::{self, Text};
+use crate::{close, config};
 
 /// How long a removal tries again: the web view's processes end once the
 /// window is gone, and hold their files until then.
@@ -227,10 +226,11 @@ pub fn remove(folders: &Folders) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::app::UiTask;
     use crate::testing::{Harness, parse};
-    use serde_json::json;
 
     const SIGN_IN: &str = "01a0e1cc-a24c-7490-82fe-e75669985b32";
     const HASH: &str = "00000000000000ab";

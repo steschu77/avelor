@@ -199,9 +199,11 @@ unsafe fn read_all(stream: &IStream) -> Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::fs;
+
     use windows::Win32::Graphics::Imaging::{GUID_ContainerFormatPng, GUID_WICPixelFormat8bppGray};
+
+    use super::*;
 
     fn factory() -> IWICImagingFactory {
         unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).unwrap() }

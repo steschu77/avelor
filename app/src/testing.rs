@@ -4,16 +4,17 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::io::Read;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use av_google::auth::{OAuth, OAuthClient};
+use av_pdf::{Dict, Object, Stream, Writer};
+use av_utils::id::Id;
 use serde_json::{Value, json};
 
 use crate::ai::accounts::EnvKeys;
@@ -26,9 +27,6 @@ use crate::google::oauth::GoogleClient;
 use crate::sys::Folders;
 use crate::vaults;
 use crate::window::UiSignal;
-use av_google::auth::{OAuth, OAuthClient};
-use av_pdf::{Dict, Object, Stream, Writer};
-use av_utils::id::Id;
 
 // ----------------------------------------------------------------------------
 pub struct Harness {

@@ -292,12 +292,14 @@ fn cut(line: &str, at: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::testing::{Harness, parse, shown};
-    use serde_json::{Value, json};
     use std::fs;
     use std::path::Path;
     use std::time::{Duration, SystemTime};
+
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::testing::{Harness, parse, shown};
 
     // ------------------------------------------------------------------------
     fn words(title: &str, labels: &str, body: &str) -> Words {

@@ -5,15 +5,13 @@ use std::path::Path;
 
 use serde_json::json;
 
-use crate::app::App;
-use crate::app::Prefs;
-use crate::commands;
+use crate::app::{App, Prefs};
 use crate::google::oauth;
 use crate::protocol::Req;
-use crate::settings;
 use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::vaults::{open_vault, vaults_in};
+use crate::{commands, settings};
 
 // ----------------------------------------------------------------------------
 /// `ready` (`api.md#vault-cmds`). The config set aside at start is
@@ -77,14 +75,14 @@ pub fn set_prefs(app: &mut App, req: Req, prefs: Prefs) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
+    use av_google::auth::OAuth;
+    use av_llm::Provider;
+
     use super::*;
     use crate::ai::accounts::EnvKeys;
     use crate::config::load_config;
     use crate::google::oauth::GoogleClient;
-    use crate::testing::Harness;
-    use crate::testing::parse;
-    use av_google::auth::OAuth;
-    use av_llm::Provider;
+    use crate::testing::{Harness, parse};
 
     // ------------------------------------------------------------------------
     #[test]

@@ -4,21 +4,20 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use av_google::calendar_sync::Changes;
-use av_google::calendar_sync::{self, CalendarJob, LocalEvent, SyncJob};
+use av_google::calendar_sync::{self, CalendarJob, Changes, LocalEvent, SyncJob};
 use av_utils::datetime::DateTime;
 use av_utils::error::Result;
 use av_utils::id::Id;
 use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{Calendar, DocumentType, Remote, Roles, Source};
+use av_vault::schema::layout;
+use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT, SYNC_TOKEN, TIME_MIN};
 use av_vault::shared::ColorRef;
 
 use super::mapping::{exception, exception_to_google, normalize, payload_of};
 use super::{CANCELLED, PlannedEvents};
 use crate::app::App;
 use crate::google::accounts::CalendarSource;
-use av_vault::schema::layout;
-use av_vault::schema::remote::{CALENDAR_ID, ETAG, EVENT_ID, SNAPSHOT, SYNC_TOKEN, TIME_MIN};
 
 /// How far back a calendar's first sync reaches, in seconds: a year.
 const FIRST_SYNC_SPAN: i64 = 365 * 86_400;

@@ -8,6 +8,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::envelope::DocumentType;
+use av_vault::schema::remote::GMAIL_ID;
 use serde::Deserialize;
 
 use super::fetch::{FetchPlan, find_account_email, plan_fetch, pump, start_fetch};
@@ -18,7 +19,6 @@ use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync};
 use crate::google;
 use crate::protocol::Req;
 use crate::texts::Text;
-use av_vault::schema::remote::GMAIL_ID;
 
 // ----------------------------------------------------------------------------
 /// `set_email_sync`'s args: the fields that change.

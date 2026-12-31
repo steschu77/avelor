@@ -8,15 +8,12 @@ use std::collections::BTreeMap;
 
 use av_http::Method;
 use av_utils::cancel::Cancel;
-use av_utils::error::Error;
-use av_utils::error::Result;
+use av_utils::error::{Error, Result};
 use av_utils::url::encode_url_component;
-use serde::Deserialize;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::client::{Client, Page};
-use crate::client::{Listed, execute, execute_empty};
+use crate::client::{Client, Listed, Page, execute, execute_empty};
 
 // ----------------------------------------------------------------------------
 const BASE: &str = "https://www.googleapis.com/calendar/v3";
@@ -421,8 +418,9 @@ pub(crate) fn move_event(
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use super::*;
     use serde_json::json;
+
+    use super::*;
 
     // ------------------------------------------------------------------------
     #[test]

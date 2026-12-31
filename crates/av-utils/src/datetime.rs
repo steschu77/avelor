@@ -4,8 +4,9 @@
 use std::fmt;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
+
+use crate::error::{Error, Result};
 
 // ----------------------------------------------------------------------------
 const SECONDS_PER_DAY: u64 = 86_400;

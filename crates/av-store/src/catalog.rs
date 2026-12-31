@@ -4,10 +4,9 @@
 
 use std::collections::HashSet;
 use std::ffi::{CStr, OsString};
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{fs, io};
 
 use av_utils::error::Result;
 use av_utils::fnv::fnv1a_64;

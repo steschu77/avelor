@@ -76,11 +76,13 @@ fn is_seen(file: &File) -> bool {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use gtk::glib;
     use std::cell::Cell;
     use std::fs;
     use std::time::{Duration, Instant};
+
+    use gtk::glib;
+
+    use super::*;
 
     // ------------------------------------------------------------------------
     #[test]

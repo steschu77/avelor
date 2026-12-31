@@ -2,8 +2,9 @@
 //! are undone here; the first other one (an image's `DCTDecode`,
 //! `CCITTFaxDecode`, …) is handed back by name with the bytes before it.
 
-use crate::object::Dict;
 use av_utils::inflate;
+
+use crate::object::Dict;
 
 /// The most a stream inflates to: more is a broken or hostile file.
 const LIMIT: usize = 64 << 20;

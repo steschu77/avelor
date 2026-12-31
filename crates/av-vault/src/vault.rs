@@ -8,24 +8,18 @@
 //! takes a file unchanged since its text was kept from that text instead
 //! of reading it (the app's catalog, vault.md#catalog).
 
-use std::collections::HashMap;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::ErrorKind;
-use std::io::Read;
-use std::path::Component;
-use std::path::{Path, PathBuf};
+use std::io::{ErrorKind, Read};
+use std::path::{Component, Path, PathBuf};
 
-use crate::document::{Document, FileFormat};
-use crate::envelope::DocumentType;
-use crate::envelope::Source;
-use crate::envelope::Statement;
-use av_utils::error::Error;
-use av_utils::error::Result;
+use av_utils::error::{Error, Result};
 use av_utils::fs::{FileStamp, write_atomic};
 use av_utils::id::Id;
-use av_utils::text::renormalize;
-use av_utils::text::{LineEnding, normalize};
+use av_utils::text::{LineEnding, normalize, renormalize};
+
+use crate::document::{Document, FileFormat};
+use crate::envelope::{DocumentType, Source, Statement};
 
 mod create;
 mod indexing;
@@ -36,13 +30,12 @@ mod steps;
 mod structure;
 mod trash;
 
-pub use create::{Copy, NewEntity};
-pub use indexing::{IndexControl, IndexEvent, index_vault};
-pub use look::{KnownFiles, Seen, Taken, look};
-pub use steps::{Changes, FileStep, Op};
-pub use trash::Trashed;
-
-use steps::{FileState, InTrash};
+pub use self::create::{Copy, NewEntity};
+pub use self::indexing::{IndexControl, IndexEvent, index_vault};
+pub use self::look::{KnownFiles, Seen, Taken, look};
+pub use self::steps::{Changes, FileStep, Op};
+use self::steps::{FileState, InTrash};
+pub use self::trash::Trashed;
 
 // ----------------------------------------------------------------------------
 /// A file's text as read, its BOM and line endings kept, with the stamp the

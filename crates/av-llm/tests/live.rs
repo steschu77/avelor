@@ -5,8 +5,9 @@
 //! `AVELOR_LIVE_OLLAMA`, as it loads the model. The model ids per provider
 //! can be set in `AVELOR_LIVE_<PROVIDER>_MODEL`.
 
-use av_llm::{ChatRequest, Client, Message, Part, Provider, Role, StopReason};
-use av_llm::{Tool, ToolChoice, ToolResult};
+use av_llm::{
+    ChatRequest, Client, Message, Part, Provider, Role, StopReason, Tool, ToolChoice, ToolResult,
+};
 use av_utils::cancel::Cancel;
 use serde_json::json;
 

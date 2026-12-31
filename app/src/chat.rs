@@ -15,6 +15,7 @@ use av_utils::id::Id;
 use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{Bare, Conversation, ConversationMessage, Proposal, Roles, Source};
 use av_vault::markdown;
+use av_vault::markdown::plain_title;
 use av_vault::schema::layout;
 use av_vault::shared::ContactRef;
 use av_vault::vault::Index;
@@ -24,18 +25,15 @@ use crate::agent::handles::Handles;
 use crate::agent::run::{self, Action, Event, Run};
 use crate::agent::tools::{self, Ctx, Work};
 use crate::agent::{self, Skill};
-use crate::ai;
 use crate::ai::accounts::Resolved;
 use crate::ai::calls::{Caller, ReplyCalls};
 use crate::ai::context::Gate;
 use crate::ai::policy::Placeholders;
 use crate::ai::related::Own;
 use crate::app::App;
-use crate::me;
 use crate::protocol::Req;
-use crate::search;
 use crate::texts::Text;
-use av_vault::markdown::plain_title;
+use crate::{ai, me, search};
 
 /// Titles are cut to this many characters, at a word boundary.
 const TITLE_LEN: usize = 60;
@@ -1220,11 +1218,13 @@ fn title_for(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::testing::{self, FakeOllama, Harness, parse, shape};
+    use std::sync::{Arc, Mutex};
+
     use av_utils::datetime::Date;
     use serde_json::{Value, json};
-    use std::sync::{Arc, Mutex};
+
+    use super::*;
+    use crate::testing::{self, FakeOllama, Harness, parse, shape};
 
     fn message(
         id: Id,

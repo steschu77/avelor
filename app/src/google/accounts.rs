@@ -15,13 +15,13 @@ use av_google::tasks::TaskList;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
+use av_utils::is_false;
 use av_vault::envelope::Circle;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
 use crate::config::files::{ConnectionStatus, SecretFile, remove_if_exists, write_yaml};
 use crate::feature_settings::{Analysis, AttachmentSettings, AutoSync, FetchEmail, FetchFilter};
-use av_utils::is_false;
 
 /// The extension of a Google account's secret, its refresh token.
 const TOKEN: &str = "token";
@@ -819,10 +819,12 @@ impl GoogleAccounts {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::fs;
+
     use av_google::auth::OAuthClient;
     use av_utils::secret;
-    use std::fs;
+
+    use super::*;
 
     fn oauth() -> OAuth {
         OAuth::new(Some(OAuthClient {

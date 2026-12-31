@@ -6,8 +6,9 @@ use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
-use serde::Deserialize;
-use serde::Serialize;
+use av_utils::is_false;
+use av_vault::markdown::plain_title;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{Ocr, analysis_works, refuse, refuse_statements};
@@ -16,14 +17,11 @@ use crate::ai::policy::Reach;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
 use crate::feature_settings::{READ_STEP, WatchKind};
-use crate::jobs::JobKind;
-use crate::jobs::count_summary;
+use crate::jobs::{JobKind, count_summary};
 use crate::protocol::Req;
 use crate::reader::{self, Engine, Kind, ReadError};
 use crate::texts::Text;
 use crate::watches::FolderFile;
-use av_utils::is_false;
-use av_vault::markdown::plain_title;
 
 /// The longest proposed title, in characters.
 pub(super) const TITLE_LEN: usize = 80;

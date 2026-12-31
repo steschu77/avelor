@@ -21,17 +21,16 @@ use av_vault::shared::ContactRef;
 use serde::Deserialize;
 use serde_json::json;
 
+use self::comdirect::{Export, Row, read};
+use self::plan::{Known, OtherAccount, Pair, Plan, pairs, plan};
 use crate::app::App;
 use crate::bank_accounts::{ACCOUNT_TYPES, by_statement, is_account, some};
-use crate::edits;
 use crate::feature_settings::WatchKind;
 use crate::jobs::{Answer, JobKind, Wrote, count_summary};
 use crate::protocol::Req;
-use crate::recurring_payments;
 use crate::texts::{self, Text};
 use crate::watches::{self, WatchSettings};
-use comdirect::{Export, Row, read};
-use plan::{Known, OtherAccount, Pair, Plan, pairs, plan};
+use crate::{edits, recurring_payments};
 
 mod comdirect;
 mod plan;

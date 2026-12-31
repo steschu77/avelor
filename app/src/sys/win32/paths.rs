@@ -1,5 +1,4 @@
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use av_utils::error::{Error, Result};
 use windows::Win32::System::Com::CoTaskMemFree;

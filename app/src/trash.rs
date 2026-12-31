@@ -162,9 +162,10 @@ pub fn empty_trash(app: &mut App, req: Req) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use crate::testing::{Harness, notes, shape, shown, trashed, undoes};
     use av_utils::id::Id;
     use serde_json::json;
+
+    use crate::testing::{Harness, notes, shape, shown, trashed, undoes};
 
     // ------------------------------------------------------------------------
     /// A vault of three notes, named `name`, the first deleted.

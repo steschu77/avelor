@@ -6,14 +6,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde::{Deserialize, Serialize};
-
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::Document;
 use av_vault::envelope::{Contact, DocumentType, IdDocument, Labeled, Remote, Source};
 use av_vault::schema::remote::{ETAG, RESOURCE_NAME};
 use av_vault::vault::{Changes, Entry, Index, SaveOutcome};
+use serde::{Deserialize, Serialize};
 
 use crate::app::App;
 use crate::edits::{Conflict, answer, named};

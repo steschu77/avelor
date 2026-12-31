@@ -14,13 +14,13 @@
 #[cfg(target_os = "windows")]
 mod win32;
 #[cfg(all(test, target_os = "windows"))]
-pub use win32::BRIDGE_JS;
+pub use self::win32::BRIDGE_JS;
 #[cfg(target_os = "windows")]
-pub use win32::{UiSignal, run};
+pub use self::win32::{UiSignal, run};
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(all(test, target_os = "linux"))]
-pub use linux::BRIDGE_JS;
+pub use self::linux::BRIDGE_JS;
 #[cfg(target_os = "linux")]
-pub use linux::{UiSignal, run};
+pub use self::linux::{UiSignal, run};

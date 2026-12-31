@@ -10,16 +10,12 @@ use av_utils::id::Id;
 use av_vault::vault::{self, FileText, IndexControl, IndexEvent};
 use serde::Serialize;
 
-use crate::analysis;
 use crate::app::{App, Progress, Task};
-use crate::attachments;
 use crate::catalog::CatalogThread;
-use crate::email;
 use crate::jobs::JobKind;
 use crate::journal::{self, Work};
-use crate::outside;
-use crate::search;
 use crate::texts::Text;
+use crate::{analysis, attachments, email, outside, search};
 
 /// A batch holds at most this many events ...
 const BATCH_SIZE: usize = 100;
@@ -358,10 +354,12 @@ fn go_on(app: &mut App) {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use serde_json::{Value, json};
+
     use super::*;
     use crate::testing::{Harness, parse};
-    use serde_json::{Value, json};
-    use std::fs;
 
     // ------------------------------------------------------------------------
     #[test]

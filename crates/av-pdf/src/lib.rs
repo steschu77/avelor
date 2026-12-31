@@ -31,17 +31,18 @@ mod object;
 mod png;
 mod write;
 
-pub use content::{Page, SCAN_COVER, Scan};
-pub use document::Document;
-pub use layout::{Line, to_text};
-pub use object::{Dict, Object, Ref, Stream};
-pub use write::{Writer, image_pages, zlib_stored};
+pub use self::content::{Page, SCAN_COVER, Scan};
+pub use self::document::Document;
+pub use self::layout::{Line, to_text};
+pub use self::object::{Dict, Object, Ref, Stream};
+pub use self::write::{Writer, image_pages, zlib_stored};
 
 #[cfg(test)]
 mod tests {
+    use av_utils::error::{Error, Result};
+
     use super::*;
     use crate::budget::{self, Budget};
-    use av_utils::error::{Error, Result};
 
     // ------------------------------------------------------------------------
     /// A document whose pages have the content streams `pages`, with the

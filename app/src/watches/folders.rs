@@ -8,18 +8,17 @@ use std::path::{Path, PathBuf};
 
 use av_utils::error::Error;
 use av_utils::id::Id;
+use av_utils::text::unique_trimmed;
 use av_vault::schema::layout;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::app::App;
-use crate::bank_accounts;
 use crate::feature_settings::{Analysis, ModelChoice, WatchKind};
 use crate::protocol::Req;
-use crate::sys;
 use crate::texts::Text;
 use crate::watches::{Collect, Watch, WatchMeta, WatchSettings, Watches};
-use av_utils::text::unique_trimmed;
+use crate::{bank_accounts, sys};
 
 // ----------------------------------------------------------------------------
 /// The vault `root` opens: its watches replace the ones before, and the page
@@ -287,11 +286,13 @@ pub fn pick_folder(app: &mut App, req: Req, title: String, full: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::testing::{Harness, shape, shown};
-    use serde_json::Value;
     use std::fs;
     use std::path::PathBuf;
+
+    use serde_json::Value;
+
+    use super::*;
+    use crate::testing::{Harness, shape, shown};
 
     const WATCH_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b40";
 

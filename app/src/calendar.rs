@@ -29,16 +29,15 @@ use av_vault::schema::remote::{CALENDAR_ID, EVENT_TYPE};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use self::apply::apply;
+use self::plan::{build_job, calendar_entity};
 use crate::app::App;
 use crate::auto_sync::AutoSyncs;
-use crate::google;
 use crate::google::accounts::CalendarSource;
 use crate::jobs::JobKind;
-use crate::new_entries;
 use crate::protocol::Req;
 use crate::texts::Text;
-use apply::apply;
-use plan::{build_job, calendar_entity};
+use crate::{google, new_entries};
 
 mod apply;
 mod auto_sync;
@@ -46,8 +45,8 @@ mod mapping;
 mod plan;
 mod sources;
 
-pub(crate) use auto_sync::{CalendarAutoSync, deleted, waiting_delete};
-pub(crate) use sources::{list_calendars, set_calendar_source};
+pub(crate) use self::auto_sync::{CalendarAutoSync, deleted, waiting_delete};
+pub(crate) use self::sources::{list_calendars, set_calendar_source};
 
 // ----------------------------------------------------------------------------
 /// A calendar sync. Stopped, it ends itself: its continuation runs with what

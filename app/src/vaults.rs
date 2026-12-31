@@ -10,22 +10,14 @@ use av_utils::error::Error;
 use av_vault::schema::layout;
 use serde_json::json;
 
-use crate::accounts;
 use crate::app::App;
-use crate::calendar;
-use crate::chat;
-use crate::documents;
-use crate::email;
-use crate::google;
-use crate::new_entries;
 use crate::open::reveal;
-use crate::outside;
 use crate::protocol::Req;
-use crate::sys;
-use crate::tasks;
 use crate::texts::{self, Text};
-use crate::vault_settings;
-use crate::watches;
+use crate::{
+    accounts, calendar, chat, documents, email, google, new_entries, outside, sys, tasks,
+    vault_settings, watches,
+};
 
 // ----------------------------------------------------------------------------
 /// A vault switch under way (`App::vaults`).
@@ -257,12 +249,12 @@ pub fn reveal_vault(app: &mut App, req: Req) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::testing::parse;
-    use crate::testing::{Harness, shown};
-    use crate::{calendar, scans};
     use av_utils::id::Id;
     use serde_json::Value;
+
+    use super::*;
+    use crate::testing::{Harness, parse, shown};
+    use crate::{calendar, scans};
 
     // ------------------------------------------------------------------------
     /// The events `ev` among what the page got.

@@ -1,17 +1,15 @@
 //! An entity's properties changed: its title, labels, links, a transaction's
 //! fields, its body.
 
+use av_utils::datetime::DateTime;
+use av_utils::error::{Error, Result};
+use av_utils::id::Id;
+use av_utils::text::unique_trimmed;
+
 use super::{Changes, Index, SaveOutcome};
 use crate::change::{Change, Membership, TaskChange};
 use crate::document::Document;
-use crate::envelope::Conversation;
-use crate::envelope::DocumentType;
-use crate::envelope::{Transaction, to_cents};
-use av_utils::datetime::DateTime;
-use av_utils::error::Error;
-use av_utils::error::Result;
-use av_utils::id::Id;
-use av_utils::text::unique_trimmed;
+use crate::envelope::{Conversation, DocumentType, Transaction, to_cents};
 
 // ----------------------------------------------------------------------------
 impl Index {

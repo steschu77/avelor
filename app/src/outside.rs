@@ -253,11 +253,13 @@ fn ended(app: &mut App, id: Id, folders: Vec<PathBuf>) {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use crate::testing::{notes, shape};
-    use av_utils::id::Id;
-    use serde_json::json;
     use std::fs;
     use std::time::{Duration, Instant};
+
+    use av_utils::id::Id;
+    use serde_json::json;
+
+    use crate::testing::{notes, shape};
 
     // ------------------------------------------------------------------------
     fn note(id: Id, body: &str) -> String {

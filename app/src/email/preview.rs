@@ -10,6 +10,7 @@ use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::email;
 use av_vault::envelope::DocumentType;
+use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -18,7 +19,6 @@ use crate::app::App;
 use crate::google;
 use crate::protocol::Req;
 use crate::texts::Text;
-use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 
 // ----------------------------------------------------------------------------
 /// The superseding channel of `email_search` and `email_headers`: a newer

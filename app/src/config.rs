@@ -286,10 +286,8 @@ fn set_aside(dir: &Path) -> Result<()> {
 // ----------------------------------------------------------------------------
 #[cfg(test)]
 mod tests {
-    use std::env;
-    use std::fs;
     use std::path::PathBuf;
-    use std::process;
+    use std::{env, fs, process};
 
     use super::*;
 

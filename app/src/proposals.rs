@@ -10,10 +10,9 @@ use av_vault::vault::{NewEntity, SaveOutcome};
 use serde::Deserialize;
 
 use crate::app::App;
-use crate::chat;
-use crate::edits;
 use crate::protocol::Req;
 use crate::texts::Text;
+use crate::{chat, edits};
 
 // ----------------------------------------------------------------------------
 /// `apply_proposals`' args.
@@ -114,8 +113,9 @@ pub fn drop_proposal(app: &mut App, req: Req, request: DropRequest) {
 
 #[cfg(test)]
 mod tests {
-    use crate::testing::{Harness, parse, reply, shape, undoes};
     use serde_json::{Value, json};
+
+    use crate::testing::{Harness, parse, reply, shape, undoes};
 
     const MAIL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b51";
     const FLAT: &str = "01a0e1cc-a24c-7490-82fe-e75669985b52";

@@ -4,9 +4,6 @@
 //! (`fs::write_private`).
 
 #[cfg(target_os = "windows")]
-use crate::error::Error;
-use crate::error::Result;
-#[cfg(target_os = "windows")]
 use windows::Win32::Foundation::{HLOCAL, LocalFree};
 #[cfg(target_os = "windows")]
 use windows::Win32::Security::Cryptography::{
@@ -14,6 +11,10 @@ use windows::Win32::Security::Cryptography::{
 };
 #[cfg(target_os = "windows")]
 use windows::core::PCWSTR;
+
+#[cfg(target_os = "windows")]
+use crate::error::Error;
+use crate::error::Result;
 
 // ----------------------------------------------------------------------------
 #[cfg(target_os = "windows")]

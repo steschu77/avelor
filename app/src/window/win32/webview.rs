@@ -3,25 +3,19 @@
 
 use std::path::Path;
 
-use crate::app::Outbox;
-use crate::sys::Zoom;
-use crate::texts;
-use crate::window::win32::window::WindowProc;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_COLOR, COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+    COREWEBVIEW2_PHYSICAL_KEY_STATUS, COREWEBVIEW2_PROCESS_FAILED_KIND,
+    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller,
+    ICoreWebView2Controller2, ICoreWebView2Environment, ICoreWebView2EnvironmentOptions,
+    ICoreWebView2Settings3, ICoreWebView2Settings4,
+};
 use webview2_com::{
     AcceleratorKeyPressedEventHandler, CoreWebView2EnvironmentOptions,
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,
-    Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_COLOR, COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
-        COREWEBVIEW2_PHYSICAL_KEY_STATUS, COREWEBVIEW2_PROCESS_FAILED_KIND,
-        CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller,
-        ICoreWebView2Controller2, ICoreWebView2Environment, ICoreWebView2EnvironmentOptions,
-        ICoreWebView2Settings3, ICoreWebView2Settings4,
-    },
-};
-use webview2_com::{
     NavigationStartingEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler,
+    WebMessageReceivedEventHandler, take_pwstr,
 };
-use webview2_com::{WebMessageReceivedEventHandler, take_pwstr};
 use windows::Win32::Foundation::{E_POINTER, HWND};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -29,6 +23,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_OEM_PLUS, VK_SUBTRACT,
 };
 use windows::core::{Error, HSTRING, Interface, PCWSTR, PWSTR, Result};
+
+use crate::app::Outbox;
+use crate::sys::Zoom;
+use crate::texts;
+use crate::window::win32::window::WindowProc;
 
 // ----------------------------------------------------------------------------
 /// The page's bridge to the host (`architecture.md#platforms`): WebView2's

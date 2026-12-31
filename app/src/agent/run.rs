@@ -2,8 +2,9 @@
 //! changed only by `advance`, which the host feeds the events and whose
 //! actions it carries out: a pure core, tested without a model.
 
-use av_llm::{ChatRequest, ChatResponse, Message, Part, Role, StopReason, ToolCall};
-use av_llm::{ToolChoice, ToolResult};
+use av_llm::{
+    ChatRequest, ChatResponse, Message, Part, Role, StopReason, ToolCall, ToolChoice, ToolResult,
+};
 use av_utils::id::Id;
 use serde_json::Value;
 
@@ -263,9 +264,10 @@ fn reply(text: String, stop: &StopReason) -> Action {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use av_llm::{Echo, Tool};
     use serde_json::json;
+
+    use super::*;
 
     fn tool(name: &str) -> Tool {
         Tool {

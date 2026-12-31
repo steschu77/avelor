@@ -28,10 +28,9 @@ mod stream;
 mod types;
 mod usage;
 
-pub use client::Client;
-pub use types::FileData;
-pub use types::{ChatRequest, ChatResponse, Message, Part, Role, StopReason};
-pub use types::{Echo, Tool, ToolCall, ToolChoice, ToolResult};
-pub use types::{ModelInfo, PROVIDERS, Provider, ProviderSpec, base_url};
-pub use usage::Price;
-pub use usage::{Ledger, LedgerEntry, Totals, Usage};
+pub use self::client::Client;
+pub use self::types::{
+    ChatRequest, ChatResponse, Echo, FileData, Message, ModelInfo, PROVIDERS, Part, Provider,
+    ProviderSpec, Role, StopReason, Tool, ToolCall, ToolChoice, ToolResult, base_url,
+};
+pub use self::usage::{Ledger, LedgerEntry, Price, Totals, Usage};

@@ -370,8 +370,9 @@ fn thread_context(title: &str, members: &[(String, &str)], budget: usize) -> Str
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use av_vault::document::FileFormat;
+
+    use super::*;
 
     const EMAIL: &str = "---
 id: 01a0e1cc-a24c-7490-82fe-e75669985b50
