@@ -2876,6 +2876,70 @@ fn a_file_not_imported_goes_by_its_name_unless_it_has_a_title() {
 }
 
 // ----------------------------------------------------------------------------
+#[test]
+fn an_import_is_undone_to_the_byte_and_redone() {
+    let (root, _) = thread_vault();
+    let files = [
+        (
+            "crlf.md",
+            "\u{feff}--- \r\n# kept\r\nemail: me@x.com\r\nz: 1\r\na: 2\r\n---\r\nText\r\n",
+        ),
+        ("plain.md", "Milk\n"),
+        ("list.yaml", "# kept\nb: 1 # too\na: 2\n"),
+    ];
+    for (name, text) in files {
+        let path = root.join(name);
+        fs::write(&path, text).unwrap();
+        let mut index = Index::build(&root);
+        let entry = index.all().iter().find(|e| e.local == Path::new(name));
+        let id = entry.unwrap().doc.id();
+        let mut step = Changes::default();
+        let outcome = index.import_note(&id, &mut step).unwrap();
+        assert_eq!((outcome, &step.saved[..]), (SaveOutcome::Saved, &[id][..]));
+        let imported = fs::read_to_string(&path).unwrap();
+        assert!(imported.contains("via: file"), "{imported}");
+        assert!(index.entry(&id).unwrap().is_writable());
+
+        let mut files = step.files;
+        let undone = index.replay(&mut files, Op::Undo, &mut Changes::default());
+        assert_eq!(undone.unwrap(), SaveOutcome::Saved);
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        let doc = index.get(&id).unwrap();
+        assert!(doc.is_foreign() && doc.source().is_none());
+        let redone = index.replay(&mut files, Op::Redo, &mut Changes::default());
+        assert_eq!(redone.unwrap(), SaveOutcome::Saved);
+        assert_eq!(fs::read_to_string(&path).unwrap(), imported);
+        assert!(Index::build(&root).get(&id).is_some());
+    }
+    fs::remove_dir_all(&root).ok();
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_file_that_changed_since_is_taken_in_not_imported() {
+    let (root, ids) = thread_vault();
+    let path = root.join("plain.md");
+    fs::write(&path, "Old\n").unwrap();
+    let mut index = Index::build(&root);
+    let id = index
+        .all()
+        .iter()
+        .find(|e| e.doc.is_foreign())
+        .unwrap()
+        .doc
+        .id();
+    fs::write(&path, "---\nemail: a\n---\nLonger\n").unwrap();
+    let outcome = index.import_note(&id, &mut Changes::default()).unwrap();
+    assert_eq!(outcome, SaveOutcome::Unchanged);
+    let doc = index.get(&id).unwrap();
+    assert!(doc.is_foreign() && doc.content() == "Longer\n");
+
+    let entity = index.import_note(&ids[0], &mut Changes::default());
+    assert!(matches!(entity, Err(Error::NotWritable { .. })));
+    fs::remove_dir_all(&root).ok();
+}
+
+// ----------------------------------------------------------------------------
 /// `id`, by which a file without a block was known, belongs to the file that
 /// has it in its block: a note moved while its old place got a copy.
 #[test]

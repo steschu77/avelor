@@ -21,7 +21,7 @@ use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::{
     about, accounts, ai, api, attachments, bank, calendar, chat, close, contacts, documents, email,
-    google, jobs, kept, me, open, proposals, recurring_payments, scans, search, settings,
+    google, jobs, kept, me, notes, open, proposals, recurring_payments, scans, search, settings,
     structure, tasks, trash, undo, vault_settings, vaults, watches,
 };
 
@@ -271,6 +271,10 @@ const COMMANDS: &[Command] = &[
     }),
     command("delete_entity", |c| {
         c.with(|app, req, a: Target| structure::delete_entity(app, req, a.id))
+    }),
+    // A file not imported yet (`notes`).
+    command("import_note", |c| {
+        c.with(|app, req, a: Target| notes::import_note(app, req, a.id))
     }),
     command("reload_entity", |c| {
         c.with(|app, req, a: Target| structure::reload_entity(app, req, a.id))

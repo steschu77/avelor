@@ -80,21 +80,6 @@ static NO_ROLES: Roles = Roles {
 };
 
 // ----------------------------------------------------------------------------
-/// Which of the three kinds of file a document is, by its `avelor` block
-/// (vault.md#files).
-#[derive(Debug)]
-enum State {
-    /// With a block that fits.
-    Entity,
-    /// Without the block: not Avelor's, so only its title, date and labels are
-    /// read, and it is never written.
-    Foreign,
-    /// With the block, but something in the frontmatter doesn't fit: never
-    /// written.
-    Broken(Error),
-}
-
-// ----------------------------------------------------------------------------
 /// An entity: its frontmatter (the envelope) and its body. The envelope is
 /// the only copy of the metadata; it is read through the accessors and
 /// changed through the setters, which keep the file's shape (vault.md#files).
@@ -110,7 +95,10 @@ pub struct Document {
     /// What the file held when the app last read or wrote it; `None` for an
     /// entity made in the app that isn't written yet.
     disk: Option<OnDisk>,
-    state: State,
+    /// Why the frontmatter couldn't be read, of a broken file: it has an
+    /// `avelor` block, but something doesn't fit, and it is never written
+    /// (vault.md#files).
+    error: Option<Error>,
 }
 
 // ----------------------------------------------------------------------------
@@ -130,7 +118,7 @@ impl Document {
     /// The document `text` of a file in `format`. Its stamp is set by the
     /// reader (`stamped`).
     pub fn load(text: String, format: FileFormat) -> Self {
-        let (envelope, content, state) = parse_document(format, &text);
+        let (envelope, content, error) = parse_document(format, &text);
         let content = content.to_string();
         let id = envelope
             .as_ref()
@@ -147,7 +135,7 @@ impl Document {
             content,
             format,
             disk: Some(disk),
-            state,
+            error,
         }
     }
 
@@ -178,7 +166,7 @@ impl Document {
             content: String::new(),
             format,
             disk: None,
-            state: State::Entity,
+            error: None,
         }
     }
 
@@ -208,15 +196,16 @@ impl Document {
             content: self.content.clone(),
             format: self.format,
             disk: None,
-            state: State::Entity,
+            error: None,
         }
     }
 
     // ------------------------------------------------------------------------
     /// A file not imported yet that gives no title goes by its file's name,
-    /// `name` (vault.md#titles); any other document stays as it is.
+    /// `name` (vault.md#titles), unless that is a generated one, which says
+    /// less than its text; any other document stays as it is.
     pub(crate) fn named_by_file(mut self, name: &str) -> Self {
-        if self.is_foreign() && self.title().is_empty() && !name.is_empty() {
+        if self.is_foreign() && self.title().is_empty() && !crate::filename::is_generated(name) {
             self.envelope_mut().title = Some(name.to_string());
             if let Some(disk) = &mut self.disk {
                 disk.envelope = self.envelope.clone();
@@ -474,10 +463,7 @@ impl Document {
     // ------------------------------------------------------------------------
     /// Why the frontmatter couldn't be read, if it couldn't.
     pub fn error(&self) -> Option<&Error> {
-        match &self.state {
-            State::Broken(error) => Some(error),
-            State::Entity | State::Foreign => None,
-        }
+        self.error.as_ref()
     }
 
     // ------------------------------------------------------------------------
@@ -521,20 +507,20 @@ impl Document {
 
     // ------------------------------------------------------------------------
     pub(crate) fn is_broken(&self) -> bool {
-        matches!(self.state, State::Broken(_))
+        self.error.is_some()
     }
 
     // ------------------------------------------------------------------------
     /// Whether the file isn't imported yet: it has no `avelor` block, so only
     /// the catalog knows its id, and nothing may refer to it.
     pub fn is_foreign(&self) -> bool {
-        matches!(self.state, State::Foreign)
+        self.envelope.as_ref().is_some_and(|e| e.foreign.is_some())
     }
 
     // ------------------------------------------------------------------------
     /// Whether the app may write the file.
     pub(crate) fn is_entity(&self) -> bool {
-        matches!(self.state, State::Entity)
+        !self.is_broken() && !self.is_foreign()
     }
 
     // ------------------------------------------------------------------------
@@ -1051,7 +1037,7 @@ pub fn item_position(items: &[Value], key: &str) -> Option<usize> {
 /// block is delimited by `---` lines and must start on the very first line.
 /// We allow any characters after the delimiters `---`:
 /// `--- abc` is accepted but removed in a round-trip.
-fn split_markdown(text: &str) -> (Option<&str>, &str) {
+pub(crate) fn split_markdown(text: &str) -> (Option<&str>, &str) {
     if !text.starts_with("---") {
         return (None, text);
     }
@@ -1079,26 +1065,27 @@ fn combine_markdown(yaml: Option<String>, body: &str) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// The envelope and the body of a file's `text`, and which kind of file it is.
-/// One that isn't an entity keeps as its body what can't be shown otherwise: a
+/// The envelope and the body of a file's `text`, and what is wrong with it if
+/// it is broken. One that isn't an entity keeps as its body what can't be shown otherwise: a
 /// broken one its whole text, and so do a record not imported yet and a note
 /// whose first lines, though between two `---`, aren't a map of keys.
-fn parse_document(format: FileFormat, text: &str) -> (Option<Envelope>, &str, State) {
+fn parse_document(format: FileFormat, text: &str) -> (Option<Envelope>, &str, Option<Error>) {
     let (yaml, content) = match format {
         FileFormat::Markdown => split_markdown(text),
         FileFormat::YAML => (Some(text), ""),
     };
-    let Some(yaml) = yaml else {
-        return (None, text, State::Foreign);
-    };
-    if !has_own_block(yaml) {
-        let envelope = Envelope::foreign(yaml);
+    let Some(yaml) = yaml.filter(|yaml| has_own_block(yaml)) else {
+        let envelope = yaml.and_then(Envelope::foreign);
         let content = match format {
             FileFormat::Markdown if envelope.is_some() => content,
             _ => text,
         };
-        return (envelope, content, State::Foreign);
-    }
+        let envelope = Envelope {
+            foreign: Some(text[..text.len() - content.len()].to_string()),
+            ..envelope.unwrap_or_default()
+        };
+        return (Some(envelope), content, None);
+    };
     let read = Envelope::parse(yaml).and_then(|envelope| match envelope.id {
         Some(_) => Ok(envelope),
         None => Err(Error::InvalidData {
@@ -1106,8 +1093,8 @@ fn parse_document(format: FileFormat, text: &str) -> (Option<Envelope>, &str, St
         }),
     });
     match read {
-        Ok(envelope) => (Some(envelope), content, State::Entity),
-        Err(error) => (None, text, State::Broken(error)),
+        Ok(envelope) => (Some(envelope), content, None),
+        Err(error) => (None, text, Some(error)),
     }
 }
 
@@ -1127,6 +1114,9 @@ fn write_content(
     envelope: &Option<Envelope>,
     content: &str,
 ) -> Result<String> {
+    if let Some(head) = envelope.as_ref().and_then(|e| e.foreign.as_ref()) {
+        return Ok(format!("{head}{content}"));
+    }
     let yaml = envelope.as_ref().map(Envelope::compose).transpose()?;
     Ok(match doc_type {
         FileFormat::Markdown => combine_markdown(yaml, content),
@@ -1184,10 +1174,10 @@ mod tests {
     #[test]
     fn invalid_frontmatter_degrades_to_plain_document() {
         let text = "---\n: [ broken\navelor:\n  id: x\n---\nbody\n";
-        let (envelope, body, state) = parse_document(FileFormat::Markdown, text);
+        let (envelope, body, error) = parse_document(FileFormat::Markdown, text);
         assert!(envelope.is_none());
         assert_eq!(body, text);
-        assert!(matches!(state, State::Broken(_)));
+        assert!(error.is_some());
     }
 
     // ------------------------------------------------------------------------
@@ -1319,7 +1309,7 @@ mod tests {
         assert_eq!(load("title: 1984\n").title(), "1984");
 
         let plain = Document::load("Body\n".into(), FileFormat::Markdown);
-        assert!(plain.is_foreign() && plain.envelope().is_none());
+        assert!(plain.is_foreign() && plain.title().is_empty());
         let yaml = Document::load("title: Pump\nbar: 3\n".into(), FileFormat::YAML);
         assert_eq!((yaml.kind(), yaml.title()), (DocumentType::Record, "Pump"));
         assert_eq!(yaml.content(), "title: Pump\nbar: 3\n", "all of it shows");
@@ -1553,10 +1543,10 @@ mod tests {
     #[test]
     fn invalid_yaml_degrades_to_plain_document() {
         let text = ": [ broken\navelor:\n";
-        let (envelope, body, state) = parse_document(FileFormat::YAML, text);
+        let (envelope, body, error) = parse_document(FileFormat::YAML, text);
         assert!(envelope.is_none());
         assert_eq!(body, text);
-        assert!(matches!(state, State::Broken(_)));
+        assert!(error.is_some());
     }
 
     // ------------------------------------------------------------------------

@@ -637,6 +637,21 @@
   flex: none;
 }
 
+/* a file not imported yet (features/import/notes.js): Import at the end of
+   the first line, what it drops under it */
+.card-import {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-import__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 /* a transaction's card (features/panel/transaction.js): the amount atop the props */
 .card-amount {
   display: flex;

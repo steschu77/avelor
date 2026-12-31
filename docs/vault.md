@@ -48,17 +48,17 @@ and folders, and doesn't follow symbolic links. A folder it can't read is
 listed as unreadable (`vault_error`), as is any file it can't read.
 
 Its `avelor` block (`vault.md#metadata`) tells which of three kinds a file
-is (`State` in `av-vault/document.rs`):
+is (`Document::is_foreign`, `is_broken`):
 
 - **With a block that fits**: an entity, as these documents describe it.
 - **Without the block**: a file from elsewhere, not imported yet
-  (`Document::is_foreign`). Its keys may mean anything, so only its `title`,
-  `date` and `tags` are read, each if it fits; it has no role, source or
+  (`import.md#notes`, `Document::is_foreign`). Its keys may mean anything,
+  so only its `title`, `date` and `tags` are read, each if it fits; it has no role, source or
   star, and nothing is reported. It shows as a document, or a record for a
   YAML file, whose text is the whole file; without a `title`, by its file's
   name (`#titles`). A frontmatter that doesn't parse, or isn't a map of keys,
-  shows as text. The app never writes the file, but can move it to the
-  trash. Only the catalog knows its id (`#identity`), so nothing may name
+  shows as text. The app writes the file only to import it, and can move it
+  to the trash. Only the catalog knows its id (`#identity`), so nothing may name
   it: a link to it and a question about it are refused
   (`Index::check_named`, `unsupported`), and the page doesn't offer it.
 - **With the block, but broken**: the YAML doesn't parse, the block has no
@@ -1008,8 +1008,8 @@ it is first pushed to Google, its `by` staying.
 
 `via: file`
 
-The entity was added from a local file. The app reads this source but
-writes none itself.
+The entity was a file of the vault without an `avelor` block, which was
+imported (`import.md#notes`).
 
 ### Remote <a id="remote"></a>
 
@@ -1115,7 +1115,9 @@ shown with the first of these it has (`Document::shown_title`):
 4. "Untitled".
 
 A file not imported yet (`#files`) without a `title` goes by its file's name,
-without the extension (`Document::named_by_file`).
+without the extension (`Document::named_by_file`), and its import writes that
+as the title. A name the app generated (`#filenames`) isn't taken: the text says
+more.
 
 It is worked out whenever it is needed and never stored. The card shows it
 in grey where the title goes (`panel.md#titles`); lists, Go to and a search

@@ -365,7 +365,9 @@ frontmatter's source block, the bookkeeping of the writer the file came
 from (a calendar sync's `remote` properties, `vault.md#remote`), is no
 part of it: set aside when compared, kept as it is when written, so an
 event edited and written back to Google since is undone all the same
-(`calendar.md`).
+(`calendar.md`). The import of a file of the vault gave it its source, so its
+undo puts back the lines before the text as they were, comments and all
+(`Envelope::foreign`, `import.md#notes`).
 `Index::replay` takes a step back (`Op::Undo`), its files as they were
 before, the last written first: what they held, the frontmatter's keys
 in the app's order, as any write puts them; or forth again

@@ -280,16 +280,19 @@ impl FileState {
 
     // ------------------------------------------------------------------------
     /// Put this state into `doc`; its body stays where the state has none,
-    /// and its source block as it is.
+    /// and its source block as it is, unless the step was an import, which
+    /// gave it.
     fn put(&self, doc: &mut Document) {
         let body = self
             .body
             .clone()
             .unwrap_or_else(|| doc.content().to_string());
-        let source = doc.envelope().and_then(|now| now.source.clone());
-        let envelope = self.envelope.as_deref().map(|envelope| Envelope {
-            source,
-            ..envelope.clone()
+        let envelope = self.envelope.as_deref().map(|envelope| {
+            let mut envelope = envelope.clone();
+            if envelope.foreign.is_none() && !doc.is_foreign() {
+                envelope.source = doc.envelope().and_then(|now| now.source.clone());
+            }
+            envelope
         });
         doc.restore((envelope, body));
     }
@@ -368,7 +371,8 @@ impl Index {
                     return Ok(false);
                 };
                 let may = match target {
-                    Place::Vault(_) => entry.is_writable(),
+                    // An import that was undone is done again.
+                    Place::Vault(_) => entry.is_writable() || entry.is_importable(),
                     Place::Trash(_) => entry.is_deletable(),
                 };
                 if !may {

@@ -30,6 +30,7 @@ use crate::google::sign_in::SignIn;
 use crate::indexing::Indexing;
 use crate::jobs::Jobs;
 use crate::new_entries::NewEntries;
+use crate::notes::ImportMeta;
 use crate::outside::{self, OutsideChanges};
 use crate::protocol::{self, Req};
 use crate::scans::ScanState;
@@ -88,6 +89,9 @@ pub struct EntityMeta {
     /// nothing may name; else absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imported: Option<bool>,
+    /// What its import would do, of a file not imported yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub import: Option<ImportMeta>,
     /// Whether it has a file to read and no text (`attachments::is_unread`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
@@ -407,6 +411,7 @@ impl App {
             writable: entry.is_writable(),
             deletable: entry.is_deletable(),
             imported: doc.is_foreign().then_some(false),
+            import: ImportMeta::of(doc),
             unread: attachments::is_unread(doc),
             classification: doc.envelope().and_then(|e| e.classification.clone()),
             fields: (doc.kind() == DocumentType::Record)

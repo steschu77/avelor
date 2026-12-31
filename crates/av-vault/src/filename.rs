@@ -78,6 +78,25 @@ fn generated_parts<'a>(name: &'a str, doc: &Document) -> Option<(&'a str, &'a st
 }
 
 // ----------------------------------------------------------------------------
+/// Whether `stem`, a file's name without its extension, has the parts of a
+/// generated one: a date, a slug, an `id4` and a type.
+pub(crate) fn is_generated(stem: &str) -> bool {
+    let parts: Vec<&str> = stem.split('.').collect();
+    let [date, _slug, id, type_id] = parts[..] else {
+        return false;
+    };
+    let digits = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
+    let dated = date.split_once('T').is_some_and(|(day, time)| {
+        (day.len(), time.len()) == (8, 4) && digits(day) && digits(time)
+    });
+    dated
+        && id.len() == 4
+        && id.bytes().all(|b| b.is_ascii_hexdigit())
+        && type_id.len() == 3
+        && type_id.bytes().all(|b| b.is_ascii_lowercase())
+}
+
+// ----------------------------------------------------------------------------
 fn id4(doc: &Document) -> String {
     let id = doc.id().to_string();
     id[id.len() - 4..].to_string()

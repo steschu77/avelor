@@ -53,6 +53,7 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
   several threads a line of them (`panel.md#thread-switch`), and last its
   actions (`#card-actions`); in a thread, the header is the card's drag
   handle (`panel.md#structural-edits`);
+- for a file not imported yet, Import and what it drops (`import.md#notes`);
 - for an event its details — when (a day card's occurrence, and where
   Google moved it from), its schedule in words (a rule Avelor can't read as
   it is, under a note), where, the guests, its

@@ -348,7 +348,7 @@ impl Index {
         let Some(name) = name.and_then(|name| filename::renamed(name, &entry.doc)) else {
             return;
         };
-        if entry.doc.rename() == Some(false) {
+        if entry.doc.rename() == Some(false) || entry.doc.is_foreign() {
             return;
         }
         let (path, local) = (

@@ -1390,6 +1390,9 @@ pub struct Envelope {
     pub extra: Extra,
     /// The keys of the `avelor` block the app doesn't know.
     pub own_extra: Extra,
+    /// Of a file not imported yet (vault.md#files): the lines before its text,
+    /// written back as they are. The other fields are what fits of them.
+    pub(crate) foreign: Option<String>,
 }
 
 // ----------------------------------------------------------------------------

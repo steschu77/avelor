@@ -187,6 +187,13 @@ impl Entry {
     }
 
     // ------------------------------------------------------------------------
+    /// Whether [`Index::import_note`] may write this entry's file: one not
+    /// imported yet, and not read-only.
+    pub(crate) fn is_importable(&self) -> bool {
+        !self.readonly && self.doc.is_foreign()
+    }
+
+    // ------------------------------------------------------------------------
     /// Whether this entry's file may be moved to `.trash`: it has a file,
     /// and the file isn't read-only. Broken frontmatter doesn't matter,
     /// since the file isn't rewritten.
@@ -414,7 +421,7 @@ impl Index {
     /// Apply `change` to `id`'s document and save it if that changed
     /// anything ([`Index::write_change`]), recording a write in `changes`
     /// with its step.
-    fn update(
+    pub(crate) fn update(
         &mut self,
         id: &Id,
         changes: &mut Changes,

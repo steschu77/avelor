@@ -58,6 +58,34 @@ as it may be; an email's attachment isn't known so. File… says so in the statu
 picked folder's list counts it as in the vault, for which its files are read
 in full once. When the document is deleted, the file can come in again.
 
+## Notes of the vault <a id="notes"></a>
+
+A markdown or YAML file without an `avelor` block isn't Avelor's yet
+(`vault.md#files`). Its card has a line on top, "Not imported yet", with
+Import (`features/import/notes.js`), which makes it an entity where it is
+(`import_note`, `Index::import_note`), as a step to undo. Nothing is sent to a
+model.
+
+- **Its keys** (`Document::adoption`, `av-vault/adopt.rs`): `title`, `date`
+  and `tags` stay if they fit. A key Avelor doesn't know stays as it is. Any
+  other is Avelor's word (`task`, `email`, `topics`, ...) with a meaning of the
+  file's own, so it is dropped, even where it would fit: `task: {status: open}`
+  makes no task of a note. The card names what is dropped beforehand; a key
+  that says nothing (`task:`) goes without a word.
+- **A file with a source** (`via`, a valid one) was Avelor's before and lost its
+  block to another program, so every key that fits is taken, and it keeps its
+  source. Its own classification, star and place in the archive were in the
+  block; the card says that they are gone.
+- **Written**: the block with the id the file goes by (`vault.md#identity`),
+  `via: file` and `rename: false`, so it keeps its name; without a title, the
+  one it is shown with, its file's name (`vault.md#titles`). The text stays
+  as it is. The frontmatter is written anew, as by any save, without its
+  comments.
+- **A YAML file** becomes a record, its keys the record's own fields.
+- **Not imported**: a frontmatter that doesn't parse, a YAML file that isn't a map
+  of keys (the card says why), a read-only file. One that changed on disk since
+  it was read is read again instead, and its card says anew what is dropped.
+
 ## Folder watches <a id="folder-watches"></a>
 
 Watches belong to a vault, like accounts: the documents a watch imported

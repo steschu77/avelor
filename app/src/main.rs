@@ -33,6 +33,7 @@ mod journal;
 mod kept;
 mod me;
 mod new_entries;
+mod notes;
 mod open;
 mod outside;
 mod page;

@@ -6,6 +6,7 @@
 //!
 //! The vault's files and their data, with no UI and no network.
 
+pub mod adopt;
 pub mod change;
 pub mod conversation;
 pub mod document;
