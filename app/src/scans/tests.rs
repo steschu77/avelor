@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use super::import::{ScanPage, scan_document};
 use super::read::{PageEvent, PageStatus, ReadCounts, TITLE_LEN, readable};
 use super::{files, *};
+use crate::email::Keep;
 use crate::feature_settings::WatchKind;
 use crate::reader::{self, Kind};
 use crate::testing::{
@@ -901,7 +902,7 @@ fn scans_kept_for_this_pc_wait_for_a_model_here() {
 /// job and what it started have ended: the answer, and all the page got.
 fn import_picked(h: &mut Harness, paths: Vec<PathBuf>, topics: Vec<Id>) -> (Value, Vec<Value>) {
     let req = h.app.req(1);
-    files::import(&mut h.app, req, paths, topics);
+    files::import_paths(&mut h.app, req, paths, topics, Keep::All);
     let ended = |sent: &[String]| {
         let sent = parse(sent);
         let mut jobs = HashMap::new();

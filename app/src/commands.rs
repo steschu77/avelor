@@ -423,6 +423,16 @@ const COMMANDS: &[Command] = &[
     once_read("email_fetch", |c| c.with(email::email_fetch)),
     command("set_email_sync", |c| c.with(email::set_email_sync)),
     command("set_fetch_email", |c| c.with(email::set_fetch_email)),
+    // Emails from a folder (`email::folder`).
+    in_vault("email_folder", |c| {
+        c.with(|app, req, a: PickEmails| email::email_folder(app, req, a.title))
+    }),
+    once_read("email_folder_search", |c| {
+        c.with(email::email_folder_search)
+    }),
+    once_read("email_folder_import", |c| {
+        c.with(scans::email_folder_import)
+    }),
     // Calendar sync (`calendar`).
     once_read("calendar_sync", |c| c.with(calendar::calendar_sync)),
     command("set_calendar_sync", |c| c.with(calendar::set_calendar_sync)),
@@ -677,6 +687,13 @@ struct TaskListChoice {
 #[derive(Deserialize)]
 struct OfWatch {
     watch: Id,
+}
+
+// ----------------------------------------------------------------------------
+/// `{title}`: the folder picker's heading.
+#[derive(Deserialize)]
+struct PickEmails {
+    title: String,
 }
 
 // ----------------------------------------------------------------------------

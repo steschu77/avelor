@@ -199,7 +199,7 @@ pub(crate) fn terms_of(text: &str) -> Vec<String> {
 /// Whether `words` hold every one of `terms`, each in the title, a label or
 /// the text, in any case, also inside a longer word: the search's one rule.
 /// The catalog's trigrams only narrow the rows.
-fn holds(words: &Words, terms: &[String]) -> bool {
+pub(crate) fn holds(words: &Words, terms: &[String]) -> bool {
     let fields = [&words.title, &words.labels, &words.body].map(|field| field.to_lowercase());
     terms
         .iter()

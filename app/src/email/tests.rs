@@ -1,6 +1,6 @@
 use std::collections::{HashSet, VecDeque};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use av_google::auth::OAuth;
 use av_google::gmail::EmailFilter;
@@ -1334,4 +1334,174 @@ fn a_fetch_that_handed_on_goes_and_the_next_job_goes_on() {
     let text = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
     assert!(text.contains("title: Abschlag Oktober"), "{text}");
     assert!(h.journals().is_empty());
+}
+
+// ----------------------------------------------------------------------------
+/// An `.eml` of `headers` with the text `body`; `attached` names a file of it.
+fn eml(headers: &str, body: &str, attached: Option<&str>) -> String {
+    let file = attached.map_or_else(String::new, |name| {
+        format!("--b\nContent-Type: application/pdf\nContent-Disposition: attachment; filename={name}\n\nfile\n")
+    });
+    format!(
+        "{headers}\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/plain\n\n{body}\n{file}--b--\n"
+    )
+    .replace('\n', "\r\n")
+}
+
+// ----------------------------------------------------------------------------
+/// A harness with a folder of `files` picked to import emails from, the folder
+/// and its id.
+fn with_email_folder(name: &str, files: &[(&str, String)]) -> (Harness, PathBuf, Value) {
+    let mut h = Harness::with_vault(name, &[] as &[(&str, &str)]);
+    h.take();
+    let dir = h.vault().with_file_name("mail");
+    for (file, text) in files {
+        let path = dir.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let id = picked(&mut h, &dir);
+    (h, dir, id)
+}
+
+// ----------------------------------------------------------------------------
+/// The id `email_folder` answers for the folder `dir`.
+fn picked(h: &mut Harness, dir: &Path) -> Value {
+    let req = h.app.req(1);
+    folder::take(&mut h.app, req, dir.to_path_buf());
+    let answered = |sent: &[String]| sent.iter().any(|m| m.contains(r#""re":1"#));
+    let sent = parse(&h.wait_for(answered));
+    let folder = &reply(&sent)["ok"]["folder"];
+    assert_eq!(folder["name"], "mail");
+    folder["id"].clone()
+}
+
+// ----------------------------------------------------------------------------
+/// What `email_folder_search` lists for `filter`, with `/` in the names on
+/// Windows too: a `+` after an email that is in the vault.
+fn found(h: &mut Harness, folder: &Value, filter: Value) -> Vec<String> {
+    let args = json!({ "folder": folder, "filter": filter });
+    let sent = h.call_waiting("email_folder_search", args);
+    let ok = &reply(&sent)["ok"];
+    let names = |list: &Value| -> Vec<String> {
+        let list = list.as_array().unwrap_or_else(|| panic!("{sent:?}"));
+        let name = |m: &Value| {
+            let known = if m["in_vault"] == true { "+" } else { "" };
+            let id = m["id"].as_str().unwrap().replace('\\', "/");
+            format!("{id}{known}")
+        };
+        list.iter().map(name).collect()
+    };
+    assert_eq!(names(&ok["matches"]), names(&ok["headers"]));
+    names(&ok["matches"])
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_folders_emails_are_filtered_here() {
+    let krause = "From: \"Hausverwaltung Krause\" <info@krause.example>\nTo: jan@example.com\nSubject: Nebenkosten 2026\nDate: Thu, 1 Oct 2026 10:00:00 +0200\nMessage-ID: <a@x>";
+    let anna = "From: Anna <anna@mail.example>\nTo: maya@example.org\nCc: Jan <jan@example.com>\nSubject: Picnic\nDate: Tue, 1 Sep 2026 10:00:00 +0200\nMessage-ID: <b@x>";
+    let files = [
+        (
+            "a.eml",
+            eml(krause, "The heating got dearer.", Some("bill.pdf")),
+        ),
+        ("2025/b.EML", eml(anna, "Bring a blanket.", None)),
+        ("noise.eml", "Just some text.".to_string()),
+        ("notes.txt", eml(krause, "", None)),
+    ];
+    let (mut h, _, folder) = with_email_folder("email-folder-filter", &files);
+    let (a, b) = ("a.eml", "2025/b.EML");
+    for (filter, expected) in [
+        (json!({}), &[a, b][..]),
+        (json!({ "from": ["KRAUSE.example"] }), &[a]),
+        (json!({ "from": ["hausverwaltung", "anna@"] }), &[a, b]),
+        (json!({ "from": ["jan@"] }), &[]),
+        (json!({ "to": ["jan@example.com"] }), &[a, b]),
+        (json!({ "to": ["maya"] }), &[b]),
+        (json!({ "from": ["anna"], "to": [" "] }), &[b]),
+        (json!({ "words": "heating nebenkosten" }), &[a]),
+        (json!({ "words": "heating picnic" }), &[]),
+        (json!({ "words": "bill.pdf" }), &[a]),
+        (json!({ "attachment": true }), &[a]),
+        (json!({ "after": "2026-10-01T08:00:00Z" }), &[a]),
+        (json!({ "before": "2026-10-01T08:00:00Z" }), &[b]),
+        (json!({ "from": ["krause"], "words": "blanket" }), &[]),
+    ] {
+        assert_eq!(found(&mut h, &folder, filter.clone()), expected, "{filter}");
+    }
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_folders_emails_come_in_with_the_attachments_wanted_and_are_known() {
+    let named = "From: a@x\nSubject: Bill\nDate: Thu, 1 Oct 2026 10:00:00 +0200\nMessage-ID: <a@x>";
+    let bare = "From: a@x\nSubject: Bare\nDate: Thu, 1 Sep 2026 10:00:00 +0200";
+    let files = [
+        ("a.eml", eml(named, "One", Some("bill.pdf"))),
+        ("sub/b.eml", eml(bare, "Two", Some("data.zip"))),
+        ("c.eml", eml(&bare.replace("Bare", "Left"), "Three", None)),
+    ];
+    let (mut h, dir, folder) = with_email_folder("email-folder-import", &files);
+    fs::write(dir.with_file_name("out.eml"), eml(named, "Out", None)).unwrap();
+    let import = |h: &mut Harness, files: Value| {
+        let args = json!({
+            "folder": folder, "files": files, "topics": [OTHER],
+            "attachments": { "enabled": true, "patterns": ["*.pdf"], "max-size": 10 },
+        });
+        let sent = h.call_waiting("email_folder_import", args);
+        reply(&sent).clone()
+    };
+    let refused = import(&mut h, json!(["a.eml"]));
+    assert_eq!(refused["err"]["code"], "not_found", "before a search");
+    assert_eq!(found(&mut h, &folder, json!({})).len(), 3);
+    let refused = import(&mut h, json!(["a.eml", "../out.eml"]));
+    assert_eq!(refused["err"]["code"], "not_found");
+    let index = h.app.vault.index();
+    let written = index.remote_values(DocumentType::Email, None, MESSAGE_ID);
+    assert!(written.is_empty(), "{written:?}");
+
+    let in_sub = Path::new("sub").join("b.eml");
+    let answer = import(&mut h, json!(["a.eml", in_sub]));
+    let ids: Vec<Id> = serde_json::from_value(answer["ok"]["imported"].clone()).unwrap();
+    let index = h.app.vault.index();
+    let attached = ids.iter().map(|id| index.attachments_of(*id).count());
+    assert_eq!(attached.collect::<Vec<_>>(), [1, 0]);
+    let topic = Id::parse(OTHER).unwrap();
+    assert!(
+        ids.iter()
+            .all(|id| index.get(id).unwrap().topics() == [topic])
+    );
+    assert_eq!(picked(&mut h, &dir), folder, "picked again, it is the same");
+    let listed = found(&mut h, &folder, json!({}));
+    assert_eq!(listed, ["a.eml+", "c.eml", "sub/b.eml+"]);
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_folders_changed_file_is_read_again_and_one_gone_is_left_out() {
+    let mail = |subject: &str| eml(&format!("From: a@x\nSubject: {subject}"), "Text", None);
+    let files = [("a.eml", mail("First")), ("b.eml", mail("Second"))];
+    let (mut h, dir, folder) = with_email_folder("email-folder-changed", &files);
+    let first = json!({ "words": "first" });
+    assert_eq!(found(&mut h, &folder, first.clone()), ["a.eml"]);
+    fs::write(dir.join("a.eml"), mail("Another one")).unwrap();
+    assert!(found(&mut h, &folder, first).is_empty());
+    assert_eq!(
+        found(&mut h, &folder, json!({ "words": "another" })),
+        ["a.eml"]
+    );
+    fs::remove_file(dir.join("a.eml")).unwrap();
+    assert_eq!(found(&mut h, &folder, json!({})), ["b.eml"]);
+
+    fs::remove_dir_all(&dir).unwrap();
+    let args = json!({ "folder": folder, "filter": {} });
+    let sent = h.call_waiting("email_folder_search", args.clone());
+    assert_eq!(reply(&sent)["err"]["text"]["key"], "watch.no_folder");
+    let vault = h.vault();
+    crate::vaults::switch_to(&mut h.app, vault);
+    h.wait_indexed();
+    h.take();
+    let sent = h.call_waiting("email_folder_search", args);
+    assert_eq!(reply(&sent)["err"]["code"], "not_found", "another vault");
 }

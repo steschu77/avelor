@@ -93,9 +93,10 @@ pub(super) fn sync_query(filter: &EmailFilter, since: DateTime) -> String {
 
 // ----------------------------------------------------------------------------
 /// A vault opened: its accounts' auto-syncs are due as soon as its indexing
-/// has ended.
+/// has ended. The folders picked in the one before are gone.
 pub(crate) fn vault_opened(app: &mut App) {
     app.email.auto.clear();
+    app.email.folders.clear();
 }
 
 // ----------------------------------------------------------------------------

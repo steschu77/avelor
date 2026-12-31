@@ -35,7 +35,7 @@ mod import;
 mod previews;
 mod read;
 
-pub(crate) use self::files::import_files;
+pub(crate) use self::files::{email_folder_import, import_files};
 pub(crate) use self::folder::scan_folder;
 pub(crate) use self::import::scan_import;
 pub(crate) use self::previews::scan_previews;

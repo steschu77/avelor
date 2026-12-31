@@ -14,7 +14,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::App;
-use crate::email::{EmailFile, Keep, write_email};
+use crate::email::{EmailFile, Keep, folder_paths, write_email};
+use crate::feature_settings::AttachmentSettings;
 use crate::jobs::{Answer, JobKind, Wrote};
 use crate::protocol::Req;
 use crate::reader::Kind;
@@ -49,6 +50,8 @@ pub(crate) struct FilesRequest {
 struct FileImport {
     req: Req,
     topics: Vec<Id>,
+    /// Which of the emails' attachments are saved.
+    keep: Keep,
     left: std::vec::IntoIter<PathBuf>,
     total: usize,
     /// The new documents and emails, in the files' order.
@@ -84,25 +87,58 @@ struct ScanFile {
 
 // ----------------------------------------------------------------------------
 /// `import_files {topics?}`: let the user pick files, and import each
-/// (`import`). Answers `{imported: []}` if the dialog was cancelled.
+/// (`import_paths`). Answers `{imported: []}` if the dialog was cancelled.
 pub fn import_files(app: &mut App, req: Req, request: FilesRequest) {
     app.on_ui(
         |owner| {
             let title = texts::text("files.pick");
             sys::pick_files(owner, title, texts::text("files.kinds"), PATTERNS)
         },
-        move |app, picked| import(app, req, picked, request.topics),
+        move |app, picked| import_paths(app, req, picked, request.topics, Keep::All),
     );
 }
 
 // ----------------------------------------------------------------------------
+/// `email_folder_import`'s args.
+#[derive(Deserialize)]
+pub(crate) struct FolderImport {
+    folder: Id,
+    files: Vec<String>,
+    /// Which attachments are saved; absent: none.
+    #[serde(default)]
+    attachments: Option<AttachmentSettings>,
+    #[serde(default)]
+    topics: Vec<Id>,
+}
+
+// ----------------------------------------------------------------------------
+/// `email_folder_import {folder, files, attachments?, topics?}`: import the
+/// emails `files` of a picked folder (`folder_paths`) into `topics`, with the
+/// attachments wanted, as `import_files` does.
+pub fn email_folder_import(app: &mut App, req: Req, request: FolderImport) {
+    let paths = match folder_paths(app, request.folder, &request.files) {
+        Ok(paths) => paths,
+        Err(e) => return req.err(e),
+    };
+    let wanted = request.attachments.filter(|a| a.enabled);
+    let keep = wanted.map_or(Keep::Nothing, Keep::Matching);
+    import_paths(app, req, paths, request.topics, keep);
+}
+
+// ----------------------------------------------------------------------------
 /// Import each of `paths` into `topics`, as a job, "Importing files": an email
-/// with its attachments, any other as a document with the file beside it. One in
-/// the vault already, by its content or its Message-ID, is left out. Answers
-/// `{imported}`, the ids of the new documents and emails, once all are written;
-/// then they are read and analysed as the vault is set
+/// with the attachments `keep` wants, any other as a document with the file
+/// beside it. One in the vault already, by its content or its Message-ID, is
+/// left out. Answers `{imported}`, the ids of the new documents and emails, once
+/// all are written; then they are read and analysed as the vault is set
 /// (`attachments::read_files`).
-pub(super) fn import(app: &mut App, req: Req, paths: Vec<PathBuf>, topics: Vec<Id>) {
+pub(super) fn import_paths(
+    app: &mut App,
+    req: Req,
+    paths: Vec<PathBuf>,
+    topics: Vec<Id>,
+    keep: Keep,
+) {
     if paths.is_empty() {
         return req.ok(json!({ "imported": [] }));
     }
@@ -111,6 +147,7 @@ pub(super) fn import(app: &mut App, req: Req, paths: Vec<PathBuf>, topics: Vec<I
     let import = FileImport {
         req,
         topics,
+        keep,
         left: paths.into_iter(),
         total,
         imported: Vec::new(),
@@ -136,12 +173,13 @@ fn next(app: &mut App, job: Id, mut import: FileImport) {
         return finish(app, job, import);
     };
     app.update_job(job, import.total - import.left.len() - 1, import.total);
+    let keep = import.keep.clone();
     app.run_job(
         job,
         move |_| {
             let name = path.file_name().unwrap_or_default();
             let name = name.to_string_lossy().into_owned();
-            (read_file(&path, &name), name)
+            (read_file(&path, &name, &keep), name)
         },
         move |app, (read, name)| {
             if !app.job_stopping(job) {
@@ -157,8 +195,9 @@ fn next(app: &mut App, job: Id, mut import: FileImport) {
 }
 
 // ----------------------------------------------------------------------------
-/// The file at `path`, called `name`; or why it can't be imported.
-fn read_file(path: &Path, name: &str) -> Result<Picked, Text> {
+/// The file at `path`, called `name`, an email with the attachments `keep`
+/// wants; or why it can't be imported.
+fn read_file(path: &Path, name: &str, keep: &Keep) -> Result<Picked, Text> {
     let kind = Kind::of(name);
     if !matches!(kind, Some(Kind::Pdf | Kind::Image | Kind::Email)) {
         return Err(Text::new("files.other_type"));
@@ -172,7 +211,7 @@ fn read_file(path: &Path, name: &str) -> Result<Picked, Text> {
         });
     let (taken, bytes) = read?;
     if kind == Some(Kind::Email) {
-        let email = EmailFile::parse(&bytes, taken, &Keep::All);
+        let email = EmailFile::parse(&bytes, taken, keep);
         return email
             .map(Picked::Email)
             .ok_or_else(|| Text::new("files.no_email"));

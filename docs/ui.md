@@ -24,7 +24,7 @@ grips to resize them; the widths are remembered across restarts
 assistant beside the card (`assistant.md#conversations`). Opening a panel never
 moves the main view's layout. The expanded vault area hosts the
 Workspace pages (Settings with its tabs, `ui.md#settings`; Vault;
-Trash), About (`#about`), Fetch email, Import scans, Import
+Trash), About (`#about`), Fetch email, Import emails, Import scans, Import
 contacts (`#contacts-import`), Set the dates
 (`#set-the-dates`) and New vault (`#the-welcome`). It is
 expanded only while one of them is shown: a page opens it (`openVaultOp`,

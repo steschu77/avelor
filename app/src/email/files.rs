@@ -17,26 +17,38 @@ use crate::app::App;
 /// An email file, parsed, ready to be written.
 pub(crate) struct EmailFile {
     email: Downloaded,
-    /// What it is known by: its Message-ID, else its file's SHA-256.
-    key: (&'static str, String),
+    key: Key,
+}
+
+// ----------------------------------------------------------------------------
+/// What an email file is known by in the vault: a property of its `remote:`
+/// block and its value, the Message-ID, else the file's SHA-256.
+pub(super) type Key = (&'static str, String);
+
+// ----------------------------------------------------------------------------
+/// The email in the file `raw`, with its key; `None` if none of the headers
+/// every email has is there.
+pub(super) fn parse_file(raw: &[u8]) -> Option<(email::ParsedEmail, Key)> {
+    let email = email::parse(raw);
+    let named = [&email.from, &email.subject, &email.message_id];
+    if email.date.is_none() && named.iter().all(|header| header.is_empty()) {
+        return None;
+    }
+    let key = if email.message_id.is_empty() {
+        (SHA256, sha256_hex(raw))
+    } else {
+        (MESSAGE_ID, email.message_id.clone())
+    };
+    Some((email, key))
 }
 
 impl EmailFile {
     // ------------------------------------------------------------------------
     /// The email in the file `raw`, dated by itself, else as its file
-    /// (`taken`), with the attachments `keep` wants; `None` if none of the
-    /// headers every email has is there.
+    /// (`taken`), with the attachments `keep` wants; `None` if it is none
+    /// (`parse_file`).
     pub(crate) fn parse(raw: &[u8], taken: DateTime, keep: &Keep) -> Option<Self> {
-        let email = email::parse(raw);
-        let named = [&email.from, &email.subject, &email.message_id];
-        if email.date.is_none() && named.iter().all(|header| header.is_empty()) {
-            return None;
-        }
-        let key = if email.message_id.is_empty() {
-            (SHA256, sha256_hex(raw))
-        } else {
-            (MESSAGE_ID, email.message_id.clone())
-        };
+        let (email, key) = parse_file(raw)?;
         let date = email.date.unwrap_or(taken);
         Some(Self {
             email: Downloaded::of(email, date, keep),

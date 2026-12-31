@@ -21,9 +21,9 @@ use crate::protocol::Req;
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
-/// The superseding channel of `email_search` and `email_headers`: a newer
-/// preview request aborts the older one.
-const PREVIEW: &str = "email_preview";
+/// The superseding channel of `email_search`, `email_headers` and
+/// `email_folder_search`: a newer preview request aborts the older one.
+pub(super) const PREVIEW: &str = "email_preview";
 /// Matches per preview page; `email_search` answers with the first page's
 /// headers.
 const PAGE_SIZE: usize = 50;
@@ -47,30 +47,30 @@ pub(crate) struct HeadersRequest {
 // ----------------------------------------------------------------------------
 /// One row of the preview (`email_search`, `email_headers`).
 #[derive(Serialize)]
-struct HeaderInfo {
+pub(super) struct HeaderInfo {
     pub(super) id: String,
     pub(super) date: DateTime,
     pub(super) from: String,
     pub(super) subject: String,
-    in_vault: bool,
+    pub(super) in_vault: bool,
 }
 
 // ----------------------------------------------------------------------------
 #[derive(Serialize)]
 pub(super) struct MatchInfo<'a> {
     pub(super) id: &'a str,
-    in_vault: bool,
+    pub(super) in_vault: bool,
 }
 
 // ----------------------------------------------------------------------------
-/// `email_search`'s answer.
+/// `email_search`'s and `email_folder_search`'s answer.
 #[derive(Serialize)]
-struct Matches<'a> {
+pub(super) struct Matches<'a> {
     pub(super) matches: Vec<MatchInfo<'a>>,
     /// There are more than `matches` (`MATCH_CAP`).
-    truncated: bool,
-    /// The first page's headers.
-    headers: Vec<HeaderInfo>,
+    pub(super) truncated: bool,
+    /// The first page's headers; a folder's all.
+    pub(super) headers: Vec<HeaderInfo>,
 }
 
 // ----------------------------------------------------------------------------

@@ -414,12 +414,18 @@ impl FolderFile {
 /// subfolders too, if it says so), by `taken`, then by name. An unreadable
 /// subfolder is logged and skipped; a missing folder is an error.
 pub fn list_files(settings: &WatchSettings) -> Result<Vec<FolderFile>> {
-    let root = settings.root();
+    list_folder(&settings.root(), &settings.patterns, settings.subfolders)
+}
+
+// ----------------------------------------------------------------------------
+/// `list_files`, of the folder `root`.
+pub fn list_folder(root: &Path, patterns: &[String], subfolders: bool) -> Result<Vec<FolderFile>> {
     if !root.is_dir() {
-        return Err(Error::FileNotFound { path: root });
+        let path = root.to_path_buf();
+        return Err(Error::FileNotFound { path });
     }
     let mut files = Vec::new();
-    collect_files(&root, &root, settings, &mut files)?;
+    collect_files(root, root, patterns, subfolders, &mut files)?;
     files.sort_by(|a, b| (a.taken, &a.name).cmp(&(b.taken, &b.name)));
     Ok(files)
 }
@@ -428,7 +434,8 @@ pub fn list_files(settings: &WatchSettings) -> Result<Vec<FolderFile>> {
 fn collect_files(
     root: &Path,
     dir: &Path,
-    settings: &WatchSettings,
+    patterns: &[String],
+    subfolders: bool,
     files: &mut Vec<FolderFile>,
 ) -> Result<()> {
     for entry in fs::read_dir(dir)? {
@@ -436,8 +443,8 @@ fn collect_files(
         let path = entry.path();
         let meta = entry.metadata()?;
         if meta.is_dir() {
-            if settings.subfolders {
-                if let Err(e) = collect_files(root, &path, settings, files) {
+            if subfolders {
+                if let Err(e) = collect_files(root, &path, patterns, subfolders, files) {
                     log::warn!("Skipping the folder {}: {e}", path.display());
                 }
             }
@@ -445,7 +452,7 @@ fn collect_files(
         }
         let file_name = entry.file_name();
         let file_name = file_name.to_string_lossy();
-        if !settings.patterns.iter().any(|p| glob_match(p, &file_name)) {
+        if !patterns.iter().any(|p| glob_match(p, &file_name)) {
             continue;
         }
         let name = path.strip_prefix(root).unwrap_or(&path);

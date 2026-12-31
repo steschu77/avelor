@@ -6,6 +6,11 @@
 // whether they are read and it is analysed is the vault's. On the page, Esc
 // closes it and Ctrl+Enter fetches (`registerVaultPage`).
 //
+// Emails from a folder (import.md#email-folder, `email_folder*`) is
+// the same page on a picked folder of .eml files: `email.folder` in place of
+// `email.account`. It has no labels and nothing it remembers, and an email in
+// the vault can't be ticked, as it is never replaced.
+//
 // The page is built once per opening and filled on a change, so its inputs
 // keep their focus while typing; the matches' rows are kept by id, and so is
 // the auto-sync's view by account. Filter edits are debounced: in Auto-update
@@ -16,10 +21,10 @@
 import { $, keyedList, newEl, oncePerFrame, placeChildren, pressable, titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
 import { addMonths, isoInstant, localDay, pageDate, shortMonthDate } from '../../core/format.js';
-import { shortcutText } from '../../core/actions.js';
+import { registerAction, shortcutText } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { canRun, store } from '../../model/state.js';
-import { accounts, vaultSettings } from '../../model/entities.js';
+import { accounts, topicsFor, vaultSettings } from '../../model/entities.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { checkButton, setCheck } from '../../ui/check.js';
 import { armedButton } from '../../ui/confirm.js';
@@ -28,7 +33,7 @@ import {
 } from '../../ui/page.js';
 import { fillPatternField, nameFields, patternField } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
-import { iconEl } from '../../ui/icons.js';
+import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
 import { aiMissingHint, aiModelOf } from '../workspace/models.js';
 
 const EMAIL_PAGE_SIZE = 50; // matches per page, as the host pages them
@@ -42,7 +47,7 @@ const EMAIL_DATE_PRESETS = [
   ['week', t('email.since.week')], ['month', t('email.since.month')], ['custom', t('email.since.custom')],
 ];
 
-let email = null; // the open page's state, see openEmailFetch
+let email = null; // the open page's state, see openEmailPage
 const emailFetchJobs = new Map(); // job id -> account, of the fetches started here
 
 // ----------------------------------------------------------------------------
@@ -52,8 +57,6 @@ const emailFetchJobs = new Map(); // job id -> account, of the fetches started h
 export function openEmailFetch(account_id) {
   const account = accounts.get(account_id);
   if (!account) return;
-  if (email) clearTimeout(email.timer);
-
   const saved = account.fetch_email;
   const filter = { labels: [], from: [], to: [], words: '', ...structuredClone(saved?.filter ?? {}) };
   // Settings saved before the first fetch leave the filter without a date.
@@ -61,8 +64,12 @@ export function openEmailFetch(account_id) {
   const before = filter.before ? new Date(filter.before) : null;
   if (before) before.setDate(before.getDate() - 1); // stored exclusive, shown inclusive
 
-  email = {
+  emailLabelCache.delete(account_id); // its labels as they are now
+  emailLabels(account_id);
+  openEmailPage({
     account: account_id,
+    folder: null,
+    title: t('sidebar.fetch_email'),
     filter,
     custom: {
       from: filter.since === 'custom' ? emailDateInput(filter.after) : '',
@@ -70,7 +77,36 @@ export function openEmailFetch(account_id) {
     },
     auto: saved?.auto_update ?? true,
     ...emailSavedSettings(account),
-    searching: false, // while a `email_search` / `email_headers` is answered
+  });
+}
+
+registerAction({
+  id: 'import.emails', group: 'get', title: t('import.emails'), icon: IMPORT_ICON, page: true,
+  when: () => canRun('email_folder_search'), run: importEmails,
+});
+
+// Pick a folder of emails and open the page for it.
+function importEmails() {
+  rpcCall('email_folder', { title: t('import.pick_folder') }).then(({ folder }) => {
+    if (!folder) return;
+    openEmailPage({
+      account: null,
+      folder, // { id, name }
+      title: t('import.emails_title'),
+      filter: { labels: [], from: [], to: [], words: '' },
+      custom: { from: '', to: '' },
+      auto: true,
+      attachments: { ...EMAIL_ATTACHMENTS_OFF, enabled: true },
+    });
+  });
+}
+
+// Open the page on `source`: an account or a folder, and what is set there.
+function openEmailPage(source) {
+  if (email) clearTimeout(email.timer);
+  email = {
+    ...source,
+    searching: false, // while a search or `email_headers` is answered
     error: null,
     matches: null, // [{ id, in_vault }] of the last search
     truncated: false,
@@ -86,12 +122,10 @@ export function openEmailFetch(account_id) {
   };
   // The filter form edits `email.filter` and `email.custom` in place.
   email.form = {
-    account: account_id, filter: email.filter, custom: email.custom, text: {},
+    account: email.account, filter: email.filter, custom: email.custom, text: {},
     withDate: true, onChange: emailFilterChanged, els: {},
   };
-  emailLabelCache.delete(account_id); // its labels as they are now
-  emailLabels(account_id);
-  openVaultOp('email', t('sidebar.fetch_email'));
+  openVaultOp('email', email.title);
   renderEmailPage();
   if (email.auto) emailSearch();
 }
@@ -114,7 +148,7 @@ store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vaul
 // have it.
 store.subscribe([state => state.accounts_rev, state => state.settings_rev], () => {
   if (!email) return;
-  if (!accounts.has(email.account)) return closeEmailPage();
+  if (email.account && !accounts.has(email.account)) return closeEmailPage();
   renderEmailSubtitle();
   fillEmailDate(email.form);
   renderEmailAttachmentsSection();
@@ -147,7 +181,7 @@ function emailLabels(account) {
   return entry;
 }
 
-// `email_search`'s answer: the matches replace the list.
+// A search's answer: the matches replace the list.
 function onEmailMatches(reply) {
   email.searching = false;
   email.error = null;
@@ -278,10 +312,15 @@ function emailSearch() {
   m.searching = true;
   m.error = null;
   scheduleRenderEmailMatches();
-  if (!canRun('email_search')) return;
-  rpcCall('email_search', { account: m.account, filter }, { channel: 'email_preview' }).then(reply => {
+  if (!canRun(emailSearchCommand())) return;
+  const from = m.folder ? { folder: m.folder.id } : { account: m.account };
+  rpcCall(emailSearchCommand(), { ...from, filter }, { channel: 'email_preview' }).then(reply => {
     if (email === m) onEmailMatches(reply);
   }, e => emailPreviewFailed(m, e));
+}
+
+function emailSearchCommand() {
+  return email.folder ? 'email_folder_search' : 'email_search';
 }
 
 store.subscribe(state => state.vault_state, vault_state => {
@@ -302,7 +341,13 @@ function emailSelect(which) {
   scheduleRenderEmailMatches();
 }
 
+// Whether `match` can be ticked: a folder's email in the vault can't.
+function emailCanTick(match) {
+  return !email.folder || !match.in_vault;
+}
+
 function emailToggle(id) {
+  if (!emailCanTick(email.matches.find(m => m.id === id))) return;
   if (email.selected.has(id)) email.selected.delete(id);
   else email.selected.add(id);
   scheduleRenderEmailMatches();
@@ -338,9 +383,10 @@ function emailSavedSettings(account) {
 }
 
 // Save `change` of the attachments: a fetch looks them up there. One that
-// wasn't saved is taken back, with why under Fetch.
+// wasn't saved is taken back, with why under Fetch. A folder's aren't kept.
 function emailSetFetch(change) {
   const m = email;
+  if (m.folder) return;
   m.fetchError = null;
   rpcCall('set_fetch_email', { account: m.account, ...change }).catch(e => {
     if (email !== m) return;
@@ -363,16 +409,22 @@ function emailCanFetch() {
     && !email.searching && !(email.auto && email.timer !== null);
 }
 
-// Fetch the selection; replacing bodies takes a second click on Fetch
+// Fetch or import the selection; replacing bodies takes a second click on Fetch
 // (`fillEmailFooter`). The account remembers the filter the list was read
 // with.
 function emailFetch() {
   if (!email || !emailCanFetch()) return;
   const replace = emailReplacing().map(m => m.id);
   const m = email;
+  const ids = m.matches.filter(match => m.selected.has(match.id)).map(match => match.id);
+  if (m.folder) {
+    // Answered once the import has ended, so the page doesn't wait for it.
+    rpcCall('email_folder_import', { folder: m.folder.id, files: ids, attachments: m.attachments, topics: topicsFor('') });
+    closeEmailPage();
+    return;
+  }
   m.fetchError = null;
   m.fetching = true;
-  const ids = m.matches.filter(match => m.selected.has(match.id)).map(match => match.id);
   const filter = m.listFilter ? JSON.parse(m.listFilter) : emailHostFilter();
   const args = {
     account: m.account, ids, replace, filter, auto_update: m.auto,
@@ -401,8 +453,8 @@ function renderEmailPage() {
 
   const head = newEl('div', 'page-head');
   els.subtitle = newEl('span', 'meta');
-  head.append(newEl('div', 'page-title', t('sidebar.fetch_email')), els.subtitle);
-  page.append(head, newEl('div', 'page-text', t('email.intro')));
+  head.append(newEl('div', 'page-title', email.title), els.subtitle);
+  page.append(head, newEl('div', 'page-text', email.folder ? t('import.emails_intro') : t('email.intro')));
 
   const grid = newEl('div', 'email__grid');
   const form = newEl('div', 'email__form');
@@ -440,6 +492,10 @@ function renderEmailPage() {
 }
 
 function renderEmailSubtitle() {
+  if (email.folder) {
+    email.els.subtitle.textContent = email.folder.name;
+    return;
+  }
   const account = accounts.get(email.account);
   const last = account?.fetch_email?.last_fetch;
   email.els.subtitle.textContent = [
@@ -451,11 +507,12 @@ function renderEmailSubtitle() {
 // ----------------------------------------------------------------------------
 // the filter form, of Fetch email and of an account's auto-sync
 //
-// `form`: { account (whose labels the "+" menu offers), filter (edited in
-// place), custom ({ from, to } of a custom date range), text (the text
-// inputs as typed, by key, so a form built again shows them as they were),
-// withDate (the Date row), onChange (called after every edit), els (filled
-// in here) }. Built once; its labels and its date are filled again in place.
+// `form`: { account (whose labels the "+" menu offers; null for a folder,
+// without the conditions only an account has), filter (edited in place),
+// custom ({ from, to } of a custom date range), text (the text inputs as
+// typed, by key, so a form built again shows them as they were), withDate
+// (the Date row), onChange (called after every edit), els (filled in here) }.
+// Built once; its labels and its date are filled again in place.
 
 function renderEmailFilterForm(form) {
   const els = form.els;
@@ -466,10 +523,10 @@ function renderEmailFilterForm(form) {
     return field;
   };
 
-  els.labels = row(t('email.labels'), newEl('div', 'form-field'));
+  if (form.account) els.labels = row(t('email.labels'), newEl('div', 'form-field'));
 
   const only = row(t('email.only'), newEl('div', 'form-field'));
-  for (const [key, name] of EMAIL_ONLY) {
+  for (const [key, name] of EMAIL_ONLY.filter(([key]) => form.account || key === 'attachment')) {
     const toggle = newEl('button', 'email__toggle', name);
     toggle.type = 'button';
     toggle.setAttribute('aria-pressed', String(!!form.filter[key]));
@@ -505,8 +562,10 @@ function renderEmailFilterForm(form) {
   if (form.withDate) els.date = row(t('docs.date'), newEl('div', 'form-field form-field--wrap'));
   box.append(rows);
 
-  buildEmailLabels(form);
-  fillEmailLabels(form);
+  if (form.account) {
+    buildEmailLabels(form);
+    fillEmailLabels(form);
+  }
   if (form.withDate) {
     buildEmailDate(form);
     fillEmailDate(form);
@@ -576,7 +635,7 @@ function buildEmailDate(form) {
   els.since.addEventListener('click', ev => {
     ev.stopPropagation();
     const lastFetch = accounts.get(form.account)?.fetch_email?.last_fetch;
-    showMenu(els.since, EMAIL_DATE_PRESETS.map(([key, label]) => {
+    showMenu(els.since, EMAIL_DATE_PRESETS.filter(([key]) => form.account || key !== 'last').map(([key, label]) => {
       const unavailable = key === 'last' && !lastFetch;
       return {
         label,
@@ -833,13 +892,14 @@ function buildEmailMatches() {
   els.truncated = newEl('div', 'note email__note');
 
   els.select = newEl('div', 'select-bar');
-  for (const [which, name] of [['new', t('email.select.new')], ['all', t('email.select.all')], ['none', t('email.select.none')]]) {
+  const picks = [['new', t('email.select.new')], ['all', t('email.select.all')], ['none', t('email.select.none')]];
+  for (const [which, name] of picks.filter(([which]) => !email.folder || which !== 'all')) {
     const button = newEl('button', '', name);
     button.type = 'button';
     button.addEventListener('click', () => emailSelect(which));
     els.select.append(button);
   }
-  els.select.append(newEl('span', 'select-bar__note', t('email.select_note')));
+  if (!email.folder) els.select.append(newEl('span', 'select-bar__note', t('email.select_note')));
 
   els.list = newEl('div', 'email__list');
   els.rows = keyedList(match => match.id, match => emailRow(match.id));
@@ -860,7 +920,7 @@ function renderEmailMatches() {
 
   const matches = email.matches;
   if (matches === null) {
-    const reading = canRun('email_search') ? t('email.reading_matches') : t('email.waiting');
+    const reading = canRun(emailSearchCommand()) ? t('email.reading_matches') : t('email.waiting');
     els.empty.textContent = email.searching ? reading : t('email.press_update');
     nodes.push(els.empty);
   } else {
@@ -910,6 +970,7 @@ function emailRow(id) {
     el.classList.toggle('email__row--loading', !header);
     el.classList.toggle('email__row--replace', selected && match.in_vault);
     el.setAttribute('aria-pressed', String(selected));
+    el.setAttribute('aria-disabled', String(!emailCanTick(match)));
     subject.textContent = header ? (header.subject || t('email.no_subject')) : '\u2026';
     date.textContent = header ? shortMonthDate(new Date(header.date)) : '';
     from.textContent = header ? emailSender(header.from) : '';
@@ -988,8 +1049,10 @@ function fillEmailFooter() {
   }
   // an armed button says so until it is pressed again or left
   if (!els.fetch.hasAttribute('data-armed')) {
-    els.fetch.textContent = email.fetching ? t('email.starting')
-      : email.attachments.enabled ? t('email.fetch_with_attachments', { n }) : t('email.fetch_n', { n });
+    const withFiles = email.attachments.enabled;
+    if (email.folder) els.fetch.textContent = withFiles ? t('import.emails_with_attachments', { n }) : t('import.emails_n', { n });
+    else if (email.fetching) els.fetch.textContent = t('email.starting');
+    else els.fetch.textContent = withFiles ? t('email.fetch_with_attachments', { n }) : t('email.fetch_n', { n });
   }
   els.fetch.disabled = !canFetch;
   els.replacing.textContent = t('email.replacing', { n: replacing });

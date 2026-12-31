@@ -48,6 +48,8 @@ watch (`features/import/files.js`); its menu's entries are in Go to too:
   original kept. The host keeps the folder as a watch that is neither saved nor
   listed, until another vault is opened; picked again meanwhile, its page is as
   it was left.
+- **Emails from a folder…** (`email_folder`, `email/folder.rs`): the folder
+  dialog, then Fetch email's page on that folder (`#email-folder`).
 
 **An email** (`email/files.rs`) becomes an entity in `Email/` as a fetched one
 does (`email.md#fetch-email`), its text converted, the `.eml` itself not kept.
@@ -69,6 +71,26 @@ in full once. An email is known by its Message-ID, so one fetched from an
 account isn't imported again, nor fetched after it was imported; one without
 is known by its file's SHA-256. When the document or email is deleted, the file
 can come in again.
+
+### Emails from a folder <a id="email-folder"></a>
+
+Import emails (`features/import/email.js`) is Fetch email's page
+(`email.md#fetch-email`) on the `.eml` files of a picked folder and its
+subfolders. What differs from an account:
+
+- **The filter**: from, to (Cc counts too), words, with attachment, and a date,
+  at first any. From and to match any part of the header. Every word has to be in
+  the subject, the text, the addresses or the attachments' names, as in the
+  search (`search::holds`); Gmail's operators mean nothing here.
+- **The list** has every email's header at once, newest first, at most 2000. Each
+  file is read in full on a worker, and again only once it has changed: what the
+  filter needs is kept until another vault is opened. A file that is no email is
+  left out.
+- **An email in the vault can't be ticked**: it is never replaced.
+- **Attachments** are on at first, with PDFs and images up to 10 MB. Nothing set on
+  the page is remembered.
+- **Import** closes the page and brings the emails in as File… does, as the job
+  "Importing files", with the attachments wanted.
 
 ## Notes of the vault <a id="notes"></a>
 
@@ -436,6 +458,7 @@ whichever watch imported it.
 | J4 | Add a bank account | "Add a bank account" → a new account's name, number, type, bank, or a vault's account picked (`renderNewAccountPane`) → folder typed, Browse or none → Add account (`addAccount`) | `create_watch {type: statements, folder?, patterns, account \| new_account}` → folder checked if given → the new account's fields checked, it is written (`entity`) → `.avelor/watches/watch_statements[_n].yaml` → `watch`, `ok {id}` | the account's card and source |
 | J5 | Import files | Import → File… → `importFiles` (`features/import/files.js`) | `import_files {topics}` → `on_ui` → the file dialog → job "Importing files": per file read on a worker, looked for by its SHA-256 (an email by its Message-ID), written → `entity`; the `notice`, `ok {imported}`; then `attachments::read_files` (G7's steps) | a document per file in `Scans/`, an email in `Email/` with its attachments, one alone shown |
 | J6 | Import from a folder | Import → Images or PDFs from a folder… → `importFolder` (`features/import/scans.js`) | `scan_folder {title, type, patterns, collect?}` → `on_ui` → the folder dialog → `ok {watch}`, then K1 with its `id` | Import scans or Import PDFs on the folder |
+| J7 | Import emails from a folder | Import → Emails from a folder… → `importEmails` (`features/import/email.js`) | `email_folder {title}` → `on_ui` → the folder dialog → `ok {folder}`, then `email_folder_search {folder, filter}` per filter edit (500 ms debounce, superseding) → the files read on a worker → `ok {matches, truncated, headers}`; Import → `email_folder_import {folder, files, attachments, topics}`, J5's job on them | Import emails on the folder; then an email per file in `Email/` with its attachments |
 | K1 | Open Import scans | the watch source's Import scans… or the watch pane's Import → `openScanImport` (`features/import/scans.js`) | `scan_list {watch}` → `ok {listed, files, job}`; `scan_previews` → `scan_preview` per file | file list, large preview |
 | K2 | Read | per file or Read all → `scanRead` | `scan_read {watch, files, again}` → the host checks the vault's model for reading (a PDF watch reads on without one) → `ok {job}`; one file after another on workers through `reader::read` → `scan_page` queued / reading (words) / read (words, title, encrypted) / failed; job events; `account` | text per page |
 | K3 | Stop reading | Stop (or the job card's Stop) | `cancel_job {id: job}` → remaining pages `stopped`, job ends | — |
