@@ -1,9 +1,10 @@
-// A gap of a trip's route filled (panel.md#route): one menu at the gap --
-// on the route, a Missing row of the blueprint, a gap's row on the
-// Timeline -- with a new one first, what is missing filled in (`makeNew`), a
-// single night marked a layover, then the events outside the trip at that
-// time, and a filter finding any other. A picked event joins the trip, takes the gap's kind if it has
-// none and the places it lacks, and its card shows, to finish there.
+// A gap of a trip's route filled (panel.md#route): one menu at the gap -- on
+// the route, a Missing row of the blueprint, a gap's row on the Timeline --
+// with a new one first, what is missing filled in (`makeNew`), a single night
+// marked a layover, then the events outside the trip at that time, and a
+// filter finding any other. A picked event joins the trip, takes the gap's
+// kind if it has none and the places it lacks, and its card shows, to finish
+// there.
 
 import { DATE_FORMAT, TIME_FORMAT, addDays, dayStart, localDay } from '../core/format.js';
 import { newGroup, rpcCall } from '../core/rpc.js';
@@ -43,8 +44,7 @@ export function fillGap(anchor, trip, gap) {
 // A menu at `anchor` (`head` over it): `items`, then under the head `near`
 // the events on the days `from` to before `to` by their starts (`none`
 // without one), and a filter that also finds any other by its title;
-// `skip(doc)` leaves an event out, `pick(doc)` takes the one picked. Also
-// When's An event\u2026 (features/when.js).
+// `skip(doc)` leaves an event out, `pick(doc)` takes the one picked.
 export function eventMenu(anchor, { items = [], head, near: nearHead, none, from, to, skip, pick }) {
   const others = [...entities.values()].filter(doc => doc.kind === 'event' && !isNaN(doc.date)
     && doc.event?.status !== 'cancelled' && !skip(doc));

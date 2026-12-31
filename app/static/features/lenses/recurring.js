@@ -1,13 +1,12 @@
-// The Bank lens's Recurring view (ui.md#bank): the fixed costs. The
-// recurring payments (vault.md#recurring) of the accounts in the scope --
-// under a project, those in it -- by category, income first, then the
-// costs, the largest first; each its schedule, its amount each time, a
-// month's and a year's (`perYear`, model/bank.js), and what is wrong with
-// it (missed and off occurrences, `occurrences`). Over them, a month's
-// income, fixed costs and what is left, each with a year's, and how many
-// occurrences were missed or off as far as the statements go. The ended
-// recurring payments are apart, in no sum. A row selects its recurring payment, its card in the
-// panel.
+// The Bank lens's Recurring view (ui.md#bank): the fixed costs. The recurring
+// payments (vault.md#recurring) of the accounts in the scope -- under a
+// project, those in it -- by category, income first, then the costs, the
+// largest first; each its schedule, its amount each time, a month's and a
+// year's (`perYear`, model/bank.js), and what is wrong with it (missed and
+// off occurrences, `occurrences`). Over them, a month's income, fixed costs
+// and what is left, each with a year's, and how many occurrences were missed
+// or off as far as the statements go. The ended recurring payments are apart,
+// in no sum. A row selects its recurring payment, its card in the panel.
 
 import { newEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_SHORT_MONTH, parseDate, signedAmount } from '../../core/format.js';
@@ -17,11 +16,11 @@ import { KIND_ICONS, iconEl } from '../../ui/icons.js';
 import { stat, stats } from '../../ui/page.js';
 import { scheduleText } from '../panel/schedule-field.js';
 
-// The recurring payments of `accounts` (entities) in the project `selected_project`
-// (all without one; none for No project): the running ones and the ended
-// ones, each `{ recurringPayment, amount, month, year, occurrences }` -- the amount
-// as of today and its sums, null for a schedule the page doesn't read; a
-// running one's occurrences (`occurrences`).
+// The recurring payments of `accounts` (entities) in the project
+// `selected_project` (all without one; none for No project): the running ones
+// and the ended ones, each `{ recurringPayment, amount, month, year,
+// occurrences }` -- the amount as of today and its sums, null for a schedule
+// the page doesn't read; a running one's occurrences (`occurrences`).
 export function recurringOf(accounts, selected_project) {
   const today = new Date();
   const ids = new Set(accounts.map(doc => doc.id));
@@ -38,8 +37,8 @@ export function recurringOf(accounts, selected_project) {
   return { current, ended };
 }
 
-// The view: the sums, then the recurring payments by category and the ended ones; or a
-// note while there are none.
+// The view: the sums, then the recurring payments by category and the ended
+// ones; or a note while there are none.
 export function renderRecurring({ current, ended }, accounts) {
   if (!current.length && !ended.length) {
     return [newEl('p', 'note bank__none', t('recurring.none'))];
@@ -113,9 +112,9 @@ function groupRow(name, count, month, year) {
   return row;
 }
 
-// A recurring payment: its icon and title, what is wrong with it, its account, its
-// schedule (and since when, or when it ended), its amount each time, a
-// month's and a year's.
+// A recurring payment: its icon and title, what is wrong with it, its
+// account, its schedule (and since when, or when it ended), its amount each
+// time, a month's and a year's.
 function recurringPaymentRow({ recurringPayment, amount, month, year, occurrences: list = [] }, ended) {
   const recurring = recurringPayment['recurring-payment'];
   const row = pressable(newEl('div', `list-row table__row bank__row${ended ? ' recurring-payments__row--ended' : ''}`));

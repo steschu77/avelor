@@ -39,14 +39,15 @@ import { sourceShown } from './source-shown.js';
 export const WATCH_READ_STEP = 'read';
 
 // The watch types (`type` in the watch file): how they show, what a new one
-// suggests, how a file is read (`read`, always the first step: `collect`
-// for pages joined into documents, `optional` if a file reads without a
-// model, `what` the model reads in a refusal's words, `used` in "Used by",
+// suggests, how a file is read (`read`, always the first step: `collect` for
+// pages joined into documents, `optional` if a file reads without a model,
+// `what` the model reads in a refusal's words, `used` in "Used by",
 // `previews` if the files have previews), the steps' notes and the import
 // page's title, blurb and a file's date (an image's taken, a PDF's date, the
-// earlier of its created and modified times either way). Account statements have none of these: each file
-// goes into the watch's bank account as it is (import.md#statements). A new
-// watch suggests the user's pictures or documents, on Linux under `~`.
+// earlier of its created and modified times either way). Account statements
+// have none of these: each file goes into the watch's bank account as it is
+// (import.md#statements). A new watch suggests the user's pictures or
+// documents, on Linux under `~`.
 const WATCH_HOME = navigator.platform.startsWith('Win') ? '%USERPROFILE%\\' : '~/';
 const WATCH_TYPES = [
   {
@@ -239,8 +240,7 @@ export function addBankAccount() {
   runAction('sources.add', 'statements');
 }
 
-// Sources with the watch `id`'s pane: its source's Settings...
-// (features/sidebar.js).
+// Sources with the watch `id`'s pane.
 export function openWatch(id) {
   watchError = null;
   runAction('sources.open', id);
@@ -272,8 +272,8 @@ function watchSaveFolder(watch, folder) {
   render();
 }
 
-// A watch's new name from its pill (features/sidebar.js), its folder's
-// while it is empty; a refusal is said in the status bar.
+// A watch's new name from its pill, its folder's while it is empty; a refusal
+// is said in the status bar.
 export function renameWatch(id, name) {
   watchSet(id, { name }, e => showError(watchErrorText(e)));
 }

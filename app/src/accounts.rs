@@ -1,10 +1,9 @@
-//! Accounts of both kinds (accounts.md): their files in the
-//! open vault's `.avelor/accounts/` (and an AI account's spend file beside its
-//! own), read in one pass when a vault opens; what
-//! the page gets about them (`accounts`, `account`, `account_removed`); and
-//! what both kinds do alike, disconnect and remove (api.md#google).
-//! Google accounts: `google::accounts`, `google`; AI accounts: `ai::accounts`,
-//! `ai`.
+//! Accounts of both kinds (accounts.md): their files in the open vault's
+//! `.avelor/accounts/` (and an AI account's spend file beside its own), read
+//! in one pass when a vault opens; what the page gets about them (`accounts`,
+//! `account`, `account_removed`); and what both kinds do alike, disconnect
+//! and remove (api.md#google). Google accounts: `google::accounts`, `google`;
+//! AI accounts: `ai::accounts`, `ai`.
 
 use std::fs;
 use std::path::{Path, PathBuf};

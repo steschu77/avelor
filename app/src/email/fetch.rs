@@ -421,8 +421,8 @@ struct Remembered {
 }
 
 // ----------------------------------------------------------------------------
-/// Store the page's filter and mode in the account file (best effort: a failed save only costs the pre-filled form next
-/// time).
+/// Store the page's filter and mode in the account file (best effort: a
+/// failed save only costs the pre-filled form next time).
 fn remember_settings(app: &mut App, account: Id, remembered: Remembered) {
     let remembered = app.google.update(account, |account| {
         let email = account.fetch_email_mut();

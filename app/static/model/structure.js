@@ -4,9 +4,6 @@
 // selection (`commitExistingSelection`, model/selection.js); joining and
 // leaving threads and projects, labels, links and the entity edits as
 // requests of their own (`joinThread`, ..., `editEntity`).
-// The panel's drops and buttons (features/panel/panel.js), the table, the
-// sidebar and the project header (features/sidebar.js, features/header.js)
-// and the Linked tab send them.
 
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
@@ -112,10 +109,10 @@ export function joinThread(doc_id, thread_id) {
 }
 
 // ----------------------------------------------------------------------------
-// Removes `doc_id` from `thread_id` (Remove from thread in its card's
-// menu, or the card dragged onto the table). A thread left with fewer than two members
-// is dissolved by the host. See `selectionWithout` for what is selected
-// afterwards.
+// Removes `doc_id` from `thread_id` (Remove from thread in its card's menu,
+// or the card dragged onto the table). A thread left with fewer than two
+// members is dissolved by the host. See `selectionWithout` for what is
+// selected afterwards.
 export function leaveThread(doc_id, thread_id) {
   const doc = entities.get(doc_id);
   if (!doc || !thread_id || !doc.threads?.includes(thread_id)) return;
@@ -178,16 +175,16 @@ export function setTitle(id, title, select = () => store.getState()) {
   editEntity(id, { title }, undefined, select);
 }
 
-// Link the transaction `transaction` of the statement `statement` to `to`, null to
-// remove its link; the host writes the statement and pushes it back. The
-// selection stays.
+// Link the transaction `transaction` of the statement `statement` to `to`,
+// null to remove its link; the host writes the statement and pushes it back.
+// The selection stays.
 export function setTransactionLink(statement, transaction, to, step = undefined) {
   return structureCall('set_transaction_link', { id: statement, transaction, to }, () => store.getState(), step);
 }
 
-// Unpair the transfer whose half is the transaction `transaction` of the statement
-// `statement`: both halves count in In and Out again. The host writes both
-// statements and pushes them back. The selection stays.
+// Unpair the transfer whose half is the transaction `transaction` of the
+// statement `statement`: both halves count in In and Out again. The host
+// writes both statements and pushes them back. The selection stays.
 export function unpairTransfer(statement, transaction) {
   structureCall('unpair_transfer', { id: statement, transaction }, () => store.getState());
 }
@@ -199,10 +196,10 @@ export function pairTransfer(statement, transaction, other) {
   structureCall('pair_transfer', { id: statement, transaction, other }, () => store.getState());
 }
 
-// Put the transactions `transactions` (`{ id: statement, transaction }` each) into the
-// recurring payment `to`, null taking them out of theirs; the host writes
-// each statement once and pushes it back. The selection stays. `step`: the
-// group it is one step with (`newGroup`).
+// Put the transactions `transactions` (`{ id: statement, transaction }` each)
+// into the recurring payment `to`, null taking them out of theirs; the host
+// writes each statement once and pushes it back. The selection stays. `step`:
+// the group it is one step with (`newGroup`).
 export function setTransactionRecurringPayment(transactions, to, step = undefined) {
   structureCall('set_transaction_recurring_payment', { transactions, to }, () => store.getState(), step);
 }
@@ -231,13 +228,13 @@ export function setProject(id, project, step = undefined) {
 
 // Write `change` to the entity `id` (`edit_entities`, api.md#structure): any
 // entity's `{title}`, `{starred}`, `{archived}`, `{labels}`, `{link}` or
-// `{project: {join | leave}}`, a document's `{type}`, a task's
-// `{task: {status | due | assignee}}`, an event's fields `{event: {...}}` (a trip's, panel.md#trip-fields; a work
-// calendar's `work`), or a calendar's `{calendar: {"work-of"}}` (the
-// Sources page), null removing it. The host pushes the entity back, which
-// the cards, the lenses and the dashboard follow; the selection stays as it
-// is, published again only with `select` (`structureCall`). `step`: the group
-// it is one step with (`newGroup`).
+// `{project: {join | leave}}`, a document's `{type}`, a task's `{task:
+// {status | due | assignee}}`, an event's fields `{event: {...}}` (a trip's,
+// panel.md#trip-fields; a work calendar's `work`), or a calendar's
+// `{calendar: {"work-of"}}` (the Sources page), null removing it. The host
+// pushes the entity back, which the cards, the lenses and the dashboard
+// follow; the selection stays as it is, published again only with `select`
+// (`structureCall`). `step`: the group it is one step with (`newGroup`).
 export function editEntity(id, change, step = undefined, select = null) {
   return structureCall('edit_entities', { ids: [id], change }, select, step);
 }

@@ -326,8 +326,7 @@ export function withKey(object, key, value) {
 
 // Write the sketch of the trip `id` as `change(sketch)` makes it, from its
 // block as the host last pushed it (an edit line outlives one write); a
-// sketch left empty goes, a journey home without a means too. Also When's
-// window and length (features/when.js).
+// sketch left empty goes, a journey home without a means too.
 export function writeSketch(id, change) {
   const project = projects.get(id)?.project;
   if (!project) return;
@@ -337,8 +336,7 @@ export function writeSketch(id, change) {
   setProject(id, withKey(project, 'sketch', Object.keys(sketch).length ? sketch : null));
 }
 
-// A text input of an edit line; `key` finds it again once it is drawn
-// anew. Also When's (features/when.js).
+// A text input of an edit line; `key` finds it again once it is drawn anew.
 export function editInput(value, label, key) {
   const input = newEl('input', 'form-input bp__input');
   input.type = 'text';

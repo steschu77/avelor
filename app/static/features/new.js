@@ -1,9 +1,10 @@
 // New: a menu of the types the app makes -- at the vault panel's New, or
-// Ctrl+N -- each made at once, its card in the side panel (model/new-entry.js,
-// panel.md#new-entries); and the Tasks tab of the panel's context column, the
-// subtasks of what the panel shows and the tasks linked to it (a card's Task
-// button opens it), whose + Subtask or + Task makes one more. "+ Task from this" of an assistant reply
-// runs the `task.with` action (`newTaskWith`).
+// Ctrl+N -- each made at once, its card in the side panel
+// (model/new-entry.js, panel.md#new-entries); and the Tasks tab of the
+// panel's context column, the subtasks of what the panel shows and the tasks
+// linked to it (a card's Task button opens it), whose + Subtask or + Task
+// makes one more. "+ Task from this" of an assistant reply runs the
+// `task.with` action (`newTaskWith`).
 
 import { $, newEl, oncePerFrame } from '../core/dom.js';
 import { dayStart, localDay } from '../core/format.js';
@@ -22,8 +23,9 @@ import { byDoneDesc, byDue, taskWhen } from './dashboard/cards.js';
 import { linkedRow } from './linked.js';
 import { askForVault } from './welcome.js';
 
-// The types New makes: their derived kind, a contact's `type`, which stays
-// as it is made (vault.md#contact), what Go to calls it (`command`, `also`) and the folder the host writes them into (shown only; av-vault's
+// The types New makes: their derived kind, a contact's `type`, which stays as
+// it is made (vault.md#contact), what Go to calls it (`command`, `also`) and
+// the folder the host writes them into (shown only; av-vault's
 // `schema::layout` decides).
 const NEW_TYPES = [
   { kind: 'document', name: t('kind.document'), command: t('new.document'), also: t('new.document_also'), folder: 'Documents' },
@@ -70,7 +72,7 @@ function tellIfHidden(id) {
   if (doc && !matchesFilter(doc)) informCreated(id, doc.title || t('untitled'));
 }
 
-// New event on the day `day` (the day view's, features/panel/panel.js).
+// New event on the day `day`.
 registerAction({
   id: 'new.event',
   when: vaultOpen,
@@ -79,7 +81,7 @@ registerAction({
 
 // The types as a menu's items, or a `kind`'s alone (the People lens's New
 // contact); `prefill`: what the new one starts with (`newEntryArgs`), a
-// project's New here its project (features/projects.js).
+// project's New here its project.
 export function newTypeItems(prefill = {}, kind = null) {
   return NEW_TYPES.filter(type => !kind || type.kind === kind).map(type => ({
     label: type.name,
@@ -176,11 +178,10 @@ function newSubtask(parent) {
   makeNew('task', { subtask_of: parent, projects: projectsFor(parent), beside: true });
 }
 
-// An assistant reply's "+ Task from this" (features/assistant/chat.js,
-// the `task.with` action): a task for `target`, what the panel shows if not
-// given ('' for nothing: the Assistant lens's), the reply's `html` its
-// body; `personal` (a reply showing personal values) makes it `masked`. The
-// conversation stays where it is.
+// An assistant reply's "+ Task from this" (the `task.with` action): a task
+// for `target`, what the panel shows if not given ('' for nothing: the
+// Assistant lens's), the reply's `html` its body; `personal` (a reply showing
+// personal values) makes it `masked`. The conversation stays where it is.
 function newTaskWith(html, personal = false, target = contextTarget(store.getState())) {
   newTaskFor(target, { html, ...(personal && { classification: 'masked' }) });
 }

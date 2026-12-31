@@ -32,7 +32,8 @@ export const store = createStore({
   // level: 'error' | 'info', entity? }; always replaced
   notices: [],
   // files changed outside the app, oldest first, each asked about in the
-  // conflict dialog (features/conflict.js): { id, content, changed }; always replaced
+  // conflict dialog (features/conflict.js): { id, content, changed }; always
+  // replaced
   conflicts: [],
   // the ids of the documents with unsaved edits (`setDirty`,
   // model/documents.js): a Set, always replaced, never mutated
@@ -80,7 +81,8 @@ export const store = createStore({
   selected_day: dayStart(new Date()), // the day the calendar's panel shows (features/lenses/calendar.js)
   selected_lens: 'dashboard', // the lens shown; the one shown last comes back on start (`restoreLens`)
   files_total: 0,
-  // the Documents lens's order; `kind` is the last tiebreak, no column sorts by it
+  // the Documents lens's order; `kind` is the last tiebreak, no column sorts
+  // by it
   sort_state: [
     { key: 'date', dir: 'desc' },
     { key: 'title', dir: 'asc' },

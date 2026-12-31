@@ -1,11 +1,11 @@
 // Schedules (vault.md#event, vault.md#recurring): the RFC 5545 lines of an
 // event's or a recurring payment's `schedule` (`RRULE:`, `EXDATE:`, as Google
 // keeps them), expanded on the wall clock from the first start -- in the
-// event's zone, else this PC's -- so 10:00 stays 10:00 across DST there. Supported: FREQ DAILY/WEEKLY/MONTHLY/YEARLY with
-// INTERVAL, COUNT, UNTIL, BYDAY (weekdays; with an ordinal such as 2TU or
-// -1FR in a month), BYMONTHDAY, BYMONTH, and EXDATE. Any other rule shows the
-// first occurrence only. For the calendar (model/calendar.js) and the
-// recurring payments (model/bank.js).
+// event's zone, else this PC's -- so 10:00 stays 10:00 across DST there.
+// Supported: FREQ DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL,
+// BYDAY (weekdays; with an ordinal such as 2TU or -1FR in a month),
+// BYMONTHDAY, BYMONTH, and EXDATE. Any other rule shows the first occurrence
+// only.
 
 import { isoInstant, localDay, zonedInstant, zonedTime } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -198,10 +198,9 @@ export function dayKey(date) {
 }
 
 // ----------------------------------------------------------------------------
-// A recurring payment's schedule (model/bank.js): a period picked
-// (`PERIODS`) and a week's days or its day as one RRULE line
-// (`scheduleLine`, `periodOf`), and how many times a year a schedule repeats
-// (`timesAYear`).
+// A recurring payment's schedule: a period picked (`PERIODS`) and a week's
+// days or its day as one RRULE line (`scheduleLine`, `periodOf`), and how
+// many times a year a schedule repeats (`timesAYear`).
 export const PERIODS = [
   ['week', t('period.week')], ['month', t('period.month')], ['quarter', t('period.quarter')], ['half', t('period.half')],
   ['year', t('period.year')],

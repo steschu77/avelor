@@ -227,10 +227,10 @@ store.subscribe(state => state.vault_expanded, vault_expanded => {
   applyVaultLayout();
 });
 
-// A page item is highlighted only while its page is shown; a click opens
-// its page, and Esc closes it. A tab of Settings is one too, its icon only for
-// Go to. Sources, AI models and Vault stay while a
-// vault opens (Rebuild index opens the same one again).
+// A page item is highlighted only while its page is shown; a click opens its
+// page, and Esc closes it. A tab of Settings is one too, its icon only for Go
+// to. Sources, AI models and Vault stay while a vault opens (Rebuild index
+// opens the same one again).
 const vaultOpNavs = sidebar.querySelectorAll('[data-vault-op]');
 const NOT_OF_A_VAULT = new Set(['sources', 'models', 'vault']);
 for (const nav of vaultOpNavs) {

@@ -1,9 +1,7 @@
 // The sources (ui.md#vault-panel): what was made in the app, each enabled
-// folder watch's, each connected account's; the vault panel lists them
-// (features/sidebar.js), the lens head names the one filtering
-// (features/header.js), a job's result shows their entries (`sources.show`),
-// "+ Source" sets up another (`addSourceItems`). An account's without a row
-// filters no more.
+// folder watch's, each connected account's. A job's result shows their
+// entries (`sources.show`), "+ Source" sets up another (`addSourceItems`). An
+// account's without a row filters no more.
 
 import { registerAction, runAction } from '../core/actions.js';
 import { rpcCall } from '../core/rpc.js';
@@ -36,8 +34,9 @@ export function readsContacts(account) {
 }
 
 // Sources: what a connected account feeds into the vault. Email and contacts
-// follow the granted access; calendars are the ones checked on its
-// pane (`account.calendars`), task lists likewise (`account.task_lists`). `autoSync`: the host syncs it on its own.
+// follow the granted access; calendars are the ones checked on its pane
+// (`account.calendars`), task lists likewise (`account.task_lists`).
+// `autoSync`: the host syncs it on its own.
 export function accountSources(account) {
   if (account.kind !== 'google' || account.status !== 'connected') return [];
   const { id, scope = {}, email = t('sidebar.email') } = account;
@@ -80,10 +79,10 @@ export function accountSources(account) {
 }
 
 // What "+ Source" offers, and the Getting started card's Add source...
-// (features/dashboard/setup.js): each opens Sources
-// at a new one's pane: Google's sign-in, a watch of images or PDFs, a bank
-// account. Nothing is made until it is finished there; an entry's source
-// stays the one it came in by.
+// (features/dashboard/setup.js): each opens Sources at a new one's pane:
+// Google's sign-in, a watch of images or PDFs, a bank account. Nothing is
+// made until it is finished there; an entry's source stays the one it came in
+// by.
 export function addSourceItems() {
   return [
     { label: t('source.add.email'), icon: KIND_ICONS.email.icon, run: () => runAction('sources.add', 'google') },
@@ -112,11 +111,11 @@ function syncNow(cmd, args, name) {
   });
 }
 
-// The entries of the source `key` (a job's result, through the
-// `sources.show` action): the vault panel filtered to it, in the lens they
-// live in -- a bank account's in Bank, a calendar's in the Calendar, a
-// task list's on the Dashboard (its Tasks card), an
-// account's contacts in People, any other's in Documents.
+// The entries of the source `key` (a job's result, through the `sources.show`
+// action): the vault panel filtered to it, in the lens they live in -- a bank
+// account's in Bank, a calendar's in the Calendar, a task list's on the
+// Dashboard (its Tasks card), an account's contacts in People, any other's in
+// Documents.
 function showSource(key) {
   selectFilter({ selected_source: key, selected_lens: lensOf(key) });
 }

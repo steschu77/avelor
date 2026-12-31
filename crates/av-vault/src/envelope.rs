@@ -1,9 +1,8 @@
 //! YAML envelope: splitting, parsing, and composing.
 //!
-//! The envelope models the common keys from
-//! vault.md#metadata. Unknown
-//! keys are preserved verbatim in `extra` so round-tripping a document
-//! through the app never loses user data.
+//! The envelope models the common keys from vault.md#metadata. Unknown keys
+//! are preserved verbatim in `extra` so round-tripping a document through the
+//! app never loses user data.
 
 use core::fmt;
 use std::collections::BTreeMap;

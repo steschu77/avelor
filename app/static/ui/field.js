@@ -1,5 +1,4 @@
-// Editing in place: the pen, a title where it shows (its `onEditEnd` also
-// ends the sidebar's renames, features/sidebar.js), the Workspace pages'
+// Editing in place: the pen, a title where it shows, the Workspace pages'
 // editable fields with the edits under way (`fieldEdits`) and their list of
 // patterns, and blocks of rows drawn anew that keep what is typed and the
 // focus (`drawRows`).
@@ -72,9 +71,8 @@ export function editTextInPlace(el, current, commit, focus = undefined) {
 }
 
 // ----------------------------------------------------------------------------
-// An input of a card's details block (features/panel/details.js), of
-// `type`, holding `value`; `key` finds it again once the block is drawn
-// anew.
+// An input of a card's details block, of `type`, holding `value`; `key` finds
+// it again once the block is drawn anew.
 export function fieldInput(type, key, value, className) {
   const input = newEl('input', className);
   input.type = type;
@@ -359,9 +357,9 @@ function makePenInput(f) {
 // separated by commas). `onChange(patterns)` gets the list as changed. A
 // watch's file types, and the attachments an email filter saves. Kept in
 // `field` (a form row's field, which holds nothing else), the input named
-// `name`: `patternField` builds it, `fillPatternField` places a chip per pattern, kept by pattern,
-// before the input, which stays. Enter adds to the patterns filled last and
-// empties the input.
+// `name`: `patternField` builds it, `fillPatternField` places a chip per
+// pattern, kept by pattern, before the input, which stays. Enter adds to the
+// patterns filled last and empties the input.
 export function patternField(field, name, owner, onChange) {
   const f = { field, key: fieldEditKey(owner, 'pattern'), onChange, patterns: [], chips: keyedList(pattern => pattern, pattern => patternChip(f, pattern)) };
   const input = newEl('input', 'form-input mono mono--small');

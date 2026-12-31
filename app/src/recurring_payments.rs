@@ -50,10 +50,10 @@ pub(crate) struct NewRecurringPayment {
 }
 
 // ----------------------------------------------------------------------------
-/// `create_recurring_payment {title, recurring_payment, linked_to?, projects?, labels?}`:
-/// a new recurring payment in `Accounts/`, dated its first occurrence.
-/// Answers `{id}`; `invalid_argument` names what is missing or wrong
-/// (`check`), or `linked_to` for an entity the vault doesn't have.
+/// `create_recurring_payment {title, recurring_payment, linked_to?,
+/// projects?, labels?}`: a new recurring payment in `Accounts/`, dated its
+/// first occurrence. Answers `{id}`; `invalid_argument` names what is missing
+/// or wrong (`check`), or `linked_to` for an entity the vault doesn't have.
 pub fn create_recurring_payment(app: &mut App, req: Req, new: NewRecurringPayment) {
     let title = new.title.trim().to_string();
     if title.is_empty() {

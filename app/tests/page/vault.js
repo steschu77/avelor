@@ -7,8 +7,8 @@ import { store } from '../../static/model/state.js';
 
 const UNFILTERED = { selected_project: null, selected_source: null, selected_labels: [], word_filter: null };
 
-// The vault of `metas`, each an entity, a project or a thread as its event brings it
-// (api.md#events), in place of the one before.
+// The vault of `metas`, each an entity, a project or a thread as its event
+// brings it (api.md#events), in place of the one before.
 export function vault(...metas) {
   entities.clear();
   aliases.clear();

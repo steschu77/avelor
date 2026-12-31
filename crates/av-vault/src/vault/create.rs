@@ -73,10 +73,10 @@ impl Index {
     // entity's in-memory state, so the index always matches the disk.
 
     // ------------------------------------------------------------------------
-    /// Create a new thread titled `title` with `members` as its members;
-    /// its id is the first of `changes.created`. It has no projects of its own: its
-    /// projects are its members' (vault.md#thread). The thread's file gets
-    /// its generated name (`filename::generated_name`) in the first
+    /// Create a new thread titled `title` with `members` as its members; its
+    /// id is the first of `changes.created`. It has no projects of its own:
+    /// its projects are its members' (vault.md#thread). The thread's file
+    /// gets its generated name (`filename::generated_name`) in the first
     /// member's folder, and is never written over an existing file.
     pub fn create_thread(
         &mut self,
@@ -151,14 +151,14 @@ impl Index {
     /// Make the entity `new` (New in the app): a document, task, event,
     /// contact, list or record, as its roles derive -- the other types have
     /// flows of their own, and are refused. It is created here (`created:
-    /// {}`), a list or record as YAML without a body, the others as
-    /// markdown, in the conventional folder of its type
-    /// ([`layout`]). Its `date` is an event's start, else the one given,
-    /// else now. Nothing is written if an event has no start or names a
-    /// calendar that isn't one of the vault's, a task a list that isn't
-    /// one, one of `projects` isn't a project, `linked_to` isn't in the vault, a task is to be a subtask of
-    /// anything but a task that is none itself, a message block names threads
-    /// (a thread's own command adds them), or its `fields` reach more than its
+    /// {}`), a list or record as YAML without a body, the others as markdown,
+    /// in the conventional folder of its type ([`layout`]). Its `date` is an
+    /// event's start, else the one given, else now. Nothing is written if an
+    /// event has no start or names a calendar that isn't one of the vault's,
+    /// a task a list that isn't one, one of `projects` isn't a project,
+    /// `linked_to` isn't in the vault, a task is to be a subtask of anything
+    /// but a task that is none itself, a message block names threads (a
+    /// thread's own command adds them), or its `fields` reach more than its
     /// own fields, or its `id` is in the vault.
     pub fn create_new(&mut self, new: NewEntity, changes: &mut Changes) -> Result<Id> {
         let invalid = |arg: &str| Error::InvalidArgument { arg: arg.into() };
@@ -367,9 +367,10 @@ impl Index {
     /// After a save of `id`, whose original was at `was` in its folder before
     /// it: the original gets the name that goes with its document's
     /// ([`filename::original_renamed`]), and `original.file` (a contact's
-    /// `photo`) says where it is. The original is the file the document names, if there is one,
-    /// else the one at `was`: an Undo puts back a name its file doesn't have
-    /// yet. A rename that fails leaves the original where it is, in the log.
+    /// `photo`) says where it is. The original is the file the document
+    /// names, if there is one, else the one at `was`: an Undo puts back a
+    /// name its file doesn't have yet. A rename that fails leaves the
+    /// original where it is, in the log.
     pub(super) fn follow_original(&mut self, id: &Id, was: &str) {
         let Some(entry) = self.exact(id) else {
             return;

@@ -92,12 +92,13 @@ const fn flat(input: f64, output: f64) -> Price {
     Price::new(input, output, input, input)
 }
 
-/// List prices, standard tier, from the providers' pricing pages. A model
-/// id matches its entry exactly, as a dated version or as `-latest`
+/// List prices, standard tier, from the providers' pricing pages. A model id
+/// matches its entry exactly, as a dated version or as `-latest`
 /// (`matches_id`); the longest entry wins. Any other model, a new minor
-/// version too (`claude-opus-5-6`), has no price: they may cost differently. Below a provider's long-context threshold: Gemini's
-/// 200k tokens, OpenAI's 272k, Claude Haiku 5.5's 100k. A price that changes
-/// on a date is the later one.
+/// version too (`claude-opus-5-6`), has no price: they may cost differently.
+/// Below a provider's long-context threshold: Gemini's 200k tokens, OpenAI's
+/// 272k, Claude Haiku 5.5's 100k. A price that changes on a date is the later
+/// one.
 const PRICES: &[(Provider, &str, Price)] = &[
     (
         Provider::Anthropic,

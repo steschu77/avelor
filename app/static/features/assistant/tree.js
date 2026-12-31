@@ -2,10 +2,9 @@
 // messages (or an already-filtered array) and a childrenIdx built by
 // `childrenByParent`. Kept framework-free like markdown.js/cache.js.
 //
-// Threads are flat, date-ordered lists (vault.md#thread). The
-// parent tree, active leaf, and sibling navigation belong to conversations
-// ("Conversation"): a chat (features/assistant/chat.js) uses these helpers, with
-// messages keyed by `id`.
+// Threads are flat, date-ordered lists (vault.md#thread). The parent tree,
+// active leaf, and sibling navigation belong to conversations
+// ("Conversation"): their messages are keyed by `id`.
 
 // ----------------------------------------------------------------------------
 // Group one conversation's messages by their `parent` id (a missing parent

@@ -1,6 +1,7 @@
-// The pages of the expanded vault area (ui.md#layout). A page registers what Esc and
-// Ctrl+Enter do on it (ui.md#keys-and-actions); `replaceVaultPage` shows it in
-// place of the one shown as it opens, and a change fills the page in place.
+// The pages of the expanded vault area (ui.md#layout). A page registers what
+// Esc and Ctrl+Enter do on it (ui.md#keys-and-actions); `replaceVaultPage`
+// shows it in place of the one shown as it opens, and a change fills the page
+// in place.
 
 import { $, newEl, oncePerFrame, placeChildren } from '../core/dom.js';
 import { registerAction } from '../core/actions.js';

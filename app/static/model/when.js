@@ -115,8 +115,8 @@ function laneOf(lane, index, from, to, works) {
   return { key: index === null ? `work:${lane.calendar}` : `lane:${index}`, index, name, icon, source, work, counts, spans };
 }
 
-// The calendar `id`'s all-day events from `from` to before `end`, a recurring event
-// as its occurrences there; timed ones limit no days.
+// The calendar `id`'s all-day events from `from` to before `end`, a recurring
+// event as its occurrences there; timed ones limit no days.
 function calendarEvents(id, from, end) {
   const events = [...entities.values()].filter(doc => doc.kind === 'event' && doc.date && doc.all_day
     && doc.event?.calendar === id && doc.event?.status !== 'cancelled');

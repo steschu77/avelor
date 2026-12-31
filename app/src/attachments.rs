@@ -320,10 +320,10 @@ fn pump(app: &mut App, job: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// The document `id` of the kind `kind` was read with `engine`: write its text, or count the failure; then
-/// the next. A failure that would meet every document pauses the read, this
-/// one left for then (`ReadError::meets_all`). Ignored if the read is gone
-/// (stopped).
+/// The document `id` of the kind `kind` was read with `engine`: write its
+/// text, or count the failure; then the next. A failure that would meet every
+/// document pauses the read, this one left for then (`ReadError::meets_all`).
+/// Ignored if the read is gone (stopped).
 fn on_read(
     app: &mut App,
     job: Id,
@@ -447,9 +447,9 @@ fn stop(app: &mut App, job: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// The read `job` is done, stopped or off now: unless it was stopped, the analysis it
-/// was handed starts; then the job ends with its summary, records what it
-/// spent, and tells the failures in one notice.
+/// The read `job` is done, stopped or off now: unless it was stopped, the
+/// analysis it was handed starts; then the job ends with its summary, records
+/// what it spent, and tells the failures in one notice.
 fn finish(app: &mut App, job: Id) {
     let Some(read) = app.attachments.reads.remove(&job) else {
         return;

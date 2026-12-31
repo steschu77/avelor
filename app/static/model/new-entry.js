@@ -25,13 +25,13 @@ export function titleHint(kind) {
 // task, event, contact, list, record): in the project selected in the
 // sidebar, an event today from 9:00 to 10:00 in this PC's zone, in that
 // project's calendar if it can take new events, else in the one picked for
-// them (`newEventCalendar`), a task in the task list selected there, a subtask
-// in its parent's, if Google lets it be changed (`writableTaskList`). `prefill`: an event's `day`, or fields of its
-// block (`event`: a gap's stay or journey, features/gaps.js); a contact's
-// `type`; the `project`
-// it starts in, in place of the selected one (a project's New here,
-// features/projects.js), or its `projects`; what it is `linked_to`; the task
-// it is a `subtask_of`; its body as `html`; its `classification`.
+// them (`newEventCalendar`), a task in the task list selected there, a
+// subtask in its parent's, if Google lets it be changed (`writableTaskList`).
+// `prefill`: an event's `day`, or fields of its block (`event`: a gap's stay
+// or journey); a contact's `type`; the `project` it starts in, in place of
+// the selected one (a project's New here), or its `projects`; what it is
+// `linked_to`; the task it is a `subtask_of`; its body as `html`; its
+// `classification`.
 function newEntryArgs(kind, prefill = {}) {
   const scope = prefill.project ?? projectScope();
   const args = { roles: rolesOf(kind, scope, prefill), title: '', projects: prefill.projects ?? (scope ? [scope] : []), labels: [] };
@@ -66,9 +66,9 @@ let making = false; // New was picked and the host hasn't answered yet
 let before = null; // the selection the new entity's card took the place of
 
 // Make a new `kind` with `prefill` (`newEntryArgs`) and show its card,
-// selected; with `beside` (+ Task, features/new.js) over the entry shown,
-// which stays selected, so what is beside it stays about it, and shows again
-// once the card is left.
+// selected; with `beside` (+ Task) over the entry shown, which stays
+// selected, so what is beside it stays about it, and shows again once the
+// card is left.
 export async function makeNew(kind, { beside = false, ...prefill } = {}) {
   if (making) return;
   making = true;
@@ -106,8 +106,8 @@ export async function duplicateEntity(id) {
   }
 }
 
-// Show the entity `id`, made by a command of its own (New recurring payment,
-// features/panel/recurring-payment.js), as a new one.
+// Show the entity `id`, made by a command of its own (New recurring payment),
+// as a new one.
 export function openNew(id) {
   open(id, false);
 }

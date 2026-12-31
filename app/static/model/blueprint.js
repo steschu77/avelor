@@ -1,8 +1,8 @@
 // The shipped blueprints (vault.md#project, blueprints.rs), from the page's
-// data block (#blueprints, page.rs): what New project offers, and the block
-// a project of one starts with. A project's facts as its header shows them
+// data block (#blueprints, page.rs): what New project offers, and the block a
+// project of one starts with. A project's facts as its header shows them
 // (`factsOf`), and what its checks find (`checksOf`): the gaps, the next
-// steps and how far it is (features/blueprint.js).
+// steps and how far it is.
 
 import { $ } from '../core/dom.js';
 import { addDays, addMonths, dayStart, parseDate } from '../core/format.js';
@@ -30,8 +30,8 @@ export function newProjectBlock(blueprint) {
 }
 
 // The block `project` with the shipped `blueprint` put on, as a project
-// without one gets it (features/header.js): its name, and the checks and
-// labels it brings that the block lacks; what the block has stays.
+// without one gets it: its name, and the checks and labels it brings that the
+// block lacks; what the block has stays.
 export function withBlueprint(project, blueprint) {
   const block = newProjectBlock(blueprint);
   const union = (had = [], more = []) => [...new Set([...had, ...more])];

@@ -304,8 +304,9 @@ function onDocSaved(doc_id, seq, source, html) {
   if (root) refreshDirty(doc_id);
   else if (current) setDirty(doc_id, false);
   // A stale reply's html is never shown (saving.md#staleness), and a live
-  // document is never replaced while being edited (saving.md#live-document): both this and the
-  // cache subscription in `bindDocContent` go through a full `setHTML()`.
+  // document is never replaced while being edited (saving.md#live-document):
+  // both this and the cache subscription in `bindDocContent` go through a
+  // full `setHTML()`.
   if (!current) return;
   if (isEditing(doc_id)) return;
   docContent.update(doc_id, { source, html });
@@ -365,11 +366,12 @@ export function forgetDocument(id) {
   sentMarkdown.delete(id);
 }
 
-// Another vault opens (`forgetVault`, model/events.js). No editor of the
-// old vault saves any more: its edits were saved before the switch
-// (`switchVault`, features/workspace/vault.js), and the open vault is another one now. The
-// cards and the project description torn down after this find no root to
-// save (`trySave`). An unanswered conflict was about the old vault's files.
+// Another vault opens (`forgetVault`, model/events.js). No editor of the old
+// vault saves any more: its edits were saved before the switch
+// (`switchVault`, features/workspace/vault.js), and the open vault is another
+// one now. The cards and the project description torn down after this find no
+// root to save (`trySave`). An unanswered conflict was about the old vault's
+// files.
 export function forgetDocuments() {
   editorRoots.clear();
   for (const map of [editSeq, baseline, sentMarkdown, autosaves, conflicted]) map.clear();

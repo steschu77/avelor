@@ -42,9 +42,9 @@ const TEXTS_ALONE = 30; // narrowed to the text
 const MORE = 50;
 
 // Everything that has a name, as it is now: the entries (every entity but a
-// calendar or a task list, and the threads), each `here` while it is in the vault panel's
-// filter, if there is one; the places and the commands, the actions with one
-// (core/actions.js); the keys, in their groups.
+// calendar or a task list, and the threads), each `here` while it is in the
+// vault panel's filter, if there is one; the places and the commands, the
+// actions with one (core/actions.js); the keys, in their groups.
 export function collect() {
   const state = store.getState();
   const filtered = Boolean(state.selected_project || state.selected_source || state.selected_labels.length || state.word_filter);
@@ -90,14 +90,14 @@ function filterName({ selected_project, selected_source, selected_labels, word_f
 // ----------------------------------------------------------------------------
 // the rows
 
-// A row: an entry's `id`; its `icon`, its `name` (`serif`, an entry's), the other words it was
-// found by (`also`, or the label a `label`) or the line of its text they
-// stand in (`also`), what stands at its `end`, its
-// `shortcuts`; what Enter does (`verb`, `run`), and Ctrl+Enter (`second`);
-// `outside` the filter; `more`, for more of its kind; `stays`: Enter leaves
-// the dialog open; `works`, without a `run`: where its key works; `waits`:
-// it answers older words, so Enter leaves it alone;
-// `unmarked`: the words are its key's, not its name's.
+// A row: an entry's `id`; its `icon`, its `name` (`serif`, an entry's), the
+// other words it was found by (`also`, or the label a `label`) or the line of
+// its text they stand in (`also`), what stands at its `end`, its `shortcuts`;
+// what Enter does (`verb`, `run`), and Ctrl+Enter (`second`); `outside` the
+// filter; `more`, for more of its kind; `stays`: Enter leaves the dialog
+// open; `works`, without a `run`: where its key works; `waits`: it answers
+// older words, so Enter leaves it alone; `unmarked`: the words are its key's,
+// not its name's.
 function commandRow(action, words) {
   return {
     icon: action.icon, name: action.name, also: foundBy(words, action).join(', '), shortcuts: action.shortcuts,

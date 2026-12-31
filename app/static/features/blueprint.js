@@ -44,7 +44,7 @@ let openedFor = null;
 let toList = false; // the next drawing scrolls to the list open
 
 // Show the blueprint of the project `id`, null to hide it; `list`, one to
-// open (Missing and Next beside a folded project's name, features/header.js).
+// open.
 export function showBlueprint(id, list = null) {
   shownId = id;
   if (list) {
@@ -172,10 +172,11 @@ function howToKnow(expected) {
     .filter(Boolean).join(', ');
 }
 
-// The Documents list: each expected document, met while it has a pick and
-// the checks find no gap of it (`missing`), its name and how to know one, the entries Find picked for
-// it as chips with an x that takes the pick off again (`by` without it, the
-// key gone once empty), and Find; picks no longer in the vault left out.
+// The Documents list: each expected document, met while it has a pick and the
+// checks find no gap of it (`missing`), its name and how to know one, the
+// entries Find picked for it as chips with an x that takes the pick off again
+// (`by` without it, the key gone once empty), and Find; picks no longer in
+// the vault left out.
 function documentRows(ctx, missing) {
   const { id, project, writable } = ctx;
   const gaps = new Set(missing.filter(gap => gap.rule === 'documents').map(gap => gap.index));

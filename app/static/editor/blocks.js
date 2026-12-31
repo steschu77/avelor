@@ -493,8 +493,8 @@ export function createBlocks(editor, {
       return true;
     }
     if (CONVERTIBLE_TAGS.includes(block.tagName) && block.parentNode.tagName === 'BLOCKQUOTE' && isEmptyBlock(block)) {
-      // Splits the quote at `block` (editor.md#blockquotes, exiting on Enter) rather
-      // than always exiting after the quote's last child.
+      // Splits the quote at `block` (editor.md#blockquotes, exiting on Enter)
+      // rather than always exiting after the quote's last child.
       const quote = block.parentNode;
       const following = followingSiblings(block);
       quote.removeChild(block);

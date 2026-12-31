@@ -4,9 +4,10 @@
 //! be applied if everything before it was.
 //!
 //! The decision core is `plan()`, a pure function over (local tasks, remote
-//! changes); `sync()` carries out the writes it asks for. A task is locally changed iff the snapshot of its synced fields
-//! differs from the one stored at the last sync; remotely changed iff the
-//! snapshot of Google's version, as the local side would store it, does.
+//! changes); `sync()` carries out the writes it asks for. A task is locally
+//! changed iff the snapshot of its synced fields differs from the one stored
+//! at the last sync; remotely changed iff the snapshot of Google's version,
+//! as the local side would store it, does.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};

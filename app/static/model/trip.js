@@ -192,9 +192,8 @@ export function daysText(days) {
   return `${WEEKDAY.format(from)} ${DAY_MONTH.format(from)} \u2013 ${WEEKDAY.format(to)} ${DATE_FORMAT.format(to)}`;
 }
 
-// A trip in a line, its folded details' (features/header.js): its days,
-// its nights and its route's places, its home first, at most four; null
-// for a project that is no trip.
+// A trip in a line: its days, its nights and its route's places, its home
+// first, at most four; null for a project that is no trip.
 export function tripLine(id, project) {
   const route = routeOf(id, project);
   if (!route) return null;
@@ -568,11 +567,10 @@ function idDocumentGaps(project, until) {
   return { gaps, progress: all ? [holding, all] : null };
 }
 
-// The trips the contact `id` travels on, not over by `today`, whose
-// ID documents check finds one of its ID documents running out before they end:
+// The trips the contact `id` travels on, not over by `today`, whose ID
+// documents check finds one of its ID documents running out before they end:
 // by the item's id, `[{ trip, end, task }]` (`trip` of `projects`), the
-// soonest end first -- what its card says on the document's row
-// (features/panel/id-documents.js).
+// soonest end first.
 export function tripsShortOf(id, today = dayStart(new Date())) {
   const short = new Map();
   for (const trip of projects.values()) {

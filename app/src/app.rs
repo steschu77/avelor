@@ -312,8 +312,8 @@ impl App {
     // ------------------------------------------------------------------------
     /// How a write of the config for a change no request asked for went (the
     /// window's state, the vault remembered on a switch, the vault being
-    /// opened): a failure is shown
-    /// in the status bar (`notice`), the error logged.
+    /// opened): a failure is shown in the status bar (`notice`), the error
+    /// logged.
     fn config_saved(&self, saved: Result<()>) {
         if let Err(e) = saved {
             log::warn!("Could not save the settings: {e}");

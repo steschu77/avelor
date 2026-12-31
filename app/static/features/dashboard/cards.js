@@ -3,17 +3,17 @@
 // files and Recent conversations, each drawn from the page's data in the
 // vault panel's filter (`matchesFilter`). A card is `{ id, title, size,
 // render, done? }`: `size` is `full`, `wide` or none (a third of the grid),
-// and `render(ctx)` gives the nodes of its head (after its title) and of
-// its body; once `done()` holds, the card closes itself, as its x does,
-// once a run (dashboard.js). `ctx`: `today`, `shown(id)` (whether a card is shown) and
-// `refresh()` (draw the dashboard again). The cards, their order and the
+// and `render(ctx)` gives the nodes of its head (after its title) and of its
+// body; once `done()` holds, the card closes itself, as its x does, once a
+// run (dashboard.js). `ctx`: `today`, `shown(id)` (whether a card is shown)
+// and `refresh()` (draw the dashboard again). The cards, their order and the
 // layout are features/dashboard/dashboard.js's.
 //
 // A row, an event or a task selects its entity (`selectDocument`), by click
 // or Enter; it carries `data-id`, so the dashboard marks the selected one (a
-// transaction's row selects the transaction, and also carries `data-transaction`). A
-// task dragged to another column of the Tasks card takes its status
-// (`editEntity`).
+// transaction's row selects the transaction, and also carries
+// `data-transaction`). A task dragged to another column of the Tasks card
+// takes its status (`editEntity`).
 
 import { newEl, pressable } from '../../core/dom.js';
 import { runAction } from '../../core/actions.js';
@@ -201,8 +201,7 @@ function isDate(date) {
   return !!date && !isNaN(date);
 }
 
-// Open tasks by due date (none last), then title: the board's, and the
-// Tasks tab's (features/new.js).
+// Open tasks by due date (none last), then title.
 export function byDue(a, b) {
   const da = isDate(a.due) ? a.due.getTime() : Infinity;
   const db = isDate(b.due) ? b.due.getTime() : Infinity;
@@ -227,9 +226,8 @@ export function byDoneDesc(a, b) {
   return newestFirst(a.done, b.done) || byDateDesc(a, b);
 }
 
-// When `task` is due, as a chip once overdue, or when it was done
-// (`done`); null for neither. The board's, and the Tasks tab's
-// (features/new.js).
+// When `task` is due, as a chip once overdue, or when it was done (`done`);
+// null for neither.
 export function taskWhen(task, done, today) {
   if (done) return isDate(task.done) ? newEl('span', 'meta', t('dash.done_on', { day: shortDate(task.done) })) : null;
   if (!isDate(task.due)) return null;
@@ -320,12 +318,13 @@ function renderUpcoming({ today, shown }) {
 
 // ----------------------------------------------------------------------------
 // Payments: what the recurring payments (vault.md#recurring) of the bank
-// accounts in the filter (`bankScope`; under a project, the recurring payments in it,
-// `recurringPaymentInProject`) are due to pay or bring -- the running ones' missed
-// occurrences first, Overdue, then those no transaction pays yet to the end of
-// next month (`expectedOf`, `horizonOf`), soonest first -- over the newest
-// transactions in the filter, transfers between the accounts left out. A due
-// payment selects its recurring payment, a transaction itself.
+// accounts in the filter (`bankScope`; under a project, the recurring
+// payments in it, `recurringPaymentInProject`) are due to pay or bring -- the
+// running ones' missed occurrences first, Overdue, then those no transaction
+// pays yet to the end of next month (`expectedOf`, `horizonOf`), soonest
+// first -- over the newest transactions in the filter, transfers between the
+// accounts left out. A due payment selects its recurring payment, a
+// transaction itself.
 const DUE_SHOWN = 5;
 const POSTED_SHOWN = 4;
 
@@ -364,8 +363,8 @@ function renderPayments({ today }) {
   };
 }
 
-// A payment due: its day, the recurring payment's icon and title (a missed one tagged
-// Overdue), its amount; not there yet, as a pending transaction.
+// A payment due: its day, the recurring payment's icon and title (a missed
+// one tagged Overdue), its amount; not there yet, as a pending transaction.
 function dueRow({ recurringPayment, day, amount, missed = false }) {
   const row = entityEl('div', 'list-row feed__row feed__row--event feed__row--due', recurringPayment.doc_id);
   const title = newEl('span', 'row-title', recurringPayment.title || t('untitled'));
@@ -424,7 +423,8 @@ function renderFiles() {
 // ----------------------------------------------------------------------------
 // Recent conversations: the newest conversations with an AI, with their
 // projects; + New conversation starts one about the project picked, else
-// about nothing, in the Assistant lens (`chat.in_lens`, features/lenses/assistant.js).
+// about nothing, in the Assistant lens (`chat.in_lens`,
+// features/lenses/assistant.js).
 const CHATS_SHOWN = 4;
 const newChatBtn = toolButton('tool', t('dash.new_conversation'), '', () => runAction('chat.in_lens'));
 

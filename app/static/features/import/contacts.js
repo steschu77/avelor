@@ -2,11 +2,11 @@
 // `contacts_import`): a Google account's contacts, read when it opens,
 // reviewed against the vault's (model/contacts-import.js): what waits, the
 // reviewed before on request, and those deleted in Google, narrowed by a
-// filter that leaves what it hides ticked; written on
-// Import as one step to undo, rendered into the expanded vault area while
-// its op is "contacts". Opened from the People lens (Import), the Contacts row of an
-// account's pane under Sources, and Go to. Esc closes it, Ctrl+Enter
-// imports (`registerVaultPage`). Built as it opens, then filled on a change.
+// filter that leaves what it hides ticked; written on Import as one step to
+// undo, rendered into the expanded vault area while its op is "contacts".
+// Opened from the People lens (Import), the Contacts row of an account's pane
+// under Sources, and Go to. Esc closes it, Ctrl+Enter imports
+// (`registerVaultPage`). Built as it opens, then filled on a change.
 
 import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { registerActions, runAction, shortcutText } from '../../core/actions.js';

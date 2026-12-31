@@ -1,6 +1,5 @@
-// The editors' toolbar, cloned from index.html's template for a card's
-// editor (features/panel/panel.js) and the project description
-// (features/header.js); a tool button with a label (`toolButton`).
+// The editors' toolbar, cloned from index.html's template for a card's editor
+// and the project description; a tool button with a label (`toolButton`).
 
 import { $, newEl } from '../core/dom.js';
 import { shortcutText } from '../core/actions.js';

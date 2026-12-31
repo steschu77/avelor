@@ -390,7 +390,8 @@ impl Batch {
 
     // ------------------------------------------------------------------------
     /// The documents `documents` imported from the watch `watch`, called
-    /// `name`, of the type `kind`, those in `titled` with the title the user gave.
+    /// `name`, of the type `kind`, those in `titled` with the title the user
+    /// gave.
     pub fn scans(
         kind: WatchKind,
         watch: Id,

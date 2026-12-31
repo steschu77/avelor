@@ -72,10 +72,10 @@ store.subscribe([
   state => state.selected_new, state => state.cards_rev,
 ], (_values, state) => assistantShow(state));
 
-// An AI conversation about an entity or a thread, selected in a lens, on the dashboard
-// or through Go to, opens beside what it is about: the panel half-open (at
-// full width it stays so) on the Conversation tab, the focus where it was.
-// Only a new selection opens it, so a chat closed stays closed.
+// An AI conversation about an entity or a thread, selected in a lens, on the
+// dashboard or through Go to, opens beside what it is about: the panel
+// half-open (at full width it stays so) on the Conversation tab, the focus
+// where it was. Only a new selection opens it, so a chat closed stays closed.
 store.subscribe(state => state.selected_entity, id => {
   const doc = entities.get(id);
   if (!isAiConversation(doc) || isLensConversation(doc)) return;

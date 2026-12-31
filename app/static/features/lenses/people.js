@@ -1,16 +1,16 @@
 // The People lens (ui.md#people): the contacts in the scope by circle,
 // closest first (model/people.js) -- the household as tiles, each with its
-// next ID document to run out; the others as rows, the organizations
-// after the persons of their circle, each with how to reach them, its
-// entries in the scope and the newest's date. The scope is the vault
-// panel's filter, as `contactInScope` takes it for a contact; the box
-// filters by name, what they are called, an email or a phone
-// (`contactFits`), and a circle is in the order picked: by
-// name, the newest entry first, or the most entries first. A tile or a row
-// selects its contact, its card in the panel. The head counts the
-// contacts shown, of how many in the scope while the box filters; New contact makes a person or an organization, Import
-// brings a Google account's contacts (features/import/contacts.js), with
-// how many wait to be reviewed (model/contacts-sync.js).
+// next ID document to run out; the others as rows, the organizations after
+// the persons of their circle, each with how to reach them, its entries in
+// the scope and the newest's date. The scope is the vault panel's filter, as
+// `contactInScope` takes it for a contact; the box filters by name, what they
+// are called, an email or a phone (`contactFits`), and a circle is in the
+// order picked: by name, the newest entry first, or the most entries first. A
+// tile or a row selects its contact, its card in the panel. The head counts
+// the contacts shown, of how many in the scope while the box filters; New
+// contact makes a person or an organization, Import brings a Google account's
+// contacts (features/import/contacts.js), with how many wait to be reviewed
+// (model/contacts-sync.js).
 
 import { $, newEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';

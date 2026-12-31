@@ -1,14 +1,14 @@
 // The Documents lens (ui.md#documents): the entities in the vault panel's
-// filter as rows -- under All Projects in a group per project, then those
-// in no project; a thread's members under the thread's row -- each group
-// and thread folding (the projects folded kept in the `doc_folded`
-// preference), an entity dropped on either joining it; its own type selection (features/lenses/types.js; the
-// `doc_hidden` and `doc_types_bar` preferences); and one entity shown on
-// request (`showInDocuments`, the `documents.show` action; what was made or
-// restored, `documents.show_made`; `revealInDocuments`, the selection
-// restored on start). This
-// file owns the rows, the folds and the sort-state UI, model/entities.js
-// the entities and features/selection.js the selection.
+// filter as rows -- under All Projects in a group per project, then those in
+// no project; a thread's members under the thread's row -- each group and
+// thread folding (the projects folded kept in the `doc_folded` preference),
+// an entity dropped on either joining it; its own type selection
+// (features/lenses/types.js; the `doc_hidden` and `doc_types_bar`
+// preferences); and one entity shown on request (`showInDocuments`, the
+// `documents.show` action; what was made or restored, `documents.show_made`;
+// `revealInDocuments`, the selection restored on start). This file owns the
+// rows, the folds and the sort-state UI, model/entities.js the entities and
+// features/selection.js the selection.
 
 import { $, newEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
@@ -178,8 +178,7 @@ const groupKey = key => `g\n${key}`;
 const threadKey = (group, thread_id) => `t\n${group}\n${thread_id}`;
 const docKey = (group, thread_id, doc_id) => `d\n${group}\n${thread_id ?? ''}\n${doc_id}`;
 
-// The rows of the entity `doc_id`, wherever it shows (app.js keeps their
-// dirty dots).
+// The rows of the entity `doc_id`, wherever it shows.
 export function getDocRows(doc_id) {
   return [...rows.values()].filter(el => rowFor.get(el).doc_id === doc_id);
 }

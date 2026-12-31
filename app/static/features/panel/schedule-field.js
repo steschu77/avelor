@@ -1,10 +1,8 @@
 // A schedule as a field and in words (vault.md#event, vault.md#recurring):
 // the period, segmented, then a week's days or the day of the month
-// (`scheduleField`), a recurring payment's card's (features/panel/details.js); an
-// event's, once or every day, week, month or year, and where it ends
-// (`eventScheduleField`, its card's, features/panel/details.js); a
-// schedule in words (`scheduleText`), the card's, the Timeline's and the
-// Recurring lens's.
+// (`scheduleField`), a recurring payment's; an event's, once or every day,
+// week, month or year, and where it ends (`eventScheduleField`); a schedule
+// in words (`scheduleText`).
 
 import { newEl } from '../../core/dom.js';
 import { DATE_FORMAT, MONTH, WEEKDAY, addMonths, localDay } from '../../core/format.js';
@@ -16,13 +14,12 @@ import { accSeg, accSegMany, keyedSeg } from '../../ui/segmented.js';
 
 // ----------------------------------------------------------------------------
 // The schedule `rule` (`{period, days, day}`, as `periodOf` reads it) as a
-// field: `periods`' segmented control, then a week's days, any of them,
-// else the day of the month. A pick, or a day typed in (`bind(input,
-// write)`: `editField`), gives `onChange` the
-// rule it makes; another period starts on `from`'s weekday or day. `key`
-// finds the controls again once their block is drawn anew. Each builds on
-// the rule given last: a day typed, then another period picked before the
-// block is drawn again, keeps the day.
+// field: `periods`' segmented control, then a week's days, any of them, else
+// the day of the month. A pick, or a day typed in (`bind(input, write)`:
+// `editField`), gives `onChange` the rule it makes; another period starts on
+// `from`'s weekday or day. `key` finds the controls again once their block is
+// drawn anew. Each builds on the rule given last: a day typed, then another
+// period picked before the block is drawn again, keeps the day.
 export function scheduleField(rule, { periods, from, onChange, bind, key }) {
   const field = newEl('span', 'schedule-field');
   let given = rule;
@@ -97,9 +94,9 @@ const WEEK = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
   .map((code, i) => [code, WEEKDAY.format(new Date(2026, 0, 5 + i))]);
 
 // ----------------------------------------------------------------------------
-// A recurring payment's rule in words, e.g. "Every 2 weeks on Mon, Wed, 10 times"; one
-// the page doesn't expand, or that mixes BYDAY and BYMONTHDAY, as written
-// (a card, a row of the Timeline lens).
+// A recurring payment's rule in words, e.g. "Every 2 weeks on Mon, Wed, 10
+// times"; one the page doesn't expand, or that mixes BYDAY and BYMONTHDAY, as
+// written (a card, a row of the Timeline lens).
 const EVERY = {
     DAILY: n => t('schedule.every_day', { n }),
     WEEKLY: n => t('schedule.every_week', { n }),

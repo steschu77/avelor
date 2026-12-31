@@ -45,20 +45,20 @@ const tlTypes = typeBar({ lens: 'timeline', el: $('tl-types'), pref: 'tl_hidden'
 $('tl-show-all').addEventListener('click', tlTypes.showAll);
 
 // ----------------------------------------------------------------------------
-// An entry: an entity with a date, but a calendar or a task list (dated when it was
-// connected) and an event cancelled in Google. A recurring event shows once, on its
-// first start; a task on its own date.
+// An entry: an entity with a date, but a calendar or a task list (dated when
+// it was connected) and an event cancelled in Google. A recurring event shows
+// once, on its first start; a task on its own date.
 export function isEntry(doc) {
   return !isNaN(doc.date) && doc.kind !== 'calendar' && doc.kind !== 'task-list' && doc.event?.status !== 'cancelled';
 }
 
 // What a row tells of its entity after the title, by its kind: an event's
 // place, time and rule, a trip's part its own (`tripSummary`: a journey's
-// times each in its place's time); an email's sender and time; a task's status and due
-// day; a conversation's model and messages, a list's items, a contact's phone or
-// email, a bank account's bank and number, statements' transactions; a
-// document's author or sender and its type; then its projects while no
-// project is selected.
+// times each in its place's time); an email's sender and time; a task's
+// status and due day; a conversation's model and messages, a list's items, a
+// contact's phone or email, a bank account's bank and number, statements'
+// transactions; a document's author or sender and its type; then its projects
+// while no project is selected.
 const TASK_STATUS_NAMES = Object.fromEntries(TASK_STATUSES);
 
 function summaryOf(doc) {
@@ -123,8 +123,7 @@ export function revealInTimeline(id) {
 const scrub = scrubber({ lens: 'timeline', onToday: () => { scrollToToday = true; } });
 feedEl.before(scrub.el);
 
-// Keep the feed to the weeks from `from`'s to `to`'s (a trip's stop,
-// features/route.js).
+// Keep the feed to the weeks from `from`'s to `to`'s.
 export function showWeeks(from, to) {
   scrub.pick(from, to);
 }

@@ -80,13 +80,11 @@ export function dropTarget(target, { over, drop, effect = 'copy' }) {
 }
 
 // ----------------------------------------------------------------------------
-// Shared drag-preview chip, used for both a row dragged out of a lens
-// (features/lenses/documents.js, features/lenses/timeline.js) and a card
-// dragged out of its thread by its head (features/panel/panel.js) -- the
-// same small icon+title pill, since both carry an entity's id. `icon` is
-// the symbol of its kind (ui/icons.js). `effectAllowed`: 'copy' for a row,
-// which joins what it is dropped on; 'copyMove' for a card, which also
-// moves out of its thread.
+// Shared drag-preview chip, used for both a row dragged out of a lens and a
+// card dragged out of its thread by its head -- the same small icon+title
+// pill, since both carry an entity's id. `icon` is the symbol of its kind
+// (ui/icons.js). `effectAllowed`: 'copy' for a row, which joins what it is
+// dropped on; 'copyMove' for a card, which also moves out of its thread.
 let dragPreviewEl = null;
 
 export function startDragPreview(ev, icon, title, effectAllowed = 'copy') {

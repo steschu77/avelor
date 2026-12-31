@@ -69,9 +69,9 @@ impl Harness {
     }
 
     // ------------------------------------------------------------------------
-    /// An `App` with a vault of `files` (vault-relative path, text), opened and
-    /// indexed as the app does it (`vaults::switch_to`); what the indexing sent is
-    /// dropped.
+    /// An `App` with a vault of `files` (vault-relative path, text), opened
+    /// and indexed as the app does it (`vaults::switch_to`); what the
+    /// indexing sent is dropped.
     pub fn with_vault(name: &str, files: &[(impl AsRef<Path>, impl AsRef<str>)]) -> Self {
         let mut harness = Self::new(name);
         let root = harness.vault();

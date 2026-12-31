@@ -1,12 +1,11 @@
 // DOM -> markdown serializer for the WYSIWYG editor's own HTML vocabulary.
-// See markdown.md#dom-contract for the DOM shape and
-// mapping table this implements, markdown.md#serializing for the
-// serializer's rules (unknown tags unwrapped, placeholders dropped,
-// escaping), markdown.md#testing for its test page
-// (markdown.selftest.html) and how to add a construct, and
-// markdown.md#overview for why this half of the conversion lives in
-// the webview while markdown -> HTML (`av_vault::markdown::to_html`) stays
-// in Rust.
+// See markdown.md#dom-contract for the DOM shape and mapping table this
+// implements, markdown.md#serializing for the serializer's rules (unknown
+// tags unwrapped, placeholders dropped, escaping), markdown.md#testing for
+// its test page (markdown.selftest.html) and how to add a construct, and
+// markdown.md#overview for why this half of the conversion lives in the
+// webview while markdown -> HTML (`av_vault::markdown::to_html`) stays in
+// Rust.
 //
 //   const markdown = serializeMarkdown(rootElement);
 

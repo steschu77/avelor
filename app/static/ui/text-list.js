@@ -29,10 +29,10 @@ function valueOf({ text, label, own = {} }) {
   return Object.keys(entry).length > 1 ? entry : entry.value;
 }
 
-// `values` as such a field, each input named `name`; `key` finds its inputs again once their block
-// is drawn anew (`${key}:${index}`), `type` and `placeholder` are each
-// input's; `labels`, `[label, its word]` each, are those offered; `copy`:
-// with Copy.
+// `values` as such a field, each input named `name`; `key` finds its inputs
+// again once their block is drawn anew (`${key}:${index}`), `type` and
+// `placeholder` are each input's; `labels`, `[label, its word]` each, are
+// those offered; `copy`: with Copy.
 export function textListField(name, values, key, write, { type = 'text', placeholder = '', labels = null, copy = false } = {}) {
   const field = newEl('span', 'text-list');
   const rows = values.map(rowOf);

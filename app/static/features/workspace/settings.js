@@ -1,7 +1,7 @@
-// Settings (ui.md#settings): its tabs in the vault area's head -- General, Sources
-// (sources-page.js) and AI models (ai-accounts.js), each an op of its own --,
-// General, how Avelor works for the user on this PC, a view of the vault area
-// (`registerView`), and the Help menu at the vault panel's foot.
+// Settings (ui.md#settings): its tabs in the vault area's head -- General,
+// Sources (sources-page.js) and AI models (ai-accounts.js), each an op of its
+// own --, General, how Avelor works for the user on this PC, a view of the
+// vault area (`registerView`), and the Help menu at the vault panel's foot.
 
 import { $, newEl, setAria } from '../../core/dom.js';
 import { registerAction, runAction } from '../../core/actions.js';

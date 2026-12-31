@@ -1,5 +1,4 @@
-// A text on the clipboard, and Copy beside a value: a contact's addresses
-// and numbers (features/panel/contact-fields.js), its ID documents'.
+// A text on the clipboard, and Copy beside a value.
 
 import { newEl, titled } from '../core/dom.js';
 import { t } from '../core/text.js';

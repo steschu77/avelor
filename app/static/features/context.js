@@ -100,9 +100,8 @@ export function toggleCardChat(doc_id) {
 }
 
 // ----------------------------------------------------------------------------
-// The note that `id` was made -- `text`, and Open, which shows it (`hint`
-// its tooltip): an assistant reply's saved as a document
-// (features/assistant/chat.js).
+// The note that `id` was made -- `text`, and Open, which shows it (`hint` its
+// tooltip): an assistant reply's saved as a document.
 export function createdNote(text, id, hint) {
   const note = newEl('div', 'note new__created', text);
   const open = newEl('button', 'tool', t('context.open'));

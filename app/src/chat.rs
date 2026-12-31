@@ -428,12 +428,12 @@ pub(crate) fn save(app: &mut App, id: Id, conversation: Conversation) -> Result<
 
 // ----------------------------------------------------------------------------
 /// Write a new AI conversation titled `title`, of `messages`, `linked-to`
-/// `linked_to`, and in it if that is a project: the first starts it (no parent), each later one follows a
-/// message before it (`Conversation::add`), and the last is `active`.
-/// `Error::InvalidArgument` if there is none or the first has a parent,
-/// `Error::NotFound` if a later one's parent is missing. A chat's first
-/// message, and the email analysis's chat (`analysis`), which comes with its
-/// `id`.
+/// `linked_to`, and in it if that is a project: the first starts it (no
+/// parent), each later one follows a message before it (`Conversation::add`),
+/// and the last is `active`. `Error::InvalidArgument` if there is none or the
+/// first has a parent, `Error::NotFound` if a later one's parent is missing.
+/// A chat's first message, and the email analysis's chat (`analysis`), which
+/// comes with its `id`.
 pub fn create(
     app: &mut App,
     title: String,
@@ -495,13 +495,12 @@ fn set_active(app: &mut App, id: Id, message: Id, user_only: bool) -> Result<()>
 }
 
 // ----------------------------------------------------------------------------
-/// Get the reply to `question` ready, with the account and model
-/// `resolved`: shown as being written from now on. Its model is told about
-/// the item the conversation is linked to, as it is now and as much of it
-/// as its classification lets the model read (`ai::context`), a project's
-/// items, and the items related to it (`ai::related`); the placeholders it
-/// gave are kept with the conversation. The reply's id; `None` if the conversation is
-/// gone.
+/// Get the reply to `question` ready, with the account and model `resolved`:
+/// shown as being written from now on. Its model is told about the item the
+/// conversation is linked to, as it is now and as much of it as its
+/// classification lets the model read (`ai::context`), a project's items, and
+/// the items related to it (`ai::related`); the placeholders it gave are kept
+/// with the conversation. The reply's id; `None` if the conversation is gone.
 fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Id> {
     let index = app.vault.index();
     let entry = index.entry(&id)?;

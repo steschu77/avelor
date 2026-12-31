@@ -27,9 +27,9 @@ impl FolderWatch {
     }
 
     // ------------------------------------------------------------------------
-    /// Watch exactly `folders`; whether one of them wasn't watched before. What happens to a name starting with a dot
-    /// doesn't ring: the vault's files have none, but the app's temporary
-    /// files do.
+    /// Watch exactly `folders`; whether one of them wasn't watched before.
+    /// What happens to a name starting with a dot doesn't ring: the vault's
+    /// files have none, but the app's temporary files do.
     pub fn set(&mut self, folders: Vec<PathBuf>) -> bool {
         let folders: HashSet<PathBuf> = folders.into_iter().collect();
         self.monitors.retain(|folder, monitor| {

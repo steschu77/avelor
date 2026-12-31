@@ -1,9 +1,8 @@
 // Import scans (import.md#import-scans; api.md#scans): the import of a folder
-// watch, images or PDFs, opened by the Import button of its source
-// (features/sidebar.js) or of its pane (features/workspace/folders.js,
-// through the `watch.import` action), and rendered into the expanded vault
-// area while its op is "scans"; Esc and Ctrl+Enter through
-// `registerVaultPage`. Built as it opens, then filled on a change.
+// watch, images or PDFs, opened by the Import button of its source or of its
+// pane (the `watch.import` action), and rendered into the expanded vault area
+// while its op is "scans"; Esc and Ctrl+Enter through `registerVaultPage`.
+// Built as it opens, then filled on a change.
 
 import { keyedList, newEl, oncePerFrame, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -50,9 +49,10 @@ function openScanImport(watch_id) {
       listing: false, // while `scan_list` is being answered
       listed: null, // when the files were listed
       listError: null,
-      // file -> { file, size, taken, in_vault, read: { words, title, encrypted } | null,
-      // status: 'queued' | 'reading' | 'failed' | null, words, error, again }:
-      // `again` while a file in the vault is read again, to replace its text
+      // file -> { file, size, taken, in_vault, read: { words, title,
+      // encrypted } | null, status: 'queued' | 'reading' | 'failed' | null,
+      // words, error, again }: `again` while a file in the vault is read
+      // again, to replace its text
       files: new Map(),
       showInVault: false, // the files in the vault listed too
       // [{ key, title (once edited), edited, pages: [file], checked, error }]

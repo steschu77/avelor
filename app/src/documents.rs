@@ -142,14 +142,14 @@ pub fn load_doc_content(app: &mut App, req: Req, id: Id) {
 // ----------------------------------------------------------------------------
 /// `save_doc_content`: save `markdown` (the page's serialization of the
 /// editor's DOM, `saving.md#messages`) as `id`'s new content, answered with
-/// what the file holds then (also when nothing changed: the page takes it
-/// as the acknowledgment). A file changed outside the app is answered as a
-/// conflict and not written, unless `overwrite`, the dialog's Use ours.
-/// A refused save is held until a save of the document goes through or it
-/// is reloaded (`DocumentState::held`). A saved event or task may wait to be pushed
-/// to Google (`App::changed`, which waits for the end of edit mode). A
-/// failure is answered in the host's words. A step: the saves of one
-/// editing session, the page's group, are one (`saving.md#undo`).
+/// what the file holds then (also when nothing changed: the page takes it as
+/// the acknowledgment). A file changed outside the app is answered as a
+/// conflict and not written, unless `overwrite`, the dialog's Use ours. A
+/// refused save is held until a save of the document goes through or it is
+/// reloaded (`DocumentState::held`). A saved event or task may wait to be
+/// pushed to Google (`App::changed`, which waits for the end of edit mode). A
+/// failure is answered in the host's words. A step: the saves of one editing
+/// session, the page's group, are one (`saving.md#undo`).
 pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overwrite: bool) {
     if let Some((err, why)) = app.kept_by_google(&id, None) {
         return req.fail(err, why);

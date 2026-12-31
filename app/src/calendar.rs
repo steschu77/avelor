@@ -241,7 +241,8 @@ fn kept_kind(doc: &Document) -> bool {
 }
 
 // ----------------------------------------------------------------------------
-/// Whether `change` sets what an event syncs with Google (`mapping::EventFields`).
+/// Whether `change` sets what an event syncs with Google
+/// (`mapping::EventFields`).
 fn syncs(change: &Change) -> bool {
     let event = match change {
         Change::Title(_) => return true,

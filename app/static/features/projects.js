@@ -1,6 +1,6 @@
 // A project's actions (panel.md#projects), the menu of its pill and of its
-// header (features/sidebar.js, features/header.js): New here, Star,
-// Archive and Delete, last; the header adds its own between them.
+// header: New here, Star, Archive and Delete, last; the header adds its own
+// between them.
 
 import { newGroup } from '../core/rpc.js';
 import { t } from '../core/text.js';

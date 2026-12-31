@@ -1,16 +1,13 @@
-// Bank accounts and their statements (vault.md, Bank Account and
-// Statement): an account's statements (`statementsOf`) and its ledger,
-// the posted transactions with the balance after each (`ledger`); a transaction's
-// party (`partyOf`), the other half of a transfer (`pairOf`), its name
+// Bank accounts and their statements (vault.md, Bank Account and Statement):
+// an account's statements (`statementsOf`) and its ledger, the posted
+// transactions with the balance after each (`ledger`); a transaction's party
+// (`partyOf`), the other half of a transfer (`pairOf`), its name
 // (`transactionName`) and its projects through its link (`linkProjects`); the
 // accounts and statements in the vault panel's filter (`bankScope`); the
-// recurring payments (vault.md#recurring), their transactions and occurrences,
-// the account's transactions in none of them that may join one, and what they are expected to pay or bring (`expectedOf`) by the end of
-// next month (`horizonOf`). The Bank lens (features/lenses/bank.js), a
-// transaction's card (features/panel/transaction.js), a recurring payment's card
-// (features/panel/recurring-payment.js), the dashboard's Payments card
-// (features/dashboard/cards.js) and a statements watch's pane
-// (features/workspace/folders.js) show them.
+// recurring payments (vault.md#recurring), their transactions and
+// occurrences, the account's transactions in none of them that may join one,
+// and what they are expected to pay or bring (`expectedOf`) by the end of
+// next month (`horizonOf`).
 
 import { addDays, dayStart, daysBetween, localDay, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -82,10 +79,11 @@ export function pairOf(transaction) {
   return null;
 }
 
-// The transactions `transaction` of the statement `statement` may pair with by hand
-// as a transfer's other half (`pair_transfer`): posted and no half yet, in
-// another of the vault's accounts, of the opposite amount, within PAIR_DAYS
-// of its day; `{ statement, transaction, account }` each, the nearest first.
+// The transactions `transaction` of the statement `statement` may pair with
+// by hand as a transfer's other half (`pair_transfer`): posted and no half
+// yet, in another of the vault's accounts, of the opposite amount, within
+// PAIR_DAYS of its day; `{ statement, transaction, account }` each, the
+// nearest first.
 const PAIR_DAYS = 14;
 
 export function pairCandidates(statement, transaction) {
@@ -138,8 +136,9 @@ export function transactionInProject(transaction, selected_project) {
   return selected_project === NO_PROJECT ? !ids.length : ids.includes(selected_project);
 }
 
-// Whether the recurring payment `recurringPayment` is in the project `selected_project`, by its
-// own projects: for No project, it has none; without a project, every one.
+// Whether the recurring payment `recurringPayment` is in the project
+// `selected_project`, by its own projects: for No project, it has none;
+// without a project, every one.
 export function recurringPaymentInProject(recurringPayment, selected_project) {
   if (!selected_project) return true;
   const ids = projectsOf(recurringPayment);
@@ -237,10 +236,11 @@ export function ledger(account) {
 }
 
 // ----------------------------------------------------------------------------
-// Recurring payments (vault.md#recurring): a recurring payment of a bank account, the
-// transactions naming it (`recurring-payment`), and its occurrences as far as the
-// account's statements go, by the rule the import puts transactions into their
-// recurring payments by (app/src/recurring_payments.rs).
+// Recurring payments (vault.md#recurring): a recurring payment of a bank
+// account, the transactions naming it (`recurring-payment`), and its
+// occurrences as far as the account's statements go, by the rule the import
+// puts transactions into their recurring payments by
+// (app/src/recurring_payments.rs).
 
 // How many days from an occurrence a transaction still pays it; half the gap
 // to the next occurrence when that is less.
@@ -267,7 +267,8 @@ export function partyName(transaction) {
   return ref ? parseContact(ref).name : '';
 }
 
-// The recurring payment `transaction` belongs to (its `recurring-payment`), if it is in the vault.
+// The recurring payment `transaction` belongs to (its `recurring-payment`),
+// if it is in the vault.
 export function recurringPaymentOf(transaction) {
   const recurringPayment = entities.get(transaction?.['recurring-payment']);
   return recurringPayment?.['recurring-payment'] ? recurringPayment : null;
@@ -278,8 +279,8 @@ export function recurringPaymentsIn(ids = null) {
   return [...entities.values()].filter(doc => doc['recurring-payment'] && (!ids || ids.has(doc['recurring-payment'].account)));
 }
 
-// The transactions naming the recurring payment `id`, oldest first: `{ statement, transaction,
-// day }` each.
+// The transactions naming the recurring payment `id`, oldest first: `{
+// statement, transaction, day }` each.
 function transactionsOf(id) {
   const found = [];
   const account = entities.get(id)?.['recurring-payment']?.account;
@@ -298,8 +299,8 @@ export function amountsOf(recurring) {
   return [...(recurring?.amounts ?? [])].sort((a, b) => (parseDate(a.from) ?? 0) - (parseDate(b.from) ?? 0));
 }
 
-// The role `recurring-payment` with `amount` from the day `from` (yyyy-mm-dd) on, in
-// place of one from that day, whose other keys it keeps.
+// The role `recurring-payment` with `amount` from the day `from` (yyyy-mm-dd)
+// on, in place of one from that day, whose other keys it keeps.
 export function withAmount(recurring, from, amount) {
   const ofDay = entry => localDay(parseDate(entry.from)) === from;
   const amounts = amountsOf(recurring);
@@ -315,16 +316,16 @@ export function withFrom(recurring, from) {
   return { ...recurring, from, amounts };
 }
 
-// The recurring payment's amount on `day`: its last amount from that day or before,
-// else its first; null without any.
+// The recurring payment's amount on `day`: its last amount from that day or
+// before, else its first; null without any.
 export function amountOn(recurringPayment, day) {
   const amounts = amountsOf(recurringPayment['recurring-payment']);
   const current = amounts.filter(entry => parseDate(entry.from) <= day).at(-1) ?? amounts[0];
   return current?.amount ?? null;
 }
 
-// The names the recurring payment's party goes by, lowercase: its party's and those of
-// its transactions (a name added by hand is known from then on).
+// The names the recurring payment's party goes by, lowercase: its party's and
+// those of its transactions (a name added by hand is known from then on).
 export function partyNames(recurringPayment) {
   const names = new Set();
   const add = ref => {
@@ -341,8 +342,8 @@ export function similarNames(a, b) {
   return !!a && !!b && a !== b && (a.startsWith(b) || b.startsWith(a));
 }
 
-// The days of the recurring payment's schedule from its first occurrence on, before
-// `before`, and not after its `until`.
+// The days of the recurring payment's schedule from its first occurrence on,
+// before `before`, and not after its `until`.
 function occurrenceDays(recurringPayment, before) {
   const { schedule = [], from, until } = recurringPayment['recurring-payment'] ?? {};
   const first = parseDate(from);
@@ -430,10 +431,11 @@ export function fittingTransactions(recurringPayment, loose) {
   return theirs.filter(entry => paid.has(entry.transaction));
 }
 
-// The occurrences of `recurringPayment` no transaction pays yet (pending ones included),
-// to `until`, oldest first: `{ recurringPayment, day, amount }` each, the amount as
-// on its day (`amountOn`). One the statements go `PAY_DAYS` past is missed
-// instead (`occurrences`); without statements, they start today.
+// The occurrences of `recurringPayment` no transaction pays yet (pending ones
+// included), to `until`, oldest first: `{ recurringPayment, day, amount }`
+// each, the amount as on its day (`amountOn`). One the statements go
+// `PAY_DAYS` past is missed instead (`occurrences`); without statements, they
+// start today.
 function expectedOf(recurringPayment, until) {
   const end = statementsEnd(recurringPayment['recurring-payment']?.account);
   const paid = new Set(occurrences(recurringPayment).filter(o => o.state !== 'extra').map(o => o.day.getTime()));
@@ -449,8 +451,9 @@ export function expectedIn(list, until) {
   return list.flatMap(recurringPayment => expectedOf(recurringPayment, until)).sort((a, b) => a.day - b.day);
 }
 
-// The recurring payment's next occurrence after its account's statements (after today
-// without any) that no transaction pays yet; null when it has ended.
+// The recurring payment's next occurrence after its account's statements
+// (after today without any) that no transaction pays yet; null when it has
+// ended.
 export function nextOccurrence(recurringPayment) {
   const after = statementsEnd(recurringPayment['recurring-payment']?.account) ?? dayStart(new Date());
   const until = new Date(after.getFullYear() + 2, after.getMonth(), after.getDate());
@@ -470,8 +473,8 @@ export function horizonOf(accounts, today = dayStart(new Date())) {
 }
 
 // An account's balance once what is pending is posted and the payments
-// `expected` (`expectedOf`, its recurring payments') are made: its ledger `book`'s
-// balance with both; null without a balance.
+// `expected` (`expectedOf`, its recurring payments') are made: its ledger
+// `book`'s balance with both; null without a balance.
 export function balanceOn(book, expected) {
   if (book.balance == null) return null;
   const ahead = expected.reduce((sum, entry) => sum + cents(entry.amount), 0);
@@ -484,14 +487,14 @@ export function recurringPaymentEnded(recurringPayment, today = dayStart(new Dat
   return !!until && until < today;
 }
 
-// How many times a year the recurring payment's schedule repeats; null for one the page
-// doesn't read.
+// How many times a year the recurring payment's schedule repeats; null for
+// one the page doesn't read.
 export function perYear(recurringPayment) {
   return timesAYear(recurringPayment['recurring-payment']?.schedule ?? []);
 }
 
-// How often the recurring payment repeats, in a word: "monthly", "twice a month", "4
-// times a year".
+// How often the recurring payment repeats, in a word: "monthly", "twice a
+// month", "4 times a year".
 export function howOften(recurringPayment) {
   const word = { week: t('often.week'), month: t('often.month'), quarter: t('often.quarter'), half: t('often.half'), year: t('often.year') };
   const period = periodOf(recurringPayment['recurring-payment']?.schedule)?.period;

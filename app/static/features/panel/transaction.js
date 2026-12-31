@@ -72,9 +72,9 @@ function renderTransactionCard(state) {
 
 // The transaction's facts: its account, the other side with its IBAN and BIC
 // as the bank gave them, a transfer's other half (`pair`; else, while there
-// are halves it may pair with, their menu), the memo and
-// the bank's reference, its statement, and the account's balance after it
-// (a pending transaction has none yet).
+// are halves it may pair with, their menu), the memo and the bank's
+// reference, its statement, and the account's balance after it (a pending
+// transaction has none yet).
 function renderProps(statement, transaction, account, pair) {
   const props = newEl('dl', 'pane-section props');
   const add = (label, ...content) => {
@@ -111,8 +111,9 @@ function renderProps(statement, transaction, account, pair) {
   return props;
 }
 
-// The transaction's recurring payment (vault.md#recurring): a chip that selects it, with
-// an x while the statement can be written; then "+", the recurring payment menu.
+// The transaction's recurring payment (vault.md#recurring): a chip that
+// selects it, with an x while the statement can be written; then "+", the
+// recurring payment menu.
 function renderRecurringPayment(statement, transaction) {
   const current = recurringPaymentOf(transaction)?.id ?? null;
   const set = to => setTransactionRecurringPayment([{ id: statement.doc_id, transaction: transaction.id }], to);
@@ -122,10 +123,10 @@ function renderRecurringPayment(statement, transaction) {
   return parts;
 }
 
-// The "+" after the recurring payment: a menu of the account's recurring payments running on the
-// transaction's day (an ended one isn't offered), its party's first (the same
-// name, or a similar one, `similarNames`), then New recurring payment, made
-// from the transaction (`newRecurringPayment`).
+// The "+" after the recurring payment: a menu of the account's recurring
+// payments running on the transaction's day (an ended one isn't offered), its
+// party's first (the same name, or a similar one, `similarNames`), then New
+// recurring payment, made from the transaction (`newRecurringPayment`).
 function addRecurringPaymentChip(statement, transaction, current, set) {
   const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';

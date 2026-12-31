@@ -1,7 +1,8 @@
-// Undo and redo (saving.md#undo), by their keys or from Go to; the host
-// says what it did in the status bar (the `notice` event). Each is sent as
-// a structural edit (`structureCall`) and ends as one does, the selection
-// kept; with nothing selected, the one entity it brought back is. In a field or an editor the keys are its own.
+// Undo and redo (saving.md#undo), by their keys or from Go to; the host says
+// what it did in the status bar (the `notice` event). Each is sent as a
+// structural edit (`structureCall`) and ends as one does, the selection kept;
+// with nothing selected, the one entity it brought back is. In a field or an
+// editor the keys are its own.
 
 import { registerAction, shortcutOf } from '../core/actions.js';
 import { typing } from '../core/dom.js';

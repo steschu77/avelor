@@ -1,8 +1,6 @@
-// A person's ID documents (vault.md#id-documents): the `id-documents` list
-// of their contact, each item's type in words and its icon, its type's own
-// fields, and how its expiry stands -- what a contact's card shows
-// (features/panel/id-documents.js), what a trip checks of its travelers
-// (`tripGaps`, model/trip.js), and the People lens's household tiles.
+// A person's ID documents (vault.md#id-documents): the `id-documents` list of
+// their contact, each item's type in words and its icon, its type's own
+// fields, and how its expiry stands.
 
 import { dayStart, daysBetween, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';

@@ -116,10 +116,9 @@ export function newFactEl({ id, project }) {
 }
 
 // ----------------------------------------------------------------------------
-// What a fact's value shows: a dash while it has none, but for open days
-// what the project's sketch says of them.
-// A fact's value as its row says it, as text: a chip's words, a trip's days
-// with their nights (a project's folded details, features/header.js).
+// What a fact's value shows: a dash while it has none, but for open days what
+// the project's sketch says of them. A fact's value as its row says it, as
+// text: a chip's words, a trip's days with their nights.
 export function factText(fact, project) {
   return valueParts(fact, project).map(part => (typeof part === 'string' ? part : part.textContent)).join(' ');
 }
@@ -277,10 +276,8 @@ function pickContacts(fact, anchor, save) {
 }
 
 // The vault's contacts at `anchor`, to pick one of (`onPick('@id')`) or
-// nobody (null), `current` ticked (a name the vault has no contact for
-// too); `make(name)`: a name typed that no contact has is offered as a new
-// one. Also a calendar's Work of under Sources (features/workspace/google-accounts.js)
-// and who the user is (features/workspace/settings.js).
+// nobody (null), `current` ticked (a name the vault has no contact for too);
+// `make(name)`: a name typed that no contact has is offered as a new one.
 export function contactMenu(anchor, current, onPick, head, { make } = {}) {
   const named = current && !parseContact(current).id ? [{ label: parseContact(current).name, checked: true, run: () => {} }] : [];
   showMenu(anchor, [

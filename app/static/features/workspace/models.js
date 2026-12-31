@@ -74,10 +74,11 @@ export function aiAnyOffered() {
   return [...accounts.values()].some(a => isAiAccount(a) && a.offered?.length);
 }
 
-// What `aiModelOf` found wrong (`ai.problem`) for `feature` (a `feature.` text:
-// OCR, the scan analysis), in the host's words, and a button to Accounts where the fix
-// is there, unless `open` is false (the step's own button is the fix,
-// `aiFix`): elements to put into a note beside the feature's picker.
+// What `aiModelOf` found wrong (`ai.problem`) for `feature` (a `feature.`
+// text: OCR, the scan analysis), in the host's words, and a button to
+// Accounts where the fix is there, unless `open` is false (the step's own
+// button is the fix, `aiFix`): elements to put into a note beside the
+// feature's picker.
 export function aiMissingHint(ai, feature, { open = true } = {}) {
   const name = ai.account ? aiProvider(ai.account.kind).name : '';
   const pick = aiAnyOffered() ? t('ai.pick_model', { feature }) : t('ai.tick_then_pick', { feature });
@@ -119,12 +120,11 @@ export function aiFix(setup, choice, onPick) {
 export const AI_ANALYSIS_OFF = { level: 'off', model: null };
 
 // The picker of `choice` (`aiModelPicker`, calling `onPick`, as a `box`,
-// filling `button` if the page keeps one) and, when
-// the pick wouldn't work, why, for `feature` (`aiMissingHint`):
-// `{ picker, hint }`, `hint` null without one, or the `hint` passed (the
-// one shown) while it says the same. Beside a box the hint is red, a plain
-// "pick a model" too; beside a tool there is none for a plain "pick a
-// model", which the tool says itself.
+// filling `button` if the page keeps one) and, when the pick wouldn't work,
+// why, for `feature` (`aiMissingHint`): `{ picker, hint }`, `hint` null
+// without one, or the `hint` passed (the one shown) while it says the same.
+// Beside a box the hint is red, a plain "pick a model" too; beside a tool
+// there is none for a plain "pick a model", which the tool says itself.
 const hintSays = new WeakMap(); // a hint -> what it says, as `aiPickerWithHint` compares it
 
 export function aiPickerWithHint(choice, onPick, feature, { box = false, button, hint: shown = null } = {}) {

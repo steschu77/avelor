@@ -1,14 +1,14 @@
-// A contact's ID documents (panel.md#id-documents): a part of its card
-// after its toolbar (`registerCardBlock`) while it has any, the first one
-// added from its fields' + Detail (`id_document.new`): its head saying what
-// models read of them and + ID document; a row each by its type -- the
-// number (Copy), the type's own fields, the issuer and country, what it is
-// linked to, the expiry at the end (marked when it runs out soon or has);
-// one that runs out before a trip its holder travels on ends, the trip and
-// the task to renew it, with Open (`tripsShortOf`, model/trip.js). While the host can
-// write the contact a click on a row opens its fields under it, with
-// Link... and Remove. Each writes the contact's own fields by path
-// (`setFields`), an item's as `id-documents.<its id>.<key>`.
+// A contact's ID documents (panel.md#id-documents): a part of its card after
+// its toolbar (`registerCardBlock`) while it has any, the first one added
+// from its fields' + Detail (`id_document.new`): its head saying what models
+// read of them and + ID document; a row each by its type -- the number
+// (Copy), the type's own fields, the issuer and country, what it is linked
+// to, the expiry at the end (marked when it runs out soon or has); one that
+// runs out before a trip its holder travels on ends, the trip and the task to
+// renew it, with Open (`tripsShortOf`, model/trip.js). While the host can
+// write the contact a click on a row opens its fields under it, with Link...
+// and Remove. Each writes the contact's own fields by path (`setFields`), an
+// item's as `id-documents.<its id>.<key>`.
 
 import { newEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, parseDate, relativeDay } from '../../core/format.js';

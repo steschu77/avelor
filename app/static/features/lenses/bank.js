@@ -1,23 +1,24 @@
 // The Bank lens (ui.md#bank): the bank accounts in the scope as tiles, with
-// their total; the cut, money in, money out and transfers between the
-// vault's accounts (`pairOf`, in neither In nor Out), Linked or Not
-// linked, and the view, the transactions or the fixed costs (Recurring,
-// features/lenses/recurring.js); the cash flow, a scrubber (features/lenses/scrub.js) whose range
-// of weeks the transactions keep to; then the transactions by month, newest first,
-// each with what it is linked to (a transfer: its other half) and its
-// account's balance after it (`ledger`, model/bank.js). The scope is the vault panel's filter on the statements
-// (`bankScope`): with nothing narrowing it, every bank account shows,
-// one without statements too. Under a project, a transaction is in it through
-// what it is linked to (`transactionInProject`), and the project's In, Out and
-// Net take the accounts' place, with what its recurring payments are expected to pay
-// or bring a month. What is pending and the payments expected to the end of
-// next month (`expectedOf`, `horizonOf`) are faint on the cash flow and
-// continue each account's balance. A tile makes its account's source the
-// filter; a transaction selects itself, its card in the panel
-// (features/panel/transaction.js).
-// Without a bank account, the lens says where transactions come from and offers
-// Add a bank account (its pane under Sources, `addBankAccount`); with accounts,
-// the + beside their count does the same.
+// their total; the cut, money in, money out and transfers between the vault's
+// accounts (`pairOf`, in neither In nor Out), Linked or Not linked, and the
+// view, the transactions or the fixed costs (Recurring,
+// features/lenses/recurring.js); the cash flow, a scrubber
+// (features/lenses/scrub.js) whose range of weeks the transactions keep to;
+// then the transactions by month, newest first, each with what it is linked
+// to (a transfer: its other half) and its account's balance after it
+// (`ledger`, model/bank.js). The scope is the vault panel's filter on the
+// statements (`bankScope`): with nothing narrowing it, every bank account
+// shows, one without statements too. Under a project, a transaction is in it
+// through what it is linked to (`transactionInProject`), and the project's
+// In, Out and Net take the accounts' place, with what its recurring payments
+// are expected to pay or bring a month. What is pending and the payments
+// expected to the end of next month (`expectedOf`, `horizonOf`) are faint on
+// the cash flow and continue each account's balance. A tile makes its
+// account's source the filter; a transaction selects itself, its card in the
+// panel (features/panel/transaction.js). Without a bank account, the lens
+// says where transactions come from and offers Add a bank account (its pane
+// under Sources, `addBankAccount`); with accounts, the + beside their count
+// does the same.
 
 import { $, newEl, pressable, setAria } from '../../core/dom.js';
 import {
@@ -113,8 +114,8 @@ function renderBankLens() {
   const scope = bankScope(state);
   const ledgers = new Map(scope.accounts.map(doc => [doc.id, ledger(doc)]));
   const recurring = recurringOf(scope.accounts, state.selected_project);
-  // What the accounts' recurring payments are expected to pay or bring to the horizon,
-  // which continues the tiles' balances.
+  // What the accounts' recurring payments are expected to pay or bring to the
+  // horizon, which continues the tiles' balances.
   const horizon = horizonOf(scope.accounts);
   const expected = expectedIn(recurringPaymentsIn(new Set(scope.accounts.map(doc => doc.id))), horizon);
   const tiles = { ledgers, state, expected, horizon };
@@ -147,8 +148,8 @@ function renderBankLens() {
   const links = { linked, unlinked: cutIn.length - linked };
   const shown = cutIn.filter(linkCut);
 
-  // The cash flow takes the payments expected of the recurring payments in the project,
-  // money in or out as the cut shows it.
+  // The cash flow takes the payments expected of the recurring payments in
+  // the project, money in or out as the cut shows it.
   const expectedHere = expected.filter(entry => recurringPaymentInProject(entry.recurringPayment, state.selected_project));
   const ahead = expectedHere.filter(entry => cut[entry.amount > 0 ? 'in' : 'out']);
   const aheadPicked = flow.range() ? ahead.filter(entry => flow.holds(entry.day)).length : 0;
@@ -208,7 +209,8 @@ function renderRecurringView(recurring, accounts, tiles, project) {
 // ----------------------------------------------------------------------------
 // The accounts as tiles, then their count with the + that adds one and, while
 // there are several, their total; each with its balance on `horizon` while
-// payments are `expected` (`tiles`: also the accounts' `ledgers` and the `state`).
+// payments are `expected` (`tiles`: also the accounts' `ledgers` and the
+// `state`).
 function renderAccounts(accounts, { ledgers, state, expected, horizon }) {
   const strip = newEl('div', 'bank-accounts');
   for (const account of accounts) {
@@ -344,9 +346,9 @@ function renderProjectSums(transactions, accounts, running) {
 // ----------------------------------------------------------------------------
 // The cut: a toggle each for money in, money out and transfers, with their
 // counts; then All, Linked and Not linked, counted within them; then the
-// view, Transactions or Recurring (with the running recurring payments' count). In the
-// Recurring view (`links` null) In and Out count recurring payments, and Transfers and
-// the link step aside.
+// view, Transactions or Recurring (with the running recurring payments'
+// count). In the Recurring view (`links` null) In and Out count recurring
+// payments, and Transfers and the link step aside.
 const SIDES = [
   ['in', t('bank.in'), { show: t('bank.show_money_in'), hide: t('bank.hide_money_in') }],
   ['out', t('bank.out'), { show: t('bank.show_money_out'), hide: t('bank.hide_money_out') }],

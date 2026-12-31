@@ -16,8 +16,8 @@ use crate::shared::ContactRef;
 // ----------------------------------------------------------------------------
 /// What an operation did to the entities, an edit or taking in a change made
 /// outside the app ([`Index::reload`]), so the caller can push exactly the
-/// changed ones. Filled in as the operation
-/// goes, so it is accurate even when the operation fails part-way.
+/// changed ones. Filled in as the operation goes, so it is accurate even when
+/// the operation fails part-way.
 #[derive(Debug, Default)]
 pub struct Changes {
     /// Who the operation is by, given: a new entity's source names them
@@ -247,11 +247,11 @@ impl FileStep {
 }
 
 // ----------------------------------------------------------------------------
-/// What a step keeps of a file: its frontmatter, and its body and a
-/// contact's photo only where the step changed them, so undoing a title
-/// keeps the text written since. The
-/// frontmatter's source block, the bookkeeping of the writer the file came
-/// from (a calendar sync's `remote` properties), is no part of it.
+/// What a step keeps of a file: its frontmatter, and its body and a contact's
+/// photo only where the step changed them, so undoing a title keeps the text
+/// written since. The frontmatter's source block, the bookkeeping of the
+/// writer the file came from (a calendar sync's `remote` properties), is no
+/// part of it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FileState {
     envelope: Option<Box<Envelope>>,

@@ -116,9 +116,8 @@ export function askForVault() {
 }
 
 // What needs a vault, marked `data-needs-vault` in index.html: while none is
-// open it is greyed and titled "Open a vault
-// first", its field off, and a press on it asks for a vault instead
-// (caught before its own handler).
+// open it is greyed and titled "Open a vault first", its field off, and a
+// press on it asks for a vault instead (caught before its own handler).
 const titles = new Map(); // a marked control -> its own title (null: none), while it is greyed
 
 function markNeedsVault(none) {

@@ -365,10 +365,10 @@ fn on_progress(app: &mut App, job: Id, name: &str, words: usize) {
 }
 
 // ----------------------------------------------------------------------------
-/// A file was read by `engine`: keep its text and report it, or the
-/// failure; then read the next. A failure that would meet every file pauses the read, this one
-/// queued again (`ReadError::meets_all`). Ignored if the read is gone
-/// (stopped).
+/// A file was read by `engine`: keep its text and report it, or the failure;
+/// then read the next. A failure that would meet every file pauses the read,
+/// this one queued again (`ReadError::meets_all`). Ignored if the read is
+/// gone (stopped).
 fn on_read(
     app: &mut App,
     job: Id,

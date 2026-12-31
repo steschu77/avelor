@@ -1,6 +1,5 @@
-//! The protocol between host and page (`api.md#transport`,
-//! `api.md#rules`): a JSON envelope per request, exactly
-//! one reply to each, events pushed.
+//! The protocol between host and page (`api.md#transport`, `api.md#rules`): a
+//! JSON envelope per request, exactly one reply to each, events pushed.
 
 use std::sync::Arc;
 

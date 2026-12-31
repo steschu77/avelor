@@ -144,8 +144,7 @@ function relink(target, to) {
 }
 
 // `send(step)` links something to `to` in place of `was`: a link replaced is
-// said, with Undo (`informUndoable`). A transaction's link too
-// (features/panel/transaction.js).
+// said, with Undo (`informUndoable`).
 export function replacing(was, to, send) {
   if (!was || was === to || !linkTarget(was)) return send(undefined);
   const group = newGroup('link');
@@ -155,12 +154,11 @@ export function replacing(was, to, send) {
 
 // The entities and threads in the vault panel's filter (project, source,
 // labels: `matchesFilter`; a thread while one of its members is; `scope`
-// makes it another, a project's link's without the project) whose title
-// holds `query` (any case), the likeliest for `target` first
-// (`likelyFirst`), at most LINKED_RESULTS -- but `target`, what it links
-// to (`current`, the target's own link by default; a transaction's card
-// passes its transaction's, features/panel/transaction.js) and `skip`'s;
-// `which`: 'entities' or 'threads' only.
+// makes it another, a project's link's without the project) whose title holds
+// `query` (any case), the likeliest for `target` first (`likelyFirst`), at
+// most LINKED_RESULTS -- but `target`, what it links to (`current`, the
+// target's own link by default; a transaction's card passes its
+// transaction's) and `skip`'s; `which`: 'entities' or 'threads' only.
 function linkedResults(target, query, {
   current = (entities.get(target) ?? threads.get(target))?.linked_to, scope = state => state, which = null, skip = [],
 } = {}) {
@@ -177,8 +175,7 @@ function linkedResults(target, query, {
 }
 
 // A "+" chip titled `title` whose menu offers what to link to
-// (`showLinkMenu`). A transaction's link (features/panel/transaction.js) and
-// a project's own (features/header.js).
+// (`showLinkMenu`).
 export function linkMenuChip(title, pick) {
   const add = newEl('button', 'chip chip--action', '+');
   add.type = 'button';
@@ -188,13 +185,11 @@ export function linkMenuChip(title, pick) {
   return add;
 }
 
-// The menu at `anchor` that offers what to link to: `before()`'s items,
-// then the likeliest entities and threads in the vault panel's filter
-// (made another by `scope`; `which`: entities or threads only), the search
-// finding the others (`linkedResults`, but `target`, `current` and
-// `skip`'s). A pick calls `onPick(id)`. Also a project's Link to
-// (features/header.js), and a card's thread to join or entity to make one
-// with (features/panel/card-menu.js).
+// The menu at `anchor` that offers what to link to: `before()`'s items, then
+// the likeliest entities and threads in the vault panel's filter (made
+// another by `scope`; `which`: entities or threads only), the search finding
+// the others (`linkedResults`, but `target`, `current` and `skip`'s). A pick
+// calls `onPick(id)`.
 export function showLinkMenu(anchor, {
   target = null, current = null, before = () => [], scope = undefined, which = null, skip = [], onPick,
 }) {
@@ -255,11 +250,11 @@ export function showTextLinkMenu({ anchor, at, href, text }, { pick, remove, ref
 // for the panel and the chat, which this file's imports import
 registerAction({ id: 'linked.text', run: showTextLinkMenu });
 
-// One row: the icon, the title -- `label` instead, for a transaction --
-// and the date of `id`, `meta` in its place (the Tasks tab's,
-// features/new.js). A click on the title selects it, or runs `onPick`
-// (titled `title`); an x calls `onRemove` (none without it). `key`, one of
-// its own among the rows beside it, makes the focus keys (`drawRows`).
+// One row: the icon, the title -- `label` instead, for a transaction -- and
+// the date of `id`, `meta` in its place. A click on the title selects it, or
+// runs `onPick` (titled `title`); an x calls `onRemove` (none without it).
+// `key`, one of its own among the rows beside it, makes the focus keys
+// (`drawRows`).
 export function linkedRow(id, { key = null, label = null, title = t('linked.show_it'), meta = null, onPick = null, onRemove = null } = {}) {
   const target = linkTarget(id);
   const row = newEl('div', 'list-row linked__row');

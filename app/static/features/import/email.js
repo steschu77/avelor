@@ -1,18 +1,17 @@
 // Fetch email (email.md#fetch-email, `email_*`): the email import of a Google
-// account, opened from the sync button of its Email source (`syncSource`,
-// features/sidebar.js) and rendered into the expanded vault area while its op
-// is "email". Also the account's auto-sync under the Email row of its pane
-// (called by features/workspace/google-accounts.js), with the same filter form. Both
+// account, opened from the sync button of its Email source and rendered into
+// the expanded vault area while its op is "email". Also the account's
+// auto-sync under the Email row of its pane, with the same filter form. Both
 // can save the attachments of new email (which file types, up to what size),
 // and turn on its analysis, with the model it runs with. On the page, Esc
 // closes it and Ctrl+Enter fetches (`registerVaultPage`).
 //
 // The page is built once per opening and filled on a change, so its inputs
 // keep their focus while typing; the matches' rows are kept by id, and so is
-// the auto-sync's view by account. Filter edits are debounced: in Auto-update mode each settled edit
-// searches again (`email_search`), in Manual mode it only flags the list as
-// stale until Update. A fetch runs as a job; the page follows its `job` events
-// to read the matches again.
+// the auto-sync's view by account. Filter edits are debounced: in Auto-update
+// mode each settled edit searches again (`email_search`), in Manual mode it
+// only flags the list as stale until Update. A fetch runs as a job; the page
+// follows its `job` events to read the matches again.
 
 import { $, keyedList, newEl, oncePerFrame, placeChildren, pressable, titled } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -261,7 +260,8 @@ function emailParseDateInput(value) {
   return y && m && d ? new Date(y, m - 1, d) : null;
 }
 
-// The filter changed: debounce, then search (Auto-update) or flag the list as stale (Manual).
+// The filter changed: debounce, then search (Auto-update) or flag the list as
+// stale (Manual).
 function emailFilterChanged() {
   clearTimeout(email.timer);
   email.timer = setTimeout(() => {
@@ -644,9 +644,9 @@ function fillEmailDate(form) {
 
 // ----------------------------------------------------------------------------
 // auto-sync (email.md#email-auto-sync): an account's own filter, apart from
-// the one Fetch email remembers, set up under the Email row of its pane
-// (features/workspace/google-accounts.js) with the form above; the host fetches what is new every 15
-// minutes (`set_email_sync`)
+// the one Fetch email remembers, set up under the Email row of its pane with
+// the form above; the host fetches what is new every 15 minutes
+// (`set_email_sync`)
 
 const emailSyncForms = new Map(); // account id -> the form of its auto-sync filter
 
@@ -1022,7 +1022,8 @@ function emailRow(id) {
   return { el, fill };
 }
 
-// "Hausverwaltung Krause" of `"Hausverwaltung Krause" <info@\u2026>`, else the address.
+// "Hausverwaltung Krause" of `"Hausverwaltung Krause" <info@\u2026>`, else
+// the address.
 function emailSender(from) {
   const name = from.replace(/<[^>]*>/, '').replace(/"/g, '').trim();
   return name || from.replace(/[<>]/g, '').trim();

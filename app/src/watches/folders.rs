@@ -127,10 +127,10 @@ fn check_folder(folder: &str) -> Result<String, (Error, Text)> {
 /// new_account?}`: save a watch once its folder checks out. A statements
 /// watch may wait for its folder; it imports into `account`, a bank account
 /// no other watch has, or into the new account `new_account`
-/// (`bank_accounts::new_account`, its `entity` event first). Answers its id, after
-/// the `watch` event; nothing is stored if the folder isn't there or the
-/// account can't be taken. If saving the watch fails, a new account written
-/// before it stays.
+/// (`bank_accounts::new_account`, its `entity` event first). Answers its id,
+/// after the `watch` event; nothing is stored if the folder isn't there or
+/// the account can't be taken. If saving the watch fails, a new account
+/// written before it stays.
 pub fn create_watch(app: &mut App, req: Req, new: NewWatch) {
     let statements = new.kind == WatchKind::Statements;
     let folder = if statements && new.folder.trim().is_empty() {
@@ -197,8 +197,8 @@ fn take_account(
 /// models?, analysis?, keep_original?, pair_transfers?, enabled?}`: change
 /// the fields given (`models` sets the picks of the steps it names; a model
 /// is checked when it is used); a new folder is checked like a new watch's.
-/// Answered after the `watch` event; nothing changes if
-/// the check or saving fails.
+/// Answered after the `watch` event; nothing changes if the check or saving
+/// fails.
 pub fn set_watch(app: &mut App, req: Req, change: WatchChange) {
     let id = change.watch;
     if let Err(e) = app.watches.get(id) {

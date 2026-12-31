@@ -1,14 +1,15 @@
 // A recurring payment's card (panel.md#a-recurring-card), three blocks of the
 // entity's card (`registerCardBlock`): above its details the amount each
-// time, how often, a year's and the category (`recurringPaymentSum`); under them its
-// occurrences newest first, as far as its account's statements go
-// (`occurrences`, model/bank.js) -- paid with the transaction's chip, off with
-// an offer to take the transaction's amount from that day on, missed, and the
-// recurring payment's other transactions as extras (`recurringPaymentOccurrences`);
-// then the account's transactions that may join it (`recurringPaymentLoose`).
-// None shows on another entity's card. Its fields are the details'
-// (`recurringPaymentFields`, features/panel/details.js). New recurring
-// payment makes one from a transaction (`newRecurringPayment`).
+// time, how often, a year's and the category (`recurringPaymentSum`); under
+// them its occurrences newest first, as far as its account's statements go
+// (`occurrences`, model/bank.js) -- paid with the transaction's chip, off
+// with an offer to take the transaction's amount from that day on, missed,
+// and the recurring payment's other transactions as extras
+// (`recurringPaymentOccurrences`); then the account's transactions that may
+// join it (`recurringPaymentLoose`). None shows on another entity's card. Its
+// fields are the details' (`recurringPaymentFields`,
+// features/panel/details.js). New recurring payment makes one from a
+// transaction (`newRecurringPayment`).
 
 import { newEl, titled } from '../../core/dom.js';
 import { DAY_MONTH, DAY_SHORT_MONTH, MONTH_YEAR, dayStart, localDay, parseDate, signedAmount, signedMoney } from '../../core/format.js';
@@ -160,11 +161,10 @@ function looseRow(entry, onAdd) {
   return row;
 }
 
-// New recurring payment, from a transaction's card (features/panel/transaction.js):
-// made at once with what the transaction gives -- its party as the title and
-// the party, its account, monthly on its day, from that day, its amount --
-// and with the transaction in it, one step; its card shows as a new one
-// (`openNew`).
+// New recurring payment, from a transaction's card: made at once with what
+// the transaction gives -- its party as the title and the party, its account,
+// monthly on its day, from that day, its amount -- and with the transaction
+// in it, one step; its card shows as a new one (`openNew`).
 export function newRecurringPayment(statement, transaction) {
   const day = transactionDay(transaction) ?? dayStart(new Date());
   const from = localDay(day);

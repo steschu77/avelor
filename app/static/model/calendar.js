@@ -1,9 +1,7 @@
 // What the calendar shows (calendar.md): the dated events in the vault
-// panel's filter, each recurring event expanded into its occurrences (the RFC 5545
-// lines Google keeps, with their exceptions), and the open tasks on their
-// due day -- for the grid (features/lenses/calendar.js), the panel's day
-// view (features/panel/panel.js) and the selection (`calendarDayOf`,
-// features/selection.js).
+// panel's filter, each recurring event expanded into its occurrences (the RFC
+// 5545 lines Google keeps, with their exceptions), and the open tasks on
+// their due day.
 
 import { addDays, compareText, dayStart, parseDate, sameDay } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -151,8 +149,8 @@ export function calendarDayOf(doc) {
 
 // ----------------------------------------------------------------------------
 // The events on `day` as the panel's day stack shows them: each entity once
-// (a recurring event as its occurrence there, the first if two overlap the day), by
-// start.
+// (a recurring event as its occurrence there, the first if two overlap the
+// day), by start.
 export function dayOccurrences(day) {
     const seen = new Set();
     return eventsOnDay(day, getEvents()).filter(ev => !seen.has(ev.doc_id) && seen.add(ev.doc_id));
@@ -172,10 +170,10 @@ export function eventsBetween(s, e, evs) {
 }
 
 // ----------------------------------------------------------------------------
-// `ev` if it overlaps [s, e); for a recurring event, a copy per occurrence that does,
-// with its own `date` and `end` (and `occurrence` set, so it isn't
-// expanded again), a timed one's on the wall clock of its zone. An
-// occurrence Google moved, retitled or cancelled is as its exception has it
+// `ev` if it overlaps [s, e); for a recurring event, a copy per occurrence
+// that does, with its own `date` and `end` (and `occurrence` set, so it isn't
+// expanded again), a timed one's on the wall clock of its zone. An occurrence
+// Google moved, retitled or cancelled is as its exception has it
 // (`exception`): a moved one shows where it went, also from a day after `e`
 // or before `s`.
 function occurrencesOf(ev, s, e) {

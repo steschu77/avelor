@@ -504,8 +504,8 @@ fn restore_event(
 // ----------------------------------------------------------------------------
 /// Before a conflict lets the remote win: keep the local version of `id` as a
 /// new entity beside it, made here, labelled `conflict` and linked to it,
-/// without the recurring event's exceptions. It belongs to the same calendar, so a two-way
-/// sync pushes it as a new event.
+/// without the recurring event's exceptions. It belongs to the same calendar,
+/// so a two-way sync pushes it as a new event.
 pub(super) fn keep_local_version(app: &mut App, id: Id) -> Result<()> {
     edits::keep_conflict_copy(app, id, None, |copy| {
         copy.set_link(Some(id));

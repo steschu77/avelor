@@ -1,12 +1,10 @@
 // The side panel's one renderer, `renderPanel` (panel.md#panel-state), and
-// its cards (panel.md#cards). Structural edits are host round trips that
-// end in a published selection (panel.md#structural-edits); the requests
-// are model/structure.js's, a card's actions and menu
+// its cards (panel.md#cards). Structural edits are host round trips that end
+// in a published selection (panel.md#structural-edits); the requests are
+// model/structure.js's, a card's actions and menu
 // features/panel/card-menu.js's, what a card shows of its entity
-// features/panel/details.js's.
-// app.js reaches into `shownCards` for the cards' dirty dots, and
-// features/header.js leaves edit mode; autosave lives in
-// model/documents.js and covers every editor in edit mode.
+// features/panel/details.js's. Autosave lives in model/documents.js and
+// covers every editor in edit mode.
 
 import { registerAction, runAction } from '../../core/actions.js';
 import { newGroup } from '../../core/rpc.js';
@@ -129,12 +127,12 @@ export function renameSelected() {
 }
 
 // ----------------------------------------------------------------------------
-// Deletes `doc_id` (its card's Delete), shown in `thread_id` or
-// standalone (null): the host moves its file to `.trash` and dissolves any
-// thread it leaves with fewer than two members. A card being edited is
-// saved first -- the save reaches the host before the delete, and if the
-// delete fails, no edit is lost. A task's subtasks go with it. The delete is said with Undo, which selects
-// the entity again where it was, in the lens shown.
+// Deletes `doc_id` (its card's Delete), shown in `thread_id` or standalone
+// (null): the host moves its file to `.trash` and dissolves any thread it
+// leaves with fewer than two members. A card being edited is saved first --
+// the save reaches the host before the delete, and if the delete fails, no
+// edit is lost. A task's subtasks go with it. The delete is said with Undo,
+// which selects the entity again where it was, in the lens shown.
 function deleteEntity(doc_id, thread_id) {
   if (!entities.has(doc_id)) return;
   if (activeEditId === doc_id) setCardEditMode(doc_id, false);
@@ -241,12 +239,12 @@ function renderCardAttachments(doc_id, block) {
 }
 
 // The blocks other modules add to every card (a recurring payment's,
-// features/panel/recurring-payment.js): `place` is `head` (after the head), `details`
-// (after the details) or `parts` (before the editing toolbar and the notes: a
-// contact's ID documents, features/panel/id-documents.js), `className` the
-// block's; `render(doc, redraw)` gives its rows, or null on a card it has
-// nothing for, which hides it, `redraw()` drawing it again. A row is an
-// element, or `[key, element]` where it may be typed in, so it is known
+// features/panel/recurring-payment.js): `place` is `head` (after the head),
+// `details` (after the details) or `parts` (before the editing toolbar and
+// the notes: a contact's ID documents, features/panel/id-documents.js),
+// `className` the block's; `render(doc, redraw)` gives its rows, or null on a
+// card it has nothing for, which hides it, `redraw()` drawing it again. A row
+// is an element, or `[key, element]` where it may be typed in, so it is known
 // again when its place changes. Drawn with the card, and again with its
 // chips, as the details but for the row that is typed in (`drawRows`).
 const cardBlocks = [];
@@ -605,7 +603,7 @@ function emptyNote(icon, title, hint) {
 
 // ----------------------------------------------------------------------------
 // Rebuilds the thread panel for `thread_id` and focuses (and scrolls to)
-// `focusDocId`'s card. Only called by renderPanel.
+// `focusDocId`'s card.
 function renderThread(thread_id, focusDocId) {
   const thread = threads.get(thread_id);
   if (!thread) return;
@@ -643,9 +641,8 @@ function renderMembers(thread_id, members) {
 }
 
 // ----------------------------------------------------------------------------
-// Rebuilds the day view for `day`: its head, then its events' cards and
-// its tasks (`refreshDay`), the selected one focused and scrolled to. Only
-// called by renderPanel.
+// Rebuilds the day view for `day`: its head, then its events' cards and its
+// tasks (`refreshDay`), the selected one focused and scrolled to.
 function renderDay(day) {
   destroyRenderedCards();
   renderedDay = day;
@@ -738,9 +735,9 @@ export function scrollToOverdue() {
 
 // ----------------------------------------------------------------------------
 // Rebuilds the leg view for the parts `ids` of a trip's leg (`selectLeg`):
-// its head ("Leg 1 of 3 \u00b7 via Frankfurt", "Springfield \u2192 Hamburg"), then
-// a card per part still in the vault, `focusDocId`'s focused and scrolled
-// to. Only called by renderPanel.
+// its head ("Leg 1 of 3 \u00b7 via Frankfurt", "Springfield \u2192 Hamburg"),
+// then a card per part still in the vault, `focusDocId`'s focused and
+// scrolled to.
 function renderLeg(ids, focusDocId) {
   destroyRenderedCards();
   renderedLeg = ids;

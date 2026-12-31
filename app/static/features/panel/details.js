@@ -1,11 +1,11 @@
 // What a card shows of its event, task, email, document, bank account,
-// statement or recurring payment (panel.md#cards):
-// the details grid (`renderCardDetails`) with the contacts, the calendar
-// and the account as chips that select what they name, a task's fields, a
-// document's type, a trip event's fields (features/panel/trip-fields.js),
-// a work calendar's event's Work and a record's own fields editable where
-// the host can write them (`edit_entities`),
-// a recurring payment's too (`set_recurring_payment`).
+// statement or recurring payment (panel.md#cards): the details grid
+// (`renderCardDetails`) with the contacts, the calendar and the account as
+// chips that select what they name, a task's fields, a document's type, a
+// trip event's fields (features/panel/trip-fields.js), a work calendar's
+// event's Work and a record's own fields editable where the host can write
+// them (`edit_entities`), a recurring payment's too
+// (`set_recurring_payment`).
 
 import { newEl } from '../../core/dom.js';
 import {
@@ -182,13 +182,12 @@ function addFieldButton(row, doc, keys, occurrence) {
 }
 
 // ----------------------------------------------------------------------------
-// An event's rows: its Type (`eventTypeField`), when it is (`occurrence`'s times
-// on a day card, and where an exception moved it from), how it repeats and
-// where, or a trip event's fields in their place (`tripFields`, but for a
-// recurring event);
-// then the guests, its calendar, in a work calendar whether it is a day off
-// or a remote one (`workField`), a trip event's Meets, and a status other
-// than confirmed, but a trip's, whose fields hold it.
+// An event's rows: its Type (`eventTypeField`), when it is (`occurrence`'s
+// times on a day card, and where an exception moved it from), how it repeats
+// and where, or a trip event's fields in their place (`tripFields`, but for a
+// recurring event); then the guests, its calendar, in a work calendar whether
+// it is a day off or a remote one (`workField`), a trip event's Meets, and a
+// status other than confirmed, but a trip's, whose fields hold it.
 function eventFields(doc, add, occurrence) {
   const { event } = doc;
   const trip = isTripEvent(doc) && !event.schedule?.length;
@@ -662,14 +661,13 @@ function statementFields(doc, add) {
 // A recurring payment's fields (vault.md#recurring): its account, then while
 // the host can write it its party, schedule (a period and a week's days or
 // its day, as `scheduleLine` writes them, `scheduleField`; another schedule
-// in words), first and last day,
-// current amount (since when, and the earlier ones), how far a transaction may
-// vary and its category, each writing the whole role (`setRecurringPayment`);
-// else as text. Then its next occurrence after the statements.
-// The rule a recurring payment's schedule field gave last, by its id: the
-// schedule written keeps a week's days or the day of the month, so another
-// period and back would lose the other. Drawn while the schedule is still
-// the one it writes.
+// in words), first and last day, current amount (since when, and the earlier
+// ones), how far a transaction may vary and its category, each writing the
+// whole role (`setRecurringPayment`); else as text. Then its next occurrence
+// after the statements. The rule a recurring payment's schedule field gave
+// last, by its id: the schedule written keeps a week's days or the day of the
+// month, so another period and back would lose the other. Drawn while the
+// schedule is still the one it writes.
 const givenRules = new Map();
 
 function recurringPaymentFields(doc, add) {
@@ -754,8 +752,8 @@ function recurringPaymentFields(doc, add) {
   if (next) add(t('props.next'), DATE_FORMAT.format(next), ' ', newEl('span', 'meta', t('recurring.after_statements')));
 }
 
-// `input` offers the categories of a recurring payment: the app's (`CATEGORIES`) and
-// those the vault's recurring payments use.
+// `input` offers the categories of a recurring payment: the app's
+// (`CATEGORIES`) and those the vault's recurring payments use.
 const categoryList = newEl('datalist');
 categoryList.id = 'category-list';
 document.body.append(categoryList);

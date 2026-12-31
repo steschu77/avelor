@@ -1,9 +1,9 @@
 // Workspace -> AI models (accounts.md#account-panes): the open vault's AI
-// providers, the menu that adds one and what AI may read, an account's card and pane, and the
-// pane of a new one until its key or address checks out. A required field (the
-// key, Ollama's address) stays an input until the host has checked it; then it
-// shows as text with its pen. A model picker's way here is the `models.open`
-// action.
+// providers, the menu that adds one and what AI may read, an account's card
+// and pane, and the pane of a new one until its key or address checks out. A
+// required field (the key, Ollama's address) stays an input until the host
+// has checked it; then it shows as text with its pen. A model picker's way
+// here is the `models.open` action.
 
 import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -90,10 +90,10 @@ function aiErrorText(e, account) {
 
 // What picked `model` of the AI account `account`: the names the Accounts
 // page shows in its "Used by" column. A watch is named once, with its steps
-// that run with the model (the reading step as its type names it, the analysis); so is a Google
-// account's email filter, Fetch email's or the auto-sync's (only while it
-// runs), with its steps while they are on: the analysis, and the
-// attachments' reading.
+// that run with the model (the reading step as its type names it, the
+// analysis); so is a Google account's email filter, Fetch email's or the
+// auto-sync's (only while it runs), with its steps while they are on: the
+// analysis, and the attachments' reading.
 function aiUsersOf(account, model) {
   const is = choice => choice?.account === account && choice?.model === model;
   const steps = filter => [
@@ -347,8 +347,7 @@ function aiCard({ id }) {
   return { el, fill: account => fillAiCard(el, account) };
 }
 
-// AI models on `account`'s pane, or on the page as it is: a model picker's
-// way here (features/workspace/models.js).
+// AI models on `account`'s pane, or on the page as it is.
 registerAction({
   id: 'models.open',
   run: account => {

@@ -29,7 +29,8 @@ const calTitleEl = $('cal-title');
 
 let calFocus = new Date(); // the day the current view centers on
 let calSelectedDay = null; // the day clicked in the grid, if any
-// the chips of the selected entity, each occurrence of a recurring event, are marked
+// the chips of the selected entity, each occurrence of a recurring event, are
+// marked
 const markSelected = markSelection(calWeeksContainerEl);
 
 // ----------------------------------------------------------------------------

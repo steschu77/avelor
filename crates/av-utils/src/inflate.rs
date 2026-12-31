@@ -98,7 +98,8 @@ fn generate_codes(codes: &mut [u16], lengths: &[u8]) -> Result<bool, Error> {
         // the total number of leaves (symbols) in the binary tree
         // (available_codes == 0).
         return if available_codes == 0x8000 || available_codes == 0x4000 {
-            // trivial under-subscriptions: only a single symbol, or no symbols at all
+            // trivial under-subscriptions: only a single symbol, or no
+            // symbols at all
             Ok(false)
         } else if available_codes < 0 {
             Err(Error::OverSubscribedTree)
@@ -116,7 +117,8 @@ fn generate_codes(codes: &mut [u16], lengths: &[u8]) -> Result<bool, Error> {
     for (len, code) in lengths.iter().zip(codes.iter_mut()) {
         if *len != 0 {
             let len = *len as usize;
-            // Huffman bits are given in MSB first order but the bit reader reads LSB first
+            // Huffman bits are given in MSB first order but the bit reader
+            // reads LSB first
             *code = reverse_bits(next_code[len], len);
             next_code[len] = next_code[len].wrapping_add(1);
         }
@@ -151,7 +153,8 @@ fn make_lookup_table(lengths: &[u8]) -> Result<LookupTable, Error> {
         return Ok(table);
     }
 
-    // compute maxlens: max total bit length of symbols sharing prefix in the first table
+    // compute maxlens: max total bit length of symbols sharing prefix in the
+    // first table
     let mut maxlens = [0; TABLE_SIZE];
     for (len, code) in lengths.iter().zip(codes.iter_mut()) {
         if *len <= TABLE_BITS {
@@ -164,7 +167,8 @@ fn make_lookup_table(lengths: &[u8]) -> Result<LookupTable, Error> {
         maxlens[index] = maxlens[index].max(*len);
     }
 
-    // fill in the first table for long symbols: max prefix size and pointer to secondary tables
+    // fill in the first table for long symbols: max prefix size and pointer
+    // to secondary tables
     let mut pointer = TABLE_SIZE;
     for i in 0..TABLE_SIZE {
         let l = maxlens[i];
@@ -178,14 +182,16 @@ fn make_lookup_table(lengths: &[u8]) -> Result<LookupTable, Error> {
         pointer += secondary_table_size;
     }
 
-    // fill in the first table for short symbols, or secondary table for long symbols
+    // fill in the first table for short symbols, or secondary table for long
+    // symbols
     for (i, (len, code)) in lengths.iter().zip(codes.iter_mut()).enumerate() {
         if *len == 0 {
             continue;
         }
 
         if *len <= TABLE_BITS {
-            // short symbol, fully in first table, replicated num times if l < FIRSTBITS
+            // short symbol, fully in first table, replicated num times if l <
+            // FIRSTBITS
             let num = 1usize << (TABLE_BITS - *len);
             fill_table(&mut table, num, *code as usize, *len, i as u16);
         } else {
@@ -217,7 +223,8 @@ fn read_symbol(src: &[u8], sptr: &mut usize, lookup_table: &LookupTable) -> Resu
         *sptr += code_0.len as usize;
         Ok(code_0.code)
     } else {
-        // long symbol, needs second lookup, code_0.code points to start of second table
+        // long symbol, needs second lookup, code_0.code points to start of
+        // second table
         *sptr += TABLE_BITS as usize;
         let count = code_0.len - TABLE_BITS;
 

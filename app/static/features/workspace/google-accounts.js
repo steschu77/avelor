@@ -1,8 +1,9 @@
 // The Google accounts of the open vault (accounts.md): connecting one, the
-// access per service, the calendars, contacts and task lists read from it, its card and
-// its pane. The Email row's auto-sync is Fetch email's (`fillEmailSync`); a
-// synced calendar's Work of is its vault entity's (`workOf`); the user's own
-// Google client, in a build without one, is client.js's.
+// access per service, the calendars, contacts and task lists read from it,
+// its card and its pane. The Email row's auto-sync is Fetch email's
+// (`fillEmailSync`); a synced calendar's Work of is its vault entity's
+// (`workOf`); the user's own Google client, in a build without one, is
+// client.js's.
 
 import { keyedList, newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -402,8 +403,8 @@ function taskListRow(account) {
 }
 
 // A calendar's row: its check, its swatch and name and what it is; checked,
-// its Work of, its auto-sync and Sync now (`syncCalendar`). Its controls act on the calendar
-// it was last filled with.
+// its Work of, its auto-sync and Sync now (`syncCalendar`). Its controls act
+// on the calendar it was last filled with.
 function calendarRow(account) {
   const el = newEl('div', 'accounts__calendar');
   const pick = newEl('label', 'accounts__pick');

@@ -195,12 +195,11 @@ fn write_compressed(out_dir: &Path, name: &str, text: &str) {
 // ----------------------------------------------------------------------------
 /// The page, `index.html` with its CSS, its icons (those its sources and the
 /// shipped blueprints name) and the bundle of `app.js` inlined, and what the
-/// bundle's modules import (`page-deps.txt`); the catalogs the bundle's
-/// texts come from (`build_texts`); and the
-/// markdown selftest with its own bundle (`markdown.md#testing`), which
-/// opens from disk. All are written to `out_dir`, the page also compressed
-/// (`index.html.z`), as the exe has it. An export no module of the
-/// two bundles imports fails the build.
+/// bundle's modules import (`page-deps.txt`); the catalogs the bundle's texts
+/// come from (`build_texts`); and the markdown selftest with its own bundle
+/// (`markdown.md#testing`), which opens from disk. All are written to
+/// `out_dir`, the page also compressed (`index.html.z`), as the exe has it.
+/// An export no module of the two bundles imports fails the build.
 fn build_pages(root: &Path, out_dir: &Path) {
     let static_dir = root.join("static");
 
@@ -249,13 +248,13 @@ const FORM: &str = "language.form";
 const FORM_SAYS: &str = "language.form_says";
 
 // ----------------------------------------------------------------------------
-/// The catalogs (`app/texts/*.json`, `localization.md`), checked against
-/// the keys the page's markup `html` and script `js`, the host's sources
-/// and the shipped `blueprints` use; a problem fails the build, each one
-/// listed. Written to `out_dir` as `texts.rs`,
-/// which `texts.rs` includes: each language's texts over English's as JSON,
-/// compressed in a file of its own (`de.json.z`), and of a formal catalog only
-/// its own, which the host lays over its language's (`texts::read`).
+/// The catalogs (`app/texts/*.json`, `localization.md`), checked against the
+/// keys the page's markup `html` and script `js`, the host's sources and the
+/// shipped `blueprints` use; a problem fails the build, each one listed.
+/// Written to `out_dir` as `texts.rs`, which `texts.rs` includes: each
+/// language's texts over English's as JSON, compressed in a file of its own
+/// (`de.json.z`), and of a formal catalog only its own, which the host lays
+/// over its language's (`texts::read`).
 fn build_texts(root: &Path, out_dir: &Path, html: &str, js: &str, blueprints: &[String]) {
     let mut catalogs = Vec::new();
     for entry in fs::read_dir(root.join("texts")).expect("app has no texts folder") {

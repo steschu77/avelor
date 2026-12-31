@@ -48,8 +48,8 @@ export function typeOf(doc) {
 
 const LIST = new Intl.ListFormat(locale);
 
-// "1 conversation, 10 bank items and 5 tasks", of the types hidden that the filter
-// has (`counts`: type id -> entities).
+// "1 conversation, 10 bank items and 5 tasks", of the types hidden that the
+// filter has (`counts`: type id -> entities).
 export function hiddenText(shown, counts) {
   const parts = DOC_TYPES.filter(type => !shown.has(type.id) && counts.get(type.id))
     .map(type => type.count(counts.get(type.id)));

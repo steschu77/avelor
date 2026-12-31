@@ -148,11 +148,10 @@ export function threadProjects(thread_id) {
 // ----------------------------------------------------------------------------
 // The entities and threads `ids` with the likeliest for `target` (an
 // entity's, a thread's or a project's id, or none) to link to first: what
-// shares a thread with it, then what shares a project with it, then the
-// rest, each the nearest in time to the target's date first (to `now`
-// without one), the undated last; events after all the others, the
-// calendars bring them in numbers. Else as they come. The link search's
-// (features/linked.js).
+// shares a thread with it, then what shares a project with it, then the rest,
+// each the nearest in time to the target's date first (to `now` without one),
+// the undated last; events after all the others, the calendars bring them in
+// numbers. Else as they come.
 export function likelyFirst(target, ids, now = new Date()) {
   const threadsOf = id => (threads.has(id) ? [id] : knownThreads(entities.get(id)));
   const projectsAt = id => (projects.has(id) ? [id]
@@ -179,11 +178,9 @@ export function likelyFirst(target, ids, now = new Date()) {
 }
 
 // ----------------------------------------------------------------------------
-// The projects something new for `target` (an entity or thread id, or
-// none) starts in: its own (a thread's, its members'), else the one
-// selected in the sidebar (`projectScope`). A task's made for it (+ Task,
-// features/new.js), a reply's saved as a document
-// (features/assistant/chat.js).
+// The projects something new for `target` (an entity or thread id, or none)
+// starts in: its own (a thread's, its members'), else the one selected in the
+// sidebar (`projectScope`).
 export function projectsFor(target) {
   const doc = target ? getMeta(target) : null;
   const own = doc ? doc.projects ?? [] : threads.has(target) ? threadProjects(target) : [];
@@ -207,15 +204,14 @@ export function addedBy(doc) {
 }
 
 // ----------------------------------------------------------------------------
-// The source `doc` came from, as the sidebar keys it: `created` for an
-// entity made in the app, but an event in a Google calendar by that
-// calendar, before its first sync as after it; a statement by the statements watch of its
-// account, whichever watch imported it, else like a scan by the folder
-// watch it came from (`watchSourceKey`, from `import.watch` or
-// `scan.watch`); as `accountSources` keys them, email and contacts by
-// their account, events by their calendar entity, whose remote block names
-// the Google calendar (`calendar-id`, vault.md#remote); tasks likewise by
-// their task list's.
+// The source `doc` came from, as the sidebar keys it: `created` for an entity
+// made in the app, but an event in a Google calendar by that calendar, before
+// its first sync as after it; a statement by the statements watch of its
+// account, whichever watch imported it, else like a scan by the folder watch
+// it came from (`watchSourceKey`, from `import.watch` or `scan.watch`); as
+// `accountSources` keys them, email and contacts by their account, events by
+// their calendar entity, whose remote block names the Google calendar
+// (`calendar-id`, vault.md#remote); tasks likewise by their task list's.
 export function sourceKeyOf(doc) {
   const synced = doc.kind === 'event' && calendarSourceKey(entities.get(doc.event?.calendar));
   if (synced) return synced;
@@ -296,8 +292,7 @@ export function isAiConversation(doc) {
 }
 
 // Whether `doc` is such a conversation about a project or nothing in
-// particular: the Assistant lens shows it (features/lenses/assistant.js),
-// not the panel.
+// particular: the Assistant lens shows it, not the panel.
 export function isLensConversation(doc) {
   return isAiConversation(doc) && (!doc.linked_to || projects.has(doc.linked_to));
 }

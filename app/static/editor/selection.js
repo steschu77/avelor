@@ -11,9 +11,8 @@ export function createSelection(editor) {
   }
 
   // ---------------------------------------------------------------------------
-  // Selection helpers -- see editor.md#selection
-  // for why every structural edit below captures the selection before
-  // mutating and restores it after.
+  // Selection helpers -- see editor.md#selection for why every structural
+  // edit below captures the selection before mutating and restores it after.
   function captureSelection() {
     const sel = window.getSelection();
     const saved = [];

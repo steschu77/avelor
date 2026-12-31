@@ -1024,7 +1024,8 @@ mod tests {
     }
 
     // ------------------------------------------------------------------------
-    /// An instance of the recurring event `recurring`, starting at `original` there.
+    /// An instance of the recurring event `recurring`, starting at `original`
+    /// there.
     fn instance(recurring: &str, original: &str, summary: &str) -> Event {
         Event {
             id: Some(format!("{recurring}_{original}")),

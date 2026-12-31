@@ -1,9 +1,9 @@
-// The jobs panel (#jobs): a card per job the host runs, from its `job`
-// events (api.md#events), removed a short while after it ends.
-// A job that can be stopped has a Stop button while it runs, one that can be
-// paused Pause or Resume beside it. One the user
-// started tells its result in the status bar (`answered`), so its card
-// goes after `JOB_REMOVE_DELAY_MS`, as one without a summary does.
+// The jobs panel (#jobs): a card per job the host runs, from its `job` events
+// (api.md#events), removed a short while after it ends. A job that can be
+// stopped has a Stop button while it runs, one that can be paused Pause or
+// Resume beside it. One the user started tells its result in the status bar
+// (`answered`), so its card goes after `JOB_REMOVE_DELAY_MS`, as one without
+// a summary does.
 
 import { $, newEl } from '../core/dom.js';
 import { rpcCall, rpcOn } from '../core/rpc.js';
@@ -15,9 +15,10 @@ const JOB_REMOVE_DELAY_MS = 1500;
 const JOB_SUMMARY_DELAY_MS = 8000;
 
 // Show `job` ({ id, label, state, done, total, summary, waiting?, why?,
-// stoppable, pausable, answered }): its card, made on the first event. After the
-// count comes how it stands (`jobNote`); a card with a summary stays a while longer, so it
-// can be read, unless the status bar tells it (`answered`).
+// stoppable, pausable, answered }): its card, made on the first event. After
+// the count comes how it stands (`jobNote`); a card with a summary stays a
+// while longer, so it can be read, unless the status bar tells it
+// (`answered`).
 function renderJob(job) {
   let el = jobCards.get(job.id);
   if (!el) {

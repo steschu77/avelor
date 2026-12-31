@@ -2,23 +2,22 @@
 // picked for them (the vault's settings, picked in the head:
 // accounts.md#model-choice). `createChat` makes one in an element, with a
 // state of its own: the panel's (features/assistant/assistant.js) and the
-// Assistant lens's (features/lenses/assistant.js). A
-// conversation is an entity in the vault, linked to the entity or thread
-// the chat was about when it started; the switcher lists the conversations
-// linked to that. The host checks the picked model (`aiModelOf` mirrors
-// it), sends the model what is typed and what the conversation is linked
-// to, writes the conversation and streams the reply
-// (`chat_open`, `chat_send`, `chat_stop`, `chat_select`; the events
-// `conversation` and `ai_delta`); the page shows the path from the first
-// message to `active`, and lets the user edit a message and send it again,
-// which starts a branch. A written reply can be saved as a document, or
-// start a task (`assistantSaveReply`; the `task.with` action,
+// Assistant lens's (features/lenses/assistant.js). A conversation is an
+// entity in the vault, linked to the entity or thread the chat was about when
+// it started; the switcher lists the conversations linked to that. The host
+// checks the picked model (`aiModelOf` mirrors it), sends the model what is
+// typed and what the conversation is linked to, writes the conversation and
+// streams the reply (`chat_open`, `chat_send`, `chat_stop`, `chat_select`;
+// the events `conversation` and `ai_delta`); the page shows the path from the
+// first message to `active`, and lets the user edit a message and send it
+// again, which starts a branch. A written reply can be saved as a document,
+// or start a task (`assistantSaveReply`; the `task.with` action,
 // features/new.js). A reply that ends the path may offer questions to ask
-// next, as chips (the email analysis's conversation, `renderAssistantSuggestions`);
-// any may propose tasks (features/assistant/proposals.js). A reply whose
-// model looks things up in the vault shows its step line while it is
-// written, then what it read and searched; the items it cites are chips
-// (assistant.md#tools).
+// next, as chips (the email analysis's conversation,
+// `renderAssistantSuggestions`); any may propose tasks
+// (features/assistant/proposals.js). A reply whose model looks things up in
+// the vault shows its step line while it is written, then what it read and
+// searched; the items it cites are chips (assistant.md#tools).
 
 import { $, newEl, oncePerFrame, titled } from '../../core/dom.js';
 import { DAY_SHORT_MONTH, TIME_FORMAT } from '../../core/format.js';
@@ -177,14 +176,14 @@ function renderAssistantNotes(node, message) {
   node.notes.replaceChildren(...notes);
 }
 
-// A chat in `el`, which gets the markup of index.html's template.
-// `inLens`: it is about a project or the whole vault (the lens's), so a
-// reply's task links to nothing; `onSwitch(id)`: the user picked a conversation in the
+// A chat in `el`, which gets the markup of index.html's template. `inLens`:
+// it is about a project or the whole vault (the lens's), so a reply's task
+// links to nothing; `onSwitch(id)`: the user picked a conversation in the
 // switcher, or a new one (null). Returns what its owner drives it with:
 // `show` (what it is about), `openChat`, `begun` (whether it shows a
-// conversation, or the first message of one is typed or being sent),
-// `focus` (the input), `scrollToEnd`, `shown` (it is on screen again) and
-// `update` (the vault has changed).
+// conversation, or the first message of one is typed or being sent), `focus`
+// (the input), `scrollToEnd`, `shown` (it is on screen again) and `update`
+// (the vault has changed).
 export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   el.append($('chat-template').content.cloneNode(true));
   const assistantMessagesEl = el.querySelector('.chat__messages');
@@ -278,8 +277,8 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     if (stick) assistantScrollDown();
   }
 
-  // A call about the conversation shown failed: say why (`superseded` and `cancelled`
-  // need no word).
+  // A call about the conversation shown failed: say why (`superseded` and
+  // `cancelled` need no word).
   function assistantFailed(e) {
     if (e.code === 'superseded' || e.code === 'cancelled') return;
     assistantNotice = e.message;
@@ -415,9 +414,9 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   }
 
   // Save as document: the reply of `node` becomes a document -- its markdown
-  // the body, titled by its first line, linked to what the conversation is about and
-  // in its projects (`projectsFor`), or only in the project it is about. The conversation stays; the reply notes the
-  // document.
+  // the body, titled by its first line, linked to what the conversation is
+  // about and in its projects (`projectsFor`), or only in the project it is
+  // about. The conversation stays; the reply notes the document.
   function assistantSaveReply(node) {
     const content = node.content.trim();
     const saved = assistantSaved.get(node.id);

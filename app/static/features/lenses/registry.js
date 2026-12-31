@@ -55,9 +55,9 @@ store.subscribe(state => state.selected_lens,
     scheduleRenderLens();
   });
 
-// Show the lens shown last (app.js, once the lenses are registered); one
-// that no longer exists leaves the first, the Dashboard. From then on the
-// lens shown is remembered (the `lens` preference).
+// Show the lens shown last (once the lenses are registered); one that no
+// longer exists leaves the first, the Dashboard. From then on the lens shown
+// is remembered (the `lens` preference).
 export function restoreLens() {
   const { lens } = store.getState().prefs;
   if (lens && lensViewEls[lens]) store.setState({ selected_lens: lens });

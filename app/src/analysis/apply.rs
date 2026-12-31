@@ -13,8 +13,8 @@ use super::same;
 // ----------------------------------------------------------------------------
 /// Write `lite` into the email `doc`: a new title, the old one kept as
 /// `email.subject` if it has none; its type (`document: {type}` beside
-/// `email:`), unless it has one; the
-/// labels added to its own (in any case once); the projects joined.
+/// `email:`), unless it has one; the labels added to its own (in any case
+/// once); the projects joined.
 pub fn apply_lite(doc: &mut Document, lite: &Lite) {
     if let Some(mut email) = doc.roles().email.clone() {
         let before = email.clone();

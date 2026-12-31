@@ -53,8 +53,8 @@ pub static SYNC: JobKind = JobKind {
 };
 
 // ----------------------------------------------------------------------------
-/// Per task a sync may change, by its vault-relative path: its id, and the snapshot
-/// it was planned with.
+/// Per task a sync may change, by its vault-relative path: its id, and the
+/// snapshot it was planned with.
 type PlannedTasks = HashMap<PathBuf, (Id, String)>;
 
 // ----------------------------------------------------------------------------
@@ -100,12 +100,12 @@ pub(crate) struct SyncRequest {
 // ----------------------------------------------------------------------------
 /// `task_list_sync {account, list}`: bring the checked list's changes into
 /// the vault, and with Full access the vault's to Google, as a job, answering
-/// `{job}` once it started. The job's events follow: an `entity` event (and `content`, for a changed body) per entity
-/// written, `entity_deleted` per task trashed, then the account (`account`,
-/// its `last_sync`) and the job's end with its summary. Refused before any
-/// job while another list syncs, while the vault is indexed, for an account
-/// that isn't connected or has no tasks access, and for a list that isn't one
-/// of its sources.
+/// `{job}` once it started. The job's events follow: an `entity` event (and
+/// `content`, for a changed body) per entity written, `entity_deleted` per
+/// task trashed, then the account (`account`, its `last_sync`) and the job's
+/// end with its summary. Refused before any job while another list syncs,
+/// while the vault is indexed, for an account that isn't connected or has no
+/// tasks access, and for a list that isn't one of its sources.
 pub fn task_list_sync(app: &mut App, req: Req, request: SyncRequest) {
     new_entries::leave_all(app);
     if app.tasks.sync.is_some() {
