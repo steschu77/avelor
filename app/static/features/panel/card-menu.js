@@ -8,6 +8,7 @@ import { newEl, titled } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
 import { googleLocked } from '../../model/calendar.js';
+import { trySave } from '../../model/documents.js';
 import { entities, getMeta, knownThreads, threads } from '../../model/entities.js';
 import { duplicateEntity } from '../../model/new-entry.js';
 import { showError, store, vaultOpen } from '../../model/state.js';
@@ -60,7 +61,7 @@ export function renderCardActions({ moreBtn, deleteBtn }, doc, title) {
 }
 
 // The more menu of the card `doc_id`, opened at `anchor`: Thread, Duplicate,
-// which models read it, and Show file in folder. What the host
+// Read text, Analyse, which models read it, and Show file in folder. What the host
 // may not do is dim.
 export function cardMenu(doc_id, { anchor, thread = null }) {
   const doc = getMeta(doc_id);
@@ -69,6 +70,7 @@ export function cardMenu(doc_id, { anchor, thread = null }) {
     { label: t('card.thread'), items: threadItems(doc, anchor, thread) },
     ...(doc.kind === 'contact' ? [mergeItem(doc)] : []),
     ...(DUPLICATED.includes(doc.kind) ? [duplicateItem(doc)] : []),
+    ...requestItems(doc),
     modelsItem(doc),
     { label: t('card.show_file'), run: () => showFile(doc_id) },
   ];
@@ -125,6 +127,48 @@ registerAction({
   when: () => vaultOpen() && Boolean(shownToDuplicate()),
   run: () => duplicateEntity(shownToDuplicate().doc_id),
 });
+
+// Read text, on what has a file and no text, and Analyse, on a document or an
+// email (email.md#on-request), by command: jobs of the host, whatever the
+// vault does by itself. What is typed in the card is saved first. A refusal
+// shows in the status bar. Dim while the host can't write the entity; in Go
+// to for the card shown.
+const REQUESTS = {
+  read_text: {
+    label: t('card.read_text'), go: title => t('card.read_text_go', { title }), also: t('card.read_text_also'),
+    icon: '#i-book-open', fits: doc => Boolean(doc.unread),
+  },
+  analyse: {
+    label: t('card.analyse'), go: title => t('card.analyse_go', { title }), also: t('card.analyse_also'),
+    icon: '#i-document-sparkle', fits: doc => ['document', 'email'].includes(doc.kind),
+  },
+};
+
+function request(cmd, id) {
+  trySave(id);
+  rpcCall(cmd, { id }).catch(e => {
+    if (e.code !== 'cancelled') showError(e.message);
+  });
+}
+
+function requestItems(doc) {
+  return Object.entries(REQUESTS).filter(([, { fits }]) => fits(doc)).map(([cmd, { label }]) => (
+    { label, dim: !doc.writable, run: doc.writable ? () => request(cmd, doc.doc_id) : undefined }
+  ));
+}
+
+for (const [cmd, { go, also, icon, fits }] of Object.entries(REQUESTS)) {
+  const shown = () => {
+    const doc = entities.get(store.getState().selected_entity);
+    return doc?.writable && fits(doc) ? doc : null;
+  };
+  registerAction({
+    id: `card.${cmd}`, group: 'edit', icon, also,
+    title: () => go(shown()?.title || t('untitled')),
+    when: () => vaultOpen() && Boolean(shown()),
+    run: () => request(cmd, shown().doc_id),
+  });
+}
 
 // The entity `id`'s file in the file manager, picked out in its folder
 // (`show_file`).

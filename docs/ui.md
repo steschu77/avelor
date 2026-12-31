@@ -976,7 +976,7 @@ their text (`features/palette.js`, the blocks of rows
 `features/palette-found.js`). With nothing typed it lists what
 was shown before, then the commands: the actions that have a group and apply now
 (`architecture.md#actions`), under their groups: New, Edit (Rename, F2,
-`#the-pen`; Duplicate, `panel.md#card-actions`; Undo and Redo, `saving.md#undo`), Assistant, Get things in, Go to (the lenses, the Workspace pages, the tabs of Settings each, the next and the
+`#the-pen`; Duplicate, Read text and Analyse, `panel.md#card-actions`; Undo and Redo, `saving.md#undo`), Assistant, Get things in, Go to (the lenses, the Workspace pages, the tabs of Settings each, the next and the
 previous area), Filter, Window, Vault, Settings (a row of the page each,
 which it opens with the focus there) and Help. What the vault has brings its
 own: an enabled folder watch its import, an account's Email its Fetch email,

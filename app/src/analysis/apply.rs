@@ -4,7 +4,7 @@
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 use av_vault::document::Document;
-use av_vault::envelope::{ConversationMessage, Proposal, Task};
+use av_vault::envelope::{ConversationMessage, Proposal, Source, Task};
 use av_vault::shared::DocType;
 
 use super::answer::{FoundTask, Lite, Medium};
@@ -21,11 +21,12 @@ pub fn apply_lite(doc: &mut Document, lite: &Lite) {
 }
 
 // ----------------------------------------------------------------------------
-/// Write `lite` into the attachment's document `doc`: a new date; the title,
-/// type, labels and projects as for an email.
+/// Write `lite` into the document `doc`: a new date, if it came in (it has its
+/// file's or its email's) and has no type yet; the title, type, labels and
+/// projects as for an email.
 pub fn apply_document(doc: &mut Document, lite: &Lite) {
     add_title(doc, lite);
-    if let Some(date) = lite.date {
+    if let Some(date) = lite.date.filter(|_| came_in(doc) && !has_type(doc)) {
         doc.set_date(date);
     }
     add_doc_type(doc, lite);
@@ -42,11 +43,25 @@ fn add_title(doc: &mut Document, lite: &Lite) {
 }
 
 // ----------------------------------------------------------------------------
+/// Whether `doc` came from somewhere, unlike one written in the app, whose
+/// date says when.
+fn came_in(doc: &Document) -> bool {
+    match doc.source() {
+        Some(Source::Created(_) | Source::Ai(_)) | None => false,
+        Some(_) => true,
+    }
+}
+
+// ----------------------------------------------------------------------------
+fn has_type(doc: &Document) -> bool {
+    let role = doc.roles().document.as_ref();
+    role.is_some_and(|role| role.doc_type.is_some())
+}
+
+// ----------------------------------------------------------------------------
 /// `lite`'s type given to `doc`, unless it has one.
 fn add_doc_type(doc: &mut Document, lite: &Lite) {
-    let role = doc.roles().document.as_ref();
-    let has_type = role.is_some_and(|role| role.doc_type.is_some());
-    if let Some(doc_type) = lite.doc_type.as_deref().filter(|_| !has_type) {
+    if let Some(doc_type) = lite.doc_type.as_deref().filter(|_| !has_type(doc)) {
         doc.set_doc_type(Some(DocType::parse(doc_type)));
     }
 }

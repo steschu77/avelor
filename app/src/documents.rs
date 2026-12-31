@@ -22,7 +22,7 @@ use crate::edits::{self, Conflict, keep_conflict_copy};
 use crate::protocol::Req;
 use crate::tasks::TasksAutoSync;
 use crate::texts::Text;
-use crate::{auto_sync, new_entries};
+use crate::{attachments, auto_sync, new_entries};
 
 // ----------------------------------------------------------------------------
 /// The documents in the page's editors (`App::documents`).
@@ -151,7 +151,7 @@ pub fn load_doc_content(app: &mut App, req: Req, id: Id) {
 /// failure is answered in the host's words. A step: the saves of one editing
 /// session, the page's group, are one (`saving.md#undo`). The page is sent
 /// the entity too when its text named it and does so differently now
-/// (`vault.md#titles`).
+/// (`vault.md#titles`), or is its first.
 pub fn save_doc_content(
     app: &mut App,
     req: Req,
@@ -162,7 +162,7 @@ pub fn save_doc_content(
     if let Some((err, why)) = app.kept_by_google(&id, None) {
         return req.fail(err, why);
     }
-    let shown = shown_title(app, &id);
+    let told = told_by_text(app, &id);
     let mut changes = Changes::default();
     let saved = app
         .vault
@@ -182,7 +182,7 @@ pub fn save_doc_content(
         Ok(SaveOutcome::Saved) => {
             app.documents.held.remove(&id);
             app.changed(&[id]);
-            if shown_title(app, &id) != shown
+            if told_by_text(app, &id) != told
                 && let Some(entry) = app.vault.index().entry(&id)
             {
                 app.post_entity(entry);
@@ -205,10 +205,11 @@ pub fn save_doc_content(
 }
 
 // ----------------------------------------------------------------------------
-/// The title `id` is shown with; `None` for an entity that is gone.
-fn shown_title(app: &App, id: &Id) -> Option<String> {
+/// What the page is told of `id` that its text decides: the title it is shown
+/// with, and whether it is unread; `None` for an entity that is gone.
+fn told_by_text(app: &App, id: &Id) -> Option<(String, bool)> {
     let doc = app.vault.index().get(id)?;
-    Some(doc.shown_title().into_owned())
+    Some((doc.shown_title().into_owned(), attachments::is_unread(doc)))
 }
 
 // ----------------------------------------------------------------------------

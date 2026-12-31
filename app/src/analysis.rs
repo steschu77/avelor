@@ -23,7 +23,7 @@ pub(crate) use self::job::{Batch, analyse, go_on, left_out};
 // ----------------------------------------------------------------------------
 /// What the analysis is called in a refused pick's words
 /// (`AiAccounts::choose`).
-fn what() -> Text {
+pub(crate) fn what() -> Text {
     Text::new("feature.analysis")
 }
 
@@ -38,6 +38,14 @@ fn same(a: &str, b: &str) -> bool {
 #[derive(Default)]
 pub struct AnalysisState {
     runs: HashMap<Id, Run>,
+}
+
+#[cfg(test)]
+impl AnalysisState {
+    // ------------------------------------------------------------------------
+    pub fn is_idle(&self) -> bool {
+        self.runs.is_empty()
+    }
 }
 
 #[cfg(test)]

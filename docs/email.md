@@ -238,9 +238,9 @@ stay as they were fetched.
   12:00 UTC (the same day in every time zone), dropped before 1900 or
   after the day after the email. Written at once
   (`analysis::apply::apply_document`): the title, unless the document has one; the
-  date, unless the user changed it meanwhile; the type, unless the document has one; labels and
-  projects as for an email. An attachment gets no conversation: Medium's points to
-  check are the email's, whose request has its text.
+  date, unless it has a type already or the user changed it meanwhile; the type, unless the document has one; labels and
+  projects as for an email. An attachment analysed with its email gets no conversation: Medium's
+  points to check are the email's, whose request has its text.
 - **Medium's conversation** (`analysis::apply::medium_messages`, written by `chat::create`
   after the email): an AI conversation in `Conversations/`, `linked-to` the
   email, titled "Email analysis · <the email's title>". Its first message
@@ -258,6 +258,28 @@ stay as they were fetched.
   told in one notice at its end:
   "Email analysis · jan@gmail.com: 2 of 20 emails couldn't be analysed;
   “<title>”: <the first error>".
+
+## Read text and Analyse <a id="on-request"></a>
+
+On a card's menu and in Go to, for the card shown (`panel.md#card-actions`),
+whatever Auto-read and Auto-analysis say (`attachments::on_request`):
+
+- **Read text**, on what has a file and no text: read with the vault's model
+  for reading as a job, "Reading text · <title>" (`#attachments`), and not
+  analysed.
+- **Analyse**, on a document or an email, at any time and at the vault's
+  level: "Analysing <title>", the same job and request as above
+  (`#analysis`). For what came in before there was a model, and for a
+  document written here, which is never analysed by itself. A document
+  without text is read first, by the model for reading. At Medium an
+  attachment gets a conversation of its own too.
+- **What it changes**: what is missing is filled in, an empty title too. A
+  title or a type stays, labels and projects are only added. A date is
+  replaced only on a document that came in and has no type yet: it is its
+  file's or its email's; one written here keeps its own. Medium writes a new
+  conversation each time and leaves an older one.
+- **Refused**, with nothing changed: without a model it takes, or with
+  nothing to read or to analyse, in the host's words in the status bar.
 
 ## Flows
 

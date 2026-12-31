@@ -191,6 +191,10 @@ host may do now:
   new events, else into none; a task's into the same task list, or, if that
   is read-only in Google, into none. Dim while the host can't write the entity;
   in Go to too, for the card shown.
+- **Read text**, on what has a file and no text, and **Analyse**, on a
+  document or an email (`email.md#on-request`). What is typed in the card is
+  saved first. Dim while the host can't write the entity; in Go to too, for
+  the card shown.
 - **Which models read it ▸**, what applies beside it: the entity's own
   classification, else the stricter of its kind's ("Masked · its type")
   and the vault's ("Open · the vault's"); the submenu sets its own or none,

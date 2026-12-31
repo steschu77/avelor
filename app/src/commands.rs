@@ -20,9 +20,9 @@ use crate::protocol::Req;
 use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::{
-    about, accounts, ai, api, bank, calendar, chat, close, contacts, documents, email, google,
-    jobs, kept, me, open, proposals, recurring_payments, scans, search, settings, structure, tasks,
-    trash, undo, vault_settings, vaults, watches,
+    about, accounts, ai, api, attachments, bank, calendar, chat, close, contacts, documents, email,
+    google, jobs, kept, me, open, proposals, recurring_payments, scans, search, settings,
+    structure, tasks, trash, undo, vault_settings, vaults, watches,
 };
 
 // ----------------------------------------------------------------------------
@@ -211,6 +211,13 @@ const COMMANDS: &[Command] = &[
     }),
     command("set_editing", |c| {
         c.with(|app, req, a: Ids| documents::set_editing(app, req, a.ids))
+    }),
+    // Read text and Analyse, on a card (`attachments::on_request`).
+    command("read_text", |c| {
+        c.with(|app, req, a: Target| attachments::on_request(app, req, a.id, false))
+    }),
+    command("analyse", |c| {
+        c.with(|app, req, a: Target| attachments::on_request(app, req, a.id, true))
     }),
     // The structural commands (`structure`).
     command("create_entity", |c| c.with(structure::create_entity)),

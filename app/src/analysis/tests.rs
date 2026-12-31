@@ -227,6 +227,7 @@ fn doc_text(body: &str, date: Option<DateTime>) -> DocText {
         date,
         email: Some(("Abschlag".into(), "info@stadtwerke.example".into())),
         body: body.into(),
+        asked: false,
     }
 }
 
@@ -327,7 +328,7 @@ fn applying_to_an_attachment_keeps_a_type_it_has() {
     };
     let mut doc = Document::create(
         roles,
-        Source::Created(Default::default()),
+        Source::Remote(Default::default()),
         String::new(),
         Vec::new(),
         FileFormat::Markdown,
@@ -930,7 +931,7 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
     let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
     let bill = Id::generate();
     let attachment = format!(
-        "---\nid: {bill}\ndate: 2026-10-12T09:30:00Z\nlinked-to: {EMAIL_ID}\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\n---\nBetrag: 42,00 EUR\n"
+        "---\nid: {bill}\ndate: 2026-10-12T09:30:00Z\nlinked-to: {EMAIL_ID}\nremote:\n  message-id: <m1@x>\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\n---\nBetrag: 42,00 EUR\n"
     );
     let files = [
         (".avelor/accounts/ollama.yaml", account),
@@ -1692,4 +1693,68 @@ fn a_title_changed_while_its_email_waits_stays() {
     resumed(&mut h, job);
     let text = fs::read_to_string(h.vault().join("Email/b.md")).unwrap();
     assert!(text.contains("title: Mein Titel"), "{text}");
+}
+
+// ----------------------------------------------------------------------------
+/// A document of the source `source`, with the type `doc_type`, if any.
+fn written(source: Source, doc_type: Option<&str>) -> Document {
+    let roles = Roles {
+        document: Some(Default::default()),
+        ..Default::default()
+    };
+    let title = String::new();
+    let mut doc = Document::create(roles, source, title, Vec::new(), FileFormat::Markdown);
+    doc.set_date(DateTime::from_ymd_hms(2026, 1, 1, 8, 0, 0).unwrap());
+    doc.set_doc_type(doc_type.map(DocType::parse));
+    doc
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_date_is_replaced_only_for_what_came_in_and_has_no_type() {
+    let scan = || Source::Scan(Default::default());
+    let created = || Source::Created(Default::default());
+    let found = DateTime::from_ymd_hms(2020, 3, 1, 12, 0, 0).unwrap();
+    let lite = Lite {
+        title: Some("Bill".into()),
+        date: Some(found),
+        doc_type: Some("bill".into()),
+        ..Lite::default()
+    };
+    for (source, doc_type, replaced) in [
+        (scan(), None, true),
+        (scan(), Some("letter"), false),
+        (created(), None, false),
+    ] {
+        let mut doc = written(source, doc_type);
+        apply_document(&mut doc, &lite);
+        assert_eq!(doc.date() == Some(found), replaced, "{:?}", doc.source());
+        assert_eq!(doc.title(), "Bill", "an empty title is filled");
+        let kept = doc.roles().document.as_ref().unwrap().doc_type.clone();
+        assert_eq!(kept, Some(DocType::parse(doc_type.unwrap_or("bill"))));
+    }
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn analyse_asks_at_the_level_set_and_adds_a_conversation_each_time() {
+    let answer = r#"{"title": "Abschlag Oktober", "type": "Bill", "check": ["Pay by Friday."]}"#;
+    let address = FakeOllama::new(&["m"]).answering_in_turn(&[answer]).start();
+    let mut h = with_emails("analysis-asked", &address, "");
+    let off = Analysis {
+        auto: false,
+        ..at(AnalysisLevel::Medium)
+    };
+    h.app.settings.set_analysis(off);
+    for n in 1..=2 {
+        let mut sent = h.call("analyse", json!({ "id": EMAIL_ID }));
+        sent.extend(until_done(&mut h));
+        let jobs = of(&sent, "job");
+        assert!(
+            shown(&jobs[0]["label"]).starts_with("Analysing "),
+            "{jobs:?}"
+        );
+        let chats = fs::read_dir(h.vault().join("Conversations")).unwrap();
+        assert_eq!(chats.count(), n, "one more, the older one left");
+    }
 }

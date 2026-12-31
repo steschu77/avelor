@@ -39,7 +39,7 @@ use crate::texts::Text;
 use crate::vault_settings::VaultSettings;
 use crate::vaults::VaultsState;
 use crate::watches::Watches;
-use crate::{calendar, me};
+use crate::{attachments, calendar, me};
 
 mod runtime;
 mod vault;
@@ -84,6 +84,9 @@ pub struct EntityMeta {
     pub writable: bool,
     /// Whether the delete button may move the file to `.trash`.
     pub deletable: bool,
+    /// Whether it has a file to read and no text (`attachments::is_unread`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
     /// Its own classification (vault.md#metadata), if it has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub classification: Option<Classification>,
@@ -399,6 +402,7 @@ impl App {
             editable: entry.is_editable(),
             writable: entry.is_writable(),
             deletable: entry.is_deletable(),
+            unread: attachments::is_unread(doc),
             classification: doc.envelope().and_then(|e| e.classification.clone()),
             fields: (doc.kind() == DocumentType::Record)
                 .then(|| doc.envelope().map(|e| e.extra.clone()).unwrap_or_default()),

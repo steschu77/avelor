@@ -445,8 +445,9 @@ Two switches there, both off at first, say what runs by itself as something
 comes in: **Auto-read** (`reading.auto`) reads the attachments a fetch saved
 that take a model, **Auto-analysis** (`analysis.auto`) analyses new email, the
 attachments read and the documents Import scans wrote. What needs no model, a
-PDF's text layer or a text file, is read either way, and Import scans' Read is
-the user's own. A pick that doesn't work keeps nothing out: the email is
+PDF's text layer or a text file, is read either way. Import scans' Read, and
+Read text and Analyse on a card (`email.md#on-request`), are the user's own and
+work with both off. A pick that doesn't work keeps nothing out: the email is
 fetched, the scans are imported, and a notice says why they weren't read or
 analysed.
 

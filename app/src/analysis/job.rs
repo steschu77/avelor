@@ -22,6 +22,7 @@ use crate::ai::accounts::Resolved;
 use crate::ai::calls::Caller;
 use crate::ai::queue::AiQueue;
 use crate::app::App;
+use crate::edits::titled;
 use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, WatchKind};
 use crate::jobs::{JobKind, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
@@ -107,8 +108,8 @@ struct Asked {
 /// What an analysis asks about.
 enum Item {
     Email(EmailText),
-    /// An attachment, asked about as Lite at either level, or a scan, at
-    /// Medium when the analysis is (`DocText::medium`).
+    /// At Medium when the analysis is, but for an attachment that came with
+    /// its email (`DocText::medium`).
     Document(DocText),
 }
 
@@ -281,7 +282,8 @@ pub struct Batch {
 }
 
 // ----------------------------------------------------------------------------
-/// Whose a batch is: an account's new email, or a watch's scans.
+/// Whose a batch is: an account's new email, a watch's scans, or what the user
+/// asked for.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum BatchOf {
@@ -289,6 +291,8 @@ enum BatchOf {
     Email(String),
     /// The watch's type and name.
     Scans { kind: WatchKind, name: String },
+    /// The one entity the user asked for, by the title it was shown with.
+    Asked(String),
 }
 
 impl Batch {
@@ -305,10 +309,29 @@ impl Batch {
     }
 
     // ------------------------------------------------------------------------
+    /// The email or document `doc`, asked for by the user; a document without
+    /// text once it is read (`with_read`).
+    pub fn asked(doc: &Document) -> Self {
+        let email = doc.roles().email.is_some();
+        let (emails, documents) = match doc.id() {
+            id if email => (vec![id], Vec::new()),
+            _ if doc.content().trim().is_empty() => (Vec::new(), Vec::new()),
+            id => (Vec::new(), vec![id]),
+        };
+        Self {
+            of: BatchOf::Asked(doc.shown_title().into_owned()),
+            emails,
+            replaced: Vec::new(),
+            documents,
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// The job's label: "Analysing email · <email>".
     pub(super) fn label(&self) -> Text {
         match &self.of {
             BatchOf::Email(email) => Text::new("analysis.label.email").arg("email", email.as_str()),
+            BatchOf::Asked(title) => Text::new("analysis.label.asked").arg("title", titled(title)),
             BatchOf::Scans { kind, name, .. } => match kind {
                 WatchKind::Pdf => Text::new("analysis.label.pdfs"),
                 // A statements watch imports no documents to analyse.
@@ -325,6 +348,9 @@ impl Batch {
             BatchOf::Email(email) => {
                 Text::new("analysis.notices.email").arg("email", email.as_str())
             }
+            BatchOf::Asked(title) => {
+                Text::new("analysis.notices.asked").arg("title", titled(title))
+            }
             BatchOf::Scans { kind, name, .. } => match kind {
                 WatchKind::Pdf => Text::new("analysis.notices.pdfs"),
                 WatchKind::Images | WatchKind::Statements => Text::new("analysis.notices.scans"),
@@ -335,9 +361,16 @@ impl Batch {
 
     // ------------------------------------------------------------------------
     /// The vault's analysis as it is set now; none while nothing is analysed
-    /// by itself.
+    /// by itself, unless the user asked for it.
     fn analysis(&self, app: &App) -> Option<Analysis> {
-        Some(app.settings.analysis().clone()).filter(|analysis| analysis.auto)
+        let analysis = app.settings.analysis().clone();
+        (analysis.auto || self.is_asked()).then_some(analysis)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether the user asked for it (`Batch::asked`).
+    fn is_asked(&self) -> bool {
+        matches!(self.of, BatchOf::Asked(_))
     }
 
     // ------------------------------------------------------------------------
@@ -380,8 +413,8 @@ impl Batch {
 // ----------------------------------------------------------------------------
 /// Analyse `batch` as the vault is set, as a job: its emails, each
 /// with its attachments' text, then the replaced ones that lack a type, for
-/// that alone, then its documents (an attachment as Lite, a scan at the
-/// analysis' level). The settings are looked up before each (`pump`). Nothing
+/// that alone, then its documents (an attachment as Lite unless the user asked
+/// for it, a scan at the analysis' level). The settings are looked up before each (`pump`). Nothing
 /// to analyse, or the analysis off, starts nothing; a refused pick is a notice;
 /// what is no longer in the vault, and a document without text, is left out.
 /// Its journal keeps what is left (`journal.rs`).
@@ -451,8 +484,7 @@ fn start(app: &mut App, batch: Batch, asks: VecDeque<Ask>, going_on: Option<Goin
     };
     let job = app.start_job(&ANALYSIS, batch.label(), total);
     log::info!(
-        "Analysis {job} ({}): {} emails and {documents} documents",
-        batch.label(),
+        "Analysis {job}: {} emails and {documents} documents",
         total - documents
     );
     let mut queue = AiQueue::new(None, asks);
@@ -529,7 +561,12 @@ fn pump(app: &mut App, job: Id) {
             return;
         };
         let item = match step {
-            Some(Step::Ask(item)) => item,
+            Some(Step::Ask(mut item)) => {
+                if let Item::Document(doc) = &mut item {
+                    doc.asked = run.batch.is_asked();
+                }
+                item
+            }
             step => {
                 let kept = matches!(step, Some(Step::Kept));
                 run.counts.kept += usize::from(kept);
@@ -728,7 +765,8 @@ fn write(
 // ----------------------------------------------------------------------------
 /// Write `lite` into `item`; whether that changed it, `None` if it is gone. A
 /// title and a type it has stay (`apply_lite`, `apply_document`), and a
-/// document's date the user changed since the plan; an email filled in (`EmailText::fill`) gets only a type.
+/// document's date the user changed since the plan; an email filled in
+/// (`EmailText::fill`) gets only a type.
 fn write_lite(
     app: &mut App,
     item: &Item,

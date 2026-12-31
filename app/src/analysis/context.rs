@@ -187,6 +187,8 @@ pub struct DocText {
     pub email: Option<(String, String)>,
     /// Cut at `BODY_CHARS`.
     pub body: String,
+    /// Whether the user asked for it (`Batch::asked`).
+    pub asked: bool,
 }
 
 impl DocText {
@@ -209,13 +211,15 @@ impl DocText {
             date: doc.date(),
             email,
             body: cut_marked(doc.content(), BODY_CHARS, CUT).into_owned(),
+            asked: false,
         }
     }
 
     // ------------------------------------------------------------------------
-    /// Whether it is asked about at Medium when the analysis is: a document
-    /// without an email, whose points to check no email's conversation carries.
+    /// Whether it is asked about at Medium when the analysis is: one the user
+    /// asked for, or a document without an email, whose points to check no
+    /// email's conversation carries.
     pub(super) fn medium(&self, level: AnalysisLevel) -> bool {
-        level == AnalysisLevel::Medium && self.email.is_none()
+        level == AnalysisLevel::Medium && (self.asked || self.email.is_none())
     }
 }

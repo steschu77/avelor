@@ -1,24 +1,28 @@
-//! Reading the attachments a fetch saved into their documents' bodies, as a
-//! job through `reader`, then the analysis it was handed:
-//! email.md#attachments, email.md#design.
+//! Reading files into their documents' bodies, as a job through `reader`,
+//! then the analysis it was handed: the attachments a fetch saved, and what
+//! the user asks for (Read text, Analyse): email.md#attachments,
+//! email.md#on-request, email.md#design.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
 use av_utils::datetime::DateTime;
+use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::document::Document;
+use av_vault::envelope::DocumentType;
 use av_vault::vault::Index;
 use serde::{Deserialize, Serialize};
 
-use crate::ai;
 use crate::ai::queue::AiQueue;
 use crate::analysis::{self, Batch};
 use crate::app::App;
 use crate::jobs::{JobKind, count_summary};
 use crate::journal::{Begun, Done, GoingOn, Work};
+use crate::protocol::Req;
 use crate::reader::{self, Engine, Kind, ReadError};
 use crate::texts::Text;
+use crate::{ai, edits};
 
 // ----------------------------------------------------------------------------
 /// What the reading is called where its pick is refused
@@ -44,21 +48,45 @@ pub struct AttachmentState {
 }
 
 // ----------------------------------------------------------------------------
-/// A read as its journal keeps it (`journal.rs`): the documents to read, the
-/// address of the account they came to, and the analysis it hands on to.
+/// A read as its journal keeps it (`journal.rs`): the documents to read, whose
+/// they are, and the analysis it hands on to.
 #[derive(Serialize, Deserialize)]
 pub struct ReadWork {
-    email: String,
+    of: ReadOf,
     ids: Vec<Id>,
-    then: Batch,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    then: Option<Batch>,
+}
+
+// ----------------------------------------------------------------------------
+/// Whose files a read takes, which names its job and notices.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ReadOf {
+    /// The attachments that came to the account of this address.
+    Email(String),
+    /// The one document the user asked for, by the title it was shown with.
+    Asked(String),
+}
+
+impl ReadOf {
+    // ------------------------------------------------------------------------
+    /// The job's label: "Reading attachments · <email>".
+    fn label(&self) -> Text {
+        match self {
+            ReadOf::Email(email) => Text::new("attachments.reading").arg("email", email.as_str()),
+            ReadOf::Asked(title) => {
+                Text::new("attachments.reading_text").arg("title", edits::titled(title))
+            }
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
 /// One read: the documents left and the one being read, and the analysis to
 /// start when it ends.
 struct Read {
-    /// Whose attachments they are: the account's address.
-    email: String,
+    of: ReadOf,
     /// The model's pick was refused as it started: what needs one stays
     /// unread.
     refused: bool,
@@ -67,8 +95,8 @@ struct Read {
     counts: Counts,
     /// The documents whose text it wrote.
     written: Vec<Id>,
-    /// The emails to analyse afterwards.
-    then: Batch,
+    /// What to analyse afterwards, with the documents read.
+    then: Option<Batch>,
 }
 
 // ----------------------------------------------------------------------------
@@ -165,6 +193,7 @@ fn step_of(index: &Index, id: &Id) -> Step {
 /// refused pick is a notice, and leaves them unread. With nothing to read the
 /// analysis starts at once. Its journal keeps what is left (`journal.rs`).
 pub fn read(app: &mut App, email: String, ids: Vec<Id>, then: Batch) {
+    let of = ReadOf::Email(email);
     let ids = present(app, ids);
     let index = app.vault.index();
     let kinds: Vec<Kind> = (ids.iter())
@@ -178,7 +207,7 @@ pub fn read(app: &mut App, email: String, ids: Vec<Id>, then: Batch) {
     if settings.auto && kinds.iter().any(|kind| kind.by_model()) {
         let pick = settings.model.as_ref();
         if let Err(refusal) = app.ai.choose(pick, reading(), DateTime::now()) {
-            let notice = Text::new("job.notice").arg("job", label(&email));
+            let notice = Text::new("job.notice").arg("job", of.label());
             app.notice(notice.arg("text", refusal.text));
             refused = true;
         }
@@ -187,8 +216,85 @@ pub fn read(app: &mut App, email: String, ids: Vec<Id>, then: Batch) {
     if !kinds.iter().any(|kind| by_model || *kind != Kind::Image) {
         return analysis::analyse(app, then);
     }
-    let work = ReadWork { email, ids, then };
+    let work = ReadWork {
+        of,
+        ids,
+        then: Some(then),
+    };
     start(app, work, refused, Vec::new(), None);
+}
+
+// ----------------------------------------------------------------------------
+/// Whether `doc` has a file to read and no text, so that Read text is offered
+/// on its card. The file itself is looked for once it is read.
+pub fn is_unread(doc: &Document) -> bool {
+    let original = doc.original().and_then(|original| original.file.as_ref());
+    matches!(
+        step_for(Some(doc), original.map(PathBuf::from)),
+        Step::Read { .. }
+    )
+}
+
+// ----------------------------------------------------------------------------
+/// Read text, or with `analyse` Analyse, as the user asked for `id`, whatever
+/// the vault does by itself (email.md#on-request): a document without text is
+/// read, then analysed. A pick it needs that is refused fails it, and nothing
+/// is changed.
+pub fn on_request(app: &mut App, req: Req, id: Id, analyse: bool) {
+    let index = app.vault.index();
+    let Some(entry) = index.entry(&id) else {
+        return req.fail(Error::NotFound, Text::new("save.document_gone"));
+    };
+    if !entry.is_writable() {
+        let path = entry.path().to_path_buf();
+        let why = Text::new("save.change_not_writable");
+        return req.fail(Error::NotWritable { path }, why);
+    }
+    let doc = entry.doc();
+    let kind = match step_of(index, &id) {
+        Step::Read { kind, .. } => Some(kind),
+        Step::Keep | Step::Unread | Step::Encrypted => None,
+    };
+    let has_text = match doc.kind() {
+        DocumentType::Email => true,
+        DocumentType::Document => !doc.content().trim().is_empty(),
+        _ => false,
+    };
+    let nothing = match (analyse, kind) {
+        (false, None) => Some(Text::new("attachments.no_file_to_read")),
+        (true, None) if !has_text => Some(Text::new("analysis.no_text")),
+        _ => None,
+    };
+    if let Some(why) = nothing {
+        return req.fail(Error::WrongKind, why);
+    }
+    // An email is analysed without being read: it has no file of its own.
+    let kind = kind.filter(|_| !(analyse && has_text));
+    let now = DateTime::now();
+    let (analysis, reads) = (app.settings.analysis(), app.settings.reading());
+    let picks = [
+        analyse.then(|| {
+            app.ai
+                .choose(analysis.model.as_ref(), analysis::what(), now)
+        }),
+        kind.filter(|kind| kind.by_model())
+            .map(|_| app.ai.choose(reads.model.as_ref(), reading(), now)),
+    ];
+    for pick in picks.into_iter().flatten() {
+        if let Err(refusal) = pick {
+            return req.fail(refusal.error, refusal.text);
+        }
+    }
+    let of = ReadOf::Asked(doc.shown_title().into_owned());
+    let then = analyse.then(|| Batch::asked(doc));
+    req.ok(());
+    match (kind, then) {
+        (None, Some(then)) => analysis::analyse(app, then),
+        (_, then) => {
+            let ids = vec![id];
+            start(app, ReadWork { of, ids, then }, false, Vec::new(), None);
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -214,12 +320,6 @@ fn present(app: &App, mut ids: Vec<Id>) -> Vec<Id> {
 }
 
 // ----------------------------------------------------------------------------
-/// The job's label: "Reading attachments · <email>".
-fn label(email: &str) -> Text {
-    Text::new("attachments.reading").arg("email", email)
-}
-
-// ----------------------------------------------------------------------------
 /// The job of `read`, or of `go_on` with `going_on` and its journal, after
 /// the documents `written`; `refused` as `Read` has it.
 fn start(
@@ -230,8 +330,8 @@ fn start(
     going_on: Option<GoingOn>,
 ) {
     let total = work.ids.len();
-    let job = app.start_job(&READ, label(&work.email), total);
-    log::info!("Attachment read {job}: {total} files of {}", work.email);
+    let job = app.start_job(&READ, work.of.label(), total);
+    log::info!("Attachment read {job}: {total} files");
     let mut queue = AiQueue::new(None, work.ids.iter().copied().collect());
     match going_on {
         Some(going_on) => {
@@ -241,7 +341,7 @@ fn start(
         None => app.journal_job(job, Work::Read, &work),
     }
     let read = Read {
-        email: work.email,
+        of: work.of,
         refused,
         queue,
         counts: Counts::default(),
@@ -262,7 +362,7 @@ fn without_model() -> Engine {
 // ----------------------------------------------------------------------------
 /// Read the next document of the read `job`, or finish it if none is left: one
 /// that may take a model with the model set now, unless the vault doesn't read
-/// by itself; then, and where its classification keeps it from the model, what
+/// by itself and the user didn't ask for it; then, and where its classification keeps it from the model, what
 /// can be read without one. A refused pick, the spend limit among it, pauses
 /// the job. Documents that need nothing are counted on the way.
 fn pump(app: &mut App, job: Id) {
@@ -304,7 +404,8 @@ fn pump(app: &mut App, job: Id) {
         };
         let settings = app.settings.reading();
         let (mut engine, mut barred) = (without_model(), false);
-        if kind.by_model() && settings.auto && !read.refused {
+        let asked = matches!(read.of, ReadOf::Asked(_));
+        if kind.by_model() && (settings.auto || asked) && !read.refused {
             let pick = settings.model.as_ref();
             let ai = match app.ai.choose(pick, reading(), DateTime::now()) {
                 Ok(ai) => ai,
@@ -484,15 +585,17 @@ fn finish(app: &mut App, job: Id) {
     };
     // Handed on first, so that the analysis's journal is written before
     // this one goes (`journal.rs`).
-    if !app.job_stopping(job) {
-        let then = read.then.with_read(read.written);
+    if !app.job_stopping(job)
+        && let Some(then) = read.then
+    {
+        let then = then.with_read(read.written);
         app.hand_over(job, |app| analysis::analyse(app, then));
     }
     app.end_job_with(job, read.counts.summary(&read.queue), None);
     if let Some(account) = read.queue.account() {
         ai::account_used(app, account);
     }
-    let label = label(&read.email);
+    let label = read.of.label();
     if read.counts.barred > 0 {
         let notice = Text::new("job.notice").arg("job", label.clone());
         app.notice(notice.arg("text", ai::policy::kept_from(read.counts.barred)));
@@ -511,7 +614,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::feature_settings::{Analysis, ModelChoice, Reading};
+    use crate::feature_settings::{Analysis, AnalysisLevel, ModelChoice, Reading};
     use crate::testing::{FakeOllama, Harness, TestPage, encrypted, parse, pdf_of, shown, words};
 
     const OLLAMA_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b70";
@@ -527,7 +630,7 @@ mod tests {
     /// `file`, which came as `name`, and the body `body`.
     fn attachment(id: &str, file: &str, name: &str, body: &str) -> (String, String) {
         let text = format!(
-            "---\nid: {id}\ndocument:\n  original:\n    file: {file}\n    name: {name}\n    size: 4\n---\n{body}"
+            "---\nid: {id}\nremote:\n  message-id: <m1@x>\ndocument:\n  original:\n    file: {file}\n    name: {name}\n    size: 4\n---\n{body}"
         );
         (format!("Attachments/{file}.md"), text)
     }
@@ -1026,5 +1129,92 @@ mod tests {
             assert!(body(&h, "bill.pdf.md").contains("Betrag: 42,00 EUR"));
         }
         assert!(requests.lock().unwrap().is_empty());
+    }
+
+    // ------------------------------------------------------------------------
+    /// The vault's picks, both switches off.
+    fn picked(h: &mut Harness, reading: bool, analysis: bool, level: AnalysisLevel) {
+        h.app.settings.set_reading(Reading {
+            auto: false,
+            model: reading.then(pick),
+        });
+        h.app.settings.set_analysis(Analysis {
+            level,
+            auto: false,
+            model: analysis.then(pick),
+        });
+    }
+
+    // ------------------------------------------------------------------------
+    fn summaries(sent: &[Value]) -> Vec<String> {
+        let done = of(sent, "job").into_iter().filter(|j| j["state"] == "done");
+        done.map(|j| shown(&j["summary"])).collect()
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn read_text_reads_one_document_and_analyses_nothing() {
+        let address = FakeOllama::new(&["m"])
+            .answering_in_turn(&["# Bill"])
+            .start();
+        let mut h = with_attachments("read-text", &address);
+        picked(&mut h, true, true, AnalysisLevel::Lite);
+        let sent = h.call("read_text", json!({ "id": SCAN }));
+        assert!(sent.iter().any(|m| m["ok"].is_null() && m["re"].is_u64()));
+        let mut all = sent;
+        all.extend(until_done(&mut h, 1));
+        assert_eq!(
+            shown(&of(&all, "job")[0]["label"]),
+            "Reading text \u{b7} Scan"
+        );
+        assert_eq!(summaries(&all), ["1 read"]);
+        assert_eq!(body(&h, "scan.jpg.md"), "# Bill\n");
+        let entity = of(&all, "entity");
+        let entity = entity.last().unwrap();
+        assert_eq!(entity["title"], "Bill", "its text names it now");
+        assert!(entity["unread"].is_null(), "{entity}");
+        assert!(h.app.analysis.is_idle());
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn analyse_reads_a_document_without_text_first() {
+        let found = r#"{"title": "Stadtwerke Rechnung", "type": "Bill"}"#;
+        let address = FakeOllama::new(&["m"])
+            .answering_in_turn(&["# Rechnung", found])
+            .start();
+        let mut h = with_attachments("analyse-reads", &address);
+        picked(&mut h, true, true, AnalysisLevel::Lite);
+        let mut sent = h.call("analyse", json!({ "id": SCAN }));
+        sent.extend(until_done(&mut h, 2));
+        let mut done = summaries(&sent);
+        done.sort();
+        assert_eq!(done, ["1 analysed", "1 read"], "both switches off");
+        let scan = fs::read_to_string(h.vault().join("Attachments/scan.jpg.md")).unwrap();
+        assert!(scan.contains("title: Stadtwerke Rechnung"), "{scan}");
+        assert!(scan.ends_with("# Rechnung\n"), "{scan}");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_request_without_what_it_takes_changes_nothing() {
+        let address = FakeOllama::new(&["m"]).start();
+        let mut h = with_attachments("request-refused", &address);
+        let gone = Id::generate().to_string();
+        for (cmd, id, picks, code) in [
+            ("read_text", SCAN, (false, true), "invalid_argument"),
+            ("analyse", SCAN, (false, true), "invalid_argument"),
+            ("analyse", SCAN, (true, false), "invalid_argument"),
+            ("analyse", TYPED, (false, false), "invalid_argument"),
+            ("read_text", TYPED, (true, true), "wrong_kind"),
+            ("read_text", ZIP, (true, true), "wrong_kind"),
+            ("analyse", ZIP, (true, true), "wrong_kind"),
+            ("read_text", gone.as_str(), (true, true), "not_found"),
+        ] {
+            picked(&mut h, picks.0, picks.1, AnalysisLevel::Lite);
+            let sent = h.call(cmd, json!({ "id": id }));
+            assert_eq!(sent.len(), 1, "{cmd} {id}: {sent:?}");
+            assert_eq!(sent[0]["err"]["code"], code, "{cmd} {id}: {sent:?}");
+        }
     }
 }
