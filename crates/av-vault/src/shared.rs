@@ -368,7 +368,7 @@ impl Classification {
 
     // ------------------------------------------------------------------------
     /// The stricter of `self` and `other`.
-    pub(crate) fn stricter(self, other: Classification) -> Classification {
+    pub fn stricter(self, other: Classification) -> Classification {
         if other.rank() > self.rank() {
             other
         } else {

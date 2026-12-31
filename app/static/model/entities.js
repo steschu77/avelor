@@ -297,10 +297,17 @@ export function isAiConversation(doc) {
   return doc?.kind === 'conversation' && sourceKind(doc.source) === 'ai';
 }
 
-// Whether `doc` is such a conversation about a topic or nothing in
+// Whether `doc` is such a conversation about topics only or nothing in
 // particular: the Assistant lens shows it, not the panel.
 export function isLensConversation(doc) {
   return isAiConversation(doc) && (doc.linked_to ?? []).every(id => topics.has(id));
+}
+
+// What the conversation `doc` opens beside: the first entity or thread it is
+// linked to, but a topic; null for the Assistant lens's.
+export function besideItem(doc) {
+  const items = (doc.linked_to ?? []).filter(id => !topics.has(id));
+  return items.find(id => entityById(id) || threads.has(id)) ?? items[0] ?? null;
 }
 
 // The conversations linked to `item` (null: linked to nothing), newest first.

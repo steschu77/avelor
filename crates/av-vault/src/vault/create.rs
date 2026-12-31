@@ -21,7 +21,7 @@ use crate::document::{Document, FileFormat};
 use crate::envelope::{Bare, DocumentType, Original, Roles, Source, Thread, Topic};
 use crate::filename;
 use crate::schema::layout;
-use crate::shared::Classification;
+use crate::shared::{Classification, one_or_many};
 
 // ----------------------------------------------------------------------------
 /// An entity to make in the app (New, [`Index::create_new`]): its role
@@ -40,8 +40,9 @@ pub struct NewEntity {
     pub date: Option<DateTime>,
     pub topics: Vec<Id>,
     pub labels: Vec<String>,
-    /// The entity it is linked to (`linked-to`).
-    pub linked_to: Option<Id>,
+    /// The entities it is linked to (`linked-to`); the page gives one.
+    #[serde(deserialize_with = "one_or_many")]
+    pub linked_to: Vec<Id>,
     /// The markdown body; a list or a record has none.
     pub content: String,
     /// Its own classification (vault.md#metadata); none, the vault's
@@ -192,7 +193,7 @@ impl Index {
         if !new.topics.iter().all(is_topic) {
             return Err(invalid("topics"));
         }
-        if let Some(to) = &new.linked_to {
+        for to in &new.linked_to {
             self.check_named(to, "linked_to")?;
         }
         let parent = new.roles.task.as_ref().and_then(|t| t.subtask_of);
@@ -219,7 +220,7 @@ impl Index {
             doc.set_date(date);
         }
         doc.set_labels(unique_trimmed(new.labels));
-        if let Some(to) = new.linked_to {
+        for to in new.linked_to {
             doc.add_link(to);
         }
         doc.set_classification(new.classification);

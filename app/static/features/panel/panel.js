@@ -14,7 +14,7 @@ import { t } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { store } from '../../model/state.js';
 import {
-  assistantConversations, entities, entityById, getMeta, isAiConversation, knownThreads, ownTitleOf, parseContact,
+  assistantConversations, besideItem, entities, entityById, getMeta, isAiConversation, knownThreads, ownTitleOf, parseContact,
   threadMembers, threadTopics, threads, topics,
 } from '../../model/entities.js';
 import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js';
@@ -382,11 +382,11 @@ function switchThread(doc_id, thread_id) {
 
 // ----------------------------------------------------------------------------
 // What the panel shows of the selection `state`: for an AI conversation,
-// the entity or thread it is linked to, which the assistant beside it opens
+// the first entity or thread it is linked to, which the assistant beside it opens
 // it with (assistant.md#conversations); one linked to nothing, its own card.
 function aboutConversation(state) {
   const doc = entities.get(state.selected_entity);
-  const about = isAiConversation(doc) ? doc.linked_to?.[0] : null;
+  const about = isAiConversation(doc) ? besideItem(doc) : null;
   if (!about) return state;
   const linked = entityById(about);
   if (linked) return { ...state, selected_entity: linked.doc_id, selected_thread: null };

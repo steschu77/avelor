@@ -110,10 +110,17 @@ export function selectLens(selected_lens) {
   store.setState({ selected_lens });
 }
 
-// The Assistant lens for its conversation `doc`: with the topic it is
-// about picked, or none.
+// The topic the Assistant lens shows its conversation `doc` with: the one
+// picked if it is about that, else the first it is about, or none (null).
+export function itsTopic(doc) {
+  const linked = doc.linked_to ?? [];
+  return linked.includes(topicScope()) ? topicScope() : linked[0] ?? null;
+}
+
+// The Assistant lens for its conversation `doc`, its topic picked
+// (`itsTopic`).
 export function showItsLens(doc) {
-  const topic = doc.linked_to?.[0] ?? null;
+  const topic = itsTopic(doc);
   if (topic !== topicScope()) selectFilter({ selected_topic: topic });
   selectLens('assistant');
 }

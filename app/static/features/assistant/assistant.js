@@ -10,7 +10,7 @@ import { $ } from '../../core/dom.js';
 import { registerAction, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { entities, isAiConversation, isLensConversation } from '../../model/entities.js';
+import { besideItem, entities, isAiConversation, isLensConversation } from '../../model/entities.js';
 import { coveredMode, dayShows } from '../../model/selection.js';
 import { registerContextTab, selectContextTab } from '../context.js';
 import { createChat } from './chat.js';
@@ -43,7 +43,7 @@ function assistantShow(state) {
   const doc = item ? entities.get(item) : null;
   if (isAiConversation(doc)) {
     open = item;
-    item = isLensConversation(doc) ? null : doc.linked_to[0];
+    item = besideItem(doc);
   }
   if (doc?.imported === false) item = null;
   chatEl.hidden = !item;

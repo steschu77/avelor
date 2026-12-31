@@ -67,18 +67,28 @@ pub struct Described {
 /// a thread's members, or the entity itself (a topic its own
 /// description), each body with its attachments' (`Seen::body_of`), as far
 /// as `gate` lets each reach; `None` if it is gone. Its placeholders are
-/// named apart from the `known` ones, which it holds too.
-pub fn describe(index: &Index, id: Id, gate: &Gate, known: &Placeholders) -> Option<Described> {
+/// named apart from the `known` ones, which it holds too. The bodies take at
+/// most `left` characters, which is what remains for the next one then.
+pub fn describe(
+    index: &Index,
+    id: Id,
+    gate: &Gate,
+    known: &Placeholders,
+    left: &mut usize,
+) -> Option<Described> {
     let doc = index.entry(&id)?.doc();
     let mut seen = Seen {
         gate,
         placeholders: known.clone(),
         left_out: Vec::new(),
     };
-    let mut text = if doc.roles().thread.is_none() {
+    let budget = *left;
+    let mut take = |body: &str| *left -= body.trim().chars().count().min(*left);
+    let text = if doc.roles().thread.is_none() {
         match seen.file(index, doc) {
             Some((frontmatter, body)) => {
-                document_context(kind_word(doc.kind()), &frontmatter, &body, BUDGET)
+                take(&body);
+                document_context(kind_word(doc.kind()), &frontmatter, &body, budget)
             }
             None => left_out_context(kind_word(doc.kind())),
         }
@@ -97,12 +107,9 @@ pub fn describe(index: &Index, id: Id, gate: &Gate, known: &Placeholders) -> Opt
             .iter()
             .map(|(frontmatter, body)| (frontmatter.clone(), body.as_ref()))
             .collect();
-        thread_context(doc.stored_name(), &members, BUDGET)
+        members.iter().for_each(|(_, body)| take(body));
+        thread_context(doc.stored_name(), &members, budget)
     };
-    if !seen.placeholders.is_empty() {
-        text.push_str("\n\n");
-        text.push_str(PLACEHOLDERS);
-    }
     Some(Described {
         text,
         placeholders: seen.placeholders,
@@ -532,6 +539,7 @@ Please pay 40 EUR by Friday.
             Id::parse(email_id).unwrap(),
             &gate,
             &Placeholders::new(),
+            &mut { BUDGET },
         )
         .unwrap()
         .text;

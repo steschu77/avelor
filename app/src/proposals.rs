@@ -6,9 +6,11 @@ use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::document::Document;
 use av_vault::envelope::{Proposal, Roles};
+use av_vault::shared::Classification;
 use av_vault::vault::{NewEntity, SaveOutcome};
 use serde::Deserialize;
 
+use crate::ai::policy;
 use crate::app::App;
 use crate::protocol::Req;
 use crate::texts::Text;
@@ -66,19 +68,31 @@ pub fn apply_proposals(app: &mut App, req: Req, request: ApplyRequest) {
 /// linked to; `NotFound` if one of them is gone.
 fn tasks_of(app: &App, request: &ApplyRequest) -> Result<Vec<NewEntity>> {
     let (doc, conversation) = chat::conversation_of(app, &request.conversation)?;
-    let about = doc.linked_to().first();
-    let about = about.and_then(|id| app.vault.index().get(id));
+    let index = app.vault.index();
+    let about: Vec<&Document> = (doc.linked_to().iter())
+        .filter_map(|id| index.get(id))
+        .collect();
+    let default = app.settings.classification();
     let proposal = |id: &Id| conversation.proposal(*id).ok_or(Error::NotFound);
     (request.proposals.iter())
-        .map(|id| proposal(id).map(|proposal| task_of(proposal, about)))
+        .map(|id| proposal(id).map(|proposal| task_of(proposal, &about, &default)))
         .collect()
 }
 
 // ----------------------------------------------------------------------------
-/// `proposal`'s task: linked to `about` and in its topics as it is now,
-/// and no more open to a model than it, the reason as its text.
-fn task_of(proposal: &Proposal, about: Option<&Document>) -> NewEntity {
-    let envelope = about.and_then(Document::envelope);
+/// `proposal`'s task: linked to all of `about` and in their topics as they
+/// are now, and no more open to a model than any of them, the reason as its
+/// text. If none has a classification of its own, the task gets none.
+fn task_of(proposal: &Proposal, about: &[&Document], default: &Classification) -> NewEntity {
+    let own = |doc: &&Document| doc.envelope().is_some_and(|e| e.classification.is_some());
+    let classes = about.iter().map(|doc| policy::class_of(doc, default));
+    let classification = classes.reduce(Classification::stricter);
+    let mut topics: Vec<Id> = Vec::new();
+    for topic in about.iter().flat_map(|doc| doc.topics()) {
+        if !topics.contains(topic) {
+            topics.push(*topic);
+        }
+    }
     NewEntity {
         id: Some(proposal.id),
         roles: Roles {
@@ -86,10 +100,10 @@ fn task_of(proposal: &Proposal, about: Option<&Document>) -> NewEntity {
             ..Default::default()
         },
         title: proposal.title.clone(),
-        topics: about.map(|doc| doc.topics().to_vec()).unwrap_or_default(),
-        linked_to: about.map(Document::id),
+        topics,
+        linked_to: about.iter().map(|doc| doc.id()).collect(),
         content: proposal.why.clone().unwrap_or_default(),
-        classification: envelope.and_then(|envelope| envelope.classification.clone()),
+        classification: classification.filter(|_| about.iter().any(own)),
         ..Default::default()
     }
 }
@@ -176,6 +190,30 @@ mod tests {
             "\nPlease pay by Friday.\n",
         ] {
             assert!(pay.contains(line), "{line} in {pay}");
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_task_is_linked_to_all_a_conversation_is_about_and_as_closed_as_the_strictest() {
+        let mut h = with_proposals("proposals-several");
+        let lease = json!({
+            "roles": { "document": {} }, "title": "Lease", "classification": "sealed",
+        });
+        let lease = reply(&h.call("create_entity", lease))["ok"]["id"].clone();
+        h.edit(CHAT, json!({ "link": { "add": lease } }));
+        h.call(
+            "apply_proposals",
+            json!({ "conversation": CHAT, "proposals": [PAY] }),
+        );
+        let task = &tasks(&h)[0];
+        let links = format!("linked-to:\n- {MAIL}\n- {}\n", lease.as_str().unwrap());
+        for line in [
+            &*links,
+            &format!("topics: {FLAT}"),
+            "classification: sealed",
+        ] {
+            assert!(task.contains(line), "{line} in {task}");
         }
     }
 

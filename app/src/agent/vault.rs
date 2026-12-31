@@ -353,7 +353,7 @@ pub fn related(ctx: &mut Ctx, args: &Value) -> Outcome {
         ));
     }
     let mut outcome = Outcome::default();
-    let Some(rows) = related_rows(ctx, id, &mut outcome) else {
+    let Some(rows) = related_rows(ctx, &[id], &mut outcome) else {
         let doc = ctx.index.get(&id).expect("an item");
         outcome.left_out.push(context::left_out(doc, ctx.gate));
         outcome.text = format!("{handle} is left out: its classification keeps it from you.");
@@ -376,19 +376,32 @@ pub struct Related {
 }
 
 // ----------------------------------------------------------------------------
-/// The items related to `id` (`ai::related`) as rows, each with why and the
-/// start of its text, as many as fit `RELATED`; those the gate keeps out
-/// `outcome` names. `None` if the gate keeps `id` itself out: what relates
-/// to it tells of it.
-pub fn related_rows(ctx: &mut Ctx, id: Id, outcome: &mut Outcome) -> Option<Related> {
+/// The items related to any of `items` (`ai::related`), but none of those,
+/// as rows, each once with why and the start of its text, as many as fit
+/// `RELATED`; those the gate keeps out `outcome` names. What relates to one
+/// the gate keeps out tells of it, so it is left out too; `None` if the gate
+/// keeps out all of `items`.
+pub fn related_rows(ctx: &mut Ctx, items: &[Id], outcome: &mut Outcome) -> Option<Related> {
     let index = ctx.index;
-    let item = index.get(&id)?;
-    if tools::reach(ctx, item) == Reach::Nothing {
+    let reached = |id: &&Id| {
+        let doc = index.get(id);
+        doc.is_some_and(|doc| tools::reach(ctx, doc) != Reach::Nothing)
+    };
+    let reached: Vec<Id> = items.iter().filter(reached).copied().collect();
+    if reached.is_empty() {
         return None;
+    }
+    let mut found: Vec<(Id, related::Why)> = Vec::new();
+    for item in reached {
+        for (id, why) in related::related(index, item, ctx.own) {
+            if !items.contains(&id) && !found.iter().any(|(known, _)| *known == id) {
+                found.push((id, why));
+            }
+        }
     }
     let mut rows = Related::default();
     let (mut left_out, mut more) = (0, 0);
-    for (id, why) in related::related(index, id, ctx.own) {
+    for (id, why) in found {
         let Some(doc) = index.get(&id) else {
             continue;
         };

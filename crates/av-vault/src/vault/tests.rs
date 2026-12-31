@@ -730,7 +730,7 @@ fn a_new_task_lands_in_tasks_and_survives_reindexing() {
         roles: roles("task: {status: todo, due: 2026-10-09}"),
         title: " Call the landlord ".into(),
         labels: vec![" home ".into(), "home".into(), "".into()],
-        linked_to: Some(ids[0]),
+        linked_to: vec![ids[0]],
         classification: None,
         content: "Ask about the heating.".into(),
         ..Default::default()
@@ -959,7 +959,7 @@ fn new_refuses_other_types_and_unknown_references() {
     let unknown = NewEntity {
         roles: roles("task: {}"),
         title: "Linked to nothing".into(),
-        linked_to: Some(Id::generate()),
+        linked_to: vec![Id::generate()],
         ..Default::default()
     };
     let refused = index.create_new(unknown, &mut Changes::default());
@@ -2815,7 +2815,7 @@ fn a_file_not_imported_is_never_written_nor_linked_to() {
     );
     assert!(linked[0].1.is_err());
     let new = NewEntity {
-        linked_to: Some(id),
+        linked_to: vec![id],
         roles: Roles {
             document: Some(Default::default()),
             ..Default::default()

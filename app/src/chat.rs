@@ -54,6 +54,15 @@ const OPENING: &str = "Have a look at it.";
 const RELATED: &str = "Items related to it in the vault, a row each: its handle, kind, \
 date, title, why it is related, and the start of its text.";
 
+/// As [`RELATED`], when it is about several.
+const RELATED_TO_THEM: &str = "Items related to them in the vault, a row each: its handle, kind, \
+date, title, why it is related, and the start of its text.";
+
+/// What leads the items a conversation is about, when there are several, in
+/// the system text.
+const SEVERAL: &str = "The user is asking about several items from their vault together, each \
+given below.";
+
 /// What leads the rows of a topic's items, when a conversation is about
 /// one, in the system text.
 const MEMBERS: &str = "The project's items, the newest first, a row each: its handle, kind, \
@@ -153,7 +162,7 @@ pub(crate) struct SelectRequest {
 struct ConversationView<'a> {
     id: Id,
     title: Cow<'a, str>,
-    linked_to: Option<Id>,
+    linked_to: Vec<Id>,
     active: Option<Id>,
     messages: Vec<MessageView<'a>>,
 }
@@ -645,32 +654,59 @@ fn set_active(app: &mut App, id: Id, message: Id, whose: Whose) -> Result<()> {
 }
 
 // ----------------------------------------------------------------------------
+/// What the conversation `doc` is about: the items it is linked to that the
+/// vault has.
+fn items_of(index: &Index, doc: &Document) -> Vec<Id> {
+    let linked = doc.linked_to().iter().copied();
+    linked.filter(|id| index.entry(id).is_some()).collect()
+}
+
+// ----------------------------------------------------------------------------
+/// Add `part` to `text` as a paragraph of its own.
+fn add_part(text: &mut String, part: &str) {
+    if !text.is_empty() {
+        text.push_str("\n\n");
+    }
+    text.push_str(part);
+}
+
+// ----------------------------------------------------------------------------
 /// Get the reply to `question` ready, with the account and model `resolved`:
-/// shown as being written from now on. Its model is told about the item the
+/// shown as being written from now on. Its model is told about each item the
 /// conversation is linked to, as it is now and as much of it as its
 /// classification lets the model read (`ai::context`), a topic's items, and
-/// the items related to it (`ai::related`); the placeholders it gave are kept
+/// the items related to them (`ai::related`); the placeholders it gave are kept
 /// with the conversation. The reply's id; `None` if the conversation is gone.
 fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Option<Id> {
     let index = app.vault.index();
     let entry = index.entry(&id)?;
     let conversation = entry.doc().roles().conversation.as_ref()?;
-    let item = entry.doc().linked_to().first().copied();
+    let items = items_of(index, entry.doc());
     let default = app.settings.classification();
     let gate = Gate {
         local: ai::policy::is_local(resolved.provider, &resolved.address, &resolved.model),
         default: &default,
     };
-    let known = &conversation.placeholders;
-    let described =
-        item.and_then(|item| Some((item, ai::context::describe(index, item, &gate, known)?)));
     let mut handles = Handles::default();
-    let (mut context, mut placeholders) = (None, Placeholders::new());
-    let (mut left_out, mut related) = (Vec::new(), Vec::new());
-    if let Some((item, described)) = described {
-        let (mut text, own) = (described.text, Own::of(app));
+    for item in &items {
+        handles.of(*item);
+    }
+    let own = Own::of(app);
+    let mut placeholders = conversation.placeholders.clone();
+    let (mut text, mut left_out, mut related) = (String::new(), Vec::new(), Vec::new());
+    let (mut left, mut told) = (ai::context::BUDGET, false);
+    if items.len() > 1 {
+        text.push_str(SEVERAL);
+    }
+    for item in &items {
+        let described = ai::context::describe(index, *item, &gate, &placeholders, &mut left)?;
         placeholders = described.placeholders;
-        handles.of(item);
+        left_out.extend(described.left_out);
+        add_part(&mut text, &described.text);
+        if !told && !placeholders.is_empty() {
+            add_part(&mut text, ai::context::PLACEHOLDERS);
+            told = true;
+        }
         let mut ctx = Ctx {
             index,
             gate: &gate,
@@ -679,20 +715,35 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
             own: &own,
         };
         let mut kept = run::Outcome::default();
-        let members = agent::vault::member_rows(&mut ctx, item, &mut kept);
+        let members = agent::vault::member_rows(&mut ctx, *item, &mut kept);
         if !members.is_empty() {
-            text.push_str(&format!("\n\n{MEMBERS}\n{members}"));
+            add_part(&mut text, &format!("{MEMBERS}\n{members}"));
         }
-        if let Some(rows) = agent::vault::related_rows(&mut ctx, item, &mut kept)
-            && !rows.text.is_empty()
-        {
-            text.push_str(&format!("\n\n{RELATED}\n{}", rows.text));
-            related = rows.ids;
-        }
-        context = Some(text);
-        left_out = described.left_out;
         left_out.extend(kept.left_out);
     }
+    let mut ctx = Ctx {
+        index,
+        gate: &gate,
+        handles: &mut handles,
+        given: &mut placeholders,
+        own: &own,
+    };
+    let mut kept = run::Outcome::default();
+    if let Some(rows) = agent::vault::related_rows(&mut ctx, &items, &mut kept)
+        && !rows.text.is_empty()
+    {
+        let head = if items.len() > 1 {
+            RELATED_TO_THEM
+        } else {
+            RELATED
+        };
+        add_part(&mut text, &format!("{head}\n{}", rows.text));
+        related = rows.ids;
+    }
+    left_out.extend(kept.left_out);
+    let mut seen = HashSet::new();
+    left_out.retain(|left: &String| seen.insert(left.clone()));
+    let context = (!items.is_empty()).then_some(text);
     keep_placeholders(app, id, placeholders);
     let reply = Id::generate();
     let writing = Writing {
@@ -839,10 +890,9 @@ fn begin_run(app: &mut App, id: Id, reply: Id, takes: bool) {
     let skill = takes.then_some(&agent::CHAT);
     let request = match conversation_of(app, &id) {
         Ok((doc, conversation)) => {
-            let item = doc.linked_to().first().filter(|_| context.is_some());
-            let item = item.copied();
+            let items = items_of(app.vault.index(), doc);
             let today = DateTime::today();
-            let about = context.as_deref().zip(item);
+            let about = context.as_deref().map(|context| (context, &items[..]));
             request_for(
                 conversation,
                 question,
@@ -1193,7 +1243,7 @@ fn view_of<'a>(
     ConversationView {
         id,
         title: doc.shown_title(),
-        linked_to: doc.linked_to().first().copied(),
+        linked_to: doc.linked_to().to_vec(),
         active: conversation.active,
         messages,
     }
@@ -1209,20 +1259,21 @@ fn limit_note() -> Text {
 /// The request answering `question`: the path down to it, as alternating
 /// turns (consecutive turns of one side merged, empty ones left out; a
 /// leading reply follows `OPENING`); `about`, what the conversation is
-/// about and that item's id, follows the system text. With `skill`, its
-/// instructions and tools. The ids in the turns go as `handles`: the item
+/// about and those items' ids, follows the system text. With `skill`, its
+/// instructions and tools. The ids in the turns go as `handles`: the items
 /// first, then those each reply on the path read.
 fn request_for(
     conversation: &Conversation,
     question: Id,
     model: &str,
     today: DateTime,
-    about: Option<(&str, Id)>,
+    about: Option<(&str, &[Id])>,
     skill: Option<&Skill>,
     handles: &mut Handles,
 ) -> ChatRequest {
     let path = conversation.path_to(question);
-    let item = about.map(|(_, item)| handles.of(item));
+    let items = about.map_or(&[][..], |(_, items)| items);
+    let items: Vec<String> = items.iter().map(|id| handles.of(*id)).collect();
     for message in &path {
         for id in &message.read {
             handles.of(*id);
@@ -1260,10 +1311,12 @@ fn request_for(
         system.push_str("\n\n");
         system.push_str(&handles.for_model(context));
     }
-    if let Some(item) = item.filter(|_| skill.is_some()) {
-        system.push_str(&format!(
-            "\n\nIn your tools, the item the user is asking about is {item}."
-        ));
+    if skill.is_some() && !items.is_empty() {
+        let are = match &items[..] {
+            [item] => format!("item the user is asking about is {item}"),
+            items => format!("items the user is asking about are {}", items.join(", ")),
+        };
+        system.push_str(&format!("\n\nIn your tools, the {are}."));
     }
     let mut request = ChatRequest::new(model).system(system);
     for (role, text) in turns {
@@ -1396,7 +1449,8 @@ mod tests {
             active: Some(q2),
             ..Default::default()
         };
-        let about = Some(("About X.", Id::generate()));
+        let item = [Id::generate()];
+        let about = Some(("About X.", &item[..]));
         let mut handles = Handles::default();
         let today = DateTime::today();
         let request = request_for(&conversation, q2, "m", today, about, None, &mut handles);
@@ -1673,6 +1727,19 @@ mod tests {
         linked: &str,
         files: &[(&str, String)],
     ) -> (Harness, Id, Vec<Value>, Vec<Value>) {
+        let args = json!({ "text": "What is it?", "linked_to": linked });
+        chat_sent(name, model, reply, args, files)
+    }
+
+    // ------------------------------------------------------------------------
+    /// As [`chat_about`], with the `args` of its `chat_send`.
+    fn chat_sent(
+        name: &str,
+        model: &str,
+        reply: &str,
+        args: Value,
+        files: &[(&str, String)],
+    ) -> (Harness, Id, Vec<Value>, Vec<Value>) {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let address = FakeOllama::new(&[model])
             .replying(&[reply])
@@ -1685,7 +1752,6 @@ mod tests {
         files.push((".avelor/accounts/ollama.yaml", account));
         files.push((".avelor/vault.yaml", settings));
         let mut h = Harness::with_vault(name, &files);
-        let args = json!({ "text": "What is it?", "linked_to": linked });
         let request = json!({ "id": 1, "cmd": "chat_send", "args": args });
         h.app.on_web_message(request.to_string());
         let is_done = |t: &String| t.contains(r#""ev":"account""#);
@@ -1791,6 +1857,55 @@ mod tests {
         let done = events(&sent, "conversation");
         let shown = &done.last().unwrap()["messages"][1];
         assert_eq!(shown["related"], json!([second, first]));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_model_is_told_all_a_conversation_is_about_and_what_relates_to_any_once() {
+        let ids: Vec<String> = (0..5).map(|_| Id::generate().to_string()).collect();
+        let [bill, lease, old, topic, chat] = &ids[..] else {
+            unreachable!()
+        };
+        let note = |id: &str, title: &str, more: &str, body: &str| {
+            format!(
+                "---\ntitle: {title}\ntopics: {topic}\n{more}document: {{}}\navelor:\n  id: {id}\n---\n{body}\n"
+            )
+        };
+        let long = "x".repeat(ai::context::BUDGET - 5);
+        let files = [
+            ("Notes/bill.md", note(bill, "Bill", "", &long)),
+            ("Notes/lease.md", note(lease, "Lease", "", "Twelve months.")),
+            (
+                "Notes/old.md",
+                note(old, "Old lease", &format!("linked-to: {lease}\n"), "Ten."),
+            ),
+            (
+                "Topics/flat.md",
+                format!("---\ntitle: Flat\ntopic: {{}}\navelor:\n  id: {topic}\n---\n"),
+            ),
+            (
+                "Conversations/chat.cvn.yaml",
+                format!(
+                    "title: Both\nlinked-to:\n- {bill}\n- {lease}\nconversation: {{}}\nvia: ai\navelor:\n  id: {chat}\n"
+                ),
+            ),
+        ];
+        let args = json!({ "conversation": chat, "text": "Which is due?" });
+        let (h, id, _, requests) = chat_sent("chat-several", "m:cloud", "Both.", args, &files);
+        let system = requests[0]["messages"][0]["content"].as_str().unwrap();
+        assert!(system.contains(SEVERAL), "several");
+        let at = |text: &str| system.find(text).unwrap_or_else(|| panic!("no {text}"));
+        assert!(at("title: Bill") < at("title: Lease"));
+        assert!(
+            system.contains("\n\nTwelv\n\n[\u{2026} the rest is left out]"),
+            "the second has what the first leaves"
+        );
+        let rows = system.split(RELATED_TO_THEM).nth(1).unwrap();
+        assert_eq!(rows.matches("Old lease").count(), 1, "{rows}");
+        assert_eq!(rows.matches("Flat").count(), 1, "{rows}");
+        assert!(!rows.contains(" \u{b7} Bill") && !rows.contains(" \u{b7} Lease"));
+        let related = &conversation(&h, id).messages[1].related;
+        assert_eq!(related.len(), 2, "each once, none it is about");
     }
 
     // ------------------------------------------------------------------------
@@ -1979,7 +2094,7 @@ mod tests {
             (&view["id"], &view["active"]),
             (&json!(CHAT_ID), &json!(A1B))
         );
-        assert_eq!(view["linked_to"], NOTE_ID);
+        assert_eq!(view["linked_to"], json!([NOTE_ID]));
         assert_eq!(view["messages"].as_array().unwrap().len(), 3);
 
         let sent = h.call(

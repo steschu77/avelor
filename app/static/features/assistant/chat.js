@@ -27,13 +27,18 @@ import { t, textOf } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { serializeMarkdown } from '../../editor/markdown.js';
 import { showError, store } from '../../model/state.js';
-import { assistantConversations, entities, me, parseContact, threads, topics, topicsFor, vaultSettings } from '../../model/entities.js';
+import {
+  assistantConversations, entities, me, parseContact, threads, topics, topicsFor, topicsInOrder, vaultSettings,
+} from '../../model/entities.js';
+import { linksOf } from '../../model/links.js';
+import { addLink, removeLink } from '../../model/structure.js';
 import { pairOf, recurringPaymentOf, transactionById, transactionName } from '../../model/bank.js';
-import { iconEl, transactionIcon } from '../../ui/icons.js';
-import { penButton } from '../../ui/field.js';
+import { KIND_ICONS, iconEl, transactionIcon } from '../../ui/icons.js';
+import { drawRows, penButton } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
 import { linkChip, linkTarget } from '../chips.js';
-import { openLink, selectTransaction } from '../selection.js';
+import { linkMenuChip } from '../linked.js';
+import { openLink, selectById, selectTransaction } from '../selection.js';
 import { createdNote } from '../context.js';
 import { aiAnyOffered, aiFix, aiModelOf, aiModelPicker, aiProvider, aiUsd } from '../workspace/models.js';
 import { renderProposals } from './proposals.js';
@@ -190,6 +195,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
   const assistantModelEl = el.querySelector('.ai-pick');
   const assistantSwitchEl = el.querySelector('.chat__switch');
   const assistantTitleEl = el.querySelector('.chat__title');
+  const assistantAboutEl = el.querySelector('.chat__about');
   const assistantInputEl = el.querySelector('.chat__input');
   const assistantSendEl = el.querySelector('.chat__send');
 
@@ -421,7 +427,8 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     const content = node.content.trim();
     const saved = assistantSaved.get(node.id);
     if (!content || saved?.busy || (saved && entities.has(saved.id))) return;
-    const item = assistantConversation?.linked_to ?? null;
+    const about = assistantConversation?.linked_to ?? [];
+    const item = about.includes(assistantItem) ? assistantItem : about[0] ?? null;
     const linked = item && !topics.has(item) && linkTarget(item) ? item : null;
     const title = assistantTitleOf(content) || assistantConversation?.title || t('chat.assistant_reply');
     const args = { roles: { document: { type: 'note' } }, title, content, topics: topicsFor(linked) };
@@ -488,6 +495,52 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     const title = assistantConversation?.title ?? (assistantOpen ? entities.get(assistantOpen)?.title : '') ?? '';
     assistantTitleEl.textContent = title;
     assistantTitleEl.hidden = !title;
+    renderAssistantAbout();
+  }
+
+  // What else the conversation is about than the item it is shown with: a chip
+  // each, which selects it, the conversation staying open, with an x; then
+  // "+", which adds one. One about nothing in particular opens where it
+  // belongs then: with its topic picked, or beside its entity or thread.
+  function renderAssistantAbout() {
+    const id = assistantOpen;
+    const doc = id ? entities.get(id) : null;
+    const rows = [];
+    if (doc) {
+      const linked = linksOf(id).to;
+      for (const to of linked.filter(other => other !== assistantItem)) {
+        rows.push([to, linkChip(to, {
+          key: `about:${to}`,
+          onSelect: () => {
+            assistantLastOpen.set(to, id);
+            selectById(to);
+          },
+          onRemove: doc.writable ? () => removeLink(id, to) : null,
+        })]);
+      }
+      if (doc.writable) {
+        rows.push(['add', linkMenuChip(t('chat.about_more'), {
+          target: id,
+          skip: linked,
+          before: aboutTopics(linked, id),
+          onPick: to => aboutMore(id, to),
+        })]);
+      }
+    }
+    drawRows(assistantAboutEl, rows, renderAssistantAbout);
+    assistantAboutEl.hidden = !rows.length;
+  }
+
+  // The active topics a conversation can be about beside those `linked`.
+  const aboutTopics = (linked, id) => () => {
+    const items = topicsInOrder().filter(topic => !topic.archived && !linked.includes(topic.id))
+      .map(topic => ({ label: topic.name, icon: KIND_ICONS.topic.icon, run: () => aboutMore(id, topic.id) }));
+    return items.length ? [{ head: t('sidebar.topics') }, ...items] : [];
+  };
+
+  async function aboutMore(id, to) {
+    await addLink(id, to);
+    if (!assistantItem) selectById(id);
   }
 
   const scheduleRenderAssistantHead = oncePerFrame(() => renderAssistantHead());

@@ -13,7 +13,7 @@ import { assistantConversations, entities, isLensConversation, topicScope } from
 import { setSelection } from '../../model/selection.js';
 import { store } from '../../model/state.js';
 import { createChat } from '../assistant/chat.js';
-import { selectLens, showItsLens } from '../selection.js';
+import { itsTopic, selectLens, showItsLens } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
 
 const lensEl = $('lens-assistant');
@@ -84,5 +84,5 @@ store.subscribe(state => state.selected_lens, showLens);
 // One of another topic was selected in another lens, which stays.
 store.subscribe(state => state.selected_entity, id => {
   const doc = entities.get(id);
-  if (isLensConversation(doc) && (doc.linked_to?.[0] ?? null) === topicScope()) chat.show(topicScope(), id);
+  if (isLensConversation(doc) && itsTopic(doc) === topicScope()) chat.show(topicScope(), id);
 });

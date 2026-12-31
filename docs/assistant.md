@@ -14,8 +14,8 @@ The assistant lives in the Conversation tab of the panel's context column
 (`features/assistant/assistant.js`, `panel.md#context-column`): a chat
 (`createChat`, `features/assistant/chat.js`) about what the panel shows.
 Its conversations are saved in `Conversations/`, each linked to the document
-or thread the panel showed when it started. A conversation linked to a
-topic or to nothing is the Assistant lens's (`isLensConversation`,
+or thread the panel showed when it started. A conversation linked to
+topics only or to nothing is the Assistant lens's (`isLensConversation`,
 `model/entities.js`), a chat of its own (`ui.md#assistant-lens`):
 both can be on screen, and what follows holds for both.
 
@@ -36,7 +36,8 @@ both can be on screen, and what follows holds for both.
   conversations itself, from the `entity` events (`linked_to`). An AI
   conversation selected, in a lens, on the dashboard or through Go to,
   opens itself: the panel half-open on this tab (at full width it stays
-  so), the card beside it the item the conversation is linked to; one
+  so), the card beside it the first item the conversation is linked to
+  (`besideItem`); one
   of the lens's opens there. Only a new selection opens it, so a
   chat closed stays closed. Nothing shown, the tab says to select an item.
   A conversation opens at its end, and one that grew while another tab was
@@ -67,6 +68,12 @@ both can be on screen, and what follows holds for both.
   leaf (`chat_select`).
 - The switcher menu changes to another linked conversation or starts a new
   one (`assistantSwitch`).
+- **About several items**: under the title is what else the conversation is
+  linked to than the item it is shown with (`renderAssistantAbout`), a chip
+  each: a click shows that item with the conversation still open, × unlinks
+  it. "+" links it to one more, a topic or an entry, and it shows on that
+  one too. One that was about nothing opens where it belongs then: with the
+  topic picked, or beside the entry.
 - Under a written reply (done or stopped) are "+ Task from this" and Save
   as document; a reply being written or a failed one has neither.
   - **Save as document** (`assistantSaveReply`) makes a document of the
@@ -74,7 +81,7 @@ both can be on screen, and what follows holds for both.
     first line that gives a title is the title (`assistantTitleOf`, as the
     host's `plain_title` makes a conversation's title, but cut at a word to
     at most 80 characters, not 60; else the conversation's title). It is
-    `linked-to` the conversation's entity and in its topics, else in the topic selected in the sidebar
+    `linked-to` the item the conversation is shown with and in its topics, else in the topic selected in the sidebar
     (`topicsFor`, `model/entities.js`); in the lens, linked to nothing. The conversation stays; the reply notes "Saved"
     and the title, with Open, for this session, while the document is in
     the vault. The card shows the document among its links; its title can
@@ -108,9 +115,9 @@ applies them. A reply can have proposals and no text.
 - Every row is ticked at first; what is unticked stays so for the session.
 - **Apply** (`apply_proposals`) makes the ticked ones' tasks, one step to
   undo, which the status bar offers (`saving.md#undo`). A task is linked to
-  what the conversation is linked to, in its topics and with its own
-  classification, all as they are then, so that its words reach no model
-  the entity itself wouldn't; why becomes the task's text. If one fails,
+  all the conversation is linked to and in their topics, with the
+  strictest of their classifications if one has its own, all as they are
+  then, so that its words reach no model an entity itself wouldn't; why becomes the task's text. If one fails,
   those made before it stay, and Apply again makes the rest.
 - An applied proposal offers Open. Nothing marks it in the conversation: it
   is applied while the vault has an entity with its `id`. So undoing it, or
@@ -123,7 +130,7 @@ The model isn't told of the proposals when the conversation goes on.
 
 ## Context <a id="context"></a>
 
-Every question in a conversation is sent with the entity it is linked to, as it is
+Every question in a conversation is sent with each entity it is linked to, as it is
 now (`ai::context::describe` → `request_for`, `chat.rs`), in the system
 prompt, fresh for every request:
 
@@ -139,6 +146,9 @@ prompt, fresh for every request:
   characters, then how many more there are. They pass the gate as a
   thread's members do, and none go when the topic itself is kept out.
   The reply doesn't keep them.
+
+Several go in the order of the conversation's links, each with a topic's
+items after it.
 
 Each entity goes as far as its classification reaches the model
 (`vault.md#metadata`, `ai/policy.rs`, the one gate every request to a model
@@ -165,7 +175,8 @@ the reading of attachments leave out what isn't wholly theirs to read, which
 a notice counts; a scan read takes the vault's default, a folder's files
 being in no entity yet.
 
-After the entity come the items related to it (`ai/related.rs`), by exact
+After the entity come the items related to it (`ai/related.rs`; for several,
+to any of them, each once, without those themselves), by exact
 signals only: what it links to and what links to it (not its attachments,
 whose text it holds, nor conversations), the 4 other messages of its
 thread nearest in date, each of its topics with the 3 other items
@@ -188,7 +199,8 @@ providers want a request to start with the user, and so the model sees its
 points and quick reply when the conversation goes on. Past about 40,000 characters
 of what the conversation is linked to, a thread's oldest members' text is
 left out, and a document's text is cut, its attachments' first, as they
-come last. A conversation started with nothing selected sends what is typed;
+come last; several share those characters, each getting what those before it
+leave. A conversation started with nothing selected sends what is typed;
 either way, what the model looks up (`#tools`) goes to it too, and the hint of
 a new conversation says so. The request also carries the conversation's shown
 path, whole.
