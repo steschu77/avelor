@@ -36,7 +36,7 @@ const EV: &str = "01a0e1cc-a24c-7490-82fe-e75669985b51";
 // ----------------------------------------------------------------------------
 fn calendar_file() -> (&'static str, String) {
     let text = format!(
-        "id: {CAL}\ntitle: Personal\nremote:\n  account: {CONNECTED}\n  remote:\n  - calendar-id: cal1\ncalendar: {{}}\n"
+        "title: Personal\ncalendar: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - calendar-id: cal1\navelor:\n  id: {CAL}\n"
     );
     ("Calendar/personal.cal.yaml", text)
 }
@@ -44,7 +44,7 @@ fn calendar_file() -> (&'static str, String) {
 // ----------------------------------------------------------------------------
 fn event_file() -> (&'static str, String) {
     let text = format!(
-        "---\nid: {EV}\ntitle: Dentist at 10\ndate: 2026-10-05T08:00:00Z\nremote:\n  account: {CONNECTED}\n  remote:\n  - event-id: abc\n  - calendar-id: cal1\n  - etag: '\"1\"'\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\n---\nLocal body\n"
+        "---\ntitle: Dentist at 10\ndate: 2026-10-05T08:00:00Z\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - event-id: abc\n    - calendar-id: cal1\n    - etag: '\"1\"'\navelor:\n  id: {EV}\n---\nLocal body\n"
     );
     ("Calendar/Personal/dentist.evt.md", text)
 }
@@ -54,7 +54,7 @@ fn event_file() -> (&'static str, String) {
 /// to the 13th.
 fn recurring_file() -> (&'static str, String) {
     let text = format!(
-        "---\nid: {EV}\ntitle: Dentist at 10\ndate: 2026-10-05T08:00:00Z\nremote:\n  account: {CONNECTED}\n  remote:\n  - event-id: abc\n  - calendar-id: cal1\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=MO\n  exceptions:\n  - original: 2026-10-12T08:00:00Z\n    start: 2026-10-13T08:00:00Z\n    end: 2026-10-13T09:00:00Z\n---\nLocal body\n"
+        "---\ntitle: Dentist at 10\ndate: 2026-10-05T08:00:00Z\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=MO\n  exceptions:\n  - original: 2026-10-12T08:00:00Z\n    start: 2026-10-13T08:00:00Z\n    end: 2026-10-13T09:00:00Z\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - event-id: abc\n    - calendar-id: cal1\navelor:\n  id: {EV}\n---\nLocal body\n"
     );
     ("Calendar/Personal/dentist.evt.md", text)
 }
@@ -269,7 +269,7 @@ fn sync_effect(h: &mut Harness, path: PathBuf, id: Id, effect: Effect) {
 #[test]
 fn an_event_pushed_first_stays_by_whom_it_was() {
     let text = format!(
-        "---\nid: {EV}\ntitle: Dentist\ndate: 2026-10-05T08:00:00Z\ncreated:\n  by: Maya\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\n---\n"
+        "---\ntitle: Dentist\ndate: 2026-10-05T08:00:00Z\nevent:\n  calendar: {CAL}\n  start: 2026-10-05T08:00:00Z\nvia:\n  created:\n    by: Maya\navelor:\n  id: {EV}\n---\n"
     );
     let path = event_file().0;
     let mut h = with_google("calendar-by", FULL, &[calendar_file(), (path, text)]);
@@ -438,7 +438,7 @@ fn trashed_event(
 ) -> (&'static str, String) {
     let id = Id::generate();
     let text = format!(
-        "---\nid: {id}\ntitle: Gone\ndate: 2026-10-05T08:00:00Z\nremote:\n  account: {account}\n  remote:\n  - event-id: gone\n  - calendar-id: cal1\nevent:\n  calendar: {calendar}\n  status: {status}\n  start: 2026-10-05T08:00:00Z\n---\n"
+        "---\ntitle: Gone\ndate: 2026-10-05T08:00:00Z\nevent:\n  calendar: {calendar}\n  status: {status}\n  start: 2026-10-05T08:00:00Z\nvia:\n  remote:\n    account: {account}\n    remote:\n    - event-id: gone\n    - calendar-id: cal1\navelor:\n  id: {id}\n---\n"
     );
     (path, text)
 }
@@ -824,7 +824,7 @@ fn a_move_stays_between_the_accounts_two_way_calendars() {
     let accounts = "  scopes:\n    - calendar: full\n  calendars:\n  - id: cal1\n    name: Personal\n  - id: cal2\n    name: Work\n  - id: cal3\n    name: Holidays\n    access: reader\n";
     let calendar = |id: Id, title: &str, remote: &str| {
         let text = format!(
-            "id: {id}\ntitle: {title}\nremote:\n  account: {CONNECTED}\n  remote:\n  - calendar-id: {remote}\ncalendar: {{}}\n"
+            "title: {title}\ncalendar: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - calendar-id: {remote}\navelor:\n  id: {id}\n"
         );
         (
             if remote == "cal2" {
@@ -877,12 +877,12 @@ fn a_new_event_goes_to_any_calendar_and_to_google_once_its_card_is_left() {
         (
             "Calendar/holidays.cal.yaml",
             format!(
-                "id: {holidays}\ntitle: Holidays\nremote:\n  account: {CONNECTED}\n  remote:\n  - calendar-id: cal3\ncalendar: {{}}\n"
+                "title: Holidays\ncalendar: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - calendar-id: cal3\navelor:\n  id: {holidays}\n"
             ),
         ),
         (
             "Calendar/own.cal.yaml",
-            format!("id: {own}\ntitle: Own\ncalendar: {{}}\n"),
+            format!("title: Own\ncalendar: {{}}\navelor:\n  id: {own}\n"),
         ),
     ];
     let mut h = with_google("calendar-new", accounts, &files);
@@ -964,7 +964,7 @@ fn an_event_moved_to_another_calendar_is_left_to_it() {
     let work_file = (
         "Calendar/work.cal.yaml",
         format!(
-            "id: {work}\ntitle: Work\nremote:\n  account: {CONNECTED}\n  remote:\n  - calendar-id: cal2\ncalendar: {{}}\n"
+            "title: Work\ncalendar: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - calendar-id: cal2\navelor:\n  id: {work}\n"
         ),
     );
     let (path, text) = event_file();
@@ -1182,7 +1182,7 @@ fn auto_sync_waits_for_its_time_a_sync_and_the_vault_scan() {
 #[test]
 fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     let synced = format!(
-        "id: {CAL}\ntitle: Personal\nremote:\n  account: {CONNECTED}\n  remote:\n  - calendar-id: cal1\n  - sync-token: token-1\ncalendar: {{}}\n"
+        "title: Personal\ncalendar: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - calendar-id: cal1\n    - sync-token: token-1\navelor:\n  id: {CAL}\n"
     );
     let file = "Calendar/personal.cal.yaml";
     let mut h = with_google("calendar-auto-listed", FULL, &[(file, synced)]);
@@ -1276,8 +1276,8 @@ fn synced_event_file(name: &str) -> (&'static str, String) {
     let entry = h.app.vault.index().entry(&Id::parse(EV).unwrap()).unwrap();
     let snapshot = calendar_sync::snapshot(&payload_of(entry.doc()));
     let (path, text) = event_file();
-    let recorded = format!("  - snapshot: {snapshot}\n  - etag:");
-    (path, text.replace("  - etag:", &recorded))
+    let recorded = format!("    - snapshot: {snapshot}\n    - etag:");
+    (path, text.replace("    - etag:", &recorded))
 }
 
 // ----------------------------------------------------------------------------

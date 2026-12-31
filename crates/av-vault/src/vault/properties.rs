@@ -353,7 +353,7 @@ impl Index {
     /// list.
     fn reaches(&self, change: &Change) -> bool {
         let (named, kind) = match change {
-            Change::Link(to) => return to.is_none_or(|to| self.get(&to).is_some()),
+            Change::Link(to) => return to.is_none_or(|to| self.check_named(&to, "to").is_ok()),
             Change::Topic(Membership::Join(id) | Membership::Leave(id)) => {
                 (Some(*id), DocumentType::Topic)
             }

@@ -645,7 +645,7 @@ mod tests {
     /// `file`, which came as `name`, and the body `body`.
     fn attachment(id: &str, file: &str, name: &str, body: &str) -> (String, String) {
         let text = format!(
-            "---\nid: {id}\nremote:\n  message-id: <m1@x>\ndocument:\n  original:\n    file: {file}\n    name: {name}\n    size: 4\n---\n{body}"
+            "---\ndocument:\n  original:\n    file: {file}\n    name: {name}\n    size: 4\nvia:\n  remote:\n    message-id: <m1@x>\navelor:\n  id: {id}\n---\n{body}"
         );
         (format!("Attachments/{file}.md"), text)
     }
@@ -658,7 +658,7 @@ mod tests {
     fn with_attachments(name: &str, address: &str) -> Harness {
         let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
         let email = format!(
-            "---\nid: {EMAIL}\nemail:\n  subject: Abschlag\n  from: a@x\n---\nYour bill is attached.\n"
+            "---\nemail:\n  subject: Abschlag\n  from: a@x\navelor:\n  id: {EMAIL}\n---\nYour bill is attached.\n"
         );
         let mut files = vec![
             (".avelor/accounts/ollama.yaml".to_string(), account),

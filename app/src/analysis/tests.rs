@@ -54,9 +54,15 @@ fn ctx() -> Context {
 }
 
 // ----------------------------------------------------------------------------
-fn email_file(id: &str, subject: &str, labels: &str) -> String {
+fn typed_file(doc_type: &str) -> String {
+    let id = Id::generate();
+    format!("---\ntitle: T\ndocument:\n  type: {doc_type}\navelor:\n  id: {id}\n---\n")
+}
+
+// ----------------------------------------------------------------------------
+fn email_file(id: &str, subject: &str, more: &str) -> String {
     format!(
-        "---\nid: {id}\n{labels}email:\n  subject: '{subject}'\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
+        "---\nemail:\n  subject: '{subject}'\n  from: Stadtwerke <info@stadtwerke.example>\navelor:\n  id: {id}\n{more}---\nIhre Abschlagszahlung ist fällig.\n"
     )
 }
 
@@ -74,20 +80,16 @@ fn the_context_holds_the_labels_in_use_and_the_active_topics() {
         ),
         (
             "Topics/f.md",
-            format!("---\nid: {FLAT}\ntitle: Wohnung\ntopic: {{}}\n---\n"),
+            format!("---\ntitle: Wohnung\ntopic: {{}}\navelor:\n  id: {FLAT}\n---\n"),
         ),
         (
             "Topics/o.md",
-            format!("---\nid: {OLD}\ntitle: Altes Auto\ntopic: {{}}\narchived: true\n---\n"),
+            format!(
+                "---\ntitle: Altes Auto\ntopic: {{}}\navelor:\n  id: {OLD}\n  archived: true\n---\n"
+            ),
         ),
-        (
-            "Documents/s.md",
-            "---\ntitle: S\ndocument:\n  type: Steuerbescheid\n---\n".to_string(),
-        ),
-        (
-            "Documents/b.md",
-            "---\ntitle: B\ndocument:\n  type: BILL\n---\n".to_string(),
-        ),
+        ("Documents/s.md", typed_file("Steuerbescheid")),
+        ("Documents/b.md", typed_file("BILL")),
     ];
     let h = Harness::with_vault("analysis-context", &files);
     let ctx = context(h.app.vault.index());
@@ -684,7 +686,7 @@ fn with_emails(name: &str, address: &str, extra: &str) -> Harness {
         ),
         (
             "Topics/f.md",
-            format!("---\nid: {FLAT}\ntitle: Wohnung\ntopic: {{}}\n---\n"),
+            format!("---\ntitle: Wohnung\ntopic: {{}}\navelor:\n  id: {FLAT}\n---\n"),
         ),
     ];
     Harness::with_vault(name, &files)
@@ -778,7 +780,7 @@ fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
         .start();
     let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
     let sorted = format!(
-        "---\nid: {EMAIL_2}\ntitle: Abschlag\nemail:\n  from: Stadtwerke <info@stadtwerke.example>\ndocument:\n  type: bill\n---\nIhre Abschlagszahlung ist fällig.\n"
+        "---\ntitle: Abschlag\nemail:\n  from: Stadtwerke <info@stadtwerke.example>\ndocument:\n  type: bill\navelor:\n  id: {EMAIL_2}\n---\nIhre Abschlagszahlung ist fällig.\n"
     );
     let files = [
         (".avelor/accounts/ollama.yaml", account),
@@ -789,7 +791,7 @@ fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
         ("Email/b.md", sorted),
         (
             "Topics/f.md",
-            format!("---\nid: {FLAT}\ntitle: Wohnung\ntopic: {{}}\n---\n"),
+            format!("---\ntitle: Wohnung\ntopic: {{}}\navelor:\n  id: {FLAT}\n---\n"),
         ),
     ];
     let mut h = Harness::with_vault("analysis-refill", &files);
@@ -835,7 +837,7 @@ fn a_email_its_classification_keeps_from_the_model_is_left_out_and_told() {
         ("Email/a.md", email_file(EMAIL_ID, "Abschlag", "")),
         (
             "Email/s.md",
-            email_file(&secret, "Befund", "classification: sealed\n"),
+            email_file(&secret, "Befund", "  classification: sealed\n"),
         ),
     ];
     let mut h = Harness::with_vault("analysis-sealed", &files);
@@ -931,7 +933,7 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
     let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
     let bill = Id::generate();
     let attachment = format!(
-        "---\nid: {bill}\ndate: 2026-10-12T09:30:00Z\nlinked-to: {EMAIL_ID}\nremote:\n  message-id: <m1@x>\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\n---\nBetrag: 42,00 EUR\n"
+        "---\ndate: 2026-10-12T09:30:00Z\nlinked-to: {EMAIL_ID}\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\nvia:\n  remote:\n    message-id: <m1@x>\navelor:\n  id: {bill}\n---\nBetrag: 42,00 EUR\n"
     );
     let files = [
         (".avelor/accounts/ollama.yaml", account),
@@ -1017,7 +1019,9 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
         (".avelor/accounts/ollama.yaml", account),
         (
             "Scans/s.md",
-            format!("---\nid: {scan}\ntitle: Seite 1\ndocument: {{}}\n---\nBetrag 42 EUR\n"),
+            format!(
+                "---\ntitle: Seite 1\ndocument: {{}}\navelor:\n  id: {scan}\n---\nBetrag 42 EUR\n"
+            ),
         ),
     ];
     let mut h = Harness::with_vault("analysis-scan", &files);
@@ -1412,7 +1416,7 @@ fn an_analysis_cut_off_goes_on_without_what_ended_the_app_twice() {
     let mut h = with_emails("analysis-journal-crash", &address, "");
     let chat = Id::generate();
     let conversation = format!(
-        "id: {chat}\ntitle: Email analysis\nlinked-to: {EMAIL_2}\nai: {{}}\nconversation:\n  messages:\n  - id: {}\n    model: m\n    content: Check it.\n",
+        "title: Email analysis\nlinked-to: {EMAIL_2}\nconversation:\n  messages:\n  - id: {}\n    model: m\n    content: Check it.\nvia: ai\navelor:\n  id: {chat}\n",
         Id::generate()
     );
     let vault = h.vault();
@@ -1647,7 +1651,7 @@ fn a_cloud_model_switched_to_gets_nothing_kept_for_this_pc() {
         "id: {OLLAMA_ID}\nollama:\n  address: http://127.0.0.1:9\n  offered: [m, 'big:cloud']\n"
     );
     let bill = format!(
-        "---\nid: {}\ntitle: Rechnung\nlinked-to: {EMAIL_ID}\nclassification: local\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\n---\nBetrag: 42,00 EUR\n",
+        "---\ntitle: Rechnung\nlinked-to: {EMAIL_ID}\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\navelor:\n  id: {}\n  classification: local\n---\nBetrag: 42,00 EUR\n",
         Id::generate()
     );
     let files = [
@@ -1655,7 +1659,7 @@ fn a_cloud_model_switched_to_gets_nothing_kept_for_this_pc() {
         ("Email/a.md", email_file(EMAIL_ID, "Abschlag", "")),
         (
             "Email/b.md",
-            email_file(EMAIL_2, "Befund", "classification: local\n"),
+            email_file(EMAIL_2, "Befund", "  classification: local\n"),
         ),
         ("Attachments/r.md", bill),
     ];

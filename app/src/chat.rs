@@ -461,6 +461,12 @@ fn write_question(
         let empty = Text::new("chat.empty");
         return Err(NotAsked::Refused(Error::InvalidArgument { arg }, empty));
     }
+    let index = app.vault.index();
+    let linked_to = request.linked_to.filter(|id| index.entry(id).is_some());
+    if let Some(to) = &linked_to {
+        let refused = |e| NotAsked::Refused(e, Text::new("chat.not_imported"));
+        index.check_named(to, "linked_to").map_err(refused)?;
+    }
     let question = Id::generate();
     let message = ConversationMessage {
         id: Some(question),
@@ -470,9 +476,6 @@ fn write_question(
         content: Some(text.to_string()),
         ..Default::default()
     };
-    let linked_to = request
-        .linked_to
-        .filter(|id| app.vault.index().entry(id).is_some());
     let written = match existing {
         Some(id) => add_message(app, id, message, Show::Always).map(|()| id),
         None => create(app, title_for(text), vec![message], linked_to, None),
@@ -1468,10 +1471,10 @@ mod tests {
     /// The vault of `with_chat` with the account files `accounts`.
     fn with_accounts(name: &str, accounts: &[(&str, String)]) -> Harness {
         let note = format!(
-            "---\nid: {NOTE_ID}\ntitle: Telekom invoice\ndocument: {{}}\n---\nPay 40 EUR.\n"
+            "---\ntitle: Telekom invoice\ndocument: {{}}\navelor:\n  id: {NOTE_ID}\n---\nPay 40 EUR.\n"
         );
         let chat = format!(
-            "id: {CHAT_ID}\ntitle: What is due?\nlinked-to: {NOTE_ID}\nai: {{}}\nconversation:\n  messages:\n  - id: {Q1}\n    content: What is due?\n  - id: {A1}\n    parent: {Q1}\n    model: m\n    content: 40 EUR.\n  - id: {A1B}\n    parent: {Q1}\n    model: m\n    content: Forty euros.\n  active: {A1B}\n"
+            "title: What is due?\nlinked-to: {NOTE_ID}\nconversation:\n  messages:\n  - id: {Q1}\n    content: What is due?\n  - id: {A1}\n    parent: {Q1}\n    model: m\n    content: 40 EUR.\n  - id: {A1B}\n    parent: {Q1}\n    model: m\n    content: Forty euros.\n  active: {A1B}\nvia: ai\navelor:\n  id: {CHAT_ID}\n"
         );
         let mut files = vec![
             ("Notes/telekom.md", note),
@@ -1591,7 +1594,7 @@ mod tests {
     #[test]
     fn a_question_names_who_asked_and_no_model_is_told() {
         const MAYA: &str = "01a0e1cc-a24c-7490-82fe-e75669985b49";
-        let maya = format!("---\nid: {MAYA}\ntitle: Maya Yahnek\ncontact: {{}}\n---\n");
+        let maya = format!("---\ntitle: Maya Yahnek\ncontact: {{}}\navelor:\n  id: {MAYA}\n---\n");
         for user in [None, Some(MAYA)] {
             let requests = Arc::new(Mutex::new(Vec::new()));
             let address = FakeOllama::new(&["m"])
@@ -1697,7 +1700,7 @@ mod tests {
     fn a_cloud_model_gets_personal_values_as_placeholders_the_reply_shows_filled() {
         const RECORD: &str = "01a0e1cc-a24c-7490-82fe-e75669985b46";
         let record = format!(
-            "id: {RECORD}\ntitle: Checking\nclassification: masked\nrecord: {{}}\niban: DE89 3704 0044\n"
+            "title: Checking\nrecord: {{}}\niban: DE89 3704 0044\navelor:\n  id: {RECORD}\n  classification: masked\n"
         );
         let (h, id, sent, requests) = chat_about(
             "chat-placeholders",
@@ -1736,7 +1739,7 @@ mod tests {
         const MAIL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b49";
         let mail = |id: &str, title: &str, day: &str, extra: &str| {
             format!(
-                "---\nid: {id}\ntitle: {title}\ndate: {day}T09:00:00Z\n{extra}email:\n  from: Notices <notices@example.com>\n---\nYour warranty   ends.\n"
+                "---\ntitle: {title}\ndate: {day}T09:00:00Z\nemail:\n  from: Notices <notices@example.com>\navelor:\n  id: {id}\n{extra}---\nYour warranty   ends.\n"
             )
         };
         let (first, second, sealed) = (Id::generate(), Id::generate(), Id::generate());
@@ -1755,7 +1758,7 @@ mod tests {
                     &second.to_string(),
                     "Second notice",
                     "2026-10-09",
-                    "classification: masked\n",
+                    "  classification: masked\n",
                 ),
             ),
             (
@@ -1764,7 +1767,7 @@ mod tests {
                     &sealed.to_string(),
                     "Sealed notice",
                     "2026-08-01",
-                    "classification: sealed\n",
+                    "  classification: sealed\n",
                 ),
             ),
         ];
@@ -1806,7 +1809,7 @@ mod tests {
             (
                 format!("Notes/{n}.md"),
                 format!(
-                    "---\nid: {id}\ntitle: Note {n}\n{date}{extra}topics: [{TOPIC}]\ndocument: {{}}\n---\nText {n}.\n"
+                    "---\ntitle: Note {n}\n{date}topics: [{TOPIC}]\ndocument: {{}}\navelor:\n  id: {id}\n{extra}---\nText {n}.\n"
                 ),
             )
         };
@@ -1820,11 +1823,11 @@ mod tests {
         files.push(note(
             count + 2,
             "date: 2026-12-01\n",
-            "classification: sealed\n",
+            "  classification: sealed\n",
         ));
         files.push((
             "Topics/house.tpc.md".to_string(),
-            format!("---\nid: {TOPIC}\ntitle: House\n{extra}topic: {{}}\n---\nThe roof first.\n"),
+            format!("---\ntitle: House\ntopic: {{}}\navelor:\n  id: {TOPIC}\n{extra}---\nThe roof first.\n"),
         ));
         files
     }
@@ -1887,7 +1890,7 @@ mod tests {
         );
         assert!(rows.len() < 12_200, "{}", rows.len());
 
-        let sealed = a_topic(2, "classification: sealed\n");
+        let sealed = a_topic(2, "  classification: sealed\n");
         let (system, ..) = asked_about_topic("chat-topic-sealed", &sealed);
         assert!(system.contains("its classification keeps"), "{system}");
         assert!(
@@ -1901,7 +1904,7 @@ mod tests {
     fn a_placeholders_own_keys_stay_with_the_next_message() {
         const RECORD: &str = "01a0e1cc-a24c-7490-82fe-e75669985b46";
         let record = format!(
-            "id: {RECORD}\ntitle: Checking\nclassification: masked\nrecord: {{}}\niban: DE89 3704 0044\n"
+            "title: Checking\nrecord: {{}}\niban: DE89 3704 0044\navelor:\n  id: {RECORD}\n  classification: masked\n"
         );
         let files = [("Records/checking.rec.yaml", record)];
         let model = "gpt-oss:120b-cloud";
@@ -1928,7 +1931,7 @@ mod tests {
     fn a_sealed_entity_reaches_no_model_and_a_local_one_reads_a_masked_one() {
         const NOTE: &str = "01a0e1cc-a24c-7490-82fe-e75669985b47";
         let note = format!(
-            "---\nid: {NOTE}\ntitle: Diary\nclassification: sealed\ndocument: {{}}\n---\nDear diary.\n"
+            "---\ntitle: Diary\ndocument: {{}}\navelor:\n  id: {NOTE}\n  classification: sealed\n---\nDear diary.\n"
         );
         let (h, id, _, requests) = chat_about(
             "chat-sealed",
@@ -1949,7 +1952,7 @@ mod tests {
 
         const RECORD: &str = "01a0e1cc-a24c-7490-82fe-e75669985b48";
         let record = format!(
-            "id: {RECORD}\ntitle: Checking\nclassification: masked\nrecord: {{}}\niban: DE89 3704 0044\n"
+            "title: Checking\nrecord: {{}}\niban: DE89 3704 0044\navelor:\n  id: {RECORD}\n  classification: masked\n"
         );
         let (_, _, _, requests) = chat_about(
             "chat-local-masked",
@@ -2014,6 +2017,17 @@ mod tests {
             testing::shown(&sent[0]["err"]["text"]),
             "The message is empty."
         );
+        let plain = h.vault().join("Notes/plain.md");
+        std::fs::create_dir_all(plain.parent().unwrap()).unwrap();
+        std::fs::write(plain, "Milk\n").unwrap();
+        let opened = testing::parse(&h.reopen());
+        let foreign = |m: &&Value| m["ev"] == "entity" && m["data"]["imported"] == false;
+        let foreign: Vec<&Value> = opened.iter().filter(foreign).collect();
+        assert_eq!(foreign.len(), 1, "only the file without the block");
+        assert_eq!(foreign[0]["data"]["writable"], false);
+        let about = &foreign[0]["data"]["id"];
+        let sent = send(&mut h, json!({ "text": "Hi", "linked_to": about }));
+        assert_eq!(sent[0]["err"]["code"], "unsupported");
         let gone = Id::generate();
         let sent = send(&mut h, json!({ "conversation": gone, "text": "Hi" }));
         assert_eq!(
@@ -2263,10 +2277,10 @@ mod tests {
         const RENT: &str = "01a05bdf-f8c0-72e2-9833-76b178de839f";
         let model = "m:cloud";
         let bank = format!(
-            "id: {BANK}\ntitle: Checking\nbank-account:\n  type: checking\n  currency: EUR\n"
+            "title: Checking\nbank-account:\n  type: checking\n  currency: EUR\navelor:\n  id: {BANK}\n"
         );
         let statement = format!(
-            "id: {}\ntitle: October\nstatement:\n  account: {BANK}\n  transactions:\n  - id: {RENT}\n    date: 2026-10-01\n    amount: -1150.0\n    receiver: Shady Pines\n    title: Rent October\n",
+            "title: October\nstatement:\n  account: {BANK}\n  transactions:\n  - id: {RENT}\n    date: 2026-10-01\n    amount: -1150.0\n    receiver: Shady Pines\n    title: Rent October\navelor:\n  id: {}\n",
             Id::generate()
         );
         let turns = [

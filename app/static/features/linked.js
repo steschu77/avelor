@@ -156,16 +156,16 @@ export function replacing(was, to, send) {
 // labels: `matchesFilter`; a thread while one of its members is; `scope`
 // makes it another, a topic's link's without the topic) whose title holds
 // `query` (any case), the likeliest for `target` first (`likelyFirst`), at
-// most LINKED_RESULTS -- but `target`, what it links to (`current`, the
-// target's own link by default; a transaction's card passes its
-// transaction's) and `skip`'s; `which`: 'entities' or 'threads' only.
+// most LINKED_RESULTS -- but a file not imported yet, `target`, what it
+// links to (`current`, the target's own link by default; a transaction's
+// card passes its transaction's) and `skip`'s; `which`: 'entities' or 'threads' only.
 function linkedResults(target, query, {
   current = (entities.get(target) ?? threads.get(target))?.linked_to, scope = state => state, which = null, skip = [],
 } = {}) {
   const q = query.trim().toLowerCase();
   const state = scope(store.getState());
   const found = [
-    ...(which === 'threads' ? [] : [...entities.values()].filter(doc => matchesFilter(doc, state))),
+    ...(which === 'threads' ? [] : [...entities.values()].filter(doc => doc.imported !== false && matchesFilter(doc, state))),
     ...(which === 'entities' ? [] : [...threads.values()].filter(thread => threadMatchesFilter(thread.id, state))),
   ]
     .map(doc => doc.id)

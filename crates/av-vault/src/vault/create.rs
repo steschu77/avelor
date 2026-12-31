@@ -192,8 +192,8 @@ impl Index {
         if !new.topics.iter().all(is_topic) {
             return Err(invalid("topics"));
         }
-        if new.linked_to.is_some_and(|to| self.get(&to).is_none()) {
-            return Err(invalid("linked_to"));
+        if let Some(to) = &new.linked_to {
+            self.check_named(to, "linked_to")?;
         }
         let parent = new.roles.task.as_ref().and_then(|t| t.subtask_of);
         let takes_subtasks = |id| {

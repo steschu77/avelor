@@ -367,7 +367,8 @@ the whole vault, with all a card's chat has
 the vault panel's filter as rows, in columns Name (the fold, the type
 icon, the title) and Date, with a multi-key sort (`onSortClick`, kept in
 `sort_state`; `kind` is its last tiebreak, no column sorts by it). A
-title is tagged read-only for an entity whose file can't be written and
+title is tagged read-only for a file not imported yet (`vault.md#files`),
+for an entity whose file can't be written and
 for an event of a calendar, or a task of a list, read-only in Google
 (`calendar.md#two-way-sync`, `tasks.md#two-way`),
 its tooltip saying which (`readOnlyTag`, `features/lenses/read-only.js`);

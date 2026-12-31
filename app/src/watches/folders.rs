@@ -297,8 +297,7 @@ mod tests {
             "id: {WATCH_ID}\nfolder-watch:\n  type: images\n  name: Scanner\n  folder: '{}'\n  patterns: ['*.jpg']\n  custom: kept\n",
             folder.display()
         );
-        let note =
-            "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b41\ndocument: {}\ntitle: Note\n---\n";
+        let note = "---\ndocument: {}\ntitle: Note\navelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b41\n---\n";
         for (path, text) in [
             (".avelor/watches/watch_images.yaml", watch.as_str()),
             ("Notes/n.md", note),

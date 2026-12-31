@@ -269,7 +269,11 @@ mod tests {
         let (mut h, ids) = notes("undo-changed", 1);
         h.edit(ids[0], json!({ "title": "Renamed" }));
         let path = h.vault().join("Notes/n0.md");
-        std::fs::write(&path, format!("---\nid: {}\ntitle: Theirs\n---\n", ids[0])).unwrap();
+        std::fs::write(
+            &path,
+            format!("---\ntitle: Theirs\navelor:\n  id: {}\n---\n", ids[0]),
+        )
+        .unwrap();
         let theirs = std::fs::read_to_string(&path).unwrap();
 
         let sent = h.call("undo", json!({}));

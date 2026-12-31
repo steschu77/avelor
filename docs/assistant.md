@@ -127,8 +127,8 @@ Every question in a conversation is sent with the entity it is linked to, as it 
 now (`ai::context::describe` → `request_for`, `chat.rs`), in the system
 prompt, fresh for every request:
 
-- a document as its file: its frontmatter without ids and the source
-  block, then its text, followed by the text of its attachments read
+- a document as its file: its frontmatter without ids, the source and the
+  `avelor` block, then its text, followed by the text of its attachments read
   (`Index::attachments_of`; an email's, `email.md#attachments`), each under
   a line naming its file and title, an attachment not read left out;
 - a thread as its members, oldest first, each with its attachments the
@@ -144,7 +144,7 @@ Each entity goes as far as its classification reaches the model
 (`vault.md#metadata`, `ai/policy.rs`, the one gate every request to a model
 asks): whole; for a `masked` one and a model off this PC, its frontmatter
 with each value a placeholder (`{checking-iban}`, its list items' ids and
-its title, date, labels, topics, kind and classification kept) and its
+its title, date, labels, topics and kind kept) and its
 body left out, the model told to write a placeholder as it is where the
 value belongs, and that it can't read, add up or compare the values; or
 not at all (a thread's member as `left-out: true`, a linked entity as a

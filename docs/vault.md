@@ -47,13 +47,30 @@ The indexing reads no other file; a document can name one as its original
 and folders, and doesn't follow symbolic links. A folder it can't read is
 listed as unreadable (`vault_error`), as is any file it can't read.
 
-Read-only files can't be edited (`Entry::is_editable` / `is_writable` /
-`is_deletable`). A file whose frontmatter doesn't parse loads as a body
-with the error kept, and is never rewritten. So does a file with a value
-that doesn't fit its field, at the top level or in a role block: a
-contact's `type` other than `person` or `org`, a `circle` that isn't one
-of its four, a date that isn't one. The Vault page lists such a file with
-the unreadable ones, with its error (`vault_error`).
+Its `avelor` block (`vault.md#metadata`) tells which of three kinds a file
+is (`State` in `av-vault/document.rs`):
+
+- **With a block that fits**: an entity, as these documents describe it.
+- **Without the block**: a file from elsewhere, not imported yet
+  (`Document::is_foreign`). Its keys may mean anything, so only its `title`,
+  `date` and `tags` are read, each if it fits; it has no role, source or
+  star, and nothing is reported. It shows as a document, or a record for a
+  YAML file, whose text is the whole file. The app never writes it, but can
+  move it to the trash. Its id is made up at every indexing, so nothing may
+  name it: a link to it and a question about it are refused
+  (`Index::check_named`, `unsupported`), and the page doesn't offer it.
+- **With the block, but broken**: the YAML doesn't parse, the block has no
+  `id`, a key is there twice, or a value doesn't fit its key: a contact's
+  `type` other than `person` or `org`, a date or an id that isn't one,
+  `topic: Kitchen`. It loads as a body with the error kept, is never
+  written, and nothing may name it either. The Vault page lists it with the
+  unreadable files, and the key at fault (`vault_error`).
+
+An id that is well formed but names nothing in the vault is no error: what
+it names may be in the trash.
+
+A read-only file can't be edited (`Entry::is_editable` / `is_writable` /
+`is_deletable`).
 
 In these documents, **entity** means any vault file, markdown or YAML.
 **Document** refers to the `document` role (`vault.md#well-known-roles`) and its
@@ -69,9 +86,10 @@ Every entity — markdown file or YAML record — carries a stable `id`.
   from the system-preferred RNG.
 - Filenames are display/convenience only and are app-generated
   (`vault.md#filenames`). Hand-renaming in any tool is always safe: identity
-  is the frontmatter `id`, never the path. The `id` never changes.
+  is the `id` in the `avelor` block, never the path. The `id` never changes.
 - All references between entities use IDs.
-- A file without an `id` gets a new random one on every indexing.
+- A file without an `avelor` block gets a new random one on every indexing
+  (`#files`).
 
 ## Topics
 
@@ -202,23 +220,21 @@ in any file manager.
 The source describes the entity's provenance: the channel through which it
 entered the vault.
 
-Unlike roles, an entity has exactly one source. Like a role, it is written
-as a top-level, channel-named block in the frontmatter, which carries the
-channel-specific fields (`vault.md#sources`):
+Unlike roles, an entity has exactly one source, under the key `via`: its
+name alone, or a block with the source's own fields (`vault.md#sources`):
 
 ```yaml
-scan:
-  origin: scan_20260827T133609.jpg
+via: created
 ```
 
-Source block names and role block names are disjoint, so the app can tell
-them apart by name alone. There is no separate `source:` field.
+```yaml
+via:
+  scan:
+    origin: scan_20260827T133609.jpg
+```
 
-A source is a block, or empty (`created:`). A source-named key with
-another value (`created: 2024-05-01`, `web: https://…`) is kept as it is,
-and so is a second block. A block whose fields don't fit
-(`scan: {watch: 3}`) makes the frontmatter one that doesn't parse
-(`#files`).
+A name that isn't a source's, or fields that don't fit
+(`via: {scan: {watch: 3}}`), break the frontmatter (`#files`).
 
 Typical sources include:
 
@@ -236,19 +252,46 @@ afterwards.
 ## Well-known Metadata Fields <a id="metadata"></a>
 
 The frontmatter is an **envelope** (`av-vault/envelope.rs`): these
-well-known fields, exactly one source block, any number of role blocks,
-and everything else kept verbatim.
+well-known fields, any number of role blocks, everything else kept
+verbatim, the source, and last the `avelor` block. They are written in this
+order:
 
-* `id`: UUIDv7,
-* `topics`: [UUIDv7],
-* `date`: Date,
 * `title`: string, written only once one is given (`#titles`),
-* `rename`: boolean,
-* `starred`: boolean,
-* `archived`: boolean,
+* `date`: Date,
 * `tags`: [string],
+* `topics`: [UUIDv7],
 * `linked-to`: Entity ID,
-* `classification`: string, which models may read it.
+* the roles (`#well-known-roles`) and the keys the app doesn't know,
+* `via`: the source (`#source`),
+* `avelor`: what only tells Avelor what to do:
+  * `id`: UUIDv7, in every entity's file,
+  * `classification`: string, which models may read it,
+  * `rename`: boolean,
+  * `starred`: boolean,
+  * `archived`: boolean.
+
+```yaml
+title: Kitchen quotes
+date: 2026-12-28
+tags:
+- renovation
+topics: 01a0c33f-4a20-7269-bc56-cf275a720bc1
+document:
+  type: quote
+via: created
+avelor:
+  id: 01a0c33f-4a20-74d4-bcd3-7cf22e58f379
+  classification: local
+```
+
+Outside the block, `id` or `starred` is a key like any other the app doesn't
+know.
+
+These lists take a single item in place of a list, and are written so when
+they hold one: `topics`, a message's `threads`, a contact's `email`, `phone`
+and `address`, a list's `items`, an email's `to`, `cc` and `bcc`, and a
+scan's `origin` and `hash`. `tags` takes one too, but is always written as a list, which other
+tools often expect.
 
 `tags` are the labels the user sees.
 
@@ -941,8 +984,8 @@ used in iconography and filtering.
 
 ## Well-known Sources <a id="sources"></a>
 
-Each source is written as a top-level block named after the channel. Each
-takes, after its own fields:
+Each source is named after its channel and stands under `via`
+(`#source`). Each takes, after its own fields:
 
 * `by`: ContactRef, who made the entity or brought it in: the user
   (`ui.md#settings`, Who you are), for what the app did by itself too, an
@@ -952,21 +995,21 @@ takes, after its own fields:
 
 ### Created
 
-Block: `created: {}`
+`via: created`
 
 The entity has been created inside the app. An event's becomes `remote` when
 it is first pushed to Google, its `by` staying.
 
 ### File
 
-Block: `file: {}`
+`via: file`
 
-The entity was added from a local file. The app reads the block but writes
-none itself.
+The entity was added from a local file. The app reads this source but
+writes none itself.
 
 ### Remote <a id="remote"></a>
 
-Block: `remote:`
+In `remote`:
 
 * `account`: UUIDv7, ID of the account the entity was synchronized from,
 * `remote`: list of properties to identify the entity inside the account.
@@ -1006,7 +1049,7 @@ Well-known properties (named in `av_vault::schema::remote`):
 
 ### Scan <a id="scan"></a>
 
-Block: `scan:`
+In `scan`:
 
 * `watch`: UUIDv7, ID of the folder watch the scan was imported from
   (`import.md#folder-watches`); absent for a scan that came another way,
@@ -1018,34 +1061,33 @@ Block: `scan:`
   called (`import.md#files`).
 
 ```yaml
-scan:
-  watch: 0193a7c1-4b0e-7c1a-9d2f-3a51c8e05be0
-  origin:
-  - scan_20260928T0801.jpg
-  - scan_20260928T0802.jpg
-  hash:
-  - 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
-  - 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
+via:
+  scan:
+    watch: 0193a7c1-4b0e-7c1a-9d2f-3a51c8e05be0
+    origin:
+    - scan_20260928T0801.jpg
+    - scan_20260928T0802.jpg
+    hash:
+    - 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+    - 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
 ```
 
 ### Web
 
-Block: `web:`
+In `web`:
 
 * `url`: string, URL of the imported web page
 
 ### AI
 
-Block: `ai: {}`
+`via: ai`
 
 The entity was generated by an LLM / AI, e.g. an assistant reply or an
 AI-written summary.
 
 ### Import <a id="import"></a>
 
-Block: `import:`
-
-The entity was imported from an external file.
+The entity was imported from an external file. In `import`:
 
 * `watch`: UUIDv7, ID of the folder watch the file was imported from
   (`import.md#folder-watches`); absent for a file that came another way,

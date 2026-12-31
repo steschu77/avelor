@@ -30,7 +30,8 @@ registerContextTab({
 // The item the panel shows: the thread in the thread view, the entity in
 // the document view, the focused card's in the leg and the day view, also
 // while a new entity's card covers it (`coveredMode`). An AI conversation
-// shown in the panel opens in the chat, with the item it is linked to.
+// shown in the panel opens in the chat, with the item it is linked to. A file
+// not imported yet is no item: nothing can be linked to it.
 function assistantShow(state) {
   let item = null;
   const mode = coveredMode(state);
@@ -44,6 +45,7 @@ function assistantShow(state) {
     open = item;
     item = isLensConversation(doc) ? null : doc.linked_to;
   }
+  if (doc?.imported === false) item = null;
   chatEl.hidden = !item;
   noneEl.hidden = !!item;
   if (item) {

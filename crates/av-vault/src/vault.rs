@@ -171,18 +171,18 @@ impl Entry {
 
     // ------------------------------------------------------------------------
     /// Whether the WYSIWYG editor may edit this entry's content: a markdown
-    /// file that is writable and whose frontmatter parsed. Broken documents
+    /// file the app may write ([`Document::is_entity`]). Broken documents
     /// and YAML records wait for the source editor.
     pub fn is_editable(&self) -> bool {
-        !self.readonly && !self.doc.is_broken() && self.doc.format() == FileFormat::Markdown
+        !self.readonly && self.doc.is_entity() && self.doc.format() == FileFormat::Markdown
     }
 
     // ------------------------------------------------------------------------
     /// Whether this entry's frontmatter may be rewritten, e.g. for a thread
-    /// membership change: it has a file, the file is writable, and its
-    /// frontmatter parsed. Unlike [`Entry::is_editable`], YAML files count.
+    /// membership change: it has a file, the file is writable, and the app
+    /// may write it ([`Document::is_entity`]). Unlike [`Entry::is_editable`], YAML files count.
     pub fn is_writable(&self) -> bool {
-        !self.readonly && !self.doc.is_broken() && !self.is_unsaved()
+        !self.readonly && self.doc.is_entity() && !self.is_unsaved()
     }
 
     // ------------------------------------------------------------------------
@@ -476,10 +476,22 @@ impl Index {
     /// `id` may link to `to`: another entity in the vault.
     fn check_link(&self, id: &Id, to: Option<&Id>) -> Result<()> {
         match to {
-            Some(to) if to == id || self.get(to).is_none() => {
-                Err(Error::InvalidArgument { arg: "to".into() })
-            }
-            _ => Ok(()),
+            Some(to) if to == id => Err(Error::InvalidArgument { arg: "to".into() }),
+            Some(to) => self.check_named(to, "to"),
+            None => Ok(()),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// `id`, given as `arg`, may be named in another entity's file: it is in
+    /// the vault, and its id is its file's own ([`Document::is_entity`]).
+    pub fn check_named(&self, id: &Id, arg: &str) -> Result<()> {
+        match self.get(id) {
+            None => Err(Error::InvalidArgument { arg: arg.into() }),
+            Some(doc) if !doc.is_entity() => Err(Error::Unsupported {
+                what: "a link to a file without an id".to_string(),
+            }),
+            Some(_) => Ok(()),
         }
     }
 

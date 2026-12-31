@@ -176,8 +176,9 @@ mod tests {
     #[test]
     fn only_an_original_that_is_a_pdf_or_an_image_is_opened() {
         let (setup, note, gone) = (Id::generate(), Id::generate(), Id::generate());
-        let document =
-            |id: Id, original: &str| format!("---\nid: {id}\ndocument:{original}\n---\n");
+        let document = |id: Id, original: &str| {
+            format!("---\ndocument:{original}\navelor:\n  id: {id}\n---\n")
+        };
         let files = [
             (
                 "A/setup.md",

@@ -28,7 +28,7 @@ const TAXI: &str = "01a0e1cc-a24c-7490-82fe-e75669985b63";
 fn vault(name: &str) -> Harness {
     let statement = |month: &str, transactions: &str| {
         format!(
-            "id: {}\ntitle: {month}\nstatement:\n  account: {ACCOUNT}\n  transactions:\n{transactions}",
+            "title: {month}\nstatement:\n  account: {ACCOUNT}\n  transactions:\n{transactions}\navelor:\n  id: {}",
             Id::generate()
         )
     };
@@ -50,19 +50,19 @@ fn vault(name: &str) -> Harness {
         (
             "Accounts/checking.bnk.yaml",
             format!(
-                "id: {ACCOUNT}\ntitle: Checking\nbank-account:\n  type: checking\n  currency: EUR\n"
+                "title: Checking\nbank-account:\n  type: checking\n  currency: EUR\navelor:\n  id: {ACCOUNT}\n"
             ),
         ),
         (
             "Accounts/travel.bnk.yaml",
             format!(
-                "id: {TRAVEL}\ntitle: Travel\nbank-account:\n  type: checking\n  currency: USD\n"
+                "title: Travel\nbank-account:\n  type: checking\n  currency: USD\navelor:\n  id: {TRAVEL}\n"
             ),
         ),
         (
             "Accounts/travel-oct.txs.yaml",
             format!(
-                "id: {}\ntitle: Travel October\nstatement:\n  account: {TRAVEL}\n  transactions:\n  - id: {TAXI}\n    date: 2026-10-03\n    amount: -42.5\n    receiver: Cab Co\n    title: Ride\n    memo: Airport\n",
+                "title: Travel October\nstatement:\n  account: {TRAVEL}\n  transactions:\n  - id: {TAXI}\n    date: 2026-10-03\n    amount: -42.5\n    receiver: Cab Co\n    title: Ride\n    memo: Airport\navelor:\n  id: {}\n",
                 Id::generate()
             ),
         ),
@@ -71,27 +71,27 @@ fn vault(name: &str) -> Harness {
         (
             "Calendar/standup.md",
             format!(
-                "---\nid: {}\ntitle: Standup\nevent:\n  start: 2026-10-05T08:00:00Z\n  tz: Europe/Berlin\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=MO\n  exceptions:\n  - original: 2026-10-12T08:00:00Z\n    status: cancelled\n---\n",
+                "---\ntitle: Standup\nevent:\n  start: 2026-10-05T08:00:00Z\n  tz: Europe/Berlin\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=MO\n  exceptions:\n  - original: 2026-10-12T08:00:00Z\n    status: cancelled\navelor:\n  id: {}\n---\n",
                 Id::generate()
             ),
         ),
         (
             "Tasks/rent.md",
             format!(
-                "---\nid: {}\ntitle: Pay the rent\ntask:\n  status: todo\n  due: 2026-10-07\n---\n",
+                "---\ntitle: Pay the rent\ntask:\n  status: todo\n  due: 2026-10-07\navelor:\n  id: {}\n---\n",
                 Id::generate()
             ),
         ),
         (
             "Documents/lease.md",
             format!(
-                "---\nid: {LEASE}\ntitle: Lease\ndocument: {{}}\n---\n# Rent\n\n1150 EUR a month.\n\n# Notice\n\nThree months.\n"
+                "---\ntitle: Lease\ndocument: {{}}\navelor:\n  id: {LEASE}\n---\n# Rent\n\n1150 EUR a month.\n\n# Notice\n\nThree months.\n"
             ),
         ),
         (
             "Notes/diary.md",
             format!(
-                "---\nid: {DIARY}\ntitle: Diary\nclassification: sealed\nlinked-to: {LEASE}\n---\nDear diary.\n"
+                "---\ntitle: Diary\nlinked-to: {LEASE}\navelor:\n  id: {DIARY}\n  classification: sealed\n---\nDear diary.\n"
             ),
         ),
     ];
@@ -299,7 +299,7 @@ fn the_agenda_gives_a_series_on_its_days_and_a_task_on_its_due_day() {
 fn the_agenda_gives_a_series_it_cannot_read_on_its_first_day() {
     let event = |title: &str, start: &str| {
         format!(
-            "---\nid: {}\ntitle: {title}\nevent:\n  start: {start}\n  schedule:\n  - RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1\n---\n",
+            "---\ntitle: {title}\nevent:\n  start: {start}\n  schedule:\n  - RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1\navelor:\n  id: {}\n---\n",
             Id::generate()
         )
     };
@@ -399,26 +399,26 @@ fn related_items_come_as_rows_with_why_through_the_gate() {
     let files = [
         (
             "Documents/lease.md",
-            format!("---\nid: {LEASE}\ntitle: Lease\ndocument: {{}}\n---\nRent.\n"),
+            format!("---\ntitle: Lease\ndocument: {{}}\navelor:\n  id: {LEASE}\n---\nRent.\n"),
         ),
         (
             "Notes/keys.md",
             format!(
-                "---\nid: {}\ntitle: Keys\nlinked-to: {LEASE}\n---\nThe spare key is with   the\nneighbour.\n",
+                "---\ntitle: Keys\nlinked-to: {LEASE}\navelor:\n  id: {}\n---\nThe spare key is with   the\nneighbour.\n",
                 Id::generate()
             ),
         ),
         (
             "Records/deposit.rec.yaml",
             format!(
-                "id: {}\ntitle: Deposit\nclassification: masked\nlinked-to: {LEASE}\nrecord: {{}}\niban: DE89 3704\n",
+                "title: Deposit\nlinked-to: {LEASE}\nrecord: {{}}\niban: DE89 3704\navelor:\n  id: {}\n  classification: masked\n",
                 Id::generate()
             ),
         ),
         (
             "Notes/diary.md",
             format!(
-                "---\nid: {DIARY}\ntitle: Diary\nclassification: sealed\nlinked-to: {LEASE}\n---\nDear diary.\n"
+                "---\ntitle: Diary\nlinked-to: {LEASE}\navelor:\n  id: {DIARY}\n  classification: sealed\n---\nDear diary.\n"
             ),
         ),
     ];
@@ -471,7 +471,9 @@ fn related_items_come_as_rows_with_why_through_the_gate() {
 fn a_masked_documents_first_line_names_it_to_no_model_elsewhere() {
     let id = Id::generate();
     let text = |class: &str| {
-        format!("---\nid: {id}\nclassification: {class}\ndocument: {{}}\n---\nDiagnosis: flu\n")
+        format!(
+            "---\ndocument: {{}}\navelor:\n  id: {id}\n  classification: {class}\n---\nDiagnosis: flu\n"
+        )
     };
     for (class, local, told) in [
         ("masked", false, false),
@@ -490,9 +492,9 @@ fn a_masked_documents_first_line_names_it_to_no_model_elsewhere() {
 #[test]
 fn a_topic_is_found_and_named_as_the_project_the_tools_say() {
     const FLAT: &str = "01a0e1cc-a24c-7490-82fe-e75669985b64";
-    let topic = format!("---\nid: {FLAT}\ntitle: Flat\ntopic: {{}}\n---\n");
+    let topic = format!("---\ntitle: Flat\ntopic: {{}}\navelor:\n  id: {FLAT}\n---\n");
     let note = format!(
-        "---\nid: {LEASE}\ntitle: Flat lease\ntopics: [{FLAT}]\ndocument:\n  type: contract\n---\n"
+        "---\ntitle: Flat lease\ntopics: {FLAT}\ndocument:\n  type: contract\navelor:\n  id: {LEASE}\n---\n"
     );
     let files = [("Topics/flat.md", topic), ("Documents/lease.md", note)];
     let h = Harness::with_vault("agent-topic", &files);

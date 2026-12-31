@@ -261,18 +261,18 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn names_follow_the_vault_formula() {
-        let text = "id: 01a0c33f-4a20-7269-bc56-cf275a720bc1\ncreated: {}\nthread: {}\ntitle: \"ID Card Renewal\"\ndate: 2026-09-21T09:15:00Z\n";
+        let text = "avelor:\n  id: 01a0c33f-4a20-7269-bc56-cf275a720bc1\nvia: created\nthread: {}\ntitle: \"ID Card Renewal\"\ndate: 2026-09-21T09:15:00Z\n";
         let doc = Document::load(text.into(), FileFormat::YAML);
         assert_eq!(
             generated_name(&doc),
             "20260921T0915.id-card-renewal.0bc1.thd.yaml"
         );
 
-        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
+        let text = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
         let doc = Document::load(text.into(), FileFormat::Markdown);
         assert_eq!(generated_name(&doc), "20260827T0000.renew.c0f5.tsk.md");
 
-        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ndate: 2026-08-27\n---\nMilk\n";
+        let text = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ndate: 2026-08-27\n---\nMilk\n";
         let doc = Document::load(text.into(), FileFormat::Markdown);
         assert_eq!(
             generated_name(&doc),
@@ -284,7 +284,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn a_generated_name_follows_its_entity() {
-        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
+        let text = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
         let doc = Document::load(text.into(), FileFormat::Markdown);
         let renamed = |name| renamed(name, &doc);
         assert_eq!(renamed("20260827T0000.renew.c0f5.tsk.md"), None);
@@ -301,7 +301,7 @@ mod tests {
             assert_eq!(renamed(name), None, "{name}: not generated for it");
         }
 
-        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\n---\n";
+        let text = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\n---\n";
         let undated = Document::load(text.into(), FileFormat::Markdown);
         assert_eq!(
             super::renamed("20250101T1200.old.c0f5.tsk.md", &undated).as_deref(),
@@ -312,8 +312,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn an_original_follows_its_documents_name() {
-        let text =
-            "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntitle: Rechnung\n---\n";
+        let text = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntitle: Rechnung\n---\n";
         let doc = Document::load(text.into(), FileFormat::Markdown);
         let name = "20261012T0930.rechnung.c0f5.doc.md";
         let follows = |file| original_renamed(file, &doc, name);
@@ -334,7 +333,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn an_original_is_named_after_its_document() {
-        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntitle: Rechnung\ndate: 2026-10-12T09:30:00Z\n---\n";
+        let text = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntitle: Rechnung\ndate: 2026-10-12T09:30:00Z\n---\n";
         let doc = Document::load(text.into(), FileFormat::Markdown);
         let name = |ext| original_name(&doc, ext);
         assert_eq!(name("PDF"), "20261012T0930.rechnung.c0f5.doc.pdf");

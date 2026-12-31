@@ -1394,8 +1394,8 @@ applies the edit:
   they are unit-tested, not in the page. Each op works on any entity,
   built on a property every entity has (`architecture.md#conventions`).
 - **Validate, then write.** Every entity an edit will rewrite must be
-  writable (`Entry::is_writable`: has a file, not read-only, frontmatter
-  parsed), and a deleted one deletable (`Entry::is_deletable`: broken
+  writable (`Entry::is_writable`: has a file, not read-only, an entity's
+  by `vault.md#files`), and a deleted one deletable (`Entry::is_deletable`: broken
   frontmatter is fine, the file isn't rewritten), before anything changes; otherwise nothing is written and the
   error is `NotWritable`. Each file to rewrite must also be as the app
   last read or wrote it (its `FileStamp`, `saving.md#the-stamp`); a

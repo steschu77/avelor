@@ -1,7 +1,5 @@
-id: 01955b3b-ca80-7fef-afbe-46d15556d9a1
 title: Checking account
 date: 2025-03-03T15:00:00Z
-created: {}
 bank-account:
   type: checking
   number: 0042-7318-5520
@@ -9,3 +7,6 @@ bank-account:
   balance: 28911.28
   holder: Alexander Yahnek
   bank: First Bank of Springfield
+via: created
+avelor:
+  id: 01955b3b-ca80-7fef-afbe-46d15556d9a1

@@ -563,18 +563,18 @@ mod tests {
             (
                 "Accounts/checking.bnk.yaml".to_string(),
                 format!(
-                    "id: {ACCOUNT}\ntitle: Checking\ncreated: {{}}\nbank-account:\n  type: checking\n"
+                    "title: Checking\nbank-account:\n  type: checking\nvia: created\navelor:\n  id: {ACCOUNT}\n"
                 ),
             ),
             (
                 "Accounts/sep.txs.yaml".to_string(),
                 format!(
-                    "id: {STATEMENT}\ntitle: September\nstatement:\n  account: {ACCOUNT}\n  transactions:\n  - id: {RENT}\n    date: 2026-09-01\n    amount: -1150.0\n    receiver: Shady Pines\n  - id: {FEE}\n    date: 2026-09-02\n    amount: -4.9\n"
+                    "title: September\nstatement:\n  account: {ACCOUNT}\n  transactions:\n  - id: {RENT}\n    date: 2026-09-01\n    amount: -1150.0\n    receiver: Shady Pines\n  - id: {FEE}\n    date: 2026-09-02\n    amount: -4.9\navelor:\n  id: {STATEMENT}\n"
                 ),
             ),
             (
                 "Documents/lease.doc.md".to_string(),
-                format!("---\nid: {document}\ntitle: Lease\ndocument: {{}}\n---\n"),
+                format!("---\ntitle: Lease\ndocument: {{}}\navelor:\n  id: {document}\n---\n"),
             ),
         ];
         (Harness::with_vault(name, &files), document)

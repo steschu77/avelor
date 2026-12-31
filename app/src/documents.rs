@@ -322,7 +322,7 @@ mod tests {
     /// The text of `Notes/n0.md` as changed by another program: longer, so
     /// its stamp differs within the same second too.
     fn theirs(id: Id) -> String {
-        format!("---\nid: {id}\ntitle: Note 0\ndocument: {{}}\n---\nTheirs, longer\n")
+        format!("---\ntitle: Note 0\ndocument: {{}}\navelor:\n  id: {id}\n---\nTheirs, longer\n")
     }
 
     // ------------------------------------------------------------------------
@@ -371,7 +371,7 @@ mod tests {
     #[test]
     fn a_save_that_names_the_document_anew_sends_it() {
         let id = Id::generate();
-        let text = format!("---\nid: {id}\ndocument: {{}}\n---\nMilk\n");
+        let text = format!("---\ndocument: {{}}\navelor:\n  id: {id}\n---\nMilk\n");
         let mut h = Harness::with_vault("save-names", &[("Notes/a.md", text)]);
         let mut save = |markdown: &str| {
             let args = json!({ "id": id, "markdown": markdown });
@@ -499,8 +499,9 @@ mod tests {
     fn a_conflict_copy_says_what_its_entity_says_but_leaves_it_its_original() {
         let (id, to) = (Id::generate(), Id::generate());
         let text = format!(
-            "---\nid: {id}\ntitle: Lease\nlinked-to: {to}\nstarred: true\nclassification: sealed\n\
-             document:\n  type: contract\n  original:\n    file: lease.pdf\nscan: {{}}\nplate: HH-AB 12\n---\nText\n"
+            "---\ntitle: Lease\nlinked-to: {to}\ndocument:\n  type: contract\n\
+             \x20 original:\n    file: lease.pdf\nplate: HH-AB 12\nvia: scan\navelor:\n\
+             \x20 id: {id}\n  starred: true\n  classification: sealed\n---\nText\n"
         );
         let mut h = Harness::with_vault("conflict-copy", &[("Documents/lease.md", text)]);
         let copy = keep_conflict_copy(&mut h.app, id, None, |_| {}).unwrap();
@@ -511,7 +512,7 @@ mod tests {
             &format!("linked-to: {to}"),
             "type: contract",
             "plate: HH-AB 12",
-            "created:",
+            "via: created",
             "- conflict",
             "\nText\n",
         ] {
@@ -530,8 +531,9 @@ mod tests {
         let args = json!({ "id": ids[1], "markdown": "Ours\n" });
         h.call("save_doc_content", args);
         for (i, id) in ids.iter().enumerate() {
-            let text =
-                format!("---\nid: {id}\ntitle: Note {i}\ndocument: {{}}\n---\nTheirs, longer\n");
+            let text = format!(
+                "---\ntitle: Note {i}\ndocument: {{}}\navelor:\n  id: {id}\n---\nTheirs, longer\n"
+            );
             fs::write(h.vault().join(format!("Notes/n{i}.md")), text).unwrap();
         }
 

@@ -149,7 +149,7 @@ def build(f):
     scan('doc:mayapass', sb, ['IMG_0710.jpg', 'IMG_0711.jpg'], 'Passport — Maya Yahnek',
          '2026-11-28 10:20', 'passport', MAYA_PASS, linked='cnt:maya', topics=['tpc:summer'],
          tags=['travel'], original=('IMG_0710.pdf', pdf(MAYA_PASS, 'Signature of bearer: M. Yahnek')),
-         extra={'classification': 'masked'})
+         classification='masked')
 
     # -- Downloads (PDF watch) -------------------------------------------------------
     scan('doc:inspection', dl, ['home_inspection_report.pdf'],

@@ -129,11 +129,11 @@ mod tests {
     /// conversation about it, its reply with two proposals.
     fn with_proposals(name: &str) -> Harness {
         let mail = format!(
-            "---\nid: {MAIL}\ntitle: Invoice\ntopics: [{FLAT}]\nclassification: local\nemail: {{}}\n---\nPlease pay by Friday.\n"
+            "---\ntitle: Invoice\ntopics: {FLAT}\nemail: {{}}\navelor:\n  id: {MAIL}\n  classification: local\n---\nPlease pay by Friday.\n"
         );
-        let flat = format!("---\nid: {FLAT}\ntitle: Flat\ntopic: {{}}\n---\n");
+        let flat = format!("---\ntitle: Flat\ntopic: {{}}\navelor:\n  id: {FLAT}\n---\n");
         let chat = format!(
-            "id: {CHAT}\ntitle: Email analysis\nlinked-to: {MAIL}\nai: {{}}\nconversation:\n  messages:\n  - id: {POINTS}\n    model: m\n    content: Check the amount.\n    proposals:\n    - id: {PAY}\n      title: Pay the invoice\n      why: Please pay by Friday.\n      task:\n        status: todo\n        due: 2026-11-20\n    - id: {CALL}\n      title: Call them\n      task:\n        status: todo\n  active: {POINTS}\n"
+            "title: Email analysis\nlinked-to: {MAIL}\nconversation:\n  messages:\n  - id: {POINTS}\n    model: m\n    content: Check the amount.\n    proposals:\n    - id: {PAY}\n      title: Pay the invoice\n      why: Please pay by Friday.\n      task:\n        status: todo\n        due: 2026-11-20\n    - id: {CALL}\n      title: Call them\n      task:\n        status: todo\n  active: {POINTS}\nvia: ai\navelor:\n  id: {CHAT}\n"
         );
         let files = [
             ("Email/invoice.md", mail),
@@ -170,7 +170,7 @@ mod tests {
             "title: Pay the invoice",
             "due: 2026-11-20",
             &format!("linked-to: {MAIL}"),
-            &format!("- {FLAT}"),
+            &format!("topics: {FLAT}"),
             "classification: local",
             "\nPlease pay by Friday.\n",
         ] {

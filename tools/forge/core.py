@@ -51,6 +51,30 @@ def dump(data):
 
 
 # ----------------------------------------------------------------------------
+def own(eid, source, **flags):
+    """The keys that end a frontmatter: its source, and Avelor's own block."""
+    name, payload = source
+    flags = {k: v for k, v in flags.items() if v is not None}
+    return {'via': {name: payload} if payload else name, 'avelor': {'id': eid, **flags}}
+
+
+SHORTENED = [('topics',), ('message', 'threads'), ('contact', 'email'), ('contact', 'phone'),
+             ('contact', 'address'), ('list', 'items'), ('email', 'to'), ('email', 'cc'),
+             ('email', 'bcc')]
+
+
+def shortened(fields):
+    """The lists written as their one item, as envelope.rs `shorten` does."""
+    for *way, key in SHORTENED:
+        place = fields
+        for k in way:
+            place = place.get(k) or {}
+        if len(place.get(key) or []) == 1 and isinstance(place[key], list):
+            place[key] = place[key][0]
+    return fields
+
+
+# ----------------------------------------------------------------------------
 def slug(title):
     """filename.rs `slug`: lowercase, folded, runs of other characters to
     one '-', at most 20 characters."""
@@ -168,33 +192,27 @@ class Forge:
     # -- entities ------------------------------------------------------------
     def ent(self, key, folder, title, date, source, roles, body=None, fmt='md',
             topics=(), tags=(), linked=None, starred=None, archived=None, rename=None,
-            extra=None, id=None, id_at=None, filename=None, original=None, **opts):
+            classification=None, extra=None, id=None, id_at=None, filename=None, original=None, **opts):
         """original: the file a document stands for, as (its name, its bytes)."""
         eid = self.fixed_id(key, id) if id else self.new_id(key, id_at or self.id_time(date))
-        fields = {'id': eid}
+        fields = {}
         if title is not None:
             fields['title'] = title
         if date is not None:
             fields['date'] = date
-        if topics:
-            fields['topics'] = [Ref(p) for p in topics]
         if tags:
             fields['tags'] = list(tags)
+        if topics:
+            fields['topics'] = [Ref(p) for p in topics]
         if linked:
             fields['linked-to'] = Ref(linked)
-        if rename is not None:
-            fields['rename'] = rename
-        if starred:
-            fields['starred'] = True
-        if archived:
-            fields['archived'] = True
-        name, payload = source
-        fields[name] = payload
         for role in ROLE_ORDER:
             if role in roles:
                 fields[role] = roles[role]
         for k in sorted(extra or {}):
             fields[k] = extra[k]
+        fields.update(own(eid, source, classification=classification, rename=rename,
+                          starred=starred or None, archived=archived or None))
         unknown = set(roles) - set(ROLE_ORDER)
         if unknown:
             raise ValueError(f'{key}: unknown roles {unknown}')
@@ -231,10 +249,10 @@ class Forge:
         ext = 'md' if e['fmt'] == 'md' else 'yaml'
         file = (e['original'] or ('',))[0].rsplit('.', 1)[0]
         title = f.get('title') or e['roles'].get('email', {}).get('subject') or file
-        return f"{prefix}.{slug(title)}.{f['id'][-4:]}.{tid}.{ext}"
+        return f"{prefix}.{slug(title)}.{f['avelor']['id'][-4:]}.{tid}.{ext}"
 
     def render(self, e):
-        text = dump(self.resolve(e['fields']))
+        text = dump(shortened(self.resolve(e['fields'])))
         if e['fmt'] == 'md':
             body = self.resolve_text(e['body'] or '')
             if body and not body.endswith('\n'):

@@ -265,7 +265,7 @@ mod tests {
 
     // ------------------------------------------------------------------------
     fn note(id: Id, body: &str) -> String {
-        format!("---\nid: {id}\ntitle: Theirs\ndocument: {{}}\n---\n{body}\n")
+        format!("---\ntitle: Theirs\ndocument: {{}}\navelor:\n  id: {id}\n---\n{body}\n")
     }
 
     // ------------------------------------------------------------------------

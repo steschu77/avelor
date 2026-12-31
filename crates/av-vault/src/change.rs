@@ -358,16 +358,15 @@ mod tests {
     use av_utils::id::Id;
 
     use super::*;
-    use crate::document::FileFormat;
 
     // ------------------------------------------------------------------------
     fn task(text: &str) -> Document {
-        Document::load(format!("---\ntask:\n{text}---\n"), FileFormat::Markdown)
+        Document::entity(&format!("task:\n{text}"), "")
     }
 
     // ------------------------------------------------------------------------
     fn entity(yaml: &str) -> Document {
-        Document::load(format!("---\n{yaml}---\n"), FileFormat::Markdown)
+        Document::entity(yaml, "")
     }
 
     // ------------------------------------------------------------------------
@@ -413,7 +412,7 @@ mod tests {
         assert_eq!(own.roles().task.as_ref().unwrap().list, Some(list));
         change(None).apply(&mut own, date(NOW));
         assert_eq!(own.roles().task.as_ref().unwrap().list, None);
-        let synced = entity("remote:\n  remote:\n  - task-id: t1\ntask: {}\n");
+        let synced = entity("via:\n  remote:\n    remote:\n    - task-id: t1\ntask: {}\n");
         assert!(!change(None).fits(&synced));
     }
 
@@ -549,7 +548,7 @@ mod tests {
         none.apply(&mut doc, date(NOW));
         assert_eq!(doc.roles().event.as_ref().unwrap().calendar, None);
         let synced = entity(
-            "remote:\n  account: 01a0e1cc-a24c-7490-82fe-e75669985b52\nevent:\n  calendar: 01a0e1cc-a24c-7490-82fe-e75669985b50\n  start: 2026-10-05\n",
+            "via:\n  remote:\n    account: 01a0e1cc-a24c-7490-82fe-e75669985b52\nevent:\n  calendar: 01a0e1cc-a24c-7490-82fe-e75669985b50\n  start: 2026-10-05\n",
         );
         assert!(!none.fits(&synced));
     }
@@ -674,7 +673,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn a_type_is_parsed_and_a_status_trimmed() {
-        let mut doc = Document::load("---\ndocument: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = entity("document: {}\n");
         Change::DocType(Some(" Contract ".into())).apply(&mut doc, date(NOW));
         let doc_type = doc.roles().document.as_ref().unwrap().doc_type.clone();
         assert_eq!(doc_type, Some(DocType::Contract));
@@ -816,7 +815,7 @@ mod tests {
         fields("message.sender: null").apply(&mut scan, date(NOW));
         assert!(scan.roles().message.is_some(), "kept when both go");
 
-        let mut plain = Document::load("Text\n".into(), FileFormat::Markdown);
+        let mut plain = Document::entity("", "Text\n");
         city.apply(&mut plain, date(NOW));
         assert_eq!(plain.kind(), DocumentType::Document, "a document still");
 

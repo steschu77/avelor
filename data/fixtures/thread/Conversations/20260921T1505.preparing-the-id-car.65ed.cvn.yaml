@@ -1,12 +1,9 @@
-id: 01a0c36d-10e0-7fa8-bbcb-e140e48265ed
 title: Preparing the ID card appointment
 date: 2026-09-21T15:05:10Z
-topics:
-- 01a0448a-27e0-7ea3-ad3f-05167c7cde98
 tags:
 - authority
+topics: 01a0448a-27e0-7ea3-ad3f-05167c7cde98
 linked-to: 01a0c34c-1b60-7b34-b197-750699eb1136
-ai: {}
 conversation:
   messages:
   - id: 01a0c36d-37f0-7254-8ff5-db84b32e57d8
@@ -61,3 +58,6 @@ conversation:
     date: 2026-09-21T15:08:37Z
     content: That isn't in your documents yet. The office will usually send a letter once the card is ready, and it should say whether pickup needs an appointment.
   active: 01a0c370-6088-7453-a7c4-c89fd056a74d
+via: ai
+avelor:
+  id: 01a0c36d-10e0-7fa8-bbcb-e140e48265ed

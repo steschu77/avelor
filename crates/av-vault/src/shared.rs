@@ -2,17 +2,30 @@
 //! reference to a contact (by ID or free-text name) and a color (hex or
 //! free-text name). See vault.md#shared-types.
 
+use std::fmt;
+use std::marker::PhantomData;
+
 use av_utils::id::Id;
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 // ----------------------------------------------------------------------------
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum OneOrMany<T> {
     #[default]
     None,
     One(T),
     Many(Vec<T>),
+}
+
+impl<T: PartialEq> PartialEq for OneOrMany<T> {
+    // ------------------------------------------------------------------------
+    /// By the values: an item alone is a list of one.
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -50,6 +63,51 @@ impl<T> OneOrMany<T> {
             1 => Self::One(values.remove(0)),
             _ => Self::Many(values),
         }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// A list that may be written as its one item alone (vault.md#metadata). An
+/// item that doesn't fit is named by its own error.
+pub(crate) fn one_or_many<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<T>, D::Error> {
+    deserializer.deserialize_any(OneOrManyVisitor(PhantomData))
+}
+
+// ----------------------------------------------------------------------------
+struct OneOrManyVisitor<T>(PhantomData<T>);
+
+impl<'de, T: Deserialize<'de>> Visitor<'de> for OneOrManyVisitor<T> {
+    type Value = Vec<T>;
+
+    // ------------------------------------------------------------------------
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("one item or a list")
+    }
+
+    // ------------------------------------------------------------------------
+    fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+        Ok(Vec::new())
+    }
+
+    // ------------------------------------------------------------------------
+    fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
+        T::deserialize(text.to_string().into_deserializer()).map(|item| vec![item])
+    }
+
+    // ------------------------------------------------------------------------
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        T::deserialize(MapAccessDeserializer::new(map)).map(|item| vec![item])
+    }
+
+    // ------------------------------------------------------------------------
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut items = Vec::new();
+        while let Some(item) = seq.next_element()? {
+            items.push(item);
+        }
+        Ok(items)
     }
 }
 

@@ -480,10 +480,9 @@ knows neither: `app` turns the indexing's texts into its rows.
 
 - **One copy of the truth in `Document`**: the envelope holds the metadata,
   read through accessors and changed through setters. `envelope` is an
-  `Option` — a markdown file without frontmatter stays without one until
-  metadata is set, where an empty `Envelope` would write `{}` — and
-  `Document` keeps its `id` beside it, since a file without `id` gets one
-  made up per indexing. `OnDisk` holds what the file held at the last read or
+  `Option` — a file without frontmatter, or with a broken one, has none, and
+  is never written (`vault.md#files`) — and `Document` keeps its `id` beside
+  it, since such a file gets one made up per indexing. `OnDisk` holds what the file held at the last read or
   write, with its stamp (`saving.md#the-stamp`); a conflict or a failed
   write in `Index::write_change`, which `update` and `save_content` call,
   puts back a clone of envelope and body.

@@ -135,7 +135,7 @@ fn the_plan_skips_known_mails_unless_replaced_and_actions_follow() {
 #[test]
 fn applying_creates_skips_replaces_and_matches_by_message_id() {
     let known = format!(
-        "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b30\ntitle: Known\nremote:\n  account: {OTHER}\n  remote:\n  - message-id: <known@x>\nemail: {{}}\n---\nOld body\n"
+        "---\ntitle: Known\nemail: {{}}\nvia:\n  remote:\n    account: {OTHER}\n    remote:\n    - message-id: <known@x>\navelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b30\n---\nOld body\n"
     );
     let mut h = with_google("email-apply", EMAIL, &[("Email/known.md", known)]);
     let account = Id::parse(CONNECTED).unwrap();
@@ -594,7 +594,7 @@ fn auto_sync_skips_an_account_without_a_client() {
 #[test]
 fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
     let known = format!(
-        "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b31\ntitle: Known\nremote:\n  account: {CONNECTED}\n  remote:\n  - gmail-id: g1\nemail: {{}}\n---\nBody\n"
+        "---\ntitle: Known\nemail: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - gmail-id: g1\navelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b31\n---\nBody\n"
     );
     let mut h = with_google("email-sync-listed", EMAIL, &[("Email/known.md", known)]);
     switch_on(&mut h, json!({}));
@@ -650,7 +650,7 @@ fn a_listing_with_nothing_new_leaves_no_trace_and_a_failure_shows_once() {
 #[test]
 fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
     let known = format!(
-        "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b31\ntitle: Known\nremote:\n  account: {CONNECTED}\n  remote:\n  - gmail-id: g1\nemail: {{}}\n---\nBody\n"
+        "---\ntitle: Known\nemail: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - gmail-id: g1\navelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b31\n---\nBody\n"
     );
     let mut h = with_google("email-sync-indexing", EMAIL, &[("Email/known.md", known)]);
     switch_on(&mut h, json!({}));
@@ -669,7 +669,7 @@ fn an_auto_sync_answered_while_the_vault_is_indexed_comes_again() {
 #[test]
 fn an_email_that_keeps_failing_is_shown_once() {
     let known = format!(
-        "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b31\ntitle: Known\nremote:\n  account: {CONNECTED}\n  remote:\n  - gmail-id: g1\nemail: {{}}\n---\nBody\n"
+        "---\ntitle: Known\nemail: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - gmail-id: g1\navelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b31\n---\nBody\n"
     );
     let mut h = with_google("email-sync-failing", EMAIL, &[("Email/known.md", known)]);
     switch_on(&mut h, json!({}));
@@ -939,7 +939,7 @@ fn a_fetch_that_wrote_email_tells_the_page_after_its_end() {
 /// until dismissed, with the email; an auto-sync's says "New email".
 fn a_fetch_wrote_one_email(origin: Origin) {
     let known = format!(
-        "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b32\ntitle: Nebenkosten 2026\nremote:\n  account: {CONNECTED}\n  remote:\n  - gmail-id: g1\nemail: {{}}\n---\nBody\n"
+        "---\ntitle: Nebenkosten 2026\nemail: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - gmail-id: g1\navelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b32\n---\nBody\n"
     );
     let mut h = with_google("email-new-notice", EMAIL, &[("Email/n.md", known)]);
     let account = connected_id();
@@ -1033,7 +1033,9 @@ const MAIL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b29";
 
 // ----------------------------------------------------------------------------
 fn a_mail() -> [(&'static str, String); 1] {
-    let text = format!("---\nid: {MAIL}\nemail:\n  subject: Abschlag\n  from: a@x\n---\nText\n");
+    let text = format!(
+        "---\nemail:\n  subject: Abschlag\n  from: a@x\navelor:\n  id: {MAIL}\n---\nText\n"
+    );
     [("Email/m.md", text)]
 }
 
@@ -1042,7 +1044,7 @@ fn a_mail() -> [(&'static str, String); 1] {
 fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
     let scan = Id::generate();
     let document = format!(
-        "---\nid: {scan}\ndocument:\n  original:\n    file: scan.jpg\n    name: scan.jpg\n---\n"
+        "---\ndocument:\n  original:\n    file: scan.jpg\n    name: scan.jpg\navelor:\n  id: {scan}\n---\n"
     );
     let [mail] = a_mail();
     let files = [
@@ -1141,7 +1143,7 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
     let sorted = Id::generate();
     let file = |id: Id, extra: &str| {
         format!(
-            "---\nid: {id}\nemail:\n  subject: Abschlag\n  from: a@example.com\n{extra}---\nText\n"
+            "---\nemail:\n  subject: Abschlag\n  from: a@example.com\n{extra}avelor:\n  id: {id}\n---\nText\n"
         )
     };
     let files = [
@@ -1189,7 +1191,7 @@ const FETCHED: &str = "01a0e1cc-a24c-7490-82fe-e75669985b28";
 fn with_fetched(name: &str, address: &str) -> Harness {
     let ollama = format!("id: {OLLAMA}\nollama:\n  address: {address}\n  offered: [m]\n");
     let email = format!(
-        "---\nid: {FETCHED}\nemail:\n  subject: Abschlag\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
+        "---\nemail:\n  subject: Abschlag\n  from: Stadtwerke <info@stadtwerke.example>\navelor:\n  id: {FETCHED}\n---\nIhre Abschlagszahlung ist fällig.\n"
     );
     let files = [
         (".avelor/accounts/ollama.yaml", ollama),

@@ -429,8 +429,9 @@ mod tests {
         (0..n)
             .map(|i| {
                 let id = Id::generate();
-                let text =
-                    format!("---\nid: {id}\ntitle: {title} {i}\ndocument: {{}}\n---\nBody\n");
+                let text = format!(
+                    "---\ntitle: {title} {i}\ndocument: {{}}\navelor:\n  id: {id}\n---\nBody\n"
+                );
                 fs::write(root.join(format!("Notes/n{i}.md")), text).unwrap();
                 id
             })
@@ -531,7 +532,7 @@ mod tests {
     /// Write the note `id` titled `title` at `path`, modified at `time`.
     fn write_note(path: &Path, id: Id, title: &str, time: SystemTime) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let text = format!("---\nid: {id}\ntitle: {title}\ndocument: {{}}\n---\nBody\n");
+        let text = format!("---\ntitle: {title}\ndocument: {{}}\navelor:\n  id: {id}\n---\nBody\n");
         fs::write(path, text).unwrap();
         let file = fs::File::options().write(true).open(path).unwrap();
         file.set_modified(time).unwrap();
@@ -644,7 +645,7 @@ mod tests {
 
         // A file gone, and one with another's id, which the index leaves out.
         fs::remove_file(root.join("Notes/n2.md")).unwrap();
-        let twin = format!("---\nid: {}\ntitle: Twin\n---\n", ids[0]);
+        let twin = format!("---\ntitle: Twin\navelor:\n  id: {}\n---\n", ids[0]);
         fs::write(root.join("Notes/twin.md"), twin).unwrap();
         open(&mut h, &root);
         assert_eq!(h.app.vault.catalog().locals(), notes(&["n0.md", "n1.md"]));

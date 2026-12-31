@@ -122,15 +122,7 @@ fn is_cloud_tag(model: &str) -> bool {
 // ----------------------------------------------------------------------------
 /// The keys of a frontmatter that stay as they are under placeholders:
 /// what it is and when, not its personal values.
-const KEPT: [&str; 7] = [
-    "title",
-    "date",
-    "tags",
-    "topics",
-    "classification",
-    "kind",
-    "type",
-];
+const KEPT: [&str; 6] = ["title", "date", "tags", "topics", "kind", "type"];
 
 /// The most values one entity gives as placeholders; more, and it is left
 /// out instead (a statement's transactions).
@@ -547,11 +539,13 @@ mod tests {
         let files = [
             (
                 "Contacts/maya.ct.yaml",
-                format!("id: {MAYA}\ntitle: Maya Yahnek\ncontact: {{}}\n"),
+                format!("title: Maya Yahnek\ncontact: {{}}\navelor:\n  id: {MAYA}\n"),
             ),
             (
                 "Documents/letter.md",
-                format!("---\nid: {LETTER}\ntitle: Letter\ndocument:\n  sender: '@{MAYA}'\n---\n"),
+                format!(
+                    "---\ntitle: Letter\ndocument:\n  sender: '@{MAYA}'\navelor:\n  id: {LETTER}\n---\n"
+                ),
             ),
         ];
         let h = Harness::with_vault("fill-contact", &files);

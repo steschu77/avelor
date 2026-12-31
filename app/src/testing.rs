@@ -476,7 +476,9 @@ pub fn notes(name: &str, n: usize) -> (Harness, Vec<Id>) {
         .iter()
         .enumerate()
         .map(|(i, id)| {
-            let text = format!("---\nid: {id}\ntitle: Note {i}\ndocument: {{}}\n---\nBody {i}\n");
+            let text = format!(
+                "---\ntitle: Note {i}\ndocument: {{}}\navelor:\n  id: {id}\n---\nBody {i}\n"
+            );
             (format!("Notes/n{i}.md"), text)
         })
         .collect();

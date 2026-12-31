@@ -257,8 +257,7 @@ mod tests {
         } else {
             ""
         };
-        let note =
-            "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b40\ndocument: {}\ntitle: Note\n---\n";
+        let note = "---\ndocument: {}\ntitle: Note\navelor:\n  id: 01a0e1cc-a24c-7490-82fe-e75669985b40\n---\n";
         let files = [
             (
                 ".avelor/accounts/google_a.yaml".to_string(),

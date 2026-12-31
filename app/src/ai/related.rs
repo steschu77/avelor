@@ -243,36 +243,38 @@ mod tests {
             (
                 "Mail/item.md".to_string(),
                 format!(
-                    "---\nid: {ITEM}\ntitle: Notice\ndate: 2026-11-11T09:00:00Z\nlinked-to: {NOTE}\ntopics: [{TOPIC}]\nemail:\n  from: Notices <Notices@Example.com>\nmessage:\n  threads: [{THREAD}]\n---\nThird notice.\n"
+                    "---\ntitle: Notice\ndate: 2026-11-11T09:00:00Z\nlinked-to: {NOTE}\ntopics: {TOPIC}\nemail:\n  from: Notices <Notices@Example.com>\nmessage:\n  threads: [{THREAD}]\navelor:\n  id: {ITEM}\n---\nThird notice.\n"
                 ),
             ),
             (
                 "Notes/note.md".to_string(),
-                format!("---\nid: {NOTE}\ntitle: Car\n---\n"),
+                format!("---\ntitle: Car\navelor:\n  id: {NOTE}\n---\n"),
             ),
             (
                 "Topics/p.tpc.yaml".to_string(),
-                format!("id: {TOPIC}\ntitle: Car\ntopic: {{}}\n"),
+                format!("title: Car\ntopic: {{}}\navelor:\n  id: {TOPIC}\n"),
             ),
             (
                 "Threads/t.thd.yaml".to_string(),
-                format!("id: {THREAD}\ntitle: Notices\nthread: {{}}\n"),
+                format!("title: Notices\nthread: {{}}\navelor:\n  id: {THREAD}\n"),
             ),
             (
                 "Tasks/t.md".to_string(),
-                format!("---\nid: {TASK}\ntitle: Answer\nlinked-to: {ITEM}\ntask: {{}}\n---\n"),
+                format!(
+                    "---\ntitle: Answer\nlinked-to: {ITEM}\ntask: {{}}\navelor:\n  id: {TASK}\n---\n"
+                ),
             ),
             (
                 "Attachments/a.md".to_string(),
                 format!(
-                    "---\nid: {}\ntitle: Scan\nlinked-to: {ITEM}\ndocument:\n  original:\n    file: a.pdf\n---\nScanned.\n",
+                    "---\ntitle: Scan\nlinked-to: {ITEM}\ndocument:\n  original:\n    file: a.pdf\navelor:\n  id: {}\n---\nScanned.\n",
                     id("attachment")
                 ),
             ),
             (
                 "Conversations/c.cvn.yaml".to_string(),
                 format!(
-                    "id: {}\ntitle: What is it?\nlinked-to: {ITEM}\nai: {{}}\nconversation:\n  messages:\n  - id: {}\n    content: What is it?\n",
+                    "title: What is it?\nlinked-to: {ITEM}\nconversation:\n  messages:\n  - id: {}\n    content: What is it?\nvia: ai\navelor:\n  id: {}\n",
                     id("conversation"),
                     Id::generate()
                 ),
@@ -280,7 +282,7 @@ mod tests {
         ];
         let mail = |id: Id, day: &str, from: &str, extra: &str| {
             format!(
-                "---\nid: {id}\ntitle: Mail of {day}\ndate: {day}T09:00:00Z\n{extra}email:\n  from: {from}\n---\nText.\n"
+                "---\ntitle: Mail of {day}\ndate: {day}T09:00:00Z\n{extra}email:\n  from: {from}\navelor:\n  id: {id}\n---\nText.\n"
             )
         };
         let threaded = format!("message:\n  threads: [{THREAD}]\n");

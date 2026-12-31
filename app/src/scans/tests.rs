@@ -57,7 +57,7 @@ fn with_scans_and(name: &str, more: &[(&str, String)]) -> (Harness, PathBuf) {
         folder.display()
     );
     let imported = format!(
-        "---\nid: {IMPORTED_ID}\ntitle: Old\ndocument: {{}}\nscan:\n  watch: {WATCH_ID}\n  origin: c.jpg\n---\nOld\n"
+        "---\ntitle: Old\ndocument: {{}}\nvia:\n  scan:\n    watch: {WATCH_ID}\n    origin: c.jpg\navelor:\n  id: {IMPORTED_ID}\n---\nOld\n"
     );
     let files = [
         (".avelor/vault.yaml", read_by_m()),
@@ -929,7 +929,7 @@ fn picked_files_become_documents_of_their_own_without_a_model() {
     let topic = "01a0e1cc-a24c-7490-82fe-e75669985b43";
     let vault = h.vault();
     fs::create_dir_all(vault.join("Topics")).unwrap();
-    let text = format!("---\nid: {topic}\ntitle: Flat\ntopic: {{}}\n---\n");
+    let text = format!("---\ntitle: Flat\ntopic: {{}}\navelor:\n  id: {topic}\n---\n");
     fs::write(vault.join("Topics/flat.md"), text).unwrap();
     crate::vaults::switch_to(&mut h.app, vault.clone());
     h.wait_indexed();

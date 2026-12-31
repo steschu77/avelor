@@ -467,7 +467,7 @@ fn with_vault(
         fs::write(folder.join(file), bytes).unwrap();
     }
     let account = format!(
-        "id: {ACCOUNT}\ntitle: Checking account\ncreated: {{}}\nbank-account:\n  type: checking\n  number: {number}\n  holder: Alexander Yahnek\n"
+        "title: Checking account\nbank-account:\n  type: checking\n  number: {number}\n  holder: Alexander Yahnek\nvia: created\navelor:\n  id: {ACCOUNT}\n"
     );
     let watch = format!(
         "id: {WATCH}\nfolder-watch:\n  type: statements\n  folder: '{}'\n  patterns: ['*.csv']\n  account: {ACCOUNT}\n",
@@ -549,7 +549,7 @@ fn a_statement_goes_into_its_account_once() {
     let text = fs::read_to_string(entry.path()).unwrap();
     assert!(
         text.contains(&format!(
-            "import:\n  watch: {WATCH}\n  origin: statement_2026-12.csv\n"
+            "via:\n  import:\n    watch: {WATCH}\n    origin: statement_2026-12.csv\n"
         )),
         "{text}"
     );
@@ -629,10 +629,10 @@ const SAVINGS: &str = "018572ff-1d80-78ca-9bbc-6ffd7edc2636";
 fn with_house_fund(name: &str) -> (Harness, Id, Id) {
     let (statement, half) = (Id::generate(), Id::generate());
     let fund = format!(
-        "id: {SAVINGS}\ntitle: House fund\ncreated: {{}}\nbank-account:\n  type: savings\n  number: 0042-7318-5539\n"
+        "title: House fund\nbank-account:\n  type: savings\n  number: 0042-7318-5539\nvia: created\navelor:\n  id: {SAVINGS}\n"
     );
     let december = format!(
-        "id: {statement}\ntitle: House fund, December 2026\nstatement:\n  account: {SAVINGS}\n  transactions:\n  - id: {half}\n    title: Transfer from checking\n    date: 2026-12-12\n    status: posted\n    amount: 500.0\n"
+        "title: House fund, December 2026\nstatement:\n  account: {SAVINGS}\n  transactions:\n  - id: {half}\n    title: Transfer from checking\n    date: 2026-12-12\n    status: posted\n    amount: 500.0\navelor:\n  id: {statement}\n"
     );
     let more = [
         ("Accounts/house-fund.bnk.yaml", fund),

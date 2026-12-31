@@ -444,22 +444,22 @@ mod tests {
         let topic = "01a0e1cc-a24c-7490-82fe-e75669985b62";
         let thread = "01a0e1cc-a24c-7490-82fe-e75669985b63";
         let head = format!(
-            "id: {ID}\ntitle: Once\ndate: 2025-01-02\ntopics:\n- {topic}\ntags:\n- tax\nlinked-to: {topic}\nclassification: local\nstarred: true\narchived: true\n"
+            "title: Once\ndate: 2025-01-02\ntags:\n- tax\ntopics: {topic}\nlinked-to: {topic}\navelor:\n  id: {ID}\n  classification: local\n  starred: true\n  archived: true\n"
         );
         let cases = [
             (
                 "Mail/a.doc.md",
                 format!(
-                    "---\n{head}scan: {{}}\ndocument:\n  type: letter\n  original:\n    file: a.pdf\nmessage:\n  threads:\n  - {thread}\n---\nText\n"
+                    "---\n{head}via: scan\ndocument:\n  type: letter\n  original:\n    file: a.pdf\nmessage:\n  threads:\n  - {thread}\n---\nText\n"
                 ),
                 "Documents/",
                 vec!["type: letter", "\nText\n"],
-                vec!["original", "scan:", "message:"],
+                vec!["original", "scan", "message:"],
             ),
             (
                 "Mail/a.tsk.md",
                 format!(
-                    "---\n{head}created: {{}}\ntask:\n  status: done\n  due: 2025-01-09\n  done: 2025-01-08\n---\nText\n"
+                    "---\n{head}via: created\ntask:\n  status: done\n  due: 2025-01-09\n  done: 2025-01-08\n---\nText\n"
                 ),
                 "Tasks/",
                 vec!["status: todo", "due: 2025-01-09", "\nText\n"],
@@ -468,7 +468,7 @@ mod tests {
             (
                 "Mail/a.evt.md",
                 format!(
-                    "---\n{head}created: {{}}\nevent:\n  status: cancelled\n  start: 2025-01-02T08:00:00Z\n  location: Room 2\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=TH\n  guests:\n  - Rita\n  exceptions:\n  - original: 2025-01-09T08:00:00Z\n    status: cancelled\n---\n"
+                    "---\n{head}via: created\nevent:\n  status: cancelled\n  start: 2025-01-02T08:00:00Z\n  location: Room 2\n  schedule:\n  - RRULE:FREQ=WEEKLY;BYDAY=TH\n  guests:\n  - Rita\n  exceptions:\n  - original: 2025-01-09T08:00:00Z\n    status: cancelled\n---\n"
                 ),
                 "Calendar/",
                 vec![
@@ -480,14 +480,14 @@ mod tests {
             ),
             (
                 "Mail/a.lst.yaml",
-                format!("{head}created: {{}}\nlist:\n  items:\n  - passports\n"),
+                format!("{head}via: created\nlist:\n  items:\n  - passports\n"),
                 "Lists/",
-                vec!["- passports"],
+                vec!["items: passports"],
                 vec![],
             ),
             (
                 "Mail/a.rec.yaml",
-                format!("{head}created: {{}}\nrecord: {{}}\nplate: HH-AB 12\n"),
+                format!("{head}via: created\nrecord: {{}}\nplate: HH-AB 12\n"),
                 "Records/",
                 vec!["plate: HH-AB 12"],
                 vec![],
@@ -498,17 +498,17 @@ mod tests {
                 (file, text),
                 (
                     "Topics/p.tpc.md",
-                    format!("---\nid: {topic}\ntitle: House\ntopic: {{}}\n---\n"),
+                    format!("---\ntitle: House\ntopic: {{}}\navelor:\n  id: {topic}\n---\n"),
                 ),
             ];
             let mut h = Harness::with_vault(&format!("duplicate-{i}"), &files);
             let (path, copy) = copied(&mut h, ID);
             assert!(path.starts_with(folder), "{path}");
             let kept = [
-                "created: {}",
+                "via: created",
                 "- tax",
                 "classification: local",
-                &format!("- {topic}"),
+                &format!("topics: {topic}"),
                 &format!("linked-to: {topic}"),
             ];
             for said in kept.iter().chain(&says) {
@@ -539,7 +539,10 @@ mod tests {
     fn what_new_doesnt_make_isnt_copied() {
         let id = Id::generate();
         let file = |name: &'static str, block: &str| {
-            [(name, format!("---\nid: {id}\ntitle: A\n{block}\n---\n"))]
+            [(
+                name,
+                format!("---\ntitle: A\n{block}\navelor:\n  id: {id}\n---\n"),
+            )]
         };
         for (name, files, code) in [
             ("contact", file("a.md", "contact: {}"), "wrong_kind"),
@@ -669,7 +672,7 @@ mod tests {
         let (mut h, ids) = notes("conflict", 1);
         let path = h.vault().join("Notes/n0.md");
         let theirs = format!(
-            "---\nid: {}\ntitle: Theirs, longer\ndocument: {{}}\n---\nBody\n",
+            "---\ntitle: Theirs, longer\ndocument: {{}}\navelor:\n  id: {}\n---\nBody\n",
             ids[0]
         );
         fs::write(&path, &theirs).unwrap();
@@ -1027,13 +1030,14 @@ mod tests {
             (
                 "Accounts/s.txs.yaml".to_string(),
                 format!(
-                    "id: {statement}
-title: Statement
+                    "title: Statement
 statement:
   transactions:
   - id: {transaction}
     title: Rent
     amount: -1150.0
+avelor:
+  id: {statement}
 "
                 ),
             ),
@@ -1041,9 +1045,10 @@ statement:
                 "Notes/n.md".to_string(),
                 format!(
                     "---
-id: {note}
 title: Lease
 document: {{}}
+avelor:
+  id: {note}
 ---
 Body
 "
@@ -1085,7 +1090,7 @@ Body
         let (mut h, ids) = notes("reload", 2);
         let path = h.vault().join("Notes/n0.md");
         let theirs = format!(
-            "---\nid: {}\ntitle: Theirs\ndocument: {{}}\n---\nTheirs\n",
+            "---\ntitle: Theirs\ndocument: {{}}\navelor:\n  id: {}\n---\nTheirs\n",
             ids[0]
         );
         fs::write(&path, theirs).unwrap();
@@ -1138,7 +1143,8 @@ Body
     #[test]
     fn a_records_own_fields_are_edited_by_path_and_reach_the_page() {
         const RECORD: &str = "01a0e1cc-a24c-7490-82fe-e75669985b60";
-        let record = format!("id: {RECORD}\ntitle: Insurance\nrecord: {{}}\npolicy: SH-1\n");
+        let record =
+            format!("title: Insurance\nrecord: {{}}\npolicy: SH-1\navelor:\n  id: {RECORD}\n");
         let mut h = Harness::with_vault("edit-fields", &[("Records/i.rec.yaml", record)]);
         let change = json!({ "fields": { "policy": "SH-2", "insurer": "Steady Hands", "classification": "masked" } });
         let sent = h.call(
@@ -1173,7 +1179,8 @@ Body
     #[test]
     fn a_documents_sender_gives_it_a_message_block() {
         const LETTER: &str = "01a0e1cc-a24c-7490-82fe-e75669985b61";
-        let letter = format!("---\nid: {LETTER}\ntitle: City Hall\ndocument: {{}}\n---\nText\n");
+        let letter =
+            format!("---\ntitle: City Hall\ndocument: {{}}\navelor:\n  id: {LETTER}\n---\nText\n");
         let path = "Documents/l.doc.md";
         let mut h = Harness::with_vault("edit-letter", &[(path, letter)]);
         let change = json!({ "fields": { "message.sender": "City Hall" } });
@@ -1334,7 +1341,7 @@ Body
         let (mut h, ids) = notes("edit-conflict", 2);
         let path = h.vault().join("Notes/n0.md");
         let theirs = format!(
-            "---\nid: {}\ntitle: Theirs, longer\ndocument: {{}}\n---\nBody\n",
+            "---\ntitle: Theirs, longer\ndocument: {{}}\navelor:\n  id: {}\n---\nBody\n",
             ids[0]
         );
         fs::write(&path, &theirs).unwrap();

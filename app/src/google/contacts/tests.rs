@@ -31,23 +31,24 @@ fn contacts() -> Vec<(&'static str, String)> {
         (
             "Contacts/Ingrid.md",
             format!(
-                "---\nid: {INGRID}\ntitle: Ingrid Brenner\ncreated:\n  by: Alex\ncontact:\n  \
-                 type: person\n  circle: close\n  email: [ingrid@example.net]\n---\n\
-                 Lisa's grandmother.\n"
+                "---\ntitle: Ingrid Brenner\ncontact:\n  type: person\n  circle: close\n\
+                 \x20 email: [ingrid@example.net]\nvia:\n  created:\n    by: Alex\navelor:\n\
+                 \x20 id: {INGRID}\n---\nLisa's grandmother.\n"
             ),
         ),
         (
             "Contacts/Gus.md",
             format!(
-                "---\nid: {GUS}\ntitle: Gus Pappas\ncreated: {{}}\ncontact:\n  type: person\n  \
-                 phone: [+1-555-0111]\n---\n"
+                "---\ntitle: Gus Pappas\ncontact:\n  type: person\n  phone: [+1-555-0111]\n\
+                 via: created\navelor:\n  id: {GUS}\n---\n"
             ),
         ),
         (
             "Contacts/Dom.md",
             format!(
-                "---\nid: {DOM}\ntitle: Dom Castellano\nremote:\n  account: {OTHER_ACCOUNT}\n  \
-                 remote:\n  - resource-name: people/d1\ncontact:\n  type: person\n---\n"
+                "---\ntitle: Dom Castellano\ncontact:\n  type: person\nvia:\n  remote:\n\
+                 \x20   account: {OTHER_ACCOUNT}\n    remote:\n    - resource-name: people/d1\n\
+                 avelor:\n  id: {DOM}\n---\n"
             ),
         ),
     ]
@@ -383,15 +384,15 @@ fn an_import_makes_and_merges_contacts_as_one_step() {
 
     let hilde = file_of(&h, "Hilde Wagner");
     let expected = format!(
-        "remote:\n  account: {CONNECTED}\n  remote:\n  - resource-name: people/c7\n  \
-         - etag: '%Eg7'\n  by: '@{INGRID}'\n"
+        "via:\n  remote:\n    account: {CONNECTED}\n    remote:\n\
+         \x20   - resource-name: people/c7\n    - etag: '%Eg7'\n    by: '@{INGRID}'\n"
     );
     assert!(hilde.contains(&expected), "{hilde}");
     assert!(hilde.contains("contact:\n  type: person\n  circle: close\n  called: Tante Hilde\n"));
     assert!(hilde.ends_with("---\nOma's sister"), "{hilde}");
     let vet = file_of(&h, "Springfield Vet Clinic");
     assert!(
-        vet.contains("contact:\n  type: org\n  phone:\n  - +1-555-0160\n"),
+        vet.contains("contact:\n  type: org\n  phone: +1-555-0160\n"),
         "known isn't written: {vet}"
     );
 
@@ -401,14 +402,14 @@ fn an_import_makes_and_merges_contacts_as_one_step() {
         "by whom it was stays: {ingrid}"
     );
     assert!(
-        ingrid.contains(&format!("remote:\n  account: {CONNECTED}\n")),
+        ingrid.contains(&format!("via:\n  remote:\n    account: {CONNECTED}\n")),
         "{ingrid}"
     );
     assert!(!ingrid.contains("created:"), "{ingrid}");
     assert!(
         ingrid.contains(
             "contact:\n  type: person\n  circle: close\n  called: Oma\n  \
-             email:\n  - ingrid@example.net\n  phone:\n  - value: +49 40 555 0129\n    label: mobile\n"
+             email: ingrid@example.net\n  phone:\n    value: +49 40 555 0129\n    label: mobile\n"
         ),
         "type and circle stay, the same email isn't added: {ingrid}"
     );
@@ -553,22 +554,24 @@ fn an_import_whose_vault_is_no_longer_read_writes_nothing() {
 fn a_merged_contact_is_found_by_each_link_the_one_it_came_from_first() {
     let links = |links: &str| {
         format!(
-            "remote:\n  account: {CONNECTED}\n  remote:\n{links}contact:\n  type: person\n---\n"
+            "via:\n  remote:\n    account: {CONNECTED}\n    remote:\n{links}contact:\n  type: person\n"
         )
     };
     let files = [
         (
             "Contacts/Gus.md",
             format!(
-                "---\nid: {GUS}\ntitle: Gus Pappas\n{}",
-                links("  - resource-name: people/g1\n  - etag: e1\n  - resource-name: people/g2\n")
+                "---\ntitle: Gus Pappas\n{}avelor:\n  id: {GUS}\n---\n",
+                links(
+                    "    - resource-name: people/g1\n    - etag: e1\n    - resource-name: people/g2\n"
+                )
             ),
         ),
         (
             "Contacts/Gus P.md",
             format!(
-                "---\nid: {DOM}\ntitle: Gus P\n{}",
-                links("  - resource-name: people/g2\n")
+                "---\ntitle: Gus P\n{}avelor:\n  id: {DOM}\n---\n",
+                links("    - resource-name: people/g2\n")
             ),
         ),
     ];
@@ -593,7 +596,7 @@ fn a_merged_contact_is_found_by_each_link_the_one_it_came_from_first() {
 /// The front matter after a contact's title: its links to the account.
 fn linked_contact(links: &str) -> String {
     format!(
-        "remote:\n  account: {CONNECTED}\n  remote:\n{links}  by: Alex\ncontact:\n  type: person\n---\n"
+        "via:\n  remote:\n    account: {CONNECTED}\n    remote:\n{links}    by: Alex\ncontact:\n  type: person\n"
     )
 }
 
@@ -602,7 +605,10 @@ fn linked_contact(links: &str) -> String {
 /// Ingrid, merged, to `people/i1` and `people/i2`.
 fn linked_contacts() -> Vec<(&'static str, String)> {
     let contact = |id: &str, title: &str, links: &str| {
-        format!("---\nid: {id}\ntitle: {title}\n{}", linked_contact(links))
+        format!(
+            "---\ntitle: {title}\n{}avelor:\n  id: {id}\n---\n",
+            linked_contact(links)
+        )
     };
     vec![
         (
@@ -610,19 +616,19 @@ fn linked_contacts() -> Vec<(&'static str, String)> {
             contact(
                 GUS,
                 "Gus Pappas",
-                "  - resource-name: people/g1\n  - etag: e1\n",
+                "    - resource-name: people/g1\n    - etag: e1\n",
             ),
         ),
         (
             "Contacts/Dom.md",
-            contact(DOM, "Dom Castellano", "  - resource-name: people/d1\n"),
+            contact(DOM, "Dom Castellano", "    - resource-name: people/d1\n"),
         ),
         (
             "Contacts/Ingrid.md",
             contact(
                 INGRID,
                 "Ingrid Brenner",
-                "  - resource-name: people/i1\n  - resource-name: people/i2\n",
+                "    - resource-name: people/i1\n    - resource-name: people/i2\n",
             ),
         ),
     ]

@@ -28,7 +28,7 @@ const LATER: &str = "2026-10-06T08:00:00.000Z";
 // ----------------------------------------------------------------------------
 fn list_file() -> (&'static str, String) {
     let text = format!(
-        "id: {LIST}\ntitle: Shopping\nremote:\n  account: {CONNECTED}\n  remote:\n  - task-list-id: list1\ntask-list: {{}}\n"
+        "title: Shopping\ntask-list: {{}}\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - task-list-id: list1\navelor:\n  id: {LIST}\n"
     );
     ("Tasks/shopping.tkl.yaml", text)
 }
@@ -38,7 +38,7 @@ fn list_file() -> (&'static str, String) {
 /// two lines.
 fn task_file() -> (&'static str, String) {
     let text = format!(
-        "---\nid: {TASK}\ntitle: Milk\ndate: 2026-10-05T08:00:00Z\ntags:\n- kitchen\nremote:\n  account: {CONNECTED}\n  remote:\n  - task-list-id: list1\n  - task-id: t1\n  - etag: '\"1\"'\ntask:\n  list: {LIST}\n  status: in-progress\n  due: 2026-10-07T10:30:00Z\n---\nTwo litres  \nor three\n"
+        "---\ntitle: Milk\ndate: 2026-10-05T08:00:00Z\ntags:\n- kitchen\ntask:\n  list: {LIST}\n  status: in-progress\n  due: 2026-10-07T10:30:00Z\nvia:\n  remote:\n    account: {CONNECTED}\n    remote:\n    - task-list-id: list1\n    - task-id: t1\n    - etag: '\"1\"'\navelor:\n  id: {TASK}\n---\nTwo litres  \nor three\n"
     );
     (PATH, text)
 }
@@ -416,9 +416,9 @@ fn a_google_task_becomes_a_task_that_snapshots_like_it() -> Result<()> {
 fn synced_file() -> (&'static str, String) {
     let (path, text) = task_file();
     let snapshot = from_google(&google_task()).snapshot();
-    let etag = "  - etag: '\"1\"'\n";
+    let etag = "    - etag: '\"1\"'\n";
     assert!(text.contains(etag));
-    let with = format!("{etag}  - snapshot: {snapshot}\n");
+    let with = format!("{etag}    - snapshot: {snapshot}\n");
     (path, text.replace(etag, &with))
 }
 
@@ -527,7 +527,7 @@ fn under_read_a_google_task_keeps_what_syncs() {
 fn a_task_isnt_deleted_while_google_keeps_a_subtask() {
     let (path, text) = subtask_file(true);
     let (_, parent) = task_file();
-    let parent = parent.replace("  - task-id: t1\n", "");
+    let parent = parent.replace("    - task-id: t1\n", "");
     let files = [list_file(), (PATH, parent), (path, text)];
     let mut h = with_google("tasks-locked-subtask", READ, &files);
     let before = h.files();
@@ -767,7 +767,7 @@ fn a_time_is_due_on_its_day_here() {
 /// `LIST`, synced before.
 fn synced_list() -> (&'static str, String) {
     let (path, text) = list_file();
-    let marker = "- task-list-id: list1\n  - updated-min: 2026-10-06T08:00:00.000Z\n  - time-min: 2026-10-01T08:00:00Z\n";
+    let marker = "- task-list-id: list1\n    - updated-min: 2026-10-06T08:00:00.000Z\n    - time-min: 2026-10-01T08:00:00Z\n";
     (path, text.replace("- task-list-id: list1\n", marker))
 }
 
@@ -863,7 +863,7 @@ fn a_change_that_waits_to_be_pushed_makes_its_list_due() {
 #[test]
 fn a_delete_makes_its_list_due_if_google_has_the_task_or_a_subtask() {
     let (path, text) = task_file();
-    let own = (path, text.replace("  - task-id: t1\n", ""));
+    let own = (path, text.replace("    - task-id: t1\n", ""));
     for (name, sub, due) in [("sub", true, true), ("own", false, false)] {
         let files = [synced_list(), own.clone(), subtask_file(sub)];
         let mut h = with_google(&format!("tasks-due-delete-{name}"), FULL, &files);

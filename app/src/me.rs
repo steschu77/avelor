@@ -107,7 +107,7 @@ mod tests {
 
     // ------------------------------------------------------------------------
     fn contact(id: &str, name: &str) -> String {
-        format!("---\nid: {id}\ntitle: {name}\ncontact:\n  type: person\n---\n")
+        format!("---\ntitle: {name}\ncontact:\n  type: person\navelor:\n  id: {id}\n---\n")
     }
 
     // ------------------------------------------------------------------------
@@ -120,7 +120,7 @@ mod tests {
                 ("Contacts/Maya.md", contact(MAYA, "Maya")),
                 (
                     "Tasks/Shop.md",
-                    format!("---\nid: {TASK}\ntitle: Shop\ntask: {{}}\n---\n"),
+                    format!("---\ntitle: Shop\ntask: {{}}\navelor:\n  id: {TASK}\n---\n"),
                 ),
             ],
         );

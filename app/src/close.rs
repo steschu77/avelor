@@ -238,7 +238,7 @@ mod tests {
     // ------------------------------------------------------------------------
     /// `Notes/n0.md` as another program wrote it.
     fn theirs(id: Id) -> String {
-        format!("---\nid: {id}\ntitle: Note 0\ndocument: {{}}\n---\nTheirs, longer\n")
+        format!("---\ntitle: Note 0\ndocument: {{}}\navelor:\n  id: {id}\n---\nTheirs, longer\n")
     }
 
     // ------------------------------------------------------------------------

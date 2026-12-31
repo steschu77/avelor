@@ -288,8 +288,8 @@ fn frontmatter(doc: &Document, topics: &[String]) -> String {
 // ----------------------------------------------------------------------------
 /// The entity's frontmatter as the model sees it: `title` as its title, date, labels, the
 /// topics by title, its role blocks and other keys -- without what only
-/// the app reads (`id`, `linked-to`, the source block with its remote ids,
-/// the flags, thread ids and a conversation).
+/// the app reads (`linked-to`, the source with its remote ids, the `avelor`
+/// block, thread ids and a conversation).
 fn given(doc: &Document, title: &str, topics: &[String]) -> Envelope {
     let mut envelope: Envelope = doc.envelope().cloned().unwrap_or_default();
     envelope.title = Some(title.to_string()).filter(|title| !title.is_empty());
@@ -298,6 +298,8 @@ fn given(doc: &Document, title: &str, topics: &[String]) -> Envelope {
     envelope.rename = None;
     envelope.starred = None;
     envelope.archived = None;
+    envelope.classification = None;
+    envelope.own_extra.clear();
     envelope.source = None;
     envelope.topics.clear();
     if !topics.is_empty() {
@@ -395,23 +397,25 @@ mod tests {
     use super::*;
 
     const EMAIL: &str = "---
-id: 01a0e1cc-a24c-7490-82fe-e75669985b50
 title: Telekom invoice
 date: 2026-09-12T08:00:00Z
 tags: [bills]
-topics: [01a0e1cc-a24c-7490-82fe-e75669985b51]
+topics: 01a0e1cc-a24c-7490-82fe-e75669985b51
 linked-to: 01a0e1cc-a24c-7490-82fe-e75669985b52
-starred: true
-remote:
-  account: 01a0e1cc-a24c-7490-82fe-e75669985b53
-  gmail-id: 18c0ffee
-  by: Maya Yahnek
 email:
   from: Telekom <rechnung@telekom.de>
   to: jan@example.com
 message:
   threads: [01a0e1cc-a24c-7490-82fe-e75669985b54]
 custom: kept
+via:
+  remote:
+    account: 01a0e1cc-a24c-7490-82fe-e75669985b53
+    gmail-id: 18c0ffee
+    by: Maya Yahnek
+avelor:
+  id: 01a0e1cc-a24c-7490-82fe-e75669985b50
+  starred: true
 ---
 Please pay 40 EUR by Friday.
 ";
@@ -435,7 +439,7 @@ Please pay 40 EUR by Friday.
             "title: Telekom invoice",
             "date: 2026-09-12",
             "- bills",
-            "- Flat",
+            "topics: Flat",
             "from: Telekom <rechnung@telekom.de>",
             "custom: kept",
             "---\n\nPlease pay 40 EUR by Friday.\n",
@@ -504,7 +508,7 @@ Please pay 40 EUR by Friday.
         let attachment = |file: &str, name: &str, body: &str| {
             let id = Id::generate();
             let text = format!(
-                "---\nid: {id}\ntitle: Rechnung\nlinked-to: {email_id}\ndocument:\n  original:\n    file: {file}\n    name: {name}\n---\n{body}"
+                "---\ntitle: Rechnung\nlinked-to: {email_id}\ndocument:\n  original:\n    file: {file}\n    name: {name}\navelor:\n  id: {id}\n---\n{body}"
             );
             (format!("Attachments/{file}.md"), text)
         };
@@ -512,7 +516,7 @@ Please pay 40 EUR by Friday.
             (
                 "Email/a.md".to_string(),
                 format!(
-                    "---\nid: {email_id}\ntitle: Abschlag\nemail:\n  from: a@x\n---\nSee the bill.\n"
+                    "---\ntitle: Abschlag\nemail:\n  from: a@x\navelor:\n  id: {email_id}\n---\nSee the bill.\n"
                 ),
             ),
             attachment("r.pdf", "Rechnung.pdf", "Betrag: 40 EUR\n"),

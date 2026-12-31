@@ -455,7 +455,8 @@ function emailFields(doc, add) {
   const asItCame = dt => { dt.title = t('email.as_it_came'); };
   if (email.from) asItCame(add(t('props.from'), contactChip(email.from)));
   for (const [key, label] of EMAIL_PEOPLE) {
-    if (email[key]?.length) asItCame(add(label, ...email[key].map(contactChip)));
+    const people = [].concat(email[key] ?? []); // one alone may be no list
+    if (people.length) asItCame(add(label, ...people.map(contactChip)));
   }
   if (email.subject && email.subject !== doc.title) asItCame(add(t('props.subject'), email.subject));
 }

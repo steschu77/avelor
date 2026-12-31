@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 use av_utils::datetime::DateTime;
 use av_utils::id::Id;
 
+use super::create::NewEntity;
 use super::steps::Place;
 use super::trash::{trash_prefix, untrashed};
 use super::*;
@@ -24,14 +25,14 @@ fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
     let proj_id = Id::generate();
     write(
         "Topics/kitchen.yaml",
-        &format!("id: {proj_id}\ntopic: {{}}\ntitle: Kitchen renovation\n"),
+        &format!("topic: {{}}\ntitle: Kitchen renovation\navelor:\n  id: {proj_id}\n"),
     );
 
     let doc_id = Id::generate();
     write(
         "Notes/plan.md",
         &format!(
-            "---\nid: {doc_id}\ndocument:\n  type: note\ntitle: Plan\ntopics: [{proj_id}]\ntags: [home]\n---\nBody\n"
+            "---\ndocument:\n  type: note\ntitle: Plan\ntags: [home]\ntopics: {proj_id}\navelor:\n  id: {doc_id}\n---\nBody\n"
         ),
     );
 
@@ -39,29 +40,31 @@ fn fixture_vault() -> (PathBuf, Id, Id, Id, Id, Id, Id) {
     write(
         "Anywhere/nested/task.md",
         &format!(
-            "---\nid: {task_id}\ntitle: Order countertop\ntask:\n  status: in-progress\ntopics: [{proj_id}]\n---\nNotes\n"
+            "---\ntitle: Order countertop\ntask:\n  status: in-progress\ntopics: {proj_id}\navelor:\n  id: {task_id}\n---\nNotes\n"
         ),
     );
 
     let cont_id = Id::generate();
     write(
         "Contacts/jane.yaml",
-        &format!("id: {cont_id}\ntitle: Jane Doe\ncontact:\n  email: [jane@example.com]\n"),
+        &format!(
+            "title: Jane Doe\ncontact:\n  email: [jane@example.com]\navelor:\n  id: {cont_id}\n"
+        ),
     );
 
     let rec_id = Id::generate();
     write(
         "Records/no-type.yaml",
-        &format!("id: {rec_id}\nfields: {{a: 1}}\n"),
+        &format!("fields: {{a: 1}}\navelor:\n  id: {rec_id}\n"),
     );
 
     write("Notes/unmanaged.md", "No frontmatter here.\n");
-    write("Notes/broken.md", "---\n: [ not yaml\n---\nBody\n");
+    write("Notes/broken.md", "---\n: [ not yaml\navelor:\n---\nBody\n");
 
     let obs_id = Id::generate();
     write(
         ".obsidian/config.yaml",
-        &format!("id: {obs_id}\ntopic: {{}}\n"),
+        &format!("topic: {{}}\navelor:\n  id: {obs_id}\n"),
     );
 
     (root, proj_id, doc_id, task_id, cont_id, rec_id, obs_id)
@@ -129,7 +132,7 @@ fn an_indexed_entry_the_index_already_has_is_skipped() {
     let mut index = Index::default();
     index.begin(&root);
     // Written by the app while the indexing walked the vault.
-    let text = format!("---\nid: {doc_id}\ntitle: Plan, as the app wrote it\n---\n");
+    let text = format!("---\ntitle: Plan, as the app wrote it\navelor:\n  id: {doc_id}\n---\n");
     index.add(Entry::unsaved(Document::load(text, FileFormat::Markdown)));
 
     let mut added = Vec::new();
@@ -310,7 +313,7 @@ fn a_known_text_with_the_files_stamp_is_loaded_instead_of_the_file() {
     let (root, _, doc_id, ..) = fixture_vault();
     let local = Path::new("Notes").join("plan.md");
     let stamp = FileStamp::read(&root.join(&local)).unwrap().unwrap();
-    let text = format!("---\nid: {doc_id}\ntitle: Kept\n---\nKept body\n");
+    let text = format!("---\ntitle: Kept\navelor:\n  id: {doc_id}\n---\nKept body\n");
     let mut known = HashMap::from([(local.clone(), FileText { stamp, text })]);
 
     let entries = index_known(&root, &mut known);
@@ -501,7 +504,9 @@ fn thread_vault() -> (PathBuf, Vec<Id>) {
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(
                 p,
-                format!("---\nid: {id}\ndocument: {{}}\ntitle: Note {i}\n---\nBody {i}\n"),
+                format!(
+                    "---\ndocument: {{}}\ntitle: Note {i}\navelor:\n  id: {id}\n---\nBody {i}\n"
+                ),
             )
             .unwrap();
             id
@@ -676,7 +681,13 @@ fn a_new_entity_takes_the_id_given_once() {
     };
     let (id, _, text) = create_new(&mut index, new());
     assert_eq!(id, given);
-    assert!(text.contains(&format!("id: {given}")), "{text}");
+    assert!(
+        text.contains(&format!(
+            "avelor:
+  id: {given}"
+        )),
+        "{text}"
+    );
     let again = index.create_new(new(), &mut Changes::default());
     assert!(matches!(again, Err(Error::InvalidArgument { .. })));
 
@@ -732,7 +743,7 @@ fn a_new_task_lands_in_tasks_and_survives_reindexing() {
         name.contains(".call-the-landlord.") && name.ends_with(".tsk.md"),
         "{name}"
     );
-    assert!(text.contains("created: {}"), "{text}");
+    assert!(text.contains("via: created"), "{text}");
     assert!(text.ends_with("---\nAsk about the heating.\n"), "{text}");
 
     let reindexed = Index::build(&root);
@@ -1292,7 +1303,11 @@ fn a_restore_drops_the_prefix_of_a_clash() {
     let id = Id::generate();
     let trashed = root.join(".trash/Notes/20261005_142301.n9.md");
     fs::create_dir_all(trashed.parent().unwrap()).unwrap();
-    fs::write(&trashed, format!("---\nid: {id}\ndocument: {{}}\n---\n")).unwrap();
+    fs::write(
+        &trashed,
+        format!("---\ndocument: {{}}\navelor:\n  id: {id}\n---\n"),
+    )
+    .unwrap();
 
     let local = Path::new("Notes/20261005_142301.n9.md");
     let restored = index.restore(local, &mut Changes::default()).unwrap();
@@ -1681,14 +1696,13 @@ fn an_original_is_only_a_plain_name_and_never_an_entity() {
     fs::write(root.join("A/x.pdf"), "x").unwrap();
     for file in ["../x.pdf", "B/x.pdf", "/x.pdf", "", &other] {
         let text = format!(
-            "---\nid: {}\ndocument:\n  original:\n    file: '{file}'\n---\n",
+            "---\ndocument:\n  original:\n    file: '{file}'\navelor:\n  id: {}\n---\n",
             Id::generate()
         );
         let doc = Document::load(text, FileFormat::Markdown);
         assert_eq!(original_file(&doc), None, "{file}");
     }
-    let text = "---\ndocument:\n  original:\n    file: x.pdf\n---\n";
-    let doc = Document::load(text.into(), FileFormat::Markdown);
+    let doc = Document::entity("document:\n  original:\n    file: x.pdf\n", "");
     assert_eq!(original_file(&doc), Some("x.pdf"));
 
     fs::remove_dir_all(&root).ok();
@@ -1701,7 +1715,7 @@ fn setting_a_title_rewrites_any_entity() {
     let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
+        format!("topic: {{}}\ntitle: P\navelor:\n  id: {topic}\n"),
     )
     .unwrap();
     let mut index = Index::build(&root);
@@ -1749,7 +1763,7 @@ fn starring_rewrites_any_entity() {
     let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
+        format!("topic: {{}}\ntitle: P\navelor:\n  id: {topic}\n"),
     )
     .unwrap();
     let mut index = Index::build(&root);
@@ -1797,7 +1811,11 @@ fn archiving_writes_the_flag_and_unarchiving_removes_it() {
     let (root, _) = thread_vault();
     let topic = Id::generate();
     let path = root.join("p.yaml");
-    fs::write(&path, format!("id: {topic}\ntopic: {{}}\ntitle: P\n")).unwrap();
+    fs::write(
+        &path,
+        format!("topic: {{}}\ntitle: P\navelor:\n  id: {topic}\n"),
+    )
+    .unwrap();
     let mut index = Index::build(&root);
 
     let mut changes = Changes::default();
@@ -1831,7 +1849,7 @@ fn leaving_a_topic_rewrites_the_member() {
     let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
+        format!("topic: {{}}\ntitle: P\navelor:\n  id: {topic}\n"),
     )
     .unwrap();
     let p = root.join("Notes/n0.md");
@@ -1862,7 +1880,7 @@ fn joining_a_topic_rewrites_the_member() {
     let topic = Id::generate();
     fs::write(
         root.join("p.yaml"),
-        format!("id: {topic}\ntopic: {{}}\ntitle: P\n"),
+        format!("topic: {{}}\ntitle: P\navelor:\n  id: {topic}\n"),
     )
     .unwrap();
     let mut index = Index::build(&root);
@@ -1955,8 +1973,7 @@ fn a_transactions_link_is_set_and_removed_in_its_statement() {
     fs::write(
         &path,
         format!(
-            "id: {statement}
-title: Statement
+            "title: Statement
 statement:
   transactions:
   - id: {transaction}
@@ -1964,6 +1981,8 @@ statement:
     amount: -1150.0
   - title: Fee
     amount: -4.9
+avelor:
+  id: {statement}
 "
         ),
     )
@@ -2028,13 +2047,13 @@ fn a_transfer_is_paired_by_hand_in_both_statements() {
     write(
         "c.txs.yaml",
         format!(
-            "id: {checking}\ntitle: Checking\nstatement:\n  account: {a}\n  transactions:\n  - id: {out}\n    status: posted\n    amount: -100.0\n  - id: {more}\n    status: posted\n    amount: 100.0\n"
+            "title: Checking\nstatement:\n  account: {a}\n  transactions:\n  - id: {out}\n    status: posted\n    amount: -100.0\n  - id: {more}\n    status: posted\n    amount: 100.0\navelor:\n  id: {checking}\n"
         ),
     );
     write(
         "s.txs.yaml",
         format!(
-            "id: {savings}\ntitle: Savings\nstatement:\n  account: {b}\n  transactions:\n  - id: {into}\n    status: posted\n    amount: 100.0\n  - id: {pending}\n    status: pending\n    amount: 100.0\n"
+            "title: Savings\nstatement:\n  account: {b}\n  transactions:\n  - id: {into}\n    status: posted\n    amount: 100.0\n  - id: {pending}\n    status: pending\n    amount: 100.0\navelor:\n  id: {savings}\n"
         ),
     );
     let mut index = Index::build(&root);
@@ -2090,8 +2109,7 @@ fn a_transfer_is_unpaired_in_both_statements() {
     write(
         "c.txs.yaml",
         format!(
-            "id: {checking}
-title: Checking
+            "title: Checking
 statement:
   transactions:
   - id: {out}
@@ -2099,19 +2117,22 @@ statement:
     transfer: {into}
   - id: {fee}
     amount: -4.9
+avelor:
+  id: {checking}
 "
         ),
     );
     write(
         "s.txs.yaml",
         format!(
-            "id: {savings}
-title: Savings
+            "title: Savings
 statement:
   transactions:
   - id: {into}
     amount: 100.0
     transfer: {out}
+avelor:
+  id: {savings}
 "
         ),
     );
@@ -2160,8 +2181,7 @@ fn transactions_join_a_recurring_payment_of_their_account() {
     write(
         "s.txs.yaml",
         format!(
-            "id: {statement}
-title: Checking
+            "title: Checking
 statement:
   account: {account}
   transactions:
@@ -2171,11 +2191,13 @@ statement:
     amount: -1150.0
   - id: {fee}
     amount: -4.9
+avelor:
+  id: {statement}
 "
         ),
     );
     let recurring_payment_of = |id: Id, account: Id| {
-        format!("id: {id}\ntitle: Rent\nrecurring-payment:\n  account: {account}\n")
+        format!("title: Rent\nrecurring-payment:\n  account: {account}\navelor:\n  id: {id}\n")
     };
     write(
         "rent.rcp.yaml",
@@ -2261,7 +2283,7 @@ fn read_only_and_broken_files_are_not_written() {
     let (root, ids) = thread_vault();
     fs::write(
         root.join("Notes/broken.md"),
-        "---\n: [ not yaml\n---\nBody\n",
+        "---\n: [ not yaml\navelor:\n---\nBody\n",
     )
     .unwrap();
     let mut index = Index::build(&root);
@@ -2410,7 +2432,9 @@ fn scan_origins_name_the_files_imported_from_a_watch() {
     fs::remove_dir_all(&root).unwrap();
 
     assert!(
-        text.contains(&format!("scan:\n  watch: {watch}\n  origin:\n  - p1.jpg\n")),
+        text.contains(&format!(
+            "via:\n  scan:\n    watch: {watch}\n    origin:\n    - p1.jpg\n"
+        )),
         "{text}"
     );
     let expected = HashMap::from([
@@ -2631,7 +2655,7 @@ fn conversations_are_written_and_read_back() {
 /// Replace `id`'s file in `thread_vault` as another program would.
 fn edit_outside(root: &Path, i: usize, id: &Id, body: &str) -> PathBuf {
     let path = root.join(format!("Notes/n{i}.md"));
-    let text = format!("---\nid: {id}\ndocument: {{}}\ntitle: Outside\n---\n{body}");
+    let text = format!("---\ndocument: {{}}\ntitle: Outside\navelor:\n  id: {id}\n---\n{body}");
     fs::write(&path, text).unwrap();
     path
 }
@@ -2752,33 +2776,39 @@ fn a_frontmatter_that_cant_be_written_leaves_the_file() {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn a_file_without_frontmatter_gets_one_only_when_metadata_is_set() {
-    let root = std::env::temp_dir().join(format!("av-vault-test-{}", Id::generate()));
-    fs::create_dir_all(&root).unwrap();
+fn a_file_not_imported_is_never_written_nor_linked_to() {
+    let (root, ids) = thread_vault();
     let path = root.join("plain.md");
     fs::write(&path, "Just text\n").unwrap();
     let mut index = Index::build(&root);
-    let id = index.all()[0].doc.id();
-    assert!(index.get(&id).unwrap().envelope().is_none());
+    let plain = index.all().iter().find(|e| e.doc.is_foreign()).unwrap();
+    assert!(!plain.is_writable() && !plain.is_editable() && plain.is_deletable());
+    let id = plain.doc.id();
 
     let mut changes = Changes::default();
     let titled = index.set_title(&id, "Plain".into(), &mut changes);
-    assert_eq!(titled.unwrap(), SaveOutcome::Saved);
-    let text = fs::read_to_string(&path).unwrap();
-    assert_eq!(text, "---\ntitle: Plain\n---\nJust text\n");
-
-    let mut undone = Changes::default();
-    assert_eq!(
-        index
-            .replay(&mut changes.files, Op::Undo, &mut undone)
-            .unwrap(),
-        SaveOutcome::Saved
+    assert!(matches!(titled, Err(Error::NotWritable { .. })));
+    let linked = index.set_link(&ids[0], Some(id), &mut changes);
+    assert!(matches!(linked, Err(Error::Unsupported { .. })));
+    let linked = index.edit_entities(
+        &ids[..1],
+        &Change::Link(Some(id)),
+        DateTime::now(),
+        &mut changes,
     );
-    assert_eq!(
-        fs::read_to_string(&path).unwrap(),
-        "Just text\n",
-        "undone, none again"
-    );
+    assert!(linked[0].1.is_err());
+    let new = NewEntity {
+        linked_to: Some(id),
+        roles: Roles {
+            document: Some(Default::default()),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let made = index.create_new(new, &mut changes);
+    assert!(matches!(made, Err(Error::Unsupported { .. })));
+    assert!(changes.saved.is_empty());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "Just text\n");
 
     fs::remove_dir_all(&root).ok();
 }
@@ -2817,7 +2847,7 @@ fn a_step_is_undone_and_redone() {
     assert_eq!(changes.saved, [ids[0]]);
     let undone = fs::read_to_string(&path).unwrap();
     let keys = format!(
-        "---\nid: {}\ntitle: Note 0\ndocument: {{}}\n---\nBody 0\n",
+        "---\ntitle: Note 0\ndocument: {{}}\navelor:\n  id: {}\n---\nBody 0\n",
         ids[0]
     );
     assert_eq!(undone, keys, "what it held, its keys in the app's order");
@@ -2860,7 +2890,7 @@ fn a_body_is_a_step_and_steps_join_into_one() {
         SaveOutcome::Saved
     );
     let undone = format!(
-        "---\nid: {}\ntitle: Note 0\ndocument: {{}}\n---\nBody 0\n",
+        "---\ntitle: Note 0\ndocument: {{}}\navelor:\n  id: {}\n---\nBody 0\n",
         ids[0]
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), undone);
@@ -3605,6 +3635,10 @@ fn the_forged_vault_loads() {
             "{} has no source",
             entry.path.display()
         );
+        let text = fs::read_to_string(&entry.path).unwrap();
+        let read = Document::load(entry.doc.save().unwrap(), entry.doc.format());
+        assert_eq!(read.envelope(), entry.doc.envelope(), "{text}");
+        assert_eq!(read.content(), entry.doc.content(), "{text}");
     }
     assert!(
         index

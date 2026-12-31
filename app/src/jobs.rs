@@ -717,7 +717,7 @@ mod tests {
     // ------------------------------------------------------------------------
     fn note_file(i: usize) -> (String, String) {
         let text = format!(
-            "---\nid: {}\ntitle: Note {i}\ndocument: {{}}\n---\nBody\n",
+            "---\ntitle: Note {i}\ndocument: {{}}\navelor:\n  id: {}\n---\nBody\n",
             Id::generate()
         );
         (format!("n{i}.md"), text)

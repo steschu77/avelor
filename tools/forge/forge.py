@@ -115,11 +115,11 @@ def meta(path, text):
 
 def fixtures(vault):
     metas = {p: meta(p, text) for p, text, _ in vault}
-    by_id = {m['id']: p for p, m in metas.items() if m.get('id')}
+    by_id = {m['avelor']['id']: p for p, m in metas.items() if m.get('avelor')}
     thread = next(p for p, m in metas.items() if 'thread' in m and m.get('title') == THREAD)
-    tid = metas[thread]['id']
+    tid = metas[thread]['avelor']['id']
     picked = {thread}
-    picked |= {p for p, m in metas.items() if tid in ((m.get('message') or {}).get('threads') or [])}
+    picked |= {p for p, m in metas.items() if tid in ((m.get('message') or {}).get('threads') or '')}
     picked |= {p for p, m in metas.items() if 'conversation' in m and m.get('title') == CONVERSATION}
     todo = list(picked)
     while todo:

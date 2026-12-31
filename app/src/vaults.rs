@@ -294,7 +294,7 @@ mod tests {
         let mut h = Harness::new("switch");
         let root = h.vault();
         let note = format!(
-            "---\nid: {}\ntitle: A\ndocument: {{}}\n---\nA\n",
+            "---\ntitle: A\ndocument: {{}}\navelor:\n  id: {}\n---\nA\n",
             Id::generate()
         );
         fs::create_dir_all(root.join("Notes")).unwrap();
@@ -331,7 +331,7 @@ mod tests {
         let root = h.vault();
         let note = |date| {
             format!(
-                "---\nid: {}\ntitle: A\ndate: {date}\n---\nA\n",
+                "---\ntitle: A\ndate: {date}\navelor:\n  id: {}\n---\nA\n",
                 Id::generate()
             )
         };
@@ -483,7 +483,7 @@ mod tests {
     // ------------------------------------------------------------------------
     fn note(i: usize) -> String {
         let id = Id::generate();
-        format!("---\nid: {id}\ntitle: Note {i}\ndocument: {{}}\n---\nBody\n")
+        format!("---\ntitle: Note {i}\ndocument: {{}}\navelor:\n  id: {id}\n---\nBody\n")
     }
 
     // ------------------------------------------------------------------------

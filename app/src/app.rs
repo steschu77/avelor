@@ -84,6 +84,10 @@ pub struct EntityMeta {
     pub writable: bool,
     /// Whether the delete button may move the file to `.trash`.
     pub deletable: bool,
+    /// False for a file not imported yet (`Document::is_foreign`), whose id
+    /// nothing may name; else absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imported: Option<bool>,
     /// Whether it has a file to read and no text (`attachments::is_unread`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
@@ -402,6 +406,7 @@ impl App {
             editable: entry.is_editable(),
             writable: entry.is_writable(),
             deletable: entry.is_deletable(),
+            imported: doc.is_foreign().then_some(false),
             unread: attachments::is_unread(doc),
             classification: doc.envelope().and_then(|e| e.classification.clone()),
             fields: (doc.kind() == DocumentType::Record)

@@ -1,7 +1,7 @@
 """Web clips, AI documents, documents made in the app, and the edge cases
 (story.md §5.10, §5.11)."""
 
-from core import Ref, dump, slug
+from core import Ref, dump, own, shortened, slug
 
 
 def build(f):
@@ -50,7 +50,7 @@ def build(f):
     # -- dropped into the Inbox and adopted: renamed in place, never moved -----------------
     doc('doc:reportcard', 'Inbox', "Lisa's report card, Q1", '2026-11-06 17:30', ('file', {}),
         'report', REPORT_CARD, topics=['tpc:lisa'], tags=['school'],
-        extra={'classification': 'sealed'})
+        classification='sealed')
 
     # -- made in the app ----------------------------------------------------------------
     doc('doc:resignation', 'Documents', 'Resignation letter', '2026-10-23 07:30',
@@ -64,7 +64,7 @@ def build(f):
     copy = next(e for e in f.entities if e['key'] == 'doc:resignation')
     fields = dict(copy['fields'])
     f.raw_file('Documents/Resignation letter - Copy.md',
-               '---\n' + dump(f.resolve(fields)) + '---\n' + RESIGNATION
+               '---\n' + dump(shortened(f.resolve(fields))) + '---\n' + RESIGNATION
                + '\nP.S. Hasta la vista, baby.\n')
 
     # The vault's readme: never renamed.
@@ -74,14 +74,14 @@ def build(f):
     # Made by Maya in Obsidian: hand-named, CRLF, an unknown key.
     rid_l = f.new_id('doc:lebkuchen', f.t('2026-09-06 18:20'))
     text = ('---\n'
-            f'id: {rid_l}\n'
             "title: Oma's Lebkuchen\n"
             f"date: {f.t('2026-09-06 18:20')}\n"
             'tags:\n- oma\n- recipe\n'
             'linked-to: {{doc:omaletter}}\n'
             'aliases:\n- Lebkuchen\n'
-            'created: {}\n'
             'document:\n  type: recipe\n'
+            'via: created\n'
+            f'avelor:\n  id: {rid_l}\n'
             '---\n' + LEBKUCHEN)
     f.raw_file("Recipes/Oma's Lebkuchen.md", text.replace('\n', '\r\n'))
 
@@ -89,11 +89,11 @@ def build(f):
     tid = f.new_id('doc:thanksgiving', f.t('2026-11-08 21:00'))
     f.raw_file('Documents/Thanksgiving menu.md',
                '---\n'
-               f'id: {tid}\n'
                'title: Thanksgiving: the sequel\n'
                f"date: {f.t('2026-11-08 21:00')}\n"
-               'created: {}\n'
                'document:\n  type: note\n'
+               'via: created\n'
+               f'avelor:\n  id: {tid}\n'
                '---\n' + THANKSGIVING)
 
     # The first ad draft, deleted: in .trash/, at its path in the vault.
@@ -101,9 +101,9 @@ def build(f):
     date = f.t('2026-09-14 22:40')
     name = f"{f.parse(date).strftime('%Y%m%dT%H%M')}.{slug('Eleanor — $67,000 FIRM')}.{did[-4:]}.doc.md"
     f.raw_file(f'.trash/Documents/{name}',
-               '---\n' + dump({'id': did, 'title': 'Eleanor — $67,000 FIRM', 'date': date,
-                               'topics': [f.ids['tpc:eleanor']], 'created': {},
-                               'document': {'type': 'ad'}})
+               '---\n' + dump({'title': 'Eleanor — $67,000 FIRM', 'date': date,
+                               'topics': f.ids['tpc:eleanor'], 'document': {'type': 'ad'},
+                               **own(did, f.created())})
                + '---\n1967 Ford Mustang Fastback. $67,000 FIRM.\n\nNo lowballers. No trades. '
                  'No jet skis.\n\nI know what I have.\n')
 

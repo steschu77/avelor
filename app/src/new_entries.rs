@@ -211,7 +211,7 @@ mod tests {
         let (mut h, _) = notes("new-outside", 1);
         let id = opened(&mut h, NOTE(), json!({}));
         let path = h.vault().join(&made(&h)[0]);
-        let theirs = format!("---\nid: {id}\ndocument: {{}}\n---\nTheirs\n");
+        let theirs = format!("---\ndocument: {{}}\navelor:\n  id: {id}\n---\nTheirs\n");
         std::fs::write(&path, &theirs).unwrap();
         assert_eq!(shape(&leave(&mut h)), ["reply"]);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);

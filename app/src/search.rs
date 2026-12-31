@@ -397,7 +397,8 @@ mod tests {
     fn note(root: &Path, local: &str, title: &str, body: &str, settled: bool) -> Id {
         let (id, path) = (Id::generate(), root.join(local));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let text = format!("---\nid: {id}\ntitle: {title}\ndocument: {{}}\n---\n{body}\n");
+        let text =
+            format!("---\ntitle: {title}\ndocument: {{}}\navelor:\n  id: {id}\n---\n{body}\n");
         fs::write(&path, text).unwrap();
         if settled {
             let file = fs::File::options().write(true).open(&path).unwrap();

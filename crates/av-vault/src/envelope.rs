@@ -5,15 +5,19 @@
 //! app never loses user data.
 
 use core::fmt;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use av_utils::datetime::{Date, DateTime};
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_utils::is_false;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::de::{Error as _, MapAccess, Visitor};
+use serde::ser::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_yaml_ng::with::singleton_map;
+use serde_yaml_ng::{Mapping, Value};
 
-use crate::shared::{Classification, ColorRef, ContactRef, DocType, OneOrMany};
+use crate::shared::{Classification, ColorRef, ContactRef, DocType, OneOrMany, one_or_many};
 
 // ----------------------------------------------------------------------------
 type Extra = BTreeMap<String, serde_yaml_ng::Value>;
@@ -385,7 +389,11 @@ pub struct Original {
 /// Thread membership: the entity is a member of every thread in `threads`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Message {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub threads: Vec<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sender: Option<ContactRef>,
@@ -700,11 +708,23 @@ pub struct Contact {
     /// What they do there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub email: Vec<Labeled>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub phone: Vec<Labeled>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub address: Vec<Labeled>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub birthday: Option<DateTime>,
@@ -828,7 +848,11 @@ pub struct Record {
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct List {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub items: Vec<String>,
     #[serde(flatten)]
     pub extra: Extra,
@@ -1057,7 +1081,7 @@ fn name_or_none<'de, D: Deserializer<'de>>(
 }
 
 // ----------------------------------------------------------------------------
-/// The payload of a source without fields of its own; written as `name: {}`.
+/// The payload of a source without fields of its own.
 /// In every source's, the keys the app doesn't know stay (`extra`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Bare {
@@ -1246,10 +1270,9 @@ pub struct Web {
 }
 
 // ----------------------------------------------------------------------------
-/// The entity's provenance (vault.md#source): exactly one
-/// top-level, channel-named block. Every payload is lenient (all fields
-/// optional), so a block written by hand reads; one whose fields don't fit
-/// makes the frontmatter broken.
+/// The entity's provenance (vault.md#source), the key `via` in its file. Every
+/// payload is lenient (all fields optional), so one written by hand reads;
+/// fields that don't fit make the frontmatter broken.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
@@ -1264,29 +1287,43 @@ pub enum Source {
 
 impl Source {
     // ------------------------------------------------------------------------
-    /// The source among a frontmatter's other keys, taken out of them: the
-    /// first source-named key that holds a block, or nothing (vault.md#source).
-    fn take(extra: &mut Extra) -> std::result::Result<Option<Source>, String> {
-        use serde_yaml_ng::{Mapping, Value};
-        let found = extra.iter().find_map(|(name, value)| {
-            let block = match value {
-                Value::Mapping(block) => block.clone(),
-                Value::Null => Mapping::new(),
-                _ => return None,
-            };
-            Some((name.clone(), Self::read(name, Value::Mapping(block))?))
-        });
-        let Some((name, read)) = found else {
-            return Ok(None);
+    /// The source `via` holds: its name alone, or a map of the name and the
+    /// source's own fields (vault.md#source).
+    fn from_via(via: Value) -> std::result::Result<Source, String> {
+        let (name, block) = match via {
+            Value::String(name) => (name, Value::Null),
+            Value::Mapping(map) if map.len() == 1 => {
+                let (name, block) = map.into_iter().next().unwrap_or_default();
+                (name.as_str().unwrap_or_default().to_string(), block)
+            }
+            _ => return Err("not a source's name, nor a map of one".to_string()),
         };
-        extra.remove(&name);
-        read.map(Some).map_err(|e| format!("{name}: {e}"))
+        let block = match block {
+            Value::Null => Value::Mapping(Mapping::new()),
+            block => block,
+        };
+        Self::read(&name, block)
+            .ok_or_else(|| format!("no source is called \"{name}\""))?
+            .map_err(|e| format!("{name}: {e}"))
     }
 
     // ------------------------------------------------------------------------
-    /// The source a block named `name` holds; `None` for a name that isn't a
-    /// source's.
-    fn read(name: &str, block: serde_yaml_ng::Value) -> Option<serde_yaml_ng::Result<Source>> {
+    /// What `via` holds for the source ([`Source::from_via`]).
+    fn to_via(&self) -> serde_yaml_ng::Result<Value> {
+        let map = singleton_map::serialize(self, serde_yaml_ng::value::Serializer)?;
+        Ok(match map {
+            Value::Mapping(map) => match map.iter().next() {
+                Some((name, Value::Mapping(block))) if block.is_empty() => name.clone(),
+                _ => Value::Mapping(map),
+            },
+            via => via,
+        })
+    }
+
+    // ------------------------------------------------------------------------
+    /// The source called `name` with the fields of `block`; `None` for a name
+    /// that isn't a source's.
+    fn read(name: &str, block: Value) -> Option<serde_yaml_ng::Result<Source>> {
         use serde_yaml_ng::from_value;
         Some(match name {
             "created" => from_value(block).map(Source::Created),
@@ -1327,59 +1364,233 @@ impl Source {
 }
 
 // ----------------------------------------------------------------------------
-/// A frontmatter (vault.md#metadata). Its derived `deserialize` leaves the
-/// source among `extra`, for the [`Deserialize`] impl to take by its shape.
-#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
+/// A frontmatter (vault.md#metadata). In its file, what only tells Avelor what
+/// to do is in the `avelor` block ([`Own`]), and the source under `via`.
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Envelope {
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<Id>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<DateTime>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub topics: Vec<Id>,
-    #[serde(rename = "tags", default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
+    pub topics: Vec<Id>,
     /// The one entity this one is linked to
     /// (vault.md#metadata).
-    #[serde(rename = "linked-to", default, skip_serializing_if = "Option::is_none")]
     pub linked_to: Option<Id>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub rename: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub starred: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub archived: Option<bool>,
     /// Which models may read it; absent, what its kind brings or the
     /// vault's default (`Envelope::classification`).
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub classification: Option<Classification>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none", skip_deserializing)]
     pub source: Option<Source>,
-    #[serde(flatten)]
     pub roles: Roles,
-    #[serde(flatten)]
     pub extra: Extra,
+    /// The keys of the `avelor` block the app doesn't know.
+    pub own_extra: Extra,
+}
+
+// ----------------------------------------------------------------------------
+/// The `avelor` block, which tells a file of Avelor's from any other
+/// (vault.md#files).
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+struct Own {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    id: Option<Id>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    classification: Option<Classification>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rename: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    starred: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    archived: Option<bool>,
+    #[serde(flatten)]
+    extra: Extra,
+}
+
+// ----------------------------------------------------------------------------
+/// An envelope's keys in the order they are written.
+#[derive(Serialize)]
+struct Written<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: &'a Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    date: &'a Option<DateTime>,
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    tags: &'a [String],
+    #[serde(skip_serializing_if = "<[Id]>::is_empty")]
+    topics: &'a [Id],
+    #[serde(rename = "linked-to", skip_serializing_if = "Option::is_none")]
+    linked_to: Option<Id>,
+    #[serde(flatten)]
+    roles: &'a Roles,
+    #[serde(flatten)]
+    extra: &'a Extra,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    via: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    avelor: Option<Own>,
 }
 
 impl Serialize for Envelope {
     // ------------------------------------------------------------------------
-    fn serialize<S: serde::Serializer>(
-        &self,
-        serializer: S,
-    ) -> std::result::Result<S::Ok, S::Error> {
-        Envelope::serialize(self, serializer)
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        let own = Own {
+            id: self.id,
+            classification: self.classification.clone(),
+            rename: self.rename,
+            starred: self.starred,
+            archived: self.archived,
+            extra: self.own_extra.clone(),
+        };
+        let via = self.source.as_ref().map(Source::to_via).transpose();
+        let written = Written {
+            title: &self.title,
+            date: &self.date,
+            tags: &self.labels,
+            topics: &self.topics,
+            linked_to: self.linked_to,
+            roles: &self.roles,
+            extra: &self.extra,
+            via: via.map_err(S::Error::custom)?,
+            avelor: (own != Own::default()).then_some(own),
+        };
+        written.serialize(serializer)
     }
 }
 
 impl<'de> Deserialize<'de> for Envelope {
     // ------------------------------------------------------------------------
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
-        let mut envelope = Envelope::deserialize(deserializer)?;
-        envelope.source = Source::take(&mut envelope.extra).map_err(serde::de::Error::custom)?;
+        deserializer.deserialize_map(EnvelopeVisitor)
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Reads an envelope key by key, so that an error names the key it is about,
+/// which serde's `flatten` would lose.
+struct EnvelopeVisitor;
+
+impl<'de> Visitor<'de> for EnvelopeVisitor {
+    type Value = Envelope;
+
+    // ------------------------------------------------------------------------
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a map of keys")
+    }
+
+    // ------------------------------------------------------------------------
+    fn visit_unit<E: serde::de::Error>(self) -> std::result::Result<Envelope, E> {
+        Ok(Envelope::default())
+    }
+
+    // ------------------------------------------------------------------------
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> std::result::Result<Envelope, A::Error> {
+        let mut envelope = Envelope::default();
+        let mut seen = HashSet::new();
+        while let Some(key) = map.next_key::<String>()? {
+            if !seen.insert(key.clone()) {
+                return Err(A::Error::custom(format!("{key}: there twice")));
+            }
+            let read = read_key(&mut envelope, &key, &mut map);
+            read.map_err(|e| named(&key, e))?;
+        }
         Ok(envelope)
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Read the value of `key` into `e`.
+fn read_key<'de, A: MapAccess<'de>>(
+    e: &mut Envelope,
+    key: &str,
+    map: &mut A,
+) -> std::result::Result<(), A::Error> {
+    let roles = &mut e.roles;
+    match key {
+        "title" => e.title = map.next_value()?,
+        "date" => e.date = map.next_value()?,
+        "tags" => e.labels = map.next_value::<Listed<_>>()?.0,
+        "topics" => e.topics = map.next_value::<Listed<_>>()?.0,
+        "linked-to" => e.linked_to = map.next_value()?,
+        "topic" => roles.topic = map.next_value()?,
+        "thread" => roles.thread = map.next_value()?,
+        "calendar" => roles.calendar = map.next_value()?,
+        "task-list" => roles.task_list = map.next_value()?,
+        "bank-account" => roles.bank_account = map.next_value()?,
+        "document" => roles.document = map.next_value()?,
+        "message" => roles.message = map.next_value()?,
+        "statement" => roles.statement = map.next_value()?,
+        "recurring-payment" => roles.recurring_payment = map.next_value()?,
+        "event" => roles.event = map.next_value()?,
+        "task" => roles.task = map.next_value()?,
+        "contact" => roles.contact = map.next_value()?,
+        "id-documents" => roles.id_documents = map.next_value()?,
+        "record" => roles.record = map.next_value()?,
+        "list" => roles.list = map.next_value()?,
+        "email" => roles.email = map.next_value()?,
+        "conversation" => roles.conversation = map.next_value()?,
+        "via" => {
+            let source = Source::from_via(map.next_value()?);
+            let source = source.map_err(A::Error::custom)?;
+            e.source = Some(source);
+        }
+        "avelor" => {
+            let own: Own = map.next_value()?;
+            e.id = own.id;
+            e.classification = own.classification;
+            e.rename = own.rename;
+            e.starred = own.starred;
+            e.archived = own.archived;
+            e.own_extra = own.extra;
+        }
+        _ => {
+            e.extra.insert(key.to_string(), map.next_value()?);
+        }
+    }
+    Ok(())
+}
+
+// ----------------------------------------------------------------------------
+/// The error `e` in the value of `key`, which it names if it doesn't yet.
+fn named<E: serde::de::Error>(key: &str, e: E) -> E {
+    let text = e.to_string();
+    if text.starts_with(key) {
+        return e;
+    }
+    E::custom(format!("{key}: {text}"))
+}
+
+// ----------------------------------------------------------------------------
+/// A list read by [`one_or_many`].
+#[derive(Deserialize)]
+#[serde(transparent, bound = "T: Deserialize<'de>")]
+struct Listed<T>(#[serde(deserialize_with = "one_or_many")] Vec<T>);
+
+// ----------------------------------------------------------------------------
+/// The lists a file gives as their one item, if they hold no more
+/// (vault.md#metadata); a scan's are made so ([`OneOrMany::from_vec`]).
+const SHORTENED: [&[&str]; 9] = [
+    &["topics"],
+    &["message", "threads"],
+    &["contact", "email"],
+    &["contact", "phone"],
+    &["contact", "address"],
+    &["list", "items"],
+    &["email", "to"],
+    &["email", "cc"],
+    &["email", "bcc"],
+];
+
+// ----------------------------------------------------------------------------
+/// The list at `path` in `value` as its one item, if it has just one.
+fn shorten(value: &mut Value, path: &[&str]) {
+    let place = path.iter().try_fold(value, |value, key| value.get_mut(key));
+    if let Some(place) = place
+        && let Value::Sequence(items) = place
+        && items.len() == 1
+    {
+        *place = items.remove(0);
     }
 }
 
@@ -1390,8 +1601,37 @@ impl Envelope {
     }
 
     // ------------------------------------------------------------------------
+    /// What fits of a frontmatter that isn't Avelor's (vault.md#files): its
+    /// title, date and tags. Any other key may mean something else there.
+    pub(crate) fn foreign(yaml: &str) -> Envelope {
+        let Ok(Value::Mapping(map)) = serde_yaml_ng::from_str(yaml) else {
+            return Envelope::default();
+        };
+        let word = |value: &Value| match value {
+            Value::String(text) => Some(text.trim().to_string()).filter(|t| !t.is_empty()),
+            Value::Number(number) => Some(number.to_string()),
+            _ => None,
+        };
+        let date = |value: &Value| serde_yaml_ng::from_value(value.clone()).ok();
+        Envelope {
+            title: map.get("title").and_then(word),
+            date: map.get("date").and_then(date),
+            labels: match map.get("tags") {
+                Some(Value::Sequence(tags)) => tags.iter().filter_map(word).collect(),
+                Some(tag) => word(tag).into_iter().collect(),
+                None => Vec::new(),
+            },
+            ..Envelope::default()
+        }
+    }
+
+    // ------------------------------------------------------------------------
     pub fn compose(&self) -> Result<String> {
-        serde_yaml_ng::to_string(self).map_err(Error::from)
+        let mut value = serde_yaml_ng::to_value(self)?;
+        for path in SHORTENED {
+            shorten(&mut value, path);
+        }
+        serde_yaml_ng::to_string(&value).map_err(Error::from)
     }
 
     // ------------------------------------------------------------------------
@@ -1529,21 +1769,21 @@ fn strings<'a>(out: &mut Vec<&'a str>, value: &'a serde_yaml_ng::Value) {
 
 #[cfg(test)]
 mod tests {
-    use serde_yaml_ng::Value;
-
     use super::*;
     use crate::shared::OneOrMany::Many;
 
-    const DOC: &str = "\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ntopics: [01a077f7-7e89-7263-b36d-ad63c20809e2]\ntitle: Test\ntags: [a, b]\ncustom_key: kept\nremote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\nemail:\n  to: []";
+    const DOC: &str = "\navelor: {id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5}\ndocument: {}\ntopics: [01a077f7-7e89-7263-b36d-ad63c20809e2]\ntitle: Test\ntags: [a, b]\ncustom_key: kept\nvia:\n  remote:\n    account: 01a077f7-7e89-7263-b36d-ad63c20809e2\nemail:\n  to: []";
     const ID: &str = "01a06d07-2b70-708c-9c71-7ddfaa46c0f5";
     const PROJ_ID: &str = "01a077f7-7e89-7263-b36d-ad63c20809e2";
 
-    const MULTI: &str = "id: 01a0c33f-4a20-74d4-bcd3-7cf22e58f379
+    const MULTI: &str = "avelor:
+  id: 01a0c33f-4a20-74d4-bcd3-7cf22e58f379
 title: ID Card Renewal
 date: 2026-09-21T09:15:00Z
-remote:
-  account: 01a0c342-0940-7d5a-b215-6123a44c9144
-  remote: [{message-id: \"<abc@example.com>\"}]
+via:
+  remote:
+    account: 01a0c342-0940-7d5a-b215-6123a44c9144
+    remote: [{message-id: \"<abc@example.com>\"}]
 document:
   type: contract
 email:
@@ -1634,11 +1874,11 @@ id-documents:
     #[test]
     fn a_classification_is_its_own_else_the_stricter_of_its_kinds_and_the_vaults() {
         let open = Classification::Open;
-        let own = Envelope::parse("title: Note\nclassification: sealed\n").unwrap();
+        let own = Envelope::parse("title: Note\navelor:\n  classification: sealed\n").unwrap();
         assert_eq!(own.classification(&open), Classification::Sealed);
         assert_eq!(
             own.compose().unwrap(),
-            "title: Note\nclassification: sealed\n"
+            "title: Note\navelor:\n  classification: sealed\n"
         );
         let account = Envelope::parse("title: Checking\nbank-account: {}\n").unwrap();
         assert_eq!(account.classification(&open), Classification::Masked);
@@ -1649,7 +1889,8 @@ id-documents:
             "the vault\'s, stricter"
         );
         let opened =
-            Envelope::parse("title: Checking\nclassification: open\nbank-account: {}\n").unwrap();
+            Envelope::parse("title: Checking\nbank-account: {}\navelor: {classification: open}\n")
+                .unwrap();
         assert_eq!(opened.classification(&open), Classification::Open);
         let plain = Envelope::parse("title: Note\n").unwrap();
         assert_eq!(
@@ -1697,13 +1938,15 @@ id-documents:
     // ------------------------------------------------------------------------
     #[test]
     fn the_text_is_the_roles_words_and_the_records_strings() {
-        let yaml = "id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5
+        let yaml = "avelor:
+  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5
 title: Title
 date: 2026-09-21T09:15:00Z
 tags: [label]
-remote:
-  account: 01a077f7-7e89-7263-b36d-ad63c20809e2
-  remote: [{message-id: \"<abc@example.com>\"}]
+via:
+  remote:
+    account: 01a077f7-7e89-7263-b36d-ad63c20809e2
+    remote: [{message-id: \"<abc@example.com>\"}]
 email:
   from: \"Alex <alex@example.com>\"
   to: [\"Office <office@example.com>\"]
@@ -1891,13 +2134,13 @@ contact:
     #[test]
     fn sources_round_trip() {
         let cases = [
-            "created: {}\n",
-            "file: {}\n",
-            "ai: {}\n",
-            "scan:\n  origin: scan.jpg\n",
-            "web:\n  url: https://example.com\n",
-            "import:\n  origin: export.csv\n",
-            "remote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n",
+            "via: created\n",
+            "via: file\n",
+            "via: ai\n",
+            "via:\n  scan:\n    origin: scan.jpg\n",
+            "via:\n  web:\n    url: https://example.com\n",
+            "via:\n  import:\n    origin: export.csv\n",
+            "via:\n  remote:\n    account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n",
         ];
         for yaml in cases {
             let env = Envelope::parse(yaml).unwrap();
@@ -1905,48 +2148,72 @@ contact:
             assert!(env.extra.is_empty(), "source left in extra: {yaml}");
             assert_eq!(env.compose().unwrap(), yaml);
         }
+        for (yaml, short) in [
+            ("via: {created: {}}\n", "via: created\n"),
+            ("via:\n  file:\n", "via: file\n"),
+            ("via: web\n", "via: web\n"),
+        ] {
+            let env = Envelope::parse(yaml).unwrap();
+            assert_eq!(env.compose().unwrap(), short, "{yaml}");
+        }
         assert_eq!(Envelope::parse("title: x\n").unwrap().source, None);
     }
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_source_is_known_by_its_shape() {
-        let kept = [
-            "created: 2024-05-01\n",
-            "web: https://example.com\n",
-            "file:\n- a.pdf\n",
-        ];
-        for yaml in kept {
-            let env = Envelope::parse(yaml).unwrap();
-            assert_eq!(env.source, None, "{yaml}");
-            assert_eq!(env.compose().unwrap(), yaml);
-        }
+    fn only_via_names_a_source() {
+        let kept = "created: 2024-05-01\nfile: {}\nweb: https://example.com\n";
+        let env = Envelope::parse(kept).unwrap();
+        assert_eq!(env.source, None);
+        assert_eq!(env.compose().unwrap(), kept, "keys of the user's own");
+    }
 
-        let env = Envelope::parse("created:\n").unwrap();
-        assert_eq!(env.source, Some(Source::Created(Bare::default())));
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_list_reads_from_one_item_and_is_written_as_one() {
+        let one = format!(
+            "topics: {ID}\nmessage:\n  threads: {ID}\ncontact:\n  email: a@example.com\n  phone:\n    value: '1'\n    label: work\n  address: Main St 1\nlist:\n  items: Milk\n"
+        );
+        let env = Envelope::parse(&one).unwrap();
+        assert_eq!(env.topics, [Id::parse(ID).unwrap()]);
+        let contact = env.roles.contact.as_ref().unwrap();
+        assert_eq!(contact.phone[0].label.as_deref(), Some("work"));
+        assert_eq!(env.compose().unwrap(), one);
 
-        let two = "file: {}\nweb:\n  url: https://example.com\n";
-        let env = Envelope::parse(two).unwrap();
-        assert_eq!(env.source, Some(Source::File(Bare::default())));
-        assert_eq!(env.compose().unwrap(), two);
+        let listed = format!("topics: [{ID}]\nlist: {{items: [Milk]}}\ntags: home\n");
+        let written = Envelope::parse(&listed).unwrap().compose().unwrap();
+        let short = format!("tags:\n- home\ntopics: {ID}\nlist:\n  items: Milk\n");
+        assert_eq!(written, short, "tags stay a list");
+        let two = format!("topics:\n- {ID}\n- {PROJ_ID}\n");
+        assert_eq!(Envelope::parse(&two).unwrap().compose().unwrap(), two);
+    }
 
-        let created = "created: 2024-05-01\nscan:\n  origin: scan.jpg\n";
-        let env = Envelope::parse(created).unwrap();
-        assert!(matches!(env.source, Some(Source::Scan(_))));
-        let composed = env.compose().unwrap();
-        assert_eq!(composed, "scan:\n  origin: scan.jpg\ncreated: 2024-05-01\n");
+    // ------------------------------------------------------------------------
+    #[test]
+    fn the_own_block_comes_last_and_keeps_its_keys() {
+        let yaml = format!(
+            "title: T\ncustom: 1\nvia: created\navelor:\n  id: {ID}\n  classification: local\n  rename: false\n  starred: true\n  archived: true\n  later: 3\n"
+        );
+        let env = Envelope::parse(&yaml).unwrap();
+        assert_eq!((env.rename, env.starred), (Some(false), Some(true)));
+        assert_eq!(env.compose().unwrap(), yaml);
+        let flat = "id: 42\nstarred: x\nclassification: mine\n";
+        let env = Envelope::parse(flat).unwrap();
+        assert!(env.id.is_none() && env.starred.is_none() && env.classification.is_none());
+        assert_eq!(env.extra.len(), 3, "outside the block they are the user's");
     }
 
     // ------------------------------------------------------------------------
     #[test]
     fn a_source_block_that_doesnt_fit_breaks_the_frontmatter() {
         let cases = [
-            "scan:\n  watch: 3\n",
-            "remote:\n  account: nope\n",
-            "web:\n  url: [a, b]\n",
+            "scan: {watch: 3}",
+            "remote: {account: nope}",
+            "web: {url: [a, b]}",
         ];
         for yaml in cases {
-            let err = Envelope::parse(yaml).unwrap_err().to_string();
+            let via = format!("via:\n  {yaml}\n");
+            let err = Envelope::parse(&via).unwrap_err().to_string();
             let name = yaml.split(':').next().unwrap();
             assert!(err.contains(name), "{yaml}: {err}");
         }
@@ -1955,18 +2222,18 @@ contact:
     // ------------------------------------------------------------------------
     #[test]
     fn who_made_an_entity_is_the_last_of_its_source() {
-        let by = format!("  by: '@{ID}'\n");
+        let by = format!("    by: '@{ID}'\n");
         let cases = [
             "created:\n",
             "file:\n",
             "ai:\n",
-            "scan:\n  origin: scan.jpg\n",
-            "web:\n  url: https://example.com\n",
-            "import:\n  origin: export.csv\n",
-            "remote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n",
+            "scan:\n    origin: scan.jpg\n",
+            "web:\n    url: https://example.com\n",
+            "import:\n    origin: export.csv\n",
+            "remote:\n    account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n",
         ];
         for yaml in cases {
-            let yaml = format!("{yaml}{by}");
+            let yaml = format!("via:\n  {yaml}{by}");
             let mut env = Envelope::parse(&yaml).unwrap();
             let source = env.source.as_mut().unwrap();
             assert_eq!(source.by(), Some(&ContactRef::Id(Id::parse(ID).unwrap())));
@@ -1985,7 +2252,7 @@ contact:
     #[test]
     fn a_by_that_isnt_a_text_leaves_its_source() {
         for by in ["3", "[a, b]", "{id: x}", "null", "true"] {
-            let yaml = format!("remote:\n  account: {ID}\n  by: {by}\n");
+            let yaml = format!("via:\n  remote:\n    account: {ID}\n    by: {by}\n");
             let env = Envelope::parse(&yaml).unwrap();
             let Some(Source::Remote(remote)) = &env.source else {
                 panic!("the source is gone with {by}");
@@ -2038,16 +2305,17 @@ contact:
     #[test]
     fn the_keys_of_a_source_the_app_doesnt_know_stay() {
         let cases = [
-            "created:\n  by-hand: true\n",
-            "file:\n  inbox: 3\n",
-            "ai:\n  tool: x\n",
-            "scan:\n  origin: scan.jpg\n  scanner: flatbed\n",
-            "web:\n  url: https://example.com\n  fetched: 2027-01-02\n",
-            "import:\n  origin: export.csv\n  bank: Sparkasse\n",
-            "remote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n  server: x\n",
+            "created:\n    by-hand: true\n",
+            "file:\n    inbox: 3\n",
+            "ai:\n    tool: x\n",
+            "scan:\n    origin: scan.jpg\n    scanner: flatbed\n",
+            "web:\n    url: https://example.com\n    fetched: 2027-01-02\n",
+            "import:\n    origin: export.csv\n    bank: Sparkasse\n",
+            "remote:\n    account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n    server: x\n",
         ];
         for yaml in cases {
-            let env = Envelope::parse(yaml).unwrap();
+            let yaml = format!("via:\n  {yaml}");
+            let env = Envelope::parse(&yaml).unwrap();
             assert_eq!(env.compose().unwrap(), yaml);
         }
     }
@@ -2089,7 +2357,7 @@ contact:
     // ------------------------------------------------------------------------
     #[test]
     fn remote_properties_are_read_and_set() {
-        let yaml = "remote:\n  account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n  remote: [{event-id: abc}, {etag: '\"1\"'}, {other: [1, 2]}]\n";
+        let yaml = "via:\n  remote:\n    account: 01a077f7-7e89-7263-b36d-ad63c20809e2\n    remote: [{event-id: abc}, {etag: '\"1\"'}, {other: [1, 2]}]\n";
         let Some(Source::Remote(mut remote)) = Envelope::parse(yaml).unwrap().source else {
             panic!("no remote source");
         };
@@ -2107,7 +2375,8 @@ contact:
     // ------------------------------------------------------------------------
     #[test]
     fn a_property_belongs_to_the_group_of_the_key_before_it() {
-        let yaml = "remote:\n  remote: [{resource-name: a}, {etag: '1'}, {resource-name: b}]\n";
+        let yaml =
+            "via:\n  remote:\n    remote: [{resource-name: a}, {etag: '1'}, {resource-name: b}]\n";
         let Some(Source::Remote(mut remote)) = Envelope::parse(yaml).unwrap().source else {
             panic!("no remote source");
         };

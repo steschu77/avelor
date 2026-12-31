@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use av_utils::datetime::DateTime;
-use av_utils::error::Result;
+use av_utils::error::{Error, Result};
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 use serde_yaml_ng::Value;
@@ -79,6 +79,21 @@ static NO_ROLES: Roles = Roles {
 };
 
 // ----------------------------------------------------------------------------
+/// Which of the three kinds of file a document is, by its `avelor` block
+/// (vault.md#files).
+#[derive(Debug)]
+enum State {
+    /// With a block that fits.
+    Entity,
+    /// Without the block: not Avelor's, so only its title, date and labels are
+    /// read, and it is never written.
+    Foreign,
+    /// With the block, but something in the frontmatter doesn't fit: never
+    /// written.
+    Broken(Error),
+}
+
+// ----------------------------------------------------------------------------
 /// An entity: its frontmatter (the envelope) and its body. The envelope is
 /// the only copy of the metadata; it is read through the accessors and
 /// changed through the setters, which keep the file's shape (vault.md#files).
@@ -87,15 +102,14 @@ pub struct Document {
     /// The entity's identity in the index: the envelope's `id`, or one made
     /// up for a file without (a new one at every indexing).
     id: Id,
-    /// The frontmatter; `None` for a file without (or with broken)
-    /// frontmatter, which stays without one until metadata is set.
+    /// The frontmatter; `None` for a file without, or with a broken one.
     envelope: Option<Envelope>,
     content: String,
     format: FileFormat,
     /// What the file held when the app last read or wrote it; `None` for an
     /// entity made in the app that isn't written yet.
     disk: Option<OnDisk>,
-    err: Result<()>,
+    state: State,
 }
 
 // ----------------------------------------------------------------------------
@@ -115,7 +129,7 @@ impl Document {
     /// The document `text` of a file in `format`. Its stamp is set by the
     /// reader (`stamped`).
     pub fn load(text: String, format: FileFormat) -> Self {
-        let (envelope, content, err) = parse_document(format, &text);
+        let (envelope, content, state) = parse_document(format, &text);
         let content = content.to_string();
         let id = envelope
             .as_ref()
@@ -132,7 +146,7 @@ impl Document {
             content,
             format,
             disk: Some(disk),
-            err,
+            state,
         }
     }
 
@@ -163,7 +177,7 @@ impl Document {
             content: String::new(),
             format,
             disk: None,
-            err: Ok(()),
+            state: State::Entity,
         }
     }
 
@@ -193,7 +207,7 @@ impl Document {
             content: self.content.clone(),
             format: self.format,
             disk: None,
-            err: Ok(()),
+            state: State::Entity,
         }
     }
 
@@ -221,7 +235,7 @@ impl Document {
     /// Whether `file`, the same file read again, holds what this one held at
     /// the last read or write.
     pub(crate) fn holds_same(&self, file: &Document) -> bool {
-        self.err.is_ok() == file.err.is_ok()
+        self.is_broken() == file.is_broken()
             && self
                 .disk
                 .as_ref()
@@ -445,8 +459,11 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// Why the frontmatter couldn't be read, if it couldn't.
-    pub fn error(&self) -> Option<&av_utils::error::Error> {
-        self.err.as_ref().err()
+    pub fn error(&self) -> Option<&Error> {
+        match &self.state {
+            State::Broken(error) => Some(error),
+            State::Entity | State::Foreign => None,
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -490,7 +507,20 @@ impl Document {
 
     // ------------------------------------------------------------------------
     pub(crate) fn is_broken(&self) -> bool {
-        self.err.is_err()
+        matches!(self.state, State::Broken(_))
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether the file isn't imported yet: it has no `avelor` block, so its
+    /// id lasts until the vault opens again, and nothing may refer to it.
+    pub fn is_foreign(&self) -> bool {
+        matches!(self.state, State::Foreign)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether the app may write the file.
+    pub(crate) fn is_entity(&self) -> bool {
+        matches!(self.state, State::Entity)
     }
 
     // ------------------------------------------------------------------------
@@ -691,26 +721,20 @@ impl Document {
 
     // ------------------------------------------------------------------------
     pub fn set_labels(&mut self, labels: Vec<String>) {
-        if let Some(envelope) = self.envelope_for(!labels.is_empty()) {
-            envelope.labels = labels;
-        }
+        self.envelope_mut().labels = labels;
     }
 
     // ------------------------------------------------------------------------
     /// Set the entity's own `classification`; `None` removes the key.
     pub(crate) fn set_classification(&mut self, class: Option<Classification>) {
-        if let Some(envelope) = self.envelope_for(class.is_some()) {
-            envelope.classification = class;
-        }
+        self.envelope_mut().classification = class;
     }
 
     // ------------------------------------------------------------------------
     /// Link the entity to `to`, replacing an older link; `None` removes the
     /// `linked-to` key.
     pub fn set_link(&mut self, to: Option<Id>) {
-        if let Some(envelope) = self.envelope_for(to.is_some()) {
-            envelope.linked_to = to;
-        }
+        self.envelope_mut().linked_to = to;
     }
 
     // ------------------------------------------------------------------------
@@ -718,27 +742,21 @@ impl Document {
     /// `title` key altogether; a missing title loads as `""` again.
     pub fn set_title(&mut self, title: String) {
         let title = Some(title.trim().to_string()).filter(|t| !t.is_empty());
-        if let Some(envelope) = self.envelope_for(title.is_some()) {
-            envelope.title = title;
-        }
+        self.envelope_mut().title = title;
     }
 
     // ------------------------------------------------------------------------
     /// Star or unstar the entity. Unstarring removes the `starred` key; a
     /// missing key loads as not starred.
     pub(crate) fn set_starred(&mut self, starred: bool) {
-        if let Some(envelope) = self.envelope_for(starred) {
-            envelope.starred = starred.then_some(true);
-        }
+        self.envelope_mut().starred = starred.then_some(true);
     }
 
     // ------------------------------------------------------------------------
     /// Archive the entity or take it out of the archive. Unarchiving removes
     /// the `archived` key; a missing key loads as not archived.
     pub(crate) fn set_archived(&mut self, archived: bool) {
-        if let Some(envelope) = self.envelope_for(archived) {
-            envelope.archived = archived.then_some(true);
-        }
+        self.envelope_mut().archived = archived.then_some(true);
     }
 
     // ------------------------------------------------------------------------
@@ -799,7 +817,13 @@ impl Document {
         let before = self.envelope.clone().unwrap_or_default();
         let mut value = serde_yaml_ng::to_value(&before).ok()?;
         for (path, new) in fields {
-            let keys: Vec<&str> = path.split('.').collect();
+            let keys: Vec<&str> = match path.as_str() {
+                "classification" => vec!["avelor", "classification"],
+                path => path.split('.').collect(),
+            };
+            if matches!(path.split('.').next(), Some("avelor" | "via")) {
+                return None;
+            }
             let person = letter && matches!(keys[..], ["message", "sender" | "recipient"]);
             let as_it_came = keys[0] == "email";
             if keys.iter().any(|k| k.is_empty())
@@ -844,21 +868,9 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// The envelope to change; a file without frontmatter gets one.
+    /// The envelope to change.
     fn envelope_mut(&mut self) -> &mut Envelope {
         self.envelope.get_or_insert_default()
-    }
-
-    // ------------------------------------------------------------------------
-    /// The envelope to set a key in: made if missing when the key gets a
-    /// value, else only one there already, so that setting nothing on a
-    /// file without frontmatter doesn't write an empty one.
-    fn envelope_for(&mut self, value: bool) -> Option<&mut Envelope> {
-        if value {
-            Some(self.envelope_mut())
-        } else {
-            self.envelope.as_mut()
-        }
     }
 }
 
@@ -1045,24 +1057,44 @@ fn combine_markdown(yaml: Option<String>, body: &str) -> String {
 }
 
 // ----------------------------------------------------------------------------
-fn parse_document(doc_type: FileFormat, text: &str) -> (Option<Envelope>, &str, Result<()>) {
-    match doc_type {
-        FileFormat::Markdown => {
-            let (yaml, content) = split_markdown(text);
-            if let Some(yaml) = yaml {
-                match Envelope::parse(yaml) {
-                    Ok(env) => (Some(env), content, Ok(())),
-                    Err(err) => (None, text, Err(err)),
-                }
-            } else {
-                (None, text, Ok(()))
-            }
-        }
-        FileFormat::YAML => match Envelope::parse(text) {
-            Ok(env) => (Some(env), "", Ok(())),
-            Err(err) => (None, text, Err(err)),
-        },
+/// The envelope and the body of a file's `text`, and which kind of file it is.
+/// One that isn't an entity keeps as its body what can't be shown otherwise: a
+/// broken one its whole text, and so does a record not imported yet.
+fn parse_document(format: FileFormat, text: &str) -> (Option<Envelope>, &str, State) {
+    let (yaml, content) = match format {
+        FileFormat::Markdown => split_markdown(text),
+        FileFormat::YAML => (Some(text), ""),
+    };
+    let Some(yaml) = yaml else {
+        return (None, text, State::Foreign);
+    };
+    if !has_own_block(yaml) {
+        let content = match format {
+            FileFormat::Markdown => content,
+            FileFormat::YAML => text,
+        };
+        return (Some(Envelope::foreign(yaml)), content, State::Foreign);
     }
+    let read = Envelope::parse(yaml).and_then(|envelope| match envelope.id {
+        Some(_) => Ok(envelope),
+        None => Err(Error::InvalidData {
+            msg: "avelor.id: missing".to_string(),
+        }),
+    });
+    match read {
+        Ok(envelope) => (Some(envelope), content, State::Entity),
+        Err(error) => (None, text, State::Broken(error)),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Whether a frontmatter has the `avelor` block, told from its lines, so that
+/// a file of Avelor's whose YAML an edit broke still counts as one.
+fn has_own_block(yaml: &str) -> bool {
+    yaml.lines().any(|line| {
+        line.strip_prefix("avelor")
+            .is_some_and(|rest| rest.trim_start().starts_with(':'))
+    })
 }
 
 // ----------------------------------------------------------------------------
@@ -1079,11 +1111,25 @@ fn write_content(
 }
 
 #[cfg(test)]
+impl Document {
+    // ------------------------------------------------------------------------
+    /// The entity of a markdown file with the frontmatter `yaml`, which gets an
+    /// `avelor` block.
+    pub(crate) fn entity(yaml: &str, body: &str) -> Self {
+        let id = Id::generate();
+        let text = format!("---\n{yaml}avelor:\n  id: {id}\n---\n{body}");
+        let doc = Self::load(text, FileFormat::Markdown);
+        assert!(doc.is_entity(), "{yaml}: {:?}", doc.error());
+        doc
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::envelope::Bare;
 
-    const DOC: &str = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntitle: Test\ntags: [a, b]\ncustom_key: kept\n---\nBody line.\n";
+    const DOC: &str = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntitle: Test\ntags: [a, b]\ncustom_key: kept\n---\nBody line.\n";
     const ID: &str = "01a06d07-2b70-708c-9c71-7ddfaa46c0f5";
 
     // ------------------------------------------------------------------------
@@ -1113,17 +1159,17 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn invalid_frontmatter_degrades_to_plain_document() {
-        let text = "---\n: [ broken\n---\nbody\n";
-        let (envelope, body, err) = parse_document(FileFormat::Markdown, text);
+        let text = "---\n: [ broken\navelor:\n  id: x\n---\nbody\n";
+        let (envelope, body, state) = parse_document(FileFormat::Markdown, text);
         assert!(envelope.is_none());
         assert_eq!(body, text);
-        assert!(err.is_err());
+        assert!(matches!(state, State::Broken(_)));
     }
 
     // ------------------------------------------------------------------------
     #[test]
     fn load_extracts_roles_and_keeps_unknown_extra() {
-        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\nevent:\n  status: confirmed\n  location: Office\ncustom_key: kept\n---\nAgenda\n";
+        let text = "---\navelor:\n  id: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\nevent:\n  status: confirmed\n  location: Office\ncustom_key: kept\n---\nAgenda\n";
         let doc = Document::load(text.to_string(), FileFormat::Markdown);
         let event = doc.roles().event.as_ref().unwrap();
         assert_eq!(event.status.as_deref(), Some("confirmed"));
@@ -1163,8 +1209,12 @@ mod tests {
         assert!(doc.adopted() && doc.is_dirty() && !doc.is_broken());
         assert!(doc.date().is_some());
         let saved = doc.save().unwrap();
-        assert!(saved.contains(&format!("id: {}", doc.id())));
-        assert!(saved.contains("created: {}"));
+        assert!(saved.contains(&format!(
+            "avelor:
+  id: {}",
+            doc.id()
+        )));
+        assert!(saved.contains("via: created"));
         assert!(saved.contains("thread: {}"));
         assert!(saved.contains(&topic.to_string()));
     }
@@ -1189,7 +1239,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn kind_falls_back_on_file_format() {
-        let md = Document::load("---\ntitle: x\n---\n".into(), FileFormat::Markdown);
+        let md = Document::entity("title: x\n", "");
         assert_eq!(md.kind(), DocumentType::Document);
         let yaml = Document::load("title: x\n".into(), FileFormat::YAML);
         assert_eq!(yaml.kind(), DocumentType::Record);
@@ -1198,11 +1248,11 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn the_plain_text_is_the_body_then_the_envelopes_texts() {
-        let text = "---\ntitle: Letter\ntags: [tax]\nevent:\n  location: Town hall\n---\n# Dear *Jane*\n\nThe deadline.\n";
-        let doc = Document::load(text.into(), FileFormat::Markdown);
+        let yaml = "title: Letter\ntags: [tax]\nevent:\n  location: Town hall\n";
+        let doc = Document::entity(yaml, "# Dear *Jane*\n\nThe deadline.\n");
         assert_eq!(doc.plain_text(), "Dear Jane\nThe deadline.\nTown hall");
         let yaml = Document::load(
-            "title: List\nlist:\n  items: [Milk]\n".into(),
+            format!("title: List\nlist:\n  items: Milk\navelor:\n  id: {ID}\n"),
             FileFormat::YAML,
         );
         assert_eq!(yaml.plain_text(), "Milk");
@@ -1212,30 +1262,84 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn setting_nothing_writes_no_frontmatter() {
-        let mut doc = Document::load("Body\n".into(), FileFormat::Markdown);
-        doc.set_starred(false);
-        doc.set_archived(false);
-        doc.set_labels(vec![]);
-        doc.set_title(" ".into());
-        doc.set_link(None);
-        doc.set_classification(None);
-        assert_eq!(doc.save().unwrap(), "Body\n");
-        doc.set_starred(true);
-        assert!(
-            doc.save().unwrap().starts_with("---\n"),
-            "{}",
-            doc.save().unwrap()
-        );
+    fn a_file_without_the_block_gives_what_fits_and_is_no_entity() {
+        let load = |yaml: &str| {
+            let text = format!("---\n{yaml}---\nBody\n");
+            Document::load(text, FileFormat::Markdown)
+        };
+        for yaml in [
+            "project: Kitchen\n",
+            "email: me@x.com\n",
+            "date: May 2024\n",
+            "id: 42\n",
+            "file:\n",
+            "task: {status: open}\n",
+            "starred: true\narchived: true\n",
+            "a: b: c\n",
+        ] {
+            let doc = load(yaml);
+            assert!(doc.is_foreign() && doc.error().is_none(), "{yaml}");
+            assert_eq!(doc.kind(), DocumentType::Document, "{yaml}");
+            assert_eq!(doc.content(), "Body\n", "{yaml}");
+            assert!(doc.source().is_none() && doc.date().is_none(), "{yaml}");
+            assert!(!doc.starred() && !doc.archived(), "{yaml}");
+        }
+        let doc = load("title: Trip\ntags: [travel, 2024]\ndate: 2024-05-01\nid: 42\n");
+        assert_eq!((doc.title(), doc.labels().len()), ("Trip", 2));
+        assert_eq!(doc.date().unwrap().as_iso8601(), "2024-05-01");
+        assert_eq!(load("tags: travel\n").labels(), ["travel"]);
+        assert_eq!(load("title: 1984\n").title(), "1984");
+
+        let plain = Document::load("Body\n".into(), FileFormat::Markdown);
+        assert!(plain.is_foreign() && plain.envelope().is_none());
+        let yaml = Document::load("title: Pump\nbar: 3\n".into(), FileFormat::YAML);
+        assert_eq!((yaml.kind(), yaml.title()), (DocumentType::Record, "Pump"));
+        assert_eq!(yaml.content(), "title: Pump\nbar: 3\n", "all of it shows");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn what_doesnt_fit_beside_the_block_is_named() {
+        let own = format!("avelor:\n  id: {ID}\n");
+        for (yaml, named) in [
+            ("topic: Kitchen\n", "topic"),
+            ("email: me@x.com\n", "email"),
+            ("date: May 2024\n", "date"),
+            ("event:\n  start: soon\n", "event"),
+            ("topics: [Kitchen]\n", "topics"),
+            ("topics: Kitchen\n", "topics"),
+            ("linked-to: Kitchen\n", "linked-to"),
+            ("message:\n  threads: x\n", "message"),
+            ("via: mail\n", "via: no source is called"),
+            ("via: 3\n", "via"),
+            ("via: {scan: {watch: x}}\n", "via: scan"),
+            ("title: a\ntitle: b\n", "title"),
+        ] {
+            let text = format!("---\n{yaml}{own}---\nBody\n");
+            let doc = Document::load(text.clone(), FileFormat::Markdown);
+            let error = doc.error().map(ToString::to_string).unwrap_or_default();
+            assert!(error.contains(named), "{yaml}: {error}");
+            assert_eq!(doc.content(), text, "{yaml}");
+        }
+        for (own, named) in [
+            ("avelor:\n", "avelor"),
+            ("avelor: {}\n", "avelor.id"),
+            ("avelor:\n  id: 42\n", "avelor"),
+            ("avelor:\n  id: x\n", "avelor"),
+        ] {
+            let doc = Document::load(format!("---\n{own}---\n"), FileFormat::Markdown);
+            let error = doc.error().map(ToString::to_string).unwrap_or_default();
+            assert!(error.contains(named), "{own}: {error}");
+        }
     }
 
     // ------------------------------------------------------------------------
     #[test]
     fn set_type_requires_a_document() {
-        let mut doc = Document::load("---\ntask: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::entity("task: {}\n", "");
         assert!(!doc.set_doc_type(Some(DocType::Letter)));
 
-        let mut doc = Document::load("---\ndocument: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::entity("document: {}\n", "");
         assert!(doc.set_doc_type(Some(DocType::Letter)));
         assert!(doc.save().unwrap().contains("type: letter"));
         assert!(doc.set_doc_type(None));
@@ -1249,8 +1353,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn a_plain_document_gets_the_role_for_a_type_only() {
-        let text = "---\ntitle: Plain\n---\nBody\n";
-        let mut doc = Document::load(text.into(), FileFormat::Markdown);
+        let mut doc = Document::entity("title: Plain\n", "Body\n");
         assert!(doc.set_doc_type(None));
         assert!(!doc.is_dirty(), "no role for no type");
         assert!(doc.set_doc_type(Some(DocType::Bill)));
@@ -1265,10 +1368,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn done_is_written_with_the_status_done_and_removed_with_another() {
-        let mut doc = Document::load(
-            "---\ntask:\n  status: todo\n---\n".into(),
-            FileFormat::Markdown,
-        );
+        let mut doc = Document::entity("task:\n  status: todo\n", "");
         let now = DateTime::from_iso8601("2026-10-12T08:30:00Z").unwrap();
         doc.set_task_status("done".into(), now);
         let task = doc.roles().task.clone().unwrap();
@@ -1294,7 +1394,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn task_fields_change_only_on_a_task() {
-        let mut doc = Document::load("---\ndocument: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::entity("document: {}\n", "");
         let now = DateTime::from_iso8601("2026-10-12").unwrap();
         doc.set_task_status("done".into(), now);
         doc.set_task_due(Some(now));
@@ -1307,7 +1407,7 @@ mod tests {
     fn joining_and_leaving_threads_manages_message_role() {
         let t1 = Id::generate();
         let t2 = Id::generate();
-        let mut doc = Document::load("---\ndocument: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::entity("document: {}\n", "");
 
         doc.join_thread(t1);
         doc.join_thread(t2);
@@ -1329,8 +1429,8 @@ mod tests {
     #[test]
     fn leaving_last_thread_keeps_message_with_sender() {
         let t = Id::generate();
-        let text = format!("---\nmessage:\n  sender: Jane\n  threads: [{t}]\n---\n");
-        let mut doc = Document::load(text, FileFormat::Markdown);
+        let yaml = format!("message:\n  sender: Jane\n  threads: [{t}]\n");
+        let mut doc = Document::entity(&yaml, "");
         doc.leave_thread(&t);
         let message = doc.roles().message.as_ref().unwrap();
         assert!(message.threads.is_empty());
@@ -1341,8 +1441,8 @@ mod tests {
     #[test]
     fn leaving_a_topic_updates_the_envelope() {
         let (p1, p2) = (Id::generate(), Id::generate());
-        let text = format!("---\ndocument: {{}}\ntopics: [{p1}, {p2}]\n---\n");
-        let mut doc = Document::load(text, FileFormat::Markdown);
+        let yaml = format!("document: {{}}\ntopics: [{p1}, {p2}]\n");
+        let mut doc = Document::entity(&yaml, "");
         doc.leave_topic(&p1);
         assert_eq!(doc.topics(), [p2]);
         assert!(doc.is_dirty());
@@ -1358,7 +1458,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn starring_round_trips_and_unstarring_drops_the_key() {
-        let mut doc = Document::load("---\ntopic: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::entity("topic: {}\n", "");
         assert!(!doc.starred());
 
         doc.set_starred(true);
@@ -1377,7 +1477,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn archiving_round_trips_and_unarchiving_drops_the_key() {
-        let mut doc = Document::load("---\ntopic: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::entity("topic: {}\n", "");
         assert!(!doc.archived());
 
         doc.set_archived(true);
@@ -1396,7 +1496,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn a_link_is_replaced_and_unlinking_drops_the_key() {
-        let mut doc = Document::load("---\ntask: {}\n---\n".into(), FileFormat::Markdown);
+        let mut doc = Document::entity("task: {}\n", "");
         assert_eq!(doc.linked_to(), None);
 
         let (a, b) = (Id::generate(), Id::generate());
@@ -1416,34 +1516,25 @@ mod tests {
             !doc.save().unwrap().contains("linked-to"),
             "unlinking removes the key"
         );
-
-        let mut plain = Document::load("Body\n".into(), FileFormat::Markdown);
-        plain.set_link(None);
-        assert!(
-            !plain.is_dirty(),
-            "no frontmatter is made to remove nothing"
-        );
     }
 
     // ------------------------------------------------------------------------
     #[test]
     fn invalid_yaml_degrades_to_plain_document() {
-        let text = ": [ broken\n";
-        let (envelope, body, err) = parse_document(FileFormat::YAML, text);
+        let text = ": [ broken\navelor:\n";
+        let (envelope, body, state) = parse_document(FileFormat::YAML, text);
         assert!(envelope.is_none());
         assert_eq!(body, text);
-        assert!(err.is_err());
+        assert!(matches!(state, State::Broken(_)));
     }
 
     // ------------------------------------------------------------------------
     #[test]
     fn what_names_a_document_without_a_title() {
-        let doc = |front: &str, body: &str| {
-            Document::load(format!("---\n{front}\n---\n{body}"), FileFormat::Markdown)
-        };
+        let doc = |front: &str, body: &str| Document::entity(&format!("{front}\n"), body);
         let email = "email:\n  subject: Lease";
         let file = "document:\n  original:\n    name: Scan 7.pdf";
-        let scan = "document: {}\nscan:\n  origin: [2026/a.jpg, b.jpg]";
+        let scan = "document: {}\nvia:\n  scan:\n    origin: [2026/a.jpg, b.jpg]";
         let cases = [
             (
                 "title: Mine\nemail:\n  subject: Lease",

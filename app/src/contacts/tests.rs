@@ -28,35 +28,35 @@ fn vault(gus_source: &str) -> Vec<(&'static str, String)> {
         (
             "Contacts/Gus.md",
             format!(
-                "---\nid: {GUS}\ntitle: Gus Pappas\n{gus_source}contact:\n  type: person\n  \
-                 phone:\n  - +1-555-0111\n---\nNeighbour.\n"
+                "---\ntitle: Gus Pappas\ncontact:\n  type: person\n  phone: +1-555-0111\n\
+                 {gus_source}avelor:\n  id: {GUS}\n---\nNeighbour.\n"
             ),
         ),
         (
             "Contacts/Gus P.md",
             format!(
-                "---\nid: {GUS_P}\ntitle: Gus P\ntopics: [{TOPIC}]\ntags: [pets]\n\
-                 remote:\n  account: {GOOGLE}\n  remote:\n  - resource-name: people/g2\n  \
-                 - etag: e2\ncontact:\n  type: person\n  circle: close\n  \
-                 email: [gus@example.net]\n  phone: [+1-555-0111]\n  merged: [{GUSTAV}]\n---\n\
-                 Has a dog.\n"
+                "---\ntitle: Gus P\ntags: [pets]\ntopics: {TOPIC}\ncontact:\n  type: person\n\
+                 \x20 circle: close\n  email: [gus@example.net]\n  phone: [+1-555-0111]\n\
+                 \x20 merged: [{GUSTAV}]\nvia:\n  remote:\n    account: {GOOGLE}\n    remote:\n\
+                 \x20   - resource-name: people/g2\n    - etag: e2\navelor:\n  id: {GUS_P}\n\
+                 ---\nHas a dog.\n"
             ),
         ),
         (
             "Contacts/Vet.md",
             format!(
-                "---\nid: {VET}\ntitle: Springfield Vet Clinic\ncontact:\n  \
-                 type: org\n---\n"
+                "---\ntitle: Springfield Vet Clinic\ncontact:\n  type: org\navelor:\n\
+                 \x20 id: {VET}\n---\n"
             ),
         ),
         (
             "Topics/Garden.md",
-            format!("---\nid: {TOPIC}\ntitle: Garden\ntopic: {{}}\n---\n"),
+            format!("---\ntitle: Garden\ntopic: {{}}\navelor:\n  id: {TOPIC}\n---\n"),
         ),
     ]
 }
 
-const CREATED: &str = "created:\n  by: Alex\n";
+const CREATED: &str = "via:\n  created:\n    by: Alex\n";
 
 // ----------------------------------------------------------------------------
 fn file(h: &Harness, path: &str) -> String {
@@ -84,11 +84,11 @@ fn a_merge_joins_the_other_into_the_kept_contact_and_trashes_it() {
     let gus = file(&h, "Contacts/Gus.md");
     for part in [
         "title: Gus Pappas\n",
-        &format!("topics:\n- {TOPIC}\n"),
+        &format!("topics: {TOPIC}\n"),
         "tags:\n- pets\n",
         "  circle: close\n",
-        "  email:\n  - gus@example.net\n",
-        "  phone:\n  - +1-555-0111\n",
+        "  email: gus@example.net\n",
+        "  phone: +1-555-0111\n",
         &format!("  merged:\n  - {GUS_P}\n  - {GUSTAV}\n"),
         "---\nNeighbour.\n\nHas a dog.\n",
     ] {
@@ -146,8 +146,8 @@ fn one_undo_brings_the_other_back_as_it_was() {
     // Without Google's links: an undo keeps the source block they are in.
     let mut files = vault("");
     files[1].1 = format!(
-        "---\nid: {GUS_P}\ntitle: Gus P\ntags: [pets]\ncontact:\n  type: person\n  \
-         email: [gus@example.net]\n---\nHas a dog.\n"
+        "---\ntitle: Gus P\ntags: [pets]\ncontact:\n  type: person\n\
+         \x20 email: [gus@example.net]\navelor:\n  id: {GUS_P}\n---\nHas a dog.\n"
     );
     let mut h = Harness::with_vault("contacts-merge-undo", &files);
     let sent = undoes(
@@ -163,13 +163,13 @@ fn one_undo_brings_the_other_back_as_it_was() {
 #[test]
 fn the_kept_contact_takes_the_others_google_links_of_its_account() {
     let source = format!(
-        "remote:\n  account: {GOOGLE}\n  remote:\n  - resource-name: people/g1\n  - etag: e1\n"
+        "via:\n  remote:\n    account: {GOOGLE}\n    remote:\n    - resource-name: people/g1\n    - etag: e1\n"
     );
     let mut h = Harness::with_vault("contacts-merge-links", &vault(&source));
     h.call("contacts_merge", args(json!({})));
     let gus = file(&h, "Contacts/Gus.md");
-    let links = "  remote:\n  - resource-name: people/g1\n  - etag: e1\n  \
-                 - resource-name: people/g2\n  - etag: e2\n";
+    let links = "    remote:\n    - resource-name: people/g1\n    - etag: e1\n    \
+                 - resource-name: people/g2\n    - etag: e2\n";
     assert!(gus.contains(links), "{gus}");
 }
 
@@ -180,8 +180,8 @@ fn a_contact_made_in_the_app_becomes_the_google_accounts_by_staying() {
     h.call("contacts_merge", args(json!({})));
     let gus = file(&h, "Contacts/Gus.md");
     let remote = format!(
-        "remote:\n  account: {GOOGLE}\n  remote:\n  - resource-name: people/g2\n  - etag: e2\n  \
-         by: Alex\n"
+        "via:\n  remote:\n    account: {GOOGLE}\n    remote:\n\
+         \x20   - resource-name: people/g2\n    - etag: e2\n    by: Alex\n"
     );
     assert!(gus.contains(&remote), "{gus}");
 }
@@ -189,8 +189,9 @@ fn a_contact_made_in_the_app_becomes_the_google_accounts_by_staying() {
 // ----------------------------------------------------------------------------
 #[test]
 fn a_link_of_another_account_is_dropped() {
-    let source =
-        format!("remote:\n  account: {OTHER_GOOGLE}\n  remote:\n  - resource-name: people/x\n");
+    let source = format!(
+        "via:\n  remote:\n    account: {OTHER_GOOGLE}\n    remote:\n    - resource-name: people/x\n"
+    );
     let mut h = Harness::with_vault("contacts-merge-other-account", &vault(&source));
     h.call("contacts_merge", args(json!({})));
     let gus = file(&h, "Contacts/Gus.md");
@@ -273,7 +274,7 @@ fn the_others_photo_goes_to_the_trash_with_it_and_comes_back_with_undo() {
     // Without Google's links: an undo keeps the source block they are in.
     let mut files = vault("");
     files[1].1 = format!(
-        "---\nid: {GUS_P}\ntitle: Gus P\ncontact:\n  type: person\n  photo: Gus P.jpg\n---\n"
+        "---\ntitle: Gus P\ncontact:\n  type: person\n  photo: Gus P.jpg\navelor:\n  id: {GUS_P}\n---\n"
     );
     files.push(("Contacts/Gus P.jpg", "jpeg".into()));
     let mut h = Harness::with_vault("contacts-merge-photo", &files);
@@ -290,11 +291,9 @@ fn the_others_photo_goes_to_the_trash_with_it_and_comes_back_with_undo() {
 #[test]
 fn the_kept_contact_takes_the_others_photo_when_picked_in_the_same_step() {
     let mut files = vault("");
-    files[0].1 = files[0]
-        .1
-        .replace("0111\n---", "0111\n  photo: Gus.jpg\n---");
+    files[0].1 = files[0].1.replace("0111\n", "0111\n  photo: Gus.jpg\n");
     files[1].1 = format!(
-        "---\nid: {GUS_P}\ntitle: Gus P\ncontact:\n  type: person\n  photo: Gus P.jpg\n---\n"
+        "---\ntitle: Gus P\ncontact:\n  type: person\n  photo: Gus P.jpg\navelor:\n  id: {GUS_P}\n---\n"
     );
     files.push(("Contacts/Gus.jpg", "mine".into()));
     files.push(("Contacts/Gus P.jpg", "theirs".into()));
@@ -311,6 +310,9 @@ fn the_kept_contact_takes_the_others_photo_when_picked_in_the_same_step() {
 
 // ----------------------------------------------------------------------------
 const TASK: &str = "01a0e1cc-a24c-7490-82fe-e75669985d10";
+const BBQ: &str = "01a0e1cc-a24c-7490-82fe-e75669985d12";
+const DECEMBER: &str = "01a0e1cc-a24c-7490-82fe-e75669985d13";
+const ASK: &str = "01a0e1cc-a24c-7490-82fe-e75669985d14";
 
 // ----------------------------------------------------------------------------
 /// The vault with entries naming Gustav, merged into Gus P before, in each
@@ -321,26 +323,27 @@ fn naming_gustav() -> Vec<(&'static str, String)> {
         (
             "Tasks/Call.md",
             format!(
-                "---\nid: {TASK}\ntitle: Call\nlinked-to: {GUSTAV}\ncreated:\n  by: '@{GUSTAV}'\n\
-                 task:\n  assignee: '@{GUSTAV}'\n---\nAsk [Gustav](id:{GUSTAV}) or @{GUSTAV}.\n"
+                "---\ntitle: Call\nlinked-to: {GUSTAV}\ntask:\n  assignee: '@{GUSTAV}'\n\
+                 via:\n  created:\n    by: '@{GUSTAV}'\navelor:\n  id: {TASK}\n---\n\
+                 Ask [Gustav](id:{GUSTAV}) or @{GUSTAV}.\n"
             ),
         ),
         (
             "Events/BBQ.md",
-            format!("---\ntitle: BBQ\nevent:\n  guests: ['@{GUSTAV}', Ana]\n---\n"),
+            format!("---\ntitle: BBQ\nevent:\n  guests: ['@{GUSTAV}', Ana]\navelor:\n  id: {BBQ}\n---\n"),
         ),
         (
             "Bank/December.md",
             format!(
                 "---\ntitle: December\nstatement:\n  transactions:\n  - amount: -20\n    \
-                 sender: '@{GUSTAV}'\n    linked-to: {GUSTAV}\n---\n"
+                 sender: '@{GUSTAV}'\n    linked-to: {GUSTAV}\navelor:\n  id: {DECEMBER}\n---\n"
             ),
         ),
         (
             "Chats/Ask.md",
             format!(
                 "---\ntitle: Ask\nconversation:\n  messages:\n  - sender: '@{GUSTAV}'\n    \
-                 content: About [Gustav](id:{GUSTAV})\n    read: [{GUSTAV}]\n---\n"
+                 content: About [Gustav](id:{GUSTAV})\n    read: [{GUSTAV}]\navelor:\n  id: {ASK}\n---\n"
             ),
         ),
     ]);
@@ -408,7 +411,7 @@ fn an_alias_named_by_an_entry_it_cant_write_is_kept() {
     let mut files = vault(CREATED);
     files.push((
         "Tasks/Call.md",
-        format!("---\nid: {TASK}\ntitle: Call\ntask:\n  assignee: '@{GUSTAV}'\n---\n"),
+        format!("---\ntitle: Call\ntask:\n  assignee: '@{GUSTAV}'\navelor:\n  id: {TASK}\n---\n"),
     ));
     files.push(("Notes/Old.md", format!("See [Gustav](id:{GUSTAV}).\n")));
     let mut h = Harness::with_vault("contacts-tidy-kept", &files);
@@ -435,9 +438,10 @@ const TRIP: &str = "01a0e1cc-a24c-7490-82fe-e75669985d11";
 fn a_fact_and_a_key_the_app_keeps_unread_name_the_kept_contact_too() {
     let mut files = vault(CREATED);
     let trip = format!(
-        "---\nid: {TRIP}\ntitle: Trip\ntopic:\n  blueprint: travel\n  facts:\n    \
-         home: Springfield\n    travelers: ['@{GUSTAV}', '@{GUS}']\n    \
-         note: With @{GUSTAV}, {GUSTAV}-ish\nholders: ['@{GUSTAV}']\nchecked-by: {GUSTAV}\n---\n"
+        "---\ntitle: Trip\ntopic:\n  blueprint: travel\n  facts:\n\
+         \x20   home: Springfield\n    travelers: ['@{GUSTAV}', '@{GUS}']\n\
+         \x20   note: With @{GUSTAV}, {GUSTAV}-ish\nholders: ['@{GUSTAV}']\n\
+         checked-by: {GUSTAV}\navelor:\n  id: {TRIP}\n---\n"
     );
     files.push(("Topics/Trip.md", trip.clone()));
     let mut h = Harness::with_vault("contacts-tidy-facts", &files);
@@ -466,11 +470,11 @@ fn an_alias_that_is_an_entitys_id_again_is_only_dropped() {
     let mut files = vault(CREATED);
     files.push((
         "Contacts/Gustav.md",
-        format!("---\nid: {GUSTAV}\ntitle: Gustav\ncontact:\n  type: person\n---\n"),
+        format!("---\ntitle: Gustav\ncontact:\n  type: person\navelor:\n  id: {GUSTAV}\n---\n"),
     ));
     files.push((
         "Tasks/Call.md",
-        format!("---\nid: {TASK}\ntitle: Call\ntask:\n  assignee: '@{GUSTAV}'\n---\n"),
+        format!("---\ntitle: Call\ntask:\n  assignee: '@{GUSTAV}'\navelor:\n  id: {TASK}\n---\n"),
     ));
     let mut h = Harness::with_vault("contacts-tidy-own", &files);
     let sent = h.call("contacts_tidy", json!({}));
