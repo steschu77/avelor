@@ -73,12 +73,21 @@ struct Run {
 }
 
 // ----------------------------------------------------------------------------
+/// How far the opened vault is.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum VaultState {
+    Indexing,
+    /// Every file was read.
+    Open,
+}
+
+// ----------------------------------------------------------------------------
 /// The vault being opened, as the page sees it (the `vault` event): its
 /// folder's name and path, and the files the indexing found.
 #[derive(Clone, Serialize)]
 struct VaultInfo {
-    /// `indexing`, then `open` once every file was read.
-    state: &'static str,
+    state: VaultState,
     name: String,
     path: String,
     total: usize,
@@ -149,7 +158,7 @@ impl App {
         match &event {
             IndexEvent::Start { name, path, total } => {
                 let vault = VaultInfo {
-                    state: "indexing",
+                    state: VaultState::Indexing,
                     name: name.clone(),
                     path: path.clone(),
                     total: *total,
@@ -186,7 +195,7 @@ impl App {
                     let (path, total) = (&vault.path, vault.total);
                     log::info!("Indexed {path}: {total} files, {failed} unreadable, in {ms} ms");
                     let open = VaultInfo {
-                        state: "open",
+                        state: VaultState::Open,
                         ..vault
                     };
                     self.post_event("vault", open);

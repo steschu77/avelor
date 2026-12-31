@@ -283,6 +283,29 @@ pub struct AiAccount {
 }
 
 // ----------------------------------------------------------------------------
+/// Whether an AI account can be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum AiStatus {
+    /// Of a provider with a key.
+    Key(ConnectionStatus),
+    /// Of a server that takes none (Ollama).
+    Server(ServerStatus),
+}
+
+// ----------------------------------------------------------------------------
+/// Whether a server answered when it was last asked for its models.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ServerStatus {
+    Running,
+    #[serde(rename = "not running")]
+    NotRunning,
+    /// Not asked yet.
+    Unknown,
+}
+
+// ----------------------------------------------------------------------------
 /// What the page gets per AI account (the `account` event).
 #[derive(Serialize)]
 pub struct AiAccountMeta<'a> {
@@ -295,7 +318,7 @@ pub struct AiAccountMeta<'a> {
     pub variable: Option<&'static str>,
     pub address: &'a str,
     /// See `AiAccount::status`.
-    pub status: &'static str,
+    pub status: AiStatus,
     pub connected: Option<DateTime>,
     pub offered: &'a [String],
     /// The offered models' prices, where known (`Client::price`): what the
@@ -443,19 +466,16 @@ impl AiAccount {
     }
 
     // ------------------------------------------------------------------------
-    /// Key providers: `connected`, `disconnected` or `reconnect`
-    /// (`ConnectionStatus`). Ollama: `running` or `not running` after a
-    /// model listing, `unknown` before.
-    pub fn status(&self) -> &'static str {
+    pub fn status(&self) -> AiStatus {
         if !self.uses_key() {
-            return match self.reachable {
-                Some(true) => "running",
-                Some(false) => "not running",
-                None => "unknown",
-            };
+            return AiStatus::Server(match self.reachable {
+                Some(true) => ServerStatus::Running,
+                Some(false) => ServerStatus::NotRunning,
+                None => ServerStatus::Unknown,
+            });
         }
         let disconnected = self.settings.disconnected.is_some();
-        ConnectionStatus::of(self.key.is_some(), disconnected).name()
+        AiStatus::Key(ConnectionStatus::of(self.key.is_some(), disconnected))
     }
 
     // ------------------------------------------------------------------------
@@ -714,7 +734,7 @@ pub(crate) fn load(
         }
     }
     log::info!(
-        "Loaded AI account {} ({provider}, {})",
+        "Loaded AI account {} ({provider}, {:?})",
         path.display(),
         account.status()
     );
@@ -1019,7 +1039,11 @@ note: top-level kept
         let dirs = Dirs::new();
         fs::write(dirs.folder.join("openai.yaml"), OPENAI).unwrap();
         let mut account = dirs.load("openai.yaml");
-        assert_eq!(account.status(), "reconnect", "no key, no mark");
+        assert_eq!(
+            account.status(),
+            AiStatus::Key(ConnectionStatus::Reconnect),
+            "no key, no mark"
+        );
         account.set_credentials(Some(Key::Stored("sk-new-key-0123456789".into())), None);
         account.settings.offered.push("gpt-5".into());
         account.save(&dirs.secrets).unwrap();
@@ -1039,7 +1063,7 @@ note: top-level kept
             again.key.as_ref().map(Key::text),
             Some("sk-new-key-0123456789")
         );
-        assert_eq!(again.status(), "connected");
+        assert_eq!(again.status(), AiStatus::Key(ConnectionStatus::Connected));
         assert_eq!(
             again.settings.offered.last().map(String::as_str),
             Some("gpt-5")
@@ -1056,7 +1080,7 @@ note: top-level kept
         fs::write(dirs.folder.join("openai.yaml"), OPENAI).unwrap();
         let env = EnvKeys::holding(Provider::OpenAi, "sk-from-the-env-0123");
         let mut account = dirs.load_with("openai.yaml", &env);
-        assert_eq!(account.status(), "connected");
+        assert_eq!(account.status(), AiStatus::Key(ConnectionStatus::Connected));
         let meta = account.meta();
         assert_eq!(meta.key.as_deref(), Some("sk-…0123"));
         assert_eq!(meta.variable, Some("OPENAI_API_KEY"));
@@ -1068,7 +1092,10 @@ note: top-level kept
         assert!(!dirs.key(account.id()).exists(), "never written");
 
         let other = EnvKeys::holding(Provider::Anthropic, "sk-ant-0123456789");
-        assert_eq!(dirs.load_with("openai.yaml", &other).status(), "reconnect");
+        assert_eq!(
+            dirs.load_with("openai.yaml", &other).status(),
+            AiStatus::Key(ConnectionStatus::Reconnect)
+        );
     }
 
     // ------------------------------------------------------------------------
@@ -1087,7 +1114,10 @@ note: top-level kept
         let mut taken = dirs.load_with("openai.yaml", &env);
         taken.disconnect(&dirs.secrets).unwrap();
         let disconnected = dirs.load_with("openai.yaml", &env);
-        assert_eq!(disconnected.status(), "disconnected");
+        assert_eq!(
+            disconnected.status(),
+            AiStatus::Key(ConnectionStatus::Disconnected)
+        );
         assert_eq!(disconnected.meta().key, None);
     }
 
@@ -1122,7 +1152,10 @@ note: top-level kept
         let text = fs::read_to_string(dirs.folder.join("openai.yaml")).unwrap();
         assert!(text.contains("disconnected:"), "{text}");
         let reloaded = dirs.load("openai.yaml");
-        assert_eq!((reloaded.id(), reloaded.status()), (id, "disconnected"));
+        assert_eq!(
+            (reloaded.id(), reloaded.status()),
+            (id, AiStatus::Key(ConnectionStatus::Disconnected))
+        );
 
         reloaded.remove(&dirs.secrets).unwrap();
         let left: Vec<_> = fs::read_dir(&dirs.folder).unwrap().collect();
@@ -1233,7 +1266,7 @@ note: top-level kept
         assert_eq!(ollama.settings.address, None);
         ollama.set_credentials(None, Some("http://nas:11434".into()));
         assert_eq!(ollama.address(), "http://nas:11434");
-        assert!(!ollama.uses_key() && ollama.status() == "unknown");
+        assert!(!ollama.uses_key() && ollama.status() == AiStatus::Server(ServerStatus::Unknown));
     }
 
     // ------------------------------------------------------------------------

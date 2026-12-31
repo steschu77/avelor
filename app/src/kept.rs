@@ -172,9 +172,12 @@ fn bytes_under(dir: &Path) -> u64 {
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };
-    let bytes = |entry: fs::DirEntry| match is_dir(&entry) {
-        true => bytes_under(&entry.path()),
-        false => entry.metadata().map_or(0, |file| file.len()),
+    let bytes = |entry: fs::DirEntry| {
+        if is_dir(&entry) {
+            bytes_under(&entry.path())
+        } else {
+            entry.metadata().map_or(0, |file| file.len())
+        }
     };
     entries.flatten().map(bytes).sum()
 }

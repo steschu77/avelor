@@ -491,10 +491,10 @@ fn inflate_zlib(dst: &mut Vec<u8>, src: &[u8], limit: usize) -> Result<(), Error
         _ => return Err(Error::Underflow),
     };
     let valid = header % 31 == 0 && src[0] & 0x0f == 8;
-    let skip = match valid {
-        true if src[1] & 0x20 != 0 => 6,
-        true => 2,
-        false => 0,
+    let skip = match (valid, src.get(1)) {
+        (true, Some(flg)) if flg & 0x20 != 0 => 6,
+        (true, _) => 2,
+        (false, _) => 0,
     };
     inflate(dst, src.get(skip..).unwrap_or_default(), limit)
 }

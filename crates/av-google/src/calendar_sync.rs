@@ -964,9 +964,10 @@ fn delete_one(
         DeleteOutcome::Gone => Ok(PushOutcome::Gone),
         DeleteOutcome::Conflict => {
             let remote = calendar::get_event(client, cancel, calendar_id, rid)?;
-            Ok(match is_cancelled(&remote) {
-                true => PushOutcome::Gone,
-                false => PushOutcome::Back(Box::new(remote)),
+            Ok(if is_cancelled(&remote) {
+                PushOutcome::Gone
+            } else {
+                PushOutcome::Back(Box::new(remote))
             })
         }
     }

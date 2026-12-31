@@ -138,9 +138,10 @@ impl EmailText {
     /// The level it is asked at: Lite for one filled in (`fill`), else
     /// `level`.
     pub fn level(&self, level: AnalysisLevel) -> AnalysisLevel {
-        match self.fill {
-            true => AnalysisLevel::Lite,
-            false => level,
+        if self.fill {
+            AnalysisLevel::Lite
+        } else {
+            level
         }
     }
 }

@@ -88,16 +88,13 @@ pub fn close_ready(app: &mut App, req: Req, answer: Answer) {
     }
     app.close.asked = None;
     req.ok(());
-    match ready {
-        true => {
-            log::info!("Close {id}: the page is ready");
-            app.close_journals();
-            app.ui().close_window();
-        }
-        false => {
-            app.close.removing = false;
-            log::info!("Close {id}: not ready, a file changed outside the app");
-        }
+    if ready {
+        log::info!("Close {id}: the page is ready");
+        app.close_journals();
+        app.ui().close_window();
+    } else {
+        app.close.removing = false;
+        log::info!("Close {id}: not ready, a file changed outside the app");
     }
 }
 

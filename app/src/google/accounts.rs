@@ -671,10 +671,10 @@ pub(crate) fn load(path: &Path, value: Value, secrets: &Path, oauth: &OAuth) -> 
         Err(_) => {}
     }
     log::info!(
-        "Loaded account {} ({}, {}): {}",
+        "Loaded account {} ({}, {:?}): {}",
         path.display(),
         account.email().unwrap_or("no email"),
-        account.status().name(),
+        account.status(),
         describe_scope(&account.file.google.scope())
     );
     Ok(account)

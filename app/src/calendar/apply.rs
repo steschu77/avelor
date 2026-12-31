@@ -259,9 +259,10 @@ fn apply_effect(
                 instances: &exceptions,
                 remote_calendar_id: &remote_calendar_id,
             };
-            match restore_event(app, sync, id, &path, back)? {
-                true => counts.restored += 1,
-                false => counts.created += 1,
+            if restore_event(app, sync, id, &path, back)? {
+                counts.restored += 1
+            } else {
+                counts.created += 1
             }
         }
         Effect::SetSyncToken { token, time_min } => {

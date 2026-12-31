@@ -147,9 +147,10 @@ pub fn disconnect_account(app: &mut App, req: Req, id: Id) {
 /// one. Answered after `account_removed`.
 pub fn remove_account(app: &mut App, req: Req, id: Id) {
     log::info!("Removing account {id}");
-    let removed = match app.ai.contains(id) {
-        true => app.ai.remove(id),
-        false => app.google.remove(id),
+    let removed = if app.ai.contains(id) {
+        app.ai.remove(id)
+    } else {
+        app.google.remove(id)
     };
     match &removed {
         Ok(()) => {
@@ -167,6 +168,7 @@ mod tests {
     use serde_json::Value as Json;
 
     use super::*;
+    use crate::config::files::ConnectionStatus;
     use crate::testing::{Harness, parse, shape};
 
     const GOOGLE_ID: &str = "01a0e1cc-a24c-7490-82fe-e75669985b24";
@@ -235,21 +237,25 @@ mod tests {
         );
 
         assert_eq!(google.len(), 1);
-        assert_eq!(google[0].status().name(), "connected");
+        assert_eq!(google[0].status(), ConnectionStatus::Connected);
         let kinds: Vec<_> = ai
             .iter()
-            .map(|a| (a.provider().as_str(), a.status()))
+            .map(|a| (a.provider().as_str(), json!(a.status())))
             .collect();
-        assert_eq!(kinds, [("ollama", "unknown"), ("openai", "connected")]);
+        assert_eq!(
+            kinds,
+            [("ollama", json!("unknown")), ("openai", json!("connected"))]
+        );
     }
 
     // ------------------------------------------------------------------------
     /// A harness whose vault has a Google account (with a token, unless
     /// `disconnected`) and an OpenAI account with a key.
     fn with_accounts(name: &str, disconnected: bool) -> Harness {
-        let extra = match disconnected {
-            true => "  disconnected: 2026-10-01T08:00:00Z\n",
-            false => "",
+        let extra = if disconnected {
+            "  disconnected: 2026-10-01T08:00:00Z\n"
+        } else {
+            ""
         };
         let note =
             "---\nid: 01a0e1cc-a24c-7490-82fe-e75669985b40\ndocument: {}\ntitle: Note\n---\n";

@@ -203,9 +203,10 @@ pub fn read(
         Kind::Pdf => read_pdf(engine, cancel, name, data, &mut on_words)?,
         _ => text_of(kind, &data).trim().to_string(),
     };
-    match text.is_empty() {
-        true => Err(ReadError::NoText),
-        false => Ok(text),
+    if text.is_empty() {
+        Err(ReadError::NoText)
+    } else {
+        Ok(text)
     }
 }
 
@@ -251,9 +252,10 @@ fn facts_of(page: &av_pdf::Page, takes_pdf: bool) -> PageFacts {
     if page.usable() {
         PageFacts::Text
     } else if let Some(scan) = &page.scan {
-        match takes_pdf && scan.jpeg.len() > MAX_PAGE_IMAGE {
-            true => PageFacts::Other,
-            false => PageFacts::Jpeg,
+        if takes_pdf && scan.jpeg.len() > MAX_PAGE_IMAGE {
+            PageFacts::Other
+        } else {
+            PageFacts::Jpeg
         }
     } else if page.cover < av_pdf::SCAN_COVER && mapped {
         PageFacts::Text
@@ -297,9 +299,12 @@ fn read_pdf(
     on_words: &mut impl FnMut(usize),
 ) -> Result<String, ReadError> {
     let pages = Document::parse(&data).and_then(|doc| {
-        let page = |i| match cancel.is_cancelled() {
-            true => Err(Error::Cancelled),
-            false => doc.page(i),
+        let page = |i| {
+            if cancel.is_cancelled() {
+                Err(Error::Cancelled)
+            } else {
+                doc.page(i)
+            }
         };
         (0..doc.page_count())
             .map(page)

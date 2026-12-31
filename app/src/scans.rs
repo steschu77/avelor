@@ -79,17 +79,26 @@ impl ScanState {
     }
 
     // ------------------------------------------------------------------------
-    /// `queued` or `reading` while the read of `watch` has the file `name`.
-    fn status(&self, watch: Id, name: &str) -> Option<&'static str> {
+    /// Where the file `name` stands in the read of `watch`, while it has it.
+    fn status(&self, watch: Id, name: &str) -> Option<FileStatus> {
         let read = self.read.as_ref().filter(|r| r.watch == watch)?;
         if read.queue.current().is_some_and(|current| current == name) {
-            Some("reading")
+            Some(FileStatus::Reading)
         } else if read.queue.waiting().any(|queued| queued == name) {
-            Some("queued")
+            Some(FileStatus::Queued)
         } else {
             None
         }
     }
+}
+
+// ----------------------------------------------------------------------------
+/// Where a file stands in a read.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum FileStatus {
+    Queued,
+    Reading,
 }
 
 // ----------------------------------------------------------------------------
@@ -118,7 +127,7 @@ struct FileInfo<'a> {
     /// What it read to, if it was read as it is now.
     read: Option<PageRead<'a>>,
     /// `queued` or `reading` while a read has it.
-    status: Option<&'static str>,
+    status: Option<FileStatus>,
 }
 
 // ----------------------------------------------------------------------------

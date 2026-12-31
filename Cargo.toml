@@ -28,6 +28,7 @@ windows = "0.62.2"
 collapsible_if = "allow"
 collapsible_else_if = "allow"
 excessive_precision = "allow"
+match_bool = "warn"
 
 [profile.release]
 opt-level = "z"           # Optimize for size instead of speed

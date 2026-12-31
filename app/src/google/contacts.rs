@@ -637,9 +637,10 @@ fn write_import(
             }
         }
         for id in unlink {
-            let outcome = match linked_to(index, &id, account) {
-                true => index.edit(&id, changes, |doc| unlink_from(doc, account)),
-                false => Err(Error::NotFound),
+            let outcome = if linked_to(index, &id, account) {
+                index.edit(&id, changes, |doc| unlink_from(doc, account))
+            } else {
+                Err(Error::NotFound)
             };
             match outcome {
                 Ok(SaveOutcome::Saved) => done.unlinked += 1,
@@ -655,9 +656,10 @@ fn write_import(
             }
         }
         for id in trash {
-            let outcome = match linked_to(index, &id, account) {
-                true => index.delete(&id, changes),
-                false => Err(Error::NotFound),
+            let outcome = if linked_to(index, &id, account) {
+                index.delete(&id, changes)
+            } else {
+                Err(Error::NotFound)
             };
             match outcome {
                 Ok(SaveOutcome::Saved) => done.trashed += 1,

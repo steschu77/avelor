@@ -99,16 +99,6 @@ impl ConnectionStatus {
             (false, false) => ConnectionStatus::Reconnect,
         }
     }
-
-    // ------------------------------------------------------------------------
-    /// The name used in messages to the page.
-    pub fn name(self) -> &'static str {
-        match self {
-            ConnectionStatus::Connected => "connected",
-            ConnectionStatus::Disconnected => "disconnected",
-            ConnectionStatus::Reconnect => "reconnect",
-        }
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -211,7 +201,6 @@ mod tests {
         assert_eq!(ConnectionStatus::of(true, true), Connected);
         assert_eq!(ConnectionStatus::of(false, true), Disconnected);
         assert_eq!(ConnectionStatus::of(false, false), Reconnect);
-        assert_eq!(Reconnect.name(), "reconnect");
     }
 
     // ------------------------------------------------------------------------

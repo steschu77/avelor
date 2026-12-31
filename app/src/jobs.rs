@@ -84,12 +84,25 @@ impl Jobs {
 }
 
 // ----------------------------------------------------------------------------
+/// Where a job stands, as the page shows it.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum JobState {
+    Running,
+    /// Asked to pause, with a step still running.
+    Pausing,
+    Paused,
+    Stopping,
+    Done,
+}
+
+// ----------------------------------------------------------------------------
 /// `job`: a job started, made progress, is paused or stopping, or ended.
 #[derive(Serialize)]
 struct JobEvent<'a> {
     id: Id,
     label: &'a Text,
-    state: &'static str,
+    state: JobState,
     done: usize,
     total: usize,
     /// The summary of an ended job, its parts: what it did, or why it
@@ -168,11 +181,11 @@ impl Wrote {
 /// The `job` event's data for `job` as it is now.
 fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> serde_json::Value {
     let state = match &job.paused {
-        _ if ended => "done",
-        _ if job.stopping => "stopping",
-        Some(pause) if pause.resting => "paused",
-        Some(_) => "pausing",
-        None => "running",
+        _ if ended => JobState::Done,
+        _ if job.stopping => JobState::Stopping,
+        Some(pause) if pause.resting => JobState::Paused,
+        Some(_) => JobState::Pausing,
+        None => JobState::Running,
     };
     let stoppable = !ended && !job.stopping && job.kind.stop.is_some();
     let event = JobEvent {
@@ -182,7 +195,7 @@ fn event(id: Id, job: &Job, summary: &[Text], ended: bool, answered: bool) -> se
         done: job.done,
         total: job.total,
         summary,
-        waiting: job.waiting.as_ref().filter(|_| state == "running"),
+        waiting: job.waiting.as_ref().filter(|_| state == JobState::Running),
         why: job.paused.as_ref().and_then(|pause| pause.why.as_ref()),
         stoppable,
         pausable: stoppable && job.kind.resume.is_some(),

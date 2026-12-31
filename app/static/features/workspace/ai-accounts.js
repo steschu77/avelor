@@ -20,7 +20,9 @@ import {
 import { checkButton, setCheck } from '../../ui/check.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { vaultButtons } from '../welcome.js';
-import { fieldEditKey, fieldEdits, fillPenField, penField } from '../../ui/field.js';
+import {
+  checkFieldEdit, endFieldEdit, fillPenField, forgetFieldEdits, isFieldChecking, penField, resumeFieldEdit,
+} from '../../ui/field.js';
 import {
   AI_PROVIDERS, CLASSIFICATIONS, aiHost, aiModelOf, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
 } from './models.js';
@@ -67,9 +69,7 @@ function aiAccountRemoved(id) {
   aiModels.delete(id);
   aiSettingsDrafts.forget(id);
   aiTests.delete(id);
-  for (const key of fieldEdits.keys()) {
-    if (key.startsWith(`${id}\n`)) fieldEdits.delete(key);
-  }
+  forgetFieldEdits(id);
 }
 
 // What to show for a failed AI account call; null for one that was
@@ -129,7 +129,7 @@ function aiUsersOf(account, model) {
 // Show a new account's pane, its required field ready for input.
 function aiStartDraft(kind) {
   const draft = `new:${kind}`;
-  for (const field of ['key', 'address']) fieldEdits.delete(fieldEditKey(draft, field));
+  for (const field of ['key', 'address']) endFieldEdit(draft, field);
   selected = draft;
   focusDraft = true;
   render();
@@ -138,34 +138,25 @@ function aiStartDraft(kind) {
 // Check and store a key or address (`field`) of `account` (an id, or
 // 'new:<kind>' for a new account). A newer check supersedes a running one.
 function aiConnect(account, field, value) {
-  if (aiConnecting) {
-    const running = fieldEdits.get(fieldEditKey(aiConnecting.account, aiConnecting.field));
-    if (running) running.checking = false;
-  }
+  if (aiConnecting) resumeFieldEdit(aiConnecting.account, aiConnecting.field);
   const connect = { account, field };
   aiConnecting = connect;
   const kind = draftKind(account);
-  const key = fieldEditKey(account, field);
-  const state = fieldEdits.get(key) ?? { value };
-  fieldEdits.set(key, { ...state, value, checking: true, error: null });
+  checkFieldEdit(account, field, value);
   const args = kind ? { provider: kind, [field]: value } : { account, [field]: value };
   rpcCall('connect_ai', args, { channel: 'connect_ai' }).then(({ id, models }) => {
     if (aiConnecting === connect) aiConnecting = null;
     aiModels.set(id, models);
-    fieldEdits.delete(key);
+    endFieldEdit(account, field);
     if (kind) {
-      for (const other of ['key', 'address']) fieldEdits.delete(fieldEditKey(account, other));
+      for (const other of ['key', 'address']) endFieldEdit(account, other);
       if (selected === account) selected = id;
     }
     render();
   }, e => {
     if (e.code === 'superseded') return; // the newer check owns the field
     if (aiConnecting === connect) aiConnecting = null;
-    const failed = fieldEdits.get(key);
-    if (failed) {
-      failed.checking = false;
-      failed.error = aiErrorText(e, account);
-    }
+    resumeFieldEdit(account, field, aiErrorText(e, account));
     render();
   });
   render();
@@ -472,7 +463,7 @@ function aiEnvKeyNotice(id, kind) {
     const { variable, key } = aiEnvKey(kind);
     text.textContent = t('accounts.env_key_note', { variable, key, name: aiProvider(kind).name });
     button.textContent = t('accounts.use_env_key', { variable });
-    button.disabled = !!fieldEdits.get(fieldEditKey(id, 'key'))?.checking;
+    button.disabled = isFieldChecking(id, 'key');
   };
   return { el, fill };
 }
@@ -512,11 +503,11 @@ function aiSpendStat(id) {
       onSave: value => {
         const amount = value === '' ? null : Number(value.replace(',', '.').replace(/^\$/, ''));
         if (amount !== null && !(amount > 0)) {
-          fieldEdits.set(field.key, { value, error: t('accounts.limit_invalid') });
+          resumeFieldEdit(id, 'spend_limit', t('accounts.limit_invalid'));
           render();
           return;
         }
-        fieldEdits.delete(field.key);
+        endFieldEdit(id, 'spend_limit');
         aiSetSettings(id, { spend_limit: amount });
       },
       rerender: render,

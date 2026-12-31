@@ -183,9 +183,10 @@ impl Walk<'_> {
             Value::Mapping(map) => {
                 for (key, inner) in map.iter_mut() {
                     let key = key.as_str().filter(|key| !key.contains('.'))?;
-                    let kept = match self.path.is_empty() {
-                        true => KEPT.contains(&key),
-                        false => item && key == "id" && inner.is_string(),
+                    let kept = if self.path.is_empty() {
+                        KEPT.contains(&key)
+                    } else {
+                        item && key == "id" && inner.is_string()
                     };
                     if kept {
                         continue;

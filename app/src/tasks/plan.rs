@@ -90,10 +90,7 @@ pub(super) fn build_job(
     listed: Option<Vec<GoogleTask>>,
 ) -> (TaskListJob, PlannedTasks) {
     let index = app.vault.index();
-    let trash = match push {
-        true => index.trashed(),
-        false => Vec::new(),
-    };
+    let trash = if push { index.trashed() } else { Vec::new() };
     let trashed = trash.iter().filter_map(|t| {
         let path = Path::new(layout::TRASH).join(&t.local);
         Some((t.doc.as_ref().ok()?, path, true))

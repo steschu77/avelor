@@ -81,9 +81,10 @@ Write the points, the questions and the tasks' titles in the document's language
 // ----------------------------------------------------------------------------
 /// `names` as the request lists them: a line each, or "(none)".
 fn listed(names: Vec<&str>) -> String {
-    match names.is_empty() {
-        true => "(none)\n".to_string(),
-        false => names.iter().map(|n| format!("- {n}\n")).collect(),
+    if names.is_empty() {
+        "(none)\n".to_string()
+    } else {
+        names.iter().map(|n| format!("- {n}\n")).collect()
     }
 }
 
@@ -112,9 +113,10 @@ pub fn request_for(
         }
     }
     let medium = level == AnalysisLevel::Medium;
-    let task = match medium {
-        true => "You sort incoming email and prepare it for its recipient.",
-        false => "You sort incoming email.",
+    let task = if medium {
+        "You sort incoming email and prepare it for its recipient."
+    } else {
+        "You sort incoming email."
     };
     let shape = shape(level);
     let mut system =
@@ -157,14 +159,15 @@ pub fn document_request(
         doc.name, doc.body
     );
     let medium = doc.medium(level);
-    let system = match medium {
-        true => format!(
+    let system = if medium {
+        format!(
             "You sort documents and prepare them for their reader. Answer with one JSON object \
 and nothing else: {DOCUMENT_MEDIUM_SHAPE}.{DOCUMENT_RULES}{DOCUMENT_MEDIUM_RULES}"
-        ),
-        false => format!(
+        )
+    } else {
+        format!(
             "You sort documents. Answer with one JSON object and nothing else: {DOCUMENT_SHAPE}.{DOCUMENT_RULES}"
-        ),
+        )
     };
     ChatRequest::new(model)
         .system(system)
@@ -175,10 +178,7 @@ and nothing else: {DOCUMENT_MEDIUM_SHAPE}.{DOCUMENT_RULES}{DOCUMENT_MEDIUM_RULES
 
 // ----------------------------------------------------------------------------
 fn max_output(medium: bool) -> u32 {
-    match medium {
-        true => MEDIUM_TOKENS,
-        false => LITE_TOKENS,
-    }
+    if medium { MEDIUM_TOKENS } else { LITE_TOKENS }
 }
 
 // ----------------------------------------------------------------------------

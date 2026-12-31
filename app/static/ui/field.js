@@ -204,10 +204,39 @@ function watched(block) {
 // `${owner}\n${field}` -> { value, checking, error } while a field is
 // edited; `owner` is what the field belongs to: an account or watch id, or
 // 'new:<kind>' for one not saved yet. Absent: the saved value shows.
-export const fieldEdits = new Map();
+const fieldEdits = new Map();
 
-export function fieldEditKey(owner, field) {
+function fieldEditKey(owner, field) {
   return `${owner}\n${field}`;
+}
+
+// The edit of a field is over: its saved value shows from the next render.
+export function endFieldEdit(owner, field) {
+  fieldEdits.delete(fieldEditKey(owner, field));
+}
+
+// `owner` is gone, and the edits of its fields with it.
+export function forgetFieldEdits(owner) {
+  for (const key of fieldEdits.keys()) {
+    if (key.startsWith(fieldEditKey(owner, ''))) fieldEdits.delete(key);
+  }
+}
+
+// The host checks `value` for a field, which can't be edited until then.
+export function checkFieldEdit(owner, field, value) {
+  fieldEdits.set(fieldEditKey(owner, field), { value, checking: true, error: null });
+}
+
+export function isFieldChecking(owner, field) {
+  return !!fieldEdits.get(fieldEditKey(owner, field))?.checking;
+}
+
+// A field's edit goes on, with what was wrong with its value (`error`, null
+// for a check that was given up); one that ended meanwhile stays closed.
+export function resumeFieldEdit(owner, field, error = null) {
+  const key = fieldEditKey(owner, field);
+  const edit = fieldEdits.get(key);
+  if (edit) fieldEdits.set(key, { ...edit, checking: false, error });
 }
 
 // A field shown as text with its pen, or as an input while it is edited

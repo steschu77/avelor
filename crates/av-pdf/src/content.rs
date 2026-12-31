@@ -524,9 +524,10 @@ impl Run<'_, '_> {
             return (0.0, None);
         };
         let cover = covered(&painted.bounds);
-        match cover >= SCAN_COVER {
-            true => (cover, self.jpeg(painted)),
-            false => (cover, None),
+        if cover >= SCAN_COVER {
+            (cover, self.jpeg(painted))
+        } else {
+            (cover, None)
         }
     }
 

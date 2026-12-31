@@ -284,9 +284,10 @@ fn pump(app: &mut App, job: Id) {
             Step::Read { kind, path, name } => (kind, path, name),
         };
         let pick = settings.model(READ_STEP);
-        let resolved = match kind.by_model() {
-            true => app.ai.choose(pick, reading(), DateTime::now()),
-            false => app.ai.resolve(pick, reading()),
+        let resolved = if kind.by_model() {
+            app.ai.choose(pick, reading(), DateTime::now())
+        } else {
+            app.ai.resolve(pick, reading())
         };
         let ai = match resolved {
             Ok(ai) => ai,
@@ -347,9 +348,10 @@ fn on_read(
     }
     let encrypted = matches!(result, Err(ReadError::Encrypted));
     let text = result.map_err(|e| e.words(&engine));
-    let written = match encrypted {
-        true => mark_encrypted(app, id).map(|()| false),
-        false => text.and_then(|text| write(app, id, text)),
+    let written = if encrypted {
+        mark_encrypted(app, id).map(|()| false)
+    } else {
+        text.and_then(|text| write(app, id, text))
     };
 
     let mut done = Done::of(id);

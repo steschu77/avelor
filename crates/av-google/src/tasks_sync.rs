@@ -68,12 +68,11 @@ impl Fields {
         }
         if self.done != remote.done {
             // Google says when it was done; reopened, that goes.
-            match self.done {
-                true => body.insert("status".into(), json!(COMPLETED)),
-                false => {
-                    body.insert("completed".into(), Value::Null);
-                    body.insert("status".into(), json!(NEEDS_ACTION))
-                }
+            if self.done {
+                body.insert("status".into(), json!(COMPLETED))
+            } else {
+                body.insert("completed".into(), Value::Null);
+                body.insert("status".into(), json!(NEEDS_ACTION))
             };
         }
         Value::Object(body)
@@ -306,10 +305,7 @@ fn sync(api: &impl Tasks, job: &TaskListJob, changes: &[Task]) -> SyncOutput {
                     subject: local.fields.title.clone(),
                     error,
                 });
-                match stopped {
-                    true => break,
-                    false => continue,
-                }
+                if stopped { break } else { continue }
             }
         };
         effects.push(effect);
@@ -554,9 +550,12 @@ pub(crate) fn plan<'a>(
         }
         !returns
     });
-    pushes.sort_by_key(|l| match l.deleted {
-        true => l.parent.is_none(),
-        false => l.under.is_some(),
+    pushes.sort_by_key(|l| {
+        if l.deleted {
+            l.parent.is_none()
+        } else {
+            l.under.is_some()
+        }
     });
 
     let seen = changes.iter().filter_map(|t| t.updated.as_deref());
@@ -611,20 +610,23 @@ fn change_of(local: &LocalTask, remote: &Task, there: &Fields, push: bool) -> Ch
     let same = *there == local.fields;
     let untouched = local.untouched_by(remote, there);
     if local.deleted {
-        return match remote.deleted {
-            true => effect(Effect::Forget { path }),
-            false if same || untouched => Change::Push,
-            false => effect(Effect::Restore {
+        return if remote.deleted {
+            effect(Effect::Forget { path })
+        } else if same || untouched {
+            Change::Push
+        } else {
+            effect(Effect::Restore {
                 path,
                 remote: Some(remote.clone()),
-            }),
+            })
         };
     }
     let changed = local.changed();
     if remote.deleted {
-        return effect(match changed {
-            true => Effect::Detach { path },
-            false => Effect::Trash { path },
+        return effect(if changed {
+            Effect::Detach { path }
+        } else {
+            Effect::Trash { path }
         });
     }
     if untouched && !same && changed && push {
@@ -639,20 +641,22 @@ fn change_of(local: &LocalTask, remote: &Task, there: &Fields, push: bool) -> Ch
         let recorded = local.stored_snapshot.as_ref() == Some(&snapshot)
             && local.remote_id.is_some()
             && remote.etag == local.etag;
-        return match recorded {
-            true => Change::Nothing,
-            false => effect(Effect::SetRemote {
+        return if recorded {
+            Change::Nothing
+        } else {
+            effect(Effect::SetRemote {
                 path,
                 remote_id: remote.id.clone(),
                 etag: remote.etag.clone(),
                 snapshot,
-            }),
+            })
         };
     }
     let remote = remote.clone();
-    effect(match changed {
-        true => Effect::Conflict { path, remote },
-        false => Effect::Overwrite { path, remote },
+    effect(if changed {
+        Effect::Conflict { path, remote }
+    } else {
+        Effect::Overwrite { path, remote }
     })
 }
 

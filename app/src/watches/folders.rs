@@ -275,9 +275,12 @@ pub fn pick_folder(app: &mut App, req: Req, title: String, full: bool) {
     app.on_ui(
         move |owner| sys::pick_folder(owner, &title),
         move |_, picked| {
-            let path = picked.map(|path| match full {
-                true => path.to_string_lossy().into_owned(),
-                false => sys::collapse_env(&path),
+            let path = picked.map(|path| {
+                if full {
+                    path.to_string_lossy().into_owned()
+                } else {
+                    sys::collapse_env(&path)
+                }
             });
             req.ok(json!({ "path": path }));
         },

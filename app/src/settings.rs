@@ -59,9 +59,10 @@ pub fn set_language(app: &mut App, req: Req, change: LanguageChange) {
         let arg = "language".into();
         return req.err(Error::InvalidArgument { arg });
     }
-    let address = match change.formal {
-        true => Address::Formal,
-        false => Address::Informal,
+    let address = if change.formal {
+        Address::Formal
+    } else {
+        Address::Informal
     };
     let before = app.config.language();
     let language = texts::configured(before, change.language.as_deref(), address);

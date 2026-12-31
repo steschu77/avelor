@@ -157,12 +157,22 @@ struct ConversationView<'a> {
 }
 
 // ----------------------------------------------------------------------------
+/// Whether a message is written, or how its writing ended.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum MessageStatus {
+    Done,
+    Writing,
+    Stopped,
+    Failed,
+}
+
+// ----------------------------------------------------------------------------
 #[derive(Serialize)]
 struct MessageView<'a> {
     id: Id,
     parent: Option<Id>,
-    /// `user` or `assistant`.
-    role: &'static str,
+    role: Role,
     /// Who asked, if the message names them.
     #[serde(skip_serializing_if = "Option::is_none")]
     sender: Option<ContactRef>,
@@ -170,8 +180,7 @@ struct MessageView<'a> {
     date: Option<DateTime>,
     content: String,
     html: String,
-    /// `done`, `writing`, `stopped`, or `failed`.
-    status: &'static str,
+    status: MessageStatus,
     /// What one being written waits for (`ai::calls`).
     #[serde(skip_serializing_if = "Option::is_none")]
     waiting: Option<&'a Text>,
@@ -1044,13 +1053,21 @@ fn view_of<'a>(
             Some(MessageView {
                 id: message_id,
                 parent: m.parent,
-                role: if m.is_reply() { "assistant" } else { "user" },
+                role: if m.is_reply() {
+                    Role::Assistant
+                } else {
+                    Role::User
+                },
                 sender: m.sender.clone(),
                 model: m.model.clone(),
                 date: m.date,
                 html: markdown::to_html(&content),
                 content,
-                status: if stopped { "stopped" } else { "done" },
+                status: if stopped {
+                    MessageStatus::Stopped
+                } else {
+                    MessageStatus::Done
+                },
                 waiting: None,
                 error: None,
                 suggestions: m.suggestions.clone(),
@@ -1070,13 +1087,13 @@ fn view_of<'a>(
         messages.push(MessageView {
             id: failed.id,
             parent: Some(failed.parent),
-            role: "assistant",
+            role: Role::Assistant,
             sender: None,
             model: Some(failed.model.clone()),
             date: Some(failed.date),
             content: String::new(),
             html: String::new(),
-            status: "failed",
+            status: MessageStatus::Failed,
             waiting: None,
             error: Some(failed.error.clone()),
             suggestions: Vec::new(),
@@ -1098,13 +1115,13 @@ fn view_of<'a>(
         messages.push(MessageView {
             id: writing.id,
             parent: Some(writing.parent),
-            role: "assistant",
+            role: Role::Assistant,
             sender: None,
             model: Some(writing.ai.model.clone()),
             date: Some(writing.date),
             html: markdown::to_html(&content),
             content,
-            status: "writing",
+            status: MessageStatus::Writing,
             waiting: writing.waiting.as_ref(),
             error: None,
             suggestions: Vec::new(),

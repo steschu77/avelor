@@ -125,9 +125,12 @@ fn email_remote(account: Id, gmail_id: &str, message_id: &str) -> Remote {
 // ----------------------------------------------------------------------------
 /// A new email entity for `email`, from `account`.
 pub(super) fn email_entity(account: Id, gmail_id: &str, email: Downloaded) -> Document {
-    let addresses = |list: Vec<String>| match list.is_empty() {
-        true => OneOrMany::None,
-        false => OneOrMany::Many(list),
+    let addresses = |list: Vec<String>| {
+        if list.is_empty() {
+            OneOrMany::None
+        } else {
+            OneOrMany::Many(list)
+        }
     };
     let roles = Roles {
         email: Some(Email {

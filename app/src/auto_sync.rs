@@ -353,9 +353,12 @@ mod tests {
         // --------------------------------------------------------------------
         fn look(_: &App, key: &Id, _: DateTime) -> Option<Look<Id>> {
             let (key, offline) = (*key, TOY.with_borrow(|toy| toy.offline));
-            Some(Box::new(move |_| match offline {
-                true => Err(Error::Expired),
-                false => Ok(key),
+            Some(Box::new(move |_| {
+                if offline {
+                    Err(Error::Expired)
+                } else {
+                    Ok(key)
+                }
             }))
         }
 

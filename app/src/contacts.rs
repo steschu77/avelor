@@ -195,9 +195,10 @@ fn join(doc: &mut Document, other: Other, title: Option<String>, take: Contact) 
     let text = other.text.trim();
     if !text.is_empty() {
         let mine = doc.content().trim_end();
-        let joined = match mine.is_empty() {
-            true => format!("{text}\n"),
-            false => format!("{mine}\n\n{text}\n"),
+        let joined = if mine.is_empty() {
+            format!("{text}\n")
+        } else {
+            format!("{mine}\n\n{text}\n")
         };
         doc.set_content(joined);
     }

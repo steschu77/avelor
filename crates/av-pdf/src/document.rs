@@ -127,9 +127,10 @@ impl<'a> Document<'a> {
     pub fn page(&self, index: usize) -> Result<Page> {
         let node = self.pages.get(index).ok_or(Error::NotFound)?;
         let page = content::read_page(self, node);
-        match self.budget.over() {
-            true => Err(over_budget()),
-            false => Ok(page),
+        if self.budget.over() {
+            Err(over_budget())
+        } else {
+            Ok(page)
         }
     }
 

@@ -29,7 +29,8 @@ import {
   stats,
 } from '../../ui/page.js';
 import {
-  fieldEditKey, fieldEdits, fillPatternField, fillPenField, nameFields, patternField, penField,
+  checkFieldEdit, endFieldEdit, fillPatternField, fillPenField, forgetFieldEdits, isFieldChecking, nameFields, patternField,
+  penField, resumeFieldEdit,
 } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { AI_ANALYSIS_OFF, aiPickerWithHint } from './models.js';
@@ -201,9 +202,7 @@ function onWatch(meta) {
 function onWatchRemoved(id) {
   knownWatches.delete(id);
   watchDrafts.forget(id);
-  for (const key of fieldEdits.keys()) {
-    if (key.startsWith(fieldEditKey(id, ''))) fieldEdits.delete(key);
-  }
+  forgetFieldEdits(id);
 }
 
 // A failed call's message for the page; the host words most of them.
@@ -227,7 +226,7 @@ function watchSetCall(watch, change, shown = {}) {
 // account's, its name.
 export function watchStartDraft(type) {
   const draft = `new:${type}`;
-  fieldEdits.delete(fieldEditKey(draft, 'folder'));
+  endFieldEdit(draft, 'folder');
   sourceShown.selected = draft;
   watchError = null;
   accountDraft = newAccountDraft();
@@ -251,8 +250,7 @@ export function openWatch(id) {
 // checked until the host answers; then it closes, or opens again with the
 // error.
 function watchSaveFolder(watch, folder) {
-  const key = fieldEditKey(watch, 'folder');
-  fieldEdits.set(key, { value: folder, checking: true, error: null });
+  checkFieldEdit(watch, 'folder', folder);
   watchError = null;
   const type = watchType(draftKind(watch));
   let saved;
@@ -265,10 +263,10 @@ function watchSaveFolder(watch, folder) {
   } else {
     saved = watchSetCall(watch, { folder });
   }
-  saved.then(() => fieldEdits.delete(key), e => {
-    if (!fieldEdits.has(key)) return;
-    fieldEdits.set(key, { ...fieldEdits.get(key), checking: false, error: watchErrorText(e) });
-  }).finally(render);
+  saved.then(
+    () => endFieldEdit(watch, 'folder'),
+    e => resumeFieldEdit(watch, 'folder', watchErrorText(e)),
+  ).finally(render);
   render();
 }
 
@@ -470,7 +468,7 @@ function watchFolder(id) {
       onSave: folder => watchSaveFolder(id, folder),
       rerender: render,
     });
-    browse.disabled = !!fieldEdits.get(field.key)?.checking;
+    browse.disabled = isFieldChecking(id, 'folder');
   };
   return { field, els: [field.wrap, field.note], fill };
 }
@@ -693,7 +691,7 @@ function watchNamePart(id) {
     editTitle: t('panel.rename'),
     byClick: true,
     onSave: value => {
-      fieldEdits.delete(field.key);
+      endFieldEdit(id, 'name');
       watchSet(id, { name: value });
     },
     rerender: render,
@@ -737,7 +735,7 @@ function accountNamePart(id, accountId) {
     editTitle: t('watch.rename_account'),
     byClick: true,
     onSave: title => {
-      fieldEdits.delete(field.key);
+      endFieldEdit(id, 'account');
       editEntity(accountId, { title });
       render();
     },
@@ -783,7 +781,7 @@ function accountPart(id, accountId) {
         mono,
         editTitle: title,
         onSave: next => {
-          fieldEdits.delete(pen.key);
+          endFieldEdit(id, field);
           setBankAccount(accountId, { [field]: next });
           render();
         },

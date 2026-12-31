@@ -378,9 +378,10 @@ fn requests_need_a_connected_account() {
         for (cmd, args) in requests {
             let sent = h.call(cmd, args);
             let code = sent[0]["err"]["code"].as_str().unwrap();
-            let expected = match account == DISCONNECTED {
-                true => "not_connected",
-                false => "not_found",
+            let expected = if account == DISCONNECTED {
+                "not_connected"
+            } else {
+                "not_found"
             };
             assert_eq!(code, expected, "{cmd} {account}");
         }
