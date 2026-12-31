@@ -234,7 +234,9 @@
 
 /* The words of the vault panel's filter (ui/marks.js): marked in the
    lenses' rows, and highlighted over a card's text, which stays the
-   file's (features/panel/find.js); the words typed in Go to. */
+   file's (features/panel/find.js), only in the cards: WebKitGTK draws a
+   highlight on some text outside its ranges too, a dialog's buttons; the
+   words typed in Go to. */
 mark {
   padding: 0 1px;
   margin: 0 -1px;
@@ -242,11 +244,11 @@ mark {
   color: inherit;
 }
 
-::highlight(words) {
+.msg ::highlight(words) {
   background-color: var(--c-hit);
 }
 
-::highlight(word-current) {
+.msg ::highlight(word-current) {
   background-color: var(--c-hit-current);
   color: var(--c-on-accent);
 }

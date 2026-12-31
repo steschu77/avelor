@@ -1558,6 +1558,10 @@
   "page.retry": "Reintentar",
   "page.submit": "Ejecutar la acción principal de la página",
   "palette.all": "Todo",
+  "palette.all_in_text": {
+    "one": "{n} elemento",
+    "other": "Los {n} elementos"
+  },
   "palette.archived_n": {
     "one": "proyecto archivado · {n} elemento",
     "other": "proyecto archivado · {n} elementos"
@@ -1569,6 +1573,10 @@
   "palette.edit": "Editar",
   "palette.elsewhere": "En otra parte",
   "palette.entries": "Elementos",
+  "palette.entry_n": {
+    "one": "{n} elemento",
+    "other": "{n} elementos"
+  },
   "palette.filter": "Filtro",
   "palette.found": "Lo encontrado",
   "palette.get": "Importar y sincronizar",
@@ -1576,6 +1584,7 @@
   "palette.help": "Ayuda",
   "palette.in": "En {name}",
   "palette.in_filter": "En el filtro",
+  "palette.in_text": "En el texto",
   "palette.keys": "Teclas",
   "palette.lens": "vista",
   "palette.more": {
@@ -1586,10 +1595,12 @@
   "palette.narrow": "Limitar a",
   "palette.narrows": "limita",
   "palette.no_key": "Ninguna tecla hace eso.",
+  "palette.no_text": "Ningún texto contiene «{text}».",
   "palette.none": "Ningún comando se llama así.",
   "palette.none_in": "ninguno en {name}",
   "palette.none_in_filter": "ninguno en el filtro",
   "palette.nothing": "Nada se llama «{text}».",
+  "palette.nothing_in_text": "Nada se llama «{text}», y ningún texto lo contiene.",
   "palette.opens_card": "abre su tarjeta",
   "palette.opens_page": "abre la página",
   "palette.or": "o",
@@ -1609,8 +1620,10 @@
     "other": "fuente · {n} elementos"
   },
   "palette.title": "Ir a un elemento o un lugar, o buscar un comando",
+  "palette.type_words": "Escribe palabras que estén en el texto.",
   "palette.which_command": "¿Qué comando?",
   "palette.which_key": "Qué hace, o la tecla",
+  "palette.which_words": "Palabras del texto",
   "palette.window": "Ventana",
   "panel.add_label": "Añadir una etiqueta",
   "panel.add_project_label": "Añadir a un proyecto o una etiqueta",

@@ -1,5 +1,6 @@
 // The panel's find strip (panel.md#find): while the vault panel's words
-// filter (ui.md#words), the cards shown mark them -- CSS highlights over
+// filter (ui.md#words), or an entry was opened by the words in its text
+// (Go to, ui.md#go-to), the cards shown mark them -- CSS highlights over
 // their text, so the editor's DOM stays the file's -- and the strip counts
 // them and steps through them, F3 and Shift+F3. Only where a search reads:
 // a card's title, its details, its labels and its text.
@@ -24,8 +25,13 @@ const highlights = globalThis.CSS?.highlights;
 
 let ranges = [];
 let current = 0;
-// A new selection or new words start at the first mark of the selected card.
+// A new selection or new words start at the first mark of the selected card,
+// once it is there: its text may come later.
 let startOver = true;
+// The words the entry `id` was opened by, { id, text, terms }: before the
+// filter's, until something else is selected or the filter's words change.
+let opened = null;
+const wordsNow = () => opened ?? store.getState().word_filter;
 
 const scheduleMark = oncePerFrame(mark);
 const observer = new MutationObserver(scheduleMark);
@@ -35,10 +41,23 @@ const restart = () => {
   startOver = true;
   scheduleMark();
 };
-store.subscribe(state => state.word_filter, restart);
+store.subscribe(state => state.word_filter, () => {
+  opened = null;
+  restart();
+});
 store.subscribe([
   state => state.selected_entity, state => state.selected_thread, state => state.selected_day?.getTime(),
-], restart);
+], ([id]) => {
+  if (id !== opened?.id) opened = null;
+  restart();
+});
+registerAction({
+  id: 'find.mark',
+  run: words => {
+    opened = words;
+    restart();
+  },
+});
 
 stepBtns[0].addEventListener('click', () => step(-1));
 stepBtns[1].addEventListener('click', () => step(1));
@@ -59,12 +78,12 @@ function readParts() {
 }
 
 function mark() {
-  const { word_filter } = store.getState();
-  if (!word_filter && !ranges.length && findEl.hidden) return;
+  const words = wordsNow();
+  if (!words && !ranges.length && findEl.hidden) return;
   ranges = [];
   const parts = readParts();
-  if (word_filter) {
-    const pattern = termsRegex(word_filter.terms);
+  if (words) {
+    const pattern = termsRegex(words.terms);
     for (const part of parts) {
       const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -77,12 +96,13 @@ function mark() {
       }
     }
   }
-  findEl.hidden = !word_filter || !parts.length;
+  findEl.hidden = !words || !parts.length;
   if (startOver) {
     const card = VIEWS.find(view => !view.hidden)?.querySelector('.msg[aria-selected="true"]');
-    current = Math.max(0, card ? ranges.findIndex(range => card.contains(range.startContainer)) : 0);
-    startOver = false;
-    show(true);
+    const first = ranges.findIndex(range => !card || card.contains(range.startContainer));
+    current = Math.max(0, first);
+    startOver = first < 0;
+    show(!startOver);
   } else {
     current = Math.min(current, Math.max(0, ranges.length - 1));
     show(false);
@@ -96,7 +116,7 @@ function show(scroll) {
   highlights?.set('words', new Highlight(...(shown ? ranges : [])));
   highlights?.set('word-current', new Highlight(...(shown ? [ranges[current]] : [])));
   if (findEl.hidden) return;
-  queryEl.textContent = store.getState().word_filter.text.trim();
+  queryEl.textContent = wordsNow().text.trim();
   countEl.textContent = ranges.length ? t('find.count', { at: current + 1, n: ranges.length }) : t('find.none');
   for (const btn of stepBtns) btn.setAttribute('aria-disabled', String(ranges.length < 2));
   if (scroll && shown) scrollToCurrent();
@@ -116,5 +136,6 @@ function scrollToCurrent() {
 function step(by) {
   if (ranges.length < 2) return;
   current = (current + by + ranges.length) % ranges.length;
+  startOver = false;
   show(true);
 }

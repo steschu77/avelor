@@ -72,7 +72,7 @@ function search() {
   searchTimer = null;
   const { words: text } = store.getState();
   if (!text.trim() || !canRun('search')) return;
-  rpcCall('search', { text }, { channel: 'search' }).then(({ terms, hits }) => {
+  rpcCall('search', { text, by: 'filter' }, { channel: 'search' }).then(({ terms, hits }) => {
     if (store.getState().words !== text) return;
     const byId = new Map(hits.map(({ id, excerpt, where }) => [id, { excerpt, where }]));
     store.setState({ word_filter: { text, terms, hits: byId } });

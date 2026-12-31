@@ -857,7 +857,7 @@ fn run_tool(app: &mut App, id: Id, reply: Id, call: ToolCall) -> Vec<Action> {
     };
     let terms = search.terms.clone();
     app.run_on_catalog(
-        move |state, cancel| search::rows_holding(state, &terms, cancel),
+        move |state, cancel| search::rows_holding(state, &terms, search::By::Filter, cancel),
         move |app, rows| {
             let found = |ctx: &mut Ctx| agent::vault::found(ctx, search, rows);
             let actions = match with_ctx(app, id, reply, found) {

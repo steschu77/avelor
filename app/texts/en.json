@@ -1485,6 +1485,10 @@
   "page.retry": "Retry",
   "page.submit": "Run the page’s main action",
   "palette.all": "All",
+  "palette.all_in_text": {
+    "one": "{n} entry",
+    "other": "All {n} entries"
+  },
   "palette.archived_n": {
     "one": "archived project · {n} entry",
     "other": "archived project · {n} entries"
@@ -1496,6 +1500,10 @@
   "palette.edit": "Edit",
   "palette.elsewhere": "Elsewhere",
   "palette.entries": "Entries",
+  "palette.entry_n": {
+    "one": "{n} entry",
+    "other": "{n} entries"
+  },
   "palette.filter": "Filter",
   "palette.found": "What was found",
   "palette.get": "Get things in",
@@ -1503,6 +1511,7 @@
   "palette.help": "Help",
   "palette.in": "In {name}",
   "palette.in_filter": "In the filter",
+  "palette.in_text": "In the text",
   "palette.keys": "Keys",
   "palette.lens": "lens",
   "palette.more": {
@@ -1513,10 +1522,12 @@
   "palette.narrow": "Narrow to",
   "palette.narrows": "narrows",
   "palette.no_key": "No key does that.",
+  "palette.no_text": "Nothing has “{text}” in its text.",
   "palette.none": "No command is called that.",
   "palette.none_in": "none in {name}",
   "palette.none_in_filter": "none in the filter",
   "palette.nothing": "Nothing is called “{text}”.",
+  "palette.nothing_in_text": "Nothing is called “{text}”, and no text has it.",
   "palette.opens_card": "opens its card",
   "palette.opens_page": "opens the page",
   "palette.or": "or",
@@ -1536,8 +1547,10 @@
     "other": "source · {n} entries"
   },
   "palette.title": "Go to an entry or a place, or find a command",
+  "palette.type_words": "Type words that stand in the text.",
   "palette.which_command": "Which command?",
   "palette.which_key": "What it does, or the key",
+  "palette.which_words": "Words in the text",
   "palette.window": "Window",
   "panel.add_label": "Add a label",
   "panel.add_project_label": "Add to a project or a label",

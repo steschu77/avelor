@@ -1395,7 +1395,7 @@ no ids, dates, states or sources, and nothing under a key it doesn't know
 inside a role block. The catalog keeps every file's words
 (`vault.md#catalog`). The command `search` finds the entities holding
 every word of a text (`search.rs`), for the vault panel's words box
-(`ui.md#words`):
+(`ui.md#words`) and Go to (`ui.md#go-to`):
 
 - **The rule**: every word is in the title, a label or the text, in any
   order and case, also inside a longer word ("rechnung" finds
@@ -1409,7 +1409,9 @@ every word of a text (`search.rs`), for the vault panel's words box
 - **The excerpt**, for an entity whose title lacks some of the words: the
   first line of its text holding one, from a word at most 40 characters
   before it, at most 200 long, with "…" where it was cut; else such a
-  label, as `where: "Label"`.
+  label, as `where: "Label"`. Go to finds titles and labels itself: for it
+  one word at least is in the text, and the line is from there, also when
+  the title has every word.
 - **Failures**: without a catalog, or after a write to it failed, the
   search fails until the vault opens again; so does a catalog that can't
   be read.

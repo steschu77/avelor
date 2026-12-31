@@ -162,7 +162,7 @@
   /* a dialog */
   --w-dialog: 500px;
   /* Go to: its width, how far from the top, its box */
-  --w-palette: 680px;
+  --w-palette: 780px;
   --o-palette: 72px;
   --h-palette-box: 52px;
   /* an entity's form: its sheet, and its date and time inputs */

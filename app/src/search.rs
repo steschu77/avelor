@@ -10,16 +10,33 @@ use av_utils::cancel::Cancel;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::document::Document;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::app::{App, catalog_key};
 use crate::catalog::{CatalogState, Unavailable};
 use crate::protocol::Req;
 use crate::texts::Text;
 
-/// The page's channel of the search: a newer search supersedes the one
-/// running.
-const CHANNEL: &str = "search";
+// ----------------------------------------------------------------------------
+/// Who searches: the vault panel's words box, for the entities holding the
+/// words anywhere, or Go to, for those with one in their text, each with its
+/// line there; it finds titles and labels itself. Both may wait for an
+/// answer at once, so each has a channel of its own.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum By {
+    Filter,
+    GoTo,
+}
+
+impl By {
+    fn channel(self) -> &'static str {
+        match self {
+            By::Filter => "search",
+            By::GoTo => "search-go-to",
+        }
+    }
+}
 
 /// An excerpt starts at a word at most this many characters before the
 /// first word the title lacks ...
@@ -80,23 +97,24 @@ pub fn words_of(doc: &Document) -> Words {
 pub(crate) type Rows = std::result::Result<HashMap<String, Option<Excerpt>>, (Error, Text)>;
 
 // ----------------------------------------------------------------------------
-/// `search {text}`: the entities holding every word of `text`, in any
+/// `search {text, by}`: the entities holding every word of `text`, in any
 /// order and case, also inside a longer word, as `{terms, hits: [{id,
-/// excerpt?, where?}]}` in no order. The catalog's rows are read on its
-/// thread, after every change asked before. A newer search supersedes the
-/// one running, which answers `cancelled`.
-pub fn search(app: &mut App, req: Req, text: String) {
+/// excerpt?, where?}]}` in no order; `by` Go to, only those with a word in
+/// their text, the excerpt always from there. The catalog's rows are read on its
+/// thread, after every change asked before. A newer search `by`
+/// the same supersedes the one running, which answers `cancelled`.
+pub fn search(app: &mut App, req: Req, text: String, by: By) {
     let terms = terms_of(&text);
     if terms.is_empty() {
         let arg = "no words to search for".to_string();
         return req.err(Error::InvalidArgument { arg });
     }
     let work = move |state: &CatalogState, cancel: &Cancel| {
-        let rows = rows_holding(state, &terms, cancel);
+        let rows = rows_holding(state, &terms, by, cancel);
         (terms, rows)
     };
     let op = Id::generate().to_string();
-    app.run_superseding_on_catalog(CHANNEL, &op, work, move |app, (terms, rows)| {
+    app.run_superseding_on_catalog(by.channel(), &op, work, move |app, (terms, rows)| {
         let mut rows = match rows {
             Ok(rows) => rows,
             Err((err, why)) => return req.fail(err, why),
@@ -117,8 +135,14 @@ pub fn search(app: &mut App, req: Req, text: String) {
 }
 
 // ----------------------------------------------------------------------------
-/// The catalog's rows holding every one of `terms`, until `cancel` is set.
-pub(crate) fn rows_holding(state: &CatalogState, terms: &[String], cancel: &Cancel) -> Rows {
+/// The catalog's rows holding every one of `terms`, as `by` wants them, until
+/// `cancel` is set.
+pub(crate) fn rows_holding(
+    state: &CatalogState,
+    terms: &[String],
+    by: By,
+    cancel: &Cancel,
+) -> Rows {
     let unsupported = || Error::Unsupported {
         what: "a search without the catalog".to_string(),
     };
@@ -134,7 +158,16 @@ pub(crate) fn rows_holding(state: &CatalogState, terms: &[String], cancel: &Canc
     let mut rows = HashMap::new();
     let read = catalog.search(terms, |local, words| {
         if holds(&words, terms) {
-            rows.insert(local, excerpt(&words, terms));
+            match by {
+                By::Filter => {
+                    rows.insert(local, excerpt(&words, terms));
+                }
+                By::GoTo => {
+                    if let Some(line) = text_excerpt(&words, terms) {
+                        rows.insert(local, Some(line));
+                    }
+                }
+            }
         }
         !cancel.is_cancelled()
     });
@@ -174,12 +207,7 @@ fn holds(words: &Words, terms: &[String]) -> bool {
 // ----------------------------------------------------------------------------
 /// Where `terms` are in `words`, if the title lacks some of them.
 fn excerpt(words: &Words, terms: &[String]) -> Option<Excerpt> {
-    let title = words.title.to_lowercase();
-    let missing: Vec<&str> = terms
-        .iter()
-        .map(String::as_str)
-        .filter(|term| !title.contains(term))
-        .collect();
+    let missing = not_in_title(words, terms);
     if missing.is_empty() {
         return None;
     }
@@ -191,6 +219,26 @@ fn excerpt(words: &Words, terms: &[String]) -> Option<Excerpt> {
         text,
         place: Some(Text::new("search.in_label")),
     })
+}
+
+// ----------------------------------------------------------------------------
+/// Where `terms` are in the text of `words`: a line with one the title lacks,
+/// else with any.
+fn text_excerpt(words: &Words, terms: &[String]) -> Option<Excerpt> {
+    let all: Vec<&str> = terms.iter().map(String::as_str).collect();
+    let text = line_with(&words.body, &not_in_title(words, terms))
+        .or_else(|| line_with(&words.body, &all))?;
+    Some(Excerpt { text, place: None })
+}
+
+// ----------------------------------------------------------------------------
+fn not_in_title<'a>(words: &Words, terms: &'a [String]) -> Vec<&'a str> {
+    let title = words.title.to_lowercase();
+    terms
+        .iter()
+        .map(String::as_str)
+        .filter(|term| !title.contains(term))
+        .collect()
 }
 
 // ----------------------------------------------------------------------------
@@ -304,6 +352,19 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
+    fn go_to_wants_a_word_in_the_text_and_its_line() {
+        let w = words("Deposit", "tax", "Dear Ann\nthe deposit is due\nby Friday");
+        let line = |text: &str| text_excerpt(&w, &terms(text)).map(|e| e.text);
+        assert_eq!(line("deposit").as_deref(), Some("the deposit is due"));
+        assert_eq!(line("deposit friday").as_deref(), Some("by Friday"));
+        assert_eq!(line("tax due").as_deref(), Some("the deposit is due"));
+        assert_eq!(line("tax"), None);
+        let titled = words("Deposit", "", "Dear Ann");
+        assert_eq!(text_excerpt(&titled, &terms("deposit")), None);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
     fn a_long_line_is_cut_from_a_word_before_the_term() {
         let line = format!("{}needle {}", "ab ".repeat(30), "cd ".repeat(100));
         let text = excerpt(&words("", "", &line), &terms("needle"))
@@ -353,7 +414,7 @@ mod tests {
     // ------------------------------------------------------------------------
     /// The reply to a search for `text`.
     fn reply(h: &mut Harness, text: &str) -> Value {
-        let sent = h.call_waiting("search", json!({ "text": text }));
+        let sent = h.call_waiting("search", json!({ "text": text, "by": "filter" }));
         sent.into_iter().find(|m| m["re"] == 1).unwrap()
     }
 
@@ -469,20 +530,30 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_newer_search_supersedes_the_one_running() {
+    fn a_newer_search_supersedes_the_one_running_by_the_same() {
         let mut h = Harness::new("search-superseded");
         note(&h.vault(), "Notes/n.md", "Kept", "words", true);
         open(&mut h);
-        for (id, text) in [(1, "word"), (2, "words")] {
-            let request = json!({ "id": id, "cmd": "search", "args": { "text": text } });
+        for (id, text, by) in [
+            (1, "word", "filter"),
+            (2, "kept", "go_to"),
+            (3, "words", "filter"),
+        ] {
+            let args = json!({ "text": text, "by": by });
+            let request = json!({ "id": id, "cmd": "search", "args": args });
             h.app.on_web_message(request.to_string());
         }
         // The first answers once the catalog's thread comes to it.
         let reply = |sent: &[Value], id: u64| sent.iter().find(|m| m["re"] == id).cloned();
-        let both = |sent: &[String]| [1, 2].iter().all(|id| reply(&parse(sent), *id).is_some());
-        let sent = parse(&h.wait_for(both));
+        let all = |sent: &[String]| {
+            [1, 2, 3]
+                .iter()
+                .all(|id| reply(&parse(sent), *id).is_some())
+        };
+        let sent = parse(&h.wait_for(all));
         assert_eq!(reply(&sent, 1).unwrap()["err"]["code"], "cancelled");
-        assert_eq!(reply(&sent, 2).unwrap()["ok"]["terms"], json!(["words"]));
+        assert_eq!(reply(&sent, 2).unwrap()["ok"]["terms"], json!(["kept"]));
+        assert_eq!(reply(&sent, 3).unwrap()["ok"]["terms"], json!(["words"]));
     }
 
     // ------------------------------------------------------------------------

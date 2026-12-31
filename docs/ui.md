@@ -961,8 +961,9 @@ An expanded vault area covers the buttons; the keys and the mouse work there.
 ## Go to <a id="go-to"></a>
 
 Ctrl+Shift+P, or the Go to item under New, opens a dialog over the app that
-finds places, entries, commands and keys by name (`features/palette.js`, the
-blocks of rows `features/palette-found.js`). With nothing typed it lists what
+finds places, entries, commands and keys by name, and entries by the words in
+their text (`features/palette.js`, the blocks of rows
+`features/palette-found.js`). With nothing typed it lists what
 was shown before, then the commands: the actions that have a group and apply now
 (`architecture.md#actions`), under their groups: New, Edit (Rename, F2,
 `#the-pen`; Duplicate, `panel.md#card-actions`; Undo and Redo, `saving.md#undo`), Assistant, Get things in, Go to (the lenses, the Workspace pages, the tabs of Settings each, the next and the
@@ -995,13 +996,29 @@ a checked calendar or task list its sync.
   - **Commands**: those that are no place.
   - **Keys**: those that are no command, at most two, by a word of theirs
     begun.
+  - **In the text**, always last: the entries with a word in their text
+    and the others in their title, their labels or their text, as the host
+    finds them (`search`, `vault.md#search`): those in the filter first, then
+    the newest. At most three that weren't found by name above, each with the
+    line the word stands in; a row at the end narrows to the text for all of
+    them, with their number. A
+    thread has no text of its own, and accents count here.
+- **The search** is asked at most every 120 ms, on a channel of its own beside
+  the words box's, and not for a single letter. Until its answer comes the last one's rows
+  stay, so the list doesn't jump, but Enter leaves them alone: they answer older
+  words. That nothing is found is said only after it, and a search that
+  failed says why in the list.
 - **Enter** on an entry opens its card, as a press on a link to it does; the
   filter stays. **Ctrl+Enter** shows it in the Documents lens
-  (`showInDocuments`), without the filter if that hides it.
+  (`showInDocuments`), without the filter if that hides it. Found In the
+  text, the card marks the words and scrolls to the first (`panel.md#find`).
 - **Narrowed** to the commands, only those are listed, by their groups: by a
   press on Commands beside the box, by `>` typed first, or with **Tab** and
   **Shift+Tab**, which go round what it can be narrowed to. **Backspace** in
   the empty box is back at All, and **Ctrl+Shift+P** too, the box emptied.
+- **Narrowed to the text**, by a press on In the text, `?` typed first or Tab,
+  it lists every entry with a word in its text, also those found by name, each
+  with its line, and their count: 30, and a row for more.
 - **Narrowed to Keys**, by a press, Tab or its command Keyboard shortcuts,
   it lists the keys by where they work: anywhere, in the side panel, in a
   text being edited, in a menu or at a divider, in Go to itself
@@ -1189,7 +1206,7 @@ the days as they were.
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+7 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectInLens` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B7 | Back and forward | a button, Alt+Left or Alt+Right, the mouse's buttons, Go to → `go` (`model/history.js`) → `setSelection`, `openVaultOp` or `closeVaultArea` | — | the lens or page and the selection of the place; the buttons say whether there is a way |
-| B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
+| B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text, by}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |
 | D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, projects}` per row ticked → `entity`; then `set_project {id, project}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
 | F1 | Sort / drag in Documents | header click (`onSortClick`, `features/lenses/documents.js`); row drag | — | multi-key sort in `sort_state`; drag preview chip |

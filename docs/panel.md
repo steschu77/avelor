@@ -316,8 +316,8 @@ body, and exempting more than buttons would leave most of it unclickable.
 
 ## Finding the words <a id="find"></a>
 
-While the vault panel's words filter (`ui.md#words`), the cards shown mark
-them, and the find strip over the panel's views steps through them
+While the vault panel's words filter (`ui.md#words`), or once Go to opened an
+entry by the words in its text (`ui.md#go-to`), the cards shown mark them, and the find strip over the panel's views steps through them
 (`features/panel/find.js`).
 
 - **The marks** are CSS highlights over the cards' text (`::highlight`),
@@ -328,8 +328,11 @@ them, and the find strip over the panel's views steps through them
   frame).
 - **The strip**: the words, "2 of 5" ("not in this card" without any),
   Previous and Next (Shift+F3, F3). A new selection or new words start at
-  the first mark in the selected card; the current mark is scrolled into
-  view when it is out of it.
+  the first mark in the selected card, once its text is there; the current
+  mark is scrolled into view when it is out of it.
+- **Whose words**: those an entry was opened by go before the filter's (the
+  action `find.mark`), until something else is selected or the filter's
+  words change.
 - A web view without highlights (WebKitGTK before 2.42) still counts and
   steps, unmarked.
 

@@ -187,7 +187,8 @@ flowchart LR
 
 Three variants: plain (`run`), with ordered progress callbacks
 (`run_with_progress`), and superseding per channel (`run_superseding`;
-channels `connect_ai`, `google_client`, `email-preview`, `search`); continuations are
+channels `connect_ai`, `google_client`, `email-preview`, `search`,
+`search-go-to`); continuations are
 `FnOnce(&mut App, T)`. `run_on_catalog` and `run_superseding_on_catalog`
 run the work on the catalog's thread instead, after the changes queued
 there before it (`catalog.rs`). One OS thread per task is right without an async runtime:

@@ -1480,6 +1480,10 @@
   "page.retry": "Erneut versuchen",
   "page.submit": "Hauptaktion der Seite ausführen",
   "palette.all": "Alles",
+  "palette.all_in_text": {
+    "one": "{n} Eintrag",
+    "other": "Alle {n} Einträge"
+  },
   "palette.archived_n": {
     "one": "archiviertes Projekt · {n} Eintrag",
     "other": "archiviertes Projekt · {n} Einträge"
@@ -1491,6 +1495,10 @@
   "palette.edit": "Bearbeiten",
   "palette.elsewhere": "Anderswo",
   "palette.entries": "Einträge",
+  "palette.entry_n": {
+    "one": "{n} Eintrag",
+    "other": "{n} Einträge"
+  },
   "palette.filter": "Filter",
   "palette.found": "Gefunden",
   "palette.get": "Importieren und abgleichen",
@@ -1498,6 +1506,7 @@
   "palette.help": "Hilfe",
   "palette.in": "In {name}",
   "palette.in_filter": "Im Filter",
+  "palette.in_text": "Im Text",
   "palette.keys": "Tasten",
   "palette.lens": "Ansicht",
   "palette.more": {
@@ -1508,10 +1517,12 @@
   "palette.narrow": "Eingrenzen auf",
   "palette.narrows": "grenzt ein",
   "palette.no_key": "Das tut keine Taste.",
+  "palette.no_text": "In keinem Text steht „{text}“.",
   "palette.none": "So heißt kein Befehl.",
   "palette.none_in": "keine in {name}",
   "palette.none_in_filter": "keine im Filter",
   "palette.nothing": "Nichts heißt „{text}“.",
+  "palette.nothing_in_text": "Nichts heißt „{text}“, und in keinem Text steht es.",
   "palette.opens_card": "öffnet die Karte",
   "palette.opens_page": "öffnet die Seite",
   "palette.or": "oder",
@@ -1531,8 +1542,10 @@
     "other": "Quelle · {n} Einträge"
   },
   "palette.title": "Zu einem Eintrag oder Ort springen oder einen Befehl finden",
+  "palette.type_words": "Wörter eingeben, die im Text stehen.",
   "palette.which_command": "Welcher Befehl?",
   "palette.which_key": "Was sie tut, oder die Taste",
+  "palette.which_words": "Wörter im Text",
   "palette.window": "Fenster",
   "panel.add_label": "Label hinzufügen",
   "panel.add_project_label": "Zu einem Projekt oder Label hinzufügen",

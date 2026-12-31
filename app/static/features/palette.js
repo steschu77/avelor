@@ -1,24 +1,31 @@
 // Go to (ui.md#go-to): places, entries, commands and keys by name, at
 // Ctrl+Shift+P or the vault panel's item under New. The dialog: its box, what
-// it is narrowed to, the blocks found (features/palette-found.js) and the
-// foot; Enter runs the highlighted row, once the dialog is closed and the
-// focus is back where it was.
+// it is narrowed to, the blocks found (features/palette-found.js), those
+// in the text once the host has answered (`search`), and the foot; Enter runs
+// the highlighted row, once the dialog is closed and the focus is back where
+// it was.
 
 import { $, accEl } from '../core/dom.js';
 import { registerAction, runAction, shortcutHint, shortcutKeys, shortcutOf } from '../core/actions.js';
 import { cutAtWords, wordsOf } from '../core/match.js';
+import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
+import { canRun } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
 import { GO_TO } from './keys.js';
-import { collect, commandBlocks, foundBlocks, keyBlocks, startBlocks } from './palette-found.js';
+import { collect, commandBlocks, foundBlocks, keyBlocks, startBlocks, textBlocks } from './palette-found.js';
 
 const PAGE = 8; // the rows PageUp and PageDown go over
 
+// At most one search this often, with the words as they are then.
+const SEARCH_EVERY_MS = 120;
+
 // What it is narrowed to, as Tab goes round them: everything, the commands,
-// the keys; what the box asks for, and what is said when nothing is found.
-const NARROW = ['', '>', 'keys'];
-const HINTS = { '': t('palette.placeholder'), '>': t('palette.which_command'), keys: t('palette.which_key') };
-const NONE = { '': t('palette.none'), '>': t('palette.none'), keys: t('palette.no_key') };
+// the keys, the text; what the box asks for, and what is said when nothing is
+// found.
+const NARROW = ['', '>', 'keys', '?'];
+const HINTS = { '': t('palette.placeholder'), '>': t('palette.which_command'), keys: t('palette.which_key'), '?': t('palette.which_words') };
+const NONE = { '': t('palette.none'), '>': t('palette.none'), keys: t('palette.no_key'), '?': t('palette.type_words') };
 
 const dialogEl = $('palette');
 const inputEl = $('palette-input');
@@ -31,6 +38,8 @@ let narrow = ''; // one of NARROW
 const unfolded = new Map(); // how many more rows a block shows, by its key
 let rows = []; // { row, el }, in the list's order
 let at = 0; // the highlighted row
+let answer = null; // the last search's: { text, terms, hits }, or why it failed: { text, hits: [], failed }
+let searchTimer = null;
 
 registerAction({ id: 'palette', shortcut: GO_TO, run: () => open() });
 registerAction({
@@ -43,6 +52,7 @@ for (const el of document.querySelectorAll('kbd[data-shortcut]')) el.textContent
 function open(to = '') {
   runAction('menu.close');
   found = collect();
+  answer = null;
   dialogEl.showModal();
   narrowTo(to, '');
 }
@@ -56,14 +66,41 @@ function narrowTo(to, text = inputEl.value) {
 function type(text) {
   if (inputEl.value !== text) inputEl.value = text;
   unfolded.clear();
+  if (!searches()) answer = null;
+  else if (waits()) searchTimer ??= setTimeout(search, SEARCH_EVERY_MS);
   render();
   inputEl.focus();
 }
 
-function runRow(second = false) {
+// The text as it is searched for, and whether it is: a single letter stands
+// in nearly every text.
+const searched = () => inputEl.value.trim();
+const searches = () => (narrow === '' || narrow === '?') && searched().length > 1 && canRun('search');
+const waits = () => answer?.text !== searched();
+
+// Ask for the words as they are; the answer counts while they still are.
+// Until then the last one's rows stay, so the list doesn't jump.
+function search() {
+  searchTimer = null;
+  if (!dialogEl.open || !searches() || !waits()) return;
+  const text = searched();
+  const answered = reply => {
+    if (!dialogEl.open || !searches() || searched() !== text) return;
+    answer = { text, ...reply };
+    const id = rows[at]?.row.id;
+    render(at);
+    const now = at && id ? rows.findIndex(({ row }) => row.id === id) : -1;
+    if (now >= 0) highlight(now);
+  };
+  rpcCall('search', { text, by: 'go_to' }, { channel: 'search-go-to' }).then(answered, e => {
+    if (e.code !== 'superseded' && e.code !== 'cancelled') answered({ hits: [], failed: e.message });
+  });
+}
+
+function runRow(second = false, pressed = false) {
   const row = rows[at]?.row;
   const act = second ? row?.second : row;
-  if (!act?.run) return;
+  if (!act?.run || (row.waits && !pressed)) return;
   if (!row.stays) dialogEl.close();
   act.run();
 }
@@ -79,13 +116,26 @@ function render(to = 0) {
   };
   const everything = !narrow && words.length;
   const blocks = everything ? foundBlocks(found, words, { unfolded, unfold })
-    : !narrow ? startBlocks(found) : narrow === 'keys' ? keyBlocks(found, words) : commandBlocks(found, words);
+    : !narrow ? startBlocks(found) : narrow === 'keys' ? keyBlocks(found, words) : narrow === '>' ? commandBlocks(found, words) : [];
+  if (answer && searches()) {
+    blocks.push(...textBlocks(found, answer, words, {
+      alone: narrow === '?', waits: waits(), narrow: () => narrowTo('?'), unfolded, unfold,
+    }));
+  }
   rows = [];
-  const none = everything ? t('palette.nothing', { text: inputEl.value.trim() }) : NONE[narrow];
-  listEl.replaceChildren(...(blocks.length ? blocks.map(block => blockEl(block, words)) : [accEl('div', 'palette__none', none)]));
+  const said = answer?.failed || (blocks.length ? '' : noneText(everything));
+  listEl.replaceChildren(...blocks.map(block => blockEl(block, words)), ...(said ? [accEl('div', 'palette__none', said)] : []));
   for (const option of narrowEl.children) option.setAttribute('aria-pressed', String(option.dataset.narrow === narrow));
   inputEl.placeholder = HINTS[narrow];
   highlight(to);
+}
+
+// What is said when nothing is found; nothing yet while the search runs.
+function noneText(everything) {
+  const text = searched();
+  if (!searches()) return everything ? t('palette.nothing', { text }) : NONE[narrow];
+  if (waits()) return '';
+  return everything ? t('palette.nothing_in_text', { text }) : t('palette.no_text', { text });
 }
 
 function blockEl({ head, note, rows: blockRows }, words) {
@@ -162,10 +212,11 @@ function highlight(i) {
 // ----------------------------------------------------------------------------
 // keys and the mouse
 
-// A ">" typed first narrows to the commands, and isn't part of the text.
+// A ">" typed first narrows to the commands, a "?" to the text, and isn't
+// part of the words.
 inputEl.addEventListener('input', () => {
   const text = inputEl.value;
-  if (!narrow && text.startsWith('>')) narrowTo('>', text.slice(1));
+  if (!narrow && /^[>?]/.test(text)) narrowTo(text[0], text.slice(1));
   else type(text);
 });
 
@@ -210,7 +261,7 @@ listEl.addEventListener('mousedown', e => {
   const i = e.target.closest('[data-at]')?.dataset.at;
   if (i === undefined) return;
   highlight(Number(i));
-  runRow(e.ctrlKey);
+  runRow(e.ctrlKey, true);
 });
 
 // A press beside the dialog closes it.

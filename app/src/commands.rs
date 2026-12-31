@@ -175,7 +175,7 @@ const COMMANDS: &[Command] = &[
     }),
     // The entities holding the words (`search`).
     in_vault("search", |c| {
-        c.with(|app, req, a: Query| search::search(app, req, a.text))
+        c.with(|app, req, a: Query| search::search(app, req, a.text, a.by))
     }),
     // What opens outside the app (`open`).
     command("open_url", |c| {
@@ -516,10 +516,11 @@ struct NewThread {
     members: Vec<Id>,
 }
 
-/// `{text}`
+/// `{text, by}`
 #[derive(Deserialize)]
 struct Query {
     text: String,
+    by: search::By,
 }
 
 /// `{id, thread}`

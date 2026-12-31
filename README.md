@@ -61,7 +61,7 @@ The window shows its page in the system's web view (WebView2 on Windows, WebKitG
 - **You decide what a model reads.** An entry can be open to any model, masked (a model elsewhere gets placeholders for its values), kept to models on your PC, or sealed from all of them. Bank accounts and their statements are masked unless you change it.
 - **Analysis.** New email and imported documents are sorted by a model of your choice (what it is, a clean title, a document's date, labels, projects); a closer look adds the points to check, the questions to ask and the tasks it proposes (made only when you apply them), for an email a draft reply, as a conversation. This work can be paused, and goes on after a restart.
 - **In your language.** English, German, and Spanish: the system's language or the one picked in Settings, informal by default and formal on request. A new language is a catalog of texts, checked by a script.
-- **Light or dark, by mouse or keyboard.** Avelor follows the system's light or dark theme, or the one picked in Settings, on Windows its title bar too; nearly everything is in the keyboard's reach, with a visible focus, and every place, entry and command is found by its name (Ctrl+Shift+P).
+- **Light or dark, by mouse or keyboard.** Avelor follows the system's light or dark theme, or the one picked in Settings, on Windows its title bar too; nearly everything is in the keyboard's reach, with a visible focus, and every place, entry and command is found by its name, an entry by the words in its text too (Ctrl+Shift+P).
 
 ## How It Compares
 

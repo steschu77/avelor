@@ -37,6 +37,8 @@ const ELSEWHERE = 4;
 const COMMANDS = 4;
 const KEYS = 2;
 const BEFORE = 5;
+const TEXTS = 3;
+const TEXTS_ALONE = 30; // narrowed to the text
 const MORE = 50;
 
 // Everything that has a name, as it is now: the entries (every entity but a
@@ -88,11 +90,13 @@ function filterName({ selected_project, selected_source, selected_labels, word_f
 // ----------------------------------------------------------------------------
 // the rows
 
-// A row: its `icon`, its `name` (`serif`, an entry's), the other words it was
-// found by (`also`, or the label a `label`), what stands at its `end`, its
+// A row: an entry's `id`; its `icon`, its `name` (`serif`, an entry's), the other words it was
+// found by (`also`, or the label a `label`) or the line of its text they
+// stand in (`also`), what stands at its `end`, its
 // `shortcuts`; what Enter does (`verb`, `run`), and Ctrl+Enter (`second`);
 // `outside` the filter; `more`, for more of its kind; `stays`: Enter leaves
-// the dialog open; `works`, without a `run`: where its key works;
+// the dialog open; `works`, without a `run`: where its key works; `waits`:
+// it answers older words, so Enter leaves it alone;
 // `unmarked`: the words are its key's, not its name's.
 function commandRow(action, words) {
   return {
@@ -119,7 +123,7 @@ function entryRow({ id, name, time, ...entry }, words, outside = false) {
   const [project] = doc ? projectsOf(doc) : threadProjects(id);
   const what = outside ? projects.get(project)?.name || t('sidebar.no_project') : kind;
   return {
-    icon: doc ? docIcon(doc) : KIND_ICONS.thread.icon, name, serif: true, outside,
+    id, icon: doc ? docIcon(doc) : KIND_ICONS.thread.icon, name, serif: true, outside,
     label: foundBy(words, entry).join(', '),
     end: [what, time ? DATE_FORMAT.format(time) : ''].filter(Boolean).join(' \u00b7 '),
     verb: t('palette.opens_card'),
@@ -181,17 +185,7 @@ function hasKeys(names, typed) {
 // `unfolded`: how many more rows a block shows by its key, `unfold(key, n)`
 // sets it.
 export function foundBlocks({ filter, entries, places, commands, keys }, words, { unfolded, unfold }) {
-  const cut = (key, items, n, rowOf) => {
-    const shown = n + (unfolded.get(key) ?? 0);
-    const rows = items.slice(0, shown).map(({ item }) => rowOf(item));
-    const left = items.length - shown;
-    if (left <= 0) return rows;
-    const more = {
-      icon: '#i-chevron-down', name: t('palette.more', { n: left }), more: true, stays: true,
-      verb: t('palette.shows_more'), run: () => unfold(key, shown - n + MORE),
-    };
-    return [...rows, more];
-  };
+  const cut = (key, items, n, rowOf) => cutRows(key, items.map(({ item }) => item), n, rowOf, { unfolded, unfold });
   const parts = [];
 
   const place = fitting(places, words).sort((a, b) => Boolean(a.item.archived) - Boolean(b.item.archived));
@@ -230,6 +224,55 @@ export function foundBlocks({ filter, entries, places, commands, keys }, words, 
     parts.push({ fits: key[0].fits - 0.1, blocks: [{ head: t('palette.keys'), rows }] });
   }
   return parts.sort((a, b) => b.fits - a.fits).flatMap(part => part.blocks);
+}
+
+// The entries with the words in their text, as the host found them
+// (`answer`, `search`'s), those in the filter first, then the newest: under
+// what was found by name a few that weren't, `narrow()` for all of them;
+// `alone`, narrowed to the text, every one. `waits`: the answer is to older
+// words.
+export function textBlocks({ entries }, answer, words, { alone, waits, narrow, unfolded, unfold }) {
+  const hits = new Map(answer.hits.map(hit => [hit.id, hit]));
+  const items = entries.filter(entry => hits.has(entry.id))
+    .sort((a, b) => b.here - a.here || b.time - a.time);
+  if (!items.length) return [];
+  const rowOf = item => {
+    const row = entryRow(item, words, !item.here);
+    // The card marks the words it was found by (features/panel/find.js).
+    const marking = run => () => {
+      run();
+      runAction('find.mark', { id: item.id, text: answer.text, terms: answer.terms });
+    };
+    return {
+      ...row, label: '', also: hits.get(item.id).excerpt, waits,
+      run: marking(row.run), second: { ...row.second, run: marking(row.second.run) },
+    };
+  };
+  if (alone) {
+    const rows = cutRows('text', items, TEXTS_ALONE, rowOf, { unfolded, unfold });
+    return [{ head: t('palette.in_text'), note: t('palette.entry_n', { n: items.length }), rows }];
+  }
+  const rows = items.filter(item => !fit(words, item)).slice(0, TEXTS).map(rowOf);
+  if (items.length > rows.length) {
+    rows.push({
+      icon: '#i-search', name: t('palette.all_in_text', { n: items.length }), more: true, stays: true, shortcuts: ['?'],
+      verb: t('palette.shows_more'), run: narrow,
+    });
+  }
+  return [{ head: t('palette.in_text'), rows }];
+}
+
+// The first `n` of `items` as rows, and those unfolded, then a row for more.
+function cutRows(key, items, n, rowOf, { unfolded, unfold }) {
+  const shown = n + (unfolded.get(key) ?? 0);
+  const rows = items.slice(0, shown).map(item => rowOf(item));
+  const left = items.length - shown;
+  if (left <= 0) return rows;
+  const more = {
+    icon: '#i-chevron-down', name: t('palette.more', { n: left }), more: true, stays: true,
+    verb: t('palette.shows_more'), run: () => unfold(key, shown - n + MORE),
+  };
+  return [...rows, more];
 }
 
 // Of `items`, those the words fit, the best first, then the newest.
