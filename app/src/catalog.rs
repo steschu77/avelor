@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use av_store::catalog::{Catalog, FileRow};
+use av_store::catalog::{Catalog, FileRow, Rows};
 use av_utils::error::Result;
 
 use crate::sys;
@@ -96,9 +96,9 @@ impl CatalogThread {
 
     // ------------------------------------------------------------------------
     /// Open the catalog of the vault at `root` in `dir` in place of the one
-    /// open, emptied for `rebuild`. One that can't be opened is logged, and
+    /// open, with its `rows` kept or not. One that can't be opened is logged, and
     /// the vault goes without.
-    pub fn open(&self, dir: PathBuf, root: PathBuf, rebuild: bool) {
+    pub fn open(&self, dir: PathBuf, root: PathBuf, rows: Rows) {
         self.opened.fetch_add(1, Ordering::Relaxed);
         self.queue(move |state| {
             // The old one first: it may be the same file.
@@ -106,7 +106,7 @@ impl CatalogThread {
             // What the vault before held is freed now, what it left waiting
             // for the catalog too.
             sys::release_memory();
-            match Catalog::open(&dir, &root, rebuild) {
+            match Catalog::open(&dir, &root, rows) {
                 Ok(opened) => state.catalog = Some(opened),
                 Err(err) => log::warn!("{}: no catalog: {err}", root.display()),
             }
@@ -323,7 +323,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("avelor-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let thread = CatalogThread::start();
-        thread.open(dir.join("catalog"), dir.join("vault"), false);
+        thread.open(dir.join("catalog"), dir.join("vault"), Rows::Keep);
         let (release, held) = mpsc::channel::<()>();
         thread.queue(move |_| {
             let _ = held.recv();
@@ -407,11 +407,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let thread = CatalogThread::start();
         assert_eq!(state_of(&thread), "missing");
-        thread.open(dir.join("catalog"), dir.join("vault"), false);
+        thread.open(dir.join("catalog"), dir.join("vault"), Rows::Keep);
         assert_eq!(state_of(&thread), "current");
         thread.write(|_| Err(Error::NotFound));
         assert_eq!(state_of(&thread), "behind");
-        thread.open(dir.join("catalog"), dir.join("vault"), false);
+        thread.open(dir.join("catalog"), dir.join("vault"), Rows::Keep);
         assert_eq!(state_of(&thread), "current");
         thread.close();
         let _ = std::fs::remove_dir_all(&dir);
@@ -423,7 +423,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("avelor-catalog-left-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let thread = CatalogThread::start();
-        thread.open(dir.join("catalog"), dir.join("left"), false);
+        thread.open(dir.join("catalog"), dir.join("left"), Rows::Keep);
         thread.put(vec![row("written.md")]);
         assert_eq!(thread.locals(), ["written.md"]);
 
@@ -432,12 +432,12 @@ mod tests {
             let _ = held.recv();
         });
         thread.put(vec![row("queued.md")]);
-        thread.open(dir.join("catalog"), dir.join("opened"), false);
+        thread.open(dir.join("catalog"), dir.join("opened"), Rows::Keep);
         thread.put(vec![row("opened.md")]);
         drop(release);
         assert_eq!(thread.locals(), ["opened.md"]);
 
-        thread.open(dir.join("catalog"), dir.join("left"), false);
+        thread.open(dir.join("catalog"), dir.join("left"), Rows::Keep);
         assert_eq!(thread.locals(), ["written.md"]);
         thread.close_waiting();
         let _ = std::fs::remove_dir_all(&dir);

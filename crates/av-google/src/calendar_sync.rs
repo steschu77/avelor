@@ -18,7 +18,7 @@ use av_utils::error::{Error, Result};
 use av_utils::fnv::fnv1a_64;
 use serde::Serialize;
 
-use crate::calendar::{self, DeleteOutcome, Event, WriteOutcome};
+use crate::calendar::{self, DeleteOutcome, Event, EventRef, WriteOutcome};
 use crate::client::{Client, unless_gone};
 
 // ----------------------------------------------------------------------------
@@ -801,7 +801,11 @@ fn push_one(
             AfterMove::Patch => etag = moved.etag,
         }
     }
-    let etag = etag.as_deref();
+    let at = EventRef {
+        calendar_id,
+        event_id: rid,
+        etag: etag.as_deref(),
+    };
     // what Google has: the patch names what to drop by it, and its kind says
     // whether Google lets the event be changed at all
     let remote = calendar::get_event(client, cancel, calendar_id, rid);
@@ -811,12 +815,11 @@ fn push_one(
     match change_of(&remote) {
         Change::Pull => return Ok(PushOutcome::Pulled(Box::new(remote))),
         Change::Replace => {
-            return replace_one(client, cancel, calendar_id, l, rid, etag, normalize);
+            return replace_one(client, cancel, at, l, normalize);
         }
         Change::Patch => {}
     }
-    let patched =
-        calendar::patch_event(client, cancel, calendar_id, rid, etag, &l.payload, &remote);
+    let patched = calendar::patch_event(client, cancel, at, &l.payload, &remote);
     match unless_gone(patched)? {
         Some(WriteOutcome::Written(updated)) => Ok(PushOutcome::Synced {
             remote_event_id: rid.clone(),
@@ -890,27 +893,25 @@ fn change_of(remote: &Event) -> Change {
 }
 
 // ----------------------------------------------------------------------------
-/// Replace the event `rid`, one Gmail made, with `l`: it is deleted, if it
-/// hasn't changed since (`etag`), and the vault's version made in its place
+/// Replace the event `at`, one Gmail made, with `l`: it is deleted, if it
+/// hasn't changed since (its `etag`), and the vault's version made in its place
 /// under an id of its own (`insert_one`), an ordinary event from then on,
 /// no longer linked to its mail. Changed meanwhile, it is a conflict, as a
 /// patch refused for that is.
 fn replace_one(
     client: &Client,
     cancel: &Cancel,
-    calendar_id: &str,
+    at: EventRef,
     l: &LocalEvent,
-    rid: &str,
-    etag: Option<&str>,
     normalize: fn(&Event) -> Event,
 ) -> Result<PushOutcome> {
-    match calendar::delete_event(client, cancel, calendar_id, rid, etag)? {
+    match calendar::delete_event(client, cancel, at)? {
         DeleteOutcome::Conflict => {
-            let remote = calendar::get_event(client, cancel, calendar_id, rid)?;
+            let remote = calendar::get_event(client, cancel, at.calendar_id, at.event_id)?;
             Ok(PushOutcome::Conflict(Box::new(remote)))
         }
         DeleteOutcome::Deleted | DeleteOutcome::Gone => {
-            insert_one(client, cancel, calendar_id, l, normalize)
+            insert_one(client, cancel, at.calendar_id, l, normalize)
         }
     }
 }
@@ -959,7 +960,12 @@ fn delete_one(
         .remote_calendar_id
         .as_deref()
         .unwrap_or(&cal.remote_calendar_id);
-    match calendar::delete_event(client, cancel, calendar_id, rid, etag)? {
+    let at = EventRef {
+        calendar_id,
+        event_id: rid,
+        etag,
+    };
+    match calendar::delete_event(client, cancel, at)? {
         DeleteOutcome::Deleted => Ok(PushOutcome::Deleted),
         DeleteOutcome::Gone => Ok(PushOutcome::Gone),
         DeleteOutcome::Conflict => {

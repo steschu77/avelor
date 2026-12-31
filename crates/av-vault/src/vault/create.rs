@@ -14,7 +14,7 @@ use av_utils::text::{LineEnding, unique_trimmed};
 use serde::Deserialize;
 
 use super::{
-    Changes, Entry, FileStep, Index, Op, SaveOutcome, names_original, original_file,
+    Changes, Entry, FileStep, Index, OnConflict, Op, SaveOutcome, names_original, original_file,
     set_original_file,
 };
 use crate::document::{Document, FileFormat};
@@ -395,7 +395,9 @@ impl Index {
             return;
         }
         let (dir, local) = (dir.to_path_buf(), entry.local.clone());
-        let said = self.write_change(id, false, |d| set_original_file(d, place.clone()));
+        let said = self.write_change(id, OnConflict::Refuse, |d| {
+            set_original_file(d, place.clone())
+        });
         if !matches!(said, Ok((SaveOutcome::Saved, _))) {
             log::warn!("{local:?}: where its original is wasn't written");
             if place != at {

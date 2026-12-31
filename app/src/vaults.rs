@@ -6,6 +6,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use av_store::catalog::Rows;
 use av_utils::error::Error;
 use av_vault::schema::layout;
 use serde_json::json;
@@ -25,7 +26,7 @@ use crate::{
 pub struct VaultsState {
     /// The vault to open once the jobs of the open one have ended
     /// (`switch_to`), and whether its catalog starts over.
-    pending: Option<(PathBuf, bool)>,
+    pending: Option<(PathBuf, Rows)>,
 }
 
 // ----------------------------------------------------------------------------
@@ -158,18 +159,18 @@ pub fn new_vault(app: &mut App, req: Req, name: &str, parent: Option<PathBuf>) {
 /// open vault has stopped (`switch_vault_when_stopped`).
 pub(crate) fn switch_to(app: &mut App, root: PathBuf) {
     app.remember_vault(root.clone());
-    switch_vault_when_stopped(app, root, false);
+    switch_vault_when_stopped(app, root, Rows::Keep);
 }
 
 // ----------------------------------------------------------------------------
 /// Open `root` once the work bound to the open vault has stopped: the
 /// assistant's replies being written keep what they have so far (as Stop
 /// does), and the vault's jobs are stopped, a sync first recording what it
-/// already did. A newer switch replaces this one. `rebuild` empties the
-/// vault's catalog first (`vault.md#catalog`).
-fn switch_vault_when_stopped(app: &mut App, root: PathBuf, rebuild: bool) {
+/// already did. A newer switch replaces this one. `Rows::Empty` empties
+/// the vault's catalog first (`vault.md#catalog`).
+fn switch_vault_when_stopped(app: &mut App, root: PathBuf, rows: Rows) {
     chat::stop_all(app);
-    app.vaults.pending = Some((root, rebuild));
+    app.vaults.pending = Some((root, rows));
     app.stop_vault_jobs(open_pending_vault);
 }
 
@@ -177,9 +178,9 @@ fn switch_vault_when_stopped(app: &mut App, root: PathBuf, rebuild: bool) {
 /// Open the vault of a pending switch; a reply begun while it waited is
 /// stopped first.
 fn open_pending_vault(app: &mut App) {
-    if let Some((root, rebuild)) = app.vaults.pending.take() {
+    if let Some((root, rows)) = app.vaults.pending.take() {
         chat::stop_all(app);
-        open_vault(app, &root, rebuild);
+        open_vault(app, &root, rows);
     }
 }
 
@@ -189,7 +190,7 @@ fn open_pending_vault(app: &mut App) {
 fn rebuild_when_stopped(app: &mut App) {
     let waiting = app.vaults.pending.as_ref().map(|(root, _)| root.clone());
     if let Some(root) = waiting.or_else(|| app.vault.root().map(Path::to_path_buf)) {
-        switch_vault_when_stopped(app, root, true);
+        switch_vault_when_stopped(app, root, Rows::Empty);
     }
 }
 
@@ -203,13 +204,13 @@ pub fn rebuild_index(app: &mut App, req: Req) {
 // ----------------------------------------------------------------------------
 /// Make `root` the open vault with its accounts and folder watches, then
 /// kick off an indexing that streams progress and results back via
-/// `on_index_event`, its catalog emptied first for `rebuild`, and tells of
+/// `on_index_event`, its catalog's `rows` kept or emptied first, and tells of
 /// the account and watch files that couldn't be read with its own. A save of
 /// the old vault still held for the conflict dialog is kept as a conflict
 /// copy there first (`documents::keep_held`), and the card of a new entity
 /// is left (`new_entries`). The vault is marked as being opened until the
 /// page has shown it (`vault_shown`).
-pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
+pub(crate) fn open_vault(app: &mut App, root: &Path, rows: Rows) {
     if let Some(why) = vault_settings::refused(root) {
         log::warn!("{}: {why}", root.display());
         return app.notice(why);
@@ -217,7 +218,7 @@ pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     app.mark_opening(Some(root.to_path_buf()));
     documents::keep_held(app);
     new_entries::leave_all(app);
-    app.vault.begin_open(root, rebuild);
+    app.vault.begin_open(root, rows);
     documents::vault_opened(app);
     outside::vault_opened(app);
     let mut unreadable = Vec::new();
@@ -280,7 +281,7 @@ mod tests {
         );
         assert_ne!(h.app.config.vault(), Some(&*root), "not remembered");
 
-        open_vault(&mut h.app, &root, false);
+        open_vault(&mut h.app, &root, Rows::Keep);
         let sent = parse(&h.take());
         assert_eq!(events(&sent, "notice").len(), 1, "{sent:?}");
         assert!(events(&sent, "vault").is_empty() && h.app.vault.root().is_none());

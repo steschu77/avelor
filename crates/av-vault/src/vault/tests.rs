@@ -455,7 +455,10 @@ fn added_unsaved_entity_is_indexed_but_not_saved() {
     assert!(entry.is_unsaved());
     assert_eq!(entry.doc.format(), FileFormat::YAML);
     assert_eq!(index.get(&id).unwrap().kind(), DocumentType::Thread);
-    assert!(matches!(index.save(&id, false), Err(Error::Unsaved)));
+    assert!(matches!(
+        index.save(&id, OnConflict::Refuse),
+        Err(Error::Unsaved)
+    ));
 }
 
 // ----------------------------------------------------------------------------
@@ -2037,19 +2040,24 @@ fn a_transfer_is_paired_by_hand_in_both_statements() {
     let mut index = Index::build(&root);
     let mut changes = Changes::default();
 
+    let at = |statement, transaction| TransactionRef {
+        statement,
+        transaction,
+    };
+
     // a pending half, one in the same account, amounts that aren't opposite
     for (on, with, half, arg) in [
         (out, savings, pending, "transaction"),
         (out, checking, more, "other"),
         (more, savings, into, "other"),
     ] {
-        let refused = index.pair_transfer(&checking, &on, &with, &half, &mut changes);
+        let refused = index.pair_transfer(at(checking, on), at(with, half), &mut changes);
         assert!(
             matches!(refused, Err(Error::InvalidArgument { arg: ref a }) if a == arg),
             "{arg}: {refused:?}"
         );
     }
-    let paired = index.pair_transfer(&checking, &out, &savings, &into, &mut changes);
+    let paired = index.pair_transfer(at(checking, out), at(savings, into), &mut changes);
     assert_eq!(paired.unwrap(), SaveOutcome::Saved);
     let half = |statement: &Id, id: &Id| {
         let doc = index.get(statement).unwrap();
@@ -2060,7 +2068,7 @@ fn a_transfer_is_paired_by_hand_in_both_statements() {
         (half(&checking, &out), half(&savings, &into)),
         (Some(into), Some(out))
     );
-    let again = index.pair_transfer(&checking, &out, &savings, &into, &mut changes);
+    let again = index.pair_transfer(at(checking, out), at(savings, into), &mut changes);
     assert!(
         matches!(again, Err(Error::InvalidArgument { .. })),
         "a half already"
@@ -2636,7 +2644,12 @@ fn a_file_changed_outside_is_not_overwritten() {
     let path = edit_outside(&root, 0, &ids[0], "Theirs, longer\n");
     let theirs = fs::read_to_string(&path).unwrap();
 
-    let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Refuse,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Conflict(ids[0]));
     assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
     let doc = index.get(&ids[0]).unwrap();
@@ -2651,7 +2664,12 @@ fn a_file_changed_outside_is_not_overwritten() {
     assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
 
     // Overwriting writes; after that, our own saves don't conflict.
-    let saved = index.save_content(&ids[0], "Mine\n".into(), true, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Overwrite,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     let text = fs::read_to_string(&path).unwrap();
     assert!(
@@ -2661,14 +2679,14 @@ fn a_file_changed_outside_is_not_overwritten() {
     let saved = index.save_content(
         &ids[0],
         "Mine again\n".into(),
-        false,
+        OnConflict::Refuse,
         &mut Changes::default(),
     );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     let saved = index.save_content(
         &ids[0],
         "Mine again\n".into(),
-        false,
+        OnConflict::Refuse,
         &mut Changes::default(),
     );
     assert_eq!(saved.unwrap(), SaveOutcome::Unchanged);
@@ -2820,13 +2838,13 @@ fn a_body_is_a_step_and_steps_join_into_one() {
     let mut index = Index::build(&root);
     let path = root.join("Notes/n0.md");
     let mut first = Changes::default();
-    let saved = index.save_content(&ids[0], "One\n".into(), false, &mut first);
+    let saved = index.save_content(&ids[0], "One\n".into(), OnConflict::Refuse, &mut first);
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     let mut title = Changes::default();
     let titled = index.set_title(&ids[0], "Renamed".into(), &mut title);
     assert_eq!(titled.unwrap(), SaveOutcome::Saved);
     let mut second = Changes::default();
-    let saved = index.save_content(&ids[0], "Two\n".into(), false, &mut second);
+    let saved = index.save_content(&ids[0], "Two\n".into(), OnConflict::Refuse, &mut second);
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     let keeps_body =
         |files: &[FileStep]| matches!(&files[0].after, Place::Vault(state) if state.body.is_some());
@@ -2921,7 +2939,12 @@ fn undoing_a_title_keeps_the_text_written_since() {
     let mut step = Changes::default();
     let titled = index.set_title(&ids[0], "Renamed".into(), &mut step);
     assert_eq!(titled.unwrap(), SaveOutcome::Saved);
-    let saved = index.save_content(&ids[0], "Typed\n".into(), false, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Typed\n".into(),
+        OnConflict::Refuse,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
 
     let mut changes = Changes::default();
@@ -3054,7 +3077,7 @@ fn the_stamp_comes_from_the_read_and_follows_each_write() {
     let saved = index.save_content(
         &ids[0],
         "A longer body than before\n".into(),
-        false,
+        OnConflict::Refuse,
         &mut Changes::default(),
     );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
@@ -3080,7 +3103,12 @@ fn a_same_size_change_is_found_by_its_time() {
         .unwrap();
     drop(file);
 
-    let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Refuse,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Conflict(ids[0]));
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
 
@@ -3095,11 +3123,21 @@ fn a_deleted_file_is_a_conflict_until_overwritten() {
     let path = root.join("Notes/n0.md");
     fs::remove_file(&path).unwrap();
 
-    let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Refuse,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Conflict(ids[0]));
     assert!(!path.exists());
 
-    let saved = index.save_content(&ids[0], "Mine\n".into(), true, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Overwrite,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     assert!(fs::read_to_string(&path).unwrap().ends_with("Mine\n"));
 
@@ -3174,7 +3212,12 @@ fn reloading_takes_in_what_the_file_holds() {
     );
     let doc = index.get(&ids[0]).unwrap();
     assert_eq!((doc.title(), doc.content()), ("Outside", "Theirs\n"));
-    let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Refuse,
+        &mut Changes::default(),
+    );
     assert_eq!(
         saved.unwrap(),
         SaveOutcome::Saved,
@@ -3242,7 +3285,12 @@ fn refreshing_takes_in_a_change_to_a_file_only_read() {
 fn refreshing_leaves_a_change_over_the_apps_own_save_alone() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
-    let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Refuse,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     assert_eq!(
         index.refresh(&ids[0], &mut Changes::default()).unwrap(),
@@ -3263,7 +3311,12 @@ fn refreshing_leaves_a_change_over_the_apps_own_save_alone() {
 
     // Use ours writes it back, although memory didn't change; then the
     // file is the app's again.
-    let saved = index.save_content(&ids[0], "Mine\n".into(), true, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Overwrite,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     let text = fs::read_to_string(root.join("Notes/n0.md")).unwrap();
     assert!(text.ends_with("---\nMine\n"), "{text}");
@@ -3301,7 +3354,12 @@ fn look_again(index: &mut Index, root: &Path, left: &KnownFiles) -> (Taken, Chan
 fn a_look_finds_a_file_that_only_got_a_new_stamp_unchanged() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
-    let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Refuse,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     let path = root.join("Notes/n0.md");
     let later = std::time::SystemTime::now() + std::time::Duration::from_secs(9);
@@ -3312,7 +3370,7 @@ fn a_look_finds_a_file_that_only_got_a_new_stamp_unchanged() {
     assert!(taken.left.is_empty() && taken.asked.is_empty() && !taken.again);
     assert!(changes.saved.is_empty() && changes.created.is_empty());
     let mut changes = Changes::default();
-    let saved = index.save_content(&ids[0], "Mine 2\n".into(), false, &mut changes);
+    let saved = index.save_content(&ids[0], "Mine 2\n".into(), OnConflict::Refuse, &mut changes);
     assert_eq!(saved.unwrap(), SaveOutcome::Saved, "no conflict");
 
     fs::remove_dir_all(&root).ok();
@@ -3347,7 +3405,12 @@ fn a_look_leaves_what_the_app_wrote() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
     for id in &ids[..2] {
-        let saved = index.save_content(id, "Mine\n".into(), false, &mut Changes::default());
+        let saved = index.save_content(
+            id,
+            "Mine\n".into(),
+            OnConflict::Refuse,
+            &mut Changes::default(),
+        );
         assert_eq!(saved.unwrap(), SaveOutcome::Saved);
     }
     edit_outside(&root, 0, &ids[0], "Theirs\n");
@@ -3374,7 +3437,12 @@ fn a_write_of_the_app_during_a_look_wins() {
         seen.push(found);
         IndexControl::Continue
     });
-    let saved = index.save_content(&ids[0], "Mine\n".into(), true, &mut Changes::default());
+    let saved = index.save_content(
+        &ids[0],
+        "Mine\n".into(),
+        OnConflict::Overwrite,
+        &mut Changes::default(),
+    );
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
 
     let taken = index.take_in(seen, &[], &mut Changes::default());

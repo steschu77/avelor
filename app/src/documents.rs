@@ -13,7 +13,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_utils::is_false;
-use av_vault::vault::{Changes, Refresh, SaveOutcome};
+use av_vault::vault::{Changes, OnConflict, Refresh, SaveOutcome};
 use serde::Serialize;
 
 use crate::app::App;
@@ -144,20 +144,26 @@ pub fn load_doc_content(app: &mut App, req: Req, id: Id) {
 /// editor's DOM, `saving.md#messages`) as `id`'s new content, answered with
 /// what the file holds then (also when nothing changed: the page takes it as
 /// the acknowledgment). A file changed outside the app is answered as a
-/// conflict and not written, unless `overwrite`, the dialog's Use ours. A
+/// conflict and not written, unless `on_conflict` is the dialog's Use ours. A
 /// refused save is held until a save of the document goes through or it is
 /// reloaded (`DocumentState::held`). A saved event or task may wait to be
 /// pushed to Google (`App::changed`, which waits for the end of edit mode). A
 /// failure is answered in the host's words. A step: the saves of one editing
 /// session, the page's group, are one (`saving.md#undo`).
-pub fn save_doc_content(app: &mut App, req: Req, id: Id, markdown: String, overwrite: bool) {
+pub fn save_doc_content(
+    app: &mut App,
+    req: Req,
+    id: Id,
+    markdown: String,
+    on_conflict: OnConflict,
+) {
     if let Some((err, why)) = app.kept_by_google(&id, None) {
         return req.fail(err, why);
     }
     let mut changes = Changes::default();
     let saved = app
         .vault
-        .save_content(&id, &markdown, overwrite, &mut changes);
+        .save_content(&id, &markdown, on_conflict, &mut changes);
     let step = Text::new("undo.save_doc_content").arg("title", edits::named(app, &id, ""));
     app.keep_step(&req, step, changes.files);
     match saved {

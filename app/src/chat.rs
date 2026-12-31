@@ -12,6 +12,7 @@ use av_utils::cancel::Cancel;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
+use av_vault::conversation::{Show, Whose};
 use av_vault::document::{Document, FileFormat};
 use av_vault::envelope::{Bare, Conversation, ConversationMessage, Proposal, Roles, Source};
 use av_vault::markdown;
@@ -297,7 +298,7 @@ pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
                 let text = Text::new("chat.no_conversation");
                 return refuse(req, Error::InvalidArgument { arg }, text);
             };
-            match set_active(app, id, retry, true) {
+            match set_active(app, id, retry, Whose::Person) {
                 Ok(()) => (id, retry),
                 // Gone, or a reply rather than the user's own message.
                 Err(e @ (Error::NotFound | Error::WrongKind)) => {
@@ -325,7 +326,7 @@ pub fn chat_send(app: &mut App, req: Req, request: SendRequest) {
                 .linked_to
                 .filter(|id| app.vault.index().entry(id).is_some());
             let written = match existing {
-                Some(id) => add_message(app, id, message, true).map(|()| id),
+                Some(id) => add_message(app, id, message, Show::Always).map(|()| id),
                 None => create(app, title_for(text), vec![message], linked_to, None),
             };
             match written {
@@ -379,7 +380,7 @@ fn stop_reply(app: &mut App, id: Id) {
     if !writing.text.trim().is_empty() {
         app.chat.stopped.insert(writing.id);
         let message = reply_message(&writing, writing.text.clone());
-        if let Err(e) = add_message(app, id, message, false) {
+        if let Err(e) = add_message(app, id, message, Show::IfFollowed) {
             let error = Text::new("chat.reply_save_failed").arg("error", e.to_string());
             record_failed(app, id, &writing, error);
         }
@@ -408,7 +409,7 @@ pub fn chat_select(app: &mut App, req: Req, request: SelectRequest) {
     let Some(leaf) = conversation.leaf_from(failed_parent.unwrap_or(request.message)) else {
         return req.err(Error::NotFound);
     };
-    if let Err(e) = set_active(app, id, leaf, false) {
+    if let Err(e) = set_active(app, id, leaf, Whose::Anyone) {
         log::warn!("Chat {id}: could not save the branch: {e}");
         return req.fail(e, Text::new("chat.branch_failed"));
     }
@@ -456,7 +457,7 @@ pub fn create(
     }
     let mut conversation = Conversation::default();
     for message in messages {
-        conversation.add(message, true)?;
+        conversation.add(message, Show::Always)?;
     }
     let roles = Roles {
         conversation: Some(conversation),
@@ -486,18 +487,18 @@ pub fn create(
 /// Add `message` to the conversation `id` and write it
 /// (`Conversation::add`). `Error::NotFound` if the conversation or the
 /// message's parent is gone.
-fn add_message(app: &mut App, id: Id, message: ConversationMessage, activate: bool) -> Result<()> {
+fn add_message(app: &mut App, id: Id, message: ConversationMessage, show: Show) -> Result<()> {
     let mut conversation = conversation_of(app, &id)?.1.clone();
-    conversation.add(message, activate)?;
+    conversation.add(message, show)?;
     save(app, id, conversation)
 }
 
 // ----------------------------------------------------------------------------
 /// Make `message` the conversation's `active` and write it, unless it
 /// already is (`Conversation::activate`).
-fn set_active(app: &mut App, id: Id, message: Id, user_only: bool) -> Result<()> {
+fn set_active(app: &mut App, id: Id, message: Id, whose: Whose) -> Result<()> {
     let mut conversation = conversation_of(app, &id)?.1.clone();
-    if conversation.activate(message, user_only)? {
+    if conversation.activate(message, whose)? {
         save(app, id, conversation)?;
     }
     Ok(())
@@ -947,7 +948,7 @@ fn finish(app: &mut App, id: Id, reply: Id, text: std::result::Result<String, Te
         return;
     };
     let written = text.and_then(|text| {
-        add_message(app, id, reply_message(&writing, text), false)
+        add_message(app, id, reply_message(&writing, text), Show::IfFollowed)
             .map_err(|e| Text::new("chat.reply_save_failed").arg("error", e.to_string()))
     });
     match written {

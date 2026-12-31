@@ -8,7 +8,7 @@ use av_llm::Provider;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_vault::change::Change;
-use av_vault::vault::{Index, Op};
+use av_vault::vault::{self, Index, OnConflict, Op};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -197,7 +197,12 @@ const COMMANDS: &[Command] = &[
     }),
     command("save_doc_content", |c| {
         c.with(|app, req, a: Save| {
-            documents::save_doc_content(app, req, a.id, a.markdown, a.overwrite)
+            let on_conflict = if a.overwrite {
+                OnConflict::Overwrite
+            } else {
+                OnConflict::Refuse
+            };
+            documents::save_doc_content(app, req, a.id, a.markdown, on_conflict)
         })
     }),
     command("check_files", |c| {
@@ -250,14 +255,7 @@ const COMMANDS: &[Command] = &[
     }),
     command("pair_transfer", |c| {
         c.with(|app, req, a: PairRef| {
-            structure::pair_transfer(
-                app,
-                req,
-                a.id,
-                a.transaction,
-                a.other.id,
-                a.other.transaction,
-            )
+            structure::pair_transfer(app, req, a.half.into(), a.other.into())
         })
     }),
     command("edit_entities", |c| {
@@ -556,14 +554,24 @@ pub(crate) struct TransactionRef {
     pub transaction: Id,
 }
 
+impl From<TransactionRef> for vault::TransactionRef {
+    // ------------------------------------------------------------------------
+    fn from(it: TransactionRef) -> Self {
+        vault::TransactionRef {
+            statement: it.id,
+            transaction: it.transaction,
+        }
+    }
+}
+
 // ----------------------------------------------------------------------------
 /// `{id, transaction, other: {id, transaction}}`: a transaction and the one it
 /// pairs with as a transfer's other half.
 #[derive(Deserialize)]
-pub(crate) struct PairRef {
-    pub id: Id,
-    pub transaction: Id,
-    pub other: TransactionRef,
+struct PairRef {
+    #[serde(flatten)]
+    half: TransactionRef,
+    other: TransactionRef,
 }
 
 // ----------------------------------------------------------------------------

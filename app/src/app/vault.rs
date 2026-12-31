@@ -4,13 +4,13 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use av_store::catalog::{FileRow, Read, Words};
+use av_store::catalog::{FileRow, Read, Rows, Words};
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 use av_vault::markdown;
-use av_vault::vault::{self, Changes, Index, IndexEvent, SaveOutcome};
+use av_vault::vault::{self, Changes, Index, IndexEvent, OnConflict, SaveOutcome};
 
 use crate::catalog::CatalogThread;
 use crate::search;
@@ -50,13 +50,13 @@ impl Vault {
     }
 
     // ------------------------------------------------------------------------
-    /// Make `root` the open vault with its catalog, emptied for `rebuild`, and
+    /// Make `root` the open vault with its catalog, its `rows` kept or not, and
     /// reset the index ready to receive indexing events (`App::run_indexing`).
-    pub fn begin_open(&mut self, root: &Path, rebuild: bool) {
+    pub fn begin_open(&mut self, root: &Path, rows: Rows) {
         self.index.begin(root);
         self.indexed.clear();
         self.catalog
-            .open(self.catalog_dir.clone(), root.to_path_buf(), rebuild);
+            .open(self.catalog_dir.clone(), root.to_path_buf(), rows);
         self.root = Some(root.to_path_buf());
         self.history = History::default();
     }
@@ -166,18 +166,18 @@ impl Vault {
     /// `app/static/editor/markdown.js`) as `id`'s new content: write it to
     /// disk if that changed anything (`saving.md#messages`,
     /// `markdown.md#round-trip`). A file changed outside the app is a
-    /// conflict and isn't written, unless `overwrite`. Its step goes into
+    /// conflict and isn't written, unless `on_conflict` says so. Its step goes into
     /// `changes`.
     pub fn save_content(
         &mut self,
         id: &Id,
         markdown: &str,
-        overwrite: bool,
+        on_conflict: OnConflict,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
         let outcome = self
             .index
-            .save_content(id, markdown.to_string(), overwrite, changes)?;
+            .save_content(id, markdown.to_string(), on_conflict, changes)?;
         if outcome == SaveOutcome::Saved {
             self.keep_written([id]);
         }

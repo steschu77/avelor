@@ -85,6 +85,15 @@ pub struct CachedFile {
 }
 
 // ----------------------------------------------------------------------------
+/// What becomes of the rows a catalog holds as it opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rows {
+    Keep,
+    /// Gone, for the indexing to write anew.
+    Empty,
+}
+
+// ----------------------------------------------------------------------------
 /// One vault's catalog, open. Not `Send`: it stays on the thread that opened
 /// it.
 pub struct Catalog {
@@ -94,18 +103,18 @@ pub struct Catalog {
 impl Catalog {
     // ------------------------------------------------------------------------
     /// Open the catalog of the vault at `root` in `dir`, made if missing.
-    /// `rebuild`, or another vault's file under the same name, empties it; a
+    /// `Rows::Empty`, or another vault's file under the same name, empties it; a
     /// file that isn't a database, or a damaged one, is made anew. The
     /// vault's files of other formats are removed.
-    pub fn open(dir: &Path, root: &Path, rebuild: bool) -> Result<Catalog> {
+    pub fn open(dir: &Path, root: &Path, rows: Rows) -> Result<Catalog> {
         fs::create_dir_all(dir)?;
         remove_other_formats(dir, &name_hash(root));
         let path = path_of(dir, root);
-        match open(&path, root, rebuild) {
+        match open(&path, root, rows) {
             Err(err) if sqlite::is_broken(&err) => {
                 log::warn!("{}: {err}; made anew", path.display());
                 remove(&path)?;
-                open(&path, root, rebuild)
+                open(&path, root, rows)
             }
             opened => opened,
         }
@@ -333,13 +342,13 @@ fn stamp_of(read: &Read) -> Option<(i64, i64)> {
 
 // ----------------------------------------------------------------------------
 /// Open the catalog at `path` for the vault at `root`.
-fn open(path: &Path, root: &Path, rebuild: bool) -> Result<Catalog> {
+fn open(path: &Path, root: &Path, rows: Rows) -> Result<Catalog> {
     let db = Db::open(path)?;
     db.exec(SCHEMA)?;
     db.exec(WORDS)?;
     let mut catalog = Catalog { db };
     let root = root.to_string_lossy();
-    if rebuild || catalog.root()?.as_deref() != Some(&*root) {
+    if rows == Rows::Empty || catalog.root()?.as_deref() != Some(&*root) {
         catalog.transaction(|db| {
             // Dropped and made again: FTS5 would delete its rows one by one.
             db.exec(c"DELETE FROM files; DROP TABLE words;")?;
@@ -510,7 +519,7 @@ mod tests {
     #[test]
     fn cached_files_come_back_as_they_were() {
         let (dir, root) = (temp_dir("round-trip"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         assert!(catalog.cached().unwrap().is_empty());
 
         let a = read(
@@ -527,7 +536,7 @@ mod tests {
         catalog.forget(["c.md", "never.md"]).unwrap();
         drop(catalog);
 
-        let catalog = Catalog::open(&dir, root, false).unwrap();
+        let catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         assert_eq!(
             by_local(catalog.cached().unwrap()),
             [cached(&a), cached(&b)]
@@ -538,7 +547,7 @@ mod tests {
     #[test]
     fn times_come_back_exactly() {
         let (dir, root) = (temp_dir("times"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         let written = dir.join("written.md");
         fs::write(&written, "x").unwrap();
         let real = fs::metadata(&written).unwrap().modified().unwrap();
@@ -549,7 +558,7 @@ mod tests {
         catalog.put(&[read("far.md", "x", after_2262)]).unwrap();
         drop(catalog);
 
-        let catalog = Catalog::open(&dir, root, false).unwrap();
+        let catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         let expected: Vec<CachedFile> = rows.iter().map(cached).collect();
         assert_eq!(by_local(catalog.cached().unwrap()), by_local(expected));
         assert_eq!(
@@ -563,7 +572,7 @@ mod tests {
     #[test]
     fn only_a_settled_read_is_cached() {
         let (dir, root) = (temp_dir("settled"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         let settled = read("settled.md", "S", at(10));
         let mut unsettled = read("unsettled.md", "U", at(10));
         unsettled.read.as_mut().unwrap().at = at(11);
@@ -603,7 +612,7 @@ mod tests {
     #[test]
     fn keep_only_drops_the_other_rows() {
         let (dir, root) = (temp_dir("keep-only"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         let rows: Vec<FileRow> = ["a.md", "b.md", "c.md"]
             .iter()
             .map(|local| read(local, "x", at(1)))
@@ -619,22 +628,22 @@ mod tests {
     #[test]
     fn a_rebuild_or_another_vault_starts_empty() {
         let (dir, root) = (temp_dir("rebuild"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         catalog.put(&[read("a.md", "A", at(1))]).unwrap();
         drop(catalog);
-        let catalog = Catalog::open(&dir, root, true).unwrap();
+        let catalog = Catalog::open(&dir, root, Rows::Empty).unwrap();
         assert!(catalog.locals().unwrap().is_empty());
         drop(catalog);
 
         // Another vault whose path hashes to the same name.
         let path = path_of(&dir, root);
-        let mut catalog = open(&path, root, false).unwrap();
+        let mut catalog = open(&path, root, Rows::Keep).unwrap();
         catalog.put(&[read("a.md", "A", at(1))]).unwrap();
         drop(catalog);
-        let catalog = open(&path, Path::new("/other"), false).unwrap();
+        let catalog = open(&path, Path::new("/other"), Rows::Keep).unwrap();
         assert!(catalog.locals().unwrap().is_empty());
         drop(catalog);
-        let catalog = open(&path, root, false).unwrap();
+        let catalog = open(&path, root, Rows::Keep).unwrap();
         assert!(
             catalog.locals().unwrap().is_empty(),
             "the file is the other vault's now"
@@ -648,12 +657,12 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(path_of(&dir, root), vec![b'x'; 4096]).unwrap();
 
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         assert!(catalog.locals().unwrap().is_empty());
         let a = read("a.md", "A", at(1));
         catalog.put(std::slice::from_ref(&a)).unwrap();
         drop(catalog);
-        let catalog = Catalog::open(&dir, root, false).unwrap();
+        let catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         assert_eq!(catalog.cached().unwrap(), [cached(&a)]);
     }
 
@@ -675,7 +684,7 @@ mod tests {
             fs::write(dir.join(name), "x").unwrap();
         }
 
-        let _ = Catalog::open(&dir, root, false).unwrap();
+        let _ = Catalog::open(&dir, root, Rows::Keep).unwrap();
         let kept: Vec<bool> = names.iter().map(|n| dir.join(n).exists()).collect();
         assert_eq!(kept, [false, false, false, true, true]);
         assert!(path_of(&dir, root).exists());
@@ -692,9 +701,9 @@ mod tests {
     #[test]
     fn two_connections_share_the_file() {
         let (dir, root) = (temp_dir("shared"), Path::new("/vault"));
-        let mut first = Catalog::open(&dir, root, false).unwrap();
+        let mut first = Catalog::open(&dir, root, Rows::Keep).unwrap();
         first.put(&[read("old.md", "Old", at(1))]).unwrap();
-        let second = Catalog::open(&dir, root, true).unwrap();
+        let second = Catalog::open(&dir, root, Rows::Empty).unwrap();
         assert!(second.locals().unwrap().is_empty());
         let a = read("a.md", "A", at(2));
         first.put(std::slice::from_ref(&a)).unwrap();
@@ -709,7 +718,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("file"), "x").unwrap();
         let below_a_file = dir.join("file").join("catalog");
-        assert!(Catalog::open(&below_a_file, Path::new("/vault"), false).is_err());
+        assert!(Catalog::open(&below_a_file, Path::new("/vault"), Rows::Keep).is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -748,7 +757,7 @@ mod tests {
     #[test]
     fn words_are_found_inside_longer_ones_in_any_column_and_case() {
         let (dir, root) = (temp_dir("search"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         catalog
             .put(&[
                 worded(
@@ -773,7 +782,7 @@ mod tests {
     #[test]
     fn a_term_is_found_as_written_whatever_it_holds() {
         let (dir, root) = (temp_dir("search-quoted"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         let title = "Say \"hi\" AND-more *now* (near)";
         catalog
             .put(&[worded("a.md", words(title, "", ""))])
@@ -788,7 +797,7 @@ mod tests {
     #[test]
     fn a_put_replaces_the_words_and_forget_and_keep_only_drop_them() {
         let (dir, root) = (temp_dir("search-replaced"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         catalog
             .put(&[worded("a.md", words("Old title", "", "old body"))])
             .unwrap();
@@ -814,12 +823,12 @@ mod tests {
     #[test]
     fn a_rebuild_leaves_no_words() {
         let (dir, root) = (temp_dir("search-rebuild"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         catalog
             .put(&[worded("a.md", words("Title", "", ""))])
             .unwrap();
         drop(catalog);
-        let catalog = Catalog::open(&dir, root, true).unwrap();
+        let catalog = Catalog::open(&dir, root, Rows::Empty).unwrap();
         assert!(found(&catalog, &["title"]).is_empty());
         assert!(found(&catalog, &["ti"]).is_empty());
     }
@@ -828,7 +837,7 @@ mod tests {
     #[test]
     fn a_search_stops_when_told() {
         let (dir, root) = (temp_dir("search-stop"), Path::new("/vault"));
-        let mut catalog = Catalog::open(&dir, root, false).unwrap();
+        let mut catalog = Catalog::open(&dir, root, Rows::Keep).unwrap();
         let rows: Vec<FileRow> = ["a.md", "b.md", "c.md"]
             .iter()
             .map(|local| worded(local, words("Same", "", "")))

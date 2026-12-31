@@ -14,7 +14,7 @@ use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::change::{Change, Membership, TaskChange};
 use av_vault::envelope::Project;
-use av_vault::vault::{Changes, Copy, Index, NewEntity, SaveOutcome};
+use av_vault::vault::{Changes, Copy, Index, NewEntity, SaveOutcome, TransactionRef};
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
@@ -204,13 +204,14 @@ pub fn unpair_transfer(app: &mut App, req: Req, id: Id, transaction: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// `pair_transfer`: the transaction `transaction` of the statement `id` and the
-/// transaction `other` of the statement `with` are a transfer's two halves
-/// (`Index::pair_transfer`); both statements are written and pushed.
-pub fn pair_transfer(app: &mut App, req: Req, id: Id, transaction: Id, with: Id, other: Id) {
+/// `pair_transfer`: the transactions `half` and `other` are a transfer's two
+/// halves (`Index::pair_transfer`); both statements are written and pushed.
+/// Answered as the change of `half`'s statement.
+pub fn pair_transfer(app: &mut App, req: Req, half: TransactionRef, other: TransactionRef) {
+    let id = half.statement;
     let step = Text::new("undo.pair_transfer").arg("title", named(app, &id, ""));
     let result = app.step(&req, step, |index, changes| {
-        index.pair_transfer(&id, &transaction, &with, &other, changes)
+        index.pair_transfer(half, other, changes)
     });
     answer(app, req, result, Some(id));
 }

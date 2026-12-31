@@ -20,6 +20,25 @@ impl ConversationMessage {
     }
 }
 
+// ----------------------------------------------------------------------------
+/// When a message added becomes `active`, the end of the shown path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Show {
+    Always,
+    /// If the shown path ends at its parent: a reply the user didn't
+    /// navigate away from.
+    IfFollowed,
+}
+
+// ----------------------------------------------------------------------------
+/// Whose message may become `active`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Whose {
+    /// A person's, no reply.
+    Person,
+    Anyone,
+}
+
 impl Conversation {
     // ------------------------------------------------------------------------
     /// The message `id`, if it is in the tree.
@@ -85,14 +104,13 @@ impl Conversation {
     }
 
     // ------------------------------------------------------------------------
-    /// Add `message`. It becomes `active` if `activate`, or if the shown
-    /// path ends at its parent (a reply the user didn't navigate away
-    /// from). `Error::NotFound` if its parent isn't in the tree.
-    pub fn add(&mut self, message: ConversationMessage, activate: bool) -> Result<()> {
+    /// Add `message`, which becomes `active` as `show` says.
+    /// `Error::NotFound` if its parent isn't in the tree.
+    pub fn add(&mut self, message: ConversationMessage, show: Show) -> Result<()> {
         if let Some(parent) = message.parent {
             self.message(parent).ok_or(Error::NotFound)?;
         }
-        if activate || (message.parent.is_some() && self.active == message.parent) {
+        if show == Show::Always || (message.parent.is_some() && self.active == message.parent) {
             self.active = message.id;
         }
         self.messages.push(message);
@@ -100,13 +118,12 @@ impl Conversation {
     }
 
     // ------------------------------------------------------------------------
-    /// Make `id` the end of the shown path; with `user_only`, it must be a
-    /// person's message. Whether `active` changed; `Error::NotFound` if
-    /// `id` isn't a message, `Error::WrongKind` if it is a reply and
-    /// `user_only`.
-    pub fn activate(&mut self, id: Id, user_only: bool) -> Result<bool> {
+    /// Make `id`, a message of `whose`, the end of the shown path. Whether
+    /// `active` changed; `Error::NotFound` if `id` isn't a message,
+    /// `Error::WrongKind` if it is a reply and a person's is asked for.
+    pub fn activate(&mut self, id: Id, whose: Whose) -> Result<bool> {
         let message = self.message(id).ok_or(Error::NotFound)?;
-        if user_only && message.is_reply() {
+        if whose == Whose::Person && message.is_reply() {
             return Err(Error::WrongKind);
         }
         if self.active == Some(id) {
@@ -182,26 +199,30 @@ mod tests {
     fn a_message_needs_its_parent_and_follows_the_shown_path() {
         let [q1, a1, q2, a2, missing] = ids();
         let mut conversation = Conversation::default();
-        conversation.add(message(q1, None, None), true).unwrap();
+        conversation
+            .add(message(q1, None, None), Show::Always)
+            .unwrap();
         assert_eq!(conversation.active, Some(q1));
 
         // A reply to the end of the shown path is shown.
         conversation
-            .add(message(a1, Some(q1), Some("m")), false)
+            .add(message(a1, Some(q1), Some("m")), Show::IfFollowed)
             .unwrap();
         assert_eq!(conversation.active, Some(a1));
 
         // One to a message the user navigated away from is not.
-        conversation.add(message(q2, Some(a1), None), true).unwrap();
-        conversation.activate(q1, true).unwrap();
         conversation
-            .add(message(a2, Some(q2), Some("m")), false)
+            .add(message(q2, Some(a1), None), Show::Always)
+            .unwrap();
+        conversation.activate(q1, Whose::Person).unwrap();
+        conversation
+            .add(message(a2, Some(q2), Some("m")), Show::IfFollowed)
             .unwrap();
         assert_eq!(conversation.active, Some(q1));
 
         let orphan = message(missing, Some(Id::generate()), None);
         assert!(matches!(
-            conversation.add(orphan, true),
+            conversation.add(orphan, Show::Always),
             Err(Error::NotFound)
         ));
         assert_eq!(conversation.messages.len(), 4, "nothing added");
@@ -216,15 +237,18 @@ mod tests {
             active: Some(a1),
             ..Default::default()
         };
-        assert!(conversation.activate(q1, true).unwrap());
-        assert!(!conversation.activate(q1, true).unwrap(), "unchanged");
+        assert!(conversation.activate(q1, Whose::Person).unwrap());
+        assert!(
+            !conversation.activate(q1, Whose::Person).unwrap(),
+            "unchanged"
+        );
         assert!(matches!(
-            conversation.activate(a1, true),
+            conversation.activate(a1, Whose::Person),
             Err(Error::WrongKind)
         ));
-        assert!(conversation.activate(a1, false).unwrap());
+        assert!(conversation.activate(a1, Whose::Anyone).unwrap());
         assert!(matches!(
-            conversation.activate(missing, false),
+            conversation.activate(missing, Whose::Anyone),
             Err(Error::NotFound)
         ));
         assert_eq!(conversation.active, Some(a1));

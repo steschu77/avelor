@@ -185,14 +185,23 @@ fn others_of(app: &App, account: Id) -> Vec<OtherAccount> {
 }
 
 // ----------------------------------------------------------------------------
+/// The other half of a new transfer, in the vault already.
+struct OtherHalf {
+    statement: Id,
+    transaction: Id,
+    /// The new half it is to name.
+    new: Id,
+}
+
+// ----------------------------------------------------------------------------
 /// Pair the transfers among `transactions`, new transactions of `account`, with
 /// the vault's other accounts (`pairs`): each new half names its other half.
-/// The other halves to write: each its statement, its id and the new half's.
+/// The other halves, to be written.
 fn pair_transfers(
     app: &App,
     account: &Account,
     transactions: &mut [Transaction],
-) -> Vec<(Id, Id, Id)> {
+) -> Vec<OtherHalf> {
     let found = pairs(
         account.number.as_deref(),
         transactions,
@@ -201,7 +210,11 @@ fn pair_transfers(
     let half = |pair: Pair| {
         let transaction = &mut transactions[pair.transaction];
         transaction.transfer = Some(pair.other);
-        Some((pair.statement, pair.other, transaction.id?))
+        Some(OtherHalf {
+            statement: pair.statement,
+            transaction: pair.other,
+            new: transaction.id?,
+        })
     };
     found.into_iter().filter_map(half).collect()
 }
@@ -210,15 +223,15 @@ fn pair_transfers(
 /// Write the other halves of new transfers (`pair_transfers`), each
 /// statement once, each half naming its new one; how many were written. A
 /// statement that can't be written goes into `problems`.
-fn write_halves(app: &mut App, halves: &[(Id, Id, Id)], problems: &mut Vec<Text>) -> usize {
-    let statements = by_statement(halves.iter().map(|(s, other, new)| (*s, (*other, *new))));
+fn write_halves(app: &mut App, halves: &[OtherHalf], problems: &mut Vec<Text>) -> usize {
+    let statements = by_statement(halves.iter().map(|half| (half.statement, half)));
     let mut written = 0;
     for (statement, own) in statements {
-        let others: Vec<Id> = own.iter().map(|(other, _)| *other).collect();
+        let others: Vec<Id> = own.iter().map(|half| half.transaction).collect();
         let outcome = app.edit_written(|index, changes| {
             index.edit_transactions(&statement, &others, changes, |item| {
-                if let Some((_, new)) = own.iter().find(|(other, _)| item.id == Some(*other)) {
-                    item.transfer = Some(*new);
+                if let Some(half) = own.iter().find(|half| item.id == Some(half.transaction)) {
+                    item.transfer = Some(half.new);
                 }
             })
         });
@@ -471,9 +484,20 @@ fn import_files(app: &mut App, watch: Id, mut files: Vec<NewFile>) -> (Vec<Text>
         };
         let joined =
             recurring_payments::join_new(app, account.id, &mut plan.statement.transactions);
-        match write_statement(app, watch, &account, file, statement, plan, &mut counts) {
+        let origin = Import {
+            watch: Some(watch),
+            origin: Some(file.name.clone()),
+            ..Import::default()
+        };
+        let items = &plan.statement.transactions;
+        let pending = items.iter().filter(|t| t.is_pending()).count();
+        let (posted, skipped) = (items.len() - pending, plan.skipped);
+        match write_statement(app, &account, origin, file.taken.date, statement, plan) {
             Ok(mut later) => {
                 counts.statements += 1;
+                counts.posted += posted;
+                counts.pending += pending;
+                counts.skipped += skipped;
                 counts.transfers += write_halves(app, &halves, &mut later);
                 counts.recurring_payment += joined;
                 problems.extend(later.into_iter().map(named));
@@ -502,36 +526,31 @@ fn import_files(app: &mut App, watch: Id, mut files: Vec<NewFile>) -> (Vec<Text>
 }
 
 // ----------------------------------------------------------------------------
-/// Write the statement of `file` as `plan` says: the new statement, then
+/// Write `statement`, read on the day `taken` from the file `origin` names,
+/// as `plan` says: the new statement, then
 /// the older ones without the pending transactions it replaces, then the
 /// account's balance (from its newest statement) and its currency (if it
 /// has none). Only the new statement's write failing fails it; a later
 /// write that fails is one of the problems it answers.
 fn write_statement(
     app: &mut App,
-    watch: Id,
     account: &Account,
-    file: &NewFile,
+    origin: Import,
+    taken: Date,
     statement: &Export,
     plan: Plan,
-    counts: &mut Counts,
 ) -> Result<Vec<Text>, Text> {
     let mut problems = Vec::new();
-    let first = plan.first.unwrap_or(file.taken.date);
+    let first = plan.first.unwrap_or(taken);
     let period = period(first, plan.last.unwrap_or(first));
     let mut role = plan.statement;
     role.account = Some(account.id);
-    let pending = role.transactions.iter().filter(|t| t.is_pending()).count();
-    let posted = role.transactions.len() - pending;
     let roles = Roles {
         statement: Some(role),
         ..Roles::default()
     };
-    let source = Source::Import(Import {
-        watch: Some(watch),
-        origin: Some(file.name.clone()),
-        ..Import::default()
-    });
+    let file = origin.origin.clone().unwrap_or_default();
+    let source = Source::Import(origin);
     let args = [("account", account.title.as_str()), ("period", &period)];
     let title = texts::filled("bank.statement_title", &args);
     let mut doc = Document::create(roles, source, title, Vec::new(), FileFormat::YAML);
@@ -542,11 +561,9 @@ fn write_statement(
     let folder = Path::new(layout::BANK_ACCOUNTS);
     app.edit(|index, changes| index.create(doc, folder, changes))
         .map_err(|e| {
-            log::warn!("Statement import: could not write {}: {e}", file.name);
+            log::warn!("Statement import: could not write {file}: {e}");
             Text::new("bank.write_failed")
         })?;
-    (counts.posted, counts.pending) = (counts.posted + posted, counts.pending + pending);
-    counts.skipped += plan.skipped;
 
     for (id, items) in plan.replaced {
         let outcome = app.edit_written(|index, changes| {

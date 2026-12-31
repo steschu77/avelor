@@ -33,6 +33,7 @@ mod trash;
 pub use self::create::{Copy, NewEntity};
 pub use self::indexing::{IndexControl, IndexEvent, index_vault};
 pub use self::look::{KnownFiles, Seen, Taken, look};
+pub use self::properties::TransactionRef;
 pub use self::steps::{Changes, FileStep, Op};
 use self::steps::{FileState, InTrash};
 pub use self::trash::Trashed;
@@ -44,6 +45,15 @@ pub use self::trash::Trashed;
 pub struct FileText {
     pub stamp: FileStamp,
     pub text: String,
+}
+
+// ----------------------------------------------------------------------------
+/// What a save does with a file changed outside the app since it was read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnConflict {
+    /// Leave it: the save is a [`SaveOutcome::Conflict`].
+    Refuse,
+    Overwrite,
 }
 
 // ----------------------------------------------------------------------------
@@ -244,8 +254,8 @@ impl Index {
     /// now (`Document::written`), so `Document::is_dirty` reflects "clean"
     /// again afterward. A file changed outside the app since the
     /// last read or write is a conflict and isn't touched, unless
-    /// `overwrite` (which also recreates a deleted file).
-    fn save(&mut self, id: &Id, overwrite: bool) -> Result<SaveOutcome> {
+    /// `on_conflict` says to overwrite it (which also recreates a deleted file).
+    fn save(&mut self, id: &Id, on_conflict: OnConflict) -> Result<SaveOutcome> {
         let Some(&i) = self.by_id.get(id) else {
             return Err(Error::NotFound);
         };
@@ -253,7 +263,7 @@ impl Index {
         if entry.is_unsaved() {
             return Err(Error::Unsaved);
         }
-        if !overwrite && entry.changed_on_disk()? {
+        if on_conflict == OnConflict::Refuse && entry.changed_on_disk()? {
             return Ok(SaveOutcome::Conflict(*id));
         }
         write_atomic(&entry.path, entry.file_text()?.as_bytes())?;
@@ -276,11 +286,11 @@ impl Index {
         &mut self,
         id: &Id,
         content: String,
-        overwrite: bool,
+        on_conflict: OnConflict,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
         let before = self.exact(id).map(|e| e.doc.snapshot());
-        let (outcome, _) = self.write_change(id, overwrite, |doc| doc.set_content(content))?;
+        let (outcome, _) = self.write_change(id, on_conflict, |doc| doc.set_content(content))?;
         if outcome == SaveOutcome::Saved {
             self.keep_step(id, before, changes);
         }
@@ -390,7 +400,7 @@ impl Index {
         let doc = self.exact(id).map(|e| &e.doc);
         let before = doc.map(Document::snapshot);
         let original = doc.and_then(original_file).map(str::to_string);
-        let (outcome, body_changed) = self.write_change(id, false, change)?;
+        let (outcome, body_changed) = self.write_change(id, OnConflict::Refuse, change)?;
         if outcome == SaveOutcome::Saved {
             changes.saved.push(*id);
             if body_changed {
@@ -413,7 +423,7 @@ impl Index {
     fn write_change(
         &mut self,
         id: &Id,
-        overwrite: bool,
+        on_conflict: OnConflict,
         change: impl FnOnce(&mut Document),
     ) -> Result<(SaveOutcome, bool)> {
         let Some(&i) = self.by_id.get(id) else {
@@ -425,10 +435,10 @@ impl Index {
         let body_changed = doc.content() != before.1;
         // An overwrite writes even an unchanged document: the file is what
         // differs (Use ours after the app's own save was written over).
-        if !doc.is_dirty() && !overwrite {
+        if !doc.is_dirty() && on_conflict == OnConflict::Refuse {
             return Ok((SaveOutcome::Unchanged, false));
         }
-        let saved = self.save(id, overwrite);
+        let saved = self.save(id, on_conflict);
         if !matches!(saved, Ok(SaveOutcome::Saved)) {
             self.documents[i].doc.restore(before);
         }

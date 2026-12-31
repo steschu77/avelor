@@ -11,7 +11,7 @@ use av_utils::error::{Error, Result};
 use av_utils::fs::write_atomic;
 use av_utils::id::Id;
 
-use super::{Changes, Entry, FileStep, Index, SaveOutcome, original_file};
+use super::{Changes, Entry, FileStep, Index, OnConflict, SaveOutcome, original_file};
 use crate::envelope::DocumentType;
 
 // ----------------------------------------------------------------------------
@@ -81,7 +81,8 @@ impl Index {
                     return Err(Error::FileExists { path });
                 }
                 write_atomic(&path, bytes)?;
-                let written = self.write_change(id, false, |d| name_photo(d, Some(name)));
+                let written =
+                    self.write_change(id, OnConflict::Refuse, |d| name_photo(d, Some(name)));
                 if !matches!(
                     written,
                     Ok((SaveOutcome::Saved | SaveOutcome::Unchanged, _))
@@ -94,7 +95,8 @@ impl Index {
                 written?.0
             }
             None => {
-                let (outcome, _) = self.write_change(id, false, |d| name_photo(d, None))?;
+                let (outcome, _) =
+                    self.write_change(id, OnConflict::Refuse, |d| name_photo(d, None))?;
                 if let (SaveOutcome::Saved | SaveOutcome::Unchanged, Some(at)) = (outcome, &at) {
                     remove_photo(at)?;
                 }

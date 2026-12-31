@@ -268,25 +268,36 @@ pub(crate) fn insert_event(
 }
 
 // ----------------------------------------------------------------------------
-/// Update the event to what `event` holds of the fields the sync keeps,
+/// An event in Google. With an `etag`, it is written or deleted only if it
+/// hasn't changed since (`Conflict` otherwise).
+#[derive(Clone, Copy)]
+pub(crate) struct EventRef<'a> {
+    pub(crate) calendar_id: &'a str,
+    pub(crate) event_id: &'a str,
+    pub(crate) etag: Option<&'a str>,
+}
+
+// ----------------------------------------------------------------------------
+/// Update the event `at` to what `event` holds of the fields the sync keeps,
 /// naming what the vault dropped of what Google has, `remote`
-/// (`patch_body`); with an `etag`, only if the event hasn't changed since
-/// (`Conflict` otherwise). A patch Google refuses is logged by its shape,
-/// its keys without their values.
+/// (`patch_body`). A patch Google refuses is logged by its shape, its keys
+/// without their values.
 pub(crate) fn patch_event(
     client: &Client,
     cancel: &Cancel,
-    calendar_id: &str,
-    event_id: &str,
-    etag: Option<&str>,
+    at: EventRef,
     event: &Event,
     remote: &Event,
 ) -> Result<WriteOutcome> {
     let body = patch_body(event, remote)?;
     let mut req = client
-        .request(cancel, Method::Patch, &event_url(calendar_id, event_id))?
+        .request(
+            cancel,
+            Method::Patch,
+            &event_url(at.calendar_id, at.event_id),
+        )?
         .json(&body)?;
-    if let Some(etag) = etag {
+    if let Some(etag) = at.etag {
         req = req.header("If-Match", etag);
     }
     let outcome = write_outcome(execute(req), 412);
@@ -371,17 +382,15 @@ fn named_flat(key: &str, value: &Value) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// Delete the event; with an `etag`, only if it hasn't changed since
-/// (`Conflict` otherwise).
+/// Delete the event `at`.
 pub(crate) fn delete_event(
     client: &Client,
     cancel: &Cancel,
-    calendar_id: &str,
-    event_id: &str,
-    etag: Option<&str>,
+    at: EventRef,
 ) -> Result<DeleteOutcome> {
-    let mut req = client.request(cancel, Method::Delete, &event_url(calendar_id, event_id))?;
-    if let Some(etag) = etag {
+    let url = event_url(at.calendar_id, at.event_id);
+    let mut req = client.request(cancel, Method::Delete, &url)?;
+    if let Some(etag) = at.etag {
         req = req.header("If-Match", etag);
     }
     match execute_empty(req) {

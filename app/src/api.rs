@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use av_store::catalog::Rows;
 use serde_json::json;
 
 use crate::app::{App, Prefs};
@@ -28,7 +29,7 @@ pub fn ready(app: &mut App, req: Req) {
         .clone()
         .filter(|root| starting && app.config.opening() == Some(root.as_path()));
     if let Some(root) = root.filter(|_| unfinished.is_none()) {
-        open_vault(app, &root, false);
+        open_vault(app, &root, Rows::Keep);
     }
     let unfinished = unfinished.map(|root| {
         let name = root.file_name().unwrap_or_default().to_string_lossy();
