@@ -49,7 +49,9 @@ let aiConnecting = null;
 // the ids of the accounts the page knows
 const known = new Set();
 
-let selected = null; // an account's id, 'new:<kind>' for a new one's pane, or null
+// The provider shown (the store's `shown_provider`).
+const shownProvider = () => store.getState().shown_provider;
+const showProvider = id => store.setState({ shown_provider: id });
 
 // ----------------------------------------------------------------------------
 // host events
@@ -130,7 +132,7 @@ function aiUsersOf(account, model) {
 function aiStartDraft(kind) {
   const draft = `new:${kind}`;
   for (const field of ['key', 'address']) endFieldEdit(draft, field);
-  selected = draft;
+  showProvider(draft);
   focusDraft = true;
   render();
 }
@@ -150,7 +152,7 @@ function aiConnect(account, field, value) {
     endFieldEdit(account, field);
     if (kind) {
       for (const other of ['key', 'address']) endFieldEdit(account, other);
-      if (selected === account) selected = id;
+      if (shownProvider() === account) showProvider(id);
     }
     render();
   }, e => {
@@ -302,8 +304,9 @@ function buildModels(open) {
 function fillList() {
   const all = [...accounts.values()].filter(isAiAccount);
   // What is gone, or nothing yet, gives way to the first.
-  if (!draftKind(selected) && !all.some(({ id }) => id === selected)) selected = all[0]?.id ?? null;
-  markCurrent(els.add, !!draftKind(selected));
+  const shown = shownProvider();
+  if (!draftKind(shown) && !all.some(({ id }) => id === shown)) showProvider(all[0]?.id ?? null);
+  markCurrent(els.add, !!draftKind(shown));
   placeChildren(els.list, [
     ...els.listTop,
     ...(all.length ? [els.providersHead, ...els.cards(all)] : []),
@@ -313,6 +316,7 @@ function fillList() {
 }
 
 function fillDetail() {
+  const selected = shownProvider();
   const key = selected ?? 'none';
   if (els.detail?.key !== key) {
     const kind = draftKind(selected) ?? accounts.get(selected)?.kind;
@@ -331,7 +335,7 @@ function noProvider() {
 function aiCard({ id }) {
   const el = itemCard({
     onSelect: () => {
-      selected = id;
+      showProvider(id);
       render();
     },
   });
@@ -342,7 +346,7 @@ function aiCard({ id }) {
 registerAction({
   id: 'models.open',
   run: account => {
-    if (account) selected = account;
+    if (account) showProvider(account);
     openVaultOp('models');
   },
 });
@@ -367,7 +371,7 @@ function fillAiCard(card, account) {
     status,
     title: aiTitle(account.kind, account),
     sub: meta,
-    current: account.id === selected,
+    current: account.id === shownProvider(),
   });
 }
 

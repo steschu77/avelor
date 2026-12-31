@@ -57,6 +57,10 @@ export const store = createStore({
   selected_source: null, // source filter: one or none (all), keyed as `sourceKeyOf`
   vault_op: null, // the Workspace op shown in the expanded vault area ("accounts", "email", "trash")
   vault_expanded: false, // the vault area is open
+  // what the Sources page and AI models show: an account's or a watch's id,
+  // 'new:<kind>' for a new one's pane, or null
+  shown_source: null,
+  shown_provider: null,
   // the panel's width: 'closed', 'normal', 'chat' (the normal panel with the
   // context column beside it, `toggleCardChat`) or 'expanded' (full width)
   panel_size: 'normal',

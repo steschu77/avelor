@@ -946,17 +946,19 @@ forward buttons, and Go to. The places are kept in `model/history.js`, at most
 100, from the opening of a vault until the next one opens; none over a restart.
 
 - **A place** is the lens, or the Workspace page over it, each tab of Settings
-  and About among them, with the panel's selection (`panel.md#panel-state`); the day
-  only in the Calendar. The filter and the panel's width aren't part of it and
-  stay as they are: a click on a project has no way back.
+  and About among them, with the panel's selection (`panel.md#panel-state`); on
+  Sources and AI models also the source or the provider shown, in the Calendar
+  the day. The filter and the panel's width aren't part of it and stay as they
+  are: a click on a project has no way back.
 - **A step** is every change to another place, whatever made it: a click, a
   link, an undo. What changes together, as a lens with an entity, is one.
   A page that is a task (an import, a merge) is none, and while one is open
-  neither works.
+  neither works. A new source's or provider's pane is none either: Back leads
+  to what was shown before it.
 - **Going back**, then elsewhere, ends the way forward.
-- **What is gone** is passed over, and is there again once it is restored; a
-  merged contact leads to the one kept. What shows in place of an entity
-  just deleted takes its step.
+- **What is gone**, a removed account too, is passed over, and is there again
+  once it is restored; a merged contact leads to the one kept. What shows in
+  place of an entity just deleted takes its step.
 - A closed panel stays closed, except for an AI conversation about an entity or
   a thread, which opens beside it as ever (`assistant.md#conversations`).
 
@@ -1060,7 +1062,8 @@ then what adds each; beside it stands the pane of the one selected
 (`accounts.md#account-panes`, `import.md#watch-panes`), a new one's asking for
 what it needs first. The page opens with the one shown last, or the first;
 without a source, its pane says what one is. Without a vault it offers to open
-one. What it selects is shared with the panes' modules (`source-shown.js`).
+one. What it selects (`shown_source`) is shared with the panes' modules
+(`source-shown.js`).
 The ways here are the actions `sources.open`, with an account's or a watch's
 id, and `sources.add`, with the kind.
 

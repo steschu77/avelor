@@ -1,16 +1,22 @@
 // Back and forward (ui.md#back-and-forward): the places shown since the vault
 // opened, and which of them is shown now. A place is a lens, or a Workspace
-// page over it, with the panel's selection; every change of the store to
-// another place is a step, whatever made it. The page's side of it, the
-// buttons and the keys, is features/history.js.
+// page over it (with the source or provider it shows), with the panel's
+// selection; every change of the store to another place is a step, whatever
+// made it. The page's side of it, the buttons and the keys, is
+// features/history.js.
 
-import { entities, entityById, threadOf, threads } from './entities.js';
+import { accounts, entities, entityById, threadOf, threads, watches } from './entities.js';
 import { setSelection } from './selection.js';
 import { store } from './state.js';
 
 // The Workspace pages that are places; the others are tasks (an import, a
 // merge), over the place they were opened from.
 const PAGES = new Set(['sources', 'models', 'vault', 'trash', 'settings', 'about']);
+
+// What those with a list show, by its key in the store. A new one's pane
+// ('new:<kind>') is no place either.
+const SHOWN = { sources: 'shown_source', models: 'shown_provider' };
+const newShown = state => state.vault_expanded && !!state[SHOWN[state.vault_op]]?.startsWith('new:');
 
 const MOST = 100;
 const MOST_SHOWN = 20;
@@ -27,6 +33,7 @@ function placeOf(state) {
   return {
     selected_lens,
     page: vault_expanded ? vault_op : null,
+    shown: vault_expanded ? state[SHOWN[vault_op]] ?? null : null,
     selected_entity: state.selected_entity,
     selected_thread: state.selected_thread,
     selected_transaction: state.selected_transaction,
@@ -39,7 +46,8 @@ function placeOf(state) {
 // contact is the one kept, and an entity that left the thread shown, or
 // joined its first one, is in the thread it would be selected in.
 function placeNow(place) {
-  const { selected_entity: id, selected_thread: thread, selected_transaction } = place;
+  const { selected_entity: id, selected_thread: thread, selected_transaction, shown } = place;
+  if (shown && !accounts.has(shown) && !watches.has(shown)) return null;
   if (!id) return !thread || threads.has(thread) ? place : null;
   const doc = entityById(id);
   if (!doc) return null;
@@ -56,12 +64,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // ----------------------------------------------------------------------------
 // The index of the next place `step` (-1 back, 1 forward) leads to: past
-// those that are gone and those that show what is shown already.
+// those that are gone and those that show what is shown already. From a new
+// one's pane, back is the place it was opened from.
 function target(step) {
   const state = store.getState();
   if (state.vault_state !== 'open' || taskShown(state)) return -1;
   const shown = placeNow(placeOf(state));
-  for (let i = at + step; i >= 0 && i < places.length; i += step) {
+  for (let i = step < 0 && newShown(state) ? at : at + step; i >= 0 && i < places.length; i += step) {
     const place = placeNow(places[i]);
     if (place && !same(place, shown)) return i;
   }
@@ -76,10 +85,11 @@ export const canGo = step => target(step) >= 0;
 export function go(step) {
   const i = target(step);
   if (i < 0) return undefined;
-  const { page, selected_lens, selected_day, ...selection } = placeNow(places[i]);
+  const { page, shown, selected_lens, selected_day, ...selection } = placeNow(places[i]);
   at = i;
   moving = true;
-  setSelection({ ...selection, selected_new: null, ...(selected_day && { selected_day }) }, { selected_lens });
+  setSelection({ ...selection, selected_new: null, ...(selected_day && { selected_day }) },
+    { selected_lens, ...(SHOWN[page] && { [SHOWN[page]]: shown }) });
   recordSoon();
   return page;
 }
@@ -116,6 +126,8 @@ function record() {
     moving = false;
   } else if (taskShown(state)) {
     return;
+  } else if (newShown(state)) {
+    moving = false;
   } else {
     const place = placeOf(state);
     const id = place.selected_entity ?? place.selected_thread;
@@ -135,5 +147,5 @@ function record() {
 store.subscribe([
   state => state.vault_state, state => state.vault_op, state => state.vault_expanded, state => state.selected_lens,
   state => state.selected_entity, state => state.selected_thread, state => state.selected_transaction,
-  state => state.selected_leg, state => state.selected_day,
+  state => state.selected_leg, state => state.selected_day, state => state.shown_source, state => state.shown_provider,
 ], recordSoon);

@@ -27,7 +27,7 @@ const render = registerView({
   id: 'sources',
   follows: [
     state => state.vault_path, state => state.accounts_rev, state => state.watches_rev, state => state.entities_rev,
-    state => state.vault_state,
+    state => state.vault_state, state => state.shown_source,
   ],
   shape: state => !!state.vault_path,
   build: buildSources,
