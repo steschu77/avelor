@@ -551,6 +551,7 @@
   "chat.next_version": "Nächste Version",
   "chat.no_conversation": "Die Unterhaltung, in der geantwortet werden soll, fehlt.",
   "chat.not_imported": "Diese Datei ist noch nicht importiert, daher lässt sich nichts zu ihr fragen.",
+  "chat.on_the_left": "Die Unterhaltung ist links.",
   "chat.parent_gone": "Die Nachricht, auf die sie folgt, gibt es nicht mehr.",
   "chat.pick_to_chat": "Wähle ein Modell zum Chatten",
   "chat.previous_version": "Vorige Version",

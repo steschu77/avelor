@@ -83,6 +83,9 @@ export const store = createStore({
   // a trip's leg the panel shows, the ids of its parts (`selectLeg`,
   // features/selection.js)
   selected_leg: null,
+  // a new conversation with the assistant the panel shows: the topic it is
+  // about, '' for none, or null (features/panel/chat-view.js)
+  selected_chat: null,
   selected_day: dayStart(new Date()), // the day the calendar's panel shows (features/lenses/calendar.js)
   selected_lens: 'dashboard', // the lens shown; the one shown last comes back on start (`restoreLens`)
   files_total: 0,

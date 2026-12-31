@@ -6,17 +6,20 @@ import { store } from '../../static/model/state.js';
 
 const NOTHING = {
   selected_lens: 'documents', selected_entity: null, selected_thread: null, selected_transaction: null, selected_leg: null,
-  selected_new: null,
+  selected_new: null, selected_chat: null,
 };
 const event = id => ({ id, kind: 'event', title: id, event: {}, date: '2026-12-24' });
 
+const chat = (id, linked_to) => ({ id, kind: 'conversation', title: id, source: { ai: {} }, linked_to, threads: [] });
+
 // A letter in the thread T, a note in none, a statement with a transaction,
-// and a trip's two events.
+// a trip's two events, and a conversation about nothing, a topic and the note.
 function shown() {
   vault(
     { id: 'letter', kind: 'document', title: 'Letter', threads: ['T'] }, { id: 'note', kind: 'document', title: 'Note', threads: [] },
     { id: 'march', kind: 'statement', title: 'March', statement: { transactions: [{ id: 'rent', title: 'Rent' }] } },
-    event('flight'), event('train'), { id: 'T', kind: 'thread', title: 'T' },
+    event('flight'), event('train'), { id: 'T', kind: 'thread', title: 'T' }, { id: 'house', kind: 'topic', title: 'House' },
+    chat('open', []), chat('roof', ['house']), chat('asked', ['house', 'note']),
   );
 }
 
@@ -38,6 +41,14 @@ test('the panel shows what is selected', () => {
     [{ selected_entity: 'letter', selected_thread: 'T', selected_lens: 'calendar' }, 'day'],
     [{ selected_entity: 'letter', selected_new: 'note', selected_lens: 'calendar' }, 'new'],
     [{ selected_entity: 'letter', selected_new: 'gone' }, 'document'],
+    [{ selected_entity: 'open' }, 'chat'],
+    [{ selected_entity: 'roof', selected_lens: 'calendar' }, 'chat'],
+    [{ selected_entity: 'roof', selected_lens: 'assistant' }, 'document'],
+    [{ selected_entity: 'roof', selected_new: 'note' }, 'new'],
+    [{ selected_entity: 'asked' }, 'document'],
+    [{ selected_chat: '' }, 'chat'],
+    [{ selected_chat: 'house', selected_lens: 'calendar' }, 'chat'],
+    [{ selected_chat: 'house', selected_lens: 'assistant' }, 'none'],
   ]) equal([selection, panelMode({ ...NOTHING, ...selection })], [selection, mode]);
 });
 
@@ -47,6 +58,7 @@ test('what is beside the panel stays about what a new card covers', () => {
   equal(covered({ selected_entity: 'letter', selected_thread: 'T', selected_new: 'note' }), 'thread');
   equal(covered({ selected_entity: 'note', selected_new: 'note', selected_lens: 'calendar' }), 'document');
   equal(covered({ selected_entity: 'gone', selected_new: 'gone' }), 'none');
+  equal(covered({ selected_chat: '', selected_new: 'note' }), 'chat');
 });
 
 test('the day view lists what it was last drawn with', () => {
@@ -106,6 +118,18 @@ test('a new card is left for any other entity', () => {
   const made = { selected_entity: 'note', selected_new: 'note' };
   equal(after(made, { selected_entity: 'note' }), ['note', null, null, null, 'note']);
   equal(after(made, { selected_entity: 'letter' }), ['letter', 'T', null, null, null]);
+});
+
+test('a new conversation is left for anything selected, not for a new card over it', () => {
+  shown();
+  const left = patch => {
+    after({ selected_chat: 'house' }, patch);
+    return store.getState().selected_chat;
+  };
+  equal(left({ selected_entity: 'note' }), null);
+  equal(left({ selected_entity: null, selected_thread: 'T' }), null);
+  equal(left({ selected_new: 'note' }), 'house');
+  equal(left({ selected_entity: null, selected_thread: null, selected_chat: '' }), '');
 });
 
 test('the day or a new card alone leaves the rest', () => {

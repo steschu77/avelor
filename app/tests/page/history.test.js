@@ -1,6 +1,7 @@
 import { equal, test } from './harness.js';
 import { put, remove, vault } from './vault.js';
 import { canGo, go, shownBefore } from '../../static/model/history.js';
+import { topics } from '../../static/model/entities.js';
 import { setSelection } from '../../static/model/selection.js';
 import { store } from '../../static/model/state.js';
 
@@ -69,6 +70,30 @@ test('a thread, a transaction and a leg come back as they were', async () => {
     ['a', null, null, ['a', 'b']], ['march', null, 'rent', null], [null, 'T', null, null], ['letter', 'U', null, null],
     [null, null, null, null],
   ]);
+});
+
+test('a new conversation comes back, until it is begun or its topic is gone', async () => {
+  const chat = { id: 'chat', kind: 'conversation', title: 'Chat', source: { ai: {} }, linked_to: ['house'], threads: [] };
+  await opened({ id: 'house', kind: 'topic', title: 'House' }, chat);
+  const NEW = { selected_entity: null, selected_thread: null, selected_chat: 'house' };
+  const place = () => [shown(), store.getState().selected_chat];
+  await select({ selected_entity: 'a' });
+  await select(NEW);
+  await select({ selected_entity: 'b' });
+  await step(-1);
+  equal(place(), [null, 'house']);
+  await select({ selected_entity: 'chat' });
+  await select({ selected_entity: 'c' });
+  await step(-1);
+  equal(place(), ['chat', null]);
+  await step(-1);
+  equal(place(), ['a', null]);
+
+  await select(NEW);
+  await select({ selected_entity: 'c' });
+  topics.delete('house');
+  await step(-1);
+  equal(place(), ['a', null]);
 });
 
 test('a lens and an entity picked together are one step, the day one in the calendar only', async () => {

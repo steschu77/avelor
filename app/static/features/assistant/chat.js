@@ -1,8 +1,9 @@
 // A chat with the assistant (assistant.md): conversations with the model
 // picked for them (the vault's settings, picked in the head:
 // accounts.md#model-choice). `createChat` makes one in an element, with a
-// state of its own: the panel's (features/assistant/assistant.js) and the
-// Assistant lens's (features/lenses/assistant.js). A conversation is an
+// state of its own: the context column's (features/assistant/assistant.js),
+// the panel's (features/panel/chat-view.js) and the Assistant lens's
+// (features/lenses/assistant.js). A conversation is an
 // entity in the vault, linked to the entity or thread the chat was about when
 // it started; the switcher lists the conversations linked to that. The host
 // checks the picked model (`aiModelOf` mirrors it), sends the model what is
@@ -181,15 +182,21 @@ function renderAssistantNotes(node, message) {
   node.notes.replaceChildren(...notes);
 }
 
+let chatsMade = 0;
+
 // A chat in `el`, which gets the markup of index.html's template. `inLens`:
-// it is about a topic or the whole vault (the lens's), so a reply's task
-// links to nothing; `onSwitch(id)`: the user picked a conversation in the
-// switcher, or a new one (null). Returns what its owner drives it with:
+// it is about a topic or the whole vault (the lens's, the panel's), so a
+// reply's task links to nothing; `headed`: a head over it has the title, and
+// nothing else says what it is about, so its chips say all of it;
+// `onSwitch(id)`: the user picked a conversation in the switcher, or a new
+// one (null); `onBegun(id)`: a first message has made the conversation shown.
+// Returns what its owner drives it with:
 // `show` (what it is about), `openChat`, `begun` (whether it shows a
 // conversation, or the first message of one is typed or being sent), `focus`
 // (the input), `scrollToEnd`, `shown` (it is on screen again) and `update`
 // (the vault has changed).
-export function createChat(el, { inLens = false, onSwitch = null } = {}) {
+export function createChat(el, { inLens = false, headed = false, onSwitch = null, onBegun = null } = {}) {
+  const channel = `chat_open:${++chatsMade}`; // two chats may open one at once
   el.append($('chat-template').content.cloneNode(true));
   const assistantMessagesEl = el.querySelector('.chat__messages');
   const assistantModelEl = el.querySelector('.ai-pick');
@@ -237,7 +244,7 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     assistantNotice = null;
     if (id) {
       assistantLastOpen.set(assistantItem ?? '', id);
-      rpcCall('chat_open', { id }, { channel: 'chat_open' }).then(
+      rpcCall('chat_open', { id }, { channel }).then(
         ({ conversation }) => onConversation(id, conversation),
         e => {
           if (id !== assistantOpen) return;
@@ -313,11 +320,13 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
     rpcCall('chat_send', { conversation: assistantOpen, ...payload }).then(({ id, conversation }) => {
       if (assistantSend !== send) return;
       assistantSend = null;
-      if (id !== assistantOpen) {
+      const begun = id !== assistantOpen;
+      if (begun) {
         assistantOpen = id;
         assistantLastOpen.set(assistantItem ?? '', id);
       }
       onConversation(id, conversation);
+      if (begun) onBegun?.(id);
     }, e => {
       if (assistantSend !== send) return;
       assistantSend = null;
@@ -494,21 +503,22 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
 
     const title = assistantConversation?.title ?? (assistantOpen ? entities.get(assistantOpen)?.title : '') ?? '';
     assistantTitleEl.textContent = title;
-    assistantTitleEl.hidden = !title;
+    assistantTitleEl.hidden = headed || !title;
     renderAssistantAbout();
   }
 
-  // What else the conversation is about than the item it is shown with: a chip
-  // each, which selects it, the conversation staying open, with an x; then
-  // "+", which adds one. One about nothing in particular opens where it
-  // belongs then: with its topic picked, or beside its entity or thread.
+  // What else the conversation is about than the item it is shown with, or
+  // all of it if `headed`: a chip each, which selects it, the conversation
+  // staying open, with an x; then "+", which adds one. One about nothing in
+  // particular opens where it belongs then: with its topic picked, or beside
+  // its entity or thread. A new one names its topic if `headed`.
   function renderAssistantAbout() {
     const id = assistantOpen;
     const doc = id ? entities.get(id) : null;
     const rows = [];
     if (doc) {
       const linked = linksOf(id).to;
-      for (const to of linked.filter(other => other !== assistantItem)) {
+      for (const to of linked.filter(other => headed || other !== assistantItem)) {
         rows.push([to, linkChip(to, {
           key: `about:${to}`,
           onSelect: () => {
@@ -526,6 +536,8 @@ export function createChat(el, { inLens = false, onSwitch = null } = {}) {
           onPick: to => aboutMore(id, to),
         })]);
       }
+    } else if (headed && assistantItem) {
+      rows.push([assistantItem, linkChip(assistantItem, { key: `about:${assistantItem}` })]);
     }
     drawRows(assistantAboutEl, rows, renderAssistantAbout);
     assistantAboutEl.hidden = !rows.length;

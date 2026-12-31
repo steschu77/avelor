@@ -5,12 +5,13 @@
 // panel and picks the lens, is features/selection.js.
 
 import { transactionOf } from './bank.js';
-import { entities, threadOf, threads } from './entities.js';
+import { entities, isLensConversation, threadOf, threads } from './entities.js';
 import { store } from './state.js';
 
 // The store's keys of the selection.
 export const SELECTION = [
   'selected_entity', 'selected_thread', 'selected_transaction', 'selected_leg', 'selected_day', 'selected_new',
+  'selected_chat',
 ];
 
 // ----------------------------------------------------------------------------
@@ -22,7 +23,8 @@ export const SELECTION = [
 // - no transaction;
 // - the leg stays for one of its parts, unless a thread or a transaction is
 //   asked for;
-// - a new entity's card is left for anything but its entity.
+// - a new entity's card is left for anything but its entity;
+// - a new conversation is left.
 // The day stays unless it is named.
 function selectionAfter(state, patch) {
   const next = Object.fromEntries(SELECTION.map(key => [key, state[key]]));
@@ -32,6 +34,7 @@ function selectionAfter(state, patch) {
   const keepsLeg = !patch.selected_thread && !patch.selected_transaction && next.selected_leg?.includes(selected_entity);
   if (!inShown) next.selected_thread = threadOf(selected_entity) ?? null;
   next.selected_transaction = null;
+  next.selected_chat = null;
   if (!keepsLeg) next.selected_leg = null;
   if (next.selected_new !== selected_entity) next.selected_new = null;
   return { ...next, ...patch };
@@ -48,9 +51,14 @@ export function setSelection(patch, also = {}) {
 
 // ----------------------------------------------------------------------------
 // Which panel shows what, from the store alone: panel.md#panel-state.
-export function panelMode({ selected_new, selected_lens, selected_entity, selected_thread, selected_transaction, selected_leg }) {
+export function panelMode({
+  selected_new, selected_lens, selected_entity, selected_thread, selected_transaction, selected_leg, selected_chat,
+}) {
   if (selected_new && entities.has(selected_new)) {
     return 'new';
+  }
+  if (selected_lens !== 'assistant' && (selected_chat !== null || isLensConversation(entities.get(selected_entity)))) {
+    return 'chat';
   }
   if (selected_lens === 'calendar') {
     return 'day';
@@ -70,6 +78,10 @@ export function panelMode({ selected_new, selected_lens, selected_entity, select
   }
   return 'none';
 }
+
+// Whether the panel shows a chat: a selector for what has to follow a
+// conversation linked to an entity, which only that entity's event tells of.
+export const chatShown = state => panelMode(state) === 'chat';
 
 // The mode of what is selected: a new entity's card made beside an entry
 // covers it without replacing it, so the context column and the assistant

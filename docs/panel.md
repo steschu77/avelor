@@ -11,7 +11,8 @@
 
 The panel on the right shows what is selected: one card for an entity
 outside any thread, all members of a thread as a stack of individually
-editable cards, or — under the calendar lens — the selected day. It can be
+editable cards, a chat with the assistant, or — under the calendar lens — the
+selected day. It can be
 closed, half-open with the chat beside the card, expanded to full width and
 resized (`panel_size` in the store; the widths are preferences,
 `ui.md#preferences`); half-open or expanded, it has the context column
@@ -39,7 +40,7 @@ sequenceDiagram
 
 What the panel shows is state, not a sequence of render calls: the store
 holds `selected_entity`, `selected_thread`, `selected_transaction`,
-`selected_leg`, `selected_new`, `selected_day`, `selected_rev` and
+`selected_leg`, `selected_new`, `selected_chat`, `selected_day`, `selected_rev` and
 `cards_rev`, and `renderPanel` derives everything else from them and the lens
 (`panel.md#panel-state`).
 
@@ -221,6 +222,9 @@ These store keys decide what the panel shows:
 - `selected_day` — the day the calendar's panel shows,
 - `selected_new` — the new entity whose card is open (`#new-entries`), or
   `null` (any other selection leaves the card),
+- `selected_chat` — a new conversation with the assistant
+  (`#the-chat-view`): the topic it is about, `''` for none, or `null` (any
+  other selection leaves it),
 - `selected_rev` — an entity was selected, the selected one again too: its
   card comes into view (`#selection`),
 - `cards_rev` — the cards are built anew: bumped at the end of every
@@ -240,6 +244,7 @@ the rest.
 | Mode | When | Shows |
 |---|---|---|
 | `new` | `selected_new` is a known entity, whatever the lens | `#panel-new-view`, its card (`#new-entries`) |
+| `chat` | `selected_entity` is a conversation with the assistant about topics or nothing (`isLensConversation`), or `selected_chat` is one to begin; not in the Assistant lens | `#panel-chat-view`, the chat (`#the-chat-view`) |
 | `day` | `selected_lens === 'calendar'` | `#panel-day-view`, its events, tasks |
 | `transaction` | `selected_transaction` is a transaction of `selected_entity`, a statement | `#panel-transaction-view`, the transaction's card (`#transaction-card`) |
 | `leg` | `selected_entity` is one of the parts of `selected_leg` | `#panel-leg-view`, the leg's head ("Leg 1 of 3 · via Frankfurt", "Springfield → Hamburg") and its parts |
@@ -247,7 +252,7 @@ the rest.
 | `document` | `selected_entity` is a known entity | `#panel-doc-view`, one standalone card |
 | `none` | nothing selected, or the selected entity was deleted | `#panel-doc-view`, empty preview |
 
-`renderPanel` sets the five panels' `hidden` **first** and only then
+`renderPanel` sets the panels' `hidden` **first** and only then
 renders, so a panel is never still `hidden` (`display: none`) when a
 scroll call runs against it — scrolling inside a hidden ancestor is a
 silent no-op with no layout box to scroll against. It is idempotent: it
@@ -286,8 +291,8 @@ several — and otherwise uses the entity's first thread in the vault
 (`threadOf`), or `null` for a standalone entity. A thread the entity still
 names but that isn't in the vault — dissolved while the entity was in the
 trash — is skipped. Under the calendar lens it does more
-(`panel.md#the-day-view`), and an AI conversation linked to a topic or
-to nothing shows the Assistant lens (`ui.md#assistant-lens`).
+(`panel.md#the-day-view`), and in the Assistant lens an AI conversation
+linked to a topic or to nothing opens there (`ui.md#assistant-lens`).
 
 Three related but independent things happen when an entity becomes "the
 one in view":
@@ -328,8 +333,8 @@ entry by the words in its text (`ui.md#go-to`), the cards shown mark them, and t
 
 - **The marks** are CSS highlights over the cards' text (`::highlight`),
   so the editor's DOM stays the file's: only where a search reads, a
-  card's title, its details, its labels and its text, not its path,
-  topic chips or tools. They follow the cards: a content that arrives,
+  card's title, its details, its labels and its text, a chat's messages, not
+  its path, topic chips or tools. They follow the cards: a content that arrives,
   an edit, a refreshed chip mark again (a `MutationObserver`, once per
   frame).
 - **The strip**: the words, "2 of 5" ("not in this card" without any),
@@ -375,9 +380,9 @@ entity with all messages inline, forming a tree with siblings and an
 (`assistant.md`), with the tree helpers of `features/assistant/tree.js`
 (`childrenByParent`, `pathToActive`, `siblingsOf`, `firstLeafFrom`).
 Selected, it opens there, and the panel shows what it is linked to
-(`aboutConversation`): that entity's card or that thread. Linked to
-nothing, it opens in the Assistant lens, and the panel shows its own card
-(`assistant.md#conversations`).
+(`aboutConversation`): that entity's card or that thread
+(`assistant.md#conversations`). Linked to topics only or to nothing, it is
+the panel's chat view (`#the-chat-view`).
 
 ## Switching threads <a id="thread-switch"></a>
 
@@ -446,6 +451,30 @@ The day view's New event and a trip's gaps make one too (`#the-day-view`,
 counts as something said: it stays. Undone (`saving.md#undo`), one is gone
 as well.
 
+## The chat view <a id="the-chat-view"></a>
+
+A conversation with the assistant about topics or nothing belongs to no
+card, so the panel shows it as it does any other item, the lens staying
+(`features/panel/chat-view.js`): the head of its card (`renderChatHead`), to
+rename, link or delete it, and under it the chat
+(`assistant.md#conversations`), in place of the text. There is no Ask: this
+is the chat. What it is about stands as chips over the messages, its topic
+too.
+
+- **New conversation**, in the switcher or in Go to, starts one about the same
+  topic in its place (`newPanelChat`, `selected_chat`). Its first message
+  makes the conversation, which is then the one selected.
+- **A source** in a reply takes the chat's place; Back returns to it
+  (`ui.md#back-and-forward`).
+- **The width** is the panel's normal one: half-open, it goes back to that,
+  as the chat needs none beside it. Expanded, the context column's Tasks and
+  Linked tabs are about the conversation.
+- **In the Calendar** it covers the day until a day or an event is picked.
+- **In the Assistant lens** the lens shows the conversation, and the panel its
+  card (`ui.md#assistant-lens`).
+- Linked to an entry or a thread, it is no longer this view's: it opens beside
+  that (`besideShown`, `features/assistant/assistant.js`).
+
 ## The day view <a id="the-day-view"></a>
 
 Under the calendar lens (`ui.md#calendar`) the panel shows the selected
@@ -498,7 +527,8 @@ entry under its card (`#new-entries`, `coveredMode`,
 
 - **Conversation** — the assistant; the card's chat button opens the
   panel half-open on this tab (`assistant.md#conversations`). Nothing
-  shown, the tab says to select an item.
+  shown, the tab says to select an item; with the chat view beside it, that
+  the conversation is there.
 - **Tasks** — the subtasks of the selected card (`vault.md#task`), then the
   tasks `linked-to` it, else to the shown
   thread (`features/new.js`), each as the dashboard's board orders and dates

@@ -30,21 +30,24 @@ export function selectFilter(patch) {
 // standalone. The calendar's panel shows a day: an entity it lists is
 // focused there, an event of the calendar selects its (first) day and an
 // open task its due day, and anything else is shown in the Documents lens.
-// An AI conversation about a topic or nothing shows the Assistant lens,
-// where it opens.
+// An AI conversation about a topic or nothing opens in the panel in every
+// lens (features/panel/chat-view.js) but the Assistant's, which shows it,
+// its topic picked.
 export function selectDocument(doc_id, thread_id = null) {
   const doc = entities.get(doc_id);
-  if (isLensConversation(doc)) showItsLens(doc);
+  if (isLensConversation(doc) && store.getState().selected_lens === 'assistant') showItsLens(doc);
   selectInLens(doc_id, thread_id);
 }
 
-// Selects an entity as `selectDocument` does, such a conversation in the
-// lens shown: in Documents, where it was asked for, and on start.
+// Selects an entity as `selectDocument` does, the filter staying as it is
+// for such a conversation too: in Documents, where it was asked for, and on
+// start.
 export function selectInLens(doc_id, thread_id = null) {
   const { selected_lens, selected_new } = store.getState();
+  const doc = entities.get(doc_id);
   const also = {};
-  if (selected_lens === 'calendar' && selected_new !== doc_id && !dayShows(doc_id)) {
-    const day = calendarDayOf(entities.get(doc_id));
+  if (selected_lens === 'calendar' && selected_new !== doc_id && !dayShows(doc_id) && !isLensConversation(doc)) {
+    const day = calendarDayOf(doc);
     if (day) return selectDay(day, doc_id);
     also.selected_lens = 'documents';
   }
@@ -73,10 +76,16 @@ export function selectLeg(ids) {
 
 // Selects the day `selected_day` in the calendar; with `doc_id` also that
 // entity, whose card in the day's stack is focused (a chip's click, which
-// scrolls to it, features/lenses/calendar.js).
+// scrolls to it, features/lenses/calendar.js). A chat in the panel gives way
+// to the day.
 export function selectDay(selected_day, doc_id = null) {
   openPanel();
-  setSelection({ selected_day, ...(doc_id ? { selected_entity: doc_id } : { selected_new: null }) });
+  const chat = isLensConversation(entities.get(store.getState().selected_entity));
+  setSelection({
+    selected_day,
+    ...(doc_id ? { selected_entity: doc_id } : { selected_new: null, selected_chat: null }),
+    ...(!doc_id && chat && { selected_entity: null, selected_thread: null }),
+  });
 }
 
 // Mark what shows the selected entity in `containerEl` -- its elements with

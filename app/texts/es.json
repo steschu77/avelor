@@ -557,6 +557,7 @@
   "chat.next_version": "Versión siguiente",
   "chat.no_conversation": "Falta la conversación en la que responder.",
   "chat.not_imported": "Este archivo aún no está importado, así que no se puede preguntar nada sobre él.",
+  "chat.on_the_left": "La conversación está a la izquierda.",
   "chat.parent_gone": "El mensaje al que sigue ya no existe.",
   "chat.pick_to_chat": "Elige un modelo para conversar",
   "chat.previous_version": "Versión anterior",

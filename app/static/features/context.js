@@ -42,13 +42,13 @@ export function registerContextTab(tab) {
 }
 
 // What the Tasks and Linked tabs are about: the selected card (a thread's,
-// a leg's or a day's focused one, the document shown), else the thread
+// a leg's or a day's focused one, the document or the chat shown), else the thread
 // shown, also while a new entity's card covers it (`coveredMode`); '' for
 // nothing.
 export function contextTarget(state) {
   const mode = coveredMode(state);
   if (mode === 'day') return dayShows(state.selected_entity) ? state.selected_entity : '';
-  if (mode !== 'document' && mode !== 'thread' && mode !== 'leg') return '';
+  if (mode !== 'document' && mode !== 'thread' && mode !== 'leg' && mode !== 'chat') return '';
   return state.selected_entity ?? state.selected_thread ?? '';
 }
 
@@ -83,11 +83,12 @@ export function openLinkedTab(doc_id) {
 // A card's Ask: the Conversation tab beside the card, the panel
 // half-open (`panel_size: 'chat'`; at full width it stays so), the input
 // focused. Pressed while the chat is open, it goes back to the normal panel.
-// A conversation about a topic or nothing opens in the Assistant lens
-// instead.
+// A conversation about a topic or nothing is the chat itself: in the
+// Assistant lens it opens there, else in the panel.
 export function toggleCardChat(doc_id) {
   if (isLensConversation(entities.get(doc_id))) {
-    runAction('chat.in_lens', doc_id);
+    if (store.getState().selected_lens === 'assistant') runAction('chat.in_lens', doc_id);
+    else selectDocument(doc_id);
     return;
   }
   if (store.getState().panel_size === 'chat') {

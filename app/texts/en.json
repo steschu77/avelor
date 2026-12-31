@@ -551,6 +551,7 @@
   "chat.next_version": "Next version",
   "chat.no_conversation": "The conversation to answer in is missing.",
   "chat.not_imported": "This file isn't imported yet, so nothing can be asked about it.",
+  "chat.on_the_left": "The conversation is on the left.",
   "chat.parent_gone": "The message it follows is gone.",
   "chat.pick_to_chat": "Pick a model to chat",
   "chat.previous_version": "Previous version",

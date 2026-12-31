@@ -5,7 +5,7 @@
 // made it. The page's side of it, the buttons and the keys, is
 // features/history.js.
 
-import { accounts, entities, entityById, threadOf, threads, watches } from './entities.js';
+import { accounts, entities, entityById, isLensConversation, threadOf, threads, topics, watches } from './entities.js';
 import { setSelection } from './selection.js';
 import { store } from './state.js';
 
@@ -38,6 +38,7 @@ function placeOf(state) {
     selected_thread: state.selected_thread,
     selected_transaction: state.selected_transaction,
     selected_leg: state.selected_leg,
+    selected_chat: state.selected_chat,
     selected_day: selected_lens === 'calendar' ? selected_day : null,
   };
 }
@@ -46,8 +47,9 @@ function placeOf(state) {
 // contact is the one kept, and an entity that left the thread shown, or
 // joined its first one, is in the thread it would be selected in.
 function placeNow(place) {
-  const { selected_entity: id, selected_thread: thread, selected_transaction, shown } = place;
+  const { selected_entity: id, selected_thread: thread, selected_transaction, selected_chat, shown } = place;
   if (shown && !accounts.has(shown) && !watches.has(shown)) return null;
+  if (selected_chat && !topics.has(selected_chat)) return null;
   if (!id) return !thread || threads.has(thread) ? place : null;
   const doc = entityById(id);
   if (!doc) return null;
@@ -59,6 +61,10 @@ function placeNow(place) {
     selected_leg: place.selected_leg?.filter(part => entities.has(part)) ?? null,
   };
 }
+
+// Whether `place` is the conversation begun in the new one `before`: it takes
+// its step, so Back doesn't lead to the empty chat.
+const begunIn = (before, place) => before.selected_chat !== null && isLensConversation(entities.get(place.selected_entity));
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -133,7 +139,7 @@ function record() {
     const id = place.selected_entity ?? place.selected_thread;
     if (id) shownIds = [id, ...shownIds.filter(other => other !== id)].slice(0, MOST_SHOWN);
     const before = places[at] && placeNow(places[at]);
-    if (moving || (places[at] && !before)) {
+    if (moving || (places[at] && !before) || (before && begunIn(before, place))) {
       places[at] = place; // what was shown is gone: this is in its place
     } else if (!before || !same(before, placeNow(place))) {
       places = [...places.slice(0, at + 1), place].slice(-MOST);
@@ -147,5 +153,6 @@ function record() {
 store.subscribe([
   state => state.vault_state, state => state.vault_op, state => state.vault_expanded, state => state.selected_lens,
   state => state.selected_entity, state => state.selected_thread, state => state.selected_transaction,
-  state => state.selected_leg, state => state.selected_day, state => state.shown_source, state => state.shown_provider,
+  state => state.selected_leg, state => state.selected_day, state => state.selected_chat, state => state.shown_source,
+  state => state.shown_provider,
 ], recordSoon);

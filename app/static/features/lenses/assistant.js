@@ -3,8 +3,9 @@
 // with the conversations linked to it, else about nothing in particular,
 // over the whole vault, with those linked to nothing; those about an entity
 // or a thread are the panel's (features/assistant/assistant.js). One of the
-// lens's selected anywhere shows here (`selectDocument`,
-// features/selection.js), its own card in the panel.
+// lens's selected while it shows opens here (`selectDocument`,
+// features/selection.js), its own card in the panel; in another lens the
+// panel shows it (features/panel/chat-view.js).
 
 import { $ } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
@@ -58,7 +59,7 @@ function switched(id) {
 
 // The lens with the conversation `id`, or a new one about the topic picked
 // or nothing (the dashboard's + New conversation, Go to's, the Ask of such a
-// conversation's card).
+// conversation's card beside the lens).
 registerAction({
   id: 'chat.in_lens', title: t('chat.new_conversation'),
   run: (id = null) => {

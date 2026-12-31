@@ -25,7 +25,7 @@ import {
 import { attachmentsOf, linksOf } from '../../model/links.js';
 import { titleHint } from '../../model/new-entry.js';
 import { contactTypeName } from '../../model/people.js';
-import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
+import { chatShown, panelMode, setDayListed, setSelection } from '../../model/selection.js';
 import {
   createThread, joinThread, joinTopic, leaveTopic, selectionWithout, setLabels,
   removeLink, setTitle, structureCall,
@@ -41,6 +41,7 @@ import {
 import { documentsIfCalendar, openLink, openOriginal, selectById, selectDocument, selectInLens, selectTransaction } from '../selection.js';
 import { addChip, labelChips, linkChip, linkTarget, taskTag, topicChips } from '../chips.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
+import { showPanelChat } from './chat-view.js';
 import { photoButton, renderPhotoButton } from './contact-photo.js';
 import { renderCardDetails } from './details.js';
 
@@ -55,6 +56,7 @@ let renderedDayIds = []; // the entities it lists (cards and rows), in order
 const dayRows = new Map(); // doc_id -> the row of a task it lists, not opened
 let renderedLeg = []; // the parts of the leg shown, in their order on the route
 let renderedNew = null; // the new entity whose card covers the rest, or null
+let chatHead = null; // the chat view's head for its conversation, or null for a new one
 let renderedRev = -1; // the `cards_rev` the current cards were built for
 let focusedDocId = null; // the card currently marked aria-selected
 let renderedSelectedRev = 0; // the `selected_rev` whose card was brought into view
@@ -78,6 +80,8 @@ const panelDayViewEl = $('panel-day-view');
 const panelThreadViewEl = $('panel-thread-view');
 const panelTransactionViewEl = $('panel-transaction-view');
 const panelLegViewEl = $('panel-leg-view');
+const panelChatViewEl = $('panel-chat-view');
+const chatHeadEl = $('panel-chat-head');
 const legSubEl = $('leg-sub');
 const legTitleEl = $('leg-title');
 const legCardsEl = $('leg-cards');
@@ -117,6 +121,10 @@ export function renameSelected() {
   const controller = focused ?? shownCards.get(state.selected_new ?? state.selected_entity);
   if (controller && !controller.renameBtn.hidden) {
     renameEntity(controller.doc_id, controller.titleEl);
+    return true;
+  }
+  if (!panelChatViewEl.hidden && chatHead && !chatHead.renameBtn.hidden) {
+    renameEntity(chatHead.doc_id, chatHead.titleEl);
     return true;
   }
   if (renderedThreadId && state.selected_thread === renderedThreadId && !threadRenameBtn.hidden) {
@@ -284,6 +292,10 @@ const refreshCardChips = oncePerFrame(() => {
     renderCardThreads(controller.doc_id, controller.threadsEl);
     renderCardChat(controller);
   }
+  if (chatHead) {
+    renderCardHead(chatHead);
+    renderCardThreads(chatHead.doc_id, chatHead.threadsEl);
+  }
 });
 
 // The card's Ask, marked with a dot while conversations are linked to its
@@ -399,18 +411,27 @@ function renderPanel(selected) {
   const state = aboutConversation(selected);
   const mode = panelMode(state);
   const focused = focusedButton();
+  const chatOpens = mode === 'chat' && panelChatViewEl.hidden;
   if (renderedNew && (mode !== 'new' || renderedNew !== state.selected_new)) dropNewCard();
   panelNewViewEl.hidden = mode !== 'new';
   panelDayViewEl.hidden = mode !== 'day';
   panelThreadViewEl.hidden = mode !== 'thread';
   panelTransactionViewEl.hidden = mode !== 'transaction';
   panelLegViewEl.hidden = mode !== 'leg';
-  panelDocViewEl.hidden = mode === 'day' || mode === 'thread' || mode === 'transaction' || mode === 'leg' || mode === 'new';
+  panelChatViewEl.hidden = mode !== 'chat';
+  panelDocViewEl.hidden = mode !== 'document' && mode !== 'none';
 
   const stale = state.cards_rev !== renderedRev;
 
   if (mode === 'new') {
     if (!renderedNew) renderNewCard(entities.get(state.selected_new));
+  } else if (mode === 'chat') {
+    const id = state.selected_chat === null ? state.selected_entity : null;
+    if (chatOpens || stale || id !== (chatHead?.doc_id ?? null)) {
+      renderedRev = state.cards_rev;
+      renderChatHead(id);
+    }
+    showPanelChat(id, state.selected_chat || null);
   } else if (mode === 'day') {
     const day = state.selected_day ?? dayStart(new Date());
     if (renderedDay?.getTime() !== day.getTime()) {
@@ -816,6 +837,28 @@ function renderDocument(doc) {
 }
 
 // ----------------------------------------------------------------------------
+// The head over the panel's chat (features/panel/chat-view.js): that of the
+// card of the conversation `id`, without Ask, as this is the chat; a new
+// one's (null) only names it.
+function renderChatHead(id) {
+  destroyRenderedCards();
+  if (id) {
+    const { head, ...parts } = createCardHead(id, false);
+    chatHead = { doc_id: id, occurrence: null, ...parts };
+    chatHead.chatBtn.hidden = true;
+    renderCardHead(chatHead);
+    chatHeadEl.replaceChildren(head);
+    return;
+  }
+  chatHead = null;
+  const head = newEl('div', 'pane-section pane-section--ruled doc-head');
+  const title = newEl('div', 'doc-head__title');
+  title.append(iconEl(KIND_ICONS.conversation.icon), newEl('span', 'doc-title', t('chat.new_conversation')));
+  head.append(title);
+  chatHeadEl.replaceChildren(head);
+}
+
+// ----------------------------------------------------------------------------
 // The head of the card `doc_id`, with its actions; `thread`: of a member of
 // the thread shown.
 function createCardHead(doc_id, thread) {
@@ -1031,7 +1074,8 @@ export function leaveCardEditMode() {
 store.subscribe([
   state => state.selected_lens, state => state.selected_day?.getTime(), state => state.selected_entity,
   state => state.selected_thread, state => state.selected_transaction, state => state.selected_leg,
-  state => state.selected_new, state => state.selected_rev, state => state.cards_rev,
+  state => state.selected_new, state => state.selected_chat, state => state.selected_rev, state => state.cards_rev,
+  chatShown,
 ], (_values, state) => renderPanel(state));
 
 // The cards' heads, event details, chips, links, attachments and threads

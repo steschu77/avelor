@@ -298,13 +298,14 @@ export function isAiConversation(doc) {
 }
 
 // Whether `doc` is such a conversation about topics only or nothing in
-// particular: the Assistant lens shows it, not the panel.
+// particular: the Assistant lens shows it, or in another lens the panel, as a
+// chat of its own.
 export function isLensConversation(doc) {
   return isAiConversation(doc) && (doc.linked_to ?? []).every(id => topics.has(id));
 }
 
 // What the conversation `doc` opens beside: the first entity or thread it is
-// linked to, but a topic; null for the Assistant lens's.
+// linked to, but a topic; null for one of these.
 export function besideItem(doc) {
   const items = (doc.linked_to ?? []).filter(id => !topics.has(id));
   return items.find(id => entityById(id) || threads.has(id)) ?? items[0] ?? null;

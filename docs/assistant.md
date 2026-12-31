@@ -15,9 +15,10 @@ The assistant lives in the Conversation tab of the panel's context column
 (`createChat`, `features/assistant/chat.js`) about what the panel shows.
 Its conversations are saved in `Conversations/`, each linked to the document
 or thread the panel showed when it started. A conversation linked to
-topics only or to nothing is the Assistant lens's (`isLensConversation`,
-`model/entities.js`), a chat of its own (`ui.md#assistant-lens`):
-both can be on screen, and what follows holds for both.
+topics only or to nothing (`isLensConversation`, `model/entities.js`) belongs
+to no card: the Assistant lens has a chat of its own for these
+(`ui.md#assistant-lens`), and in every other lens the panel shows them
+(`panel.md#the-chat-view`). What follows holds for all three.
 
 - A card's Ask opens the assistant beside the card
   (`toggleCardChat`): the card is selected, and the panel opens half-open
@@ -37,9 +38,8 @@ both can be on screen, and what follows holds for both.
   conversation selected, in a lens, on the dashboard or through Go to,
   opens itself: the panel half-open on this tab (at full width it stays
   so), the card beside it the first item the conversation is linked to
-  (`besideItem`); one
-  of the lens's opens there. Only a new selection opens it, so a
-  chat closed stays closed. Nothing shown, the tab says to select an item.
+  (`besideItem`); one about topics or nothing is the panel's own view. Only a
+  new selection opens it, so a chat closed stays closed. Nothing shown, the tab says to select an item.
   A conversation opens at its end, and one that grew while another tab was
   shown is at its end again (`shown`); a place read further up stays.
   A card's chat
@@ -72,8 +72,9 @@ both can be on screen, and what follows holds for both.
   linked to than the item it is shown with (`renderAssistantAbout`), a chip
   each: a click shows that item with the conversation still open, × unlinks
   it. "+" links it to one more, a topic or an entry, and it shows on that
-  one too. One that was about nothing opens where it belongs then: with the
-  topic picked, or beside the entry.
+  one too. One that was about nothing opens where it belongs then: in the lens
+  with the topic picked, or beside the entry. In the panel's chat view the
+  chips are all it is about.
 - Under a written reply (done or stopped) are "+ Task from this" and Save
   as document; a reply being written or a failed one has neither.
   - **Save as document** (`assistantSaveReply`) makes a document of the
@@ -301,9 +302,9 @@ Stop and a vault switch end a run as they end a reply.
 | L3 | Stop | Stop | `chat_stop` → partial reply written, `conversation`, `ok` | — |
 | L4 | Retry, edit and resend | click own message, edit, Enter → `assistantResend` | `chat_send {retry}` or `{text, parent}` | sibling branch |
 | L5 | Switch sibling | ‹ › | `chat_select` → `active` written → `conversation`, `ok` | — |
-| L6 | Switch / new conversation | switcher menu; Go to's New conversation (`chat.new`), about what is shown, in the lens with nothing shown or from the lens; the dashboard's + New conversation, in the lens (`chat.in_lens`), about the topic picked if one is | `chat_open`, or a first `chat_send` | — |
+| L6 | Switch / new conversation | switcher menu; Go to's New conversation (`chat.new`), about what is shown, in the chat view's place, in the lens with nothing shown or from the lens; the dashboard's + New conversation, in the lens (`chat.in_lens`), about the topic picked if one is | `chat_open`, or a first `chat_send` | — |
 | L7 | Pick the model, setup guide | the head's picker, or the guide's button → `aiShowModels` → a model → `assistantPickModel`; without a provider or key, or at the spend limit, the guide's button opens Accounts | `set_vault_settings {chat_model}` → `vault_settings`, `ok` | chats answered by the picked model |
-| L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel; the card of one of the lens's conversations: the lens |
+| L8 | Chat from a card | card's Ask → `toggleCardChat` → `selectDocument`, `panel_size: 'chat'` (not at full width), `selectContextTab('conversation', true)` | then L1 | the chat beside the card, the input focused; pressed, the button goes back to the normal panel; the card of a conversation about topics or nothing: the lens if it shows, else the panel's chat view |
 | L9 | Save a reply as a document | Save as document under a written reply → `assistantSaveReply` | `create_entity {roles: {document}, title, content, topics, linked_to?}` → `entity`, `ok {id}` | the conversation stays; the reply notes the document, with Open; the card lists it among its links |
 | L10 | Task from a reply | "+ Task from this" → `newTaskWith` → `makeNew('task')` | as D8 (`panel.md`) | a task for what the panel shows, in the lens one linked to nothing, in the topic picked, the reply its text, its title being typed |
 | L11 | Apply proposals | Apply under a reply → `applyTicked` | `apply_proposals {conversation, proposals}` → `entity` each, `ok` | the ticked ones' tasks, as one step; their rows offer Open, the status bar Undo |

@@ -3,7 +3,7 @@
 // (Go to, ui.md#go-to), the cards shown mark them -- CSS highlights over
 // their text, so the editor's DOM stays the file's -- and the strip counts
 // them and steps through them, F3 and Shift+F3. Only where a search reads:
-// a card's title, its details, its labels and its text.
+// a card's title, its details, its labels and its text, a chat's messages.
 
 import { $, oncePerFrame } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
@@ -11,8 +11,8 @@ import { t } from '../../core/text.js';
 import { store } from '../../model/state.js';
 import { termsRegex } from '../../ui/marks.js';
 
-const READ = '.msg .doc-title, .msg .props, .msg .chip--label, .msg .editor';
-const VIEWS = ['panel-doc-view', 'panel-new-view', 'panel-thread-view', 'panel-day-view', 'panel-leg-view'].map($);
+const READ = '.msg .doc-title, .msg .props, .msg .chip--label, .msg .editor, #panel-chat .chat__messages .editor';
+const VIEWS = ['panel-doc-view', 'panel-new-view', 'panel-thread-view', 'panel-day-view', 'panel-leg-view', 'panel-chat-view'].map($);
 
 const findEl = $('find');
 const queryEl = $('find-q');
@@ -124,7 +124,7 @@ function show(scroll) {
 
 function scrollToCurrent() {
   const range = ranges[current];
-  const list = range.startContainer.parentElement?.closest('.msg-list');
+  const list = range.startContainer.parentElement?.closest('.msg-list, .chat__messages');
   if (!list) return;
   const at = range.getBoundingClientRect();
   const box = list.getBoundingClientRect();
