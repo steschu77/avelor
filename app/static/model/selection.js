@@ -97,6 +97,17 @@ export function dayShows(doc_id) {
 }
 
 // ----------------------------------------------------------------------------
+// Whether the panel shows something of the entity `id`, which may have just
+// come or gone: itself, or a member of the thread or the day shown.
+export function panelShows(id) {
+  const { selected_entity, selected_thread, selected_leg, selected_lens } = store.getState();
+  const meta = entities.get(id);
+  return id === selected_entity || id === selected_thread || !!selected_leg?.includes(id)
+    || selected_lens === 'calendar'
+    || (!!selected_thread && (!meta || !!meta.threads?.includes(selected_thread)));
+}
+
+// ----------------------------------------------------------------------------
 // The one exit of every thread-membership change: publishes the new
 // selection and bumps `cards_rev`, so `renderPanel` rebuilds the cards
 // even when neither selection changed (e.g. a member was added), and the

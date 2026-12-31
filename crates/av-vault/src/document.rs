@@ -224,6 +224,25 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
+    /// Whether `file`, the same file read again, holds what this one held at
+    /// the last read or write.
+    pub(crate) fn holds_same(&self, file: &Document) -> bool {
+        self.err.is_ok() == file.err.is_ok()
+            && self
+                .disk
+                .as_ref()
+                .is_some_and(|disk| disk.envelope == file.envelope && disk.content == file.content)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The file is stamped `stamp` now, and holds what it did.
+    pub(crate) fn stamp_as(&mut self, stamp: Option<FileStamp>) {
+        if let Some(disk) = &mut self.disk {
+            disk.stamp = stamp;
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// The file's stamp at the last read or write.
     pub(crate) fn stamp(&self) -> Option<FileStamp> {
         self.disk.as_ref().and_then(|disk| disk.stamp)

@@ -1004,6 +1004,18 @@ fn an_event_moved_to_another_calendar_is_left_to_it() {
 
 // ------------------------------------------------------------------------
 #[test]
+fn an_event_whose_file_is_deleted_outside_stays_in_google() {
+    let (path, text) = synced_event_file("calendar-gone-0");
+    let mut h = with_google("calendar-gone", FULL, &[calendar_file(), (path, text)]);
+    std::fs::remove_file(h.vault().join(path)).unwrap();
+    h.activate();
+    assert!(h.app.vault.index().entry(&Id::parse(EV).unwrap()).is_none());
+    let (job, _) = planned(&h, true);
+    assert!(job.calendar.events.is_empty(), "nothing to delete there");
+}
+
+// ------------------------------------------------------------------------
+#[test]
 fn a_delete_is_pushed_and_its_trashed_file_cancelled() {
     let files = [calendar_file(), synced_event_file("calendar-delete-0")];
     let mut h = with_google("calendar-delete", FULL, &files);

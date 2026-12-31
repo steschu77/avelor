@@ -73,8 +73,8 @@ message.
 `load_doc_content` and `save_doc_content` carry a document's content
 (`api.md#documents`); a body the host sends unasked (an edit, a file read
 again) is the `content` event, handled the same way (`onDocContent`).
-`check_files` and the `activated` event are the look at the files when the
-window becomes active again (`saving.md#conflicts`); `set_editing` tells the
+`check_files`, the `activated` and the `files_changed` events are the look at
+the files when the window becomes active again (`saving.md#conflicts`); `set_editing` tells the
 host which documents are in edit mode (`saving.md#edit-mode`);
 `reload_entity` is the conflict dialog's Use theirs; `close` and
 `close_ready` are `saving.md#closing-the-app`.
@@ -220,9 +220,10 @@ loses nothing of the app's.
 
 Before every write; when a document's content is loaded
 (`load_doc_content`, opening a card); and when the window becomes active
-again (the `activated` event): then unsaved edits are saved at once, and
-the host looks at the files of the other documents in an editor
-(`check_files`).
+again. Then the page saves unsaved edits at once and asks for a look at the
+files of the other documents in an editor (the `activated` event,
+`check_files`), and the host looks at all the vault's files
+(`#look-at-all`).
 
 What it does:
 
@@ -232,6 +233,34 @@ What it does:
 - No unsaved edits, but the app had *written* its own edits to the file
   (`Entry::written`), which the change replaced — another editor saving
   its older copy: a conflict, so Use ours can write the app's version back.
+
+### A look at all files <a id="look-at-all"></a>
+
+`outside::look` lists the vault on a worker (av-vault's `look`) and
+compares each file's stamp with the index; only a new file or one with
+another stamp is read. What it finds is taken in through `App::edit`
+(`Index::take_in`), 100 files at a time:
+
+- A changed file the app had only read is taken in; a file gone, its entity
+  leaves the vault.
+- A new file is added, unless its `id` is another file's: a copy, which an
+  indexing leaves out too. It comes in once the other one is gone.
+- A file moved or renamed keeps its entity, as its `id` tells; a file without
+  an `id` is a new entity at the new place. The steps to undo follow it.
+- A file that holds what it did only gets its new stamp.
+- A file the app had written its own edits to, changed or gone since, is left
+  until it is opened, which asks; so is a document in edit mode, or one the
+  conflict dialog asks about. If an editor shows it, the page asks at once.
+
+Nothing leaves the vault by mistake: files in a folder that can't be listed
+aren't gone, and a vault that lists no file at all (a drive unmounted)
+changes nothing. A file the app writes during a look is looked at again. The
+look waits for the indexing to end, and one asked for during another follows
+it.
+
+The page then hears which entities' files changed (`files_changed`), and
+rebuilds the panel if it shows one of them; not while a document is being
+edited, but once the edit ends.
 
 ### The stamp <a id="the-stamp"></a>
 
@@ -304,8 +333,9 @@ the status bar).
   has it shows the row's text, until the first save or file check finds
   the change, or Rebuild index.
 - A file changed outside the app is found before a write, on load and when
-  the window becomes active — not while the app stays in front, and not
-  for files no editor shows.
+  the window becomes active — not while the app stays in front.
+- An event or task whose file is deleted outside the app isn't deleted in
+  Google: only the trash tells a sync of a delete (`calendar.md`).
 - Typing in the very instant a taken-in file arrives (one round trip)
   loses those keystrokes to the file's version.
 - Writers that can't ask (calendar sync, email fetch, the assistant) report

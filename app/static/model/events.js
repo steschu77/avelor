@@ -14,7 +14,7 @@ import { watches } from './entities.js';
 import { watchSourceKey } from './entities.js';
 import { forgetDocument, forgetDocuments } from './documents.js';
 import { onDocContent } from './documents.js';
-import { onActivated } from './documents.js';
+import { onActivated, onFilesChanged } from './documents.js';
 import { forgetNew } from './new-entry.js';
 import { setSelection } from './selection.js';
 
@@ -226,3 +226,4 @@ rpcOn('vault_settings', settings => {
   store.setState({ settings_rev: store.getState().settings_rev + 1 });
 });
 rpcOn('activated', onActivated);
+rpcOn('files_changed', onFilesChanged);

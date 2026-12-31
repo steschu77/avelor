@@ -1,7 +1,8 @@
 import { equal, posted, test } from './harness.js';
 import { later } from './clock.js';
-import { editorRoots, forgetDocuments, isDirty, onEdited, onTicked, trySave } from '../../static/model/documents.js';
+import { editorRoots, forgetDocuments, isDirty, onEdited, onFilesChanged, onTicked, reportEditing, trySave } from '../../static/model/documents.js';
 import { store } from '../../static/model/state.js';
+import { entity, vault } from './vault.js';
 
 globalThis.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
 globalThis.requestAnimationFrame = run => setImmediate(run);
@@ -83,4 +84,45 @@ test('a box ticked while reading is saved at once, each a step of its own', () =
   equal([steps.length, new Set(steps).size, steps.includes(undefined)], [2, 2, false]);
   later(10000);
   equal(saves().length, 2);
+});
+
+// ----------------------------------------------------------------------------
+const filesChanged = ids => onFilesChanged({ ids });
+const rebuilds = () => store.getState().cards_rev;
+
+test('a file changed outside rebuilds the panel only if it shows it', () => {
+  vault(entity({ id: 'a' }), entity({ id: 'b' }));
+  forgetDocuments();
+  store.setState({ selected_entity: 'a', selected_thread: null, selected_lens: 'documents' });
+  const before = rebuilds();
+  filesChanged(['b']);
+  equal(rebuilds(), before);
+  filesChanged(['b', 'a']);
+  equal(rebuilds(), before + 1);
+});
+
+test("a project's description is looked at as well, but not once it is gone", () => {
+  vault({ id: 'p', kind: 'project', title: 'Move' });
+  editor('p', '');
+  filesChanged(['p', 'q']);
+  const asked = () => posted.filter(m => m.cmd === 'check_files').map(m => m.args.ids);
+  equal(asked(), [['p']]);
+  vault();
+  filesChanged(['p']);
+  equal(asked(), [['p']]);
+});
+
+test('the panel is not rebuilt under an edit, but once it ends', async () => {
+  vault(entity({ id: 'a' }));
+  editor('a', '');
+  store.setState({ selected_entity: 'a', selected_thread: null, selected_lens: 'documents' });
+  reportEditing();
+  const before = rebuilds();
+  filesChanged(['a']);
+  equal(posted.filter(m => m.cmd === 'check_files').map(m => m.args.ids), [['a']]);
+  equal(rebuilds(), before);
+  editorRoots.get('a').getAttribute = () => 'false';
+  reportEditing();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  equal(rebuilds(), before + 1);
 });

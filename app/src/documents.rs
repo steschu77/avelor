@@ -56,6 +56,17 @@ impl DocumentState {
     }
 
     // ------------------------------------------------------------------------
+    /// The documents in edit mode and those the conflict dialog asks about:
+    /// a change of their files is the page's to take in or to ask about.
+    pub fn asked_or_editing(&self) -> Vec<Id> {
+        self.editing
+            .iter()
+            .chain(self.held.keys())
+            .copied()
+            .collect()
+    }
+
+    // ------------------------------------------------------------------------
     /// Drop the app's version of `id` held for the conflict dialog: the file
     /// was read again (Use theirs, `structure::reload_entity`).
     pub fn release(&mut self, id: &Id) {

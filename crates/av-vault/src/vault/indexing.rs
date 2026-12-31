@@ -198,7 +198,7 @@ pub(super) struct Found {
     pub(super) format: FileFormat,
     /// As the directory listing has it: on Windows it can lag behind a
     /// file another process holds open (saving.md#limits).
-    stamp: Option<FileStamp>,
+    pub(super) stamp: Option<FileStamp>,
 }
 
 // ----------------------------------------------------------------------------

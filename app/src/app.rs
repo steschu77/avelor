@@ -24,6 +24,7 @@ use crate::indexing::Indexing;
 use crate::jobs::Jobs;
 use crate::me;
 use crate::new_entries::NewEntries;
+use crate::outside::{self, OutsideChanges};
 use crate::protocol::{self, Req};
 use crate::scans::ScanState;
 use crate::sys::Folders;
@@ -135,6 +136,9 @@ pub struct App {
     /// The indexing running (`indexing`); a new one replaces it.
     pub indexing: Indexing,
 
+    /// The looks at files changed outside the app (`outside`).
+    pub outside: OutsideChanges,
+
     /// Per channel, the latest request of `run_superseding` and its task, to
     /// abort when a newer one arrives.
     superseding: HashMap<&'static str, (String, Task)>,
@@ -210,6 +214,7 @@ impl App {
             watches: Watches::default(),
             settings: VaultSettings::default(),
             indexing: Indexing::default(),
+            outside: OutsideChanges::default(),
             superseding: HashMap::new(),
             jobs: Jobs::default(),
             vaults: VaultsState::default(),
@@ -406,12 +411,14 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// The window is active again: the page looks at the files it shows
-    /// (the `activated` event, `saving.md#file-checks`), and the calendars and
-    /// task lists that
-    /// haven't looked at Google for a while sync (`auto_sync::activated`).
+    /// The window is active again: the page saves its edits and looks at the
+    /// files it shows (the `activated` event, `saving.md#file-checks`), the
+    /// host at all of the vault's (`outside::look`), and the calendars and
+    /// task lists that haven't looked at Google for a while sync
+    /// (`auto_sync::activated`).
     pub fn on_activated(&mut self) {
         self.post_event("activated", ());
+        outside::look(self);
         let now = DateTime::now();
         auto_sync::activated::<CalendarAutoSync>(self, now);
         auto_sync::activated::<TasksAutoSync>(self, now);
@@ -452,6 +459,9 @@ impl App {
         };
         let result = self.vault.edit(f, &mut changes);
         self.post_changes(&changes);
+        if !changes.trashed.is_empty() {
+            self.outside.entity_left();
+        }
         self.changed(&[changes.created, changes.saved].concat());
         result
     }

@@ -3188,6 +3188,135 @@ fn refreshing_leaves_a_change_over_the_apps_own_save_alone() {
     fs::remove_dir_all(&root).ok();
 }
 
+/// Look at the vault's files as the app does, and take in what is found.
+fn look_again(index: &mut Index, root: &Path, left: &KnownFiles) -> (Taken, Changes) {
+    let mut seen = Vec::new();
+    look(root, &index.files(), left, |found| {
+        seen.push(found);
+        IndexControl::Continue
+    });
+    let mut changes = Changes::default();
+    (index.take_in(seen, &[], &mut changes), changes)
+}
+
+#[test]
+fn a_look_finds_a_file_that_only_got_a_new_stamp_unchanged() {
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
+    assert_eq!(saved.unwrap(), SaveOutcome::Saved);
+    let path = root.join("Notes/n0.md");
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(9);
+    let file = fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(later).unwrap();
+
+    let (taken, changes) = look_again(&mut index, &root, &KnownFiles::new());
+    assert!(taken.left.is_empty() && taken.asked.is_empty() && !taken.again);
+    assert!(changes.saved.is_empty() && changes.created.is_empty());
+    let mut changes = Changes::default();
+    let saved = index.save_content(&ids[0], "Mine 2\n".into(), false, &mut changes);
+    assert_eq!(saved.unwrap(), SaveOutcome::Saved, "no conflict");
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_look_follows_a_moved_file_and_changes_it() {
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    edit_outside(&root, 0, &ids[0], "Theirs\n");
+    fs::create_dir(root.join("Else")).unwrap();
+    fs::rename(root.join("Notes/n0.md"), root.join("Else/m.md")).unwrap();
+
+    let (_, changes) = look_again(&mut index, &root, &KnownFiles::new());
+    assert_eq!(
+        (&changes.saved, &changes.renamed),
+        (&vec![ids[0]], &vec![ids[0]])
+    );
+    assert_eq!(changes.trashed_files, [Path::new("Notes/n0.md")]);
+    assert!(changes.trashed.is_empty() && changes.created.is_empty());
+    let entry = index.exact(&ids[0]).unwrap();
+    assert_eq!(entry.local(), Path::new("Else/m.md"));
+    assert_eq!(entry.doc().content(), "Theirs\n");
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_look_leaves_what_the_app_wrote() {
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    for id in &ids[..2] {
+        let saved = index.save_content(id, "Mine\n".into(), false, &mut Changes::default());
+        assert_eq!(saved.unwrap(), SaveOutcome::Saved);
+    }
+    edit_outside(&root, 0, &ids[0], "Theirs\n");
+    fs::remove_file(root.join("Notes/n1.md")).unwrap();
+
+    let (taken, changes) = look_again(&mut index, &root, &KnownFiles::new());
+    assert_eq!(taken.asked, ids[..2]);
+    assert!(changes.saved.is_empty() && changes.trashed.is_empty());
+    assert_eq!(index.get(&ids[0]).unwrap().content(), "Mine\n");
+    let (taken, _) = look_again(&mut index, &root, &taken.left);
+    assert!(taken.asked.is_empty(), "found once");
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_write_of_the_app_during_a_look_wins() {
+    let (root, ids) = thread_vault();
+    let mut index = Index::build(&root);
+    edit_outside(&root, 0, &ids[0], "Theirs\n");
+    let mut seen = Vec::new();
+    look(&root, &index.files(), &KnownFiles::new(), |found| {
+        seen.push(found);
+        IndexControl::Continue
+    });
+    let saved = index.save_content(&ids[0], "Mine\n".into(), true, &mut Changes::default());
+    assert_eq!(saved.unwrap(), SaveOutcome::Saved);
+
+    let taken = index.take_in(seen, &[], &mut Changes::default());
+    assert!(taken.again);
+    assert_eq!(index.get(&ids[0]).unwrap().content(), "Mine\n");
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_vault_that_went_away_keeps_its_entities() {
+    let (root, _) = thread_vault();
+    let mut index = Index::build(&root);
+    let away = root.with_extension("away");
+    fs::rename(&root, &away).unwrap();
+    look_again(&mut index, &root, &KnownFiles::new());
+    assert_eq!(index.all().len(), 3, "not there at all");
+    fs::create_dir(&root).unwrap();
+    look_again(&mut index, &root, &KnownFiles::new());
+    assert_eq!(index.all().len(), 3, "an empty mount point");
+
+    fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&away).ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn files_in_a_folder_that_cant_be_listed_are_not_gone() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, _) = thread_vault();
+    fs::write(root.join("top.md"), "Top\n").unwrap();
+    let mut index = Index::build(&root);
+    let folder = root.join("Notes");
+    let mode = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o000);
+    let (_, changes) = look_again(&mut index, &root, &KnownFiles::new());
+    mode(0o755);
+    assert!(changes.trashed.is_empty());
+    assert_eq!(index.all().len(), 4);
+
+    fs::remove_dir_all(&root).ok();
+}
+
 #[test]
 fn the_forged_recurring_payments_hold_their_transactions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/fixtures/accounts");

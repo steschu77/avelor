@@ -981,7 +981,8 @@ a checked calendar or task list its sync.
   found by, a command's or an entry's labels: every word, in any order, case
   and accents aside (`fit`, `core/match.js`). The words are marked, and a row
   found by another word says which ("rescan", Rebuild index). What has a name
-  is collected as the dialog opens (`collect`), each name folded once.
+  is collected as the dialog opens (`collect`), each name folded once, and
+  again, with a new search, when the vault changes while it is open.
 - **What is found** stands in blocks, the one with the best fit first, and
   of two alike in this order; within a block the best fit first, of entries
   alike the newest (`foundBlocks`):

@@ -186,6 +186,23 @@ impl Harness {
     }
 
     // ------------------------------------------------------------------------
+    /// The window becomes active: what the page got until the look at the
+    /// vault's files ended (`outside`), the `activated` event left out; at
+    /// most 5 seconds.
+    pub fn activate(&mut self) -> Vec<serde_json::Value> {
+        self.app.on_activated();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while self.app.outside.is_looking() {
+            assert!(Instant::now() < deadline, "the look didn't end");
+            std::thread::sleep(Duration::from_millis(1));
+            self.run_queue();
+        }
+        let mut sent = parse(&self.take());
+        assert_eq!(sent.remove(0)["ev"], "activated");
+        sent
+    }
+
+    // ------------------------------------------------------------------------
     /// Run the queue until what the page got satisfies `done` -- workers post
     /// from their own threads -- and return it; at most 5 seconds.
     pub fn wait_for(&mut self, done: impl Fn(&[String]) -> bool) -> Vec<String> {

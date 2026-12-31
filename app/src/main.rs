@@ -35,6 +35,7 @@ mod kept;
 mod me;
 mod new_entries;
 mod open;
+mod outside;
 mod page;
 mod proposals;
 mod protocol;

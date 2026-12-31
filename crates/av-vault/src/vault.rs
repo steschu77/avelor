@@ -29,6 +29,7 @@ use av_utils::text::{LineEnding, normalize};
 
 mod create;
 mod indexing;
+mod look;
 mod photos;
 mod properties;
 mod steps;
@@ -37,6 +38,7 @@ mod trash;
 
 pub use create::{Copy, NewEntity};
 pub use indexing::{IndexControl, IndexEvent, index_vault};
+pub use look::{KnownFiles, Seen, Taken, look};
 pub use steps::{Changes, FileStep, Op};
 pub use trash::Trashed;
 
@@ -297,12 +299,19 @@ impl Index {
             }
             Err(err) => return Err(Error::FileIo { err }),
         };
-        let mut fresh = load(
+        let fresh = load(
             entry.path.clone(),
             entry.local.clone(),
             readonly,
             entry.doc.format(),
         )?;
+        Ok(self.replace(id, fresh, changes))
+    }
+
+    /// `fresh`, just read, is `id`'s file now ([`Index::reload`]): the id it
+    /// has, or `None` if that is another entity's, and `id` leaves.
+    fn replace(&mut self, id: &Id, mut fresh: Entry, changes: &mut Changes) -> Option<Id> {
+        let i = *self.by_id.get(id)?;
         if !fresh.doc.adopted() {
             fresh.doc.keep_id(*id); // a file without `id` keeps its entity
         }
@@ -310,7 +319,7 @@ impl Index {
         if fresh_id != *id && self.by_id.contains_key(&fresh_id) {
             log::warn!("{:?}: {fresh_id} is in the vault already", fresh.local);
             self.leave(id, changes);
-            return Ok(None);
+            return None;
         }
         self.by_id.remove(id);
         self.by_id.insert(fresh_id, i);
@@ -324,7 +333,7 @@ impl Index {
             changes.created.push(fresh_id);
         }
         changes.content.push(fresh_id);
-        Ok(Some(fresh_id))
+        Some(fresh_id)
     }
 
     /// `id`'s file is gone, or another entity's now: it leaves the index.

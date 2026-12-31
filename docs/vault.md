@@ -87,8 +87,9 @@ The vault files can be edited by other programs at any time. The app
 detects such a change before it writes and when it looks at a file again;
 if nothing of the app's own is lost, it takes the change in, otherwise it
 asks the user which version to keep. The rules are in `saving.md#conflicts`.
-A file changed while the app was closed shows by its stamp at the next
-open (`vault.md#catalog`).
+Files added, moved or deleted show as well, once the window is active again
+(`saving.md#look-at-all`). A file changed while the app was closed shows by
+its stamp at the next open (`vault.md#catalog`).
 
 ## Saving and Versioning <a id="versioning"></a>
 

@@ -10,9 +10,10 @@ import { oncePerFrame } from '../core/dom.js';
 import { newGroup, rpcCall } from '../core/rpc.js';
 import { createCache } from '../core/cache.js';
 import { serializeMarkdown } from '../editor/markdown.js';
+import { entities, projects } from './entities.js';
 import { store } from './state.js';
 import { showError } from './state.js';
-import { commitExistingSelection } from './selection.js';
+import { commitExistingSelection, panelShows } from './selection.js';
 
 const docContent = createCache();
 
@@ -64,6 +65,10 @@ let reportedEditing = '';
 export function reportEditing(left = null) {
   const { selected_new } = store.getState();
   const ids = [...new Set([...editorRoots.keys()].filter(isEditing).concat(selected_new ?? []))].filter(id => id !== left).sort();
+  if (rebuildWaits && !ids.length) {
+    rebuildWaits = false;
+    setTimeout(rebuildPanel, 0); // once the edit has ended
+  }
   const key = ids.join(',');
   if (key === reportedEditing) return Promise.resolve();
   reportedEditing = key;
@@ -235,8 +240,12 @@ export function startReload(doc_id) {
 // nothing is rebuilt if nothing changed. A file changed after the app's own
 // save is asked about.
 export function onActivated() {
+  checkFiles([...editorRoots]);
+}
+
+function checkFiles(editors) {
   const clean = [];
-  for (const [doc_id, root] of editorRoots) {
+  for (const [doc_id, root] of editors) {
     if (conflicted.has(doc_id) || reloading.has(doc_id)) continue;
     if (serializeMarkdown(root) !== (baseline.get(doc_id) ?? '')) trySave(doc_id);
     else clean.push(doc_id);
@@ -244,8 +253,27 @@ export function onActivated() {
   if (!clean.length) return;
   rpcCall('check_files', { ids: clean }).then(({ taken_in, conflicts }) => {
     for (const { id, changed } of conflicts) onDocConflict(id, changed);
-    if (taken_in > 0) commitExistingSelection(store.getState());
+    if (taken_in > 0) rebuildPanel();
   });
+}
+
+// The host found the files of the entities `ids` changed, new or gone, and
+// took in what it could (`files_changed`): those it left are looked at here if
+// an editor shows them, and the panel is rebuilt if it shows one of them.
+export function onFilesChanged({ ids }) {
+  const changed = new Set(ids);
+  checkFiles([...editorRoots].filter(([doc_id]) => changed.has(doc_id) && inVault(doc_id)));
+  if (ids.some(id => editorRoots.has(id) || panelShows(id))) rebuildPanel();
+}
+
+// The panel as the vault is now. That ends an edit mode, so it waits while a
+// document is being edited (`reportEditing`), unless that one is gone.
+let rebuildWaits = false;
+const inVault = id => entities.has(id) || projects.has(id);
+function rebuildPanel() {
+  const editing = [...editorRoots.keys()].filter(isEditing);
+  rebuildWaits = editing.length > 0 && editing.every(inVault);
+  if (!rebuildWaits) commitExistingSelection(store.getState());
 }
 
 // The conflict over `doc_id` is answered (or the entity is gone).

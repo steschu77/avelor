@@ -19,6 +19,7 @@ use crate::email;
 use crate::google;
 use crate::new_entries;
 use crate::open::reveal;
+use crate::outside;
 use crate::protocol::Req;
 use crate::sys;
 use crate::tasks;
@@ -226,6 +227,7 @@ pub(crate) fn open_vault(app: &mut App, root: &Path, rebuild: bool) {
     new_entries::leave_all(app);
     app.vault.begin_open(root, rebuild);
     documents::vault_opened(app);
+    outside::vault_opened(app);
     let mut unreadable = Vec::new();
     accounts::open(app, root, &mut unreadable);
     watches::folders::open(app, root, &mut unreadable);

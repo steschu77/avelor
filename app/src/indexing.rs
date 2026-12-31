@@ -17,6 +17,7 @@ use crate::catalog::CatalogThread;
 use crate::email;
 use crate::jobs::JobKind;
 use crate::journal::{self, Work};
+use crate::outside;
 use crate::search;
 use crate::texts::Text;
 
@@ -237,6 +238,7 @@ impl App {
         self.vault.indexing_done();
         go_on(self);
         self.on_clock();
+        outside::indexed(self);
     }
 }
 

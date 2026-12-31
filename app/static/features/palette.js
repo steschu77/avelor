@@ -10,7 +10,7 @@ import { registerAction, runAction, shortcutHint, shortcutKeys, shortcutOf } fro
 import { cutAtWords, wordsOf } from '../core/match.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { canRun } from '../model/state.js';
+import { canRun, store } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
 import { GO_TO } from './keys.js';
 import { collect, commandBlocks, foundBlocks, keyBlocks, startBlocks, textBlocks } from './palette-found.js';
@@ -33,13 +33,14 @@ const narrowEl = $('palette-narrow');
 const listEl = $('palette-list');
 const footEl = $('palette-foot');
 
-let found = null; // what has a name, as it was when it opened (`collect`)
+let found = null; // what has a name (`collect`)
 let narrow = ''; // one of NARROW
 const unfolded = new Map(); // how many more rows a block shows, by its key
 let rows = []; // { row, el }, in the list's order
 let at = 0; // the highlighted row
 let answer = null; // the last search's: { text, terms, hits }, or why it failed: { text, hits: [], failed }
 let searchTimer = null;
+let stale = false; // the vault changed since `found` was collected and `answer` came
 
 registerAction({ id: 'palette', shortcut: GO_TO, run: () => open() });
 registerAction({
@@ -52,6 +53,7 @@ for (const el of document.querySelectorAll('kbd[data-shortcut]')) el.textContent
 function open(to = '') {
   runAction('menu.close');
   found = collect();
+  stale = false;
   answer = null;
   dialogEl.showModal();
   narrowTo(to, '');
@@ -78,23 +80,42 @@ const searched = () => inputEl.value.trim();
 const searches = () => (narrow === '' || narrow === '?') && searched().length > 1 && canRun('search');
 const waits = () => answer?.text !== searched();
 
+// The vault changed while the dialog is open, by a sync or another program.
+store.subscribe([state => state.entities_rev, state => state.saved_rev], () => {
+  if (!dialogEl.open) return;
+  stale = true;
+  searchTimer ??= setTimeout(search, SEARCH_EVERY_MS);
+});
+
 // Ask for the words as they are; the answer counts while they still are.
 // Until then the last one's rows stay, so the list doesn't jump.
 function search() {
   searchTimer = null;
-  if (!dialogEl.open || !searches() || !waits()) return;
+  if (!dialogEl.open) return;
+  const again = stale;
+  if (stale) {
+    stale = false;
+    found = collect();
+    renderAgain();
+  }
+  if (!searches() || !(again || waits())) return;
   const text = searched();
   const answered = reply => {
     if (!dialogEl.open || !searches() || searched() !== text) return;
     answer = { text, ...reply };
-    const id = rows[at]?.row.id;
-    render(at);
-    const now = at && id ? rows.findIndex(({ row }) => row.id === id) : -1;
-    if (now >= 0) highlight(now);
+    renderAgain();
   };
   rpcCall('search', { text, by: 'go_to' }, { channel: 'search-go-to' }).then(answered, e => {
     if (e.code !== 'superseded' && e.code !== 'cancelled') answered({ hits: [], failed: e.message });
   });
+}
+
+// The list anew, for the same words: an entry highlighted stays so.
+function renderAgain() {
+  const id = rows[at]?.row.id;
+  render(at);
+  const now = at && id ? rows.findIndex(({ row }) => row.id === id) : -1;
+  if (now >= 0) highlight(now);
 }
 
 function runRow(second = false, pressed = false) {
