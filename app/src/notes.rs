@@ -1,12 +1,17 @@
 //! Importing the vault's files that aren't Avelor's yet (`import.md#notes`):
-//! what the page is told about one, and `import_note`.
+//! what the page is told about one, and `import_note` and `import_notes`.
+
+use std::time::{Duration, Instant};
 
 use av_utils::id::Id;
 use av_vault::document::Document;
+use av_vault::vault::{FileStep, SaveOutcome};
 use serde::Serialize;
+use serde_json::json;
 
 use crate::app::App;
 use crate::edits::{answer, named};
+use crate::jobs::JobKind;
 use crate::protocol::Req;
 use crate::texts::Text;
 
@@ -47,6 +52,101 @@ pub fn import_note(app: &mut App, req: Req, id: Id) {
     let step = Text::new("undo.import_note").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| index.import_note(&id, changes));
     answer(app, req, result, Some(id));
+}
+
+// ----------------------------------------------------------------------------
+/// The import of many files; stopped, it ends after the one under way.
+static IMPORT: JobKind = JobKind {
+    name: "Note import",
+    vault_bound: true,
+    stop: Some(|_, _| {}),
+    resume: None,
+};
+
+/// How long files are written before the window has its turn.
+/// One file at a time in the tests, which stop it in between.
+const SLICE: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 40 });
+
+// ----------------------------------------------------------------------------
+/// An import of many files under way.
+struct NoteImport {
+    req: Req,
+    left: std::vec::IntoIter<Id>,
+    total: usize,
+    imported: usize,
+    failed: usize,
+    /// What it wrote, one step once it ends.
+    steps: Vec<FileStep>,
+}
+
+// ----------------------------------------------------------------------------
+/// `import_notes {ids}`: import each file where it is, as a job and one step
+/// to undo. Answers `{imported, failed}`, how many, once it ends; a stopped
+/// one keeps what it imported.
+pub fn import_notes(app: &mut App, req: Req, ids: Vec<Id>) {
+    let total = ids.len();
+    let job = app.start_job(&IMPORT, Text::new("notes.importing"), total);
+    let import = NoteImport {
+        req,
+        left: ids.into_iter(),
+        total,
+        imported: 0,
+        failed: 0,
+        steps: Vec::new(),
+    };
+    go_on(app, job, import);
+}
+
+// ----------------------------------------------------------------------------
+/// Import the next files for a `SLICE`, then the rest after the window's
+/// turn; or end the job `job` if none is left or it was stopped.
+fn go_on(app: &mut App, job: Id, mut import: NoteImport) {
+    let begun = Instant::now();
+    loop {
+        let next = import.left.next().filter(|_| !app.job_stopping(job));
+        let Some(id) = next else {
+            return finish(app, job, import);
+        };
+        let written = app.edit(|index, changes| {
+            let written = index.import_note(&id, changes);
+            import.steps.append(&mut changes.files);
+            written
+        });
+        match written {
+            Ok(SaveOutcome::Saved) => import.imported += 1,
+            other => {
+                log::info!("Note import {job}: {id} not imported: {other:?}");
+                import.failed += 1;
+            }
+        }
+        if begun.elapsed() >= SLICE {
+            break;
+        }
+    }
+    app.update_job(job, import.total - import.left.len(), import.total);
+    app.run_job(job, |_| (), move |app, ()| go_on(app, job, import));
+}
+
+// ----------------------------------------------------------------------------
+fn finish(app: &mut App, job: Id, import: NoteImport) {
+    let NoteImport {
+        req,
+        imported,
+        failed,
+        steps,
+        ..
+    } = import;
+    app.keep_step(
+        &req,
+        Text::new("undo.import_notes").arg("n", imported),
+        steps,
+    );
+    let mut summary = vec![Text::new("count.files").arg("n", imported)];
+    if failed > 0 {
+        summary.push(Text::new("notes.failed").arg("n", failed));
+    }
+    app.end_job_with(job, summary, None);
+    req.ok(json!({ "imported": imported, "failed": failed }));
 }
 
 #[cfg(test)]
@@ -105,5 +205,75 @@ mod tests {
         assert!(meta["import"]["refused"].is_string(), "{meta}");
         let sent = h.call("import_note", json!({ "id": meta["id"] }));
         assert!(sent.last().unwrap()["err"].is_object(), "{sent:?}");
+    }
+
+    // ------------------------------------------------------------------------
+    /// The ids of the files not imported yet.
+    fn foreign(h: &Harness) -> Vec<String> {
+        let index = h.app.vault.index();
+        let all = index.all().iter().map(|entry| entry.doc());
+        all.filter(|doc| doc.is_foreign())
+            .map(|doc| doc.id().to_string())
+            .collect()
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn many_files_are_one_job_and_one_step() {
+        let mut files: Vec<(String, String)> = (0..30)
+            .map(|i| {
+                (
+                    format!("Old/{i}.md"),
+                    format!("---\nn: {i} # mine\n---\nText\n"),
+                )
+            })
+            .collect();
+        files.push(("Old/bad.md".into(), "---\na: b: c\n---\n".into()));
+        let mut h = Harness::with_vault("notes-many", &files);
+        h.reopen();
+        let before = h.files();
+        let ids = foreign(&h);
+        assert_eq!(ids.len(), 31);
+
+        let mut sent = h.call("import_notes", json!({ "ids": ids }));
+        if !sent.iter().any(|m| m["re"] == 1) {
+            sent.extend(parse(
+                &h.wait_for(|sent| parse(sent).iter().any(|m| m["re"] == 1)),
+            ));
+        }
+        let reply = sent.iter().find(|m| m["re"] == 1).unwrap();
+        assert_eq!(reply["ok"], json!({ "imported": 30, "failed": 1 }));
+        assert_eq!(foreign(&h).len(), 1);
+
+        h.call("undo", json!({}));
+        assert_eq!(h.files(), before);
+        assert_eq!(foreign(&h).len(), 31);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_stopped_import_keeps_what_it_did() {
+        let files: Vec<(String, String)> = (0..3)
+            .map(|i| (format!("{i}.md"), "Text\n".to_string()))
+            .collect();
+        let mut h = Harness::with_vault("notes-stopped", &files);
+        h.reopen();
+        let ids = foreign(&h);
+        h.take();
+        let mut tell = |id: u32, cmd: &str, args: Value| {
+            h.app
+                .on_web_message(json!({ "id": id, "cmd": cmd, "args": args }).to_string());
+            parse(&h.take())
+        };
+        let sent = tell(1, "import_notes", json!({ "ids": ids }));
+        let job = sent.iter().find(|m| m["ev"] == "job").unwrap()["data"]["id"].clone();
+        tell(2, "cancel_job", json!({ "id": job }));
+        let sent = h.wait_for(|sent| parse(sent).iter().any(|m| m["re"] == 1));
+        let sent = parse(&sent);
+        let reply = sent.iter().find(|m| m["re"] == 1).unwrap();
+        assert_eq!(reply["ok"], json!({ "imported": 1, "failed": 0 }));
+        assert_eq!(foreign(&h).len(), 2);
+        h.call("undo", json!({}));
+        assert_eq!(foreign(&h).len(), 3);
     }
 }

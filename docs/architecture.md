@@ -542,7 +542,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `edits.rs` | what the commands that edit the vault share: an edit's answer (`answer`, with `Conflict`), what a step names an entity by (`named`), the copy a conflict leaves (`keep_conflict_copy`, calendar sync's too) |
 | `trash.rs` | the trash: `list_trash`, `restore_entity` (an edit, answered like the structural commands), `delete_trashed`, `empty_trash` |
 | `structure.rs` | the structural commands: `create_entity`, `duplicate_entity`, threads, topics (`create_topic`, `set_topic`), a transaction's link and transfer, `edit_entities` (titles, stars, archiving, labels, links, a topic joined or left, each type's fields), deletes, `reload_entity`; their answers; their dispatch tests |
-| `notes.rs` | Import a file of the vault that isn't Avelor's yet (`import.md#notes`): what its card says, and `import_note` |
+| `notes.rs` | Import a file of the vault that isn't Avelor's yet (`import.md#notes`): what its card says, `import_note`, and the job of `import_notes` |
 | `new_entries.rs` | the new entities whose card is open (`saving.md#new-entries`): left untouched, one is taken back; its dispatch tests |
 | `undo.rs` | undo and redo (`saving.md#undo`): `History`, `App::step`, the commands `undo` and `redo`; their dispatch tests |
 | `config.rs` | `config.yaml` (`ConfigStore`: read through its getters, each setter writes the file) |
@@ -722,7 +722,7 @@ nothing imports `app.js`.
 | `features/workspace/trash.js` | the Trash page |
 | `features/workspace/accounts.js`, `features/workspace/google-accounts.js`, `features/workspace/ai-accounts.js`, `features/workspace/client.js` | the accounts: what both kinds share (the last failed call, Disconnect); Google's cards and panes, on the Sources page (a calendar's Work of); the AI models page, with the providers' cards and panes; the user's own Google client |
 | `features/import/files.js`, `features/import/scans.js`, `features/import/email.js` | Import's menu; Import scans; Fetch email, and an account's email auto-sync |
-| `features/import/notes.js` | Import on the card of a file not imported yet (`import.md#notes`) |
+| `features/import/notes.js`, `features/import/all-notes.js` | Import on the card of a file not imported yet, and Import all on the Vault page (`import.md#notes`) |
 | `features/import/contacts.js`, `model/contacts-import.js`, `model/contacts-sync.js` | Import contacts (`ui.md#contacts-import`): the page; Google's contacts matched with the vault's, joined, what each adds and what waits, and what Import sends; each account's last read and how many of it wait (`waitingOf`) |
 | `features/merge-contacts.js`, `model/contacts-merge.js` | Merge contacts (`ui.md#contacts-merge`): the page; the contacts one may merge with, the likely first, the review of two, and what Merge sends |
 | `features/conflict.js`, `features/close.js` | the conflict dialog (`saving.md#the-dialog`); the page's side of closing the app (`saving.md#closing-the-app`) |

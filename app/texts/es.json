@@ -1548,6 +1548,35 @@
   "new.record": "Nuevo registro",
   "new.task": "Nueva tarea",
   "new.task_with": "Una tarea nueva con esto",
+  "notes.action": "Importar los archivos aún sin importar…",
+  "notes.action_also": "notas, markdown, carpeta, adoptar",
+  "notes.all": "Importar todo…",
+  "notes.done": {
+    "one": "{n} archivo importado",
+    "other": "{n} archivos importados"
+  },
+  "notes.dropped": "La importación omite lo que no encaja en Avelor:",
+  "notes.failed": {
+    "one": "{n} archivo sin importar",
+    "other": "{n} archivos sin importar"
+  },
+  "notes.go": {
+    "one": "Importar {n} archivo",
+    "other": "Importar {n} archivos"
+  },
+  "notes.importing": "Importando notas",
+  "notes.intro": "Los archivos Markdown pasan a ser elementos donde están y conservan su nombre. Las líneas del principio se escriben de nuevo, sin sus comentarios; el texto queda como está.",
+  "notes.none": "Ningún archivo Markdown se puede importar.",
+  "notes.own": {
+    "one": "{n} archivo perdió su bloque «avelor», y con él su propia clasificación, su estrella y su lugar en el archivo.",
+    "other": "{n} archivos perdieron su bloque «avelor», y con él su propia clasificación, su estrella y su lugar en el archivo."
+  },
+  "notes.read_only": "El archivo es de solo lectura",
+  "notes.refused": "Estos no se pueden importar:",
+  "notes.yaml": {
+    "one": "{n} archivo YAML queda fuera, porque puede ser de otro programa. Se importa en su tarjeta.",
+    "other": "{n} archivos YAML quedan fuera, porque pueden ser de otros programas. Se importan en sus tarjetas."
+  },
   "occurrence.count_extra": {
     "one": "{n} adicional",
     "other": "{n} adicionales"
@@ -2460,6 +2489,10 @@
   "undo.failed": "No se pudo deshacer: {step}",
   "undo.failed_redo": "No se pudo rehacer: {step}",
   "undo.import_note": "{title} importado",
+  "undo.import_notes": {
+    "one": "{n} archivo importado",
+    "other": "{n} archivos importados"
+  },
   "undo.join_thread": "{title} añadido al hilo {group}",
   "undo.join_topic": "{title} añadido a {group}",
   "undo.leave_thread": "{title} quitado del hilo {group}",

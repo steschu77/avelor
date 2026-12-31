@@ -1,5 +1,6 @@
 // Workspace -> Vault: the open vault, the contacts merged into others with
-// Tidy up (`contacts_tidy`), and the files its indexing couldn't read
+// Tidy up (`contacts_tidy`), the files not imported yet with Import all
+// (features/import/all-notes.js), and the files its indexing couldn't read
 // (`vault_error`), a view of the vault area (`registerView`).
 // Also `switchVault` and `revealVault`, which the sidebar's vault menu
 // offers too.
@@ -16,6 +17,7 @@ import { structureCall } from '../../model/structure.js';
 import { registerView } from '../../ui/page.js';
 import { informActions, informUndoable } from '../../ui/statusbar.js';
 import { leaveEditModes } from '../header.js';
+import { fillNotes } from '../import/all-notes.js';
 import { vaultButtons } from '../welcome.js';
 
 let tidying = false; // while contacts_tidy runs
@@ -56,6 +58,7 @@ function buildVault(open) {
   els.path = newEl('div', 'mono truncate-start');
   els.always = [head, els.path, vaultActions()];
   els.merged = mergedPart();
+  els.notes = newEl('div', 'vault__notes');
   els.errors = newEl('div', 'vault__errors');
   els.errorsOf = null;
   return els.page;
@@ -67,8 +70,9 @@ function fillVault(state) {
   els.path.textContent = state.vault_path;
   if (aliases.size) fillMerged();
   if (state.vault_errors !== els.errorsOf) fillErrors(state.vault_errors);
+  const notes = fillNotes(els.notes, render);
   placeChildren(els.page, [
-    ...els.always, ...(aliases.size ? [els.merged] : []), ...(state.vault_errors.length ? [els.errors] : []),
+    ...els.always, ...(notes ? [notes] : []), ...(aliases.size ? [els.merged] : []), ...(state.vault_errors.length ? [els.errors] : []),
   ]);
 }
 

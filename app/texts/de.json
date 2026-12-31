@@ -1482,6 +1482,35 @@
   "new.record": "Neuer Datensatz",
   "new.task": "Neue Aufgabe",
   "new.task_with": "Eine neue Aufgabe damit",
+  "notes.action": "Noch nicht importierte Dateien importieren…",
+  "notes.action_also": "Notizen, Markdown, Ordner, übernehmen",
+  "notes.all": "Alle importieren…",
+  "notes.done": {
+    "one": "{n} Datei importiert",
+    "other": "{n} Dateien importiert"
+  },
+  "notes.dropped": "Der Import lässt weg, was nicht zu Avelor passt:",
+  "notes.failed": {
+    "one": "{n} Datei nicht importiert",
+    "other": "{n} Dateien nicht importiert"
+  },
+  "notes.go": {
+    "one": "{n} Datei importieren",
+    "other": "{n} Dateien importieren"
+  },
+  "notes.importing": "Notizen werden importiert",
+  "notes.intro": "Markdown-Dateien werden dort, wo sie liegen, zu Einträgen und behalten ihren Namen. Die Zeilen am Anfang werden neu geschrieben, ohne ihre Kommentare; der Text bleibt, wie er ist.",
+  "notes.none": "Keine Markdown-Datei lässt sich importieren.",
+  "notes.own": {
+    "one": "{n} Datei hat den Block „avelor“ verloren, und mit ihm die eigene Klassifizierung, den Stern und den Platz im Archiv.",
+    "other": "{n} Dateien haben den Block „avelor“ verloren, und mit ihm die eigene Klassifizierung, den Stern und den Platz im Archiv."
+  },
+  "notes.read_only": "Die Datei ist schreibgeschützt",
+  "notes.refused": "Diese lassen sich nicht importieren:",
+  "notes.yaml": {
+    "one": "{n} YAML-Datei bleibt aus, weil sie zu einem anderen Programm gehören kann. Sie lässt sich auf ihrer Karte importieren.",
+    "other": "{n} YAML-Dateien bleiben aus, weil sie zu einem anderen Programm gehören können. Sie lassen sich auf ihren Karten importieren."
+  },
   "occurrence.count_extra": "{n} zusätzlich",
   "occurrence.count_missed": "{n} ausgefallen",
   "occurrence.count_off": "{n} abweichend",
@@ -2379,6 +2408,10 @@
   "undo.failed": "Rückgängig machen fehlgeschlagen: {step}",
   "undo.failed_redo": "Wiederherstellen fehlgeschlagen: {step}",
   "undo.import_note": "{title} importiert",
+  "undo.import_notes": {
+    "one": "{n} Datei importiert",
+    "other": "{n} Dateien importiert"
+  },
   "undo.join_thread": "{title} zum Verlauf {group} hinzugefügt",
   "undo.join_topic": "{title} zu {group} hinzugefügt",
   "undo.leave_thread": "{title} aus dem Verlauf {group} genommen",

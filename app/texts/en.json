@@ -1482,6 +1482,35 @@
   "new.record": "New record",
   "new.task": "New task",
   "new.task_with": "A new task with this",
+  "notes.action": "Import files not imported yet…",
+  "notes.action_also": "notes, markdown, folder, adopt",
+  "notes.all": "Import all…",
+  "notes.done": {
+    "one": "Imported {n} file",
+    "other": "Imported {n} files"
+  },
+  "notes.dropped": "The import drops what doesn’t fit Avelor:",
+  "notes.failed": {
+    "one": "{n} file not imported",
+    "other": "{n} files not imported"
+  },
+  "notes.go": {
+    "one": "Import {n} file",
+    "other": "Import {n} files"
+  },
+  "notes.importing": "Importing notes",
+  "notes.intro": "Markdown files become entries where they are and keep their names. The lines on top of each are written anew, without their comments; the text stays as it is.",
+  "notes.none": "No markdown file can be imported.",
+  "notes.own": {
+    "one": "{n} file lost its “avelor” block, and with it its own classification, its star and its place in the archive.",
+    "other": "{n} files lost their “avelor” block, and with it their own classification, their star and their place in the archive."
+  },
+  "notes.read_only": "The file is read-only",
+  "notes.refused": "These can’t be imported:",
+  "notes.yaml": {
+    "one": "{n} YAML file is left out, as it may belong to another program. Import it on its card.",
+    "other": "{n} YAML files are left out, as they may belong to another program. Import them on their cards."
+  },
   "occurrence.count_extra": "{n} extra",
   "occurrence.count_missed": "{n} missed",
   "occurrence.count_off": "{n} off",
@@ -2384,6 +2413,10 @@
   "undo.failed": "Could not undo: {step}",
   "undo.failed_redo": "Could not redo: {step}",
   "undo.import_note": "Imported {title}",
+  "undo.import_notes": {
+    "one": "Imported {n} file",
+    "other": "Imported {n} files"
+  },
   "undo.join_thread": "Added {title} to the thread {group}",
   "undo.join_topic": "Added {title} to {group}",
   "undo.leave_thread": "Took {title} out of the thread {group}",

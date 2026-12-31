@@ -358,7 +358,8 @@
 }
 
 /* the contacts merged into others, and Tidy up */
-.vault__merged {
+.vault__merged,
+.vault__notes {
   margin-top: 8px;
   display: flex;
   flex-direction: column;
@@ -370,6 +371,10 @@
   margin-top: 8px;
   display: flex;
   flex-direction: column;
+}
+
+.vault__notes-list {
+  align-self: stretch;
 }
 
 .vault__file {

@@ -82,6 +82,13 @@ model.
   as it is. The frontmatter is written anew, as by any save, without its
   comments.
 - **A YAML file** becomes a record, its keys the record's own fields.
+- **Import all** (`features/import/all-notes.js`), on the Vault page's "Not
+  imported yet" and in Go to, takes every markdown file (`import_notes`). It
+  says first what it does: how many files, which keys are dropped and in how many
+  files, and which files can't be imported and why. YAML files are left out, as
+  they may belong to another program, which may refuse the block. It is a job,
+  "Importing notes", writing for 40 ms at a time so the window stays usable;
+  stopped, it keeps what it imported. All of it is one step to undo.
 - **Not imported**: a frontmatter that doesn't parse, a YAML file that isn't a map
   of keys (the card says why), a read-only file. One that changed on disk since
   it was read is read again instead, and its card says anew what is dropped.
