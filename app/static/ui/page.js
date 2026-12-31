@@ -59,24 +59,21 @@ export function draftKind(selected) {
 // click or a lens picked closes it (`closeVaultArea`). The layout follows
 // `vault_expanded` (features/layout.js).
 
-// vault operations: selecting one titles the vault area and expands the panel
+// vault operations: selecting one titles the page and expands the panel
 const vaultOpTitles = {
   new: t('vault_op.new'),
-  sources: t('settings.name'),
-  models: t('settings.name'),
   vault: t('vault_op.vault'),
-  settings: t('settings.name'),
   about: t('about.name'),
   trash: t('vault_op.trash'),
 };
 const vaultAreaTitle = $('vault-area-title');
 
-// Selecting an op titles the vault area and expands it; each op renders its
+// Selecting an op titles its page and expands the vault area; each op renders its
 // own body, a view (`registerView`) at once. Ops without a sidebar entry
 // (Fetch email, Import scans) pass their title.
 export function openVaultOp(op, title) {
   const { vault_op, vault_expanded } = store.getState();
-  vaultAreaTitle.textContent = title ?? vaultOpTitles[op];
+  vaultAreaTitle.textContent = title ?? vaultOpTitles[op] ?? '';
   if (vault_op !== op) {
     $('vault-area-body').replaceChildren();
     store.setState({ vault_op: op });
@@ -144,7 +141,31 @@ export function closeVaultArea() {
   store.setState({ vault_expanded: false });
 }
 
-$('vault-area-close-btn').addEventListener('click', closeVaultArea);
+const closeBtn = $('vault-area-close-btn');
+closeBtn.addEventListener('click', closeVaultArea);
+
+// ----------------------------------------------------------------------------
+// The top bar over the main view and the vault area: the tabs of the page
+// shown, or its title if it has none (`registerPageTabs`), and its x; the lens
+// tabs while no page is. It stays where it is, so nothing in it moves as a page
+// opens or closes.
+
+const topbar = document.querySelector('.topbar');
+const lensTabs = $('lens-tabs');
+const pageTabs = new Map(); // op -> its strip of tabs
+
+// The pages `ops` have the tabs `strip` (`tabStrip`, ui/tab-strip.js), an
+// element of the top bar.
+export function registerPageTabs(strip, ops) {
+  for (const op of ops) pageTabs.set(op, strip);
+}
+
+store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vault_op, vault_expanded]) => {
+  const shown = vault_expanded ? pageTabs.get(vault_op) ?? vaultAreaTitle : lensTabs;
+  for (const el of new Set([lensTabs, vaultAreaTitle, ...pageTabs.values()])) el.hidden = el !== shown;
+  closeBtn.hidden = !vault_expanded;
+  topbar.classList.toggle('is-page', vault_expanded);
+});
 
 // ----------------------------------------------------------------------------
 // A list + detail page (the Sources and AI models pages): the list of items

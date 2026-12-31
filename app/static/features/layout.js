@@ -18,6 +18,7 @@ const main = $('main');
 const panel = $('panel');
 const sidebar = $('sidebar');
 const sidebarDivider = $('sidebar-divider');
+const vaultArea = $('vault-area');
 const panelContext = panel.querySelector('.panel__context');
 const panelDivider = $('panel-divider');
 const contextDivider = $('context-divider');
@@ -49,13 +50,14 @@ function applyVaultLayout() {
   }
 }
 
-// What the expanded vault area covers, the closed panel and the panel's
-// context column while it isn't open take neither the focus nor a click: the
-// last two are still there, past the window's edge.
+// What the expanded vault area covers, the area itself while it is closed, the
+// closed panel and the panel's context column while it isn't open take neither
+// the focus nor a click: the last three are still there, out of sight.
 function applyInert() {
   const { panel_size } = store.getState();
   const covered = vaultMode === 'expanded';
-  for (const el of [topbar, main]) el.toggleAttribute('inert', covered);
+  main.toggleAttribute('inert', covered);
+  vaultArea.toggleAttribute('inert', !covered);
   panel.toggleAttribute('inert', covered || panel_size === 'closed');
   panelContext.toggleAttribute('inert', panel_size !== 'expanded' && panel_size !== 'chat');
 }
@@ -231,7 +233,7 @@ store.subscribe(state => state.vault_expanded, vault_expanded => {
 // page, and Esc closes it. A tab of Settings is one too, its icon only for Go
 // to. Sources, AI models and Vault stay while a vault opens (Rebuild index
 // opens the same one again).
-const vaultOpNavs = sidebar.querySelectorAll('[data-vault-op]');
+const vaultOpNavs = [sidebar, topbar].flatMap(el => [...el.querySelectorAll('[data-vault-op]')]);
 const NOT_OF_A_VAULT = new Set(['sources', 'models', 'vault']);
 for (const nav of vaultOpNavs) {
   const op = nav.dataset.vaultOp;
@@ -308,7 +310,7 @@ store.subscribe(state => state.panel_size, panel_size => {
   applyPanelLayout();
 });
 
-// F6 and Shift+F6 move the focus between the areas, the lens tabs, the
+// F6 and Shift+F6 move the focus between the areas, the top bar, the
 // vault panel, the main view and the panel, as many desktop apps do: onto
 // what is current or selected there, else its first control.
 const AREA_STOPS = 'button:not(:disabled), input:not(:disabled), select, textarea, [tabindex="0"]';

@@ -94,7 +94,8 @@
         <button type="button" class="tool" id="back-btn" data-t-aria-label="history.back"><svg class="icon"><use href="#i-arrow-left" /></svg></button>
         <button type="button" class="tool" id="forward-btn" data-t-aria-label="history.forward"><svg class="icon"><use href="#i-arrow-right" /></svg></button>
       </div>
-      <nav class="tabs" data-t-aria-label="shell.lenses">
+      <!-- the tabs of what is shown, else the page's title (ui/page.js) -->
+      <nav class="tabs" id="lens-tabs" data-t-aria-label="shell.lenses">
         <button type="button" data-lens="dashboard" data-needs-vault data-t="lens.dashboard"></button>
         <button type="button" data-lens="assistant" data-needs-vault data-t="lens.assistant"></button>
         <button type="button" data-lens="documents" data-needs-vault data-t="lens.documents"></button>
@@ -103,7 +104,15 @@
         <button type="button" data-lens="bank" data-needs-vault data-t="lens.bank"></button>
         <button type="button" data-lens="people" data-needs-vault data-t="lens.people"></button>
       </nav>
+      <!-- the parts of Settings, each an op of its own (features/workspace/settings.js) -->
+      <div class="tabs" id="settings-tabs" hidden>
+        <button type="button" id="tab-general" data-t="settings.general"></button>
+        <button type="button" data-vault-op="sources" data-icon="#i-arrow-import" data-t-data-also="workspace.sources_also" data-t="workspace.sources"></button>
+        <button type="button" data-vault-op="models" data-icon="#i-cloud" data-t-data-also="workspace.models_also" data-t="workspace.models"></button>
+      </div>
+      <span class="topbar__title" id="vault-area-title" hidden></span>
       <button type="button" class="tool label push topbar__open" id="panel-open-btn" data-t-title="panel.open_panel" hidden><svg class="icon"><use href="#i-panel-right" /></svg><span data-t="panel.open_label"></span></button>
+      <button type="button" class="tool push topbar__close" id="vault-area-close-btn" data-t-title="page.close" hidden><svg class="icon"><use href="#i-dismiss" /></svg></button>
     </header>
 
     <aside class="sidebar" id="sidebar" data-t-aria-label="shell.vault_panel">
@@ -170,16 +179,6 @@
         <div class="jobs" id="jobs"></div>
       </div>
       <div class="sidebar__area" id="vault-area">
-        <div class="pane-head">
-          <span id="vault-area-title"></span>
-          <!-- the parts of Settings, each an op of its own (features/workspace/settings.js) -->
-          <div class="tabs area-tabs" id="settings-tabs" hidden>
-            <button type="button" id="tab-general" data-t="settings.general"></button>
-            <button type="button" data-vault-op="sources" data-icon="#i-arrow-import" data-t-data-also="workspace.sources_also" data-t="workspace.sources"></button>
-            <button type="button" data-vault-op="models" data-icon="#i-cloud" data-t-data-also="workspace.models_also" data-t="workspace.models"></button>
-          </div>
-          <button type="button" class="tool push" id="vault-area-close-btn" data-t-title="page.close"><svg class="icon"><use href="#i-dismiss" /></svg></button>
-        </div>
         <div class="sidebar__area-body" id="vault-area-body"></div>
       </div>
     </aside>

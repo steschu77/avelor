@@ -10,7 +10,7 @@
   background: var(--c-shade);
 }
 
-/* expanded vault covers main, topbar and the right panel (--z-panel) */
+/* expanded vault covers main and the right panel (--z-panel), under the top bar */
 .sidebar.is-expanded {
   z-index: 3;
 }
@@ -52,6 +52,7 @@
 .sidebar__area {
   flex: 1;
   min-width: 0;
+  padding-top: var(--h-topbar); /* the top bar is over it */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -67,11 +68,6 @@
 /* the sidebar's pane heads line up with the topbar's bottom border */
 .sidebar .pane-head {
   border-bottom: 1px solid var(--c-line);
-}
-
-/* the Workspace page's title strip stays chrome over the page's paper */
-.sidebar__area .pane-head {
-  background: var(--c-shade);
 }
 
 /* the words box: an input, marked like the project picked while it

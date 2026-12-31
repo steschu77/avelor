@@ -10,15 +10,22 @@
     var(--h-topbar) minmax(0, 1fr);
 
   grid-template-areas:
-    "sidebar topbar"
+    "sidebar ."
     "sidebar main";
   height: 100vh;
   transition: grid-template-columns 250ms ease;
 }
 
-/* Top bar = lens tabs. A shaded strip, the active tab opens into the paper ground below. */
+/* The top bar: Back and Forward, then the tabs of what is shown or a page's
+   title. A shaded strip, the active tab opens into the paper ground below. It
+   stays where it is, beside the vault list, while the vault area slides open
+   under it; then it is over the panel's head too. */
 .topbar {
-  grid-area: topbar;
+  grid-row: 1;
+  grid-column: 1 / -1;
+  margin-left: var(--w-vault-list);
+  position: relative;
+  z-index: var(--z-tab);
   display: flex;
   background: var(--c-shade);
   border-bottom: 1px solid var(--c-line);
@@ -57,16 +64,36 @@
   box-shadow: 0 1px 0 var(--c-paper);
 }
 
-/* the tabs of Settings, in the vault area's head: on its bottom border */
-.area-tabs {
-  align-self: flex-end;
-}
-
 /* Back and Forward, before the tabs */
 .topbar__history {
   align-self: center;
   display: flex;
   padding-left: var(--p-gutter);
+}
+
+.topbar.is-page {
+  z-index: calc(var(--z-panel) + 2);
+}
+
+/* a page without tabs: its title, where the tabs' names start */
+.topbar__title {
+  align-self: center;
+  padding: 0 calc(var(--p-gutter) + 15px);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 500 var(--fs-sub)/1.25 var(--f-serif);
+}
+
+/* the open page's x */
+.topbar__close {
+  align-self: center;
+  margin-right: var(--p-gutter);
+}
+
+.topbar.is-page .topbar__open {
+  display: none;
 }
 
 /* the closed panel's Open, where its close button was */

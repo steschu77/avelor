@@ -1,4 +1,4 @@
-// Settings (ui.md#settings): its tabs in the vault area's head -- General,
+// Settings (ui.md#settings): its tabs in the top bar -- General,
 // Sources (sources-page.js) and AI models (ai-accounts.js), each an op of its
 // own --, General, how Avelor works for the user on this PC, a view of the
 // vault area (`registerView`), and the Help menu at the vault panel's foot.
@@ -16,7 +16,8 @@ import { accSeg, keyedSeg, setSeg } from '../../ui/segmented.js';
 import { keysEl } from '../../ui/shortcuts.js';
 import { tabStrip } from '../../ui/tab-strip.js';
 import {
-  closeVaultArea, fillPartRow, focusOnPage, openVaultOp, partRow, partsPage, registerVaultPage, registerView,
+  closeVaultArea, fillPartRow, focusOnPage, openVaultOp, partRow, partsPage, registerPageTabs, registerVaultPage,
+  registerView,
 } from '../../ui/page.js';
 import { contactMenu } from '../facts.js';
 import { calendarMenu } from '../panel/event-fields.js';
@@ -404,12 +405,12 @@ for (const tab of tabsEl.children) {
   tab.setAttribute('aria-controls', 'vault-area-body');
 }
 const markTab = tabStrip(tabsEl);
+registerPageTabs(tabsEl, Object.keys(TABS));
 
 TABS.settings.addEventListener('click', () => openSettings());
 settingsItem.addEventListener('click', () => openSettings());
 store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vault_op, vault_expanded]) => {
   const tab = vault_expanded ? TABS[vault_op] : undefined;
-  tabsEl.hidden = !tab;
   setAria(settingsItem, 'aria-current', !!tab);
   if (tab) markTab(tab);
 });

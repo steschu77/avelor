@@ -3,7 +3,7 @@
 // (`restoreLens`). A lens registers its element and, if it shows entities,
 // its render (`registerLens`).
 
-import { oncePerFrame } from '../../core/dom.js';
+import { $, oncePerFrame } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { savePrefs, store } from '../../model/state.js';
@@ -15,7 +15,7 @@ const lensViewEls = {}; // lens id -> its element in the main view
 // The tabs: an arrow only moves the focus. The Assistant's lens takes
 // the focus once shown, which would end the way there, so Enter or Space shows
 // it.
-const tabsEl = document.querySelector('.topbar .tabs');
+const tabsEl = $('lens-tabs');
 const tabEls = new Map([...tabsEl.children].map(tabEl => [tabEl.dataset.lens, tabEl]));
 const markTab = tabStrip(tabsEl);
 markTab(tabEls.get(store.getState().selected_lens));

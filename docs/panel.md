@@ -17,7 +17,7 @@ resized (`panel_size` in the store; the widths are preferences,
 `ui.md#preferences`); half-open or expanded, it has the context column
 (`panel.md#context-column`). Closed, a selection or a new entity
 (`#new-entries`) opens it, and Open does, which stands where its × was, at the end of the
-lens tabs (`features/layout.js`).
+top bar (`features/layout.js`).
 
 ```mermaid
 sequenceDiagram

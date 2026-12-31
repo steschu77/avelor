@@ -31,8 +31,8 @@ expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,
 every one of them), a click on a filter or a lens picked (its tab, Ctrl+1
 to Ctrl+7, Go to) closes it (`closeVaultArea`). While it is expanded, what
-it covers (the lens tabs, the main view and the panel) is inert: Tab and
-F6 stay in the vault panel, Tab going round in it. Menus are popups
+it covers (the main view and the panel) is inert: Tab and F6 stay in the
+top bar and the vault panel, Tab going round in them. Menus are popups
 (`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; one
 may have a box that narrows its items as one types, a text's link menu
 (`editor.md#links`) one that takes an address too; an item may say on its right what it makes (`.menu__desc`, New project's
@@ -43,6 +43,13 @@ second runs it, and moving off it or 3 s take it back. ⋯ stands at the
 right end of what its menu is for: a pill (`#vault-panel`), the project's
 header (`panel.md#projects`) and a card's head (`panel.md#card-actions`);
 a right-click on it opens the same menu.
+
+The **top bar** is one for the lenses and the pages, and stays where it is
+while the vault area slides open or shut under it: Back and Forward
+(`#back-and-forward`), then the tabs of what is shown, the lenses' or the
+page's own (`registerPageTabs`, `ui/page.js`; only Settings has some), or the
+title of a page without any, and at its end the open page's ×. A panel at full
+width covers it.
 
 ## The welcome <a id="the-welcome"></a>
 
@@ -887,13 +894,13 @@ What a key, a menu, a button or Go to starts is a registered action
 - **F2** renames what has the focus or is selected (`#the-pen`).
 - **F3** and **Shift+F3** step through the words marked in the panel
   (`panel.md#find`).
-- **F6** and **Shift+F6** move between the areas: the lens tabs, the vault
+- **F6** and **Shift+F6** move between the areas: the top bar, the vault
   panel, the main view and the panel, onto what is current or selected
   there, else its first control.
 - **Tab** and **Shift+Tab** go round: past the last control to the first,
   before the first to the last, as the web view would give the focus away
-  (`features/layout.js`). The closed panel and the panel's context column
-  while it isn't open, both past the window's edge, are inert
+  (`features/layout.js`). The closed vault area, the closed panel and the
+  panel's context column while it isn't open, all out of sight, are inert
   (`applyInert`). With nothing focused, as after a button that is
   disabled while it works, they go on from the control focused last.
 - **Ctrl+1** to **Ctrl+7** show the lenses, in the tabs' order, closing
@@ -905,12 +912,12 @@ goes from one to the next, a row or a day included, and **Enter** or
 **Space** presses it, as a click would. A control shown on hover shows
 while its row has the focus too. In a menu **Up** and **Down** move the
 highlight and **Enter** runs it, **Right** opens a submenu and **Left**
-goes back; a focused grip moves with **Left** and **Right**. The lens tabs
-and the context column's are one stop for Tab each (`ui/tab-strip.js`):
+goes back; a focused grip moves with **Left** and **Right**. The lens tabs,
+Settings' and the context column's are one stop for Tab each (`ui/tab-strip.js`):
 **Left** and **Right** go from tab to tab, round at the ends, **Home** and
 **End** to the first and the last. An arrow shows the context column's tab
-at once; of the lens tabs it only moves the focus, and Enter or Space shows
-the lens, as the Assistant lens takes the focus once it is shown. A pill's
+at once; of the others it only moves the focus, and Enter or Space shows
+the tab's page or lens, as the Assistant lens takes the focus once it is shown. A pill's
 menu, a card's and the project header's open by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
 table or code, and goes on elsewhere (`editor.md#keys`); Esc leaves edit
 mode, back on its pen. Left to the mouse: the Dashboard's cards reordered, a scan's pages in any
@@ -934,7 +941,7 @@ opens the page at it. A pinch magnifies the view and isn't kept.
 ## Back and forward <a id="back-and-forward"></a>
 
 Back leads to what was shown before, Forward to where Back came from: the two
-buttons before the lens tabs, Alt+Left and Alt+Right, the mouse's back and
+buttons at the start of the top bar, Alt+Left and Alt+Right, the mouse's back and
 forward buttons, and Go to. The places are kept in `model/history.js`, at most
 100, from the opening of a vault until the next one opens; none over a restart.
 
@@ -957,7 +964,7 @@ WebView2 gives the page the mouse's two buttons; WebKitGTK doesn't tell which
 one was pressed, so on Linux the window takes them (`window/linux/window.rs`) and
 the page gets the `history` event.
 
-An expanded vault area covers the buttons; the keys and the mouse work there.
+A panel at full width covers the buttons; the keys and the mouse work there.
 
 ## Go to <a id="go-to"></a>
 
@@ -1059,7 +1066,7 @@ id, and `sources.add`, with the kind.
 
 ## Settings <a id="settings"></a>
 
-What is set up, on three tabs in the vault area's head
+What is set up, on three tabs in the top bar
 (`features/workspace/settings.js`): **General**, below; **Sources**
 (`#sources`); **AI models** (`accounts.md#account-panes`). Settings in
 Workspace and Ctrl+, open General; Go to lists each. Each tab is an op of the
