@@ -652,6 +652,10 @@
   gap: 10px;
 }
 
+.card-import__drops {
+  color: var(--c-danger-ink);
+}
+
 /* a transaction's card (features/panel/transaction.js): the amount atop the props */
 .card-amount {
   display: flex;

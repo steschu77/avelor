@@ -1340,6 +1340,7 @@
   "import.images": "Importar imágenes de una carpeta…",
   "import.images_from": "Imágenes de una carpeta…",
   "import.note": "Importar",
+  "import.note_armed": "¿Importar de todos modos?",
   "import.note_done": "«{title}» importado",
   "import.note_drops": "La importación omite lo que no encaja en Avelor: {keys}.",
   "import.note_own": "Falta el bloque «avelor», y con él su propia clasificación, su estrella y su lugar en el archivo.",

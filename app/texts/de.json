@@ -1274,6 +1274,7 @@
   "import.images": "Bilder aus einem Ordner importieren…",
   "import.images_from": "Bilder aus einem Ordner…",
   "import.note": "Importieren",
+  "import.note_armed": "Trotzdem importieren?",
   "import.note_done": "„{title}“ importiert",
   "import.note_drops": "Der Import lässt weg, was nicht zu Avelor passt: {keys}.",
   "import.note_own": "Der Block „avelor“ fehlt, und mit ihm die eigene Klassifizierung, der Stern und der Platz im Archiv.",

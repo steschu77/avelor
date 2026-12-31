@@ -1274,6 +1274,7 @@
   "import.images": "Import images from a folder…",
   "import.images_from": "Images from a folder…",
   "import.note": "Import",
+  "import.note_armed": "Import anyway?",
   "import.note_done": "Imported “{title}”",
   "import.note_drops": "The import drops what doesn’t fit Avelor: {keys}.",
   "import.note_own": "Its “avelor” block is gone, and with it its own classification, its star and its place in the archive.",

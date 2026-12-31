@@ -7,7 +7,7 @@
 // with the armed button's key comes back armed; a page that keeps its
 // button needs none. The card's delete, the trash's, the Workspace pages'
 // Disconnect and Remove, Fetch email and Import scans replacing text, a
-// transaction's Not a transfer.
+// transaction's Not a transfer, Import of a file whose keys it drops.
 
 import { newEl } from '../core/dom.js';
 

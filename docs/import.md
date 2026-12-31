@@ -70,8 +70,9 @@ model.
   and `tags` stay if they fit. A key Avelor doesn't know stays as it is. Any
   other is Avelor's word (`task`, `email`, `topics`, ...) with a meaning of the
   file's own, so it is dropped, even where it would fit: `task: {status: open}`
-  makes no task of a note. The card names what is dropped beforehand; a key
-  that says nothing (`task:`) goes without a word.
+  makes no task of a note. The card names what is dropped beforehand, in
+  red, and Import then takes two clicks (`armedButton`, "Import anyway?"); a
+  key that says nothing (`task:`) goes without a word.
 - **A file with a source** (`via`, a valid one) was Avelor's before and lost its
   block to another program, so every key that fits is taken, and it keeps its
   source. Its own classification, star and place in the archive were in the
