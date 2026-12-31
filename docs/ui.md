@@ -1177,7 +1177,7 @@ the days as they were.
 | A9 | Language | Settings → the language or its form of address → `setLanguage` (`features/workspace/settings.js`) | `set_language {language, formal}` → `config.yaml` `language` | the row says what the next start shows (`localization.md#language`) |
 | A10 | Theme | Settings → System, Light, Dark → `setTheme` | `set_theme {theme}` → `config.yaml` `theme`, the title bar (`UiSignal::theme`) | the page in the theme (`data-theme`) |
 | A11 | New events' calendar | Settings → the calendar → `calendarMenu` → `pickNewEventCalendar` | `set_prefs {prefs}` (`event_calendar`) | a new event starts in it |
-| A12 | Remove Avelor's data | Settings → Remove…, Remove and quit | `remove_data` → a close (`saving.md#closing-the-app`) → `Shell::removes`, `kept::remove` | quit, and its data gone from this PC; a save that can't be made leaves both |
+| A12 | Remove Avelor's data | Settings → Remove…, Remove and quit | `remove_data` → a close (`saving.md#closing-the-app`) → `Shell::on_ended`, `kept::remove` | quit, and its data gone from this PC; a save that can't be made leaves both |
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
 | A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | B1 | Filter by project | pill or No project → `selectProject` → `selected_project` (`NO_PROJECT` for No project) | — | lens, header, counts re-render |

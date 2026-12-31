@@ -23,7 +23,7 @@ pub fn run(folders: &Folders, config: ConfigStore) -> Result<bool> {
         window::WindowProc::create(TITLE, Some("APP_ICON"), folders.web_data.clone(), shell)?;
     window::run_message_loop();
     let failure = window.take_failure();
-    let removes = window.removes();
+    let removes = window.on_ended();
     drop(window);
     failure.map_or(Ok(removes), Err)
 }

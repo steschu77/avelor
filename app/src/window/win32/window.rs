@@ -280,10 +280,10 @@ impl WindowProc {
     }
 
     // ------------------------------------------------------------------------
-    /// Whether what Avelor keeps on this PC is to go, once the message loop
-    /// has ended (`Shell::removes`).
-    pub fn removes(&self) -> bool {
-        self.shell.removes()
+    /// The message loop has ended: whether what Avelor keeps on this PC is to
+    /// go (`Shell::on_ended`).
+    pub fn on_ended(&self) -> bool {
+        self.shell.on_ended()
     }
 
     // ------------------------------------------------------------------------

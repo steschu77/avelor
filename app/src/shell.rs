@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::cell::{Cell, OnceCell};
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::ai::accounts::EnvKeys;
 use crate::app::Prefs;
@@ -26,6 +27,10 @@ const DEFAULT_STATE: WindowState = WindowState {
     height: 720,
     maximized: false,
 };
+
+/// How long the app's end waits for the catalog's thread: for one write, or
+/// the texts of a vault being opened.
+const CATALOG_WAIT: Duration = Duration::from_secs(5);
 
 // ----------------------------------------------------------------------------
 pub struct Shell {
@@ -127,17 +132,23 @@ impl Shell {
     }
 
     // ------------------------------------------------------------------------
-    /// The window is gone: whether what Avelor keeps on this PC is to go too
-    /// (`kept::remove`). The catalog is closed then, for its file to go.
-    pub fn removes(&self) -> bool {
+    /// The window is gone, and the process is about to be: the catalog's
+    /// thread ends its work (`CatalogThread::finish`). Whether what Avelor
+    /// keeps on this PC is to go too (`kept::remove`); the catalog is closed
+    /// then, for its file to go.
+    pub fn on_ended(&self) -> bool {
         let Ok(app) = self.app.try_borrow() else {
             return false;
         };
-        let Some(app) = app.as_ref().filter(|app| app.close.removes()) else {
+        let Some(app) = app.as_ref() else {
             return false;
         };
-        app.vault.catalog().close();
-        true
+        let removes = app.close.removes();
+        if removes {
+            app.vault.catalog().close();
+        }
+        app.vault.catalog().finish(CATALOG_WAIT);
+        removes
     }
 
     // ------------------------------------------------------------------------
@@ -282,7 +293,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("avelor-shell-removes-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("vault")).unwrap();
         let shell = Shell::new(load_config(&dir).unwrap(), Folders::in_dir(&dir));
-        assert!(!shell.removes(), "before the app is up");
+        assert!(!shell.on_ended(), "before the app is up");
         shell.start(
             Arc::new(UiQueue::new(UiSignal::none())),
             Owner::none(),
@@ -290,7 +301,7 @@ mod tests {
         );
         let root = dir.join("vault");
         let _ = shell.queue(move |app| crate::vaults::switch_to(app, root));
-        assert!(!shell.removes());
+        assert!(!shell.on_ended());
 
         let opened = |shell: &Shell| {
             let app = shell.app.borrow();
@@ -299,7 +310,7 @@ mod tests {
         };
         assert!(opened(&shell));
         let _ = shell.queue(close::and_remove);
-        assert!(shell.removes() && !opened(&shell));
+        assert!(shell.on_ended() && !opened(&shell));
         drop(shell);
         std::fs::remove_dir_all(&dir).unwrap();
     }

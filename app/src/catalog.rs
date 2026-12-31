@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
+use std::time::Duration;
 
 use av_store::catalog::{Catalog, FileRow};
 use av_utils::error::Result;
@@ -215,6 +216,21 @@ impl CatalogThread {
     }
 
     // ------------------------------------------------------------------------
+    /// The app ends: what waits to be written is dropped, as when another
+    /// catalog opens, and the thread is waited for, at most `wait`. The
+    /// process must not go while SQLite is at work.
+    pub fn finish(&self, wait: Duration) {
+        self.opened.fetch_add(1, Ordering::Relaxed);
+        let (done, ended) = mpsc::sync_channel(1);
+        self.queue(move |_| {
+            let _ = done.send(());
+        });
+        if let Err(mpsc::RecvTimeoutError::Timeout) = ended.recv_timeout(wait) {
+            log::warn!("The catalog is still at work as the app ends");
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// `close`, and wait for it.
     #[cfg(test)]
     pub fn close_waiting(&self) {
@@ -358,6 +374,26 @@ mod tests {
         drop(release);
         assert_eq!(thread.locals(), ["here.md"]);
         assert_eq!(state_of(&thread), "current");
+        thread.close_waiting();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn at_the_end_what_waits_is_dropped_and_what_runs_is_waited_for() {
+        let (thread, release, dir) = held("catalog-finish");
+        thread.put(vec![row("queued.md")]);
+        // Not longer than it is told to.
+        thread.finish(Duration::from_millis(1));
+        let ended = std::thread::spawn({
+            let thread = thread.clone();
+            move || thread.finish(Duration::from_secs(5))
+        });
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(!ended.is_finished());
+        drop(release);
+        ended.join().unwrap();
+        assert!(thread.locals().is_empty());
         thread.close_waiting();
         let _ = std::fs::remove_dir_all(&dir);
     }

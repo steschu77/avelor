@@ -53,7 +53,7 @@ pub fn on_close(app: &mut App) {
 
 // ----------------------------------------------------------------------------
 /// Close as the window's Close does, and have what Avelor keeps on this PC
-/// removed then (`Shell::removes`). A close that doesn't come about removes
+/// removed then (`Shell::on_ended`). A close that doesn't come about removes
 /// nothing, nor does a later one.
 pub fn and_remove(app: &mut App) {
     ask(app, true);

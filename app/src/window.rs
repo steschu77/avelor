@@ -5,7 +5,7 @@
 //!
 //! - `run(folders: &Folders, config: ConfigStore) -> Result<bool>`: show the
 //!   main window and run the main loop; returns once the window is gone, and
-//!   whether what Avelor keeps on this PC is to go too (`Shell::removes`).
+//!   whether what Avelor keeps on this PC is to go too (`Shell::on_ended`).
 //! - `UiSignal` (`Send + Sync`): `wake()` has the UI thread run the app's
 //!   queue (`Shell::run_tasks`), from any thread; tests use `UiSignal::none()`.
 //! - `BRIDGE_JS`: the page's bridge to the host, `window.host.post(text)`

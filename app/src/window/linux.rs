@@ -49,7 +49,7 @@ pub fn run(folders: &Folders, config: ConfigStore) -> Result<bool> {
     });
     // GTK isn't handed the command line: it has no options of its own.
     app.run_with_args::<&str>(&[]);
-    Ok(ended.removes())
+    Ok(ended.on_ended())
 }
 
 // ----------------------------------------------------------------------------

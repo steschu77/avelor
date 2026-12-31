@@ -1344,6 +1344,9 @@ holds nothing the files don't: deleting it costs one full read.
   next open. What is asked of the catalog after a change sees it. Writes
   still queued when another vault opens, or the same one again, are dropped:
   their files are read again at that vault's next open.
+  So are they when the app ends, which waits for the write that runs, 5 s
+  at most (`CatalogThread::finish`): the process doesn't go while SQLite is
+  at work.
 - **What waits**: an indexing reads far faster than the catalog writes. Once
   64 MB of texts and words wait, the reads of its next batches wait as paths
   only, and the catalog's thread reads those files again at their turn
