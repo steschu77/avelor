@@ -7,7 +7,7 @@ use av_utils::datetime::DateTime;
 use av_utils::error::Error;
 use av_utils::id::Id;
 use av_utils::is_false;
-use av_vault::markdown::plain_title;
+use av_vault::markdown::first_title;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -445,7 +445,7 @@ fn page_of(file: FolderFile, text: String, encrypted: bool) -> (PathBuf, Ocr) {
     let ocr = Ocr {
         stamp: file.stamp(),
         words: reader::word_count(&text),
-        title: title_of(&text),
+        title: first_title(&text, TITLE_LEN),
         text,
         encrypted,
     };
@@ -489,19 +489,4 @@ fn finish(app: &mut App) {
     if let Some(account) = read.queue.account() {
         ai::account_used(app, account);
     }
-}
-
-// ----------------------------------------------------------------------------
-/// A title proposed for a page: its first heading, else its first line,
-/// as plain text (`plain_title`).
-pub(super) fn title_of(text: &str) -> String {
-    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
-    let heading = lines.clone().find(|line| line.starts_with('#'));
-    let line = heading.or_else(|| lines.next()).unwrap_or_default();
-    // A table row's cells, as words.
-    let line: Vec<&str> = line
-        .split(['|', ' ', '\t'])
-        .filter(|w| !w.is_empty())
-        .collect();
-    plain_title(&line.join(" "), TITLE_LEN)
 }

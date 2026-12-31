@@ -1,6 +1,7 @@
 //! An entity: its envelope (`envelope.rs`) and its body, split from and
 //! composed into its file (vault.md#files).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
@@ -17,6 +18,9 @@ use crate::envelope::{
 };
 use crate::markdown;
 use crate::shared::{Classification, ContactRef, DocType};
+
+/// The most characters of a text's first line shown as a title.
+const TITLE_CHARS: usize = 80;
 
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -271,12 +275,52 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// The title; empty without one.
+    /// The title someone gave it; empty without one (`shown_title`).
     pub fn title(&self) -> &str {
         self.envelope
             .as_ref()
             .and_then(|e| e.title.as_deref())
             .unwrap_or("")
+    }
+
+    // ------------------------------------------------------------------------
+    /// What names it without its text: its title, else its email's subject,
+    /// else the name its file came with, without the extension; empty without
+    /// any.
+    pub fn stored_name(&self) -> &str {
+        let subject = self.roles().email.as_ref();
+        let subject = subject.and_then(|email| email.subject.as_deref());
+        let original = self.original().and_then(|o| o.name.as_deref());
+        let scanned = match self.source() {
+            Some(Source::Scan(scan)) => scan.origin.as_slice().first().map(String::as_str),
+            _ => None,
+        };
+        let file = original.or(scanned).and_then(|name| {
+            let stem = Path::new(name).file_stem()?;
+            stem.to_str()
+        });
+        [self.title(), subject.unwrap_or(""), file.unwrap_or("")]
+            .into_iter()
+            .map(str::trim)
+            .find(|name| !name.is_empty())
+            .unwrap_or("")
+    }
+
+    // ------------------------------------------------------------------------
+    /// The title it is shown with (vault.md#titles): its own, else its email's
+    /// subject, else its text's first heading or line, else its file's name;
+    /// empty without any.
+    pub fn shown_title(&self) -> Cow<'_, str> {
+        let subject = self.roles().email.as_ref();
+        let subject = subject.and_then(|email| email.subject.as_deref());
+        let given = [self.title(), subject.unwrap_or("")];
+        if given.iter().all(|name| name.trim().is_empty()) && self.format == FileFormat::Markdown {
+            let title = markdown::first_title(&self.content, TITLE_CHARS);
+            if !title.is_empty() {
+                return Cow::Owned(title);
+            }
+        }
+        Cow::Borrowed(self.stored_name())
     }
 
     // ------------------------------------------------------------------------
@@ -1390,5 +1434,36 @@ mod tests {
         assert!(envelope.is_none());
         assert_eq!(body, text);
         assert!(err.is_err());
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn what_names_a_document_without_a_title() {
+        let doc = |front: &str, body: &str| {
+            Document::load(format!("---\n{front}\n---\n{body}"), FileFormat::Markdown)
+        };
+        let email = "email:\n  subject: Lease";
+        let file = "document:\n  original:\n    name: Scan 7.pdf";
+        let scan = "document: {}\nscan:\n  origin: [2026/a.jpg, b.jpg]";
+        let cases = [
+            (
+                "title: Mine\nemail:\n  subject: Lease",
+                "Text",
+                "Mine",
+                "Mine",
+            ),
+            (email, "# Text", "Lease", "Lease"),
+            ("email: {}", "Dear all,\n\nText", "Dear all,", ""),
+            (file, "Date\n\n# Bill 4711", "Bill 4711", "Scan 7"),
+            (file, "\n---\n", "Scan 7", "Scan 7"),
+            (scan, "", "a", "a"),
+            ("document: {}", "**Milk** and bread", "Milk and bread", ""),
+            ("document: {}", "", "", ""),
+        ];
+        for (front, body, shown, stored) in cases {
+            let doc = doc(front, body);
+            assert_eq!(doc.shown_title(), shown, "{front} {body}");
+            assert_eq!(doc.stored_name(), stored, "{front} {body}");
+        }
     }
 }

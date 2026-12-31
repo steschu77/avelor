@@ -242,7 +242,7 @@ and everything else kept verbatim.
 * `id`: UUIDv7,
 * `projects`: [UUIDv7],
 * `date`: Date,
-* `title`: string,
+* `title`: string, written only once one is given (`#titles`),
 * `rename`: boolean,
 * `starred`: boolean,
 * `archived`: boolean,
@@ -751,9 +751,8 @@ Block: `email:`
 An email is a markdown file holding the email's body with the following
 additional fields:
 
-* `subject`: string, the subject as the email came; written only once the
-  title differs from it (the email analysis, `email.md#analysis`), absent
-  otherwise: the title is the subject,
+* `subject`: string, the subject as the email came; it names the email
+  while it has no title of its own (`#titles`),
 * `from`: EmailAddress,
 * `to`: [EmailAddress],
 * `cc`: [EmailAddress],
@@ -1049,6 +1048,26 @@ The entity was imported from an external file.
   statements import knows a file as in the vault by its account and
   origin, whichever watch imported it (`import.md#statements`).
 
+## Titles <a id="titles"></a>
+
+A `title` is written only when someone gives one: the user, the analysis
+(`email.md#analysis`), or a source whose items have titles of their own (a
+calendar, a task list). An import writes none. An entity without one is
+shown with the first of these it has (`Document::shown_title`):
+
+1. an email's `subject`,
+2. the first heading of a markdown text, else its first line with a word in
+   it (`markdown::first_title`),
+3. its original's name, else its first scanned file's, without the
+   extension,
+4. "Untitled".
+
+It is worked out whenever it is needed and never stored. The card shows it
+in grey where the title goes (`panel.md#titles`); lists, Go to and a search
+(`#search`) use it like a title. A model is told a text's first line only
+where it may have the text; otherwise the name is the stored one alone
+(`Document::stored_name`).
+
 ## Filenames <a id="filenames"></a>
 
 Filenames are a **generated presentation layer** over the well-known
@@ -1066,7 +1085,9 @@ always exactly five dot-separated segments: `prefix.slug.id4.type-id.ext`.
   (all-day events, most letters) use `T0000`. No seconds — the prefix is
   to-the-minute only; exact chronological order within a minute comes from
   sorting on the `id` (UUIDv7), not the filename.
-- **slug** — from `title`: lowercased, ASCII-folded by a table of
+- **slug** — from the `title`, else what is stored beside it (an email's
+  subject, the original's name), never the text, whose edits would rename
+  the file: lowercased, ASCII-folded by a table of
   letters (`Meißen` → `meissen`), every run of other characters (spaces,
   dots, punctuation, letters the table lacks) → one `-`, cut to 20
   characters, no `-` at either end; `untitled` if nothing is left.
@@ -1400,7 +1421,8 @@ holds nothing the files don't: deleting it costs one full read.
 
 ## Search <a id="search"></a>
 
-A search reads an entity's words: its title, its labels and its text
+A search reads an entity's words: the title it is shown with
+(`#titles`), its labels and its text
 (`search::words_of`). The text is the body as plain text
 (`markdown::plain_text`), then
 the envelope's texts: the names, places, items, categories and messages

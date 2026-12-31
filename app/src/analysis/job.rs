@@ -80,9 +80,10 @@ struct Ask {
 #[derive(Clone, Copy)]
 enum AskOf {
     /// `EmailText::fill`.
-    Email { fill: bool },
-    /// `DocText::keep_title`.
-    Document { keep_title: bool },
+    Email {
+        fill: bool,
+    },
+    Document,
 }
 
 // ----------------------------------------------------------------------------
@@ -128,13 +129,13 @@ impl Ask {
     fn new(index: &Index, id: Id, of: AskOf) -> Option<Self> {
         let doc = index.entry(&id)?.doc();
         let empty = doc.content().trim().is_empty();
-        if empty && matches!(of, AskOf::Document { .. }) {
+        if empty && matches!(of, AskOf::Document) {
             return None;
         }
         Some(Self {
             id,
             of,
-            title: doc.title().to_string(),
+            title: doc.shown_title().into_owned(),
             date: doc.date(),
             attempt: 1,
             unread: None,
@@ -160,14 +161,13 @@ impl Ask {
                 email.fill = fill;
                 Item::Email(email)
             }
-            AskOf::Document { .. } if entry.doc().content().trim().is_empty() => {
+            AskOf::Document if entry.doc().content().trim().is_empty() => {
                 return Step::Nothing;
             }
-            AskOf::Document { keep_title } => {
+            AskOf::Document => {
                 let mut doc = DocText::of(index, entry.doc());
                 doc.title.clone_from(&self.title);
                 doc.date = self.date;
-                doc.keep_title = keep_title;
                 Item::Document(doc)
             }
         })
@@ -278,9 +278,6 @@ pub struct Batch {
     replaced: Vec<Id>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) documents: Vec<Id>,
-    /// The documents whose title the user gave: it stays.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    titled: Vec<Id>,
 }
 
 // ----------------------------------------------------------------------------
@@ -304,7 +301,6 @@ impl Batch {
             emails,
             replaced: Vec::new(),
             documents,
-            titled: Vec::new(),
         }
     }
 
@@ -370,14 +366,13 @@ impl Batch {
 
     // ------------------------------------------------------------------------
     /// The documents `documents` imported from the watch `name` of the type
-    /// `kind`, those in `titled` with the title the user gave.
-    pub fn scans(kind: WatchKind, name: String, documents: Vec<Id>, titled: Vec<Id>) -> Self {
+    /// `kind`.
+    pub fn scans(kind: WatchKind, name: String, documents: Vec<Id>) -> Self {
         Self {
             of: BatchOf::Scans { kind, name },
             emails: Vec::new(),
             replaced: Vec::new(),
             documents,
-            titled,
         }
     }
 }
@@ -435,10 +430,7 @@ fn asks_of(index: &Index, batch: &Batch) -> VecDeque<Ask> {
         .filter(|id| index.entry(id).is_some_and(|entry| lacks_type(entry.doc())))
         .map(|id| (*id, true));
     let emails = (emails.chain(refill)).map(|(id, fill)| (id, AskOf::Email { fill }));
-    let documents = batch.documents.iter().map(|id| {
-        let keep_title = batch.titled.contains(id);
-        (*id, AskOf::Document { keep_title })
-    });
+    let documents = batch.documents.iter().map(|id| (*id, AskOf::Document));
     (emails.chain(documents))
         .filter_map(|(id, of)| Ask::new(index, id, of))
         .collect()
@@ -450,7 +442,7 @@ fn start(app: &mut App, batch: Batch, asks: VecDeque<Ask>, going_on: Option<Goin
     let total = asks.len();
     let documents = asks
         .iter()
-        .filter(|ask| matches!(ask.of, AskOf::Document { .. }))
+        .filter(|ask| matches!(ask.of, AskOf::Document))
         .count();
     let failed = match (total - documents, documents) {
         (_, 0) => Text::new("ai.failed.emails"),
@@ -488,7 +480,7 @@ fn start(app: &mut App, batch: Batch, asks: VecDeque<Ask>, going_on: Option<Goin
 pub(crate) fn left_out<T>(index: &Index, out: &[String], queue: &mut AiQueue<T>) {
     for item in out {
         let entry = Id::parse(item).ok().and_then(|id| index.entry(&id));
-        let title = entry.map_or(item.clone(), |entry| entry.doc().title().to_string());
+        let title = entry.map_or(item.clone(), |entry| entry.doc().shown_title().into_owned());
         queue.fail(&title, Text::new("job.left_out"));
     }
 }
@@ -735,9 +727,8 @@ fn write(
 
 // ----------------------------------------------------------------------------
 /// Write `lite` into `item`; whether that changed it, `None` if it is gone. A
-/// title or a document's date the user changed since the plan stays, and a
-/// title the user gave; a type it has stays (`apply_lite`, `apply_document`);
-/// an email filled in (`EmailText::fill`) gets only a type.
+/// title and a type it has stay (`apply_lite`, `apply_document`), and a
+/// document's date the user changed since the plan; an email filled in (`EmailText::fill`) gets only a type.
 fn write_lite(
     app: &mut App,
     item: &Item,
@@ -747,10 +738,6 @@ fn write_lite(
     let Some(entry) = app.vault.index().entry(&id) else {
         return Ok(None);
     };
-    let given = matches!(item, Item::Document(doc) if doc.keep_title);
-    if entry.doc().title() != item.title() || given {
-        lite.title = None;
-    }
     if let Item::Email(email) = item
         && email.fill
     {
@@ -802,7 +789,8 @@ fn write_medium(
     let Some(entry) = app.vault.index().entry(&id) else {
         return Ok(None);
     };
-    let args = [("title", entry.doc().title())];
+    let shown = entry.doc().shown_title();
+    let args = [("title", shown.as_ref())];
     let title = match item {
         Item::Email(_) => texts::filled("analysis.chat_title.email", &args),
         Item::Document(_) => texts::filled("analysis.chat_title.document", &args),

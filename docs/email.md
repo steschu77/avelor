@@ -89,8 +89,8 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
 - **Where**: a document per file in `Attachments/`, with the file beside it
   as its original (`vault.md#document`): `linked-to` the email, its source
   the email's (`remote:` with its account, `message-id` and `gmail-id`),
-  titled by the file's name without its extension, dated as the email, its
-  text empty. Each is written in a vault edit of its own after its email; on
+  without a title (its file names it, `vault.md#titles`), dated as the email,
+  its text empty. Each is written in a vault edit of its own after its email; on
   Windows the file carries the mark of the web, so SmartScreen and
   Office's Protected View treat it as downloaded
   (`architecture.md#platforms`).
@@ -165,7 +165,7 @@ stay as they were fetched.
 - **Lite**: one request per email (`analysis::request::request_for`). It lists the
   types, as an attachment's request does, the labels in use (the 100
   used most) and the active projects (the first 50), then the email: its
-  subject as it came (`email.subject` once the title differs), sender,
+  subject as it came (`email.subject`), sender,
   recipients, date, the body cut at 8,000
   characters, and the text of its attachments read (the first three, each
   cut at 2,000 characters), so an email that only says its bill is attached
@@ -210,13 +210,14 @@ stay as they were fetched.
   off the same way: "The model ran out of room before it finished its
   answer". Every answer is in the log whole, with the model's reasoning
   (`ChatResponse::thinking`), at debug level only (`development.md#diagnosis`).
-- **Written at once**, one write per email (`analysis::apply::apply_lite`): the new
-  title, the subject kept as `email.subject` (`vault.md#email`), and the type as
+- **Written at once**, one write per email (`analysis::apply::apply_lite`): the
+  title, unless the email has one (the subject stays beside it,
+  `vault.md#email`), and the type as
   `document: {type}` beside `email:` (`vault.md#document`), unless the
   email has one (the card shows it, where the user can change it,
   `panel.md#field-edits`); the
   labels added to the email's own, the projects joined; a replaced email
-  only its type. A title the user changed meanwhile stays. A
+  only its type. A
   wrong label or
   project is removed on the card like any other.
 - **Scans**: the documents Import scans wrote are analysed
@@ -236,8 +237,8 @@ stay as they were fetched.
   from the list only, and the date as `YYYY-MM-DD`, written as that day at
   12:00 UTC (the same day in every time zone), dropped before 1900 or
   after the day after the email. Written at once
-  (`analysis::apply::apply_document`): the title and date, unless the user changed
-  them meanwhile; the type, unless the document has one; labels and
+  (`analysis::apply::apply_document`): the title, unless the document has one; the
+  date, unless the user changed it meanwhile; the type, unless the document has one; labels and
   projects as for an email. An attachment gets no conversation: Medium's points to
   check are the email's, whose request has its text.
 - **Medium's conversation** (`analysis::apply::medium_messages`, written by `chat::create`

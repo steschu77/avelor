@@ -49,10 +49,9 @@ export function onEditEnd(el, finish) {
 // changed, Esc cancels. Either way `el` shows `current()` again, until the
 // host's push renames it. A draggable ancestor (a thread card's head)
 // stops dragging meanwhile, so the mouse selects text. `focus`: the options
-// it is focused with. The project header's, a card's and the thread
+// it is focused with. `text`: what it starts with, if not `current()`. The project header's, a card's and the thread
 // header's title.
-export function editTextInPlace(el, current, commit, focus = undefined) {
-  const text = current();
+export function editTextInPlace(el, current, commit, focus = undefined, text = current()) {
   const dragged = el.closest('[draggable="true"]');
   if (dragged) dragged.draggable = false;
   el.textContent = text;

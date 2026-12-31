@@ -203,7 +203,7 @@ pub fn get(ctx: &mut Ctx, args: &Value) -> Outcome {
     if doc.roles().thread.is_some() {
         let mut lines = vec![format!(
             "{handle}, the thread \u{201C}{}\u{201D}: its messages, oldest first.",
-            doc.title()
+            doc.stored_name()
         )];
         let mut left_out = 0;
         for member in ctx.index.thread_members(&id) {

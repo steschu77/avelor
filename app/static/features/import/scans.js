@@ -53,7 +53,7 @@ function openScanImport(watch_id) {
       // again, to replace its text
       files: new Map(),
       showInVault: false, // the files in the vault listed too
-      // [{ key, title (once edited), edited, pages: [file], checked, error }]
+      // [{ key, title (as typed), pages: [file], checked, error }]
       docs: [],
       nextDoc: 1,
       job: null, // the job reading this watch's files, which Stop ends
@@ -232,7 +232,7 @@ function scanByTaken(a, b) {
 }
 
 function scanNewDoc(pages) {
-  return { key: scan.nextDoc++, title: '', edited: false, pages, checked: true, error: null };
+  return { key: scan.nextDoc++, title: '', pages, checked: true, error: null };
 }
 
 // Keep the documents in step with the files: pages that are gone, imported
@@ -266,10 +266,9 @@ function scanPlace(f) {
   scan.docs.sort((a, b) => scanFile(a.pages[0]).taken - scanFile(b.pages[0]).taken);
 }
 
-// The document's title: as edited, else its first page's, else the file's
-// name.
-function scanDocTitle(doc) {
-  if (doc.edited) return doc.title;
+// What names the document while no title is typed (vault.md#titles): its
+// first page's, else the file's name; of one it replaces, that one's.
+function scanDocName(doc) {
   const replaces = scanDocReplaces(doc);
   if (replaces) return entities.get(replaces)?.title ?? scanStem(doc.pages[0]);
   return scanFile(doc.pages[0])?.read?.title || scanStem(doc.pages[0]);
@@ -412,12 +411,10 @@ function scanImport(docs) {
   const s = scan;
   s.error = null;
   s.importing = true;
-  // A title only as edited: the host proposes the one shown, and the
-  // analysis keeps a title given.
   const args = {
     watch: s.watch,
     docs: ready.map(doc => ({
-      title: doc.edited ? doc.title : '', files: doc.pages, replace: scanDocReplaces(doc) ?? undefined,
+      title: doc.title, files: doc.pages, replace: scanDocReplaces(doc) ?? undefined,
     })),
   };
   rpcCall('scan_import', args).then(reply => {
@@ -848,9 +845,13 @@ function buildScanDoc(doc, arranges) {
   const title = k.title = newEl('input', 'import__title');
   title.title = t('scans.proposed_title');
   title.spellcheck = false;
+  // what names the document is there to edit, and stored only if changed
+  title.addEventListener('focus', () => {
+    if (!doc.title) title.value = scanDocName(doc);
+  });
+  title.addEventListener('blur', () => { title.value = doc.title; });
   title.addEventListener('input', () => {
     doc.title = title.value;
-    doc.edited = true;
   });
   // Enter leaves it, as the other pen fields (ui.md#the-pen); Ctrl+Enter
   // imports
@@ -885,8 +886,8 @@ function fillScanDoc(k, doc, pages, arranges) {
   const replaces = scanDocReplaces(doc);
   k.row.classList.toggle('import__doc--replace', !!replaces);
   setCheck(k.check, doc.checked, doc.checked ? t('scans.leave_out') : t('scans.include'));
-  const title = scanDocTitle(doc);
-  if (k.title.value !== title) k.title.value = title;
+  k.title.placeholder = scanDocName(doc);
+  if (document.activeElement !== k.title && k.title.value !== doc.title) k.title.value = doc.title;
 
   const first = scanFile(doc.pages[0]);
   const size = !arranges ? scanWords(first) : t('scans.pages', { n: doc.pages.length });
@@ -913,7 +914,7 @@ function fillScanDoc(k, doc, pages, arranges) {
     }
   }
   if (!k.importOne.hasAttribute('data-armed')) {
-    k.importOne.title = canRun('scan_import') ? t('scans.import_as', { title }) : t('vault.being_read');
+    k.importOne.title = canRun('scan_import') ? t('scans.import_as', { title: doc.title || scanDocName(doc) }) : t('vault.being_read');
   }
   k.importOne.disabled = busy || scanImportBlocked();
   placeChildren(k.acts, [k.read, ...(k.split ? [k.split] : []), k.importOne]);

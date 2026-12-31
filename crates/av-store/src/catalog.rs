@@ -16,7 +16,7 @@ use crate::sqlite::{self, Db};
 
 /// The version of what a row holds, part of the file's name
 /// (`vault.md#catalog`, Formats).
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 /// A file read sooner than this after its last change keeps no stamp
 /// (`vault.md#catalog`, The stamp).

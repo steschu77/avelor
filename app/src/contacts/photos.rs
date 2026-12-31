@@ -95,7 +95,7 @@ pub fn contact_photo_set(app: &mut App, req: Req, request: PhotoRequest) {
 /// `contact_photo_remove {id}`: the photo of the contact `id` removed, as a
 /// step.
 pub fn contact_photo_remove(app: &mut App, req: Req, id: Id) {
-    let step = Text::new("undo.contact_photo_remove").arg("title", named(app, &id, ""));
+    let step = Text::new("undo.contact_photo_remove").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| {
         index.set_photo(&id, None, changes)
     });
@@ -113,7 +113,7 @@ fn write(app: &mut App, req: Req, id: Id, make: impl FnOnce() -> Result<Vec<u8>>
         },
         move |app, made| match made {
             Ok(jpeg) => {
-                let step = Text::new("undo.contact_photo_set").arg("title", named(app, &id, ""));
+                let step = Text::new("undo.contact_photo_set").arg("title", named(app, &id));
                 let result = app.step(&req, step, |index, changes| {
                     index.set_photo(&id, Some(jpeg), changes)
                 });

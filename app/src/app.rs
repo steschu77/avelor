@@ -60,7 +60,10 @@ pub type Outbox = Box<dyn Fn(&str)>;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EntityMeta {
     pub id: Id,
+    /// The title it is shown with (`Document::shown_title`).
     pub title: String,
+    /// Whether that is its own.
+    pub titled: bool,
     pub path: String,
     pub kind: DocumentType,
     pub source: Option<Source>,
@@ -371,7 +374,8 @@ impl App {
         let doc = entry.doc();
         let meta = EntityMeta {
             id: doc.id(),
-            title: doc.title().to_string(),
+            title: doc.shown_title().into_owned(),
+            titled: !doc.title().is_empty(),
             path: entry.local().display().to_string(),
             kind: doc.kind(),
             source: doc.source().cloned(),

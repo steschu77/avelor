@@ -302,7 +302,7 @@ pub fn set_bank_account(app: &mut App, req: Req, change: AccountChange) {
             return req.err(Error::InvalidArgument { arg: "type".into() });
         }
     }
-    let step = Text::new("undo.set_bank_account").arg("title", edits::named(app, &id, ""));
+    let step = Text::new("undo.set_bank_account").arg("title", edits::named(app, &id));
     let result = app.step(&req, step, |index, changes| {
         index.edit(&id, changes, |d| {
             let mut account = d.roles().bank_account.clone().unwrap_or_default();

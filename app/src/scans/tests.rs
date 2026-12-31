@@ -3,10 +3,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use av_vault::envelope::Source;
+use av_vault::markdown::first_title;
 use serde_json::{Value, json};
 
 use super::import::{ScanPage, scan_document};
-use super::read::{PageEvent, PageStatus, ReadCounts, TITLE_LEN, readable, title_of};
+use super::read::{PageEvent, PageStatus, ReadCounts, TITLE_LEN, readable};
 use super::*;
 use crate::ai;
 use crate::feature_settings::WatchKind;
@@ -143,7 +144,7 @@ fn read_page(h: &mut Harness, folder: &Path, name: &str, text: &str) {
     let ocr = Ocr {
         stamp: file.stamp(),
         words: reader::word_count(text),
-        title: title_of(text),
+        title: first_title(text, TITLE_LEN),
         text: text.to_string(),
         encrypted: false,
     };
@@ -160,24 +161,22 @@ fn pages_become_one_document() {
         .join("scan_0806.jpg")
         .to_string_lossy()
         .into_owned();
-    let page = |title| ScanPage {
+    let page = |text| ScanPage {
         file: &sub,
         taken: first,
-        text: "# Bill",
-        title,
+        text,
         encrypted: false,
     };
     let second = ScanPage {
         file: "scan_0807.jpg",
         taken: later,
         text: "Page two",
-        title: "Page two",
         encrypted: false,
     };
-    let pages = [page("Bill"), second];
+    let pages = [page("# Bill"), second];
 
     let doc = scan_document(watch, "  ", &pages);
-    assert_eq!(doc.title(), "Bill", "the first page's title");
+    assert_eq!((doc.title(), doc.shown_title().as_ref()), ("", "Bill"));
     assert_eq!(doc.date(), Some(first));
     assert_eq!(doc.content(), "# Bill\n\nPage two\n");
     assert!(doc.roles().document.is_some());
@@ -193,7 +192,8 @@ fn pages_become_one_document() {
     let doc = scan_document(watch, " Taxes ", &pages);
     assert_eq!(doc.title(), "Taxes", "the title given, trimmed");
     let doc = scan_document(watch, "", &[page("")]);
-    assert_eq!(doc.title(), "scan_0806", "the first file's name");
+    assert_eq!(doc.title(), "");
+    assert_eq!(doc.shown_title(), "scan_0806", "the first file's name");
 }
 
 // ----------------------------------------------------------------------------
@@ -730,12 +730,18 @@ fn requests_for_unknown_watches_accounts_and_files_are_refused() {
 #[test]
 fn titles_come_from_the_first_heading_or_line() {
     let letter = "Stadtwerke Springfield\nMain Street 1\n\n## Rechnung Nr. 4711\n\nText";
-    assert_eq!(title_of(letter), "Rechnung Nr. 4711");
-    assert_eq!(title_of("\n**Dear Mr. Yahnek,**\nText"), "Dear Mr. Yahnek,");
-    assert_eq!(title_of("| Date | Amount |\n|---|---|"), "Date Amount");
+    assert_eq!(first_title(letter, TITLE_LEN), "Rechnung Nr. 4711");
+    assert_eq!(
+        first_title("\n**Dear Mr. Yahnek,**\nText", TITLE_LEN),
+        "Dear Mr. Yahnek,"
+    );
+    assert_eq!(
+        first_title("| Date | Amount |\n|---|---|", TITLE_LEN),
+        "Date Amount"
+    );
     let long = format!("# {}", "word ".repeat(30));
-    assert!(title_of(&long).chars().count() <= TITLE_LEN + 1);
-    assert_eq!(title_of(""), "");
+    assert!(first_title(&long, TITLE_LEN).chars().count() <= TITLE_LEN + 1);
+    assert_eq!(first_title("", TITLE_LEN), "");
 }
 
 // ----------------------------------------------------------------------------

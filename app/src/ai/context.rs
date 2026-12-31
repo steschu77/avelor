@@ -95,7 +95,7 @@ pub fn describe(index: &Index, id: Id, gate: &Gate, known: &Placeholders) -> Opt
             .iter()
             .map(|(frontmatter, body)| (frontmatter.clone(), body.as_ref()))
             .collect();
-        thread_context(doc.title(), &members, BUDGET)
+        thread_context(doc.stored_name(), &members, BUDGET)
     };
     if !seen.placeholders.is_empty() {
         text.push_str("\n\n");
@@ -137,7 +137,7 @@ pub fn file_of(
 pub fn left_out(doc: &Document, gate: &Gate) -> String {
     let class = policy::class_text(&policy::class_of(doc, gate.default));
     let text = Text::new("ai.left_out")
-        .arg("title", doc.title())
+        .arg("title", doc.stored_name())
         .arg("class", class);
     text.render()
 }
@@ -145,7 +145,7 @@ pub fn left_out(doc: &Document, gate: &Gate) -> String {
 // ----------------------------------------------------------------------------
 /// `doc` named as given with its values as placeholders.
 pub fn left_out_values(doc: &Document) -> String {
-    let text = Text::new("ai.left_out_values").arg("title", doc.title());
+    let text = Text::new("ai.left_out_values").arg("title", doc.stored_name());
     text.render()
 }
 
@@ -183,24 +183,27 @@ impl Seen<'_> {
             .projects()
             .iter()
             .filter_map(|p| index.entry(p))
-            .map(|e| e.doc().title().to_string())
+            .map(|e| e.doc().stored_name().to_string())
             .collect();
         match self.reach(doc) {
             Reach::Whole if !self.gate.local && doc.roles().id_documents.is_some() => {
-                let mut value = serde_yaml_ng::to_value(given(doc, &projects)).ok()?;
-                policy::with_id_numbers(&mut value, doc.id(), doc.title(), &mut self.placeholders);
-                let text = Text::new("ai.left_out_id_numbers").arg("title", doc.title());
+                let mut value =
+                    serde_yaml_ng::to_value(given(doc, &doc.shown_title(), &projects)).ok()?;
+                let stem = doc.stored_name();
+                policy::with_id_numbers(&mut value, doc.id(), stem, &mut self.placeholders);
+                let text = Text::new("ai.left_out_id_numbers").arg("title", doc.shown_title());
                 self.left_out.push(text.render());
                 let frontmatter = serde_yaml_ng::to_string(&value).unwrap_or_default();
                 Some((frontmatter, self.body_of(index, doc)))
             }
             Reach::Whole => Some((frontmatter(doc, &projects), self.body_of(index, doc))),
             Reach::Placeholders => {
-                let mut value = serde_yaml_ng::to_value(given(doc, &projects)).ok()?;
+                let mut value =
+                    serde_yaml_ng::to_value(given(doc, doc.stored_name(), &projects)).ok()?;
                 let named = policy::with_placeholders(
                     &mut value,
                     doc.id(),
-                    doc.title(),
+                    doc.stored_name(),
                     &mut self.placeholders,
                 );
                 if named.is_none() {
@@ -224,7 +227,7 @@ impl Seen<'_> {
     /// model, each under a line naming its file and title
     /// (`with_attachments`).
     fn body_of<'a>(&mut self, index: &Index, doc: &'a Document) -> Cow<'a, str> {
-        let mut attached: Vec<(String, &str, &str)> = Vec::new();
+        let mut attached: Vec<(String, Cow<str>, &str)> = Vec::new();
         for e in index.attachments_of(doc.id()) {
             let text = e.doc().content().trim();
             let Some(original) = e.doc().original() else {
@@ -238,8 +241,8 @@ impl Seen<'_> {
                 continue;
             }
             let name = original.name.clone();
-            let name = name.unwrap_or_else(|| e.doc().title().to_string());
-            attached.push((name, e.doc().title(), text));
+            let name = name.unwrap_or_else(|| e.doc().stored_name().to_string());
+            attached.push((name, e.doc().shown_title(), text));
         }
         with_attachments(doc.content(), &attached)
     }
@@ -249,7 +252,7 @@ impl Seen<'_> {
 /// `text`, then each of `attached` -- its file's name, its title, its read
 /// text -- under a line naming them. Coming last, the attachments are what
 /// a budget cuts first.
-fn with_attachments<'a>(text: &'a str, attached: &[(String, &str, &str)]) -> Cow<'a, str> {
+fn with_attachments<'a>(text: &'a str, attached: &[(String, Cow<str>, &str)]) -> Cow<'a, str> {
     if attached.is_empty() {
         return Cow::Borrowed(text);
     }
@@ -265,19 +268,19 @@ fn with_attachments<'a>(text: &'a str, attached: &[(String, &str, &str)]) -> Cow
 // ----------------------------------------------------------------------------
 /// The entity's frontmatter as the model sees it (`given`), as YAML.
 fn frontmatter(doc: &Document, projects: &[String]) -> String {
-    given(doc, projects).compose().unwrap_or_default()
+    given(doc, &doc.shown_title(), projects)
+        .compose()
+        .unwrap_or_default()
 }
 
 // ----------------------------------------------------------------------------
-/// The entity's frontmatter as the model sees it: title, date, labels, the
+/// The entity's frontmatter as the model sees it: `title` as its title, date, labels, the
 /// projects by title, its role blocks and other keys -- without what only
 /// the app reads (`id`, `linked-to`, the source block with its remote ids,
 /// the flags, thread ids and a conversation).
-fn given(doc: &Document, projects: &[String]) -> Envelope {
+fn given(doc: &Document, title: &str, projects: &[String]) -> Envelope {
     let mut envelope: Envelope = doc.envelope().cloned().unwrap_or_default();
-    if envelope.title.is_none() && !doc.title().is_empty() {
-        envelope.title = Some(doc.title().to_string());
-    }
+    envelope.title = Some(title.to_string()).filter(|title| !title.is_empty());
     envelope.id = None;
     envelope.linked_to = None;
     envelope.rename = None;
@@ -458,7 +461,7 @@ Please pay 40 EUR by Friday.
     fn a_mails_attachments_follow_its_text_and_are_cut_first() {
         let attached = [(
             "Rechnung.pdf".to_string(),
-            "Rechnung",
+            "Rechnung".into(),
             "Betrag: 40 EUR, Rabatt 5 %",
         )];
         let body = with_attachments("Please pay 40 EUR by Friday.\n", &attached);

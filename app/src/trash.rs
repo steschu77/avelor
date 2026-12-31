@@ -56,7 +56,7 @@ impl TrashItem {
                 path,
                 id: doc.adopted().then(|| doc.id()),
                 kind: Some(doc.kind()),
-                title: doc.title().to_string(),
+                title: doc.shown_title().into_owned(),
                 doc_type: doc
                     .roles()
                     .document

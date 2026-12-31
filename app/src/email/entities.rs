@@ -80,25 +80,19 @@ pub(super) struct AttachedTo<'a> {
 }
 
 // ----------------------------------------------------------------------------
-/// A new document for the attached file `part` (email.md#attachments):
-/// titled by its name without the extension, dated as its email, linked to
-/// it, its source the email's. Its original is named when it is written
-/// (`Index::create_with_original`).
-pub(super) fn attachment_entity(to: &AttachedTo, part: &email::Attachment) -> Document {
+/// A new document for an attached file (email.md#attachments): dated as its
+/// email, linked to it, its source the email's. Its original, which names it,
+/// is set when it is written (`Index::create_with_original`).
+pub(super) fn attachment_entity(to: &AttachedTo) -> Document {
     let roles = Roles {
         document: Some(Default::default()),
         ..Default::default()
     };
     let source = Source::Remote(email_remote(to.account, to.gmail_id, to.message_id));
-    let name = part.filename.trim();
-    let title = match name.rsplit_once('.') {
-        Some((stem, _)) if !stem.trim().is_empty() => stem.trim(),
-        _ => name,
-    };
     let mut doc = Document::create(
         roles,
         source,
-        title.to_string(),
+        String::new(),
         Vec::new(),
         FileFormat::Markdown,
     );
@@ -134,6 +128,7 @@ pub(super) fn email_entity(account: Id, gmail_id: &str, email: Downloaded) -> Do
     };
     let roles = Roles {
         email: Some(Email {
+            subject: Some(email.subject.trim().to_string()).filter(|s| !s.is_empty()),
             from: Some(email.from).filter(|f| !f.is_empty()),
             to: addresses(email.to),
             cc: addresses(email.cc),
@@ -144,16 +139,10 @@ pub(super) fn email_entity(account: Id, gmail_id: &str, email: Downloaded) -> Do
 
     let source = Source::Remote(email_remote(account, gmail_id, &email.message_id));
 
-    let subject = email.subject.trim();
-    let title = if subject.is_empty() {
-        texts::text("email.no_subject")
-    } else {
-        subject
-    };
     let mut doc = Document::create(
         roles,
         source,
-        title.to_string(),
+        String::new(),
         Vec::new(),
         FileFormat::Markdown,
     );

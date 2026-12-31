@@ -445,8 +445,8 @@ function taskText(doc, add) {
 }
 
 // ----------------------------------------------------------------------------
-// An email's sender, whom it went to and its subject (written only once the
-// title differs from it, vault.md#email): read only, as the mail came, each
+// An email's sender, whom it went to and its subject (shown once another
+// title names it, vault.md#email): read only, as the mail came, each
 // such row's label saying so.
 const EMAIL_PEOPLE = [['to', t('props.to')], ['cc', t('props.cc')], ['bcc', t('props.bcc')]];
 
@@ -457,7 +457,7 @@ function emailFields(doc, add) {
   for (const [key, label] of EMAIL_PEOPLE) {
     if (email[key]?.length) asItCame(add(label, ...email[key].map(contactChip)));
   }
-  if (email.subject) asItCame(add(t('props.subject'), email.subject));
+  if (email.subject && email.subject !== doc.title) asItCame(add(t('props.subject'), email.subject));
 }
 
 // ----------------------------------------------------------------------------

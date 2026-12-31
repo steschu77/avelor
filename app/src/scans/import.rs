@@ -30,7 +30,7 @@ pub(crate) struct ImportRequest {
 // ----------------------------------------------------------------------------
 #[derive(Deserialize)]
 pub(crate) struct NewDocument {
-    /// The title the user gave; empty: the first page's proposed title.
+    /// The title typed, empty without one.
     #[serde(default)]
     pub(super) title: String,
     pub(super) files: Vec<String>,
@@ -67,8 +67,8 @@ pub(super) struct NotImported<'a> {
 /// pages' text (`scan_document`), its file kept beside it as
 /// import.md#import-scans says (`write_document`). Answers `{imported,
 /// failed}` after an `entity` event per document written; then, with the
-/// vault's analysis on, the documents written are analysed as a job, a
-/// title the user gave kept (`analysis::analyse`). Refused while the vault
+/// vault's analysis on, the documents written are analysed as a job
+/// (`analysis::analyse`). Refused while the vault
 /// is indexed: what the index doesn't hold yet would be imported again.
 pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     let (watch, root, name, kind, keep) = match app.watches.get(request.watch) {
@@ -89,18 +89,12 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
         Err(e) => return req.err(e),
     };
     let mut reply = ImportReply::default();
-    let mut titled = Vec::new();
     for doc in &request.docs {
         match write_document(app, watch, &root, doc, keep) {
-            Ok(id) => {
-                if !doc.title.trim().is_empty() {
-                    titled.push(id);
-                }
-                reply.imported.push(Imported {
-                    files: &doc.files,
-                    id,
-                });
-            }
+            Ok(id) => reply.imported.push(Imported {
+                files: &doc.files,
+                id,
+            }),
             Err(error) => {
                 log::info!("Scan import: {:?} not imported: {error}", doc.files);
                 reply.failed.push(NotImported {
@@ -114,7 +108,7 @@ pub fn scan_import(app: &mut App, req: Req, request: ImportRequest) {
     log::info!("Scan import of {watch}: {imported} imported, {not} failed");
     let documents: Vec<Id> = reply.imported.iter().map(|doc| doc.id).collect();
     req.ok(reply);
-    analysis::analyse(app, Batch::scans(kind, name, documents, titled));
+    analysis::analyse(app, Batch::scans(kind, name, documents));
 }
 
 // ----------------------------------------------------------------------------
@@ -184,7 +178,7 @@ fn replace_document(
     origin.sort_unstable();
     files.sort_unstable();
     if origin != files {
-        let title = document.title();
+        let title = document.shown_title().into_owned();
         return Err(Text::new("scans.other_pages").arg("title", title));
     }
     let (text, encrypted) = {
@@ -256,8 +250,6 @@ pub(super) struct ScanPage<'a> {
     /// When the file was made (`FolderFile::taken`).
     pub(super) taken: DateTime,
     pub(super) text: &'a str,
-    /// The title proposed from its text.
-    pub(super) title: &'a str,
     /// An encrypted PDF, without text.
     pub(super) encrypted: bool,
 }
@@ -292,7 +284,6 @@ fn gather_pages<'a>(
             file: name,
             taken: file.taken,
             text: &ocr.text,
-            title: &ocr.title,
             encrypted: ocr.encrypted,
         })
     };
@@ -301,19 +292,11 @@ fn gather_pages<'a>(
 
 // ----------------------------------------------------------------------------
 /// The document of `pages`, in order, imported from the watch `watch`:
-/// titled `title`, else as its first page proposes, else after its first
-/// file; dated by its first page; its text the pages' text, a blank line
+/// titled `title` if one was typed; dated by its first page; its text the pages' text, a blank line
 /// between them; its source `scan: {watch, origin: [files]}`.
 pub(super) fn scan_document(watch: Id, title: &str, pages: &[ScanPage]) -> Document {
     let first = pages.first();
-    let stem = first
-        .and_then(|page| Path::new(page.file).file_stem())
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let title = [title.trim(), first.map_or("", |page| page.title)]
-        .into_iter()
-        .find(|title| !title.is_empty())
-        .map_or(stem, str::to_string);
+    let title = title.trim().to_string();
 
     let roles = Roles {
         document: Some(DocumentRole::default()),

@@ -4,6 +4,7 @@
 //! replies live here only; a reply is written once it is complete or stopped.
 //! The tree's rules are av-vault's (`conversation`).
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 
@@ -151,7 +152,7 @@ pub(crate) struct SelectRequest {
 #[derive(Serialize)]
 struct ConversationView<'a> {
     id: Id,
-    title: &'a str,
+    title: Cow<'a, str>,
     linked_to: Option<Id>,
     active: Option<Id>,
     messages: Vec<MessageView<'a>>,
@@ -1187,7 +1188,7 @@ fn view_of<'a>(
     messages.extend(writing.map(|writing| MessageView::writing(writing, shown)));
     ConversationView {
         id,
-        title: doc.title(),
+        title: doc.shown_title(),
         linked_to: doc.linked_to(),
         active: conversation.active,
         messages,

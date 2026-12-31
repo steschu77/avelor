@@ -86,16 +86,11 @@ pub(crate) fn answer(app: &App, req: Req, result: Result<SaveOutcome>, id: Optio
 }
 
 // ----------------------------------------------------------------------------
-/// What a step names `id` by (`saving.md#undo`): its title, or `instead`
-/// while it has none, "Untitled" without either.
-pub(crate) fn named(app: &App, id: &Id, instead: &str) -> Value {
-    let title = app
-        .vault
-        .index()
-        .get(id)
-        .map(|d| d.title())
-        .unwrap_or_default();
-    titled(if title.is_empty() { instead } else { title })
+/// What a step names `id` by (`saving.md#undo`): the title it is shown with,
+/// "Untitled" without one.
+pub(crate) fn named(app: &App, id: &Id) -> Value {
+    let title = app.vault.index().get(id).map(|d| d.shown_title());
+    titled(&title.unwrap_or_default())
 }
 
 // ----------------------------------------------------------------------------

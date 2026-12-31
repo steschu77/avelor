@@ -180,17 +180,16 @@ text, 3 · Check and 4 · Import, the last two once something is read:
   one, onto a document's head (to its end), or onto "Drop here to make it a
   document of its own"; the arrows move a document's first page to the
   document before, its last page to the document after; Split makes a
-  document of every page. Each document's title is proposed from its first
-  page's text (its first heading, else its first line), and can be edited
+  document of every page. Each document shows the title its first
+  page's text gives (its first heading, else its first line), which can be edited
   in place: a click into it, or its pen right after it (`ui.md#the-pen`);
-  Enter leaves it. Read reads a document's pages again. A PDF watch's documents are a PDF
+  Enter leaves it, and only a changed one is stored. Read reads a document's pages again. A PDF watch's documents are a PDF
   each, not arranged: no dragging, arrows or Split.
 - **Import** (per document, or Import all for the ticked ones, also
   Ctrl+Enter) writes each document to `Scans/` in the vault: a `document`
   whose text is its pages' text in order, a blank line between them, dated
   by its first page, with the source `scan: { watch, origin: [files] }`; an
-  empty title takes the first page's, else the first file's name (the
-  page sends a title only as edited). With Keep original, a document of
+  title is written only as typed (`vault.md#titles`). With Keep original, a document of
   one file (an image, a PDF) keeps it beside it as its original
   (`vault.md#document`), named as the file; one of several images keeps a
   PDF of them, a page each as it is (`av_pdf::image_pages`: a JPEG as it

@@ -152,7 +152,7 @@ pub fn set_project(app: &mut App, req: Req, change: ProjectChange) {
     if doc.is_none_or(|doc| doc.roles().project.is_none()) {
         return req.err(Error::NotFound);
     }
-    let step = Text::new("undo.set_project").arg("title", named(app, &id, ""));
+    let step = Text::new("undo.set_project").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| {
         index.edit(&id, changes, |d| d.set_project(Some(change.project)))
     });
@@ -171,8 +171,8 @@ pub fn membership(
     op: impl FnOnce(&mut Index, &Id, &Id, &mut Changes) -> Result<SaveOutcome>,
 ) {
     let step = name
-        .arg("title", named(app, &id, ""))
-        .arg("group", named(app, &thread, ""));
+        .arg("title", named(app, &id))
+        .arg("group", named(app, &thread));
     let result = app.step(&req, step, |index, changes| {
         op(index, &id, &thread, changes)
     });
@@ -184,7 +184,7 @@ pub fn membership(
 /// `id` to `to`, another entity in the vault (`Index::set_transaction_link`);
 /// none removes the transaction's link. Answered as the statement's change.
 pub fn set_transaction_link(app: &mut App, req: Req, id: Id, transaction: Id, to: Option<Id>) {
-    let step = Text::new("undo.set_transaction_link").arg("title", named(app, &id, ""));
+    let step = Text::new("undo.set_transaction_link").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| {
         index.set_transaction_link(&id, &transaction, to, changes)
     });
@@ -196,7 +196,7 @@ pub fn set_transaction_link(app: &mut App, req: Req, id: Id, transaction: Id, to
 /// its other half are no transfer any more (`Index::unpair_transfer`); both
 /// statements are written. Answered as the statement's change.
 pub fn unpair_transfer(app: &mut App, req: Req, id: Id, transaction: Id) {
-    let step = Text::new("undo.unpair_transfer").arg("title", named(app, &id, ""));
+    let step = Text::new("undo.unpair_transfer").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| {
         index.unpair_transfer(&id, &transaction, changes)
     });
@@ -209,7 +209,7 @@ pub fn unpair_transfer(app: &mut App, req: Req, id: Id, transaction: Id) {
 /// Answered as the change of `half`'s statement.
 pub fn pair_transfer(app: &mut App, req: Req, half: TransactionRef, other: TransactionRef) {
     let id = half.statement;
-    let step = Text::new("undo.pair_transfer").arg("title", named(app, &id, ""));
+    let step = Text::new("undo.pair_transfer").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| {
         index.pair_transfer(half, other, changes)
     });
@@ -240,14 +240,16 @@ struct Skipped {
 /// What the step of `change` to `ids` is named: what was done to a single
 /// entity, or how many changed.
 fn edit_step(app: &App, ids: &[Id], change: &Change) -> Text {
-    let first = ids.first().map(|id| named(app, id, "")).unwrap_or_default();
+    let first = ids.first().map(|id| named(app, id)).unwrap_or_default();
     let several = || Text::new("undo.edit_entities").arg("n", ids.len());
     if ids.len() != 1 {
         return several().arg("title", first);
     }
     let step = match change {
         Change::Title(title) => {
-            return Text::new("undo.set_title").arg("title", named(app, &ids[0], title));
+            let old = app.vault.index().get(&ids[0]).map(|d| d.title());
+            let old = old.filter(|old| !old.is_empty());
+            return Text::new("undo.set_title").arg("title", titled(old.unwrap_or(title)));
         }
         Change::Starred(true) => Text::new("undo.set_starred"),
         Change::Starred(false) => Text::new("undo.set_unstarred"),
@@ -256,10 +258,10 @@ fn edit_step(app: &App, ids: &[Id], change: &Change) -> Text {
         Change::Labels(_) => Text::new("undo.set_labels"),
         Change::Link(_) => Text::new("undo.set_link"),
         Change::Project(Membership::Join(project)) => {
-            Text::new("undo.join_project").arg("group", named(app, project, ""))
+            Text::new("undo.join_project").arg("group", named(app, project))
         }
         Change::Project(Membership::Leave(project)) => {
-            Text::new("undo.leave_project").arg("group", named(app, project, ""))
+            Text::new("undo.leave_project").arg("group", named(app, project))
         }
         _ => several(),
     };
@@ -369,7 +371,7 @@ pub fn delete_entity(app: &mut App, req: Req, id: Id) {
         0 => Text::new("undo.delete_entity"),
         n => Text::new("undo.delete_with_subtasks").arg("n", n),
     };
-    let step = step.arg("title", named(app, &id, ""));
+    let step = step.arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| index.delete(&id, changes));
     if let (Ok(SaveOutcome::Saved), Some(key)) = (&result, calendar) {
         calendar::deleted(app, &id, key);

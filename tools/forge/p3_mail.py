@@ -52,7 +52,7 @@ RELATIVES = [OMA.replace('Ingrid Brenner', 'Ingrid'), ALEX, MAYA,
 
 
 def build(f):
-    def mail(key, account, title, when, frm, to, body, *, cc=(), bcc=(), threads=(),
+    def mail(key, account, subject, when, frm, to, body, *, cc=(), bcc=(), threads=(),
              projects=(), tags=(), starred=None, id=None, msgid=None, answers=None,
              linked=None, files=()):
         """answers: the mail it replies to, one written above; files: what is
@@ -61,7 +61,7 @@ def build(f):
         domain = (frm.split('@')[1].rstrip('>') if '@' in frm else 'example.com')
         msgid = msgid or f.message_id(key, date, domain)
         props = [('message-id', msgid), ('gmail-id', f.gmail_id(key, date))]
-        roles = {'email': {'from': frm, 'to': list(to)}}
+        roles = {'email': {'subject': subject, 'from': frm, 'to': list(to)}}
         if cc:
             roles['email']['cc'] = list(cc)
         if bcc:
@@ -73,10 +73,10 @@ def build(f):
         replied[key] = above + [msgid]
         if threads:
             roles['message'] = {'threads': [Ref(t) for t in threads]}
-        f.ent(key, 'Email', title, date, f.remote(account, *props), roles, body,
+        f.ent(key, 'Email', None, date, f.remote(account, *props), roles, body,
               projects=projects, tags=tags, starred=starred, id=id, linked=linked)
         for name, data in files:
-            f.ent(f'{key}/{name}', 'Attachments', name.rsplit('.', 1)[0], date,
+            f.ent(f'{key}/{name}', 'Attachments', None, date,
                   f.remote(account, *props), {'document': {}}, linked=key, original=(name, data))
 
     replied = {}  # by mail, the message ids of its replies' `references`

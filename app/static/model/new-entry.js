@@ -9,7 +9,7 @@ import { t } from '../core/text.js';
 import { serializeMarkdown } from '../editor/markdown.js';
 import { projectCalendar } from './blueprint.js';
 import { calendarDayOf, newEventCalendar, writableCalendar, writableTaskList } from './calendar.js';
-import { entities, projectScope, selectedTaskList } from './entities.js';
+import { entities, ownTitleOf, projectScope, selectedTaskList } from './entities.js';
 import { trySave } from './documents.js';
 import { SELECTION, setSelection } from './selection.js';
 import { showError, store } from './state.js';
@@ -95,7 +95,7 @@ export async function duplicateEntity(id) {
   try {
     const copy = await rpcCall('duplicate_entity', {
       id,
-      title: doc.title ? t('card.copy_title', { title: doc.title }) : '',
+      title: ownTitleOf(doc) && t('card.copy_title', { title: doc.title }),
       ...(calendar && { calendar: writableCalendar(calendar) ?? newEventCalendar() }),
     });
     open(copy.id, false);

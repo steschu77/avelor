@@ -114,7 +114,7 @@ pub fn set_recurring_payment(app: &mut App, req: Req, change: RecurringPaymentCh
     if let Err(arg) = check(app, &change.recurring_payment) {
         return req.err(Error::InvalidArgument { arg: arg.into() });
     }
-    let step = Text::new("undo.set_recurring_payment").arg("title", edits::named(app, &id, ""));
+    let step = Text::new("undo.set_recurring_payment").arg("title", edits::named(app, &id));
     let result = app.step(&req, step, |index, changes| {
         index.edit(&id, changes, |d| {
             d.set_recurring_payment(Some(change.recurring_payment))

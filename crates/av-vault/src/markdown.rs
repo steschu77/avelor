@@ -435,6 +435,23 @@ fn escape_into(out: &mut String, text: &str) {
 }
 
 // ----------------------------------------------------------------------------
+/// A title taken from the markdown `text` (a document without its own, a
+/// scanned page): its first heading, else its first line, as plain text of at
+/// most `max` characters. Only its first lines are looked at.
+pub fn first_title(text: &str, max: usize) -> String {
+    let says = |line: &&str| line.contains(char::is_alphanumeric);
+    let mut lines = text.lines().map(str::trim).filter(says).take(20);
+    let heading = lines.clone().find(|line| line.starts_with('#'));
+    let line = heading.or_else(|| lines.next()).unwrap_or_default();
+    // A table row's cells, as words.
+    let line: Vec<&str> = line
+        .split(['|', ' ', '\t'])
+        .filter(|w| !w.is_empty())
+        .collect();
+    plain_title(&line.join(" "), max)
+}
+
+// ----------------------------------------------------------------------------
 /// A title made of the markdown line `line` (a conversation's first line, a
 /// scanned page's heading): without its block marker (`#`, `>`, `-`, `1.`, …)
 /// and inline marks, cut at a word to at most `max` characters and an ellipsis.

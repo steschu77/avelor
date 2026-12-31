@@ -837,9 +837,8 @@ pub struct List {
 // ----------------------------------------------------------------------------
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Email {
-    /// The subject as the email came, kept once the title differs from it
-    /// (the email analysis, email.md#analysis); absent: the title is the
-    /// subject.
+    /// The subject as the email came, which names it while it has no title;
+    /// absent: it came without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1472,7 +1471,8 @@ impl Envelope {
             out.extend(list.items.iter().map(String::as_str));
         }
         if let Some(email) = &roles.email {
-            out.extend(email.subject.as_deref());
+            // Without a title it is the one shown, no text beside it.
+            out.extend(email.subject.as_deref().filter(|_| self.title.is_some()));
             out.extend(email.from.as_deref());
             let to = [&email.to, &email.cc, &email.bcc];
             out.extend(

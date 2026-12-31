@@ -404,7 +404,7 @@ fn on_read(
                 .vault
                 .index()
                 .entry(&id)
-                .map(|e| e.doc().title().to_string());
+                .map(|e| e.doc().shown_title().into_owned());
             read.queue.fail(&title.unwrap_or_default(), error);
         }
     }
@@ -527,7 +527,7 @@ mod tests {
     /// `file`, which came as `name`, and the body `body`.
     fn attachment(id: &str, file: &str, name: &str, body: &str) -> (String, String) {
         let text = format!(
-            "---\nid: {id}\ntitle: {name}\ndocument:\n  original:\n    file: {file}\n    name: {name}\n    size: 4\n---\n{body}"
+            "---\nid: {id}\ndocument:\n  original:\n    file: {file}\n    name: {name}\n    size: 4\n---\n{body}"
         );
         (format!("Attachments/{file}.md"), text)
     }
@@ -540,7 +540,7 @@ mod tests {
     fn with_attachments(name: &str, address: &str) -> Harness {
         let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
         let email = format!(
-            "---\nid: {EMAIL}\ntitle: Abschlag\nemail:\n  from: a@x\n---\nYour bill is attached.\n"
+            "---\nid: {EMAIL}\nemail:\n  subject: Abschlag\n  from: a@x\n---\nYour bill is attached.\n"
         );
         let mut files = vec![
             (".avelor/accounts/ollama.yaml".to_string(), account),
@@ -722,10 +722,7 @@ mod tests {
         assert!(scan.contains("date: 2020-03-01T12:00:00Z"), "{scan}");
         assert!(scan.contains("type: bill"), "{scan}");
         let typed = fs::read_to_string(h.vault().join("Attachments/typed.jpg.md")).unwrap();
-        assert!(
-            typed.contains("title: Typed.jpg"),
-            "not read, not analysed: {typed}"
-        );
+        assert!(!typed.contains("title:"), "not read, not analysed: {typed}");
         assert_eq!(body(&h, "notes.txt.md"), "Gr\u{fc}\u{df}e\n");
         let bill = body(&h, "bill.pdf.md");
         assert!(

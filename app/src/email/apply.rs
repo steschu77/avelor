@@ -139,7 +139,7 @@ fn save_attachments(app: &mut App, to: &AttachedTo, parts: Vec<email::Attachment
         if has.contains(&(part.filename.clone(), part.bytes.len() as u64)) {
             continue;
         }
-        let doc = attachment_entity(to, &part);
+        let doc = attachment_entity(to);
         let written = app.edit(|index, changes| {
             index.create_with_original(doc, folder, &part.filename, &part.bytes, changes)
         });

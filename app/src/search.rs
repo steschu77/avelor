@@ -87,7 +87,7 @@ struct Found {
 /// them is a new format of the catalog (`av_store::catalog::FORMAT`).
 pub fn words_of(doc: &Document) -> Words {
     Words {
-        title: doc.title().to_string(),
+        title: doc.shown_title().into_owned(),
         labels: doc.labels().join("\n"),
         body: doc.plain_text(),
     }

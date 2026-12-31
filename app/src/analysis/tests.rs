@@ -56,7 +56,7 @@ fn ctx() -> Context {
 // ----------------------------------------------------------------------------
 fn email_file(id: &str, subject: &str, labels: &str) -> String {
     format!(
-        "---\nid: {id}\ntitle: '{subject}'\n{labels}email:\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
+        "---\nid: {id}\n{labels}email:\n  subject: '{subject}'\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
     )
 }
 
@@ -227,7 +227,6 @@ fn doc_text(body: &str, date: Option<DateTime>) -> DocText {
         date,
         email: Some(("Abschlag".into(), "info@stadtwerke.example".into())),
         body: body.into(),
-        keep_title: false,
     }
 }
 
@@ -329,7 +328,7 @@ fn applying_to_an_attachment_keeps_a_type_it_has() {
     let mut doc = Document::create(
         roles,
         Source::Created(Default::default()),
-        "Rechnung".into(),
+        String::new(),
         Vec::new(),
         FileFormat::Markdown,
     );
@@ -626,14 +625,17 @@ fn the_tasks_are_proposed_under_the_points() {
 #[test]
 fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
     let roles = Roles {
-        email: Some(Email::default()),
+        email: Some(Email {
+            subject: Some("AW: Abschlag".into()),
+            ..Email::default()
+        }),
         ..Default::default()
     };
     let source = Source::Created(Default::default());
     let mut doc = Document::create(
         roles,
         source,
-        "AW: Abschlag".into(),
+        String::new(),
         Vec::new(),
         FileFormat::Markdown,
     );
@@ -658,12 +660,7 @@ fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
         ..Lite::default()
     };
     apply_lite(&mut doc, &again);
-    let email = doc.roles().email.clone().unwrap();
-    assert_eq!(
-        email.subject.as_deref(),
-        Some("AW: Abschlag"),
-        "the first subject stays"
-    );
+    assert_eq!(doc.title(), "Abschlag Oktober", "the first title stays");
 }
 
 // ----------------------------------------------------------------------------
@@ -814,10 +811,7 @@ fn a_replaced_email_is_asked_only_for_the_type_it_lacks() {
     assert_eq!(shown(&jobs.last().unwrap()["summary"]), "1 analysed");
     let text = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
     assert!(text.contains("type: bill"), "{text}");
-    assert!(
-        text.contains("title: 'AW: [#4711] Abschlag'") && !text.contains("subject:"),
-        "the title stays: {text}"
-    );
+    assert!(!text.contains("title:"), "asked for the type alone: {text}");
     assert!(
         text.contains("- Umzug") && !text.contains("Rechnungen") && !text.contains(FLAT),
         "its labels and projects stay: {text}"
@@ -936,7 +930,7 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
     let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
     let bill = Id::generate();
     let attachment = format!(
-        "---\nid: {bill}\ntitle: Rechnung\ndate: 2026-10-12T09:30:00Z\nlinked-to: {EMAIL_ID}\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\n---\nBetrag: 42,00 EUR\n"
+        "---\nid: {bill}\ndate: 2026-10-12T09:30:00Z\nlinked-to: {EMAIL_ID}\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\n---\nBetrag: 42,00 EUR\n"
     );
     let files = [
         (".avelor/accounts/ollama.yaml", account),
@@ -1027,7 +1021,7 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
     ];
     let mut h = Harness::with_vault("analysis-scan", &files);
     let name = "Scanner".to_string();
-    let batch = Batch::scans(WatchKind::Images, name, vec![scan], vec![scan]);
+    let batch = Batch::scans(WatchKind::Images, name, vec![scan]);
     analyse(&mut h.app, batch, &at(AnalysisLevel::Medium));
     let sent = until_done(&mut h);
 
@@ -1069,7 +1063,7 @@ fn a_refused_scan_pick_is_told_in_the_watchs_words() {
     };
     let documents = || vec![Id::parse(EMAIL_ID).unwrap()];
     let name = "Scanner".to_string();
-    let batch = Batch::scans(WatchKind::Images, name, documents(), Vec::new());
+    let batch = Batch::scans(WatchKind::Images, name, documents());
     analyse(&mut h.app, batch, &unpicked);
     let sent = parse_sent(&h.take());
     assert_eq!(
@@ -1077,7 +1071,7 @@ fn a_refused_scan_pick_is_told_in_the_watchs_words() {
         "Scan analysis \u{b7} Scanner: For the analysis, pick a model."
     );
     let name = "Bills".to_string();
-    let batch = Batch::scans(WatchKind::Pdf, name, documents(), Vec::new());
+    let batch = Batch::scans(WatchKind::Pdf, name, documents());
     assert_eq!(batch.label().render(), "Analysing PDFs \u{b7} Bills");
     analyse(&mut h.app, batch, &unpicked);
     let sent = parse_sent(&h.take());
@@ -1285,10 +1279,7 @@ fn the_spend_limit_pauses_it_between_emails() {
         format!("Analysing email \u{b7} jan@example.com is paused: {why}")
     );
     let text = fs::read_to_string(h.vault().join("Email/b.md")).unwrap();
-    assert!(
-        text.contains("title: 'Abschlag'"),
-        "the second email waits: {text}"
-    );
+    assert!(!text.contains("title:"), "the second email waits: {text}");
 
     let sent = h.call("resume_job", json!({ "id": job }));
     let still = of(&sent, "job");
@@ -1516,7 +1507,7 @@ fn stop_ends_it_and_a_late_answer_is_dropped() {
     // Whatever the cancelled request brings back finds no run.
     h.run_queue();
     let text = fs::read_to_string(h.vault().join("Email/a.md")).unwrap();
-    assert!(text.contains("title: 'AW: [#4711] Abschlag'"), "{text}");
+    assert!(!text.contains("title:"), "{text}");
 }
 
 // ----------------------------------------------------------------------------

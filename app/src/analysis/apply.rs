@@ -11,39 +11,34 @@ use super::answer::{FoundTask, Lite, Medium};
 use super::same;
 
 // ----------------------------------------------------------------------------
-/// Write `lite` into the email `doc`: a new title, the old one kept as
-/// `email.subject` if it has none; its type (`document: {type}` beside
-/// `email:`), unless it has one; the labels added to its own (in any case
-/// once); the projects joined.
+/// Write `lite` into the email `doc`: a title, unless it has one; its type
+/// (`document: {type}` beside `email:`), unless it has one; the labels added
+/// to its own (in any case once); the projects joined.
 pub fn apply_lite(doc: &mut Document, lite: &Lite) {
-    if let Some(mut email) = doc.roles().email.clone() {
-        let before = email.clone();
-        if lite.title.is_some() && email.subject.is_none() {
-            email.subject = Some(doc.title().to_string());
-        }
-        if email != before {
-            doc.set_email(Some(email));
-        }
-    }
-    if let Some(title) = &lite.title {
-        doc.set_title(title.clone());
+    add_title(doc, lite);
+    add_doc_type(doc, lite);
+    add_labels_and_projects(doc, lite);
+}
+
+// ----------------------------------------------------------------------------
+/// Write `lite` into the attachment's document `doc`: a new date; the title,
+/// type, labels and projects as for an email.
+pub fn apply_document(doc: &mut Document, lite: &Lite) {
+    add_title(doc, lite);
+    if let Some(date) = lite.date {
+        doc.set_date(date);
     }
     add_doc_type(doc, lite);
     add_labels_and_projects(doc, lite);
 }
 
 // ----------------------------------------------------------------------------
-/// Write `lite` into the attachment's document `doc`: a new title and date;
-/// its type, unless it has one; the labels and projects as for an email.
-pub fn apply_document(doc: &mut Document, lite: &Lite) {
-    if let Some(title) = &lite.title {
+/// `lite`'s title given to `doc`, unless it has one of its own: the user's, or
+/// an earlier analysis's.
+fn add_title(doc: &mut Document, lite: &Lite) {
+    if let Some(title) = lite.title.as_ref().filter(|_| doc.title().is_empty()) {
         doc.set_title(title.clone());
     }
-    if let Some(date) = lite.date {
-        doc.set_date(date);
-    }
-    add_doc_type(doc, lite);
-    add_labels_and_projects(doc, lite);
 }
 
 // ----------------------------------------------------------------------------

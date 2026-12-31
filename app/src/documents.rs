@@ -149,7 +149,9 @@ pub fn load_doc_content(app: &mut App, req: Req, id: Id) {
 /// reloaded (`DocumentState::held`). A saved event or task may wait to be
 /// pushed to Google (`App::changed`, which waits for the end of edit mode). A
 /// failure is answered in the host's words. A step: the saves of one editing
-/// session, the page's group, are one (`saving.md#undo`).
+/// session, the page's group, are one (`saving.md#undo`). The page is sent
+/// the entity too when its text named it and does so differently now
+/// (`vault.md#titles`).
 pub fn save_doc_content(
     app: &mut App,
     req: Req,
@@ -160,11 +162,12 @@ pub fn save_doc_content(
     if let Some((err, why)) = app.kept_by_google(&id, None) {
         return req.fail(err, why);
     }
+    let shown = shown_title(app, &id);
     let mut changes = Changes::default();
     let saved = app
         .vault
         .save_content(&id, &markdown, on_conflict, &mut changes);
-    let step = Text::new("undo.save_doc_content").arg("title", edits::named(app, &id, ""));
+    let step = Text::new("undo.save_doc_content").arg("title", edits::named(app, &id));
     app.keep_step(&req, step, changes.files);
     match saved {
         Ok(SaveOutcome::Conflict(_)) => {
@@ -179,6 +182,11 @@ pub fn save_doc_content(
         Ok(SaveOutcome::Saved) => {
             app.documents.held.remove(&id);
             app.changed(&[id]);
+            if shown_title(app, &id) != shown
+                && let Some(entry) = app.vault.index().entry(&id)
+            {
+                app.post_entity(entry);
+            }
             req.ok(Content::of(app, &id));
         }
         Ok(SaveOutcome::Unchanged) => {
@@ -194,6 +202,13 @@ pub fn save_doc_content(
             req.fail(err, text);
         }
     }
+}
+
+// ----------------------------------------------------------------------------
+/// The title `id` is shown with; `None` for an entity that is gone.
+fn shown_title(app: &App, id: &Id) -> Option<String> {
+    let doc = app.vault.index().get(id)?;
+    Some(doc.shown_title().into_owned())
 }
 
 // ----------------------------------------------------------------------------
@@ -349,6 +364,26 @@ mod tests {
         assert_eq!(sent[0]["ok"]["source"], "Ours\n");
         let text = fs::read_to_string(h.vault().join("Notes/n0.md")).unwrap();
         assert!(text.ends_with("---\nOurs\n"), "{text}");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_save_that_names_the_document_anew_sends_it() {
+        let id = Id::generate();
+        let text = format!("---\nid: {id}\ndocument: {{}}\n---\nMilk\n");
+        let mut h = Harness::with_vault("save-names", &[("Notes/a.md", text)]);
+        let mut save = |markdown: &str| {
+            let args = json!({ "id": id, "markdown": markdown });
+            h.call("save_doc_content", args)
+        };
+        let sent = save("Bread\n\nMilk\n");
+        assert_eq!(shape(&sent), ["entity", "reply"]);
+        let meta = &sent[0]["data"];
+        assert_eq!(
+            (&meta["title"], &meta["titled"]),
+            (&json!("Bread"), &json!(false))
+        );
+        assert_eq!(shape(&save("Bread\n\nEggs\n")), ["reply"]);
     }
 
     // ------------------------------------------------------------------------

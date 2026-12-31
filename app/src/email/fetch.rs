@@ -647,7 +647,8 @@ pub(super) fn finish(app: &mut App) {
         app.vault
             .index()
             .entry(&id)
-            .map(|e| e.doc().title().to_string())
+            .map(|e| e.doc().shown_title().into_owned())
+            .filter(|title| !title.is_empty())
     };
     let notice = (origin == Origin::AutoSync)
         .then(|| new_email_notice(&counts.created, title_of, &email))

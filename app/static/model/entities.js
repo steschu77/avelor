@@ -47,6 +47,10 @@ export function knownThreads(doc) {
 }
 
 // ----------------------------------------------------------------------------
+// The title `doc` has of its own, not one it is only shown with
+// (vault.md#titles).
+export const ownTitleOf = doc => (doc?.titled === false ? '' : doc?.title ?? '');
+
 export function getMeta(doc_id) {
   return entities.get(doc_id);
 }

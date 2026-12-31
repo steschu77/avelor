@@ -464,3 +464,23 @@ fn related_items_come_as_rows_with_why_through_the_gate() {
         format!("{diary} is left out: its classification keeps it from you.")
     );
 }
+
+// ----------------------------------------------------------------------------
+#[test]
+fn a_masked_documents_first_line_names_it_to_no_model_elsewhere() {
+    let id = Id::generate();
+    let text = |class: &str| {
+        format!("---\nid: {id}\nclassification: {class}\ndocument: {{}}\n---\nDiagnosis: flu\n")
+    };
+    for (class, local, told) in [
+        ("masked", false, false),
+        ("masked", true, true),
+        ("open", false, true),
+    ] {
+        let name = format!("agent-first-line-{class}-{local}");
+        let h = Harness::with_vault(&name, &[("Documents/a.md", text(class))]);
+        let named = name_of(&h, local, &mut Placeholders::new(), &id.to_string());
+        let expected = told.then(|| "Diagnosis: flu".to_string());
+        assert_eq!(named, expected, "{class}, on this PC: {local}");
+    }
+}

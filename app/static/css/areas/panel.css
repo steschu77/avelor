@@ -236,7 +236,7 @@
    (features/panel/panel.js) */
 .doc-title[data-empty]:empty::before {
   content: attr(data-empty);
-  color: var(--c-ink-mute);
+  color: var(--c-label);
 }
 
 .doc-title[data-hint][contenteditable]:empty::before {

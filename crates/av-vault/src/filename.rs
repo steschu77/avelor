@@ -1,5 +1,5 @@
 //! Generated filenames (vault.md#filenames): a presentation layer
-//! over the frontmatter, `{YYYYMMDDThhmm}.{slug(title)}.{id4}.{type-id}.{ext}`.
+//! over the frontmatter, `{YYYYMMDDThhmm}.{slug(name)}.{id4}.{type-id}.{ext}`.
 //! Identity never depends on it -- that is the frontmatter `id`.
 
 use av_utils::datetime::DateTime;
@@ -11,7 +11,8 @@ const SLUG_LEN: usize = 20;
 
 // ----------------------------------------------------------------------------
 /// The generated filename for `doc`, from its `date` (now, if it has none),
-/// `title`, `id`, derived type, and file format.
+/// `stored_name` (never the text, which would rename it as it is typed),
+/// `id`, derived type, and file format.
 pub(crate) fn generated_name(doc: &Document) -> String {
     let date = doc.date().unwrap_or_else(DateTime::now);
     name_with(&fn_date(&date), doc)
@@ -49,7 +50,7 @@ pub(crate) fn original_renamed(file: &str, doc: &Document, name: &str) -> Option
 fn name_with(date: &str, doc: &Document) -> String {
     format!(
         "{date}.{}.{}.{}.{}",
-        slug(doc.title()),
+        slug(doc.stored_name()),
         id4(doc),
         doc.kind().type_id(),
         doc.format().extension()
@@ -270,6 +271,14 @@ mod tests {
         let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ntask: {}\ntitle: Renew\ndate: 2026-08-27\n---\n";
         let doc = Document::load(text.into(), FileFormat::Markdown);
         assert_eq!(generated_name(&doc), "20260827T0000.renew.c0f5.tsk.md");
+
+        let text = "---\nid: 01a06d07-2b70-708c-9c71-7ddfaa46c0f5\ndocument: {}\ndate: 2026-08-27\n---\nMilk\n";
+        let doc = Document::load(text.into(), FileFormat::Markdown);
+        assert_eq!(
+            generated_name(&doc),
+            "20260827T0000.untitled.c0f5.doc.md",
+            "never after its text"
+        );
     }
 
     // ------------------------------------------------------------------------

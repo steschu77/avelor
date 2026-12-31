@@ -2,6 +2,8 @@
 //! description and arguments; and what their results share: rows of text,
 //! handles for ids, a budget, the gate.
 
+use std::borrow::Cow;
+
 use av_llm::{Tool, ToolCall};
 use av_utils::datetime::{Date, DateTime};
 use av_utils::id::Id;
@@ -303,7 +305,7 @@ pub fn item(ctx: &Ctx, args: &Value, key: &str) -> Result<Id, Outcome> {
 pub fn name_of(ctx: &Ctx, id: Id) -> Option<String> {
     match ctx.index.get(&id) {
         Some(doc) if reach(ctx, doc) == Reach::Nothing => None,
-        Some(doc) => label(doc.title()),
+        Some(doc) => label(&title_for(ctx, doc)),
         None => money::name_of(ctx, id),
     }
 }
@@ -313,6 +315,16 @@ pub fn name_of(ctx: &Ctx, id: Id) -> Option<String> {
 pub fn label(name: &str) -> Option<String> {
     let label = plain_to_markdown(name).trim().to_string();
     (!label.is_empty()).then_some(label)
+}
+
+// ----------------------------------------------------------------------------
+/// The title the model is told `doc` by: the one shown, which may be its
+/// text's first line, only where the text reaches the model too.
+fn title_for<'a>(ctx: &Ctx, doc: &'a Document) -> Cow<'a, str> {
+    match reach(ctx, doc) {
+        Reach::Whole => doc.shown_title(),
+        Reach::Placeholders | Reach::Nothing => Cow::Borrowed(doc.stored_name()),
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -333,7 +345,7 @@ pub fn row(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome, dated: bool) ->
     if let Some(date) = doc.date().filter(|_| dated) {
         row.push_str(&format!(" · {}", date.date.as_iso8601()));
     }
-    row.push_str(&format!(" · {}", doc.title()));
+    row.push_str(&format!(" · {}", title_for(ctx, doc)));
     Some(row)
 }
 

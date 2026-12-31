@@ -130,7 +130,8 @@ export function aiPickerWithHint(choice, onPick, feature, { box = false, button,
   if (!ai.problem || (plainPick && !box)) return { picker, hint: null };
   const says = [ai.problem, ai.account?.id ?? '', ai.model ?? '', aiAnyOffered()].join('\n');
   if (shown && hintSays.get(shown) === says) return { picker, hint: shown };
-  const hint = notice('hint', ...aiMissingHint(ai, feature));
+  // A box is on AI models already: a button there only to an account's pane.
+  const hint = notice('hint', ...aiMissingHint(ai, feature, { open: !box || Boolean(ai.account) }));
   hintSays.set(hint, says);
   if (box) hint.classList.add('ai-missing');
   return { picker, hint };
@@ -158,15 +159,16 @@ export function aiModelPicker(choice, onPick, { button = newEl('button'), box = 
   button.title = ai.account ? t('models.change', { name: aiTitle(ai.account.kind, ai.account) }) : t('models.pick');
   button.onclick = ev => {
     ev.stopPropagation();
-    aiShowModels(button, choice, onPick);
+    aiShowModels(button, choice, onPick, !box);
   };
   return button;
 }
 
 // The menu of `aiModelPicker`, at `anchor`: per AI account its offered
 // models with their price, or "on this PC" (an account without its key
-// dimmed), the pick checked, and the way to Accounts.
-function aiShowModels(anchor, choice, onPick) {
+// dimmed), the pick checked, and the way to AI models, unless `setUp` is
+// false: the menu is on that page.
+function aiShowModels(anchor, choice, onPick, setUp = true) {
   const items = [];
   for (const account of accounts.values()) {
     if (!isAiAccount(account) || !account.offered?.length) continue;
@@ -184,7 +186,7 @@ function aiShowModels(anchor, choice, onPick) {
     }
   }
   if (!items.length) items.push({ label: t('models.none_ticked'), dim: true, checked: false });
-  items.push({ label: t('models.set_up'), separator: true, checked: false, run: () => aiOpenModels() });
+  if (setUp) items.push({ label: t('models.set_up'), separator: true, checked: false, run: () => aiOpenModels() });
   showMenu(anchor, items, { matchWidth: false });
 }
 

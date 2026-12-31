@@ -682,17 +682,18 @@ entity (`renderCardChips`, `features/panel/panel.js`).
 
 Every entity's title is set by the host through `edit_entities`'
 `{title}`, whatever its kind (`architecture.md#conventions`):
-an empty title removes the `title` key, the card then says "Untitled", and
-the file's name follows (`vault.md#filenames`). A synced event's new title waits to be pushed to
+an empty title removes the `title` key, the card then shows in grey what
+names the entity without one (`vault.md#titles`), and the file's name follows (`vault.md#filenames`). A synced event's new title waits to be pushed to
 Google like any other edit of it.
 
 - The pen right after a card's title and the thread header's
   (`#thread-rename-btn`, `ui.md#the-pen`), a click on the thread's title
   and F2 make the title editable in place (`renameEntity`
   → `editTextInPlace`, `ui/field.js`, which the project header uses
-  too). It starts all selected. Enter or leaving it sends it if
-  the text changed (whitespace runs, such as pasted line breaks, become
-  one space), Esc cancels. The pushed `entity` renames the card, the thread
+  too). It starts with what names the entity, a title of its own or not
+  (`vault.md#titles`), all selected. Enter or leaving it sends it if the
+  text changed (whitespace runs, such as pasted line breaks, become one
+  space), Esc cancels. The pushed `entity` renames the card, the thread
   header, and the chips and links that show the entity.
 - The pen is hidden for an entity or thread the host can't write
   (`renderCardHead`, `renderThread`), and on a day card whose occurrence

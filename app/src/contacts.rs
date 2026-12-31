@@ -87,8 +87,8 @@ pub fn contacts_merge(app: &mut App, req: Req, request: MergeRequest) {
     let result = match check(app.vault.index(), &keep, &other) {
         Ok(()) => {
             let step = Text::new("undo.contacts_merge")
-                .arg("other", named(app, &other, ""))
-                .arg("title", named(app, &keep, ""));
+                .arg("other", named(app, &other))
+                .arg("title", named(app, &keep));
             app.step(&req, step, |index, changes| {
                 merge(index, changes, keep, other, title, take, photo)
             })

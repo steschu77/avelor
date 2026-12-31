@@ -6,7 +6,6 @@ use av_google::auth::OAuth;
 use av_google::gmail::EmailFilter;
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
-use av_vault::email;
 use av_vault::envelope::{DocumentType, Source};
 use av_vault::schema::remote::{GMAIL_ID, MESSAGE_ID};
 use av_vault::shared::OneOrMany;
@@ -84,7 +83,10 @@ fn a_raw_email_parses_into_its_parts() {
 fn a_email_becomes_an_email_entity() {
     let account = Id::parse(CONNECTED).unwrap();
     let doc = email_entity(account, "g1", downloaded("<m1@x>", "Body"));
-    assert_eq!(doc.title(), "Nebenkosten 2026");
+    assert_eq!(
+        (doc.title(), doc.shown_title().as_ref()),
+        ("", "Nebenkosten 2026")
+    );
     assert_eq!(
         doc.date(),
         Some(DateTime::from_unix_millis(1_790_000_000_000))
@@ -105,7 +107,7 @@ fn a_email_becomes_an_email_entity() {
     untitled.subject = "  ".to_string();
     untitled.cc.clear();
     let doc = email_entity(account, "g2", untitled);
-    assert_eq!(doc.title(), "No subject");
+    assert_eq!((doc.title(), doc.shown_title().as_ref()), ("", "Body"));
     assert_eq!(doc.roles().email.as_ref().unwrap().cc, OneOrMany::None);
     let Some(Source::Remote(remote)) = doc.source() else {
         panic!("{:?}", doc.source());
@@ -270,14 +272,8 @@ fn an_attachment_becomes_a_document_linked_to_its_email() {
         message_id: "<m1@x>",
         date,
     };
-    let part = email::Attachment {
-        filename: " Abrechnung 2026.pdf ".into(),
-        content_type: "application/pdf".into(),
-        inline: false,
-        bytes: b"%PDF-".to_vec(),
-    };
-    let doc = attachment_entity(&to, &part);
-    assert_eq!(doc.title(), "Abrechnung 2026");
+    let doc = attachment_entity(&to);
+    assert_eq!(doc.title(), "", "its file names it");
     assert_eq!((doc.date(), doc.linked_to()), (Some(date), Some(email)));
     assert_eq!(doc.kind(), DocumentType::Document);
     let Some(Source::Remote(remote)) = doc.source() else {
@@ -286,12 +282,6 @@ fn an_attachment_becomes_a_document_linked_to_its_email() {
     assert_eq!(remote.account, Some(account));
     assert_eq!(remote.get(MESSAGE_ID), Some("<m1@x>"));
     assert_eq!(remote.get(GMAIL_ID), Some("g1"));
-
-    let nameless = email::Attachment {
-        filename: ".pdf".into(),
-        ..part
-    };
-    assert_eq!(attachment_entity(&to, &nameless).title(), ".pdf");
 }
 
 // ----------------------------------------------------------------------------
@@ -1043,7 +1033,7 @@ const MAIL: &str = "01a0e1cc-a24c-7490-82fe-e75669985b29";
 
 // ----------------------------------------------------------------------------
 fn a_mail() -> [(&'static str, String); 1] {
-    let text = format!("---\nid: {MAIL}\ntitle: Abschlag\nemail:\n  from: a@x\n---\nText\n");
+    let text = format!("---\nid: {MAIL}\nemail:\n  subject: Abschlag\n  from: a@x\n---\nText\n");
     [("Email/m.md", text)]
 }
 
@@ -1052,7 +1042,7 @@ fn a_mail() -> [(&'static str, String); 1] {
 fn a_finished_fetch_reads_its_attachments_before_the_analysis() {
     let scan = Id::generate();
     let document = format!(
-        "---\nid: {scan}\ntitle: Scan\ndocument:\n  original:\n    file: scan.jpg\n    name: scan.jpg\n---\n"
+        "---\nid: {scan}\ndocument:\n  original:\n    file: scan.jpg\n    name: scan.jpg\n---\n"
     );
     let [mail] = a_mail();
     let files = [
@@ -1150,7 +1140,9 @@ fn a_finished_fetch_hands_a_replaced_mail_lacking_a_type_to_the_analysis() {
     let bare = Id::generate();
     let sorted = Id::generate();
     let file = |id: Id, extra: &str| {
-        format!("---\nid: {id}\ntitle: Abschlag\nemail:\n  from: a@example.com\n{extra}---\nText\n")
+        format!(
+            "---\nid: {id}\nemail:\n  subject: Abschlag\n  from: a@example.com\n{extra}---\nText\n"
+        )
     };
     let files = [
         ("Email/bare.md", file(bare, "")),
@@ -1197,7 +1189,7 @@ const FETCHED: &str = "01a0e1cc-a24c-7490-82fe-e75669985b28";
 fn with_fetched(name: &str, address: &str) -> Harness {
     let ollama = format!("id: {OLLAMA}\nollama:\n  address: {address}\n  offered: [m]\n");
     let email = format!(
-        "---\nid: {FETCHED}\ntitle: Abschlag\nemail:\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
+        "---\nid: {FETCHED}\nemail:\n  subject: Abschlag\n  from: Stadtwerke <info@stadtwerke.example>\n---\nIhre Abschlagszahlung ist fällig.\n"
     );
     let files = [
         (".avelor/accounts/ollama.yaml", ollama),

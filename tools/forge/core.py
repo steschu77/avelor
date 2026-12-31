@@ -229,7 +229,9 @@ class Forge:
         prefix = self.parse(date).strftime('%Y%m%dT%H%M') if date else '00000000T0000'
         tid = type_id(e['roles']) or ('doc' if e['fmt'] == 'md' else 'rec')
         ext = 'md' if e['fmt'] == 'md' else 'yaml'
-        return f"{prefix}.{slug(f.get('title', ''))}.{f['id'][-4:]}.{tid}.{ext}"
+        file = (e['original'] or ('',))[0].rsplit('.', 1)[0]
+        title = f.get('title') or e['roles'].get('email', {}).get('subject') or file
+        return f"{prefix}.{slug(title)}.{f['id'][-4:]}.{tid}.{ext}"
 
     def render(self, e):
         text = dump(self.resolve(e['fields']))

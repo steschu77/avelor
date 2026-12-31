@@ -94,10 +94,9 @@ pub fn context(index: &Index) -> Context {
 #[derive(Debug, Clone)]
 pub struct EmailText {
     pub id: Id,
-    /// Its title when the analysis was planned: the subject, for an email
-    /// just fetched.
+    /// The title it is shown with.
     pub title: String,
-    /// The subject as the email came: `email.subject`, else the title.
+    /// The subject as the email came, else its title.
     pub subject: String,
     pub from: String,
     /// The recipients, joined.
@@ -121,7 +120,7 @@ impl EmailText {
         let subject = email.and_then(|e| e.subject.as_deref());
         Self {
             id: doc.id(),
-            title: doc.title().to_string(),
+            title: doc.shown_title().into_owned(),
             subject: subject.unwrap_or(doc.title()).to_string(),
             from: email.and_then(|e| e.from.clone()).unwrap_or_default(),
             to: email
@@ -163,7 +162,7 @@ pub(super) fn attachment_texts(
             let original = entry.doc().original()?;
             let text = entry.doc().content().trim();
             let name = original.name.clone();
-            let name = name.unwrap_or_else(|| entry.doc().title().to_string());
+            let name = name.unwrap_or_else(|| entry.doc().stored_name().to_string());
             (!text.is_empty()).then(|| (name, cut_marked(text, ATTACHMENT_CHARS, CUT).into_owned()))
         })
         .take(ATTACHMENTS_SENT)
@@ -176,8 +175,7 @@ pub(super) fn attachment_texts(
 #[derive(Debug, Clone)]
 pub struct DocText {
     pub id: Id,
-    /// Its title when the analysis was planned: its file's name, for an
-    /// attachment just saved.
+    /// The title it is shown with.
     pub title: String,
     /// The name its file came with.
     pub name: String,
@@ -189,8 +187,6 @@ pub struct DocText {
     pub email: Option<(String, String)>,
     /// Cut at `BODY_CHARS`.
     pub body: String,
-    /// The user gave its title: it stays.
-    pub keep_title: bool,
 }
 
 impl DocText {
@@ -208,12 +204,11 @@ impl DocText {
         let name = doc.original().and_then(|original| original.name.clone());
         Self {
             id: doc.id(),
-            title: doc.title().to_string(),
-            name: name.unwrap_or_else(|| doc.title().to_string()),
+            title: doc.shown_title().into_owned(),
+            name: name.unwrap_or_else(|| doc.stored_name().to_string()),
             date: doc.date(),
             email,
             body: cut_marked(doc.content(), BODY_CHARS, CUT).into_owned(),
-            keep_title: false,
         }
     }
 

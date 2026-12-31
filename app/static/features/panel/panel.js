@@ -14,7 +14,7 @@ import { t } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { store } from '../../model/state.js';
 import {
-  assistantConversations, entities, entityById, getMeta, isAiConversation, knownThreads, parseContact,
+  assistantConversations, entities, entityById, getMeta, isAiConversation, knownThreads, ownTitleOf, parseContact,
   projects, threadMembers, threadProjects, threads,
 } from '../../model/entities.js';
 import { dayOccurrences, dayTasks, googleLocked } from '../../model/calendar.js';
@@ -302,8 +302,9 @@ function renderCardChat(controller) {
 // is its type's, a contact's its face, a button for its photo:
 // features/panel/contact-photo.js; its type in words after the title); a
 // day card's title is its occurrence's if Google gave it
-// another. A title being renamed keeps what is typed; an empty one says
-// "Untitled", and what it is for while it is typed (css/areas/panel.css).
+// another. A title being renamed keeps what is typed; without one of its own
+// it shows what names it in grey (`title`, vault.md#titles), else "Untitled",
+// and, emptied while it is typed, what it is for (css/areas/panel.css).
 // The pen is hidden for an entity the host can't write, and for an
 // occurrence's own title, which isn't the recurring event's to rename.
 function renderCardHead(controller) {
@@ -311,9 +312,9 @@ function renderCardHead(controller) {
   if (!doc) return;
   const ownTitle = controller.occurrence?.exception?.title;
   if (!controller.titleEl.hasAttribute('contenteditable')) {
-    controller.titleEl.textContent = ownTitle ?? doc.title ?? '';
+    controller.titleEl.textContent = ownTitle ?? ownTitleOf(doc);
   }
-  controller.titleEl.dataset.empty = t('untitled');
+  controller.titleEl.dataset.empty = doc.title || t('untitled');
   controller.titleEl.dataset.hint = titleHint(doc.kind);
   controller.iconEl.firstChild.setAttribute('href', docIcon(doc));
   renderPhotoButton(controller.photoBtn, doc);
@@ -326,11 +327,12 @@ function renderCardHead(controller) {
 
 // Rename `id` -- a card's entity, or the thread shown -- in place in
 // `titleEl` (`editTextInPlace`); the host writes the title (an empty one
-// removes it) and pushes the entity back. The selection stays. `focus`: the
-// options the title is focused with.
+// removes it) and pushes the entity back. It starts with what names the
+// entity, its own title or not (vault.md#titles). The selection stays.
+// `focus`: the options the title is focused with.
 function renameEntity(id, titleEl, focus) {
-  const current = () => (entities.get(id) ?? threads.get(id))?.title ?? '';
-  editTextInPlace(titleEl, current, title => setTitle(id, title), focus);
+  const entity = () => entities.get(id) ?? threads.get(id);
+  editTextInPlace(titleEl, () => ownTitleOf(entity()), title => setTitle(id, title), focus, entity()?.title ?? '');
 }
 
 // ----------------------------------------------------------------------------
@@ -855,7 +857,7 @@ function createCardHead(doc_id, thread) {
     head.addEventListener('dragstart', ev => {
       ev.dataTransfer.setData('text/plain', doc_id);
       ev.dataTransfer.setData(MEMBER_DRAG, renderedThreadId);
-      startDragPreview(ev, kindIconEl.firstChild.getAttribute('href'), titleEl.textContent, 'copyMove');
+      startDragPreview(ev, kindIconEl.firstChild.getAttribute('href'), titleEl.textContent || titleEl.dataset.empty, 'copyMove');
     });
     head.addEventListener('dragend', endDragPreview);
   }

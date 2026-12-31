@@ -171,6 +171,11 @@
   text-overflow: ellipsis;
 }
 
+.import__title::placeholder {
+  color: var(--c-label);
+  opacity: 1;
+}
+
 .import__title:hover {
   border-color: var(--c-line);
 }

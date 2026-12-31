@@ -311,7 +311,7 @@ fn masked_row(ctx: &mut Ctx, f: &Found, outcome: &mut Outcome) -> String {
     value["statement"] = Yaml::Mapping(Default::default());
     value["statement"]["transactions"] = Yaml::Sequence(vec![tx]);
     let doc = f.statement;
-    if policy::with_placeholders(&mut value, doc.id(), doc.title(), ctx.given).is_none() {
+    if policy::with_placeholders(&mut value, doc.id(), doc.stored_name(), ctx.given).is_none() {
         return format!("{handle} · its values are kept from you");
     }
     let note = context::left_out_values(doc);
