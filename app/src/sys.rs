@@ -142,6 +142,17 @@ const ZOOM_LEVELS: [f64; 17] = [
     5.0,
 ];
 
+/// The first and the last of the zoom levels, in percent.
+pub const ZOOM_RANGE: (u32, u32) = (25, 500);
+
+// ----------------------------------------------------------------------------
+/// The web view's zoom `level` in percent, as `config.yaml` keeps it: a third
+/// is 33, close enough for `Zoom::level_after`.
+pub fn zoom_percent(level: f64) -> u32 {
+    let (least, most) = ZOOM_RANGE;
+    ((level * 100.0).round() as u32).clamp(least, most)
+}
+
 // ----------------------------------------------------------------------------
 /// What the page asks of the window: what the host's own keys do
 /// (`api::window`).
@@ -202,6 +213,20 @@ mod tests {
         assert_eq!(fit(4000, 1000, 360, 508), (360, 90));
         assert_eq!(fit(100, 50, 360, 508), (100, 50));
         assert_eq!(fit(10_000, 1, 360, 508), (360, 1), "at least a pixel");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_level_kept_in_percent_steps_on_as_before() {
+        let ends = (ZOOM_LEVELS[0], ZOOM_LEVELS[ZOOM_LEVELS.len() - 1]);
+        assert_eq!((zoom_percent(ends.0), zoom_percent(ends.1)), ZOOM_RANGE);
+        for level in ZOOM_LEVELS {
+            let kept = f64::from(zoom_percent(level)) / 100.0;
+            for step in [Zoom::In, Zoom::Out] {
+                let (after, before) = (step.level_after(kept), step.level_after(level));
+                assert_eq!(zoom_percent(after), zoom_percent(before), "{level}");
+            }
+        }
     }
 
     // ------------------------------------------------------------------------

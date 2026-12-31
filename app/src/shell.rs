@@ -12,7 +12,7 @@ use crate::ai::accounts::EnvKeys;
 use crate::app::{App, Outbox, Prefs, UiQueue, UiTask};
 use crate::close;
 use crate::config::{ConfigStore, Theme, WindowState};
-use crate::sys::{Folders, Owner};
+use crate::sys::{Folders, Owner, zoom_percent};
 
 // ----------------------------------------------------------------------------
 /// The main window's title.
@@ -70,6 +70,13 @@ impl Shell {
     pub fn theme(&self) -> Theme {
         let config = self.config.borrow();
         config.as_ref().map(ConfigStore::theme).unwrap_or_default()
+    }
+
+    // ------------------------------------------------------------------------
+    /// The web view's zoom level to start with, 1.0 being 100%.
+    pub fn zoom(&self) -> f64 {
+        let config = self.config.borrow();
+        f64::from(config.as_ref().map_or(100, ConfigStore::zoom)) / 100.0
     }
 
     // ------------------------------------------------------------------------
@@ -252,6 +259,14 @@ impl Shell {
     pub fn on_window_state(&self, state: WindowState) {
         let _ = self.queue(move |app| app.save_window_state(state));
     }
+
+    // ------------------------------------------------------------------------
+    /// The page was zoomed to `level`, however: `App` persists it
+    /// (`App::save_zoom`).
+    pub fn on_zoom(&self, level: f64) {
+        let percent = zoom_percent(level);
+        let _ = self.queue(move |app| app.save_zoom(percent));
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -269,6 +284,7 @@ mod tests {
 
         let shell = Shell::new(load_config(&dir).unwrap(), Folders::in_dir(&dir));
         assert_eq!(shell.window_state(), DEFAULT_STATE);
+        assert_eq!(shell.zoom(), 1.0);
         shell.start(
             Arc::new(UiQueue::new(UiSignal::none())),
             Owner::none(),
@@ -280,9 +296,11 @@ mod tests {
             maximized: true,
         };
         shell.on_window_state(state);
+        shell.on_zoom(1.1);
 
         let shell = Shell::new(load_config(&dir).unwrap(), Folders::in_dir(&dir));
         assert_eq!(shell.window_state(), state);
+        assert_eq!(shell.zoom(), 1.1);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

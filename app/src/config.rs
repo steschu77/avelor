@@ -10,6 +10,7 @@ use av_utils::is_false;
 use serde::{Deserialize, Serialize};
 
 use crate::config::files::write_yaml;
+use crate::sys::ZOOM_RANGE;
 
 pub(crate) mod files;
 
@@ -37,6 +38,9 @@ pub struct AppConfig {
     /// The theme the user picked (`Theme::name`), else the system's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    /// The page's zoom in percent, none at 100%.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<u32>,
     /// Who the user is (`me`): contacts' ids, at most one per vault.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub me: Vec<String>,
@@ -187,6 +191,22 @@ impl ConfigStore {
     /// Remember `theme`, and write the file.
     pub fn set_theme(&mut self, theme: Theme) -> Result<()> {
         self.update(|config| config.theme = theme.name().map(str::to_string))
+    }
+
+    // ------------------------------------------------------------------------
+    /// The page's zoom in percent, within its levels whatever the file says.
+    pub fn zoom(&self) -> u32 {
+        let (least, most) = ZOOM_RANGE;
+        self.config.zoom.unwrap_or(100).clamp(least, most)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Remember the page's zoom, writing the file only if it changed.
+    pub fn set_zoom(&mut self, percent: u32) -> Result<()> {
+        if self.zoom() == percent {
+            return Ok(());
+        }
+        self.update(|config| config.zoom = (percent != 100).then_some(percent))
     }
 
     // ------------------------------------------------------------------------
@@ -396,10 +416,33 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
+    fn the_zoom_is_kept_within_its_levels() {
+        let dir = temp_dir("zoom");
+        let config_file = dir.join("config.yaml");
+        let mut config = load_config(&dir).unwrap();
+        assert_eq!(config.zoom(), 100);
+        config.set_zoom(100).unwrap();
+        assert!(!config_file.exists(), "nothing changed");
+
+        config.set_zoom(125).unwrap();
+        assert_eq!(load_config(&dir).unwrap().zoom(), 125);
+        config.set_zoom(100).unwrap();
+        let text = fs::read_to_string(&config_file).unwrap();
+        assert!(!text.contains("zoom"), "{text}");
+
+        for (stored, zoom) in [(0, 25), (9000, 500)] {
+            fs::write(&config_file, format!("zoom: {stored}\n")).unwrap();
+            assert_eq!(load_config(&dir).unwrap().zoom(), zoom);
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
     fn a_save_keeps_the_keys_it_doesnt_know() {
         let dir = temp_dir("unknown");
         let config_file = dir.join("config.yaml");
-        fs::write(&config_file, "zoom: 2\nlook:\n  theme: dark\n").unwrap();
+        fs::write(&config_file, "font: 2\nlook:\n  theme: dark\n").unwrap();
 
         let mut config = load_config(&dir).unwrap();
         let state = WindowState {
@@ -410,7 +453,7 @@ mod tests {
         config.set_window(state).unwrap();
 
         let text = fs::read_to_string(&config_file).unwrap();
-        assert!(text.contains("zoom: 2"), "{text}");
+        assert!(text.contains("font: 2"), "{text}");
         assert!(text.contains("theme: dark"), "{text}");
         assert_eq!(load_config(&dir).unwrap().window(), Some(state));
         fs::remove_dir_all(&dir).unwrap();

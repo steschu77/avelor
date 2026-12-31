@@ -14,7 +14,7 @@ use webview2_com::{
     AcceleratorKeyPressedEventHandler, CoreWebView2EnvironmentOptions,
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,
     NavigationStartingEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler,
-    WebMessageReceivedEventHandler, take_pwstr,
+    WebMessageReceivedEventHandler, ZoomFactorChangedEventHandler, take_pwstr,
 };
 use windows::Win32::Foundation::{E_POINTER, HWND};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -107,6 +107,7 @@ fn on_controller_created(hwnd: HWND, controller: ICoreWebView2Controller) -> Res
         page = window.on_controller(controller.clone(), &webview)
     });
     take_keys(hwnd, &controller)?;
+    keep_zoom(hwnd, &controller)?;
     setup(hwnd, &webview, page)
 }
 
@@ -166,6 +167,22 @@ fn take_keys(hwnd: HWND, controller: &ICoreWebView2Controller) -> Result<()> {
     }));
     let mut token: i64 = 0;
     unsafe { controller.add_AcceleratorKeyPressed(&handler, &mut token) }
+}
+
+// ----------------------------------------------------------------------------
+/// The zoom is kept however it is changed: the keys, WebView2's own
+/// Ctrl+wheel or the page (`WindowProc::on_zoomed`).
+fn keep_zoom(hwnd: HWND, controller: &ICoreWebView2Controller) -> Result<()> {
+    let handler = ZoomFactorChangedEventHandler::create(Box::new(move |sender, _| {
+        if let Some(controller) = sender {
+            let mut level = 1.0;
+            unsafe { controller.ZoomFactor(&mut level)? };
+            WindowProc::with_window(hwnd, |window| window.on_zoomed(level));
+        }
+        Ok(())
+    }));
+    let mut token: i64 = 0;
+    unsafe { controller.add_ZoomFactorChanged(&handler, &mut token) }
 }
 
 // ----------------------------------------------------------------------------

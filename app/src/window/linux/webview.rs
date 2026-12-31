@@ -44,6 +44,15 @@ pub fn create(data_dir: &Path, cache_dir: Option<&Path>, shell: &Rc<Shell>) -> w
             }
         });
     }
+    // As it was left, and kept however it is changed: the keys, Ctrl+wheel
+    // or the page.
+    webview.set_zoom_level(shell.zoom());
+    let zoomed = Rc::downgrade(shell);
+    webview.connect_zoom_level_notify(move |webview| {
+        if let Some(shell) = zoomed.upgrade() {
+            shell.on_zoom(webview.zoom_level());
+        }
+    });
     hold(&webview, shell);
     webview
 }

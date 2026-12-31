@@ -294,6 +294,13 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
+    /// Remember the page's zoom, in percent, in the app config.
+    pub fn save_zoom(&mut self, percent: u32) {
+        let saved = self.config.set_zoom(percent);
+        self.config_saved(saved);
+    }
+
+    // ------------------------------------------------------------------------
     /// Remember `root` in the app config as the vault to open at the next
     /// start (`vaults::switch_to`).
     pub fn remember_vault(&mut self, root: PathBuf) {
@@ -311,8 +318,8 @@ impl App {
 
     // ------------------------------------------------------------------------
     /// How a write of the config for a change no request asked for went (the
-    /// window's state, the vault remembered on a switch, the vault being
-    /// opened): a failure is shown in the status bar (`notice`), the error
+    /// window's state, the zoom, the vault remembered on a switch, the vault
+    /// being opened): a failure is shown in the status bar (`notice`), the error
     /// logged.
     fn config_saved(&self, saved: Result<()>) {
         if let Err(e) = saved {

@@ -137,7 +137,7 @@ mod tests {
     fn a_language_picked_is_the_next_start_s() {
         let mut h = Harness::new("set-language");
         let config = h.dir().join("config.yaml");
-        fs::write(&config, "language: tlh\nzoom: 2\n").unwrap();
+        fs::write(&config, "language: tlh\nfont: 2\n").unwrap();
         h.app.config = load_config(h.dir()).unwrap();
         let picks = [
             (
@@ -162,7 +162,7 @@ mod tests {
             assert_eq!(language["formal"], json!(args["formal"] == json!(true)));
             assert_eq!(language["run"], "en", "this run's stays");
         }
-        assert!(fs::read_to_string(&config).unwrap().contains("zoom: 2"));
+        assert!(fs::read_to_string(&config).unwrap().contains("font: 2"));
     }
 
     // ------------------------------------------------------------------------
@@ -183,7 +183,7 @@ mod tests {
     fn a_theme_picked_is_the_window_s_and_kept() {
         let mut h = Harness::new("set-theme");
         let config = h.dir().join("config.yaml");
-        fs::write(&config, "theme: sepia\nzoom: 2\n").unwrap();
+        fs::write(&config, "theme: sepia\nfont: 2\n").unwrap();
         h.app.config = load_config(h.dir()).unwrap();
         assert_eq!(h.app.config.theme(), Theme::System, "none it knows");
         h.call("set_language", json!({ "language": "de" }));
@@ -201,7 +201,7 @@ mod tests {
         assert_eq!(h.ui.theme_told(), Some(Theme::System));
         let kept = fs::read_to_string(&config).unwrap();
         assert!(
-            !kept.contains("theme") && kept.contains("zoom: 2"),
+            !kept.contains("theme") && kept.contains("font: 2"),
             "{kept}"
         );
 

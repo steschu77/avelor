@@ -251,6 +251,10 @@ impl WindowProc {
             let _ = controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
         }
         webview::set_background(&controller, self.dark());
+        // Before the page is loaded, so it holds for it.
+        if let Err(e) = unsafe { controller.SetZoomFactor(self.shell.zoom()) } {
+            log::warn!("The page's zoom could not be set: {e}");
+        }
         let ui = Arc::new(UiQueue::new(UiSignal::new(self.hwnd())));
         let owner = Owner::new(self.hwnd());
         let prefs = self
@@ -342,6 +346,12 @@ impl WindowProc {
             None => {}
         }
         LRESULT(0)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The page was zoomed to `level` (`Shell::on_zoom`).
+    pub fn on_zoomed(&self, level: f64) {
+        self.shell.on_zoom(level);
     }
 
     // ------------------------------------------------------------------------

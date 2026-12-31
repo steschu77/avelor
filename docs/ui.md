@@ -928,7 +928,8 @@ kept: the next start opens the window as it was before. Go to has it too.
 **Ctrl+Plus**, **Ctrl+Minus** and **Ctrl+0** zoom the page in, out and back
 to 100%, in a browser's steps; so do Ctrl+wheel, a pinch and Go to. The host
 takes the keys before the page: the browser's own went with its accelerator
-keys.
+keys. The zoom is kept (`config.yaml` `zoom`), in every vault: the next start
+opens the page at it. A pinch magnifies the view and isn't kept.
 
 ## Back and forward <a id="back-and-forward"></a>
 
