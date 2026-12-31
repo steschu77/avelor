@@ -395,6 +395,43 @@ fn an_item_comes_as_its_file_with_its_links_through_the_gate() {
 
 // ----------------------------------------------------------------------------
 #[test]
+fn an_attachment_and_its_email_name_each_other() {
+    let files = [
+        (
+            "Email/a.md",
+            format!("---\ntitle: Rent rise\nemail: {{}}\navelor:\n  id: {LEASE}\n---\nSee it.\n"),
+        ),
+        (
+            "Attachments/b.md",
+            format!(
+                "---\ntitle: New lease\ndocument:\n  attached-to: {LEASE}\navelor:\n  id: {DIARY}\n---\nRent.\n"
+            ),
+        ),
+    ];
+    let h = Harness::with_vault("agent-attached", &files);
+    let mut handles = Handles::default();
+    let mut get = |id: &str| {
+        let item = handles.of(Id::parse(id).unwrap());
+        call(
+            &h,
+            false,
+            &mut handles,
+            "vault_get",
+            json!({ "item": item }),
+        )
+        .0
+        .text
+    };
+    let email = get(LEASE);
+    assert!(email.contains("attached: "), "{email}");
+    assert!(!email.contains("linked from"), "{email}");
+    let bill = get(DIARY);
+    assert!(bill.contains("attached to: "), "{bill}");
+    assert!(!bill.contains("attached-to"), "the id isn't given: {bill}");
+}
+
+// ----------------------------------------------------------------------------
+#[test]
 fn related_items_come_as_rows_with_why_through_the_gate() {
     let files = [
         (

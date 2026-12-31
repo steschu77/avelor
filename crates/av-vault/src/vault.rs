@@ -701,12 +701,11 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    /// The entities linked to `id` that stand for a file
-    /// (`document.original`): an email's attachments, in the index's order.
+    /// The attachments of the email `id`, in the index's order.
     pub fn attachments_of(&self, id: Id) -> impl Iterator<Item = &Entry> {
         self.documents
             .iter()
-            .filter(move |e| e.doc.linked_to().contains(&id) && e.doc.original().is_some())
+            .filter(move |e| e.doc.attached_to() == Some(id))
     }
 
     // ------------------------------------------------------------------------

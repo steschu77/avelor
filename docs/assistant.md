@@ -135,8 +135,8 @@ now (`ai::context::describe` → `request_for`, `chat.rs`), in the system
 prompt, fresh for every request:
 
 - a document as its file: its frontmatter without ids, the source and the
-  `avelor` block, then its text, followed by the text of its attachments read
-  (`Index::attachments_of`; an email's, `email.md#attachments`), each under
+  `avelor` block, then its text, followed by the text of an email's attachments
+  read (`Index::attachments_of`, `email.md#attachments`), each under
   a line naming its file and title, an attachment not read left out;
 - a thread as its members, oldest first, each with its attachments the
   same way;
@@ -177,8 +177,8 @@ being in no entity yet.
 
 After the entity come the items related to it (`ai/related.rs`; for several,
 to any of them, each once, without those themselves), by exact
-signals only: what it links to and what links to it (not its attachments,
-whose text it holds, nor conversations), the 4 other messages of its
+signals only: the email it is attached to, what it links to and what links
+to it (not its attachments, whose text it holds, nor conversations), the 4 other messages of its
 thread nearest in date, each of its topics with the 3 other items
 nearest in date, and the 4 items nearest in date from the same sender (an
 email's address, a message's sender, a document's author; none when that
@@ -236,8 +236,8 @@ the analysis's too, call a topic a project, as the kind and the argument
   `vault.md#search`), filtered by kinds, a topic, labels and their date;
   those whose title holds the words first, then the newest; 12 rows a page;
 - `vault_get`: an item as its file, as the context gives it, a long text by
-  its sections, then its links (what it is linked to, its topics and
-  thread, its attachments, what links to it); a thread as its messages;
+  its sections, then its links (the email it is attached to, what it is linked to, its topics
+  and thread, its attachments, what links to it); a thread as its messages;
 - `vault_related`: the items related to one, as the context gives them,
   a row each with why; like a search's rows, they aren't read;
 - `vault_agenda`: the events and tasks of up to 92 days, a series on each of

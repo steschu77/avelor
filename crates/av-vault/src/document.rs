@@ -174,8 +174,8 @@ impl Document {
     /// A copy of the entity as a new one made in the app: an `id` of its own,
     /// not written yet, everything else the entity says. Its original (a
     /// contact's photo) stays the entity's alone, as two can't share one
-    /// file, and so do its star, its place in the archive and the file name
-    /// it keeps.
+    /// file, and so do the email that came with, its star, its place in the
+    /// archive and the file name it keeps.
     pub fn copied(&self) -> Self {
         let id = Id::generate();
         let mut envelope = self.envelope.clone().unwrap_or_default();
@@ -186,6 +186,7 @@ impl Document {
         envelope.archived = None;
         if let Some(document) = &mut envelope.roles.document {
             document.original = None;
+            document.attached_to = None;
         }
         if let Some(contact) = &mut envelope.roles.contact {
             contact.photo = None;
@@ -377,6 +378,12 @@ impl Document {
     /// The task this one is a subtask of (`task.subtask-of`).
     pub fn subtask_of(&self) -> Option<Id> {
         self.roles().task.as_ref().and_then(|t| t.subtask_of)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The email this one is an attachment of (`document.attached-to`).
+    pub fn attached_to(&self) -> Option<Id> {
+        self.roles().document.as_ref().and_then(|d| d.attached_to)
     }
 
     // ------------------------------------------------------------------------
@@ -702,6 +709,17 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
+    /// Make the document an attachment of `email`; the entity gets the
+    /// `document` role if it has none.
+    pub fn set_attached_to(&mut self, email: Id) {
+        let roles = &mut self.envelope_mut().roles;
+        roles
+            .document
+            .get_or_insert_with(Default::default)
+            .attached_to = Some(email);
+    }
+
+    // ------------------------------------------------------------------------
     /// Set the entity's source block (vault.md#source).
     pub fn set_source(&mut self, source: Option<Source>) {
         self.envelope_mut().source = source;
@@ -860,6 +878,7 @@ impl Document {
                 (e.rename, e.starred, e.archived),
                 task.and_then(|t| t.list),
                 task.and_then(|t| t.subtask_of),
+                e.roles.document.as_ref().and_then(|d| d.attached_to),
                 e.source.clone(),
             )
         };
@@ -1327,6 +1346,7 @@ mod tests {
             ("topics: [Kitchen]\n", "topics"),
             ("topics: Kitchen\n", "topics"),
             ("linked-to: Kitchen\n", "linked-to"),
+            ("document:\n  attached-to: Kitchen\n", "document"),
             ("message:\n  threads: x\n", "message"),
             ("via: mail\n", "via: no source is called"),
             ("via: 3\n", "via"),

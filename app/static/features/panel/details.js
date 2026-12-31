@@ -85,6 +85,8 @@ export function renderCardDetails(row, doc, occurrence = null) {
   if (takesPeople(doc)) messageFields(doc, add, shows);
   if (takesType(doc) && doc.writable && shows('type')) add(t('props.type'), docTypeField(doc));
   else if (takesType(doc) && doc.type) add(t('props.type'), doc.type);
+  const email = entities.get(doc?.document?.['attached-to']);
+  if (email) add(t('props.attached_to'), entityChip(email.doc_id, email.title || t('untitled')));
   if (doc?.document?.original) add(t('props.file'), ...originalField(doc));
   if (doc?.contact) {
     contactFields(doc, add, {

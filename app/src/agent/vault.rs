@@ -305,6 +305,8 @@ fn section(body: &str, wanted: Option<&str>) -> Result<String, Outcome> {
 fn links(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome) -> Vec<String> {
     let index = ctx.index;
     let mut linked: Vec<(&str, &Document)> = Vec::new();
+    let email = doc.attached_to().and_then(|id| index.entry(&id));
+    linked.extend(email.map(|e| ("attached to", e.doc())));
     let to = doc.linked_to().iter().filter_map(|id| index.entry(id));
     linked.extend(to.map(|e| ("linked to", e.doc())));
     for topic in doc.topics() {

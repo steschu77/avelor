@@ -12,7 +12,7 @@ use super::answer::{
     CHECKS_PER_EMAIL, FoundTask, Lite, Medium, POINT_CHARS, TITLE_CHARS, parse, parse_document,
 };
 use super::apply::{apply_document, apply_lite, medium_messages};
-use super::context::{BODY_CHARS, Context, DocText, EmailText, context};
+use super::context::{BODY_CHARS, Context, DocText, EmailText, attachment_texts, context};
 use super::request::{
     DOCUMENT_MEDIUM_SHAPE, DOCUMENT_SHAPE, LITE_SHAPE, LITE_TOKENS, MEDIUM_SHAPE, MEDIUM_TOKENS,
     again, document_request, request_for,
@@ -933,7 +933,7 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
     let account = format!("id: {OLLAMA_ID}\nollama:\n  address: {address}\n  offered: [m]\n");
     let bill = Id::generate();
     let attachment = format!(
-        "---\ndate: 2026-10-12T09:30:00Z\nlinked-to: {EMAIL_ID}\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\nvia:\n  remote:\n    message-id: <m1@x>\navelor:\n  id: {bill}\n---\nBetrag: 42,00 EUR\n"
+        "---\ndate: 2026-10-12T09:30:00Z\ndocument:\n  attached-to: {EMAIL_ID}\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\nvia:\n  remote:\n    message-id: <m1@x>\navelor:\n  id: {bill}\n---\nBetrag: 42,00 EUR\n"
     );
     let files = [
         (".avelor/accounts/ollama.yaml", account),
@@ -978,6 +978,33 @@ fn a_email_and_its_attachment_are_analysed_in_one_job() {
         !h.vault().join("Conversations").exists(),
         "Medium writes no conversation for an attachment, nor for this email"
     );
+}
+
+// ----------------------------------------------------------------------------
+#[test]
+fn only_an_attachment_is_analysed_with_its_email() {
+    let (bill, scan) = (Id::generate(), Id::generate());
+    let file = |id: Id, link: &str, attached: &str| {
+        format!(
+            "---\n{link}document:\n{attached}  original:\n    file: {id}.pdf\navelor:\n  id: {id}\n---\nText\n"
+        )
+    };
+    let (link, attached) = (
+        format!("linked-to: {EMAIL_ID}\n"),
+        format!("  attached-to: {EMAIL_ID}\n"),
+    );
+    let files = [
+        ("Email/a.md", email_file(EMAIL_ID, "Abschlag", "")),
+        ("Attachments/r.md", file(bill, "", &attached)),
+        ("Scans/s.md", file(scan, &link, "")),
+    ];
+    let h = Harness::with_vault("analysis-attached", &files);
+    let index = h.app.vault.index();
+    let of = |id: Id| DocText::of(index, index.get(&id).unwrap()).email;
+    assert_eq!(of(bill).unwrap().0, "Abschlag");
+    assert_eq!(of(scan), None, "a scan linked to an email is no attachment");
+    let email = Id::parse(EMAIL_ID).unwrap();
+    assert_eq!(attachment_texts(index, email, |_| true).len(), 1);
 }
 
 // ----------------------------------------------------------------------------
@@ -1651,7 +1678,7 @@ fn a_cloud_model_switched_to_gets_nothing_kept_for_this_pc() {
         "id: {OLLAMA_ID}\nollama:\n  address: http://127.0.0.1:9\n  offered: [m, 'big:cloud']\n"
     );
     let bill = format!(
-        "---\ntitle: Rechnung\nlinked-to: {EMAIL_ID}\ndocument:\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\navelor:\n  id: {}\n  classification: local\n---\nBetrag: 42,00 EUR\n",
+        "---\ntitle: Rechnung\ndocument:\n  attached-to: {EMAIL_ID}\n  original:\n    file: r.pdf\n    name: Rechnung.pdf\navelor:\n  id: {}\n  classification: local\n---\nBetrag: 42,00 EUR\n",
         Id::generate()
     );
     let files = [

@@ -403,7 +403,7 @@ so is the Timeline's.
 - **Files**: signs right after the title, before the read-only tag, say
   what files a row has (`showFiles`, `features/lenses/files.js`, shared with
   the Timeline); a long title is cut before them. They are the
-  paper clip for attachments (`attachmentsOf`, `model/links.js`), its
+  paper clip for an email's attachments (`attachmentsOf`, `model/links.js`), its
   tooltip their number, and the symbol of a document's original
   (`vault.md#document`: a PDF's, an image's, else a plain document's,
   `fileIcon`), its tooltip the file's name and size; both, the clip first,

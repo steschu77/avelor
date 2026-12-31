@@ -1,5 +1,5 @@
 import { equal, test } from './harness.js';
-import { heldLink, linksOf, parentTask, takesSubtasks } from '../../static/model/links.js';
+import { attachmentsOf, heldLink, linksOf, parentTask, takesSubtasks } from '../../static/model/links.js';
 import { entities } from '../../static/model/entities.js';
 import { put, remove, vault } from './vault.js';
 
@@ -8,10 +8,10 @@ const from = id => linksOf(id).from;
 
 test('a link shows on both sides', () => {
   vault(doc('a', 'b'), doc('b'), doc('c'));
-  equal(linksOf('a'), { to: ['b'], from: [], items: [], subtasks: [] });
-  equal(linksOf('b'), { to: [], from: ['a'], items: [], subtasks: [] });
-  equal(linksOf('c'), { to: [], from: [], items: [], subtasks: [] });
-  equal(linksOf('nowhere'), { to: [], from: [], items: [], subtasks: [] });
+  equal(linksOf('a'), { to: ['b'], from: [], items: [], subtasks: [], attachments: [] });
+  equal(linksOf('b'), { to: [], from: ['a'], items: [], subtasks: [], attachments: [] });
+  equal(linksOf('c'), { to: [], from: [], items: [], subtasks: [], attachments: [] });
+  equal(linksOf('nowhere'), { to: [], from: [], items: [], subtasks: [], attachments: [] });
 });
 
 test('those that link to it come newest first, threads last', () => {
@@ -37,9 +37,21 @@ test('an entity links to several, each shown from its side', () => {
 test('a subtask is one of its task, and no link', () => {
   const task = (id, of) => ({ id, kind: 'task', title: id, date: '2026-12-01', linked_to: [], task: { ...(of && { 'subtask-of': of }) } });
   vault(task('move'), task('van', 'move'), task('lost', 'gone'), doc('a'));
-  equal(linksOf('move'), { to: [], from: [], items: [], subtasks: ['van'] });
+  equal(linksOf('move'), { to: [], from: [], items: [], subtasks: ['van'], attachments: [] });
   equal(['move', 'van', 'lost', 'a'].map(id => parentTask(entities.get(id))?.doc_id ?? null), [null, 'move', null, null]);
   equal(['move', 'van', 'lost', 'a'].map(id => takesSubtasks(entities.get(id))), [true, false, false, false]);
+});
+
+test('an attachment is its email\'s, and no link; a scan linked to it is a link', () => {
+  const file = (id, email, to, date) => ({ ...doc(id, to, date), document: { ...(email && { 'attached-to': email }), original: { file: `${id}.pdf` } } });
+  vault({ id: 'mail', kind: 'email', title: 'Bill', date: '2026-12-01', linked_to: [], email: {} }, doc('house'),
+    file('old', 'mail', [], '2026-11-01'), file('new', 'mail', 'house', '2026-12-01'), file('scan', null, 'mail'), file('lost', 'gone'));
+  const attached = id => attachmentsOf(id).map(doc => doc.doc_id);
+  equal(attached('mail'), ['new', 'old']);
+  equal(linksOf('mail').from, ['scan']);
+  equal([linksOf('new').to, linksOf('old').to], [['house'], []]);
+  equal([from('house'), attached('house')], [['new'], []]);
+  equal(attached('lost'), []);
 });
 
 test('a transaction links its statement to what it names', () => {

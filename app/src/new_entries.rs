@@ -203,6 +203,13 @@ mod tests {
         h.edit(ids[0], json!({ "link": { "add": id } }));
         assert_eq!(shape(&leave(&mut h)), ["reply"]);
         assert_eq!(made(&h).len(), 1);
+
+        // An attachment that names it keeps it too.
+        let id = opened(&mut h, NOTE(), json!({}));
+        let roles = json!({ "document": { "attached-to": id } });
+        h.call("create_entity", json!({ "roles": roles, "title": "Bill" }));
+        assert_eq!(shape(&leave(&mut h)), ["reply"]);
+        assert_eq!(made(&h).len(), 3);
     }
 
     // ------------------------------------------------------------------------

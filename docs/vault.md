@@ -322,9 +322,10 @@ The `date` field carries a date, or a date-time in UTC.
 
 `linked-to` links the entity to others it belongs with: a task
 to the letter it originates from, an event to its booking confirmation, a
-reply to the letter it answers, a conversation to the document it discusses, an
-attachment to its email. Any entity can carry links; removing the last one
-removes the key. The other side is
+reply to the letter it answers, a conversation to the document it discusses, a
+scan of a passport to its holder. Any entity can carry links; removing the last
+one removes the key. An attachment names its email by a key of its own
+(`vault.md#document`). The other side is
 derived, never stored: an entity is *linked from* every entity whose
 `linked-to` names it. Deleting an entity leaves the links to it in place,
 so restoring it from `.trash` brings them back; a link to an id that isn't
@@ -479,6 +480,7 @@ fields:
 
 * `type`: string,
 * `author`: ContactRef,
+* `attached-to`: [Entity ID], the email its file came with,
 * `original`: the file the document stands for.
 
 **Type** — *what does the user call it?* A free-text label such as
@@ -489,6 +491,12 @@ gets the role for a type (on its card, or from the email analysis,
 `email.md#analysis`), beside its `email` block, and loses it with
 the type when nothing else is in it; its kind stays a mail's
 (`vault.md#kind-derivation`).
+
+**Attached to** — an attachment names its email, and only the email fetch
+writes it (`email.md#attachments`); the other side, an email's attachments,
+is derived. It is a fact, not a link: what else the attachment belongs with,
+such as the contract a bill is for, goes into its `linked-to`. Deleting
+the email leaves its attachments and their `attached-to`.
 
 **Original** — a file that isn't markdown, such as an email's attachment
 or a scan (a document of several scanned images keeps a PDF of them),
@@ -504,6 +512,7 @@ next to the document's own file:
 
 ```yaml
 document:
+  attached-to: 01a0c33f-4a20-74d4-bcd3-7cf22e58f379
   original:
     file: 20261012T0930.rechnung-oktober.ab12.doc.pdf
     name: Rechnung_Oktober.pdf
@@ -1298,7 +1307,7 @@ its story in `tools/forge/story.md`) shows the model in use:
 | `Topics/…c947.tpc.md` | topic | `topic`, `created` | a trip (`blueprint: travel`): its dates set, the travelers as contacts, a payment to make |
 | `Topics/…8b55.tpc.md` | topic | `topic`, `created` | a trip sketched: the window, the length, the stops |
 | `Calendar/Family/…4481.evt.md` | event | `event`, `remote` | a flight: `type`, `by`, `booking`, its arrival in its own zone |
-| `Attachments/…c7c2.doc.md` | document | `document`, `remote` | an attachment: its `original` beside it, `linked-to` its email |
+| `Attachments/…c7c2.doc.md` | document | `document`, `remote` | an attachment: its `original` beside it, `attached-to` its email |
 | `Calendar/…d6f1.cal.yaml` | calendar | `calendar`, `remote` | a work calendar (`work-of`) |
 
 These are the ID card thread's entities, then the trips'; the whole vault

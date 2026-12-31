@@ -1771,6 +1771,7 @@
   "props.amount": "Importe",
   "props.arrives": "Llega",
   "props.assignee": "Responsable",
+  "props.attached_to": "Adjunto de",
   "props.author": "Autor",
   "props.balance": "Saldo",
   "props.bank": "Banco",

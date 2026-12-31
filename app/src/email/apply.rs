@@ -119,8 +119,8 @@ pub(super) fn apply_email(
 }
 
 // ----------------------------------------------------------------------------
-/// Write each of `parts` that `to.email` has no document for yet -- one
-/// linked to it whose original has the part's name and size -- as a
+/// Write each of `parts` that `to.email` has no document for yet -- an
+/// attachment whose original has the part's name and size -- as a
 /// document with its original in `Attachments/`, each in a vault edit of
 /// its own, the file marked as downloaded (`sys::mark_downloaded`). A part
 /// that fails is logged and counted; the others are still written. The
@@ -161,7 +161,7 @@ fn save_attachments(app: &mut App, to: &AttachedTo, parts: Vec<email::Attachment
 }
 
 // ----------------------------------------------------------------------------
-/// The name and size of each original of the documents linked to `email`.
+/// The name and size of each original of `email`'s attachments.
 fn saved_originals(index: &Index, email: Id) -> HashSet<(String, u64)> {
     index
         .attachments_of(email)
@@ -173,7 +173,7 @@ fn saved_originals(index: &Index, email: Id) -> HashSet<(String, u64)> {
 }
 
 // ----------------------------------------------------------------------------
-/// The documents linked to `email` that have an original and no text yet.
+/// The attachments of `email` without text yet.
 fn unread_originals(index: &Index, email: Id) -> Vec<Id> {
     index
         .attachments_of(email)

@@ -77,7 +77,7 @@ def build(f):
               topics=topics, tags=tags, starred=starred, id=id, linked=linked)
         for name, data in files:
             f.ent(f'{key}/{name}', 'Attachments', None, date,
-                  f.remote(account, *props), {'document': {}}, linked=key, original=(name, data))
+                  f.remote(account, *props), {'document': {}}, attached=key, original=(name, data))
 
     replied = {}  # by mail, the message ids of its replies' `references`
 

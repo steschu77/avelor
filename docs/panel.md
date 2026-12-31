@@ -117,12 +117,13 @@ holds `selected_entity`, `selected_thread`, `selected_transaction`,
 - its topic and label chips on one line, with the "+" menu that adds
   either (`panel.md#labels`, `panel.md#topics`), and its link chips
   (`panel.md#links`);
-- its attachments: the documents linked to it that stand for a file, an
-  email's attachments (`attachmentsOf`), a row each with the file
+- an email's attachments (`attachmentsOf`; `document.attached-to`,
+  `vault.md#document`), a row each with the file
   type's icon, the title, which selects the document, the size, and Open;
   a double-click on the row opens the file too (`open_file`, refused for
   anything but a PDF or an image). Refreshed on `entities_rev` with the links; hidden
-  without any;
+  without any. An attachment's card names its email in its details, "Attached
+  to", a chip that selects it, without ×;
 - an editing toolbar right above its content (cloned from
   `#editor-toolbar-template`), and its own `createEditor()` instance;
 - its content, with its pen at the end of its first line
@@ -522,8 +523,7 @@ other side is derived (`linksOf`, `model/links.js`).
 
 - A card lists its links as chips below its labels (`renderCardLinks`,
   `features/panel/panel.js`): those it links to first, then those that link to
-  it, but the conversations about the card, which the Conversation tab lists, and
-  its attachments, which have their own block (`panel.md#cards`). A
+  it, but the conversations about the card, which the Conversation tab lists. A
   click selects the other entity, × removes the link (on an entity the app
   can't write, there is none). The chips are refreshed on `entities_rev`
   without rebuilding the card; the one pressed or focused stays usable, as

@@ -112,8 +112,9 @@ pub fn related(index: &Index, id: Id, own: &Own) -> Vec<(Id, Why)> {
         .flat_map(|m| m.threads.clone())
         .collect();
     let mut linked: Vec<&Entry> = doc
-        .linked_to()
+        .attached_to()
         .iter()
+        .chain(doc.linked_to())
         .filter_map(|to| index.entry(to))
         .collect();
     linked.extend(doc.topics().iter().filter_map(|topic| index.entry(topic)));
@@ -123,11 +124,7 @@ pub fn related(index: &Index, id: Id, own: &Own) -> Vec<(Id, Why)> {
         .all()
         .iter()
         .filter(|e| e.doc().linked_to().contains(&id));
-    found.add(
-        nearest(from.filter(|e| e.doc().original().is_none()), date),
-        Why::Linked,
-        MOST,
-    );
+    found.add(nearest(from, date), Why::Linked, MOST);
     for thread in &threads {
         found.add(
             nearest(index.thread_members(thread), date),
@@ -165,7 +162,9 @@ impl Found {
         for entry in entries {
             let id = entry.doc().id();
             let known = id == self.item || self.list.iter().any(|(found, _)| *found == id);
-            if added == most || known || entry.doc().roles().conversation.is_some() {
+            let attached = entry.doc().attached_to() == Some(self.item);
+            let conversation = entry.doc().roles().conversation.is_some();
+            if added == most || known || attached || conversation {
                 continue;
             }
             self.list.push((id, why));
@@ -236,7 +235,7 @@ mod tests {
     /// An email about a note, in a thread and a topic, with a task linked
     /// to it, an attachment, a conversation; the thread's and the topic's
     /// other items, and mail from the same sender, at various days.
-    fn vault() -> (Harness, HashMap<&'static str, Id>) {
+    fn vault(name: &str) -> (Harness, HashMap<&'static str, Id>) {
         let mut ids: HashMap<&'static str, Id> = HashMap::new();
         let mut id = |key: &'static str| *ids.entry(key).or_insert_with(Id::generate);
         let mut files = vec![
@@ -267,8 +266,15 @@ mod tests {
             (
                 "Attachments/a.md".to_string(),
                 format!(
-                    "---\ntitle: Scan\nlinked-to: {ITEM}\ndocument:\n  original:\n    file: a.pdf\navelor:\n  id: {}\n---\nScanned.\n",
+                    "---\ntitle: Bill\ntopics: {TOPIC}\ndocument:\n  attached-to: {ITEM}\n  original:\n    file: a.pdf\navelor:\n  id: {}\n---\nScanned.\n",
                     id("attachment")
+                ),
+            ),
+            (
+                "Scans/s.md".to_string(),
+                format!(
+                    "---\ntitle: Scan\nlinked-to: {NOTE}\ndocument:\n  original:\n    file: s.pdf\navelor:\n  id: {}\n---\nScanned.\n",
+                    id("scan")
                 ),
             ),
             (
@@ -321,13 +327,13 @@ mod tests {
             let mail = mail(id(key), day, "NOTICES <notices@example.com>", "");
             files.push((format!("Mail/{key}.md"), mail));
         }
-        (Harness::with_vault("related", &files), ids)
+        (Harness::with_vault(name, &files), ids)
     }
 
     // ------------------------------------------------------------------------
     #[test]
     fn related_are_linked_then_thread_topic_and_sender_nearest_first() {
-        let (h, ids) = vault();
+        let (h, ids) = vault("related");
         let index = h.app.vault.index();
         let item = Id::parse(ITEM).unwrap();
         let parse = |id: &str| Id::parse(id).unwrap();
@@ -362,6 +368,19 @@ mod tests {
             "{found:?}"
         );
         assert_eq!(found.len(), 11);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn an_attachment_relates_to_its_email_and_a_scan_to_what_it_is_linked_to() {
+        let (h, ids) = vault("related-attached");
+        let index = h.app.vault.index();
+        let (item, note) = (Id::parse(ITEM).unwrap(), Id::parse(NOTE).unwrap());
+        let found = related(index, ids["attachment"], &Own::default());
+        assert_eq!(found[0], (item, Why::Linked));
+        let found = related(index, note, &Own::default());
+        assert!(found.contains(&(ids["scan"], Why::Linked)), "{found:?}");
+        assert!(found.contains(&(item, Why::Linked)), "{found:?}");
     }
 
     // ------------------------------------------------------------------------

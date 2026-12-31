@@ -81,7 +81,7 @@ pub(super) struct AttachedTo<'a> {
 
 // ----------------------------------------------------------------------------
 /// A new document for an attached file (email.md#attachments): dated as its
-/// email, linked to it, its source the email's. Its original, which names it,
+/// email, attached to it, its source the email's. Its original, which names it,
 /// is set when it is written (`Index::create_with_original`).
 pub(super) fn attachment_entity(to: &AttachedTo) -> Document {
     let roles = Roles {
@@ -97,7 +97,7 @@ pub(super) fn attachment_entity(to: &AttachedTo) -> Document {
         FileFormat::Markdown,
     );
     doc.set_date(to.date);
-    doc.add_link(to.email);
+    doc.set_attached_to(to.email);
     doc
 }
 

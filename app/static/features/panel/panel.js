@@ -180,8 +180,7 @@ function renameTopicChips() {
 // ----------------------------------------------------------------------------
 // Fill `row` with the links of the card `doc_id`, as `linkChip`s: those
 // it links to, then those linking to it -- but the conversations about it, which
-// the Conversation tab lists, and its attachments, which have a block of
-// their own (`renderCardAttachments`). An x where the entity holding the
+// the Conversation tab lists. An x where the entity holding the
 // link can be written; none on a transaction, whose chip selects it. Drawn as
 // the chips above; the row is hidden while empty.
 function renderCardLinks(doc_id, row) {
@@ -191,8 +190,7 @@ function renderCardLinks(doc_id, row) {
   const add = (key, id, options) => rows.push([key, linkChip(id, { key, ...options })]);
   for (const id of to) add(`to:${id}`, id, { onRemove: writable(doc_id) ? () => removeLink(doc_id, id) : null });
   for (const id of from) {
-    const doc = entities.get(id);
-    if (isAiConversation(doc) || doc?.document?.original) continue;
+    if (isAiConversation(entities.get(id))) continue;
     add(`from:${id}`, id, { incoming: true, onRemove: writable(id) ? () => removeLink(id, doc_id) : null });
   }
   items.forEach((item, i) => add(`item:${item.doc_id}:${item.transaction ?? `at-${i}`}`, item.doc_id, {
@@ -212,7 +210,7 @@ function renderCardLinks(doc_id, row) {
 function renderCardAttachments(doc_id, block) {
   const rows = [];
   for (const doc of attachmentsOf(doc_id)) {
-    const { id, document: { original } } = doc;
+    const { id, document: { original = {} } } = doc;
     const name = original.name ?? original.file ?? '';
     const row = newEl('div', 'msg__attachment');
     row.title = t('panel.double_click_open', { name });

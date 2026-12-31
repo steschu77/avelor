@@ -1698,6 +1698,7 @@
   "props.amount": "Amount",
   "props.arrives": "Arrives",
   "props.assignee": "Assignee",
+  "props.attached_to": "Attached to",
   "props.author": "Author",
   "props.balance": "Balance",
   "props.bank": "Bank",

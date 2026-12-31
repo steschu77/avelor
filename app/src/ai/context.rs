@@ -295,8 +295,8 @@ fn frontmatter(doc: &Document, topics: &[String]) -> String {
 // ----------------------------------------------------------------------------
 /// The entity's frontmatter as the model sees it: `title` as its title, date, labels, the
 /// topics by title, its role blocks and other keys -- without what only
-/// the app reads (`linked-to`, the source with its remote ids, the `avelor`
-/// block, thread ids and a conversation).
+/// the app reads (`linked-to`, the email it is attached to, the source with
+/// its remote ids, the `avelor` block, thread ids and a conversation).
 fn given(doc: &Document, title: &str, topics: &[String]) -> Envelope {
     let mut envelope: Envelope = doc.envelope().cloned().unwrap_or_default();
     envelope.title = Some(title.to_string()).filter(|title| !title.is_empty());
@@ -314,6 +314,9 @@ fn given(doc: &Document, title: &str, topics: &[String]) -> Envelope {
     }
     let roles = &mut envelope.roles;
     roles.conversation = None;
+    if let Some(document) = &mut roles.document {
+        document.attached_to = None;
+    }
     if let Some(message) = &mut roles.message {
         message.threads.clear();
         if message.is_empty() {
@@ -515,7 +518,7 @@ Please pay 40 EUR by Friday.
         let attachment = |file: &str, name: &str, body: &str| {
             let id = Id::generate();
             let text = format!(
-                "---\ntitle: Rechnung\nlinked-to: {email_id}\ndocument:\n  original:\n    file: {file}\n    name: {name}\navelor:\n  id: {id}\n---\n{body}"
+                "---\ntitle: Rechnung\ndocument:\n  attached-to: {email_id}\n  original:\n    file: {file}\n    name: {name}\navelor:\n  id: {id}\n---\n{body}"
             );
             (format!("Attachments/{file}.md"), text)
         };
@@ -528,6 +531,13 @@ Please pay 40 EUR by Friday.
             ),
             attachment("r.pdf", "Rechnung.pdf", "Betrag: 40 EUR\n"),
             attachment("s.jpg", "Scan.jpg", ""),
+            (
+                "Scans/p.md".to_string(),
+                format!(
+                    "---\ntitle: Pass\nlinked-to: {email_id}\ndocument:\n  original:\n    file: p.pdf\navelor:\n  id: {}\n---\nPassport number\n",
+                    Id::generate()
+                ),
+            ),
         ];
         let h = crate::testing::Harness::with_vault("context-attachments", &files);
         let gate = Gate {
@@ -553,6 +563,14 @@ Please pay 40 EUR by Friday.
             !text.contains("Scan.jpg"),
             "one without text is left out: {text}"
         );
+        assert!(
+            !text.contains("Passport"),
+            "a link is no attachment: {text}"
+        );
+        let index = h.app.vault.index();
+        let bill = index.attachments_of(Id::parse(email_id).unwrap()).next();
+        let given = frontmatter(bill.unwrap().doc(), &[]);
+        assert!(!given.contains("attached-to"), "{given}");
     }
 
     // ------------------------------------------------------------------------

@@ -146,8 +146,8 @@ impl EmailText {
 }
 
 // ----------------------------------------------------------------------------
-/// What goes with the email `email` of its attachments: the documents linked
-/// to it that have an original and text, each with the name its file came
+/// What goes with the email `email` of its attachments: those that have an
+/// original and text, each with the name its file came
 /// with and its text cut at `ATTACHMENT_CHARS`; the first
 /// `ATTACHMENTS_SENT`; one `reads` says no to is left out.
 pub(super) fn attachment_texts(
@@ -182,7 +182,7 @@ pub struct DocText {
     /// Its date when the analysis was planned: its email's, for an
     /// attachment just saved.
     pub date: Option<DateTime>,
-    /// The subject and sender of the email it is linked to; `None` for a
+    /// The subject and sender of the email it is attached to; `None` for a
     /// scan.
     pub email: Option<(String, String)>,
     /// Cut at `BODY_CHARS`.
@@ -193,16 +193,13 @@ pub struct DocText {
 
 impl DocText {
     // ------------------------------------------------------------------------
-    /// `doc`, with the first email of `index` it is linked to if it is an
-    /// attachment.
+    /// `doc`, with the email of `index` it is an attachment of.
     pub fn of(index: &Index, doc: &Document) -> Self {
-        let linked = doc.linked_to().iter().filter_map(|id| index.get(id));
-        let email = { linked }
-            .find(|to| to.roles().email.is_some())
-            .map(|email| {
-                let email = EmailText::of(email);
-                (email.subject, email.from)
-            });
+        let email = doc.attached_to().and_then(|id| index.get(&id));
+        let email = email.map(|email| {
+            let email = EmailText::of(email);
+            (email.subject, email.from)
+        });
         let name = doc.original().and_then(|original| original.name.clone());
         Self {
             id: doc.id(),

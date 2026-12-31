@@ -500,7 +500,7 @@ mod tests {
         let (id, to) = (Id::generate(), Id::generate());
         let text = format!(
             "---\ntitle: Lease\nlinked-to: {to}\ndocument:\n  type: contract\n\
-             \x20 original:\n    file: lease.pdf\nplate: HH-AB 12\nvia: scan\navelor:\n\
+             \x20 attached-to: {to}\n  original:\n    file: lease.pdf\nplate: HH-AB 12\nvia: scan\navelor:\n\
              \x20 id: {id}\n  starred: true\n  classification: sealed\n---\nText\n"
         );
         let mut h = Harness::with_vault("conflict-copy", &[("Documents/lease.md", text)]);
@@ -518,7 +518,13 @@ mod tests {
         ] {
             assert!(kept.contains(said), "{said}: {kept}");
         }
-        for not_its_own in ["original", "starred", "scan:", &id.to_string()] {
+        for not_its_own in [
+            "original",
+            "attached-to",
+            "starred",
+            "scan:",
+            &id.to_string(),
+        ] {
             assert!(!kept.contains(not_its_own), "{not_its_own}: {kept}");
         }
     }

@@ -358,6 +358,13 @@ pub struct Document {
     pub doc_type: Option<DocType>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<ContactRef>,
+    /// The email its file came with.
+    #[serde(
+        rename = "attached-to",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub attached_to: Option<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original: Option<Original>,
     #[serde(flatten)]
@@ -2420,6 +2427,15 @@ contact:
         assert_eq!(env.linked_to, [Id::parse(ID).unwrap()]);
         assert!(env.extra.is_empty());
         assert_eq!(env.compose().unwrap(), yaml);
+
+        // An attachment names its email in its block, which is no link.
+        let attached =
+            format!("document:\n  type: bill\n  attached-to: {ID}\n  original:\n    file: a.pdf\n");
+        let env = Envelope::parse(&attached).unwrap();
+        let document = env.roles.document.as_ref().unwrap();
+        assert_eq!(document.attached_to, Some(Id::parse(ID).unwrap()));
+        assert!(env.linked_to.is_empty());
+        assert_eq!(env.compose().unwrap(), attached);
 
         // Only the top level is read; in a role block it is a key the app
         // doesn't know.

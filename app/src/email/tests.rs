@@ -262,7 +262,7 @@ fn the_wanted_attachments_are_kept_by_pattern_size_and_kind() {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn an_attachment_becomes_a_document_linked_to_its_email() {
+fn an_attachment_becomes_a_document_attached_to_its_email() {
     let (account, email) = (connected_id(), Id::generate());
     let date = DateTime::from_unix_millis(1_790_000_000_000);
     let to = AttachedTo {
@@ -274,7 +274,8 @@ fn an_attachment_becomes_a_document_linked_to_its_email() {
     };
     let doc = attachment_entity(&to);
     assert_eq!(doc.title(), "", "its file names it");
-    assert_eq!((doc.date(), doc.linked_to()), (Some(date), &[email][..]));
+    assert_eq!((doc.date(), doc.attached_to()), (Some(date), Some(email)));
+    assert!(doc.linked_to().is_empty());
     assert_eq!(doc.kind(), DocumentType::Document);
     let Some(Source::Remote(remote)) = doc.source() else {
         panic!("{:?}", doc.source());
@@ -301,7 +302,8 @@ fn applying_saves_each_attachment_once_beside_its_document() {
     let sent = parse(&h.take());
     assert_eq!(shape(&sent), ["entity", "entity"], "{sent:?}");
     let doc = &sent[1]["data"];
-    assert_eq!(doc["linked_to"], json!([email]));
+    assert_eq!(doc["document"]["attached-to"], json!(email));
+    assert_eq!(doc["linked_to"], json!([]));
     assert!(
         doc["path"].as_str().unwrap().starts_with("Attachments"),
         "{doc}"
@@ -315,7 +317,13 @@ fn applying_saves_each_attachment_once_beside_its_document() {
     assert!(path.starts_with(h.vault().join("Attachments")));
 
     // A replaced email gets only what it doesn't have yet, and names
-    // what it has without text, to be read.
+    // what it has without text, to be read; an attachment linked to
+    // something else is still its own.
+    let contract = json!({ "roles": { "document": {} }, "title": "Contract" });
+    let made = h.call("create_entity", contract);
+    let contract = &made.iter().find(|m| m["ev"] == "entity").unwrap()["data"]["id"];
+    let sent = h.edit(id, json!({ "link": { "add": contract } }));
+    assert_eq!(sent[0]["data"]["linked_to"], json!([contract]));
     let (stored, saved) = apply_email(&mut h.app, account, "g1", attached(), true).unwrap();
     let unread = Saved {
         unread: vec![id],

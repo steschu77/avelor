@@ -1693,6 +1693,7 @@
   "props.amount": "Betrag",
   "props.arrives": "Ankunft",
   "props.assignee": "Zuständig",
+  "props.attached_to": "Anhang von",
   "props.author": "Verfasser",
   "props.balance": "Saldo",
   "props.bank": "Bank",

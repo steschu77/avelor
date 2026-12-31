@@ -191,9 +191,10 @@ class Forge:
 
     # -- entities ------------------------------------------------------------
     def ent(self, key, folder, title, date, source, roles, body=None, fmt='md',
-            topics=(), tags=(), linked=None, starred=None, archived=None, rename=None,
+            topics=(), tags=(), linked=None, attached=None, starred=None, archived=None, rename=None,
             classification=None, extra=None, id=None, id_at=None, filename=None, original=None, **opts):
-        """original: the file a document stands for, as (its name, its bytes)."""
+        """original: the file a document stands for, as (its name, its bytes);
+        attached: the email it came with."""
         eid = self.fixed_id(key, id) if id else self.new_id(key, id_at or self.id_time(date))
         fields = {}
         if title is not None:
@@ -206,6 +207,8 @@ class Forge:
             fields['topics'] = [Ref(p) for p in topics]
         if linked:
             fields['linked-to'] = Ref(linked)
+        if attached:
+            roles['document']['attached-to'] = Ref(attached)
         for role in ROLE_ORDER:
             if role in roles:
                 fields[role] = roles[role]

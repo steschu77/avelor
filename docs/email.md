@@ -87,7 +87,7 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
   `.eml` for an attached email). The email's text still names every attached
   file at its end.
 - **Where**: a document per file in `Attachments/`, with the file beside it
-  as its original (`vault.md#document`): `linked-to` the email, its source
+  as its original (`vault.md#document`): `attached-to` the email, its source
   the email's (`remote:` with its account, `message-id` and `gmail-id`),
   without a title (its file names it, `vault.md#titles`), dated as the email,
   its text empty. Each is written in a vault edit of its own after its email; on
@@ -95,7 +95,7 @@ types listed (`*.pdf *.jpg *.jpeg *.png` at first; patterns as a watch's,
   Office's Protected View treat it as downloaded
   (`architecture.md#platforms`).
 - **Once**: an email whose body is replaced gets only the files it doesn't
-  have yet (no document linked to it has an original of the same name and
+  have yet (no attachment of it has an original of the same name and
   size). The email lookups (`KnownEmails`, the replace's) take emails only,
   so an attachment, which names its email's message too, is never taken for
   it.

@@ -1470,14 +1470,16 @@ fn a_mails_attachments_are_the_documents_linked_to_it_with_an_original() {
         .unwrap();
     let document = |title: &str| original_vault(title).2;
     let mut bill = document("Rechnung");
-    bill.add_link(email);
+    bill.set_attached_to(email);
+    let house = Id::generate();
+    bill.add_link(house);
     let bill = index
         .create_with_original(bill, folder, "Rechnung.pdf", b"%PDF", &mut changes)
         .unwrap();
-    let mut note = document("Notiz");
-    note.add_link(email);
+    let mut scan = document("Scan");
+    scan.add_link(email);
     index
-        .create(note, Path::new("Notes"), &mut changes)
+        .create_with_original(scan, folder, "Scan.pdf", b"%PDF", &mut changes)
         .unwrap();
     let other = document("Anderes");
     index
@@ -1485,7 +1487,8 @@ fn a_mails_attachments_are_the_documents_linked_to_it_with_an_original() {
         .unwrap();
 
     let found: Vec<Id> = index.attachments_of(email).map(|e| e.doc.id()).collect();
-    assert_eq!(found, [bill], "not the note, not another email's");
+    assert_eq!(found, [bill], "not the scan linked to it");
+    assert_eq!(index.attachments_of(house).count(), 0, "a link is none");
     assert_eq!(index.attachments_of(bill).count(), 0);
     fs::remove_dir_all(&root).ok();
 }

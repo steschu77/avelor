@@ -411,13 +411,14 @@ impl Index {
 
     // ------------------------------------------------------------------------
     /// Whether an entity or a transaction of the vault is linked to `id`, or
-    /// a subtask of it.
+    /// a subtask or an attachment of it.
     fn is_linked(&self, id: &Id) -> bool {
         self.documents.iter().any(|entry| {
             let statement = entry.doc.roles().statement.as_ref();
             let mut transactions = statement.iter().flat_map(|s| &s.transactions);
             entry.doc.linked_to().contains(id)
                 || entry.doc.subtask_of() == Some(*id)
+                || entry.doc.attached_to() == Some(*id)
                 || transactions.any(|t| t.linked_to.as_slice().contains(id))
         })
     }
