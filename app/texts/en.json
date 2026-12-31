@@ -1689,6 +1689,7 @@
   "recurring.ended_on": "ended {day}",
   "recurring.fixed_costs": "Fixed costs",
   "recurring.from": "from {day}",
+  "recurring.how": "Make one from a transaction’s card, its Recurring payment row.",
   "recurring.income": "Income",
   "recurring.judged": "Occurrences are judged as far as the statements go.",
   "recurring.judged_to": "Occurrences are judged as far as the statements go: to {day}.",

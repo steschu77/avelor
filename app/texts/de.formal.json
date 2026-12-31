@@ -86,6 +86,7 @@
   "linked.select_hint": "Wählen Sie etwas aus, um seine Verknüpfungen zu sehen.",
   "models.none_yet": "Noch kein KI-Anbieter. Fügen Sie einen mit Ihrem Schlüssel hinzu, oder Ollama auf diesem PC.",
   "panel.select_hint": "Wählen Sie etwas aus oder legen Sie es mit Neu an.",
+  "recurring.how": "Eine neue legen Sie auf der Karte einer Buchung an, in ihrer Zeile Dauerzahlung.",
   "recurring.none": "Hier gibt es noch keine Dauerzahlung: Legen Sie eine auf der Karte einer Buchung an, in ihrer Zeile Dauerzahlung.",
   "route.no_journey_on": "Keine Fahrt von {from} nach {to} am {day}: Fügen Sie eine hinzu",
   "route.no_journey_title": "Keine Fahrt von {from} nach {to}: Fügen Sie eine hinzu",

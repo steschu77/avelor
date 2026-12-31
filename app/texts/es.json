@@ -1762,6 +1762,7 @@
   "recurring.ended_on": "terminó el {day}",
   "recurring.fixed_costs": "Gastos fijos",
   "recurring.from": "desde el {day}",
+  "recurring.how": "Crea uno desde la tarjeta de un movimiento, en su fila Pago recurrente.",
   "recurring.income": "Ingresos",
   "recurring.judged": "Los vencimientos se juzgan hasta donde llegan los extractos.",
   "recurring.judged_to": "Los vencimientos se juzgan hasta donde llegan los extractos: hasta el {day}.",

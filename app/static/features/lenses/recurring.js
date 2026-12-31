@@ -85,7 +85,7 @@ export function renderRecurring({ current, ended }, accounts) {
   table.append(head, body);
   const note = accEl('div', 'lens-hidden');
   const judged = end ? t('recurring.judged_to', { day: DATE_FORMAT.format(end) }) : t('recurring.judged');
-  note.append(accEl('span', 'note', `${t('recurring.note')} ${judged}`));
+  note.append(accEl('span', 'note', `${t('recurring.how')} ${t('recurring.note')} ${judged}`));
   table.append(note);
   parts.push(table);
   return parts;

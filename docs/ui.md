@@ -573,8 +573,8 @@ link, else its recurring payment (`linkProjects`, `model/bank.js`;
   (`perYear`); where the lens is narrow, the schedule goes first, never the
   name. The ended recurring payments follow apart, in no sum. A row's click or
   Enter selects the recurring payment, its card in the panel
-  (`panel.md#a-recurring-card`); its row is marked. Without a recurring payment, a note
-  says to make one from a transaction's card.
+  (`panel.md#a-recurring-card`); its row is marked. A note, below them
+  or in their place, says to make one from a transaction's card.
 - **The cash flow**, the Timeline's scrubber (`scrubber`,
   `features/lenses/scrub.js`): "Cash flow · 15 weeks", a pair of bars per
   week from the first transaction's week to the later of today's and the last

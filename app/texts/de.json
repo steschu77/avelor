@@ -1684,6 +1684,7 @@
   "recurring.ended_on": "beendet am {day}",
   "recurring.fixed_costs": "Fixkosten",
   "recurring.from": "ab {day}",
+  "recurring.how": "Eine neue legst du auf der Karte einer Buchung an, in ihrer Zeile Dauerzahlung.",
   "recurring.income": "Einnahmen",
   "recurring.judged": "Fälligkeiten werden beurteilt, soweit die Kontoauszüge reichen.",
   "recurring.judged_to": "Fälligkeiten werden beurteilt, soweit die Kontoauszüge reichen: bis {day}.",

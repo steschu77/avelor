@@ -96,6 +96,7 @@
   "linked.select_hint": "Seleccione algo para ver sus enlaces.",
   "models.none_yet": "Aún no hay ningún proveedor de IA. Añada uno con su clave, u Ollama en este PC.",
   "panel.select_hint": "Seleccione algo o créelo con Nuevo.",
+  "recurring.how": "Cree uno desde la tarjeta de un movimiento, en su fila Pago recurrente.",
   "recurring.none": "Aún no hay pagos recurrentes aquí: cree uno desde la tarjeta de un movimiento, en su fila Pago recurrente.",
   "route.no_journey_on": "No hay trayecto de {from} a {to} el {day}: añada uno",
   "route.no_journey_title": "No hay trayecto de {from} a {to}: añada uno",
