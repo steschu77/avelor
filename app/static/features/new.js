@@ -12,10 +12,11 @@ import { t } from '../core/text.js';
 import { store, vaultOpen } from '../model/state.js';
 import { linksOf, takesSubtasks } from '../model/links.js';
 import { makeNew } from '../model/new-entry.js';
-import { entities, projectsFor } from '../model/entities.js';
+import { entities, matchesFilter, projectsFor } from '../model/entities.js';
 import { docIcon } from '../ui/icons.js';
 import { drawRows } from '../ui/field.js';
 import { showMenu } from '../ui/menu.js';
+import { informCreated } from '../ui/statusbar.js';
 import { contextTarget, registerContextTab, shownContextTab } from './context.js';
 import { byDoneDesc, byDue, taskWhen } from './dashboard/cards.js';
 import { linkedRow } from './linked.js';
@@ -51,6 +52,22 @@ for (const type of NEW_TYPES) {
     when: vaultOpen,
     run: () => makeNew(type.kind, { type: type.type }),
   });
+}
+
+// A new entity the filter hides once its card is left is told of, with
+// Show. By `SETTLED_MS` the host has taken back an untouched one, and the
+// search has answered for the words typed last.
+const SETTLED_MS = 1000;
+let openNewId = null;
+store.subscribe(state => state.selected_new, id => {
+  const left = openNewId;
+  openNewId = id;
+  if (left) setTimeout(tellIfHidden, SETTLED_MS, left);
+});
+
+function tellIfHidden(id) {
+  const doc = entities.get(id);
+  if (doc && !matchesFilter(doc)) informCreated(id, doc.title || t('untitled'));
 }
 
 // New event on the day `day` (the day view's, features/panel/panel.js).

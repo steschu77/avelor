@@ -39,6 +39,7 @@ import { selectFilter } from '../selection.js';
 import { selectLens } from '../selection.js';
 import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
+import { isEntry, revealInTimeline } from './timeline.js';
 import { hiddenText, typeBar, typeOf } from './types.js';
 import { invalidateLenses, registerLens } from './registry.js';
 
@@ -435,7 +436,7 @@ function renderDocuments() {
   placeChildren(rowsEl, projectNodes.length ? [projectsEl, ...nodes] : nodes);
   markRows();
   markThreadRows();
-  if (revealKey) rows.get(revealKey).scrollIntoView({ block: 'nearest' });
+  if (revealKey) rows.get(revealKey).scrollIntoView({ block: 'center' });
 
   docTypes.render(shown, counts);
   const hidden = [...counts].reduce((n, [type, count]) => n + (shown.has(type) ? 0 : count), 0);
@@ -556,13 +557,21 @@ function showInDocuments(id, { behind = false } = {}) {
 registerAction({ id: 'documents.show', title: t('docs.show_in_documents'), run: showInDocuments });
 
 // Show the entity `id` just made or restored where it lives (the
-// `documents.show_made` action): an event with a day on that day in the
-// Calendar, without a filter that would hide it, as is a task due on a day
-// while the Calendar is the lens; anything else as `showInDocuments` does.
+// `documents.show_made` action), without a filter that would hide it: in the
+// Timeline while that is the lens and has a row for it; an event with a day
+// on that day in the Calendar, as is a task due on a day while the Calendar
+// is the lens; anything else as `showInDocuments` does.
 function showMade(id, { behind = false } = {}) {
   const doc = entities.get(id);
-  if (doc?.kind === 'event') showingAny([doc]);
-  const inCalendar = doc?.kind === 'event' || store.getState().selected_lens === 'calendar';
+  const { selected_lens } = store.getState();
+  const inTimeline = selected_lens === 'timeline' && doc && isEntry(doc);
+  if (inTimeline || doc?.kind === 'event') showingAny([doc]);
+  if (inTimeline) {
+    showLens('timeline', behind);
+    selectInLens(id);
+    return revealInTimeline(id);
+  }
+  const inCalendar = doc?.kind === 'event' || selected_lens === 'calendar';
   if (!inCalendar || !calendarDayOf(doc)) return showInDocuments(id, { behind });
   showLens('calendar', behind);
   selectDocument(id);

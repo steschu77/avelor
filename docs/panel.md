@@ -420,7 +420,9 @@ which covers it, closes.
   leave it.
 - **Untouched, it goes** with `entity_deleted`, and the selection is what it
   was before New (`forgetNew`). Else it stays, its card from then on like
-  any other's.
+  any other's. If the vault panel's filter hides it, the status bar says
+  "Created “Dentist”", whose Show clears the filter (`tellIfHidden`,
+  `features/new.js`).
 - **A copy** (Duplicate, `#card-actions`) opens the same card. It has a
   title already, so it stays when it is left untouched.
 - **A task made for an entry**, by the Tasks tab's + Task

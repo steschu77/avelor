@@ -428,12 +428,14 @@ so is the Timeline's.
   out or folded, so an indexing only adds rows.
 - **Shown on request** (`showInDocuments`, the `documents.show` action;
   the selection restored on start, `revealInDocuments`): the group and
-  thread holding the entity's first row unfold and it is scrolled to.
+  thread holding the entity's first row unfold and it is scrolled to the
+  middle.
 - **What was made** with New or restored from Trash is shown where it
-  lives (`documents.show_made`): an event with a day on that day in the
-  Calendar, as is a task due on a day while the Calendar is the lens,
-  anything else here as on request. A restore makes it ready under the
-  Trash page, which stays for the next.
+  lives (`documents.show_made`): in the Timeline while that is the lens
+  and it has a date, scrolled to (`revealInTimeline`); an event with a day
+  on that day in the Calendar, as is a task due on a day while the Calendar
+  is the lens; anything else here as on request. A restore makes it ready
+  under the Trash page, which stays for the next.
 
 ### Timeline <a id="timeline"></a>
 
@@ -817,7 +819,8 @@ of the others.
   email, "3 new emails · jan@gmail.com", or for a single email "New email:
   <title>", whose Show shows it where it lives
   (`documents.show_made`, `features/lenses/documents.js`): the email
-  selected in the Documents lens, its thread unfolded and scrolled to, a
+  selected in the Documents lens, its thread unfolded and scrolled to, or in
+  the Timeline while that is the lens, a
   filter that would hide it cleared and its type shown.
 - What a job the user started wrote stays until dismissed, its summary
   after what it did: "Imported into Checking account · 1 statement · 28

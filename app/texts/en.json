@@ -1426,6 +1426,7 @@
   "month.short.8": "Aug",
   "month.short.9": "Sep",
   "new.contact": "New contact",
+  "new.created": "Created “{title}”",
   "new.document": "New document",
   "new.document_also": "note, letter",
   "new.head": "New",

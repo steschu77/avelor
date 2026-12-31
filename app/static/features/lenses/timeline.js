@@ -49,7 +49,7 @@ $('tl-show-all').addEventListener('click', tlTypes.showAll);
 // An entry: an entity with a date, but a calendar or a task list (dated when it was
 // connected) and an event cancelled in Google. A recurring event shows once, on its
 // first start; a task on its own date.
-function isEntry(doc) {
+export function isEntry(doc) {
   return !isNaN(doc.date) && doc.kind !== 'calendar' && doc.kind !== 'task-list' && doc.event?.status !== 'cancelled';
 }
 
@@ -101,6 +101,19 @@ function summaryOf(doc) {
 // Whether the next render scrolls the feed to the Today line: once the
 // vault is open, and on Today.
 let scrollToToday = false;
+
+// The entity whose row the next render scrolls to.
+let revealId = null;
+
+// Show the row of the entry `id`: its type shown, and a range without it
+// dropped.
+export function revealInTimeline(id) {
+  const doc = entities.get(id);
+  tlTypes.show(typeOf(doc));
+  scrub.include(doc.date);
+  revealId = id;
+  invalidateLenses('timeline');
+}
 
 // ----------------------------------------------------------------------------
 // The scrubber: a bar per week, from the week of 1 January last year to the
@@ -300,6 +313,8 @@ function renderTimeline() {
     feedEl.scrollTop = todayEl.isConnected ? todayEl.offsetTop : 0;
     scrollToToday = false;
   }
+  if (revealId) rowEls.get(revealId)?.scrollIntoView({ block: 'center' });
+  revealId = null;
 
   tlTypes.render(shown, counts);
   const hidden = [...counts].reduce((n, [type, k]) => n + (shown.has(type) ? 0 : k), 0);

@@ -50,7 +50,8 @@ function labelsOf(weeks, by) {
 // (the element it had, kept by its day, or none yet) and the `labels`,
 // 'years' or 'months'. `range()` is the range picked, its first week's
 // first day and the day after its last week, or null; `holds(date)` whether
-// `date` is in it, or there is none; `pick(from, to)` picks the weeks from
+// `date` is in it, or there is none; `include(date)` drops a range without
+// it, the caller renders; `pick(from, to)` picks the weeks from
 // `from`'s to `to`'s, as a drag across them would.
 export function scrubber({ lens, meta = null, track = null, onToday = null }) {
   const titleEl = accEl('span', 'label');
@@ -74,6 +75,10 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
   let brushFrom = null; // the week a drag started on, by its index
 
   const holds = date => !range || (date >= range.from && date < range.to);
+
+  const include = date => {
+    if (!holds(date)) range = null;
+  };
 
   // Where `date` falls along the track, in percent.
   const trackPos = date => daysBetween(weeks[0], date) / (weeks.length * 7) * 100;
@@ -149,7 +154,7 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
   });
 
   todayBtn.addEventListener('click', () => {
-    if (!holds(dayStart(new Date()))) range = null;
+    include(dayStart(new Date()));
     onToday?.();
     invalidateLenses(lens);
   });
@@ -159,5 +164,5 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
     invalidateLenses(lens);
   };
 
-  return { el, range: () => range, holds, pick, render };
+  return { el, range: () => range, holds, include, pick, render };
 }

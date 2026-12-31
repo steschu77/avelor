@@ -1492,6 +1492,7 @@
   "month.short.8": "ago",
   "month.short.9": "sept",
   "new.contact": "Nuevo contacto",
+  "new.created": "Se creó «{title}»",
   "new.document": "Nuevo documento",
   "new.document_also": "nota, carta",
   "new.head": "Nuevo",

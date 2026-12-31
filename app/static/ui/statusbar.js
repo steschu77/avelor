@@ -55,6 +55,11 @@ export function informResult(text, { entity = null, source = null } = {}) {
   showInfo(text, { show: showOf(entity, source), stays: true });
 }
 
+// The new entity `id`, which the filter hides.
+export function informCreated(id, title) {
+  showInfo(t('new.created', { title }), { show: showOf(id) });
+}
+
 // What the page tells with what can be done about it: `actions`, buttons
 // `{ label, run }`, each taking the notice away; it goes on its own as an
 // info notice does, unless it `stays` until its x.
