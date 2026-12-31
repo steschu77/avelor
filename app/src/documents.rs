@@ -249,8 +249,8 @@ pub fn check_files(app: &mut App, req: Req, ids: Vec<Id>) {
 }
 
 // ----------------------------------------------------------------------------
-/// Refresh `id` (`Vault::refresh`), logging what came of it and pushing
-/// what was taken in (`post_taken_in`). A conflict -- the app's own
+/// Refresh `id` (`Index::refresh`), logging what came of it and pushing
+/// what was taken in (`App::edit`). A conflict -- the app's own
 /// saved edits written over -- is left to the caller's answer; the app's
 /// version, still the index's, is held for the dialog like a refused save
 /// (`DocumentState::held`). `None` if the file couldn't be looked at, or
@@ -258,10 +258,9 @@ pub fn check_files(app: &mut App, req: Req, ids: Vec<Id>) {
 /// vault opened (the `vault` event), which is no failure to log.
 fn refresh(app: &mut App, id: &Id) -> Option<Refresh> {
     let path = app.vault.index().entry(id)?.local().display().to_string();
-    match app.vault.refresh(id) {
+    match app.edit(|index, changes| index.refresh(id, changes)) {
         Ok(Refresh::TakenIn(now)) => {
             log::info!("Took in {path}: changed outside the app");
-            post_taken_in(app, id, now);
             Some(Refresh::TakenIn(now))
         }
         Ok(Refresh::Conflict) => {
@@ -275,24 +274,6 @@ fn refresh(app: &mut App, id: &Id) -> Option<Refresh> {
             log::warn!("Could not look at {path}: {err}");
             None
         }
-    }
-}
-
-// ----------------------------------------------------------------------------
-/// Send what reading `id`'s file again gave (`now`: the id the file has
-/// now, `None` if it is gone): the entity with its content, or
-/// `entity_deleted` -- both, if its `id` was changed by hand. An event or task
-/// taken in may wait to be pushed to Google (`App::changed`).
-pub(crate) fn post_taken_in(app: &mut App, id: &Id, now: Option<Id>) {
-    if now != Some(*id) {
-        app.post_entity_deleted(id);
-    }
-    if let Some(now) = now {
-        if let Some(entry) = app.vault.index().entry(&now) {
-            app.post_entity(entry);
-        }
-        app.post_content(&now);
-        app.changed(&[now]);
     }
 }
 

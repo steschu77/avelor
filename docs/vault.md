@@ -1337,9 +1337,8 @@ holds nothing the files don't: deleting it costs one full read.
   parser never makes a row wrong.
 - **One writer**: `Vault`, the one way the index changes, sends every
   change to the catalog's thread in the order it changed the index: the
-  reads of an indexing's batch the index took, an edit (`App::edit`), an
-  editor's save, a change taken in (`Vault::reload`, `Vault::refresh`), a
-  trashed file's row dropped. The app's own rows have no stamp: a file the
+  reads of an indexing's batch the index took, an edit or a change taken in
+  (`App::edit`), an editor's save, a trashed file's row dropped. The app's own rows have no stamp: a file the
   app just wrote or read again hasn't settled, and is read again at the
   next open. What is asked of the catalog after a change sees it. Writes
   still queued when another vault opens, or the same one again, are dropped:

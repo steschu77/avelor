@@ -10,7 +10,7 @@ use av_utils::error::{Error, Result};
 use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 use av_vault::markdown;
-use av_vault::vault::{self, Changes, Index, IndexEvent, Refresh, SaveOutcome};
+use av_vault::vault::{self, Changes, Index, IndexEvent, SaveOutcome};
 
 use crate::catalog::CatalogThread;
 use crate::search;
@@ -185,28 +185,6 @@ impl Vault {
     }
 
     // ------------------------------------------------------------------------
-    /// Read `id`'s file again (`Index::reload`): the id it has now, `None`
-    /// if it is gone.
-    pub fn reload(&mut self, id: &Id) -> Result<Option<Id>> {
-        let local = self.local_of(id);
-        let now = self.index.reload(id)?;
-        self.keep_read_again(local, now);
-        Ok(now)
-    }
-
-    // ------------------------------------------------------------------------
-    /// Take in a change made outside the app to `id`'s file, unless it
-    /// replaced the app's own edits (`Index::refresh`).
-    pub fn refresh(&mut self, id: &Id) -> Result<Refresh> {
-        let local = self.local_of(id);
-        let refresh = self.index.refresh(id)?;
-        if let Refresh::TakenIn(now) = refresh {
-            self.keep_read_again(local, now);
-        }
-        Ok(refresh)
-    }
-
-    // ------------------------------------------------------------------------
     /// The vault-relative path of `id`'s file, as the catalog keeps it.
     fn local_of(&self, id: &Id) -> Option<String> {
         let entry = self.index.entry(id).filter(|entry| !entry.is_unsaved())?;
@@ -235,16 +213,6 @@ impl Vault {
     }
 
     // ------------------------------------------------------------------------
-    /// The file at `local` was read again and has the entity `now`, or is
-    /// gone.
-    fn keep_read_again(&self, local: Option<String>, now: Option<Id>) {
-        match now {
-            Some(now) => self.keep_written([&now]),
-            None => self.catalog.forget(local.into_iter().collect()),
-        }
-    }
-
-    // ------------------------------------------------------------------------
     /// Run the edit `f` of the index (`App::edit`): the steps to undo follow
     /// the files it renamed, and the catalog gets what it wrote.
     pub(super) fn edit<R>(
@@ -263,7 +231,7 @@ impl Vault {
     }
 
     // ------------------------------------------------------------------------
-    /// What a vault edit wrote, in the catalog.
+    /// What a vault edit wrote or took in, in the catalog.
     fn keep_edited(&self, changes: &Changes) {
         self.keep_written(changes.created.iter().chain(&changes.saved));
         let trashed = changes

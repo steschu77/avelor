@@ -406,8 +406,9 @@ av-vault's `Changes` names what an edit wrote, trashed, and whose body it
 changed, so the same push sends `entity`, `entity_deleted` and `content`
 (`post_entity` serves indexed entries and edits alike). The
 editor's own save (`Vault::save_content`, answered by `save_doc_content`)
-and taking in a change made outside the app (`Vault::reload`,
-`Vault::refresh`) aren't edits by the app and stay apart. An edit the
+stays apart. A change made outside the app is taken in through `App::edit`
+too (`Index::reload`, `Index::refresh`), so it reaches the page, the catalog
+and Google's auto-syncs as an edit does. An edit the
 user makes goes through `App::step`, `App::edit` keeping what it wrote
 as a step to undo (`saving.md#undo`); the editor's saves keep theirs
 too. `Vault` (`app/vault.rs`), the open

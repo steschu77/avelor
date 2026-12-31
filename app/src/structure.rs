@@ -21,7 +21,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::App;
 use crate::calendar;
-use crate::documents;
 use crate::edits::{Conflict, answer, named, titled};
 use crate::protocol::Req;
 use crate::tasks;
@@ -391,14 +390,13 @@ pub fn delete_entity(app: &mut App, req: Req, id: Id) {
 /// the answer names the id the file has now. A save held for the conflict
 /// is dropped with it.
 pub fn reload_entity(app: &mut App, req: Req, id: Id) {
-    match app.vault.reload(&id) {
+    match app.edit(|index, changes| index.reload(&id, changes)) {
         Ok(now) => {
             app.documents.release(&id);
             match now {
                 Some(_) => log::info!("Reloaded {id}"),
                 None => log::info!("Reloaded {id}: the file is gone"),
             }
-            documents::post_taken_in(app, &id, now);
             answer(app, req, Ok(SaveOutcome::Saved), now);
         }
         Err(err) => {

@@ -280,8 +280,8 @@ impl Index {
     /// different one if its `id` was changed by hand), or `None` if the
     /// file is gone, in which case the entry leaves the index. So it does if
     /// the file now holds another entity's `id`: a copy, which an indexing
-    /// leaves out too.
-    pub fn reload(&mut self, id: &Id) -> Result<Option<Id>> {
+    /// leaves out too. `changes` gets what became of the entity.
+    pub fn reload(&mut self, id: &Id, changes: &mut Changes) -> Result<Option<Id>> {
         let Some(&i) = self.by_id.get(id) else {
             return Err(Error::NotFound);
         };
@@ -292,7 +292,7 @@ impl Index {
         let readonly = match fs::metadata(&entry.path) {
             Ok(metadata) => metadata.permissions().readonly(),
             Err(err) if err.kind() == ErrorKind::NotFound => {
-                self.remove(id);
+                self.leave(id, changes);
                 return Ok(None);
             }
             Err(err) => return Err(Error::FileIo { err }),
@@ -309,7 +309,7 @@ impl Index {
         let fresh_id = fresh.doc.id();
         if fresh_id != *id && self.by_id.contains_key(&fresh_id) {
             log::warn!("{:?}: {fresh_id} is in the vault already", fresh.local);
-            self.remove(id);
+            self.leave(id, changes);
             return Ok(None);
         }
         self.by_id.remove(id);
@@ -317,7 +317,22 @@ impl Index {
         self.documents[i] = fresh;
         self.aliases.retain(|_, kept| kept != id);
         self.note_aliases(i);
+        if fresh_id == *id {
+            changes.saved.push(fresh_id);
+        } else {
+            changes.trashed.push(*id);
+            changes.created.push(fresh_id);
+        }
+        changes.content.push(fresh_id);
         Ok(Some(fresh_id))
+    }
+
+    /// `id`'s file is gone, or another entity's now: it leaves the index.
+    fn leave(&mut self, id: &Id, changes: &mut Changes) {
+        if let Some(entry) = self.remove(id) {
+            changes.trashed.push(*id);
+            changes.trashed_files.push(entry.local);
+        }
     }
 
     /// Look at `id`'s file and take in a change made outside the app when
@@ -326,7 +341,7 @@ impl Index {
     /// ([`Index::reload`]); if the app had written its own edits to it,
     /// which the change replaced, it is left alone for the user to decide.
     /// For a document without unsaved edits; those go through a save.
-    pub fn refresh(&mut self, id: &Id) -> Result<Refresh> {
+    pub fn refresh(&mut self, id: &Id, changes: &mut Changes) -> Result<Refresh> {
         let Some(entry) = self.exact(id) else {
             return Err(Error::NotFound);
         };
@@ -336,7 +351,7 @@ impl Index {
         if entry.written {
             return Ok(Refresh::Conflict);
         }
-        Ok(Refresh::TakenIn(self.reload(id)?))
+        Ok(Refresh::TakenIn(self.reload(id, changes)?))
     }
 
     /// Apply `change` to `id`'s document and save it if that changed

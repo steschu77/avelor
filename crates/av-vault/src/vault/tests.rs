@@ -3055,7 +3055,11 @@ fn reloading_a_copy_of_another_entity_leaves_it_out() {
     let mut index = Index::build(&root);
     fs::copy(root.join("Notes/n1.md"), root.join("Notes/n0.md")).unwrap();
 
-    assert_eq!(index.reload(&ids[0]).unwrap(), None, "as an indexing would");
+    assert_eq!(
+        index.reload(&ids[0], &mut Changes::default()).unwrap(),
+        None,
+        "as an indexing would"
+    );
     assert!(index.get(&ids[0]).is_none());
     let other = index.entry(&ids[1]).unwrap();
     assert!(other.path.ends_with("Notes/n1.md"), "{:?}", other.path);
@@ -3070,7 +3074,10 @@ fn reloading_takes_in_what_the_file_holds() {
     let mut index = Index::build(&root);
     edit_outside(&root, 0, &ids[0], "Theirs\n");
 
-    assert_eq!(index.reload(&ids[0]).unwrap(), Some(ids[0]));
+    assert_eq!(
+        index.reload(&ids[0], &mut Changes::default()).unwrap(),
+        Some(ids[0])
+    );
     let doc = index.get(&ids[0]).unwrap();
     assert_eq!((doc.title(), doc.content()), ("Outside", "Theirs\n"));
     let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
@@ -3083,13 +3090,22 @@ fn reloading_takes_in_what_the_file_holds() {
     // A file whose `id` was changed comes back under the new one.
     let other = Id::generate();
     edit_outside(&root, 1, &other, "Renumbered\n");
-    assert_eq!(index.reload(&ids[1]).unwrap(), Some(other));
+    let mut changes = Changes::default();
+    assert_eq!(index.reload(&ids[1], &mut changes).unwrap(), Some(other));
+    assert_eq!(
+        (&changes.created, &changes.trashed),
+        (&vec![other], &vec![ids[1]])
+    );
+    assert!(changes.trashed_files.is_empty(), "its file is still there");
     assert!(index.get(&ids[1]).is_none());
     assert_eq!(index.get(&other).unwrap().content(), "Renumbered\n");
 
     // A deleted file leaves the index.
     fs::remove_file(root.join("Notes/n2.md")).unwrap();
-    assert_eq!(index.reload(&ids[2]).unwrap(), None);
+    let mut changes = Changes::default();
+    assert_eq!(index.reload(&ids[2], &mut changes).unwrap(), None);
+    assert_eq!(changes.trashed, [ids[2]]);
+    assert_eq!(changes.trashed_files, [Path::new("Notes/n2.md")]);
     assert!(index.get(&ids[2]).is_none());
     assert_eq!(index.all().len(), 2);
 
@@ -3100,18 +3116,27 @@ fn reloading_takes_in_what_the_file_holds() {
 fn refreshing_takes_in_a_change_to_a_file_only_read() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
-    assert_eq!(index.refresh(&ids[0]).unwrap(), Refresh::Unchanged);
+    assert_eq!(
+        index.refresh(&ids[0], &mut Changes::default()).unwrap(),
+        Refresh::Unchanged
+    );
 
     edit_outside(&root, 0, &ids[0], "Theirs\n");
     assert_eq!(
-        index.refresh(&ids[0]).unwrap(),
+        index.refresh(&ids[0], &mut Changes::default()).unwrap(),
         Refresh::TakenIn(Some(ids[0]))
     );
     assert_eq!(index.get(&ids[0]).unwrap().content(), "Theirs\n");
-    assert_eq!(index.refresh(&ids[0]).unwrap(), Refresh::Unchanged);
+    assert_eq!(
+        index.refresh(&ids[0], &mut Changes::default()).unwrap(),
+        Refresh::Unchanged
+    );
 
     fs::remove_file(root.join("Notes/n1.md")).unwrap();
-    assert_eq!(index.refresh(&ids[1]).unwrap(), Refresh::TakenIn(None));
+    assert_eq!(
+        index.refresh(&ids[1], &mut Changes::default()).unwrap(),
+        Refresh::TakenIn(None)
+    );
     assert!(index.get(&ids[1]).is_none());
 
     fs::remove_dir_all(&root).ok();
@@ -3123,11 +3148,17 @@ fn refreshing_leaves_a_change_over_the_apps_own_save_alone() {
     let mut index = Index::build(&root);
     let saved = index.save_content(&ids[0], "Mine\n".into(), false, &mut Changes::default());
     assert_eq!(saved.unwrap(), SaveOutcome::Saved);
-    assert_eq!(index.refresh(&ids[0]).unwrap(), Refresh::Unchanged);
+    assert_eq!(
+        index.refresh(&ids[0], &mut Changes::default()).unwrap(),
+        Refresh::Unchanged
+    );
 
     // Another program writes its older copy over the app's save.
     edit_outside(&root, 0, &ids[0], "Theirs\n");
-    assert_eq!(index.refresh(&ids[0]).unwrap(), Refresh::Conflict);
+    assert_eq!(
+        index.refresh(&ids[0], &mut Changes::default()).unwrap(),
+        Refresh::Conflict
+    );
     assert_eq!(
         index.get(&ids[0]).unwrap().content(),
         "Mine\n",
@@ -3147,10 +3178,10 @@ fn refreshing_leaves_a_change_over_the_apps_own_save_alone() {
     assert_eq!(edited.unwrap(), SaveOutcome::Saved);
 
     // After a reload, the app has only read the file again.
-    index.reload(&ids[0]).unwrap();
+    index.reload(&ids[0], &mut Changes::default()).unwrap();
     edit_outside(&root, 0, &ids[0], "Theirs again\n");
     assert_eq!(
-        index.refresh(&ids[0]).unwrap(),
+        index.refresh(&ids[0], &mut Changes::default()).unwrap(),
         Refresh::TakenIn(Some(ids[0]))
     );
 

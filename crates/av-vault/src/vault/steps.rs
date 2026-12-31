@@ -14,8 +14,9 @@ use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 
 // ----------------------------------------------------------------------------
-/// What a structural operation (thread create/join/leave) did, so the
-/// caller can push exactly the changed entities. Filled in as the operation
+/// What an operation did to the entities, an edit or taking in a change made
+/// outside the app ([`Index::reload`]), so the caller can push exactly the
+/// changed ones. Filled in as the operation
 /// goes, so it is accurate even when the operation fails part-way.
 #[derive(Debug, Default)]
 pub struct Changes {
@@ -23,11 +24,13 @@ pub struct Changes {
     /// (`Index::create`).
     pub by: Option<ContactRef>,
     /// Entities new in the index: made in the app, each written to its own
-    /// new file, or restored from the trash ([`Index::restore`]).
+    /// new file, restored from the trash ([`Index::restore`]), or found in a
+    /// file changed outside the app.
     pub created: Vec<Id>,
-    /// Entities whose file was rewritten.
+    /// Entities whose file was rewritten, or read again.
     pub saved: Vec<Id>,
-    /// Entities whose file was moved to `.trash` and which left the index.
+    /// Entities that left the index: their file was moved to `.trash`, or is
+    /// gone.
     pub trashed: Vec<Id>,
     /// The vault-relative paths their files had, and the one a file had
     /// before a save renamed it.
