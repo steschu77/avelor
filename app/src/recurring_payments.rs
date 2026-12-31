@@ -81,7 +81,9 @@ pub fn create_recurring_payment(app: &mut App, req: Req, new: NewRecurringPaymen
     let source = Source::Created(Bare::default());
     let mut doc = Document::create(roles, source, title, new.topics, FileFormat::YAML);
     doc.set_labels(new.labels);
-    doc.set_link(new.linked_to);
+    if let Some(to) = new.linked_to {
+        doc.add_link(to);
+    }
     if let Some(from) = from {
         doc.set_date(from);
     }
@@ -605,7 +607,7 @@ mod tests {
         let path = entry.local().to_string_lossy().replace('\\', "/");
         assert!(path.starts_with("Accounts/20260901T0000.rent."), "{path}");
         assert!(path.ends_with(".rcp.yaml"), "{path}");
-        assert_eq!(entry.doc().linked_to(), Some(lease));
+        assert_eq!(entry.doc().linked_to(), [lease]);
 
         let transactions = json!([{ "id": STATEMENT, "transaction": RENT }]);
         let sent = undoes(

@@ -127,6 +127,12 @@ test('the topics of a transaction are those of what it is linked to', () => {
   equal(['p', 'bill', 't', 'gone', undefined].map(id => linkTopics({ 'linked-to': id })), [['p'], ['p'], ['q'], [], []]);
 });
 
+test('a transaction with several links is in the topics of all', () => {
+  linked();
+  equal(linkTopics({ 'linked-to': ['bill', 'gone', 't', 'p'] }), ['p', 'q']);
+  equal(['p', 'q', NO_TOPIC].map(id => transactionInTopic({ 'linked-to': ['bill', 't'] }, id)), [true, true, false]);
+});
+
 test("a transaction without a link is in its recurring payment's topics", () => {
   linked();
   equal([linkTopics({ 'recurring-payment': 'rent' }), linkTopics({ 'recurring-payment': 'rent', 'linked-to': 'bill' })], [['q'], ['p']]);

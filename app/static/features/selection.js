@@ -113,7 +113,7 @@ export function selectLens(selected_lens) {
 // The Assistant lens for its conversation `doc`: with the topic it is
 // about picked, or none.
 export function showItsLens(doc) {
-  const topic = doc.linked_to ?? null;
+  const topic = doc.linked_to?.[0] ?? null;
   if (topic !== topicScope()) selectFilter({ selected_topic: topic });
   selectLens('assistant');
 }

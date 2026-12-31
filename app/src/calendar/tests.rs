@@ -246,7 +246,7 @@ fn a_conflict_keeps_the_vault_version_beside_googles() {
     let ours = h.app.vault.index().entry(&copy).unwrap().doc();
     assert_eq!(ours.title(), "Dentist at 10");
     assert!(ours.content().contains("Local body"));
-    assert_eq!(ours.linked_to(), Some(id));
+    assert_eq!(ours.linked_to(), [id]);
     let job = ended(&sent);
     assert_eq!(job["data"]["state"], "done");
     assert_eq!(shown(&job["data"]["summary"]), "1 conflict");

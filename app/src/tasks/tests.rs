@@ -211,7 +211,7 @@ fn a_sync_makes_tasks_in_the_lists_folder_with_their_subtasks() {
     };
     assert_eq!(made("t1").content(), "Two litres  \nor three\n");
     assert_eq!(made("t2").subtask_of(), Some(made("t1").id()));
-    assert_eq!(made("t2").linked_to(), None);
+    assert!(made("t2").linked_to().is_empty());
     let nested = |t: &&LocalTask| t.parent.as_deref() == Some("t1");
     let sub = job.tasks.iter().find(nested).expect("under t1");
     assert_eq!(sub.remote_id.as_deref(), Some("t2"));
@@ -308,7 +308,7 @@ fn a_conflict_keeps_the_vaults_version_beside_googles() {
     let copy = entries.iter().find(|e| e.doc().title() == "Milk").unwrap();
     assert_eq!(copy.doc().labels(), ["kitchen", "conflict"]);
     assert!(copy.doc().remote_from(None).is_none(), "not Google's t1");
-    assert_eq!(copy.doc().linked_to(), Some(id(TASK)));
+    assert_eq!(copy.doc().linked_to(), [id(TASK)]);
     assert!(copy.doc().roles().task.as_ref().unwrap().list.is_none());
 }
 

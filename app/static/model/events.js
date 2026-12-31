@@ -54,11 +54,11 @@ function raiseWaiting() {
 }
 
 // ----------------------------------------------------------------------------
-// A topic as it is now, with its own labels and link and its block
+// A topic as it is now, with its own labels and links and its block
 // (vault.md#topic): its blueprint, facts, checks, ...
 function onTopic(id, meta, paced) {
   const { title: name, path, starred, archived, writable, deletable } = meta;
-  const { labels = [], linked_to = null } = meta;
+  const { labels = [], linked_to = [] } = meta;
   const topic = meta.topic ?? {};
   topics.set(id, { id, name, path, starred, archived, writable, deletable, labels, linked_to, topic });
   raise('topics_rev', paced);

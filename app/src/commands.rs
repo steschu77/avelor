@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use av_llm::Provider;
 use av_utils::error::Error;
 use av_utils::id::Id;
-use av_vault::change::Change;
+use av_vault::change::{Change, Link};
 use av_vault::vault::{self, Index, OnConflict, Op};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -253,7 +253,7 @@ const COMMANDS: &[Command] = &[
     }),
     command("set_transaction_link", |c| {
         c.with(|app, req, a: TransactionLink| {
-            structure::set_transaction_link(app, req, a.id, a.transaction, a.to)
+            structure::set_transaction_link(app, req, a.id, a.transaction, a.link)
         })
     }),
     command("unpair_transfer", |c| {
@@ -556,13 +556,13 @@ struct TrashPath {
 }
 
 // ----------------------------------------------------------------------------
-/// `{id, transaction, to}`: the transaction `transaction` of the statement
-/// `id`; `to` null removes its link.
+/// `{id, transaction, link}`: the transaction `transaction` of the statement
+/// `id`; `link` is `{add}` or `{remove}`, the id of what it is linked to.
 #[derive(Deserialize)]
 struct TransactionLink {
     id: Id,
     transaction: Id,
-    to: Option<Id>,
+    link: Link,
 }
 
 // ----------------------------------------------------------------------------

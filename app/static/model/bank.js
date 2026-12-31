@@ -2,7 +2,7 @@
 // an account's statements (`statementsOf`) and its ledger, the posted
 // transactions with the balance after each (`ledger`); a transaction's party
 // (`partyOf`), the other half of a transfer (`pairOf`), its name
-// (`transactionName`) and its topics through its link (`linkTopics`); the
+// (`transactionName`) and its topics through its links (`linkTopics`); the
 // accounts and statements in the vault panel's filter (`bankScope`); the
 // recurring payments (vault.md#recurring), their transactions and
 // occurrences, the account's transactions in none of them that may join one,
@@ -16,6 +16,7 @@ import {
   NO_TOPIC, entities, matchesFilter, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
   watches,
 } from './entities.js';
+import { linkedIds } from './links.js';
 
 // The statements of the bank account `id`: the statement entities
 // naming it.
@@ -112,22 +113,25 @@ export function transactionName(transaction, pair) {
   return transaction.amount > 0 ? t('transaction.from_account', { name }) : t('transaction.to_account', { name });
 }
 
-// The topics of `transaction` through its link: the topic it links to, or
-// the topics of the entity or thread it links to; without a link, its
-// recurring payments' topics.
+// The topics of `transaction` through its links (`topicsThrough`), each
+// once; without a link, its recurring payment's topics.
 export function linkTopics(transaction) {
-  const to = transaction?.['linked-to'];
-  if (!to) {
-    const recurringPayment = recurringPaymentOf(transaction);
-    return recurringPayment ? topicsOf(recurringPayment) : [];
-  }
+  const to = transaction ? linkedIds(transaction) : [];
+  if (to.length) return [...new Set(to.flatMap(topicsThrough))];
+  const recurringPayment = recurringPaymentOf(transaction);
+  return recurringPayment ? topicsOf(recurringPayment) : [];
+}
+
+// The topics a link to `to` leads to: the topic itself, or those of the
+// entity or thread.
+export function topicsThrough(to) {
   if (topics.has(to)) return [to];
   if (threads.has(to)) return threadTopics(to);
   const doc = entities.get(to);
   return doc ? topicsOf(doc) : [];
 }
 
-// Whether `transaction` is in the topic `selected_topic`, through its link
+// Whether `transaction` is in the topic `selected_topic`, through its links
 // (`linkTopics`): for No topic, it has none that way; without a
 // topic, every transaction.
 export function transactionInTopic(transaction, selected_topic) {

@@ -49,7 +49,7 @@ pub enum Change {
     /// All the labels: each trimmed, empty ones and repeats dropped.
     Labels(Vec<String>),
     /// The `linked-to`: another entity of the vault.
-    Link(Option<Id>),
+    Link(Link),
     Topic(Membership),
     /// A document's type (vault.md#document).
     #[serde(rename = "type")]
@@ -65,6 +65,27 @@ pub enum Change {
     /// An entity's date (vault.md#metadata), not an event's: its date is
     /// its start.
     Date(DateTime),
+}
+
+// ----------------------------------------------------------------------------
+/// A link to an entity of the vault added or removed.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Link {
+    Add(Id),
+    Remove(Id),
+}
+
+impl Link {
+    // ------------------------------------------------------------------------
+    /// Apply it to `links`, each of which is there once.
+    pub(crate) fn apply(self, links: &mut Vec<Id>) {
+        match self {
+            Link::Add(to) if links.contains(&to) => (),
+            Link::Add(to) => links.push(to),
+            Link::Remove(to) => links.retain(|id| *id != to),
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -247,7 +268,7 @@ impl Change {
             | Change::Archived(_)
             | Change::Labels(_)
             | Change::Topic(_) => true,
-            Change::Link(to) => *to != Some(doc.id()),
+            Change::Link(link) => *link != Link::Add(doc.id()),
             Change::DocType(_) => kind == DocumentType::Document || kind == DocumentType::Email,
             Change::Task(TaskChange::List(_)) => {
                 let synced = match doc.source() {
@@ -285,7 +306,7 @@ impl Change {
             Change::Starred(starred) => doc.set_starred(*starred),
             Change::Archived(archived) => doc.set_archived(*archived),
             Change::Labels(labels) => doc.set_labels(unique_trimmed(labels.iter().cloned())),
-            Change::Link(to) => doc.set_link(*to),
+            Change::Link(link) => doc.change_link(*link),
             Change::Topic(Membership::Join(topic)) => doc.join_topic(*topic),
             Change::Topic(Membership::Leave(topic)) => doc.leave_topic(topic),
             Change::DocType(doc_type) => {

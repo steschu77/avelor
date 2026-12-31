@@ -200,7 +200,7 @@ mod tests {
     fn one_something_links_to_stays() {
         let (mut h, ids) = notes("new-linked", 1);
         let id = opened(&mut h, NOTE(), json!({}));
-        h.edit(ids[0], json!({ "link": id }));
+        h.edit(ids[0], json!({ "link": { "add": id } }));
         assert_eq!(shape(&leave(&mut h)), ["reply"]);
         assert_eq!(made(&h).len(), 1);
     }

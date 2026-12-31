@@ -97,7 +97,7 @@ pub(super) fn attachment_entity(to: &AttachedTo) -> Document {
         FileFormat::Markdown,
     );
     doc.set_date(to.date);
-    doc.set_link(Some(to.email));
+    doc.add_link(to.email);
     doc
 }
 

@@ -274,7 +274,7 @@ fn an_attachment_becomes_a_document_linked_to_its_email() {
     };
     let doc = attachment_entity(&to);
     assert_eq!(doc.title(), "", "its file names it");
-    assert_eq!((doc.date(), doc.linked_to()), (Some(date), Some(email)));
+    assert_eq!((doc.date(), doc.linked_to()), (Some(date), &[email][..]));
     assert_eq!(doc.kind(), DocumentType::Document);
     let Some(Source::Remote(remote)) = doc.source() else {
         panic!("{:?}", doc.source());
@@ -301,7 +301,7 @@ fn applying_saves_each_attachment_once_beside_its_document() {
     let sent = parse(&h.take());
     assert_eq!(shape(&sent), ["entity", "entity"], "{sent:?}");
     let doc = &sent[1]["data"];
-    assert_eq!(doc["linked_to"], json!(email));
+    assert_eq!(doc["linked_to"], json!([email]));
     assert!(
         doc["path"].as_str().unwrap().starts_with("Attachments"),
         "{doc}"

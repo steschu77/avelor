@@ -66,7 +66,8 @@ pub fn apply_proposals(app: &mut App, req: Req, request: ApplyRequest) {
 /// linked to; `NotFound` if one of them is gone.
 fn tasks_of(app: &App, request: &ApplyRequest) -> Result<Vec<NewEntity>> {
     let (doc, conversation) = chat::conversation_of(app, &request.conversation)?;
-    let about = doc.linked_to().and_then(|id| app.vault.index().get(&id));
+    let about = doc.linked_to().first();
+    let about = about.and_then(|id| app.vault.index().get(id));
     let proposal = |id: &Id| conversation.proposal(*id).ok_or(Error::NotFound);
     (request.proposals.iter())
         .map(|id| proposal(id).map(|proposal| task_of(proposal, about)))

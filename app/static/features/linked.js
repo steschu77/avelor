@@ -1,15 +1,14 @@
 // The Linked tab of the panel's context column (panel.md#links):
-// the links of what the panel shows (`contextTarget`) -- the entity it
+// the links of what the panel shows (`contextTarget`) -- those it
 // links to and those that link to it -- and a search over the titles in
 // the vault panel's filter to link it to another. The card's Link button
 // opens it (`openLinkedTab`). A target's part is built once, so the search
 // keeps its focus and its text; the lists are drawn anew as the entities
-// or the filter change (`drawRows`). Links are written with `setLink`.
+// or the filter change (`drawRows`). Links are written with `addLink`.
 
 import { registerAction } from '../core/actions.js';
 import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { linkFrom } from '../editor/links.js';
-import { newGroup } from '../core/rpc.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
 import { store } from '../model/state.js';
@@ -17,9 +16,8 @@ import {
   entities, likelyFirst, matchesFilter, threadMatchesFilter, threads, topicsInOrder,
 } from '../model/entities.js';
 import { linksOf } from '../model/links.js';
-import { setLink } from '../model/structure.js';
+import { addLink, removeLink } from '../model/structure.js';
 import { drawRows } from '../ui/field.js';
-import { informUndoable } from '../ui/statusbar.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { selectTransaction, selectById } from './selection.js';
@@ -50,7 +48,7 @@ store.subscribe([
   state => state.selected_source, state => state.selected_labels, state => state.word_filter,
 ], scheduleLinkedLists);
 
-// Whether the entity or thread `id` can be written: its link set.
+// Whether the entity or thread `id` can be written: its links changed.
 function linkedWritable(id) {
   return !!(entities.get(id) ?? threads.get(id))?.writable;
 }
@@ -66,7 +64,7 @@ function renderLinkedTab(focus = false) {
 }
 
 // The part of `target` ('' for nothing shown): "Links to", "Linked from",
-// and the search when its link can be set.
+// and the search when a link can be added.
 function buildLinkedTab(target) {
   linkedShown = { target, query: '', els: {} };
   if (!target) {
@@ -81,7 +79,7 @@ function buildLinkedTab(target) {
     newEl('div', 'section-head linked__head', t('linked.from')), els.from,
   ];
   if (linkedWritable(target)) {
-    els.head = newEl('div', 'section-head linked__head');
+    els.head = newEl('div', 'section-head linked__head', t('linked.link_to'));
     els.search = newEl('input', 'input linked__search');
     els.search.type = 'search';
     els.search.placeholder = t('linked.search');
@@ -93,8 +91,8 @@ function buildLinkedTab(target) {
     els.search.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      const first = linkedResults(target, linkedShown.query)[0];
-      if (first) relink(target, first);
+      const first = linkedTabResults()[0];
+      if (first) addLink(target, first);
     });
     els.results = newEl('div');
     parts.push(els.head, els.search, els.results);
@@ -102,66 +100,52 @@ function buildLinkedTab(target) {
   linkedTabEl.replaceChildren(...parts);
 }
 
-// The lists of the target shown: its links, both ways, and the results,
-// under "Change the link" while it has one, else "Link to...".
+// The lists of the target shown: its links, both ways, and the results.
 function renderLinkedLists() {
   const target = linkedShown?.target;
   if (!target) return;
   const { to, from, items } = linksOf(target);
-  if (linkedShown.els.head) linkedShown.els.head.textContent = to ? t('linked.change') : t('linked.link_to');
-  const unlink = id => (linkedWritable(id) ? () => setLink(id, null) : null);
+  const unlink = (id, held) => (linkedWritable(id) ? () => removeLink(id, held) : null);
   const none = () => newEl('div', 'meta linked__none', t('linked.none'));
 
   const keyed = (key, id, options) => [key, linkedRow(id, { key, ...options })];
   const rows = [
-    ...from.map(id => keyed(id, id, { onRemove: unlink(id) })),
+    ...from.map(id => keyed(id, id, { onRemove: unlink(id, target) })),
     ...items.map((item, i) => keyed(`${item.doc_id}:${item.transaction ?? `at-${i}`}`, item.doc_id, {
       label: item.title || null,
       onPick: item.transaction ? () => selectTransaction(item.doc_id, item.transaction) : null,
     })),
   ];
-  drawRows(linkedShown.els.to, [to ? keyed(to, to, { onRemove: unlink(target) }) : ['', none()]], renderLinkedLists);
+  drawRows(linkedShown.els.to, to.length ? to.map(id => keyed(id, id, { onRemove: unlink(target, id) })) : [['', none()]], renderLinkedLists);
   drawRows(linkedShown.els.from, rows.length ? rows : [['', none()]], renderLinkedLists);
   renderLinkedResults();
 }
 
+// What the search finds, but what the target links to already.
+function linkedTabResults() {
+  const { target, query } = linkedShown;
+  return linkedResults(target, query, { skip: linksOf(target).to });
+}
+
 // The search's results: a pick links the target to it.
 function renderLinkedResults() {
-  const { target, query, els } = linkedShown;
+  const { target, els } = linkedShown;
   if (!els.results) return;
-  const rows = linkedResults(target, query).map(id => [id, linkedRow(id, {
+  const rows = linkedTabResults().map(id => [id, linkedRow(id, {
     key: id,
     title: t('linked.link_this'),
-    onPick: () => relink(target, id),
+    onPick: () => addLink(target, id),
   })]);
   drawRows(els.results, rows.length ? rows : [['', newEl('div', 'meta linked__none', t('linked.no_match'))]], renderLinkedResults);
-}
-
-// Link `target` to `to` (`setLink`), the Linked tab's pick.
-function relink(target, to) {
-  const was = (entities.get(target) ?? threads.get(target))?.linked_to;
-  replacing(was, to, step => setLink(target, to, step));
-}
-
-// `send(step)` links something to `to` in place of `was`: a link replaced is
-// said, with Undo (`informUndoable`).
-export function replacing(was, to, send) {
-  if (!was || was === to || !linkTarget(was)) return send(undefined);
-  const group = newGroup('link');
-  const title = id => linkTarget(id)?.title || t('untitled');
-  send(group).then(() => informUndoable(t('linked.replaced', { to: title(to), was: title(was) }), group));
 }
 
 // The entities and threads in the vault panel's filter (topic, source,
 // labels: `matchesFilter`; a thread while one of its members is; `scope`
 // makes it another, a topic's link's without the topic) whose title holds
 // `query` (any case), the likeliest for `target` first (`likelyFirst`), at
-// most LINKED_RESULTS -- but a file not imported yet, `target`, what it
-// links to (`current`, the target's own link by default; a transaction's
-// card passes its transaction's) and `skip`'s; `which`: 'entities' or 'threads' only.
-function linkedResults(target, query, {
-  current = (entities.get(target) ?? threads.get(target))?.linked_to, scope = state => state, which = null, skip = [],
-} = {}) {
+// most LINKED_RESULTS -- but a file not imported yet, `target` and `skip`'s;
+// `which`: 'entities' or 'threads' only.
+function linkedResults(target, query, { scope = state => state, which = null, skip = [] } = {}) {
   const q = query.trim().toLowerCase();
   const state = scope(store.getState());
   const found = [
@@ -169,7 +153,7 @@ function linkedResults(target, query, {
     ...(which === 'entities' ? [] : [...threads.values()].filter(thread => threadMatchesFilter(thread.id, state))),
   ]
     .map(doc => doc.id)
-    .filter(id => id !== target && id !== current && !skip.includes(id))
+    .filter(id => id !== target && !skip.includes(id))
     .filter(id => !q || (linkTarget(id)?.title ?? '').toLowerCase().includes(q));
   return likelyFirst(target, found).slice(0, LINKED_RESULTS);
 }
@@ -188,13 +172,13 @@ export function linkMenuChip(title, pick) {
 // The menu at `anchor` that offers what to link to: `before()`'s items, then
 // the likeliest entities and threads in the vault panel's filter (made
 // another by `scope`; `which`: entities or threads only), the search finding
-// the others (`linkedResults`, but `target`, `current` and `skip`'s). A pick
+// the others (`linkedResults`, but `target` and `skip`'s). A pick
 // calls `onPick(id)`.
 export function showLinkMenu(anchor, {
-  target = null, current = null, before = () => [], scope = undefined, which = null, skip = [], onPick,
+  target = null, before = () => [], scope = undefined, which = null, skip = [], onPick,
 }) {
   const item = id => pickItem(id, onPick);
-  const options = { current, scope, which, skip };
+  const options = { scope, which, skip };
   const likely = linkedResults(target, '', options);
   const listed = new Set(likely);
   const found = text => linkedResults(target, text, options).filter(id => !listed.has(id)).map(item);

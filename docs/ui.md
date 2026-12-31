@@ -616,7 +616,7 @@ link, else its recurring payment (`linkTopics`, `model/bank.js`;
   icon), "Pending", then the
   memo (else the title, else the type in words; a transfer's:
   Transfer), after the account's name while the scope holds several; what
-  it is linked to, a chip that selects it (a transfer: ⇄ and the other
+  it is linked to, a chip each that selects it (a transfer: ⇄ and the other
   account, selecting the other half, `pairChip`; without a link, its
   recurring payment); the amount, signed (a
   transfer's not marked as money in); and the account's balance after it
@@ -657,7 +657,7 @@ narrowing it, every contact shows.
   a mail the address decides: a name from another address isn't the
   contact's. An address, an IBAN or a title two contacts share names
   neither. An entry counts once; a transaction is one, in a topic
-  through its link (`transactionInTopic`), its statement isn't. A
+  through its links (`transactionInTopic`), its statement isn't. A
   ContactRef finds its contact by the same rule (`contactOf`), a trip's
   traveler too, and a contact's card lists its entries by it
   (`panel.md#contact-parts`).
@@ -847,12 +847,10 @@ of the others.
   goes on its own; one that failed is an error, under the job's label.
 - What acts at once and Ctrl+Z takes back goes on its own as an undo's
   message does, with Undo (`informUndoable`): a delete, "Deleted The
-  Money Pit", an entry's or a topic's, and a link replaced, "Linked to
-  the invoice instead of the offer", from the Linked tab or a
-  transaction's "+". Undo takes that step back alone (`undo` with its
+  Money Pit", an entry's or a topic's. Undo takes that step back alone (`undo` with its
   group, `saving.md#undo`): if another came after it, nothing is undone,
   and the bar says so; an entry deleted comes back selected, in the lens
-  shown (`selectInLens`), the filter as it is. A first link or one removed
+  shown (`selectInLens`), the filter as it is. A link added or removed
   shows on the card and is no message. Import contacts' message has Show
   before Undo, which opens People.
 - What needs a vault while none is open says so the same way, with New

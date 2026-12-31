@@ -45,7 +45,7 @@ test("a contact's entries: by id, address, IBAN, link and title, each once", () 
     mail('m1', '2027-01-03', { from: 'Anna Berg <anna@berg.de>', to: ['Bob'], cc: ['anna@berg.de'] }),
     mail('m2', '2027-01-04', { from: 'Anna Berg <anna@elsewhere.de>' }),
     { id: 'task', kind: 'task', title: 'Call', date: '2027-01-05', task: { assignee: '@bob' } },
-    { id: 'note', kind: 'note', title: 'About Anna', date: '2027-01-02', linked_to: 'anna' },
+    { id: 'note', kind: 'note', title: 'About Anna', date: '2027-01-02', linked_to: ['anna'] },
     { id: 'kim', kind: 'document', title: 'From Kim', date: '2027-01-06', document: { author: 'Kim' } },
     {
       id: 's', kind: 'statement', title: 's', date: '2027-03-01', statement: {
@@ -82,9 +82,9 @@ test("a contact is in a topic's scope without one or in it, and counts the scope
   vault(
     { id: 'p1', kind: 'topic', title: 'P1' }, { id: 'p2', kind: 'topic', title: 'P2' },
     contact('free', 'Free'), contact('in1', 'In One', {}, { topics: ['p1'] }), contact('in2', 'In Two', {}, { topics: ['p2'] }),
-    { id: 'n1', kind: 'note', title: 'n1', date: '2027-01-01', linked_to: 'free', topics: ['p1'] },
-    { id: 'n2', kind: 'note', title: 'n2', date: '2027-01-02', linked_to: 'free', topics: ['p2'] },
-    { id: 'n3', kind: 'note', title: 'n3', date: '2027-01-03', linked_to: 'free' });
+    { id: 'n1', kind: 'note', title: 'n1', date: '2027-01-01', linked_to: ['free'], topics: ['p1'] },
+    { id: 'n2', kind: 'note', title: 'n2', date: '2027-01-02', linked_to: ['free'], topics: ['p2'] },
+    { id: 'n3', kind: 'note', title: 'n3', date: '2027-01-03', linked_to: ['free'] });
   equal(shown({ selected_topic: 'p1' }, 'free', 'in1', 'in2'), ['free', 'in1']);
   equal(shown({ selected_topic: NO_TOPIC }, 'free', 'in1', 'in2'), ['free']);
   equal(shown({}, 'free', 'in1', 'in2'), ['free', 'in1', 'in2']);

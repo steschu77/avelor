@@ -610,12 +610,12 @@ pub fn create(
         Vec::new(),
         FileFormat::YAML,
     );
-    doc.set_link(linked_to);
-    if let Some(to) = linked_to
-        && let Some(entry) = app.vault.index().entry(&to)
-        && entry.doc().roles().topic.is_some()
-    {
-        doc.join_topic(to);
+    if let Some(to) = linked_to {
+        doc.add_link(to);
+        let entry = app.vault.index().entry(&to);
+        if entry.is_some_and(|entry| entry.doc().roles().topic.is_some()) {
+            doc.join_topic(to);
+        }
     }
     if let Some(id) = id {
         doc.set_id(id);
@@ -655,7 +655,7 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
     let index = app.vault.index();
     let entry = index.entry(&id)?;
     let conversation = entry.doc().roles().conversation.as_ref()?;
-    let item = entry.doc().linked_to();
+    let item = entry.doc().linked_to().first().copied();
     let default = app.settings.classification();
     let gate = Gate {
         local: ai::policy::is_local(resolved.provider, &resolved.address, &resolved.model),
@@ -839,7 +839,8 @@ fn begin_run(app: &mut App, id: Id, reply: Id, takes: bool) {
     let skill = takes.then_some(&agent::CHAT);
     let request = match conversation_of(app, &id) {
         Ok((doc, conversation)) => {
-            let item = doc.linked_to().filter(|_| context.is_some());
+            let item = doc.linked_to().first().filter(|_| context.is_some());
+            let item = item.copied();
             let today = DateTime::today();
             let about = context.as_deref().zip(item);
             request_for(
@@ -1192,7 +1193,7 @@ fn view_of<'a>(
     ConversationView {
         id,
         title: doc.shown_title(),
-        linked_to: doc.linked_to(),
+        linked_to: doc.linked_to().first().copied(),
         active: conversation.active,
         messages,
     }
@@ -1518,7 +1519,7 @@ mod tests {
         // The question is written, then the answer shows the reply writing.
         assert_eq!(shape(&sent)[..2], ["entity", "reply"]);
         assert_eq!(sent[0]["data"]["kind"], "conversation");
-        assert_eq!(sent[0]["data"]["linked_to"], NOTE_ID);
+        assert_eq!(sent[0]["data"]["linked_to"], json!([NOTE_ID]));
         let ok = &sent[1]["ok"];
         let id: Id = serde_json::from_value(ok["id"].clone()).unwrap();
         assert_eq!(ok["conversation"]["id"], ok["id"]);
@@ -1870,7 +1871,7 @@ mod tests {
 
         let topic = Id::parse(TOPIC).unwrap();
         let doc = h.app.vault.index().get(&id).unwrap();
-        assert_eq!(doc.linked_to(), Some(topic));
+        assert_eq!(doc.linked_to(), [topic]);
         assert_eq!(doc.topics(), [topic]);
         let reply = &doc.roles().conversation.as_ref().unwrap().messages[1];
         assert_eq!(reply.left_out, ["\u{201C}Note 4\u{201D} (sealed)"]);

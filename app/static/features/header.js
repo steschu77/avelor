@@ -15,10 +15,11 @@ import { serializeMarkdown } from '../editor/markdown.js';
 import { NO_WORDS, savePrefs, store, vaultOpen } from '../model/state.js';
 import { registerAction } from '../core/actions.js';
 import { NO_TOPIC, assistantConversations, entities, matchesFilter, topicScope, topics } from '../model/entities.js';
+import { linksOf } from '../model/links.js';
 import {
   beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
 } from '../model/documents.js';
-import { setLabels, setLink, setTitle, setTopic } from '../model/structure.js';
+import { addLink, removeLink, setLabels, setTitle, setTopic } from '../model/structure.js';
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { createEditorToolbar } from '../ui/toolbar.js';
@@ -174,11 +175,11 @@ function updateTopicDesc() {
   showBlueprint(shown ? descTopicId : null);
 }
 
-// The topic's own labels and link (vault.md#metadata) in its details,
+// The topic's own labels and links (vault.md#metadata) in its details,
 // under the head: its labels as a card's chips with an x and "+" (labels
-// only, `addChip`), its link as a chip with an x, or "+" that picks one
+// only, `addChip`), its links as chips with an x and "+" that adds one
 // (`linkMenuChip`, offering entities beyond the topic itself), while the
-// host can write the topic (`setLabels`, `setLink`). The label chips
+// host can write the topic (`setLabels`, `addLink`). The label chips
 // after the name are the filter's. Drawn as those (`drawRows`).
 const topicPropsEl = $('topic-props');
 
@@ -186,12 +187,14 @@ function renderTopicProps() {
   const topic = topicUnfolded() ? topics.get(descTopicId) : null;
   const rows = [];
   if (topic) {
-    const { id, labels, linked_to: to, writable } = topic;
+    const { id, labels, writable } = topic;
     rows.push(...labelChips(labels, writable ? next => setLabels(id, next) : null)
       .map((chip, i) => [`${id}:label:${labels[i]}`, chip]));
     if (writable) rows.push([`${id}:add`, addChip({ topics: [], labels }, { onAddLabel: label => setLabels(id, [...labels, label]) })]);
-    if (to) rows.push([`${id}:to:${to}`, linkChip(to, { key: `to:${to}`, onRemove: writable ? () => setLink(id, null) : null })]);
-    else if (writable) rows.push([`${id}:link`, linkMenuChip(t('header.link_to'), linkPick(id))]);
+    for (const to of linksOf(id).to) {
+      rows.push([`${id}:to:${to}`, linkChip(to, { key: `to:${to}`, onRemove: writable ? () => removeLink(id, to) : null })]);
+    }
+    if (writable) rows.push([`${id}:link`, linkMenuChip(t('header.link_to'), linkPick(id))]);
   }
   drawRows(topicPropsEl, rows, renderTopicProps);
   topicPropsEl.hidden = !topicPropsEl.children.length;
@@ -333,7 +336,7 @@ menuOnRightClick(topicMoreBtn.parentElement, topicMoreBtn, headerMenu);
 function headerMenu() {
   const topic = topics.get(descTopicId);
   if (!topic) return [];
-  const { id, writable, linked_to } = topic;
+  const { id, writable } = topic;
   const more = [];
   if (writable && !topic.topic.blueprint && BLUEPRINTS.length) {
     more.push({
@@ -344,7 +347,7 @@ function headerMenu() {
       })),
     });
   }
-  if (writable && !linked_to) {
+  if (writable) {
     more.push({
       label: t('topic.link_to'),
       run: () => showLinkMenu(topicMoreBtn, linkPick(id)),
@@ -355,7 +358,9 @@ function headerMenu() {
 
 // What a topic may link to: the entities beyond the topic itself.
 function linkPick(id) {
-  return { target: id, scope: state => ({ ...state, selected_topic: null }), onPick: other => setLink(id, other) };
+  return {
+    target: id, scope: state => ({ ...state, selected_topic: null }), skip: linksOf(id).to, onPick: other => addLink(id, other),
+  };
 }
 
 // The pen and the menu follow the selected topic: the pen while the host

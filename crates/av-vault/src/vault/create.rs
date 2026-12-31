@@ -219,7 +219,9 @@ impl Index {
             doc.set_date(date);
         }
         doc.set_labels(unique_trimmed(new.labels));
-        doc.set_link(new.linked_to);
+        if let Some(to) = new.linked_to {
+            doc.add_link(to);
+        }
         doc.set_classification(new.classification);
         if !new.fields.is_empty() {
             let envelope = doc
@@ -413,9 +415,9 @@ impl Index {
         self.documents.iter().any(|entry| {
             let statement = entry.doc.roles().statement.as_ref();
             let mut transactions = statement.iter().flat_map(|s| &s.transactions);
-            entry.doc.linked_to() == Some(*id)
+            entry.doc.linked_to().contains(id)
                 || entry.doc.subtask_of() == Some(*id)
-                || transactions.any(|t| t.linked_to == Some(*id))
+                || transactions.any(|t| t.linked_to.as_slice().contains(id))
         })
     }
 

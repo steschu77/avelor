@@ -294,7 +294,7 @@ fn given(doc: &Document, title: &str, topics: &[String]) -> Envelope {
     let mut envelope: Envelope = doc.envelope().cloned().unwrap_or_default();
     envelope.title = Some(title.to_string()).filter(|title| !title.is_empty());
     envelope.id = None;
-    envelope.linked_to = None;
+    envelope.linked_to.clear();
     envelope.rename = None;
     envelope.starred = None;
     envelope.archived = None;

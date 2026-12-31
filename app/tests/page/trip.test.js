@@ -179,8 +179,8 @@ test('an activity at a stop is in the zone the trip is in', () => {
 test('what a trip lacks, in the order of its route', () => {
   vault(
     trip(), journey('there', '2027-07-08', 'Springfield', 'Hamburg', PLANNED), stay('hotel', '2027-07-08', '2027-07-10', 'Hamburg'),
-    { id: 'book', kind: 'task', title: 'Book the train', linked_to: 'there', task: { status: 'open' } },
-    { id: 'old', kind: 'task', title: 'Ask', linked_to: 'there', task: { status: 'done' } },
+    { id: 'book', kind: 'task', title: 'Book the train', linked_to: ['there'], task: { status: 'open' } },
+    { id: 'old', kind: 'task', title: 'Ask', linked_to: ['there'], task: { status: 'done' } },
   );
   const found = gaps();
   equal(found.gaps.map(gap => [gap.rule, gap.kind]), [['journeys', 'planned'], ['nights', 'night'], ['journeys', 'missing']]);
@@ -192,7 +192,7 @@ test('a booking without a document is a ticket missing', () => {
   const booked = { booking: 'X7K2PL' };
   vault(
     trip(), journey('there', '2027-07-08', 'Springfield', 'Hamburg', booked), HOTEL, journey('back', '2027-07-12', 'Hamburg', 'Springfield', booked),
-    { id: 'ticket', kind: 'document', title: 'Ticket', linked_to: 'there' }, { id: 'task', kind: 'task', title: 'Print', linked_to: 'back', task: { status: 'open' } },
+    { id: 'ticket', kind: 'document', title: 'Ticket', linked_to: ['there'] }, { id: 'task', kind: 'task', title: 'Print', linked_to: ['back'], task: { status: 'open' } },
   );
   equal(gaps().gaps.map(gap => [gap.kind, gap.doc.id]), [['ticket', 'back']]);
 });
@@ -421,8 +421,8 @@ test("a spot's nights are its own", () => {
 test('the tickets and what is outside come by their days', () => {
   const booked = { booking: 'X7K2PL' };
   vault(
-    trip(), journey('back', '2027-07-12', 'Hamburg', 'Springfield', booked), { ...journey('there', '2027-07-08', 'Springfield', 'Hamburg', booked), linked_to: 'task' },
-    { ...journey('tour', '2027-07-10', 'Hamburg', 'Hamburg', booked), linked_to: 'ticket' }, stay('late', '2027-07-11', '2027-07-14', 'Hamburg'),
+    trip(), journey('back', '2027-07-12', 'Hamburg', 'Springfield', booked), { ...journey('there', '2027-07-08', 'Springfield', 'Hamburg', booked), linked_to: ['task'] },
+    { ...journey('tour', '2027-07-10', 'Hamburg', 'Hamburg', booked), linked_to: ['ticket'] }, stay('late', '2027-07-11', '2027-07-14', 'Hamburg'),
     stay('early', '2027-07-06', '2027-07-07', 'Hamburg'), HOTEL, { id: 'ticket', kind: 'document', title: '' }, { id: 'task', kind: 'task', title: '', task: { status: 'open' } },
   );
   equal(gaps().gaps.filter(gap => gap.doc).map(gap => [gap.kind, gap.doc.id]), [['ticket', 'there'], ['ticket', 'back'], ['outside', 'early'], ['outside', 'late']]);
@@ -431,7 +431,7 @@ test('the tickets and what is outside come by their days', () => {
 test('a task done books nothing and renews nothing', () => {
   const done = { kind: 'task', title: '', task: { status: 'done' } };
   vault(
-    trip({ travelers: ['@maya'] }), { ...THERE, event: { ...THERE.event, ...PLANNED } }, HOTEL, BACK, { id: 'book', linked_to: 'there', ...done },
+    trip({ travelers: ['@maya'] }), { ...THERE, event: { ...THERE.event, ...PLANNED } }, HOTEL, BACK, { id: 'book', linked_to: ['there'], ...done },
     { id: 'maya', kind: 'contact', title: 'Maya', 'id-documents': [passport('x', '2027-07-11', { 'linked-to': 'renew' })] }, { id: 'renew', ...done },
   );
   equal(gaps().gaps.map(gap => [gap.kind, gap.task]), [['planned', null], ['id-document', null]]);

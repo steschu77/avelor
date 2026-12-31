@@ -43,7 +43,7 @@ function assistantShow(state) {
   const doc = item ? entities.get(item) : null;
   if (isAiConversation(doc)) {
     open = item;
-    item = isLensConversation(doc) ? null : doc.linked_to;
+    item = isLensConversation(doc) ? null : doc.linked_to[0];
   }
   if (doc?.imported === false) item = null;
   chatEl.hidden = !item;

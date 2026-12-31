@@ -12,7 +12,7 @@
 use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
-use av_vault::change::{Change, Membership, TaskChange};
+use av_vault::change::{Change, Link, Membership, TaskChange};
 use av_vault::envelope::Topic;
 use av_vault::vault::{Changes, Copy, Index, NewEntity, SaveOutcome, TransactionRef};
 use serde::{Deserialize, Serialize};
@@ -180,13 +180,13 @@ pub fn membership(
 }
 
 // ----------------------------------------------------------------------------
-/// `set_transaction_link`: link the transaction `transaction` of the statement
-/// `id` to `to`, another entity in the vault (`Index::set_transaction_link`);
-/// none removes the transaction's link. Answered as the statement's change.
-pub fn set_transaction_link(app: &mut App, req: Req, id: Id, transaction: Id, to: Option<Id>) {
+/// `set_transaction_link`: add or remove a link of the transaction
+/// `transaction` of the statement `id` (`Index::change_transaction_link`).
+/// Answered as the statement's change.
+pub fn set_transaction_link(app: &mut App, req: Req, id: Id, transaction: Id, link: Link) {
     let step = Text::new("undo.set_transaction_link").arg("title", named(app, &id));
     let result = app.step(&req, step, |index, changes| {
-        index.set_transaction_link(&id, &transaction, to, changes)
+        index.change_transaction_link(&id, &transaction, link, changes)
     });
     answer(app, req, result, Some(id));
 }
@@ -757,7 +757,7 @@ mod tests {
         let entity = &sent[0]["data"];
         assert_eq!(entity["kind"], "task");
         assert_eq!(entity["source"], json!({ "created": {} }));
-        assert_eq!(entity["linked_to"], ids[0].to_string());
+        assert_eq!(entity["linked_to"], json!([ids[0]]));
         assert_eq!(entity["task"]["status"], "todo");
         assert!(
             entity["path"].as_str().unwrap().starts_with("Tasks"),
@@ -948,23 +948,23 @@ mod tests {
     #[test]
     fn a_link_is_written_pushed_and_removed() {
         let (mut h, ids) = notes("set-link", 2);
-        let sent = h.edit(ids[0], json!({ "link": ids[1] }));
+        let sent = h.edit(ids[0], json!({ "link": { "add": ids[1] } }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
-        assert_eq!(sent[0]["data"]["linked_to"], ids[1].to_string());
+        assert_eq!(sent[0]["data"]["linked_to"], json!([ids[1]]));
         assert_eq!(sent[1]["ok"], json!({ "changed": [ids[0]], "skipped": [] }));
         let text = fs::read_to_string(h.vault().join("Notes/n0.md")).unwrap();
         assert!(text.contains(&format!("linked-to: {}", ids[1])), "{text}");
 
-        let sent = h.edit(ids[0], json!({ "link": null }));
+        let sent = h.edit(ids[0], json!({ "link": { "remove": ids[1] } }));
         assert_eq!(shape(&sent), ["entity", "reply"]);
-        assert_eq!(sent[0]["data"]["linked_to"], json!(null));
+        assert_eq!(sent[0]["data"]["linked_to"], json!([]));
         let text = fs::read_to_string(h.vault().join("Notes/n0.md")).unwrap();
         assert!(!text.contains("linked-to"), "{text}");
 
         undoes(
             &mut h,
             "edit_entities",
-            json!({ "ids": [ids[0]], "change": { "link": ids[1] } }),
+            json!({ "ids": [ids[0]], "change": { "link": { "add": ids[1] } } }),
         );
     }
 
@@ -973,7 +973,7 @@ mod tests {
     fn a_link_to_itself_or_outside_the_vault_is_refused() {
         let (mut h, ids) = notes("set-link-refused", 1);
         for to in [ids[0], Id::generate()] {
-            let sent = h.edit(ids[0], json!({ "link": to }));
+            let sent = h.edit(ids[0], json!({ "link": { "add": to } }));
             assert_eq!(shape(&sent), ["reply"], "nothing written, nothing pushed");
             assert_eq!(sent[0]["ok"]["skipped"][0]["reason"], "invalid_argument");
         }
@@ -994,7 +994,10 @@ mod tests {
             (json!({ "archived": true }), "Archived Note 0"),
             (json!({ "archived": false }), "Unarchived Note 0"),
             (json!({ "labels": ["a"] }), "Changed the labels of Note 0"),
-            (json!({ "link": ids[1] }), "Changed the link of Note 0"),
+            (
+                json!({ "link": { "add": ids[1] } }),
+                "Changed the link of Note 0",
+            ),
             (
                 json!({ "topic": { "join": topic } }),
                 "Added Note 0 to Move",
@@ -1056,7 +1059,7 @@ Body
             ),
         ];
         let mut h = crate::testing::Harness::with_vault("set-transaction-link", &files);
-        let args = json!({ "id": statement, "transaction": transaction, "to": note });
+        let args = json!({ "id": statement, "transaction": transaction, "link": { "add": note } });
         let sent = undoes(&mut h, "set_transaction_link", args);
         assert_eq!(shape(&sent), ["entity", "reply"]);
         let items = &sent[0]["data"]["statement"]["transactions"];
@@ -1066,7 +1069,8 @@ Body
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.contains(&format!("linked-to: {note}")), "{text}");
 
-        let args = json!({ "id": statement, "transaction": transaction, "to": null });
+        let args =
+            json!({ "id": statement, "transaction": transaction, "link": { "remove": note } });
         let sent = h.call("set_transaction_link", args);
         assert_eq!(shape(&sent), ["entity", "reply"]);
         assert!(!fs::read_to_string(&path).unwrap().contains("linked-to"));
@@ -1077,7 +1081,7 @@ Body
             (statement, transaction, statement),
             (statement, transaction, Id::generate()),
         ] {
-            let args = json!({ "id": id, "transaction": item, "to": to });
+            let args = json!({ "id": id, "transaction": item, "link": { "add": to } });
             let sent = h.call("set_transaction_link", args);
             assert_eq!(shape(&sent), ["reply"], "nothing written, nothing pushed");
             assert_eq!(sent[0]["err"]["code"], "invalid_argument");

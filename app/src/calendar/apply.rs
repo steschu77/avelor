@@ -528,7 +528,7 @@ fn restore_event(
 /// so a two-way sync pushes it as a new event.
 pub(super) fn keep_local_version(app: &mut App, id: Id) -> Result<()> {
     edits::keep_conflict_copy(app, id, None, |copy| {
-        copy.set_link(Some(id));
+        copy.add_link(id);
         // Exceptions belong to Google's recurring event, not to the new event.
         copy.change_roles(|roles| {
             if let Some(event) = &mut roles.event {

@@ -16,6 +16,7 @@ import { t } from '../../core/text.js';
 import { registerAction } from '../../core/actions.js';
 import { entities, vaultSettings } from '../../model/entities.js';
 import { ID_DOCUMENT_TYPES, idDocumentExtras, idDocumentIcon, idDocumentType, idDocumentState, newItemId } from '../../model/id-documents.js';
+import { linkedIds } from '../../model/links.js';
 import { setFields } from '../../model/structure.js';
 import { tripsShortOf } from '../../model/trip.js';
 import { COPIED_MS, copyText } from '../../ui/clipboard.js';
@@ -58,7 +59,6 @@ function idDocumentsPart(doc, redraw) {
 
 registerCardBlock('parts', 'pane-section pane-section--ruled card-part', idDocumentsPart);
 
-const linkedIds = item => [].concat(item['linked-to'] ?? []).map(String);
 const pathOf = (key, field) => (field ? `id-documents.${key}.${field}` : `id-documents.${key}`);
 
 // ----------------------------------------------------------------------------

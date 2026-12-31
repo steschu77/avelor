@@ -144,10 +144,10 @@ test("the calendar of the vault that syncs with one of Google's", () => {
 });
 
 test('the conversations with an AI on an entity, the newest first', () => {
-  const chat = (id, date, more = {}) => ({ id, kind: 'conversation', date, source: { ai: {} }, linked_to: 'letter', ...more });
+  const chat = (id, date, more = {}) => ({ id, kind: 'conversation', date, source: { ai: {} }, linked_to: ['letter'], ...more });
   vault(
     chat('1', '2027-07-08'), chat('3', '2027-07-09'), chat('2', '2027-07-09'), chat('4', '2027-07-10', { source: { import: {} } }),
-    chat('5', '2027-07-10', { linked_to: null }), topic('house'), chat('6', '2027-07-08', { linked_to: 'house' }),
+    chat('5', '2027-07-10', { linked_to: [] }), topic('house'), chat('6', '2027-07-08', { linked_to: ['house'] }),
   );
   equal(['letter', null, 'house'].map(item => ids(assistantConversations(item))), [['3', '2', '1'], ['5'], ['6']]);
   equal([...entities.values()].filter(isLensConversation).map(doc => doc.doc_id), ['5', '6']);

@@ -446,8 +446,12 @@ pub struct Transaction {
     pub iban: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bic: Option<String>,
-    #[serde(rename = "linked-to", default, skip_serializing_if = "Option::is_none")]
-    pub linked_to: Option<Id>,
+    #[serde(
+        rename = "linked-to",
+        default,
+        skip_serializing_if = "OneOrMany::is_none"
+    )]
+    pub linked_to: OneOrMany<Id>,
     /// The other half of a transfer between two of the vault's accounts:
     /// its transaction's id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1373,9 +1377,8 @@ pub struct Envelope {
     pub date: Option<DateTime>,
     pub labels: Vec<String>,
     pub topics: Vec<Id>,
-    /// The one entity this one is linked to
-    /// (vault.md#metadata).
-    pub linked_to: Option<Id>,
+    /// The entities this one is linked to (vault.md#metadata).
+    pub linked_to: Vec<Id>,
     pub rename: Option<bool>,
     pub starred: Option<bool>,
     pub archived: Option<bool>,
@@ -1420,8 +1423,8 @@ struct Written<'a> {
     tags: &'a [String],
     #[serde(skip_serializing_if = "<[Id]>::is_empty")]
     topics: &'a [Id],
-    #[serde(rename = "linked-to", skip_serializing_if = "Option::is_none")]
-    linked_to: Option<Id>,
+    #[serde(rename = "linked-to", skip_serializing_if = "<[Id]>::is_empty")]
+    linked_to: &'a [Id],
     #[serde(flatten)]
     roles: &'a Roles,
     #[serde(flatten)]
@@ -1449,7 +1452,7 @@ impl Serialize for Envelope {
             date: &self.date,
             tags: &self.labels,
             topics: &self.topics,
-            linked_to: self.linked_to,
+            linked_to: &self.linked_to,
             roles: &self.roles,
             extra: &self.extra,
             via: via.map_err(S::Error::custom)?,
@@ -1512,7 +1515,7 @@ fn read_key<'de, A: MapAccess<'de>>(
         "date" => e.date = map.next_value()?,
         "tags" => e.labels = map.next_value::<Listed<_>>()?.0,
         "topics" => e.topics = map.next_value::<Listed<_>>()?.0,
-        "linked-to" => e.linked_to = map.next_value()?,
+        "linked-to" => e.linked_to = map.next_value::<Listed<_>>()?.0,
         "topic" => roles.topic = map.next_value()?,
         "thread" => roles.thread = map.next_value()?,
         "calendar" => roles.calendar = map.next_value()?,
@@ -1570,8 +1573,9 @@ struct Listed<T>(#[serde(deserialize_with = "one_or_many")] Vec<T>);
 // ----------------------------------------------------------------------------
 /// The lists a file gives as their one item, if they hold no more
 /// (vault.md#metadata); a scan's are made so ([`OneOrMany::from_vec`]).
-const SHORTENED: [&[&str]; 9] = [
+const SHORTENED: [&[&str]; 10] = [
     &["topics"],
+    &["linked-to"],
     &["message", "threads"],
     &["contact", "email"],
     &["contact", "phone"],
@@ -2400,10 +2404,14 @@ contact:
 
     // ------------------------------------------------------------------------
     #[test]
-    fn the_link_is_a_top_level_field() {
+    fn the_links_are_a_top_level_field() {
         let yaml = format!("tags:\n- a\nlinked-to: {ID}\ntask:\n  status: todo\n");
         let env = Envelope::parse(&yaml).unwrap();
-        assert_eq!(env.linked_to, Some(Id::parse(ID).unwrap()));
+        let several = format!("linked-to:\n- {ID}\n- {PROJ_ID}\n");
+        let read = Envelope::parse(&several).unwrap();
+        assert_eq!(read.linked_to.len(), 2);
+        assert_eq!(read.compose().unwrap(), several);
+        assert_eq!(env.linked_to, [Id::parse(ID).unwrap()]);
         assert!(env.extra.is_empty());
         assert_eq!(env.compose().unwrap(), yaml);
 
@@ -2411,7 +2419,7 @@ contact:
         // doesn't know.
         let other = format!("task:\n  status: todo\n  linked-to: {ID}\n");
         let env = Envelope::parse(&other).unwrap();
-        assert_eq!(env.linked_to, None);
+        assert!(env.linked_to.is_empty());
         assert_eq!(env.compose().unwrap(), other);
     }
 

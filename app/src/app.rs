@@ -73,7 +73,7 @@ pub struct EntityMeta {
     pub topics: Vec<Id>,
     pub labels: Vec<String>,
     /// The entity this one is linked to (`linked-to`).
-    pub linked_to: Option<Id>,
+    pub linked_to: Vec<Id>,
     pub starred: bool,
     pub archived: bool,
     /// The threads this entity is a member of (`message.threads`).
@@ -394,7 +394,7 @@ impl App {
             date: doc.date(),
             topics: doc.topics().to_vec(),
             labels: doc.labels().to_vec(),
-            linked_to: doc.linked_to(),
+            linked_to: doc.linked_to().to_vec(),
             starred: doc.starred(),
             archived: doc.archived(),
             threads: doc

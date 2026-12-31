@@ -323,7 +323,7 @@ fn naming_gustav() -> Vec<(&'static str, String)> {
         (
             "Tasks/Call.md",
             format!(
-                "---\ntitle: Call\nlinked-to: {GUSTAV}\ntask:\n  assignee: '@{GUSTAV}'\n\
+                "---\ntitle: Call\nlinked-to: [{GUSTAV}, {GUS_P}]\ntask:\n  assignee: '@{GUSTAV}'\n\
                  via:\n  created:\n    by: '@{GUSTAV}'\navelor:\n  id: {TASK}\n---\n\
                  Ask [Gustav](id:{GUSTAV}) or @{GUSTAV}.\n"
             ),

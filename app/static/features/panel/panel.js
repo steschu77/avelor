@@ -28,7 +28,7 @@ import { contactTypeName } from '../../model/people.js';
 import { panelMode, setDayListed, setSelection } from '../../model/selection.js';
 import {
   createThread, joinThread, joinTopic, leaveTopic, selectionWithout, setLabels,
-  setLink, setTitle, structureCall,
+  removeLink, setTitle, structureCall,
 } from '../../model/structure.js';
 import { routeSpot } from '../../model/trip.js';
 import { KIND_ICONS, docIcon, fileIcon, iconEl } from '../../ui/icons.js';
@@ -178,7 +178,7 @@ function renameTopicChips() {
 }
 
 // ----------------------------------------------------------------------------
-// Fill `row` with the links of the card `doc_id`, as `linkChip`s: the one
+// Fill `row` with the links of the card `doc_id`, as `linkChip`s: those
 // it links to, then those linking to it -- but the conversations about it, which
 // the Conversation tab lists, and its attachments, which have a block of
 // their own (`renderCardAttachments`). An x where the entity holding the
@@ -189,11 +189,11 @@ function renderCardLinks(doc_id, row) {
   const writable = id => (entities.get(id) ?? threads.get(id))?.writable;
   const rows = [];
   const add = (key, id, options) => rows.push([key, linkChip(id, { key, ...options })]);
-  if (to) add(`to:${to}`, to, { onRemove: writable(doc_id) ? () => setLink(doc_id, null) : null });
+  for (const id of to) add(`to:${id}`, id, { onRemove: writable(doc_id) ? () => removeLink(doc_id, id) : null });
   for (const id of from) {
     const doc = entities.get(id);
     if (isAiConversation(doc) || doc?.document?.original) continue;
-    add(`from:${id}`, id, { incoming: true, onRemove: writable(id) ? () => setLink(id, null) : null });
+    add(`from:${id}`, id, { incoming: true, onRemove: writable(id) ? () => removeLink(id, doc_id) : null });
   }
   items.forEach((item, i) => add(`item:${item.doc_id}:${item.transaction ?? `at-${i}`}`, item.doc_id, {
     incoming: true,
@@ -386,10 +386,11 @@ function switchThread(doc_id, thread_id) {
 // it with (assistant.md#conversations); one linked to nothing, its own card.
 function aboutConversation(state) {
   const doc = entities.get(state.selected_entity);
-  if (!isAiConversation(doc) || !doc.linked_to) return state;
-  const linked = entityById(doc.linked_to);
+  const about = isAiConversation(doc) ? doc.linked_to?.[0] : null;
+  if (!about) return state;
+  const linked = entityById(about);
   if (linked) return { ...state, selected_entity: linked.doc_id, selected_thread: null };
-  if (threads.has(doc.linked_to)) return { ...state, selected_entity: null, selected_thread: doc.linked_to };
+  if (threads.has(about)) return { ...state, selected_entity: null, selected_thread: about };
   return state;
 }
 

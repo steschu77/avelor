@@ -892,7 +892,7 @@ fn medium_writes_a_chat_linked_to_the_email() {
         .index()
         .all()
         .iter()
-        .find(|e| e.doc().linked_to() == Some(email))
+        .find(|e| e.doc().linked_to() == [email])
         .unwrap();
     let id = chat.doc().id();
     assert_eq!(chat.doc().title(), "Email analysis · Abschlag Oktober");
@@ -1047,7 +1047,7 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
         .index()
         .all()
         .iter()
-        .find(|e| e.doc().linked_to() == Some(scan))
+        .find(|e| e.doc().linked_to() == [scan])
         .unwrap();
     assert_eq!(chat.doc().title(), "Document analysis \u{b7} Seite 1");
     let conversation = chat.doc().roles().conversation.clone().unwrap();

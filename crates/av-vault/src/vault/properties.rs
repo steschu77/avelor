@@ -7,7 +7,7 @@ use av_utils::id::Id;
 use av_utils::text::unique_trimmed;
 
 use super::{Changes, Index, SaveOutcome};
-use crate::change::{Change, Membership, TaskChange};
+use crate::change::{Change, Link, Membership, TaskChange};
 use crate::document::Document;
 use crate::envelope::{Conversation, DocumentType, Transaction, to_cents};
 
@@ -51,36 +51,37 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    /// Link `id`, which may be any entity, to `to`, another entity in the
-    /// vault, replacing an older link; `None` removes the `linked-to` key
-    /// ([`Document::set_link`]). Deleting an entity leaves the links to it
-    /// in place, so restoring it brings them back.
-    pub fn set_link(
+    /// Link `id`, which may be any entity, to another entity in the vault,
+    /// or remove such a link. Deleting an entity leaves the links to it in
+    /// place, so restoring it brings them back.
+    pub fn change_link(
         &mut self,
         id: &Id,
-        to: Option<Id>,
+        link: Link,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
-        self.check_link(id, to.as_ref())?;
+        self.check_link(id, link)?;
         self.check_writable(id)?;
-        self.update(id, changes, |d| d.set_link(to))
+        self.update(id, changes, |d| d.change_link(link))
     }
 
     // ------------------------------------------------------------------------
-    /// Link the transaction `transaction` of the statement `id` to `to`, an
-    /// entity in the vault other than the statement, replacing an older link;
-    /// `None` removes the transaction's `linked-to` key. A transaction is an
-    /// item of its statement's file, so the statement is written.
-    pub fn set_transaction_link(
+    /// Link the transaction `transaction` of the statement `id` to an entity
+    /// in the vault other than the statement, or remove such a link. A
+    /// transaction is an item of its statement's file, so the statement is
+    /// written.
+    pub fn change_transaction_link(
         &mut self,
         id: &Id,
         transaction: &Id,
-        to: Option<Id>,
+        link: Link,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
-        self.check_link(id, to.as_ref())?;
+        self.check_link(id, link)?;
         self.check_writable(id)?;
-        self.edit_transaction(id, transaction, changes, |item| item.linked_to = to)
+        self.edit_transaction(id, transaction, changes, |item| {
+            item.linked_to.edit(|links| link.apply(links))
+        })
     }
 
     // ------------------------------------------------------------------------
@@ -353,7 +354,7 @@ impl Index {
     /// list.
     fn reaches(&self, change: &Change) -> bool {
         let (named, kind) = match change {
-            Change::Link(to) => return to.is_none_or(|to| self.check_named(&to, "to").is_ok()),
+            Change::Link(Link::Add(to)) => return self.check_named(to, "to").is_ok(),
             Change::Topic(Membership::Join(id) | Membership::Leave(id)) => {
                 (Some(*id), DocumentType::Topic)
             }

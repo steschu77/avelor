@@ -113,8 +113,8 @@ pub fn related(index: &Index, id: Id, own: &Own) -> Vec<(Id, Why)> {
         .collect();
     let mut linked: Vec<&Entry> = doc
         .linked_to()
-        .and_then(|to| index.entry(&to))
-        .into_iter()
+        .iter()
+        .filter_map(|to| index.entry(to))
         .collect();
     linked.extend(doc.topics().iter().filter_map(|topic| index.entry(topic)));
     linked.extend(threads.iter().filter_map(|thread| index.entry(thread)));
@@ -122,7 +122,7 @@ pub fn related(index: &Index, id: Id, own: &Own) -> Vec<(Id, Why)> {
     let from = index
         .all()
         .iter()
-        .filter(|e| e.doc().linked_to() == Some(id));
+        .filter(|e| e.doc().linked_to().contains(&id));
     found.add(
         nearest(from.filter(|e| e.doc().original().is_none()), date),
         Why::Linked,

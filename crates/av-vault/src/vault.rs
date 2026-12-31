@@ -18,6 +18,7 @@ use av_utils::fs::{FileStamp, write_atomic};
 use av_utils::id::Id;
 use av_utils::text::{LineEnding, normalize, renormalize};
 
+use crate::change::Link;
 use crate::document::{Document, FileFormat};
 use crate::envelope::{DocumentType, Source, Statement};
 
@@ -473,12 +474,13 @@ impl Index {
     }
 
     // ------------------------------------------------------------------------
-    /// `id` may link to `to`: another entity in the vault.
-    fn check_link(&self, id: &Id, to: Option<&Id>) -> Result<()> {
-        match to {
-            Some(to) if to == id => Err(Error::InvalidArgument { arg: "to".into() }),
-            Some(to) => self.check_named(to, "to"),
-            None => Ok(()),
+    /// `id` may take the change `link`: one added is to another entity in
+    /// the vault.
+    fn check_link(&self, id: &Id, link: Link) -> Result<()> {
+        match link {
+            Link::Add(to) if to == *id => Err(Error::InvalidArgument { arg: "to".into() }),
+            Link::Add(to) => self.check_named(&to, "to"),
+            Link::Remove(_) => Ok(()),
         }
     }
 
@@ -675,7 +677,7 @@ impl Index {
     pub fn attachments_of(&self, id: Id) -> impl Iterator<Item = &Entry> {
         self.documents
             .iter()
-            .filter(move |e| e.doc.linked_to() == Some(id) && e.doc.original().is_some())
+            .filter(move |e| e.doc.linked_to().contains(&id) && e.doc.original().is_some())
     }
 
     // ------------------------------------------------------------------------

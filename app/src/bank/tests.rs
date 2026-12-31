@@ -2,6 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use av_vault::envelope::BankAccount;
+use av_vault::shared::OneOrMany;
 use serde_json::Value;
 
 use super::comdirect::{Export, Row, cells, cents, german_day, joined, read};
@@ -253,7 +254,7 @@ fn the_newest_statement_replaces_the_pending_transactions() {
     };
     let mut first = known_of(plan(None, &[], &older));
     let (bill, recurring_payment) = (Id::generate(), Id::generate());
-    first.items[1].linked_to = Some(bill);
+    first.items[1].linked_to = OneOrMany::One(bill);
     first.items[1].recurring_payment = Some(recurring_payment);
     first.items[1].extra = [("receipt".into(), "shoebox 3".into())].into();
     let pending_id = first.items[1].id;
@@ -280,8 +281,8 @@ fn the_newest_statement_replaces_the_pending_transactions() {
         .find(|t| t.reference.as_deref() == Some("R2"));
     let twin = twin.unwrap();
     assert_eq!(
-        (twin.id, twin.linked_to, twin.recurring_payment),
-        (pending_id, Some(bill), Some(recurring_payment)),
+        (twin.id, twin.linked_to.clone(), twin.recurring_payment),
+        (pending_id, OneOrMany::One(bill), Some(recurring_payment)),
         "the pending one, posted"
     );
     assert_eq!(

@@ -56,6 +56,14 @@ impl<T> OneOrMany<T> {
     }
 
     // ------------------------------------------------------------------------
+    /// Change the values with `change`, in the shortest form then.
+    pub fn edit(&mut self, change: impl FnOnce(&mut Vec<T>)) {
+        let mut values = std::mem::take(self).into_vec();
+        change(&mut values);
+        *self = Self::from_vec(values);
+    }
+
+    // ------------------------------------------------------------------------
     /// `values` in the shortest form: nothing, one value, or a list.
     pub fn from_vec(mut values: Vec<T>) -> Self {
         match values.len() {

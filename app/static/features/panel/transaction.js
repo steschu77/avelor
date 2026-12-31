@@ -10,15 +10,16 @@ import { entities, topics, topicsInOrder } from '../../model/entities.js';
 import {
   TRANSACTION_TYPES, amountOn, howOften, ledger, linkTopics, pairCandidates, pairOf, partyName, partyNames,
   partyRef, recurringPaymentEnded, recurringPaymentOf, recurringPaymentsIn, similarNames, transactionDay,
-  transactionName, transactionOf,
+  topicsThrough, transactionName, transactionOf,
 } from '../../model/bank.js';
+import { linkedIds } from '../../model/links.js';
 import { panelMode } from '../../model/selection.js';
 import { pairTransfer, setTransactionLink, setTransactionRecurringPayment, unpairTransfer } from '../../model/structure.js';
 import { armedButton } from '../../ui/confirm.js';
 import { KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { contactChip, entityChip, linkChip, linkTarget, pairChip, topicChips } from '../chips.js';
-import { linkMenuChip, replacing } from '../linked.js';
+import { linkMenuChip } from '../linked.js';
 import { newRecurringPayment } from './recurring-payment.js';
 
 const cardEl = $('transaction-card');
@@ -52,19 +53,20 @@ function renderTransactionCard(state) {
     newEl('span', 'meta', status.filter(Boolean).join(' \u00b7 ')));
   card.append(head, sum, renderProps(statement, transaction, account, pair));
 
-  const to = transaction['linked-to'] ?? null;
+  const to = linkedIds(transaction);
   const through = linkTopics(transaction);
   if (through.length) {
     const row = newEl('div', 'pane-section msg__chips');
-    const via = to ?? transaction['recurring-payment'];
-    const how = topics.has(to) ? t('transaction.linked_topic')
-      : t('transaction.through', { name: linkTarget(via)?.title || t('transaction.its_link') });
+    const leads = id => !topics.has(id) && topicsThrough(id).length;
+    const via = to.length ? to.filter(leads) : [transaction['recurring-payment']];
+    const names = via.map(id => linkTarget(id)?.title || t('transaction.its_link'));
+    const how = names.length ? t('transaction.through', { name: names.join(', ') }) : t('transaction.linked_topic');
     row.append(...topicChips(through, null), newEl('span', 'meta', how));
     card.append(row);
   }
   const links = newEl('div', 'pane-section msg__chips');
-  const unlink = () => setTransactionLink(statement.doc_id, transaction.id, null);
-  if (to) links.append(linkChip(to, { onRemove: statement.writable ? unlink : null }));
+  const unlink = id => () => setTransactionLink(statement.doc_id, transaction.id, { remove: id });
+  links.append(...to.map(id => linkChip(id, { key: `to:${id}`, onRemove: statement.writable ? unlink(id) : null })));
   if (statement.writable) links.append(addLinkChip(statement, transaction));
   if (links.childElementCount) card.append(links);
   cardEl.replaceChildren(card);
@@ -192,19 +194,18 @@ function renderPair(statement, transaction, pair) {
   return [chip, when, ' ', unpair];
 }
 
-// The "+" after the link: a menu with a filter of what the transaction can be
+// The "+" after the links: a menu with a filter of what the transaction can be
 // linked to -- the active topics, then the likeliest entities and
 // threads in the vault panel's filter (`linkedResults`), the search finding
-// the others -- but its statement and what it links to. A pick replaces the
-// link, which is said with Undo (`replacing`).
+// the others -- but its statement and what it links to.
 function addLinkChip(statement, transaction) {
-  const current = transaction['linked-to'] ?? null;
-  const link = to => replacing(current, to, step => setTransactionLink(statement.doc_id, transaction.id, to, step));
-  const topicItems = () => topicsInOrder().filter(p => !p.archived && p.id !== current)
+  const linked = linkedIds(transaction);
+  const link = to => setTransactionLink(statement.doc_id, transaction.id, { add: to });
+  const topicItems = () => topicsInOrder().filter(p => !p.archived && !linked.includes(p.id))
     .map(p => ({ label: p.name, icon: KIND_ICONS.topic.icon, run: () => link(p.id) }));
-  return linkMenuChip(current ? t('transaction.link_else') : t('transaction.link_paid_for'), {
+  return linkMenuChip(t('transaction.link_paid_for'), {
     target: statement.doc_id,
-    current,
+    skip: linked,
     before: () => [{ head: t('sidebar.topics') }, ...topicItems()],
     onPick: link,
   });

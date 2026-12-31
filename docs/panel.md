@@ -514,13 +514,13 @@ entry under its card (`#new-entries`, `coveredMode`,
 
 ## Links <a id="links"></a>
 
-An entity can be linked to one other entity: a task to the letter it comes
-from, a reply to the letter it answers, a payment to its bill. The link is
+An entity can be linked to others: a task to the letter it comes from, a
+reply to the letter it answers, a payment to its bill. The links are
 the entity's `linked-to` (`vault.md#metadata`); the
 other side is derived (`linksOf`, `model/links.js`).
 
 - A card lists its links as chips below its labels (`renderCardLinks`,
-  `features/panel/panel.js`): the one it links to first, then those that link to
+  `features/panel/panel.js`): those it links to first, then those that link to
   it, but the conversations about the card, which the Conversation tab lists, and
   its attachments, which have their own block (`panel.md#cards`). A
   click selects the other entity, × removes the link (on an entity the app
@@ -531,12 +531,10 @@ other side is derived (`linksOf`, `model/links.js`).
   the card, expands the panel and opens the Linked tab with its search
   focused:
   "Links to", "Linked from" (conversations and transactions included), and,
-  under "Change the link" while the card has one, else "Link to…", a
-  search over the titles of the entities and threads in the vault panel's
+  under "Link to…", a search over the titles of the entities and threads in the vault panel's
   filter (words, topic, source, labels; `matchesFilter`), so narrowing the
   filter narrows what is offered. Picking a result (a click or Enter)
-  links the card to it, replacing an older link, which the status bar says
-  with Undo ("Linked to … instead of …", `replacing`, `ui.md#status-bar`).
+  links the card to it as well; what it links to already isn't offered.
   With only a thread shown, the tab is about the thread.
 - What the search and every menu that picks a link offer comes the
   likeliest first (`likelyFirst`, `model/entities.js`): what shares a
@@ -589,16 +587,15 @@ renamed or deleted.
   recurring payment, made from the transaction (`#a-new-recurring`). A
   pick or × sends `set_transaction_recurring_payment`
   (`setTransactionRecurringPayment`, `model/structure.js`).
-- The topics it is in through its link, else its recurring payment
+- The topics it is in through its links, else its recurring payment
   (`linkTopics`), without ×, and "through" what it links to.
-- The link: a chip with × while the statement can be written, then "+",
+- The links: a chip each, with × while the statement can be written, then "+",
   a menu with a filter of the active topics and the likeliest entities
   and threads in the vault panel's filter (`linkedResults`,
   `features/linked.js`, `#links`), the search finding the others, but the
-  statement and the current link. A pick or × sends `set_transaction_link`
+  statement and what it links to. A pick or × sends `set_transaction_link`
   (`setTransactionLink`, `model/structure.js`), and the statement's
-  `entity` brings it back; a pick that replaces a link is said with Undo
-  (`replacing`, `ui.md#status-bar`).
+  `entity` brings it back.
 
 ## A recurring payment's card <a id="a-recurring-card"></a>
 
@@ -775,11 +772,11 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   (`#topic-desc` via `bindDocContent`), loaded and saved like a document
   (`saving.md`). While it is empty and not being edited, "+ Description"
   (`#topic-desc-add`) starts it, where the host can write the topic.
-- **Its own labels and link** (`vault.md#metadata`): under the head,
+- **Its own labels and links** (`vault.md#metadata`): under the head,
   behind Details too (`#topic-props`, `renderTopicProps`): its
   labels as a card's chips with × and "+", which offers labels only
-  (`addChip`, `#labels`), and its link as a chip with ×, or "+" that picks
-  one as a transaction's link does (`linkMenuChip`, `features/linked.js`), from
+  (`addChip`, `#labels`), and its links as chips with × and "+" that adds
+  one as a transaction's does (`linkMenuChip`, `features/linked.js`), from
   the vault panel's filter without the topic itself,
   while the host can write the topic (`{labels}`, `{link}`). The
   label chips after the header's name are the filter's.
@@ -1442,13 +1439,13 @@ and save their bodies at once.
 | D5 | Delete | card delete, two clicks within 3 s → save first → `deleteEntity` | `delete_entity` → `Index::delete` (dissolve threads, move to `.trash/`) → `entity_deleted`, changed members as `entity`, the answer | neighbour selected (`selectionWithout`) |
 | D6 | Labels | card "+" → `addChip`'s menu: a label in use or "New label", Enter or a click; a chip's × → `setLabels` | `edit_entities {labels}` → `entity` | the card's chips follow |
 | D8 | Task for a card | the card's Task → `openTaskTab`; + Task → `newTaskFor`, + Subtask → `newSubtask` → `makeNew('task')` | `create_entity`, a task `linked-to` the card, or a task's `subtask-of` it → `entity`, `ok {id}`; `set_editing` | the task's card over the card, its title being typed, the Tasks tab listing it; left, the card shows again |
-| D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `setLink` | `edit_entities {link}` → `entity` | the card's chips and the tab follow; an older link is replaced |
-| D10 | Unlink | × on a link chip or a Linked tab row → `setLink(id, null)` on the entity holding the link | `edit_entities {link: null}` → `entity` | the key removed |
+| D9 | Link | the card's Link → `openLinkedTab`; a result's click or Enter → `addLink` | `edit_entities {link: {add}}` → `entity` | the card's chips and the tab follow |
+| D10 | Unlink | × on a link chip or a Linked tab row → `removeLink` on the entity holding the link | `edit_entities {link: {remove}}` → `entity` | the last one removed, the key goes |
 | D11 | Follow a link | a link chip, a Linked tab row, or an `id:` link in a preview or a reply (`openLink`) → `selectById` | — | the entity, thread, topic or transaction selected |
 | D12 | Rename | the pen in a card's head or the thread header → `renameEntity` → `editTextInPlace`; Enter or blur | `edit_entities {title}` → `entity` | the card's head, the thread header, chips and links follow; the file keeps its name |
 | D13 | A task's field | a Status button; the Due input or the Assignee typed in, Enter or blur; the Due × → `editEntity(id, {task: {…}})` | `edit_entities {ids: [id], change}` → `Index::edit_entities` (done also writes `task.done`) → `entity`, `ok {changed, skipped}` | the card, the lenses and the dashboard follow; the field keeps the focus; a skip as `changed_outside` opens the conflict dialog |
 | D14 | Type | the Type typed in, Enter or blur → `editEntity(id, {type})` | `edit_entities` → `entity` | the card's icon and the rows' follow |
-| D15 | A transaction's link | a transaction's row in the Bank lens → `selectTransaction`; its card's "+" → a pick, or × → `setTransactionLink` | `set_transaction_link {id, transaction, to}` → `Index::set_transaction_link` → `entity` (the statement) | the card's link and topics, the lens's Linked to |
+| D15 | A transaction's link | a transaction's row in the Bank lens → `selectTransaction`; its card's "+" → a pick, or × → `setTransactionLink` | `set_transaction_link {id, transaction, link}` → `Index::change_transaction_link` → `entity` (the statement) | the card's link and topics, the lens's Linked to |
 | D16 | Not a transfer | a transfer's card → Not a transfer, twice (`armedButton`) → `unpairTransfer` | `unpair_transfer {id, transaction}` → `Index::unpair_transfer` → `entity` (both statements) | both halves in In and Out again |
 | D17 | A transaction's recurring payment | a transaction's card → its Recurring payment "+" → a recurring payment, or ×; a recurring payment's card → an occurrence's ×, Not in it's "+" or Add those that fit → `setTransactionRecurringPayment` | `set_transaction_recurring_payment {transactions, to}` → `Index::set_transaction_recurring_payment` → `entity` (the statement) | the row's icon and chip, the recurring payment's occurrences follow |
 | D18 | New recurring payment | the Recurring payment menu's New recurring payment → `newRecurringPayment` | `create_recurring_payment` → `entity`, `ok {id}`; then `set_transaction_recurring_payment` → `entity`, one step | its card shown as a new one (`openNew`), the transaction in it |

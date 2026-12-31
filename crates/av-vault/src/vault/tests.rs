@@ -8,7 +8,7 @@ use super::create::NewEntity;
 use super::steps::Place;
 use super::trash::{trash_prefix, untrashed};
 use super::*;
-use crate::change::Change;
+use crate::change::{Change, Link};
 use crate::envelope::{Bare, Conversation, DocumentType, Roles, Task, Topic, Transaction};
 use crate::schema::layout;
 
@@ -751,7 +751,7 @@ fn a_new_task_lands_in_tasks_and_survives_reindexing() {
     assert_eq!(doc.kind(), DocumentType::Task);
     assert_eq!(doc.title(), "Call the landlord");
     assert_eq!(doc.labels(), ["home"]);
-    assert_eq!(doc.linked_to(), Some(ids[0]));
+    assert_eq!(doc.linked_to(), [ids[0]]);
     let task = doc.roles().task.clone().unwrap();
     assert_eq!(task.status.as_deref(), Some("todo"));
     assert_eq!(
@@ -1462,12 +1462,12 @@ fn a_mails_attachments_are_the_documents_linked_to_it_with_an_original() {
         .unwrap();
     let document = |title: &str| original_vault(title).2;
     let mut bill = document("Rechnung");
-    bill.set_link(Some(email));
+    bill.add_link(email);
     let bill = index
         .create_with_original(bill, folder, "Rechnung.pdf", b"%PDF", &mut changes)
         .unwrap();
     let mut note = document("Notiz");
-    note.set_link(Some(email));
+    note.add_link(email);
     index
         .create(note, Path::new("Notes"), &mut changes)
         .unwrap();
@@ -1929,34 +1929,41 @@ fn labels_are_trimmed_kept_once_and_removed_with_the_last() {
 
 // ----------------------------------------------------------------------------
 #[test]
-fn a_link_is_set_replaced_and_removed_on_any_entity() {
+fn links_are_added_and_removed_on_any_entity() {
     let (root, ids) = thread_vault();
     let mut index = Index::build(&root);
     let mut changes = Changes::default();
-    let set = index.set_link(&ids[0], Some(ids[1]), &mut changes);
-    assert_eq!(set.unwrap(), SaveOutcome::Saved);
-    let set = index.set_link(&ids[0], Some(ids[2]), &mut changes);
-    assert_eq!(set.unwrap(), SaveOutcome::Saved);
+    for to in [ids[1], ids[2]] {
+        let set = index.change_link(&ids[0], Link::Add(to), &mut changes);
+        assert_eq!(set.unwrap(), SaveOutcome::Saved);
+    }
+    let twice = index.change_link(&ids[0], Link::Add(ids[1]), &mut changes);
+    assert_eq!(twice.unwrap(), SaveOutcome::Unchanged);
     assert_eq!(changes.saved, [ids[0], ids[0]]);
     let reindexed = Index::build(&root);
-    assert_eq!(reindexed.get(&ids[0]).unwrap().linked_to(), Some(ids[2]));
+    assert_eq!(
+        reindexed.get(&ids[0]).unwrap().linked_to(),
+        [ids[1], ids[2]]
+    );
 
-    let set = index.set_link(&ids[0], None, &mut changes);
-    assert_eq!(set.unwrap(), SaveOutcome::Saved);
+    for to in [ids[1], ids[2]] {
+        let set = index.change_link(&ids[0], Link::Remove(to), &mut changes);
+        assert_eq!(set.unwrap(), SaveOutcome::Saved);
+    }
     let text = fs::read_to_string(root.join("Notes/n0.md")).unwrap();
     assert!(!text.contains("linked-to"), "{text}");
-    let again = index.set_link(&ids[0], None, &mut changes);
+    let again = index.change_link(&ids[0], Link::Remove(ids[2]), &mut changes);
     assert_eq!(again.unwrap(), SaveOutcome::Unchanged);
 
     for to in [ids[0], Id::generate()] {
-        let refused = index.set_link(&ids[0], Some(to), &mut changes);
+        let refused = index.change_link(&ids[0], Link::Add(to), &mut changes);
         assert!(
             matches!(refused, Err(Error::InvalidArgument { ref arg }) if arg == "to"),
             "{refused:?}"
         );
     }
     index.documents[index.by_id[&ids[1]]].readonly = true;
-    let refused = index.set_link(&ids[1], Some(ids[0]), &mut changes);
+    let refused = index.change_link(&ids[1], Link::Add(ids[0]), &mut changes);
     assert!(matches!(refused, Err(Error::NotWritable { .. })));
 
     fs::remove_dir_all(&root).ok();
@@ -1989,9 +1996,12 @@ avelor:
     .unwrap();
     let mut index = Index::build(&root);
     let mut changes = Changes::default();
-    let set = index.set_transaction_link(&statement, &transaction, Some(ids[0]), &mut changes);
-    assert_eq!(set.unwrap(), SaveOutcome::Saved);
-    assert_eq!(changes.saved, [statement]);
+    for to in [ids[0], ids[1]] {
+        let add = Link::Add(to);
+        let set = index.change_transaction_link(&statement, &transaction, add, &mut changes);
+        assert_eq!(set.unwrap(), SaveOutcome::Saved);
+    }
+    assert_eq!(changes.saved, [statement, statement]);
     let reindexed = Index::build(&root);
     let items = reindexed
         .get(&statement)
@@ -2002,23 +2012,30 @@ avelor:
         .unwrap();
     let links: Vec<_> = items
         .transactions
-        .iter()
-        .map(|item| item.linked_to)
+        .into_iter()
+        .map(|item| item.linked_to.into_vec())
         .collect();
-    assert_eq!(links, [Some(ids[0]), None], "only that transaction");
+    assert_eq!(
+        links,
+        [vec![ids[0], ids[1]], vec![]],
+        "only that transaction"
+    );
 
-    let set = index.set_transaction_link(&statement, &transaction, None, &mut changes);
-    assert_eq!(set.unwrap(), SaveOutcome::Saved);
+    for to in [ids[0], ids[1]] {
+        let remove = Link::Remove(to);
+        let set = index.change_transaction_link(&statement, &transaction, remove, &mut changes);
+        assert_eq!(set.unwrap(), SaveOutcome::Saved);
+    }
     let text = fs::read_to_string(&path).unwrap();
     assert!(!text.contains("linked-to"), "{text}");
 
     for (on, item, to, arg) in [
-        (statement, Id::generate(), Some(ids[0]), "transaction"),
-        (ids[1], transaction, Some(ids[0]), "transaction"),
-        (statement, transaction, Some(statement), "to"),
-        (statement, transaction, Some(Id::generate()), "to"),
+        (statement, Id::generate(), ids[0], "transaction"),
+        (ids[1], transaction, ids[0], "transaction"),
+        (statement, transaction, statement, "to"),
+        (statement, transaction, Id::generate(), "to"),
     ] {
-        let refused = index.set_transaction_link(&on, &item, to, &mut changes);
+        let refused = index.change_transaction_link(&on, &item, Link::Add(to), &mut changes);
         assert!(
             matches!(refused, Err(Error::InvalidArgument { arg: ref a }) if a == arg),
             "{arg}: {refused:?}"
@@ -2620,7 +2637,7 @@ fn conversations_are_written_and_read_back() {
         Vec::new(),
         FileFormat::YAML,
     );
-    doc.set_link(Some(linked));
+    doc.add_link(linked);
     let mut changes = Changes::default();
     let id = index
         .create(doc, Path::new("Conversations"), &mut changes)
@@ -2648,7 +2665,7 @@ fn conversations_are_written_and_read_back() {
     assert_eq!(doc.kind(), DocumentType::Conversation);
     assert_eq!(doc.source(), Some(&Source::Ai(Bare::default())));
     assert_eq!(doc.roles().conversation.as_ref(), Some(&conversation));
-    assert_eq!(doc.linked_to(), Some(linked));
+    assert_eq!(doc.linked_to(), [linked]);
 }
 
 // ----------------------------------------------------------------------------
@@ -2788,11 +2805,11 @@ fn a_file_not_imported_is_never_written_nor_linked_to() {
     let mut changes = Changes::default();
     let titled = index.set_title(&id, "Plain".into(), &mut changes);
     assert!(matches!(titled, Err(Error::NotWritable { .. })));
-    let linked = index.set_link(&ids[0], Some(id), &mut changes);
+    let linked = index.change_link(&ids[0], Link::Add(id), &mut changes);
     assert!(matches!(linked, Err(Error::Unsupported { .. })));
     let linked = index.edit_entities(
         &ids[..1],
-        &Change::Link(Some(id)),
+        &Change::Link(Link::Add(id)),
         DateTime::now(),
         &mut changes,
     );
@@ -3539,7 +3556,7 @@ fn the_forged_recurring_payments_hold_their_transactions() {
                 .iter()
                 .filter(|b| b.recurring_payment == id)
                 .count();
-            let linked = e.doc.linked_to().is_some();
+            let linked = !e.doc.linked_to().is_empty();
             (e.doc.title().to_string(), paid, linked)
         })
         .collect();
@@ -3607,11 +3624,7 @@ fn forged_vault_loads_with_multi_roles() {
     assert_eq!(roots, 1);
 
     // Links are top-level, and point into the vault.
-    let links: Vec<_> = index
-        .all()
-        .iter()
-        .filter_map(|e| e.doc.linked_to())
-        .collect();
+    let links: Vec<_> = index.all().iter().flat_map(|e| e.doc.linked_to()).collect();
     assert!(!links.is_empty());
     assert!(links.iter().all(|to| index.get(to).is_some()));
 }
@@ -3644,8 +3657,8 @@ fn the_forged_vault_loads() {
         index
             .all()
             .iter()
-            .filter_map(|e| e.doc.linked_to())
-            .all(|to| index.get(&to).is_some())
+            .flat_map(|e| e.doc.linked_to())
+            .all(|to| index.get(to).is_some())
     );
 }
 

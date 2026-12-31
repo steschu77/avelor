@@ -10,6 +10,7 @@ import { fit, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
 import { transactionInTopic } from './bank.js';
 import { NO_TOPIC, addedBy, aliases, entities, matchesFilter, topicsOf } from './entities.js';
+import { linkedIds } from './links.js';
 import { store } from './state.js';
 
 // The circles, closest to the household first, in words and what each
@@ -110,14 +111,14 @@ function refsOf(doc) {
 }
 
 // The contacts an entry names, each once: by its `refs`, its `iban` and
-// its `link`.
-function namedBy(index, refs, iban, link) {
+// its `links`.
+function namedBy(index, refs, iban, links) {
   const named = new Set();
   for (const ref of refs) {
     const doc = ref ? find(index, String(ref)) : null;
     if (doc) named.add(doc);
   }
-  for (const doc of [index.byIban.get(ibanKey(iban)), index.byId.get(link)]) if (doc) named.add(doc);
+  for (const doc of [index.byIban.get(ibanKey(iban)), ...links.map(id => index.byId.get(id))]) if (doc) named.add(doc);
   return named;
 }
 
@@ -135,11 +136,11 @@ function eachEntry(state, visit) {
       if (!matchesFilter(doc, statements)) continue;
       for (const transaction of doc.statement.transactions ?? []) {
         if (!transactionInTopic(transaction, state.selected_topic)) continue;
-        const named = namedBy(index, [transaction.sender, transaction.receiver], transaction.iban, transaction['linked-to']);
+        const named = namedBy(index, [transaction.sender, transaction.receiver], transaction.iban, linkedIds(transaction));
         visit(named, { doc, transaction, date: dated(parseDate(transaction.date)) });
       }
     } else if (matchesFilter(doc, state)) {
-      const named = namedBy(index, refsOf(doc), null, doc.linked_to);
+      const named = namedBy(index, refsOf(doc), null, doc.linked_to ?? []);
       named.delete(doc);
       visit(named, { doc, transaction: null, date: dated(doc.date) });
     }

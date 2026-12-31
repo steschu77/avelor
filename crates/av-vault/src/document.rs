@@ -11,6 +11,7 @@ use av_utils::fs::FileStamp;
 use av_utils::id::Id;
 use serde_yaml_ng::Value;
 
+use crate::change::Link;
 use crate::envelope::{
     BankAccount, Bare, Calendar, Contact, Conversation, DocumentType, Email, Envelope, Event,
     IdDocument, Message, Original, RecurringPayment, Remote, Roles, Source, Statement, Task, Topic,
@@ -378,8 +379,8 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// The entity this one is linked to (`linked-to`).
-    pub fn linked_to(&self) -> Option<Id> {
-        self.envelope.as_ref().and_then(|e| e.linked_to)
+    pub fn linked_to(&self) -> &[Id] {
+        self.envelope.as_ref().map_or(&[], |e| &e.linked_to)
     }
 
     // ------------------------------------------------------------------------
@@ -731,10 +732,15 @@ impl Document {
     }
 
     // ------------------------------------------------------------------------
-    /// Link the entity to `to`, replacing an older link; `None` removes the
-    /// `linked-to` key.
-    pub fn set_link(&mut self, to: Option<Id>) {
-        self.envelope_mut().linked_to = to;
+    /// Link the entity to `to` as well; nothing if it is already.
+    pub fn add_link(&mut self, to: Id) {
+        Link::Add(to).apply(&mut self.envelope_mut().linked_to);
+    }
+
+    // ------------------------------------------------------------------------
+    /// Add or remove a link.
+    pub(crate) fn change_link(&mut self, link: Link) {
+        link.apply(&mut self.envelope_mut().linked_to);
     }
 
     // ------------------------------------------------------------------------
@@ -851,7 +857,7 @@ impl Document {
                 e.date,
                 e.topics.clone(),
                 e.labels.clone(),
-                e.linked_to,
+                e.linked_to.clone(),
                 (e.rename, e.starred, e.archived),
                 task.and_then(|t| t.list),
                 task.and_then(|t| t.subtask_of),
@@ -946,6 +952,9 @@ fn rename_refs(
             && let Ok(after) = serde_yaml_ng::from_value(value)
         {
             *envelope = after;
+            // it may have been linked to both
+            let mut seen = HashSet::new();
+            envelope.linked_to.retain(|id| seen.insert(*id));
         }
         named.extend(found);
     }
@@ -1495,23 +1504,26 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_link_is_replaced_and_unlinking_drops_the_key() {
+    fn links_are_added_and_the_last_removed_drops_the_key() {
         let mut doc = Document::entity("task: {}\n", "");
-        assert_eq!(doc.linked_to(), None);
+        assert!(doc.linked_to().is_empty());
 
         let (a, b) = (Id::generate(), Id::generate());
-        doc.set_link(Some(a));
-        doc.set_link(Some(b));
+        doc.add_link(a);
         let saved = doc.save().unwrap();
-        assert!(saved.contains(&format!("linked-to: {b}")), "{saved}");
-        assert!(!saved.contains(&a.to_string()), "one link: replaced");
+        assert!(saved.contains(&format!("linked-to: {a}\n")), "{saved}");
+        doc.add_link(b);
+        doc.add_link(a);
+        let saved = doc.save().unwrap();
         assert_eq!(
             Document::load(saved, FileFormat::Markdown).linked_to(),
-            Some(b)
+            [a, b],
+            "each once"
         );
 
-        doc.set_link(None);
-        assert_eq!(doc.linked_to(), None);
+        doc.change_link(Link::Remove(a));
+        doc.change_link(Link::Remove(b));
+        assert!(doc.linked_to().is_empty());
         assert!(
             !doc.save().unwrap().contains("linked-to"),
             "unlinking removes the key"

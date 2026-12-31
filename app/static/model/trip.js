@@ -7,6 +7,7 @@
 import { DATE_FORMAT, DAY_MONTH, WEEKDAY, addDays, dayStart, daysBetween, localDay, parseDate, timeFormatIn, zonedTime } from '../core/format.js';
 import { entities, parseContact, topics, topicsOf } from './entities.js';
 import { idDocumentState, idDocumentsOf } from './id-documents.js';
+import { linkedIds } from './links.js';
 import { t } from '../core/text.js';
 
 // ----------------------------------------------------------------------------
@@ -589,7 +590,7 @@ export function tripsShortOf(id, today = dayStart(new Date())) {
 
 // The open task an ID document links to (a renewal), if it does.
 function linkedTask(item) {
-  for (const id of [].concat(item['linked-to'] ?? []).map(String)) {
+  for (const id of linkedIds(item)) {
     const doc = entities.get(id);
     if (doc?.task && doc.task.status !== 'done') return doc;
   }
@@ -612,7 +613,7 @@ function laterOf(sketch) {
 // train"), if there is one.
 function openTaskFor(doc) {
   for (const other of entities.values()) {
-    if (other.task && other.task.status !== 'done' && other.linked_to === doc.doc_id) return other;
+    if (other.task && other.task.status !== 'done' && other.linked_to?.includes(doc.doc_id)) return other;
   }
   return null;
 }
@@ -621,9 +622,9 @@ function openTaskFor(doc) {
 // its ticket, a confirmation. Not a task, a conversation or another event.
 function hasTicket(doc) {
   const isTicket = other => other && other.kind !== 'event' && !other.task && !other.conversation;
-  if (isTicket(entities.get(doc.linked_to))) return true;
+  if (doc.linked_to?.some(id => isTicket(entities.get(id)))) return true;
   for (const other of entities.values()) {
-    if (other.linked_to === doc.doc_id && isTicket(other)) return true;
+    if (other.linked_to?.includes(doc.doc_id) && isTicket(other)) return true;
   }
   return false;
 }

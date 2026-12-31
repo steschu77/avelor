@@ -8,6 +8,7 @@ import { $ } from '../core/dom.js';
 import { addDays, addMonths, dayStart, parseDate } from '../core/format.js';
 import { entities, topics, topicsOf } from './entities.js';
 import { transactionInTopic, cents, pairOf } from './bank.js';
+import { linkedIds } from './links.js';
 import { tripGaps } from './trip.js';
 
 export const BLUEPRINTS = JSON.parse($('blueprints')?.textContent || '[]');
@@ -121,7 +122,7 @@ function spentIn(id) {
 function paidFor(id) {
   if (!id) return false;
   for (const statement of entities.values()) {
-    if ((statement.statement?.transactions ?? []).some(transaction => transaction['linked-to'] === id)) return true;
+    if ((statement.statement?.transactions ?? []).some(transaction => linkedIds(transaction).includes(id))) return true;
   }
   return false;
 }

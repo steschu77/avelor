@@ -84,5 +84,5 @@ store.subscribe(state => state.selected_lens, showLens);
 // One of another topic was selected in another lens, which stays.
 store.subscribe(state => state.selected_entity, id => {
   const doc = entities.get(id);
-  if (isLensConversation(doc) && (doc.linked_to ?? null) === topicScope()) chat.show(topicScope(), id);
+  if (isLensConversation(doc) && (doc.linked_to?.[0] ?? null) === topicScope()) chat.show(topicScope(), id);
 });

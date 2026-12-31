@@ -305,7 +305,7 @@ fn section(body: &str, wanted: Option<&str>) -> Result<String, Outcome> {
 fn links(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome) -> Vec<String> {
     let index = ctx.index;
     let mut linked: Vec<(&str, &Document)> = Vec::new();
-    let to = doc.linked_to().and_then(|id| index.entry(&id));
+    let to = doc.linked_to().iter().filter_map(|id| index.entry(id));
     linked.extend(to.map(|e| ("linked to", e.doc())));
     for topic in doc.topics() {
         linked.extend(index.entry(topic).map(|e| ("in project", e.doc())));
@@ -322,7 +322,7 @@ fn links(ctx: &mut Ctx, doc: &Document, outcome: &mut Outcome) -> Vec<String> {
     let from = index
         .all()
         .iter()
-        .filter(|e| e.doc().linked_to() == Some(doc.id()));
+        .filter(|e| e.doc().linked_to().contains(&doc.id()));
     linked.extend(from.map(|e| ("linked from", e.doc())));
     let mut lines = Vec::new();
     let mut left_out = 0;

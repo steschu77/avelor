@@ -260,7 +260,7 @@ order:
 * `date`: Date,
 * `tags`: [string],
 * `topics`: [UUIDv7],
-* `linked-to`: Entity ID,
+* `linked-to`: [Entity ID],
 * the roles (`#well-known-roles`) and the keys the app doesn't know,
 * `via`: the source (`#source`),
 * `avelor`: what only tells Avelor what to do:
@@ -288,7 +288,7 @@ Outside the block, `id` or `starred` is a key like any other the app doesn't
 know.
 
 These lists take a single item in place of a list, and are written so when
-they hold one: `topics`, a message's `threads`, a contact's `email`, `phone`
+they hold one: `topics`, `linked-to`, a message's `threads`, a contact's `email`, `phone`
 and `address`, a list's `items`, an email's `to`, `cc` and `bcc`, and a
 scan's `origin` and `hash`. `tags` takes one too, but is always written as a list, which other
 tools often expect.
@@ -316,11 +316,11 @@ only written as `archived: true`; a missing key means not archived.
 
 The `date` field carries a date, or a date-time in UTC.
 
-`linked-to` links the entity to one other entity it belongs with: a task
+`linked-to` links the entity to others it belongs with: a task
 to the letter it originates from, an event to its booking confirmation, a
 reply to the letter it answers, a conversation to the document it discusses, an
-attachment to its email. Any entity can carry one; setting another link
-replaces it, and removing it removes the key. The other side is
+attachment to its email. Any entity can carry links; removing the last one
+removes the key. The other side is
 derived, never stored: an entity is *linked from* every entity whose
 `linked-to` names it. Deleting an entity leaves the links to it in place,
 so restoring it from `.trash` brings them back; a link to an id that isn't
@@ -916,9 +916,9 @@ It carries the following additional fields:
     twice,
   * `iban`, `bic`: string, the other side's account number or IBAN and its
     bank, on a transfer out,
-  * `linked-to`: Entity ID, e.g. the bill or task a payment belongs to, or
+  * `linked-to`: [Entity ID], e.g. the bill or task a payment belongs to, or
     a topic. Optional; set with `set_transaction_link` (`api.md#structure`).
-    The transaction is in the topics of what it links to: the topic
+    The transaction is in the topics of all it links to: the topic
     itself, a thread's, or an entity's; without a link, in its recurring
     payment's.
   * `transfer`: UUIDv7, the other half's `id`, on a transfer between two

@@ -193,12 +193,12 @@ pub struct DocText {
 
 impl DocText {
     // ------------------------------------------------------------------------
-    /// `doc`, with the email of `index` it is linked to if it is an
+    /// `doc`, with the first email of `index` it is linked to if it is an
     /// attachment.
     pub fn of(index: &Index, doc: &Document) -> Self {
-        let email = doc.linked_to().and_then(|id| index.get(&id));
-        let email = email
-            .filter(|email| email.roles().email.is_some())
+        let linked = doc.linked_to().iter().filter_map(|id| index.get(id));
+        let email = { linked }
+            .find(|to| to.roles().email.is_some())
             .map(|email| {
                 let email = EmailText::of(email);
                 (email.subject, email.from)

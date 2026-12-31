@@ -300,14 +300,14 @@ export function isAiConversation(doc) {
 // Whether `doc` is such a conversation about a topic or nothing in
 // particular: the Assistant lens shows it, not the panel.
 export function isLensConversation(doc) {
-  return isAiConversation(doc) && (!doc.linked_to || topics.has(doc.linked_to));
+  return isAiConversation(doc) && (doc.linked_to ?? []).every(id => topics.has(id));
 }
 
 // The conversations linked to `item` (null: linked to nothing), newest first.
 export function assistantConversations(item) {
   const conversations = [];
   for (const doc of entities.values()) {
-    if (isAiConversation(doc) && (doc.linked_to ?? null) === item) conversations.push(doc);
+    if (isAiConversation(doc) && (item ? doc.linked_to?.includes(item) : !doc.linked_to?.length)) conversations.push(doc);
   }
   return conversations.sort((a, b) => (b.date ?? 0) - (a.date ?? 0) || (a.doc_id < b.doc_id ? 1 : -1));
 }

@@ -33,6 +33,7 @@ import {
   ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionInTopic, transactionName, cents, expectedIn, horizonOf,
   ledger, pairOf, recurringPaymentsIn, recurringPaymentInTopic, recurringPaymentOf, statementsEnd,
 } from '../../model/bank.js';
+import { linkedIds } from '../../model/links.js';
 import { IMPORT_ICON, KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { stat, stats } from '../../ui/page.js';
 import { accSeg } from '../../ui/segmented.js';
@@ -62,7 +63,7 @@ const isIn = entry => entry.transaction.amount > 0;
 // A transaction's side of the cut: a transfer is neither money in nor out.
 const sideOf = entry => (entry.pair ? 'transfers' : isIn(entry) ? 'in' : 'out');
 // A transfer is linked by its other half.
-const isLinked = entry => !!entry.transaction['linked-to'] || !!entry.pair;
+const isLinked = entry => linkedIds(entry.transaction).length > 0 || !!entry.pair;
 
 // ----------------------------------------------------------------------------
 // The head's count, while the lens is shown.
@@ -584,9 +585,12 @@ function renderRow(entry, several, topic) {
   const detail = [several ? account.title || t('untitled') : null, what].filter(Boolean).join(' \u00b7 ');
   if (detail) cell.append(newEl('span', 'meta bank__detail', detail));
   const link = newEl('span', 'bank__link');
-  const to = transaction['linked-to'];
+  const to = linkedIds(transaction);
   if (pair) link.append(pairChip(pair));
-  else if (to) link.append(linkTarget(to) ? linkChip(to) : newEl('span', 'meta', '\u2014'));
+  else if (to.length) {
+    const shown = to.filter(linkTarget);
+    link.append(...shown.length ? shown.map(id => linkChip(id)) : [newEl('span', 'meta', '\u2014')]);
+  }
   else if (recurringPayment) link.append(linkChip(recurringPayment.id));
   row.append(newEl('span', 'meta', DAY_MONTH.format(new Date(entry.time))), cell, link,
     newEl('span', `bank__amount${amount > 0 && !pair ? ' bank__amount--in' : ''}`, signedAmount(amount)));

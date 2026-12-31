@@ -186,7 +186,7 @@ fn apply_effect(
             };
             edits::keep_conflict_copy(app, id, None, |copy| {
                 detach(copy);
-                copy.set_link(Some(id));
+                copy.add_link(id);
             })?;
             take_remote(app, sync, id, &remote)?;
             counts.conflicts += 1;

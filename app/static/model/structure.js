@@ -10,6 +10,7 @@ import { t } from '../core/text.js';
 import { showError, store } from './state.js';
 import { commitExistingSelection } from './selection.js';
 import { entities, threadMembers, threads } from './entities.js';
+import { heldLink } from './links.js';
 import { isDirty, savesInFlight, showConflict, startReload, trySave } from './documents.js';
 
 // ----------------------------------------------------------------------------
@@ -163,10 +164,13 @@ export function setLabels(doc_id, labels) {
   editEntity(doc_id, { labels });
 }
 
-// Link `id` to `to`, null to remove its link; the host writes it and pushes
-// the entity back, which the cards follow. Nothing is published.
-export function setLink(id, to, step = undefined) {
-  return editEntity(id, { link: to }, step);
+// Link `id` to `to` as well, or remove its link to it; the host writes it and
+// pushes the entity back, which the cards follow. Nothing is published.
+export function addLink(id, to) {
+  return editEntity(id, { link: { add: to } });
+}
+export function removeLink(id, to) {
+  return editEntity(id, { link: { remove: heldLink(id, to) } });
 }
 
 // Title `id` `title`, an empty one removing it; the host pushes it back.
@@ -175,11 +179,11 @@ export function setTitle(id, title, select = () => store.getState()) {
   editEntity(id, { title }, undefined, select);
 }
 
-// Link the transaction `transaction` of the statement `statement` to `to`,
-// null to remove its link; the host writes the statement and pushes it back.
-// The selection stays.
-export function setTransactionLink(statement, transaction, to, step = undefined) {
-  return structureCall('set_transaction_link', { id: statement, transaction, to }, () => store.getState(), step);
+// Change the links of the transaction `transaction` of the statement
+// `statement`: `link` is `{ add }` or `{ remove }`, an id; the host writes the
+// statement and pushes it back. The selection stays.
+export function setTransactionLink(statement, transaction, link) {
+  return structureCall('set_transaction_link', { id: statement, transaction, link }, () => store.getState());
 }
 
 // Unpair the transfer whose half is the transaction `transaction` of the
