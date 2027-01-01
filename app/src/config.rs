@@ -96,6 +96,8 @@ pub struct ConfigStore {
     /// The vault the command line names: opened instead of the last
     /// session's, and not remembered.
     session_vault: Option<PathBuf>,
+    /// The command line asks for the lessons, not told to the page yet.
+    lessons: bool,
 }
 
 // ----------------------------------------------------------------------------
@@ -114,6 +116,7 @@ impl ConfigStore {
             path: path.to_path_buf(),
             error: None,
             session_vault: None,
+            lessons: false,
         })
     }
 
@@ -136,6 +139,19 @@ impl ConfigStore {
     /// without remembering it.
     pub fn set_session_vault(&mut self, root: PathBuf) {
         self.session_vault = Some(root);
+    }
+
+    // ------------------------------------------------------------------------
+    /// Start the lessons in this session.
+    pub fn set_lessons(&mut self, lessons: bool) {
+        self.lessons = lessons;
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether the lessons are to start: once, as a reload doesn't start
+    /// them over.
+    pub fn take_lessons(&mut self) -> bool {
+        std::mem::take(&mut self.lessons)
     }
 
     // ------------------------------------------------------------------------
@@ -273,6 +289,7 @@ pub fn load_config(dir: &Path) -> Result<ConfigStore> {
                 path,
                 error: Some(err),
                 session_vault: None,
+                lessons: false,
             })
         }
         Err(err) => Err(err),

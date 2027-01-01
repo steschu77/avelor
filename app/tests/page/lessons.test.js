@@ -1,6 +1,6 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
-import { END, LESSONS, START, lessonAfter, lessonsDone, look, openLessons, showLesson, stepsDone } from '../../static/model/lessons.js';
+import { END, LESSONS, START, lessonAfter, lessonsDone, look, openLessons, showLesson, startLessons, stepsDone } from '../../static/model/lessons.js';
 import { store } from '../../static/model/state.js';
 
 const IDS = LESSONS.map(({ id }) => id);
@@ -29,6 +29,9 @@ test('the lessons open at the first page, then at the first one left, and start 
   }
   begin([], IDS);
   openLessons();
+  equal([store.getState().lesson, lessonsDone()], [START, []]);
+  begin([], IDS.slice(0, 1));
+  startLessons();
   equal([store.getState().lesson, lessonsDone()], [START, []]);
 });
 

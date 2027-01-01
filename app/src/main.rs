@@ -9,6 +9,7 @@ mod ai;
 mod analysis;
 mod api;
 mod app;
+mod args;
 mod attachments;
 mod auto_sync;
 mod bank;
@@ -88,10 +89,11 @@ pub fn main() {
 fn run(folders: &Folders) -> Result<()> {
     let mut config = config::load_config(&folders.config)?;
     texts::init(config.language(), sys::languages());
-    // `avelor <folder>` opens that vault for this session.
-    if let Some(vault) = std::env::args_os().nth(1) {
+    let args = args::read(std::env::args_os().skip(1));
+    if let Some(vault) = args.vault {
         config.set_session_vault(std::path::absolute(vault)?);
     }
+    config.set_lessons(args.lessons);
 
     if window::run(folders, config)? {
         kept::remove(folders);

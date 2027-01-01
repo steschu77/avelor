@@ -545,6 +545,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `notes.rs` | Import a file of the vault that isn't Avelor's yet (`import.md#notes`): what its card says, `import_note`, and the job of `import_notes` |
 | `new_entries.rs` | the new entities whose card is open (`saving.md#new-entries`): left untouched, one is taken back; its dispatch tests |
 | `undo.rs` | undo and redo (`saving.md#undo`): `History`, `App::step`, the commands `undo` and `redo`; their dispatch tests |
+| `args.rs` | the command line: the vault to open, whether the lessons start (`development.md#command-line`) |
 | `config.rs` | `config.yaml` (`ConfigStore`: read through its getters, each setter writes the file) |
 | `contacts.rs`, `contacts/` | two contacts made one (`contacts_merge`): the other's topics, labels, text and Google links joined, its id an alias (`contact.merged`) that `Index::entry` follows, until `contacts_tidy` names the kept contact wherever the alias was (`Document::rename_refs`, on the frontmatter as YAML) and drops it; the entries and fields a contact takes, shared with the contacts import; contacts' photos (`photos.rs`): chosen, dropped, pasted or Google's, made JPEGs of at most 512 x 512 (`sys::preview`, `preview_bytes`), set and removed as steps (`Index::set_photo`), sent as `data:` URLs; the tests in `contacts/tests.rs` |
 | `accounts.rs` | both kinds of account: the one pass over `.avelor/accounts/` on vault open, the events `accounts` / `account_removed`, `disconnect_account`, `remove_account`; their dispatch tests |

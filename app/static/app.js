@@ -15,6 +15,7 @@ import { rpcCall, rpcOn } from './core/rpc.js';
 import { store } from './model/state.js';
 import { isDirty } from './model/documents.js';
 import './model/events.js';
+import { startLessons } from './model/lessons.js';
 import './ui/menu.js';
 import './ui/dropzone.js';
 import { shownVaultPage } from './ui/page.js';
@@ -125,6 +126,9 @@ store.subscribe(state => state.vault_state, vault_state => {
 // The page listens: the host opens the vault of the last session, and
 // says which (none: the welcome, which offers one it didn't open as its
 // opening wasn't shown), Google's client, the language, the zoom, who the
-// user is, where a new vault goes, and what the commands need.
-rpcCall('ready').then(({ vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs }) =>
-  store.setState({ welcome: !vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs }));
+// user is, where a new vault goes, what the commands need, and whether the
+// lessons start (`--lessons`).
+rpcCall('ready').then(({ vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs, lessons }) => {
+  store.setState({ welcome: !vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs });
+  if (lessons) startLessons();
+});

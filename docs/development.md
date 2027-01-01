@@ -181,6 +181,17 @@ ends" and the window's size is in `config.yaml`. Ctrl+C in the terminal
 does the same with SIGINT. The session manager's `query-end` needs a
 desktop session; WSLg has none.
 
+## The command line <a id="command-line"></a>
+
+`avelor [--lessons] [<folder>]`, in any order (`args.rs`), for this run alone:
+
+- `<folder>` is the vault to open, in place of the last session's, which stays
+  the one remembered.
+- `--lessons` starts the lessons (`ui.md#lessons`) over at their first page, once a
+  vault is open, whatever was done before: to try them, on a forged vault say.
+
+An unknown switch and a second folder are logged and left out.
+
 ## Diagnosis <a id="diagnosis"></a>
 
 Read the log first, in the app's `log` folder (`architecture.md#platforms`;

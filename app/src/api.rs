@@ -45,6 +45,7 @@ pub fn ready(app: &mut App, req: Req) {
         "vaults_in": vaults_in(),
         "env_keys": app.env_keys.meta(),
         "needs": commands::needs(),
+        "lessons": app.config.take_lessons(),
     }));
 }
 
@@ -113,6 +114,17 @@ mod tests {
         let openai = json!({ "variable": "OPENAI_API_KEY", "key": "sk-…0123" });
         assert_eq!(keys["openai"], openai);
         assert_eq!(keys["anthropic"]["key"], json!(null));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn ready_starts_the_lessons_once_if_the_command_line_asks_for_them() {
+        let mut h = Harness::new("ready-lessons");
+        let lessons = |h: &mut Harness| h.call("ready", json!({}))[0]["ok"]["lessons"].clone();
+        assert_eq!(lessons(&mut h), json!(false));
+        h.app.config.set_lessons(true);
+        assert_eq!(lessons(&mut h), json!(true));
+        assert_eq!(lessons(&mut h), json!(false));
     }
 
     // ------------------------------------------------------------------------

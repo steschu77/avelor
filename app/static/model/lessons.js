@@ -52,7 +52,7 @@ export function openLessons() {
 }
 
 // Start over at the first page, whatever was done before.
-function startLessons() {
+export function startLessons() {
   if (lessonsDone().length) savePrefs({ lessons_done: '' });
   store.setState({ lesson_steps: {} });
   showLesson(START);
