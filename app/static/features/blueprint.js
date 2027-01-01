@@ -1,132 +1,46 @@
-// A topic's blueprint in the lens header (panel.md#blueprint,
-// vault.md#topic), under its description while its details are unfolded
-// (`showBlueprint`, features/header.js): its facts on a line, each edited in
-// place (features/facts.js); a trip's route (features/route.js); then a tab
-// line, Missing and Next with their counts and how far it is (`checksOf`,
-// model/blueprint.js); while a trip's days are open, its When first
-// (features/when.js), open once the trip is shown. One list is open at a
-// time, its tab again folds it, so the lens keeps its room. A row's task
-// opens on a click; an expected document's gap has Find, which picks one of
-// the topic's members to meet it; a trip's nights and journeys missing have
-// Add (features/gaps.js), its other gaps open the event they are about.
+// What a topic's blueprint asks (vault.md#topic, panel.md#blueprint), as the
+// parts of its page (features/lenses/topic-page.js): its facts, each edited in
+// place (features/facts.js); how far it is, and the gaps its checks found
+// (`checksOf`, model/blueprint.js); what comes next (`nextOf`,
+// model/topics.js); its expected documents. A row opens what it is about on a
+// click; an expected document has Find, which picks one of the topic's members
+// to meet it; a trip's nights and journeys missing have Add (features/gaps.js).
 
-import { $, newEl, oncePerFrame, pressable } from '../core/dom.js';
-import { DATE_FORMAT, amountText } from '../core/format.js';
+import { newEl, pressable } from '../core/dom.js';
+import { DATE_FORMAT, amountText, shortDate, signedAmount } from '../core/format.js';
 import { t } from '../core/text.js';
 import { idDocumentOf, idDocumentState } from '../model/id-documents.js';
-import { store } from '../model/state.js';
 import { topics } from '../model/entities.js';
-import { checksOf, factsOf, membersOf } from '../model/blueprint.js';
+import { factsOf, membersOf } from '../model/blueprint.js';
 import { TASK_STATUSES } from '../model/calendar.js';
 import { setTopic } from '../model/structure.js';
 import { zoneName } from '../model/trip.js';
-import { whenOf } from '../model/when.js';
-import { drawRows } from '../ui/field.js';
 import { KIND_ICONS, docIcon, iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { toolButton } from '../ui/toolbar.js';
 import { linkChip, linkTarget } from './chips.js';
 import { factEl, newFactEl } from './facts.js';
 import { fillGap, gapText } from './gaps.js';
-import { routeEls } from './route.js';
 import { selectDocument } from './selection.js';
-import { whenEls } from './when.js';
 
-const bpEl = $('topic-bp');
-const foldEl = $('topic-fold');
-
-// The topic shown, null while the details are folded or none is picked;
-// the list open (`when`, `missing`, `next`), null for none, and the topic
-// it was opened for.
-let shownId = null;
-let openList = 'missing';
-let openedFor = null;
-let toList = false; // the next drawing scrolls to the list open
-
-// Show the blueprint of the topic `id`, null to hide it; `list`, one to
-// open.
-export function showBlueprint(id, list = null) {
-  shownId = id;
-  if (list) {
-    openList = list;
-    openedFor = id;
-    toList = true;
-  }
-  render();
-}
-
-// The facts' line, kept: its facts are rows of their own.
-const factsEl = newEl('div', 'bp__facts');
-
-// Drawn anew on every change, but for the fact or part that is typed in or
-// pressed (`drawRows`).
-const render = oncePerFrame(() => {
-  const topic = shownId ? topics.get(shownId) : null;
-  bpEl.hidden = !topic;
-  if (bpEl.hidden) {
-    drawRows(factsEl, [], render);
-    drawRows(bpEl, [], render);
-    toList = false;
-    return;
-  }
-  drawRows(bpEl, renderBlueprint(topic), render);
-  if (toList) foldEl.scrollTop += bpEl.querySelector('.bp__tabs').getBoundingClientRect().top - foldEl.getBoundingClientRect().top;
-  toList = false;
-});
-store.subscribe([state => state.topics_rev, state => state.entities_rev, state => state.selected_entity], () => render());
-
-// ----------------------------------------------------------------------------
-function renderBlueprint({ id, topic, writable }) {
-  const result = checksOf(id, topic);
-  const budget = result.progress.budget;
-  const ctx = { id, topic, writable };
+// The facts of the topic `ctx` (`{ id, topic, writable }`), as rows
+// (`drawRows`) each edited in place; the budget says what of it is `spent`
+// (`checksOf`'s `progress.budget`).
+export function factRows(ctx, { budget }) {
+  const { id, topic, writable } = ctx;
   const facts = factsOf(topic).map(fact => [`${id}\n${fact.name}`,
     factEl(fact, ctx, fact.name === 'budget' && budget ? t('bp.spent', { amount: amountText(budget.spent) }) : null)]);
   if (writable) facts.push([`${id}\n`, newFactEl(ctx)]);
-  drawRows(factsEl, facts, render);
-
-  const when = whenOf(topic);
-  if (when && openedFor !== id) openList = 'when';
-  if (!when && openList === 'when') openList = 'missing';
-  if (!topic.documents?.length && openList === 'documents') openList = 'missing';
-  openedFor = id;
-  const missing = result.missing.map(gap => gapRow(gap, ctx));
-  const next = result.next.map(nextRow);
-  const rowsOr = (rows, none) => () => (rows.length ? rows : [newEl('p', 'note', none)]);
-  // each list: its tab's label and count, and its rows
-  const lists = {
-    ...(when && { when: [t('props.when'), when.fits.length, () => whenEls(ctx, when, render)] }),
-    missing: [t('bp.missing'), missing.length, rowsOr(missing, result.later ? laterText(result.later) : t('bp.nothing_missing'))],
-    next: [t('props.next'), next.length, rowsOr(next, t('bp.nothing_next'))],
-    ...(topic.documents?.length && {
-      documents: [t('types.documents'), topic.documents.length, () => documentRows(ctx, result.missing)],
-    }),
-  };
-  const tabs = newEl('div', 'bp__tabs');
-  for (const [key, [label, count]] of Object.entries(lists)) {
-    const tab = newEl('button', 'tool label', label);
-    tab.type = 'button';
-    tab.setAttribute('aria-pressed', String(openList === key));
-    tab.append(newEl('span', 'meta', String(count)));
-    tab.addEventListener('click', () => {
-      openList = openList === key ? null : key;
-      render();
-    });
-    tabs.append(tab);
-  }
-  tabs.append(newEl('span', 'meta bp__progress', progressText(result.progress)));
-
-  const parts = [['facts', factsEl], ['route', ...routeEls(ctx, render)], ['tabs', tabs]];
-  if (openList) {
-    const list = newEl('div', 'bp__list');
-    list.append(...lists[openList][2]());
-    parts.push(['list', list]);
-  }
-  return parts;
+  return facts;
 }
 
-// How far the topic is, a part per check.
-function progressText({ nights, journeys, 'id-documents': idDocuments, documents, payments, budget, steps }) {
+// How far the topic is, a part per check; while a trip's days are open, what
+// its sketch will need (`later`).
+export function progressText({ progress, later }) {
+  return [progressOf(progress), later && laterText(later)].filter(Boolean).join(' \u00b7 ');
+}
+
+function progressOf({ nights, journeys, 'id-documents': idDocuments, documents, payments, steps }) {
   return [
     nights && t('bp.progress.nights', { at: nights[0], n: nights[1] }),
     journeys && t('bp.progress.journeys', { at: journeys[0], n: journeys[1] }),
@@ -134,26 +48,24 @@ function progressText({ nights, journeys, 'id-documents': idDocuments, documents
     documents && t('bp.progress.documents', { at: documents[0], n: documents[1] }),
     payments && t('bp.progress.payments', { at: payments[0], n: payments[1] }),
     steps && t('bp.progress.steps', { at: steps[0], n: steps[1] }),
-    budget && t('count.of_total', { at: amountText(budget.spent), n: amountText(budget.budget) }),
   ].filter(Boolean).join(' \u00b7 ');
 }
 
-// What a trip's sketch will need, while its days are open.
 function laterText({ nights, journeys }) {
   const parts = [nights && t('bp.later.nights', { n: nights }), journeys && t('bp.later.journeys', { n: journeys })].filter(Boolean);
   return parts.length ? t('bp.later', { parts: parts.join(', ') }) : t('bp.later_none');
 }
 
 // ----------------------------------------------------------------------------
-// A line of the blueprint: its icon, its text with a note under it (the
-// rule that found a gap first), and what acts on it at the right.
-function itemEl(icon, title, sub, { gap = false, rule = null, action = null, open = null } = {}) {
+// A line of a part: its icon, its text with a note under it (the rule that
+// found a gap first), and at the right what acts on it, or its day or amount.
+export function itemEl(icon, title, sub, { gap = false, rule = null, action = null, open = null } = {}) {
   const item = newEl('div', 'bp__item' + (gap ? ' bp__item--gap' : ''));
   const text = newEl('span', 'bp__text', title);
   const note = newEl('span', 'meta bp__sub');
   if (rule) note.append(newEl('span', 'bp__rule', rule), sub ? ` \u00b7 ${sub}` : '');
-  else note.append(sub);
-  text.append(note);
+  else if (sub) note.append(sub);
+  if (note.hasChildNodes()) text.append(note);
   item.append(iconEl(icon), text, action ?? newEl('span'));
   if (open) {
     item.classList.add('bp__item--open');
@@ -172,12 +84,12 @@ function howToKnow(expected) {
     .filter(Boolean).join(', ');
 }
 
-// The Documents list: each expected document, met while it has a pick and the
+// The part Documents: each expected document, met while it has a pick and the
 // checks find no gap of it (`missing`), its name and how to know one, the
 // entries Find picked for it as chips with an x that takes the pick off again
 // (`by` without it, the key gone once empty), and Find; picks no longer in
 // the vault left out.
-function documentRows(ctx, missing) {
+export function documentRows(ctx, missing) {
   const { id, topic, writable } = ctx;
   const gaps = new Set(missing.filter(gap => gap.rule === 'documents').map(gap => gap.index));
   const unpick = (index, pick) => writeExpected(id, index, expected => {
@@ -199,7 +111,7 @@ function documentRows(ctx, missing) {
 }
 
 // A gap the checks found (`checksOf`'s `missing`).
-function gapRow(gap, ctx) {
+export function gapRow(gap, ctx) {
   if (TRIP_RULES[gap.rule]) return tripGapRow(gap, ctx);
   if (gap.rule === 'documents') {
     const { expected, index, stale } = gap;
@@ -283,16 +195,26 @@ function tripGapRow(gap, { id }) {
 
 const STATUS = new Map(TASK_STATUSES);
 
-// A next step (`checksOf`'s `next`): an open task, or a payment awaited.
-function nextRow(next) {
-  if (next.doc) {
-    const { doc } = next;
-    const sub = [STATUS.get(doc.task.status) ?? doc.task.status, !isNaN(doc.due) && doc.due ? t('timeline.due', { day: dayText(doc.due) }) : null];
-    return itemEl(KIND_ICONS.task.icon, doc.title || t('untitled'), sub.filter(Boolean).join(' \u00b7 '),
-      { open: () => selectDocument(doc.doc_id) });
-  }
-  const { payment, due } = next;
-  return itemEl(KIND_ICONS.statement.icon, paymentText(payment), due ? t('timeline.due', { day: dayText(due) }) : t('bp.awaited'));
+// A next step (`nextOf`, model/topics.js) in words: what it is, and its day, a
+// recurring payment's after its amount.
+export function nextText({ doc, payment, recurring, event, amount, day }) {
+  const due = day && t('timeline.due', { day: shortDate(day) });
+  if (doc) return { title: doc.title || t('untitled'), note: due ?? '' };
+  if (payment) return { title: paymentText(payment), note: due ?? t('bp.awaited') };
+  if (recurring) return { title: recurring.title || t('untitled'), note: `${signedAmount(amount)} \u00b7 ${shortDate(day)}` };
+  return { title: event.title || t('untitled'), note: shortDate(day) };
+}
+
+// Its row: a task's status under it, unless it is still to do. An awaited
+// payment is no entity, so nothing opens.
+export function nextRow(next) {
+  const { title, note } = nextText(next);
+  const entity = next.doc ?? next.recurring ?? next.event;
+  const status = next.doc?.task.status;
+  return itemEl(docIcon(entity) || KIND_ICONS.statement.icon, title, status && status !== 'todo' ? STATUS.get(status) ?? status : null, {
+    action: newEl('span', `bp__sum${next.overdue ? ' is-missing' : ''}`, note),
+    open: entity && (() => selectDocument(entity.doc_id)),
+  });
 }
 
 // A payment expected, with its amount: "Deposit, 200.00".

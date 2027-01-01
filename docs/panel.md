@@ -747,12 +747,12 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   named after its kind ("New trip"), with the block it starts with
   (`newTopicBlock`: its name,
   checks and labels, `vault.md#topic`); the topic becomes the filter,
-  its details unfold and its name opens in the header (`openNewTopic`,
+  its page shows and its name opens in the header (`openNewTopic`,
   `features/header.js`).
 - **Rename**: the pen right after a topic pill's name (`editTopic`), or
   the one right after its name in the vault header (`#topic-rename-btn`,
   `editTopicName`, which edits `#topic-name` in place,
-  `panel.md#titles`), a click on that name, or F2 (`ui.md#the-pen`), each
+  `panel.md#titles`), or F2 (`ui.md#the-pen`), each
   while the host can write the topic: the name
   becomes an input; Enter
   or leaving it sends the title if the text changed, Esc cancels. The
@@ -779,38 +779,18 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   conversations about it.
 - **The header's menu**: at the head's end, the pill's menu
   (`topicMenu`, `features/topics.js`), with Kind ▸ while the
-  topic is a general project (`#blueprint`) and Link to… while it has no link,
-  which picks one as its details' "+" does (`showLinkMenu`,
+  topic is a general project (`#blueprint`) and Link to…,
+  which picks one as the "+" on its page does (`showLinkMenu`,
   `features/linked.js`), before its end. A right-click on the head opens
   it too (`menuOnRightClick`, `ui/menu.js`).
-- **Details**: under the head, a fold labelled Details
-  (`#topic-fold-btn`) holds the topic's own labels and link, its
-  description and its blueprint. It is the topic's own, kept in the
-  preferences (`details_open`, `details_shut`, `ui.md#preferences`):
-  unfolded at first for a topic with a blueprint, an owner, an end, facts,
-  documents, payments or checks (`hasBlueprint`), folded for another. Unfolded, it
-  takes at most half of the main view and scrolls (`#topic-fold`), so the
-  lens under it keeps its room. Folded, what
-  matters stands outside it: Missing and Next beside the name
-  (`#topic-checks`), each while it has any, a click unfolding the
-  details with that list open and in view (`#blueprint`); and after Details what the
-  topic is (`#topic-summary`), a trip's days, nights and route's
-  places, at most four (`tripLine`, `model/trip.js`), another's first two
-  facts with a value as their rows say them (`factText`,
-  `features/facts.js`). All Topics and No topic have none.
-- **Description**: the topic file's body, under the vault header behind
-  Details and edited with its pen at the end of its first line
-  (`#topic-desc` via `bindDocContent`), loaded and saved like a document
-  (`saving.md`). While it is empty and not being edited, "+ Description"
-  (`#topic-desc-add`) starts it, where the host can write the topic.
-- **Its own labels and links** (`vault.md#metadata`): under the head,
-  behind Details too (`#topic-props`, `renderTopicProps`): its
-  labels as a card's chips with × and "+", which offers labels only
-  (`addChip`, `#labels`), and its links as chips with × and "+" that adds
-  one as a transaction's does (`linkMenuChip`, `features/linked.js`), from
-  the vault panel's filter without the topic itself,
-  while the host can write the topic (`{labels}`, `{link}`). The
-  label chips after the header's name are the filter's.
+- **In the head**, in every lens, on one line: the name, a click on which opens
+  the topic's page (`#topic-page`); Missing and Next with their counts
+  (`#topic-checks`), each while it has any, which open it at that part; and
+  before Ask what the topic is (`#topic-summary`), cut off first where there is
+  little room: a trip's days, nights and route's places, at most four, while
+  its days are open what its sketch says of them (`tripLine`,
+  `model/trip.js`), another's first two facts with a value as their rows say
+  them (`factText`, `features/facts.js`). All Topics and No topic have none.
 - **Its end**: Done…, Sold…, Gone… or Died… in the topic's menu, its
   pill's or its header's, by its kind (`ends` of its blueprint), asks for
   the day, today at first (`askEnd`, `features/topics.js`), and sends
@@ -829,13 +809,49 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   and the topic as `entity_deleted`; `onEntityDeleted` drops it and, if
   it was the filter, shows all documents.
 
+### A topic's page <a id="topic-page"></a>
+
+The Topics lens while a topic is picked (`ui.md#topics-lens`,
+`features/lenses/topic-page.js`), from top to bottom; a part without content
+isn't there:
+
+- **The description**, the topic file's body, beside its kind's icon, edited
+  with the pen at the end of its first line (`#topic-desc` via
+  `bindDocContent`). It is loaded like a document while the page shows, and
+  saved (`saving.md`) when the topic or the lens is left. A long one shows its
+  first lines, then Show all; the pen shows all of it while it is edited. While it is empty and not being edited, "+
+  Description" (`#topic-desc-add`) starts it, where the host can write the
+  topic.
+- **Its facts** (`#blueprint`).
+- **Its own labels and links** (`vault.md#metadata`; `#topic-props`): its
+  labels as a card's chips with × and "+", which offers labels only
+  (`addChip`, `#labels`), and its links as chips with × and "+" that adds
+  one as a transaction's does (`linkMenuChip`, `features/linked.js`), from
+  the vault panel's filter without the topic itself,
+  while the host can write the topic (`{labels}`, `{link}`). The
+  label chips after the header's name are the filter's.
+- **A trip's route** (`#route`), and while its days are open its **When**
+  (`#when`).
+- **How far it is**, a line: "documents 1 of 3 · steps 2 of 5", a trip's nights
+  covered and journeys booked first, "nights 9 of 10 · journeys 2 of 3
+  booked"; while a trip's days are open, what its sketch will need
+  (`#route-gaps`).
+- **Missing**, **Next**, **Documents** (`#blueprint`) and **Money**, two beside
+  each other where there is room.
+- **Money** (`moneyOf`, `model/topics.js`): the topic's transactions, those
+  linked into it (`topicTransactions`, `model/bank.js`), transfers between the
+  vault's accounts left out. Its head says how much of the budget is spent,
+  over a bar, else the sum of the year of the newest transaction ("2026:
+  −545.00"); under it the four newest, each opening its card, and Show in Bank,
+  where the topic is the filter.
+
 ### A topic's blueprint <a id="blueprint"></a>
 
 A topic's blueprint is its kind (`kindOf`, `model/blueprint.js`); without
 one, or with one the app doesn't know, it is a general project
-(`vault.md#topic`). Its block stands under its description while its
-details are unfolded (`features/blueprint.js`), and Missing and Next beside
-its name while they are folded (`#topics`). A general project gets another
+(`vault.md#topic`). What it asks for stands on the topic's page
+(`#topic-page`; `features/blueprint.js`), and how much is missing and next
+beside its name in the head (`#topics`). A general project gets another
 kind from Kind ▸ in its header's menu, while the host can write it: the
 shipped blueprints as New topic offers them (`#topics`), its own checked; a
 pick puts its name, and the checks and labels it brings that the block lacks, into
@@ -866,26 +882,19 @@ group in Documents, its links and in Go to (`kindIcon`).
   it as text, Esc dropping it; a name the topic has a fact of already
   isn't written, that fact being changed with its own pen. A text that is an
   item's `@<id>` shows the item, a chip.
-- **A trip's route** (`#route`), under its facts.
-- **A tab line**: Missing and Next, each with its count, while a trip's
-  days are open its When first (`#when`), Documents after them while the
-  topic expects documents, then how far the topic is ("documents 1 of 3 · steps 2 of 5 · 3,148.00 of 6,000.00"; a
-  trip's nights covered and journeys booked first, "nights 9 of 10 · journeys 2 of
-  3 booked").
-  One list is open at a time; its tab again folds it, so the lens keeps
-  its room. When opens once a trip with its days open is shown.
 - **Missing**: what the topic's checks find (`checksOf`), each with the
   check that found it: first a trip's (`#route-gaps`); an expected
   document no entity meets yet, or none recent enough (`within`), with
   Find, a menu of the topic's entries
   whose pick is written into its `by`; a payment past its day that no
   transaction linked to what it is `for` pays; the transactions beyond the
-  budget (`spentIn`: money out less money in of the transactions linked into
-  the topic, `transactionInTopic`, transfers between the vault's accounts
-  not counted); an open task past its due day, which a click opens.
-- **Next**: the topic's open tasks by their due days, those without one
-  last, each opened by a click; then the payments it awaits, by their
-  days.
+  budget (`spentIn`: money out less money in of the topic's transactions,
+  `topicTransactions`); an open task past its due day, which a click opens.
+- **Next** (`nextOf`, `model/topics.js`), by day, what has none last, an
+  overdue day in danger: the topic's open tasks, the payments it awaits, the
+  next one of each of its recurring payments (`vault.md#recurring`) and its next
+  event, of a day's a timed one first. What stands under Missing isn't there
+  too. A click opens an item, but an awaited payment, which is none.
 - **Documents**: every document the topic expects, met or not (a check
   while it has a pick and the checks find no gap of it, else a warning),
   with how to know one, the entries Find picked for it as
@@ -893,13 +902,13 @@ group in Documents, its links and in Go to (`kindIcon`).
   can write the topic, which takes the pick off again (its `by` without
   it, `set_topic`), and Find (`documentRows`).
 
-While one of its inputs has the focus, the blueprint isn't drawn again;
-it is once they are left.
+A part one types in or presses isn't drawn again until it is left
+(`drawRows`, `ui/field.js`).
 
 ### A trip's route <a id="route"></a>
 
-A trip (a topic of the `travel` blueprint) shows its route between its
-facts and its tab line (`features/route.js`): the trip as its nights, home
+A trip (a topic of the `travel` blueprint) shows its route on its page
+(`features/route.js`): the trip as its nights, home
 at both ends, named in their tooltips (`routeOf`, `model/trip.js`).
 
 - **Dated**: while its dates are set (the Days fact), the route comes
@@ -931,7 +940,7 @@ at both ends, named in their tooltips (`routeOf`, `model/trip.js`).
   Under a stop its days ("Fri 07/09 – Thu 07/15"); under a leg "not
   booked" while planned, else its vias ("via Frankfurt"), how long it takes
   or its means, and "no journey" while missing. Each part says less as it
-  narrows (container queries, `header.css`): a stop its days short
+  narrows (container queries, `topics.css`): a stop its days short
   ("9–15"), then its name or its nights alone; a leg its words, then all
   but its first part. Its tooltip says the rest, a leg's parts with their
   times (`tripSummary`).
@@ -992,7 +1001,7 @@ it (`vault.md#topic`), each with what acts on it:
 How far it is: its nights covered by a stay or a leg that runs over them,
 its legs booked, missing ones counted, and of the travelers with ID
 documents those whose documents all hold ("nights 9 of 10 · journeys 2 of 3
-booked · ID documents 1 of 2"). While the days are open nothing is missing yet; Missing says what
+booked · ID documents 1 of 2"). While the days are open nothing is missing yet; the line says what
 the sketch will need ("Once the dates are set: about 5 nights to cover, 3
 journeys to find.").
 
@@ -1020,7 +1029,7 @@ finish there (its journey, its zones).
 
 ### When <a id="when"></a>
 
-While a trip's days are open, When is the first list of its tab line
+While a trip's days are open, its page has When under the route
 (`features/when.js`): the days the trip could take (`whenOf`,
 `model/when.js`). Its head names the sketch's window and length ("Tue
 08/01 – Thu 08/31 · 4–5 nights"); a sketch without a window says so. Then
@@ -1497,17 +1506,17 @@ and save their bodies at once.
 | E3 | Create a thread | New thread with… in a card's menu, an entity picked; drop a row on a standalone card → `createThread` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
 | E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThread` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
-| C1 | Create a topic | "+" on All Topics → the New topic menu → a kind → `addTopic` → `structureCall('create_topic', {title, topic})` | `Index::create_topic` in `Topics/` → `entity`, `ok {id}` | the topic the filter, its details unfolded, its name in rename mode |
+| C1 | Create a topic | "+" on All Topics → the New topic menu → a kind → `addTopic` → `structureCall('create_topic', {title, topic})` | `Index::create_topic` in `Topics/` → `entity`, `ok {id}` | the topic the filter, its page shown, its name in rename mode |
 | C2 | Rename a topic | pill pen or the header's pen → inline input, Enter/blur | `edit_entities {title}` → `entity` | header and chips follow (`topics_rev`) |
 | C3 | Star | star icon, or Star in the pill's menu → `toggleStar` | `edit_entities {starred}` → `entity` | starred first |
 | C4 | Add to a topic | drag an entity's row onto a pill or a topic's row in Documents, or a topic in a card's "+" menu → `joinTopic` | `edit_entities {topic: {join}}` → `entity` | the card's chips and the counts update |
 | C5 | Remove from a topic | × on a topic chip → `leaveTopic` | `edit_entities {topic: {leave}}` → `entity` | chip gone, counts update |
-| C6 | Description | Details unfolded → the pen or "+ Description" → `#topic-desc` editor via `bindDocContent` | `load_doc_content` / `save_doc_content` as D2/D4 (`saving.md#flows`) | topic file body edited in place |
+| C6 | Description | the topic's page → the pen or "+ Description" → `#topic-desc` editor via `bindDocContent` | `load_doc_content` / `save_doc_content` as D2/D4 (`saving.md#flows`) | topic file body edited in place |
 | C7 | End a topic | Done…, Sold…, Gone… or Died… in the pill's or the header's menu → the day → `writeEnd`; Unarchive | `edit_entities {ended}`, null for Unarchive → `entity` | pill moves under the folded "Archived" row, or back; its facts say how and when |
 | C8 | Delete a topic | Delete in the pill's or the header's menu, two presses within 3 s (the header's saves the description first) → `deleteTopic` → `structureCall('delete_entity')` | `Index::delete`: members leave the topic, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | filter back to all documents |
 | C9 | A trip's route | a stop of a dated route → `selectDocument` (its first stay) and `showWeeks`; a leg → `selectLeg` (its parts), one of one part `selectDocument`; a gap → `fillGap` (C11) | — | the card and its Meets; the Timeline kept to the stop's weeks; the gap's menu |
 | C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setTopic(id, {…, sketch})` | `set_topic {id, topic}` → `entity` | the route follows |
 | C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinTopic`, `editEntity(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `edit_entities {ids, change}`, twice → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |
-| C12 | A trip's When | When (the tab); a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D22) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
+| C12 | A trip's When | a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D22) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
 | C13 | When's lanes edited | Change…: the window's days or the length typed in, Enter or blur → `writeSketch`; + Lane: a calendar or an event picked, a lane named and its days added; a lane's or a span's menu: how it counts, Rename, Add days, Edit, Remove, Leave out → `setTopic(id, {…, lanes})` | `set_topic {id, topic}` → `entity` | the lanes, the fits and their costs follow |
-| C14 | A project becomes another kind | Kind ▸ (the header's menu, a general project) → a shipped blueprint → `setTopic(id, withBlueprint(…))` | `set_topic {id, topic}` → `entity` | the blueprint's block under the description, its facts and checks |
+| C14 | A project becomes another kind | Kind ▸ (the header's menu, a general project) → a shipped blueprint → `setTopic(id, withBlueprint(…))` | `set_topic {id, topic}` → `entity` | the blueprint's block on its page, its facts and checks |

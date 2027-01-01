@@ -1,42 +1,33 @@
 // The lens header (panel.md#topics): the selected topic's name with its
-// pen, the words filtering (ui.md#words) and the active labels with the "+"
-// that filters by another one (ui.md#vault-panel), its menu at the end (the
-// pill's, features/topics.js, with Kind and Link to), and the
-// topic's details -- its own labels and link, and the description, an
-// editor bound like any document's (saving.md) with its pen. Also
-// `leaveEditModes`, which takes every editor out of edit mode, the cards'
-// and the description (closing the app, switching the vault).
+// pen, what is missing and next for it, the words filtering (ui.md#words) and
+// the active labels with the "+" that filters by another one
+// (ui.md#vault-panel), what the topic is, and its menu at the end (the
+// pill's, features/topics.js, with Kind and Link to). The name, Missing and
+// Next open its page (features/lenses/topic-page.js).
 
 import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { compareText } from '../core/format.js';
 import { t } from '../core/text.js';
-import { createEditor } from '../editor/editor.js';
-import { serializeMarkdown } from '../editor/markdown.js';
-import { NO_WORDS, savePrefs, store, vaultOpen } from '../model/state.js';
+import { NO_WORDS, store, vaultOpen } from '../model/state.js';
 import { registerAction } from '../core/actions.js';
 import { NO_TOPIC, assistantConversations, entities, matchesFilter, topicScope, topics } from '../model/entities.js';
-import { linksOf } from '../model/links.js';
-import {
-  beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
-} from '../model/documents.js';
-import { addLink, removeLink, setLabels, setTitle, setTopic } from '../model/structure.js';
+import { setTitle, setTopic } from '../model/structure.js';
+import { nextOf } from '../model/topics.js';
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
-import { createEditorToolbar } from '../ui/toolbar.js';
 import { drawRows, editTextInPlace } from '../ui/field.js';
-import { openLink, selectFilter, selectLens } from './selection.js';
-import { showBlueprint } from './blueprint.js';
-import { addChip, chipRemove, labelChips, linkChip } from './chips.js';
-import { BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, kindOf, withBlueprint } from '../model/blueprint.js';
+import { selectFilter, selectLens } from './selection.js';
+import { chipRemove, labelChips } from './chips.js';
+import { BLUEPRINTS, checksOf, factsOf, kindOf, withBlueprint } from '../model/blueprint.js';
 import { tripLine } from '../model/trip.js';
 import { factText } from './facts.js';
-import { leaveCardEditMode, renameSelected } from './panel/panel.js';
-import { linkMenuChip, showLinkMenu, showTextLinkMenu } from './linked.js';
+import { leaveEditModes, linkPick, showTopicPage } from './lenses/topic-page.js';
+import { renameSelected } from './panel/panel.js';
+import { showLinkMenu } from './linked.js';
 import { vaultSources } from './sources.js';
 import { topicMenu } from './topics.js';
 
 const topicNameEl = $('topic-name');
-const topicDescEl = $('topic-desc');
 
 // The header names the selected topic, No topic or All Topics;
 // `topics_rev` catches a rename. A name being edited in place is left
@@ -53,8 +44,9 @@ store.subscribe(
 // The filter's chips after the name, the "+" and Clear filters:
 // ui.md#vault-panel. A chip that is pressed stays until its click has run
 // (`drawRows`). Whether any label is in use is looked at once per frame, not
-// once per entity of an indexing. The Assistant lens follows none of them, so
-// they are hidden while it shows; the filter stays.
+// once per entity of an indexing. The Assistant and the Topics lens follow none
+// of them, so they are hidden while one shows; the filter stays.
+const withoutChips = lens => lens === 'assistant' || lens === 'topics';
 const labelFilterEl = $('label-filter');
 const labelAddBtn = $('label-add-btn');
 const clearFiltersBtn = $('clear-filters-btn');
@@ -75,7 +67,7 @@ function renderFilterChips() {
     ...labels.map((chip, i) => [`label:${selected_labels[i]}`, chip]),
   ];
   drawRows(labelFilterEl, rows, renderFilterChips);
-  labelFilterEl.hidden = selected_lens === 'assistant';
+  labelFilterEl.hidden = withoutChips(selected_lens);
   clearFiltersBtn.hidden = labelFilterEl.hidden || rows.length < 2;
 }
 
@@ -99,7 +91,7 @@ function sourceChips(selected_source) {
   return [chip];
 }
 const scheduleLabelAdd = oncePerFrame(() => {
-  labelAddBtn.hidden = store.getState().selected_lens === 'assistant'
+  labelAddBtn.hidden = withoutChips(store.getState().selected_lens)
     || ![...entities.values()].some(doc => doc.labels?.length);
 });
 store.subscribe([state => state.entities_rev, state => state.selected_lens], scheduleLabelAdd);
@@ -126,158 +118,46 @@ labelAddBtn.addEventListener('click', () => {
     { head: t('header.filter_label'), filter: { placeholder: t('header.filter_labels') } });
 });
 
-// The selected topic's details under the header, shown while Details,
-// the fold under the head, is unfolded: its own labels and link, the
-// description -- its file's body in an editor, loaded and saved like any
-// document (saving.md) -- and its blueprint (features/blueprint.js). The
-// description's pen, at the end of its first line, toggles edit mode,
-// Escape leaves it. While it is empty and not being edited, "+ Description"
-// stands in its place, where the host can write the topic.
-const topicFoldBtn = $('topic-fold-btn');
-const topicAboutEl = $('topic-about');
-const topicDescBtn = $('topic-desc-btn');
-const topicDescAddBtn = $('topic-desc-add');
-let descTopicId = null; // the topic the details are bound to
-let unbindTopicDesc = null;
-const topicDescToolbar = createEditorToolbar();
-topicDescEl.before(topicDescToolbar);
-const topicDescEditor = createEditor(topicDescEl, {
-  name: t('editor.text'),
-  toolbar: topicDescToolbar,
-  onEscape: () => {
-    setTopicDescEditMode(false);
-    topicDescBtn.focus();
-  },
-  onChange: () => onEdited(descTopicId),
-  onTick: () => onTicked(descTopicId),
-  onLinkClick: openLink,
-  pickLink: (link, actions) => showTextLinkMenu(link, actions, { target: descTopicId }),
-});
-
-// The fold is the topic's own: as it was left for it, else unfolded for
-// a topic with a blueprint (`detailsOpen`, kept in the preferences).
-function topicUnfolded() {
-  const topic = topics.get(descTopicId);
-  return Boolean(topic) && detailsOpen(store.getState().prefs, topic.id, topic.topic);
-}
-
-function updateTopicDesc() {
-  const shown = Boolean(descTopicId) && topicUnfolded();
-  topicFoldBtn.setAttribute('aria-expanded', String(shown));
-  scheduleFolded();
-  const writable = Boolean(topics.get(descTopicId)?.writable);
-  renderTopicProps();
-  const empty = !topicDescEditor.isEditable() && serializeMarkdown(topicDescEl).trim() === '';
-  topicAboutEl.hidden = !shown || empty;
-  topicDescBtn.hidden = !writable;
-  topicDescEditor.setTickable(writable);
-  topicDescAddBtn.hidden = !shown || !empty || !writable;
-  showBlueprint(shown ? descTopicId : null);
-}
-
-// The topic's own labels and links (vault.md#metadata) in its details,
-// under the head: its labels as a card's chips with an x and "+" (labels
-// only, `addChip`), its links as chips with an x and "+" that adds one
-// (`linkMenuChip`, offering entities beyond the topic itself), while the
-// host can write the topic (`setLabels`, `addLink`). The label chips
-// after the name are the filter's. Drawn as those (`drawRows`).
-const topicPropsEl = $('topic-props');
-
-function renderTopicProps() {
-  const topic = topicUnfolded() ? topics.get(descTopicId) : null;
-  const rows = [];
-  if (topic) {
-    const { id, labels, writable } = topic;
-    rows.push(...labelChips(labels, writable ? next => setLabels(id, next) : null)
-      .map((chip, i) => [`${id}:label:${labels[i]}`, chip]));
-    if (writable) rows.push([`${id}:add`, addChip({ topics: [], labels }, { onAddLabel: label => setLabels(id, [...labels, label]) })]);
-    for (const to of linksOf(id).to) {
-      rows.push([`${id}:to:${to}`, linkChip(to, { key: `to:${to}`, onRemove: writable ? () => removeLink(id, to) : null })]);
-    }
-    if (writable) rows.push([`${id}:link`, linkMenuChip(t('header.link_to'), linkPick(id))]);
-  }
-  drawRows(topicPropsEl, rows, renderTopicProps);
-  topicPropsEl.hidden = !topicPropsEl.children.length;
-}
-
-function setTopicDescEditMode(on) {
-  if (!descTopicId) return;
-  if (!on && topicDescEditor.isEditable()) {
-    trySave(descTopicId);
-    endEditSession(descTopicId);
-  }
-  if (on && !topicDescEditor.isEditable()) beginEditSession(descTopicId);
-  topicDescEditor.setEditable(on);
-  topicDescBtn.setAttribute('aria-pressed', String(on));
-  updateTopicDesc();
-  reportEditing();
-}
-
-// Every editor leaves edit mode -- the card being edited, the topic
-// description -- saving as it does (closing the app, switching the vault,
-// an undo).
-export function leaveEditModes() {
-  leaveCardEditMode();
-  if (topicDescEditor.isEditable()) setTopicDescEditMode(false);
-}
-
 // Rename the selected topic in the header itself, like its sidebar pill
 // (`editTopic`): the host writes the new title and pushes the topic
 // back as `entity`, which renames the header.
 function editTopicName() {
-  const topic_id = descTopicId;
+  const topic_id = topicScope();
   if (!topic_id) return;
   editTextInPlace(topicNameEl, () => topics.get(topic_id)?.name ?? '',
     title => setTitle(topic_id, title));
 }
 
-// Folding while the description is edited saves it first.
-function foldTopicDetails(unfold) {
-  if (!descTopicId) return;
-  if (!unfold) setTopicDescEditMode(false);
-  savePrefs(detailsPrefs(store.getState().prefs, descTopicId, unfold));
-  updateTopicDesc();
-}
-
-topicFoldBtn.addEventListener('click', () => foldTopicDetails(!topicUnfolded()));
-
-// While the details are folded, what matters stands outside them: Missing
-// and Next beside the name, each while it has any, a click unfolding the
-// details with that list open; and after Details what the topic is, a
-// trip's days, nights and route (`tripLine`), another's first two facts
-// with a value as their rows say them. Looked at once per frame.
+// Beside the name what matters in every lens: Missing and Next, each while it
+// has any; and at the head's end what the topic is, a trip's days, nights and
+// route (`tripLine`), another's first two facts with a value as their rows say
+// them. Looked at once per frame, not once per entity of an indexing.
 const topicChecksEl = $('topic-checks');
 const topicSummaryEl = $('topic-summary');
-const scheduleFolded = oncePerFrame(renderFolded);
+const scheduleChecks = oncePerFrame(renderChecks);
+store.subscribe([state => state.selected_topic, state => state.topics_rev, state => state.entities_rev], () => scheduleChecks());
 
-function renderFolded() {
-  const topic = topics.get(descTopicId);
-  const folded = Boolean(topic) && !topicUnfolded();
+function renderChecks() {
+  const topic = topics.get(topicScope());
   const rows = [];
-  if (folded) {
-    const { missing, next } = checksOf(topic.id, topic.topic);
-    if (missing.length) rows.push(['missing', checkChip(t('bp.missing'), missing.length, 'missing')]);
-    if (next.length) rows.push(['next', checkChip(t('props.next'), next.length, 'next')]);
+  if (topic) {
+    const checks = checksOf(topic.id, topic.topic);
+    const next = nextOf(topic.id, checks).length;
+    if (checks.missing.length) rows.push(['missing', checkChip(t('bp.missing'), checks.missing.length, 'missing')]);
+    if (next) rows.push(['next', checkChip(t('props.next'), next, 'next')]);
   }
-  drawRows(topicChecksEl, rows, renderFolded);
+  drawRows(topicChecksEl, rows, renderChecks);
   topicChecksEl.hidden = !topicChecksEl.children.length;
-  const summary = folded ? topicSummary(topic) : '';
-  topicSummaryEl.textContent = summary ? `\u00b7 ${summary}` : '';
+  topicSummaryEl.textContent = topic ? topicSummary(topic) : '';
+  topicSummaryEl.title = topicSummaryEl.textContent;
 }
-// The details follow the topic, its members and the preferences, once per
-// frame, not once per entity of an indexing.
-const scheduleTopicDesc = oncePerFrame(updateTopicDesc);
-store.subscribe([state => state.topics_rev, state => state.entities_rev, state => state.prefs], () => scheduleTopicDesc());
 
-function checkChip(label, n, list) {
+function checkChip(label, n, part) {
   const chip = newEl('button', 'tool label', label);
   chip.type = 'button';
-  chip.dataset.focusKey = list;
+  chip.dataset.focusKey = part;
   chip.append(newEl('span', 'meta', String(n)));
-  chip.addEventListener('click', () => {
-    foldTopicDetails(true);
-    showBlueprint(descTopicId, list);
-  });
+  chip.addEventListener('click', () => showTopicPage(part));
   return chip;
 }
 
@@ -289,20 +169,19 @@ function topicSummary({ id, topic }) {
     .map(fact => factText(fact, topic)).join(' \u00b7 ');
 }
 
-// A topic New topic just made, selected: its details
-// unfold to be filled in, and its name opens to be edited in place
-// (features/sidebar.js).
+// A topic New topic just made, selected: its page shows, and its name opens
+// to be edited in place (features/sidebar.js).
 export function openNewTopic() {
-  foldTopicDetails(true);
+  showTopicPage();
   editTopicName();
 }
 
-// The pen renames the topic, and so does a click on its name
-// (ui.md#the-pen).
+// The pen renames the topic (ui.md#the-pen); a click on its name opens its
+// page.
 const topicRenameBtn = $('topic-rename-btn');
 topicRenameBtn.addEventListener('click', editTopicName);
 topicNameEl.addEventListener('click', () => {
-  if (!topicRenameBtn.hidden && !topicNameEl.hasAttribute('contenteditable')) editTopicName();
+  if (topicScope() && !topicNameEl.hasAttribute('contenteditable')) showTopicPage();
 });
 
 // F2 renames what has the focus or is selected (ui.md#the-pen): a focused
@@ -318,13 +197,6 @@ registerAction({
     else if (!renameSelected() && !topicRenameBtn.hidden) editTopicName();
   },
 });
-topicDescBtn.addEventListener('click',
-  () => setTopicDescEditMode(!topicDescEditor.isEditable()));
-topicDescAddBtn.addEventListener('click', () => {
-  setTopicDescEditMode(true);
-  topicDescEl.focus();
-});
-
 // The topic's menu, its pill's (`topicMenu`) with the header's Kind, while
 // it is a general project, and Link to: panel.md#topics,
 // panel.md#blueprint. The description is saved before a delete. A
@@ -334,7 +206,7 @@ topicMoreBtn.addEventListener('click', () => showMenu(topicMoreBtn, headerMenu()
 menuOnRightClick(topicMoreBtn.parentElement, topicMoreBtn, headerMenu);
 
 function headerMenu() {
-  const topic = topics.get(descTopicId);
+  const topic = topics.get(topicScope());
   if (!topic) return [];
   const { id, writable } = topic;
   const more = [];
@@ -354,14 +226,7 @@ function headerMenu() {
       run: () => showLinkMenu(topicMoreBtn, linkPick(id)),
     });
   }
-  return topicMenu(id, topicMoreBtn, { more, beforeDelete: () => setTopicDescEditMode(false) });
-}
-
-// What a topic may link to: the entities beyond the topic itself.
-function linkPick(id) {
-  return {
-    target: id, scope: state => ({ ...state, selected_topic: null }), skip: linksOf(id).to, onPick: other => addLink(id, other),
-  };
+  return topicMenu(id, topicMoreBtn, { more, beforeDelete: leaveEditModes });
 }
 
 // The pen and the menu follow the selected topic: the pen while the host
@@ -371,7 +236,7 @@ store.subscribe(
   () => {
     const topic = topics.get(topicScope());
     topicRenameBtn.hidden = !topic?.writable;
-    topicNameEl.classList.toggle('renamable', Boolean(topic?.writable));
+    topicNameEl.classList.toggle('topic-name--opens', Boolean(topic));
     topicMoreBtn.hidden = !topic;
     if (topic) titled(topicMoreBtn, t('menu.actions', { name: topic.name || t('untitled') }));
   });
@@ -393,23 +258,3 @@ store.subscribe(
     topicAskBtn.hidden = !topic || selected_lens === 'assistant';
     renderTopicAsk();
   });
-
-// Another topic selected: the outgoing one is saved first; its fold is
-// its own. All Topics and No topic have no details.
-store.subscribe(state => state.selected_topic, () => {
-  if (descTopicId) {
-    setTopicDescEditMode(false);
-    unbindTopicDesc();
-    editorRoots.delete(descTopicId);
-  }
-  descTopicId = topicScope();
-  topicFoldBtn.hidden = !descTopicId;
-  $('topic-fold').scrollTop = 0;
-  topicDescEditor.setHTML('');
-  if (descTopicId) {
-    editorRoots.set(descTopicId, topicDescEl);
-    unbindTopicDesc = bindDocContent(
-      descTopicId, topicDescEditor, topicDescEl, updateTopicDesc);
-  }
-  updateTopicDesc();
-});

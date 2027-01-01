@@ -2,7 +2,7 @@ import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { topics } from '../../static/model/entities.js';
 import {
-  BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, kindIcon, kindOf, membersOf, newTopicBlock, topicCalendar,
+  BLUEPRINTS, checksOf, factsOf, kindIcon, kindOf, membersOf, newTopicBlock, topicCalendar,
   withBlueprint, withFact, withOwner,
 } from '../../static/model/blueprint.js';
 
@@ -22,25 +22,6 @@ test('a topic takes the checks and the labels of its blueprint', () => {
 test('a blueprint put on a topic leaves what it has', () => {
   equal(withBlueprint({ checks: ['budget', 'deadlines'], facts: { a: 1 } }, BLUEPRINT),
     { blueprint: 'move', checks: ['budget', 'deadlines', 'documents'], labels: ['move'], facts: { a: 1 } });
-});
-
-test('a topic with something of its own shows its details at first', () => {
-  equal([{ blueprint: 'move' }, { facts: { a: 1 } }, { documents: [{}] }, { payments: [{}] }, { checks: ['budget'] }, { owner: ['Oma'] }, { ended: {} },
-    { facts: {}, documents: [] }, {}, null].map(block => detailsOpen({}, 'p', block)),
-  [true, true, true, true, true, true, true, false, false, false]);
-});
-
-test("a topic's details are open at first if they have something to show, then as they were left", () => {
-  equal([detailsOpen({}, 'p', { blueprint: 'move' }), detailsOpen({}, 'p', { facts: { a: 1 } }), detailsOpen({}, 'p', {}), detailsOpen({}, 'p', null)],
-    [true, true, false, false]);
-  equal([detailsOpen({ details_shut: 'q,p' }, 'p', { blueprint: 'move' }), detailsOpen({ details_open: 'p', details_shut: '' }, 'p', {}),
-    detailsOpen({ details_open: 'pp' }, 'p', {})], [false, true, false]);
-});
-
-test("a topic's fold is kept by its id in one list, out of the other", () => {
-  equal(detailsPrefs({ details_open: 'a,p', details_shut: 'b' }, 'p', false), { details_open: 'a', details_shut: 'b,p' });
-  equal(detailsPrefs({}, 'p', true), { details_open: 'p', details_shut: '' });
-  equal(detailsPrefs({ details_open: 'p' }, 'p', true), { details_open: 'p', details_shut: '' });
 });
 
 test("a topic's own facts, as text", () => {

@@ -1,0 +1,863 @@
+/* The Topics lens (features/lenses/topics.js): its tiles by group, and a
+   topic's page (features/lenses/topic-page.js). */
+.topics {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: topics / inline-size;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-shade);
+}
+
+/* isolated, or WebKitGTK draws the description over the scrollbar */
+.topics__body {
+  isolation: isolate;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--p-gutter) 24px;
+}
+
+.topics .is-missing {
+  color: var(--c-danger-ink);
+}
+
+/* ----- the tiles ----- */
+.topics__group {
+  padding-top: 14px;
+}
+
+.topics__fold {
+  gap: 4px;
+  margin-left: -4px;
+}
+
+.topics__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  padding-top: 10px;
+}
+
+.topic-tile {
+  background: var(--c-card);
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  align-content: start;
+  gap: 2px 12px;
+  min-height: 92px;
+}
+
+.topic-tile>:not(.topic-face) {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.topic-tile>.topic-face {
+  grid-row: 1 / span 4;
+}
+
+.topic-tile:hover {
+  background: var(--c-card);
+  border-color: var(--c-ink);
+}
+
+/* a long next step gets two lines */
+.topic-tile__next {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.topic-tile--gone {
+  min-height: 0;
+}
+
+.topic-tile--gone>.topic-face {
+  background: var(--c-tint);
+  color: var(--c-ink-mute);
+}
+
+/* the kind's icon, a tile's and the page's */
+.topic-face {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+}
+
+/* ----- a topic's page ----- */
+.topic__back {
+  gap: 4px;
+  margin: 8px 0 0 -4px;
+}
+
+/* the icon, and the description beside it, its pen at the end of its first
+   line */
+.topic__head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 0 14px;
+  padding-top: 8px;
+}
+
+.topic__text {
+  position: relative;
+  max-width: 72ch;
+  min-height: 40px;
+}
+
+.topic__text>.topic-desc {
+  padding-right: calc(var(--h-control-sm) + 4px);
+}
+
+/* over the description, which a mask (.is-cut) lifts above it */
+.topic__text>.pen {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+}
+
+.topic__text>.tool {
+  margin-left: -5px;
+}
+
+/* a long one's first lines, the last of them fading */
+.topic-desc.is-folded {
+  max-height: 7.5em;
+  overflow: hidden;
+}
+
+.topic-desc.is-cut {
+  -webkit-mask-image: linear-gradient(var(--c-ink) 70%, transparent);
+  mask-image: linear-gradient(var(--c-ink) 70%, transparent);
+}
+
+/* a topic's own labels and links */
+.topic-props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+/* a trip's route and When, and how far a topic is */
+.topic__plan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.topic__progress {
+  margin: 0;
+}
+
+/* its parts, two beside each other where there is room, the last of an odd
+   number on a line of its own */
+.topic__parts {
+  display: grid;
+  gap: 18px 28px;
+  margin-top: 18px;
+}
+
+.topic__part {
+  min-width: 0;
+}
+
+@container topics (min-width: 700px) {
+  .topic__parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .topic__parts>:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+.topic__budget {
+  height: 4px;
+  margin: 8px 0 4px;
+  background: var(--c-line);
+}
+
+.topic__budget>i {
+  display: block;
+  height: 100%;
+  background: var(--c-accent);
+}
+
+.topic__budget.is-over>i {
+  background: var(--c-danger);
+}
+
+.topic__foot {
+  padding-top: 6px;
+}
+
+/* a topic's facts, each edited in place */
+.bp__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin-top: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.bp__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* an expected document's picks and Find in the part Documents
+   (features/blueprint.js) */
+.bp__picks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.bp__add-fact {
+  display: flex;
+}
+
+/* + Fact's name and value, typed in (features/facts.js) */
+.bp__new-fact {
+  display: flex;
+  align-self: center;
+  gap: 4px;
+}
+
+.bp__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font: 400 var(--fs-body)/1.3 var(--f-serif);
+  color: var(--c-ink);
+}
+
+/* a picked value or a date opens by a click on it: a faint line under it on
+   hover, as a card's field has */
+.bp__value--picked {
+  cursor: pointer;
+}
+
+.bp__value--picked:hover {
+  box-shadow: 0 1px 0 var(--c-line);
+}
+
+/* a value's pen shows on hover, or while the fact has the focus */
+.bp__value>.pen {
+  visibility: hidden;
+}
+
+.bp__fact:hover .pen,
+.bp__fact:focus-within .pen {
+  visibility: visible;
+}
+
+/* a fact edited in place: its inputs where the value was */
+.bp__edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bp__input[type="text"] {
+  width: 12em;
+}
+
+/* A trip's route under its facts (features/route.js): the trip as its
+   nights, home at both ends. A stop is as wide as its nights, an overnight
+   leg as wide as its night, a day's leg a small part of one: width is time,
+   not count, so the strip stays one line however many stops and however
+   narrow the lens. Each stop and leg is its own container and says less as
+   it narrows (its name and nights, its name, its nights alone; a leg's
+   words, then its first icon). */
+.route {
+  container: route / inline-size;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* a stop, a leg, home: its box or line, and under it its days or words */
+.route__stop,
+.route__leg,
+.route__home {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--c-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* a stop as wide as its nights (--n). The legs share at most 25% of the
+   strip (--legs, how many there are), each up to 96px; an overnight leg
+   grows as a night does (--n: its nights) */
+.route__stop,
+.route__leg {
+  container: route-part / inline-size;
+}
+
+.route__stop {
+  flex: var(--n, 1) 1 0;
+}
+
+.route__leg {
+  flex: var(--n, 0) 1 clamp(24px, calc(25cqi / var(--legs, 3)), 96px);
+  min-width: 24px;
+}
+
+.route__home {
+  flex: none;
+  cursor: default;
+}
+
+.route__box {
+  position: relative;
+  height: var(--h-route);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 3px;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.route__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 500 var(--fs-body)/1.2 var(--f-serif);
+}
+
+.route__count {
+  flex: none;
+}
+
+.route__home .route__box {
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--c-ink-mute);
+}
+
+.route__home .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* its nights along its foot, a cell each: booked, planned, missing,
+   sketched (a range's maybe faded) */
+.route__nights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  display: flex;
+  gap: 1px;
+}
+
+.route__nights>i {
+  flex: 1;
+  background: var(--c-ink-mute);
+}
+
+.route__nights>.is-planned {
+  background: var(--c-ink-faint);
+}
+
+.route__nights>.is-gap {
+  background: var(--c-danger);
+}
+
+.route__nights>.is-idea {
+  background: var(--c-line);
+}
+
+.route__nights>.is-maybe {
+  opacity: .45;
+}
+
+/* a leg's line: an icon per part, a dot where they meet */
+.route__line {
+  position: relative;
+  height: var(--h-route);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 3px;
+}
+
+.route__line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 13px;
+  border-top: 1px solid var(--c-ink);
+}
+
+.route__line>.icon,
+.route__via {
+  position: relative;
+  background: var(--c-shade);
+}
+
+/* 14px as home's, with paper either side over the line (border-box) */
+.route__line>.icon {
+  width: 20px;
+  height: 14px;
+  padding: 0 3px;
+}
+
+.route__via {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 0 1px;
+  border: 1px solid var(--c-ink);
+  border-radius: var(--r-pill);
+}
+
+.route__when {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.route__leg .route__when {
+  text-align: center;
+}
+
+.route__when>.route__short {
+  display: none;
+}
+
+/* the states: sketched, planned, missing; a stop with a missing night keeps
+   its box, the cell says which */
+.route__stop[data-state="idea"] .route__box {
+  border: 1px dotted var(--c-ink-mute);
+  background: transparent;
+}
+
+.route__stop[data-state="planned"] .route__box {
+  border: 1px dashed var(--c-ink-mute);
+}
+
+.route__stop[data-state="missing"] .route__box {
+  border: 1px dashed var(--c-danger-ink);
+  background: transparent;
+}
+
+.route__stop[data-state="missing"] .route__name {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--c-ink-mute);
+}
+
+.route__stop[data-state="partial"] .route__count {
+  color: var(--c-ink);
+}
+
+.route__leg[data-state="idea"] .route__line::before {
+  border-top: 1px dotted var(--c-ink-mute);
+}
+
+.route__leg[data-state="idea"] .route__line>.icon {
+  color: var(--c-ink-mute);
+}
+
+.route__leg[data-state="planned"] .route__line::before {
+  border-top-style: dashed;
+}
+
+.route__leg[data-state="missing"] .route__line::before {
+  border-top: 1px dashed var(--c-danger-ink);
+}
+
+.route__leg[data-state="missing"] .route__line>.icon {
+  color: var(--c-danger-ink);
+}
+
+.route__stop:hover .route__box {
+  border-color: var(--c-ink);
+}
+
+.route__leg:hover .route__when {
+  color: var(--c-ink);
+}
+
+.route__stop[aria-selected="true"] .route__box {
+  background: var(--c-accent-soft);
+  border-color: var(--c-ink);
+}
+
+.route__leg[aria-selected="true"] .route__line::before {
+  border-top-width: 2px;
+  top: 12px;
+}
+
+.route__leg[aria-selected="true"] .route__when {
+  color: var(--c-ink);
+}
+
+/* where the trip doesn't go on as it arrived (`issues`): a leg's parts
+   apart, a zone not the one arrived in; the tooltip says which */
+.route__leg[data-warn] .route__when,
+.route__stop[data-warn] .route__when {
+  color: var(--c-danger-ink);
+}
+
+/* a narrow stop: its days short, its count goes (the cells count);
+   narrower still, its name goes and the count comes back */
+@container route-part (max-width: 96px) {
+  .route__count {
+    display: none;
+  }
+
+  .route__when>.route__long {
+    display: none;
+  }
+
+  .route__when>.route__short {
+    display: inline;
+  }
+}
+
+@container route-part (max-width: 48px) {
+  .route__box {
+    justify-content: center;
+    padding: 0 2px 3px;
+  }
+
+  .route__name {
+    display: none;
+  }
+
+  .route__count {
+    display: inline;
+  }
+}
+
+/* a narrow leg: its words go, then all but its first part */
+@container route-part (max-width: 56px) {
+  .route__leg .route__when {
+    visibility: hidden;
+  }
+}
+
+@container route-part (max-width: 40px) {
+  .route__line>.icon~.icon,
+  .route__line>.route__via {
+    display: none;
+  }
+}
+
+/* the part of a sketch picked, edited under the strip: a stop's place,
+   nights and note, a leg's means */
+.route__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.route__edit>.tool {
+  gap: 4px;
+}
+
+.route__edit>.tool[aria-pressed="true"] {
+  color: var(--c-ink);
+}
+
+.route__nights-input.bp__input[type="text"] {
+  width: 5em;
+}
+
+/* a line of a part: its icon, its text with a note under it, what acts on it
+   or its day or amount at the right */
+.bp__item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: baseline;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--c-line);
+  font: 400 var(--fs-small)/1.4 var(--f-serif);
+  color: var(--c-ink);
+}
+
+.bp__item>.icon {
+  align-self: center;
+  color: var(--c-ink-mute);
+}
+
+.bp__item--gap>.icon {
+  color: var(--c-danger-ink);
+}
+
+.bp__item--open>.bp__text {
+  cursor: pointer;
+}
+
+.bp__item>.tool {
+  align-self: center;
+}
+
+.bp__item--open>.bp__text:hover {
+  text-decoration: underline;
+}
+
+.bp__sub {
+  display: block;
+}
+
+.bp__sum {
+  font: 400 var(--fs-ui)/1.3 var(--f-chrome);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* a traveler's ID documents on their chip (features/facts.js): a check, or a
+   warning when one runs out before the trip ends */
+.chip__state {
+  margin-left: 4px;
+  color: var(--c-ink-mute);
+}
+
+.chip__state.is-short {
+  color: var(--c-danger-ink);
+}
+
+/* the rule that found a gap, the note's head */
+.bp__rule {
+  color: var(--c-ink);
+}
+
+/* a trip's When (features/when.js): the window and the length over it,
+   Edit and + Lane after them; the edit line under it */
+.when__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.when__head>.tool {
+  gap: 4px;
+}
+
+.when__edit {
+  padding-top: 6px;
+}
+
+/* the window's days in columns after the lanes' names, a row per lane,
+   the windows that fit in the last */
+.when {
+  display: grid;
+  grid-template-columns: var(--w-when-name) repeat(var(--days), minmax(0, 1fr));
+  grid-template-rows: 16px repeat(var(--lanes), var(--h-when-lane)) 26px;
+  padding-top: 4px;
+}
+
+/* a Monday's date over its week, the month's name on its first */
+.when__mon {
+  grid-row: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  padding-left: 2px;
+}
+
+/* a week's line under the lanes, on its Monday */
+.when__week {
+  grid-row: 2 / -1;
+  border-left: 1px solid var(--c-line);
+}
+
+.when__name {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 6px 0 0;
+  border: none;
+  border-bottom: 1px solid var(--c-line);
+  background: none;
+  font: 400 var(--fs-small)/1 var(--f-serif);
+  color: var(--c-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+button.when__name {
+  cursor: pointer;
+}
+
+button.when__name:hover {
+  text-decoration: underline;
+}
+
+.when__name>.icon {
+  flex: none;
+  color: var(--c-ink-mute);
+}
+
+.when__name.label {
+  grid-row: -2;
+  border-bottom: none;
+  font: 400 var(--fs-label)/1 var(--f-chrome);
+  color: var(--c-label);
+}
+
+/* the lane's line under its spans */
+.when__lane {
+  grid-column: 2 / -1;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.when__span {
+  position: relative;
+  z-index: 1;
+  margin: 3px 0;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 400 var(--fs-meta)/1 var(--f-chrome);
+  color: var(--c-ink-soft);
+}
+
+/* can't: hatched */
+.when__span.is-block {
+  border: 1px solid var(--c-ink-faint);
+  background: repeating-linear-gradient(-45deg, var(--c-ink-faint) 0 1px, var(--c-paper) 1px 5px);
+}
+
+.when__span.is-block>span {
+  background: var(--c-paper);
+  padding: 0 2px;
+}
+
+/* a span too short for its word keeps it in its tooltip */
+.when__span.is-block,
+.when__span.is-soft {
+  container-type: inline-size;
+}
+
+@container (max-width: 56px) {
+  .when__span>span {
+    display: none;
+  }
+}
+
+/* an event's span opens it, one typed in its menu */
+.when__span.is-open {
+  cursor: pointer;
+}
+
+/* possible, but worse: tinted */
+.when__span.is-soft {
+  background: var(--c-tint);
+  color: var(--c-label);
+}
+
+/* a reason to be there: a star on its day, its word after it */
+.when__span.is-mark {
+  overflow: visible;
+  padding: 0;
+  justify-content: center;
+}
+
+.when__span.is-mark>.icon {
+  color: var(--c-ink);
+}
+
+.when__span.is-mark>span {
+  position: absolute;
+  left: calc(100% + 2px);
+}
+
+/* the windows that fit; the chosen one's band shades every lane */
+.when__fit {
+  position: relative;
+  z-index: 1;
+  grid-row: -2;
+  margin: 5px 0 2px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--c-ink-mute);
+  background: var(--c-card);
+  font: 500 var(--fs-small)/1 var(--f-serif);
+  color: var(--c-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.when__fit[aria-selected="true"] {
+  border-color: var(--c-ink);
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+
+.when__band {
+  grid-row: 2 / -1;
+  background: var(--c-accent-soft);
+  border-left: 1px solid var(--c-accent-line);
+  border-right: 1px solid var(--c-accent-line);
+}
+
+/* each window: its days and nights, its why, its cost at the right (the
+   proposal's rows, with a radio) */
+.when__choices {
+  margin-top: 8px;
+}
+
+.when__choices .proposal__row {
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+}
+
+.when__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0 4px;
+}
+
+.when__foot>.meta:last-child {
+  margin-left: auto;
+  text-align: right;
+}

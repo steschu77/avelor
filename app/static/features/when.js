@@ -1,5 +1,5 @@
-// When (panel.md#when), the first list of a trip's tab line while its days
-// are open (features/blueprint.js): the sketch's window as days, a lane per
+// When (panel.md#when), a part of a trip's page while its days are open
+// (features/lenses/topic-page.js): the sketch's window as days, a lane per
 // thing that limits them (`whenOf`, model/when.js); under them the windows
 // that fit, one chosen, its band shading the lanes; then each window's
 // days, why and cost, and Set the dates from the one chosen (`openSetDates`,
@@ -42,7 +42,7 @@ const dayText = day => `${WEEKDAY.format(day)} ${DAY_MONTH.format(day)}`;
 const rangeText = (from, to) => (daysBetween(from, to) ? `${dayText(from)} \u2013 ${dayText(to)}` : dayText(from));
 
 // When of the trip `ctx` (`{ id, topic, writable }`), `when` its
-// `whenOf`; `render()` draws the blueprint again.
+// `whenOf`; `render()` draws the page again.
 export function whenEls(ctx, when, render) {
   if (editing?.id !== ctx.id || !ctx.writable) editing = null;
   const edit = next => {

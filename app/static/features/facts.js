@@ -1,4 +1,4 @@
-// A topic's facts in its header (features/blueprint.js, panel.md#blueprint):
+// A topic's facts on its page (features/blueprint.js, panel.md#blueprint):
 // each its label, its value and a pencil, shown on hover, that edits it in
 // place by its type (blueprints.rs): typed in (text, an amount), a date, a
 // trip's days (from and to), or picked from a menu (contacts, a calendar, a
@@ -11,7 +11,7 @@
 
 import { newEl, pressable } from '../core/dom.js';
 import {
-  DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR, amountText, compareText, dayStart, daysBetween, parseAmount,
+  DATE_FORMAT, amountText, compareText, dayStart, daysBetween, parseAmount,
   parseDate,
 } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -19,7 +19,7 @@ import { entities, parseContact, topics } from '../model/entities.js';
 import { factsOf, withFact, withOwner } from '../model/blueprint.js';
 import { idDocumentType, idDocumentState, idDocumentsOf } from '../model/id-documents.js';
 import { editEntity, setTopic } from '../model/structure.js';
-import { daysText, tripEndOf } from '../model/trip.js';
+import { daysText, openDays, tripEndOf } from '../model/trip.js';
 import { fieldInput, nameFields, penButton } from '../ui/field.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
@@ -32,7 +32,7 @@ import { calendarMenu } from './panel/event-fields.js';
 const PICKED = new Set(['contacts', 'calendar', 'choice', 'date', 'days']);
 
 // The fact `fact` (`factsOf`) of the topic `id`, its block `topic`, as
-// the header shows it; `meta` a note after its value (what the budget has
+// the page shows it; `meta` a note after its value (what the budget has
 // booked). A text or an amount is changed by its pen, a pick or a date by
 // a click on its value, a chip's name in it still opening what it names.
 // Read-only while the host can't write the topic.
@@ -123,7 +123,7 @@ export function newFactEl({ id, topic }) {
 // the topic's sketch says of them. A fact's value as its row says it, as
 // text: a chip's words, a trip's days with their nights.
 export function factText(fact, topic) {
-  return valueParts(fact, topic).map(part => (typeof part === 'string' ? part : part.textContent)).join(' ');
+  return valueParts(fact, topic).map(part => (typeof part === 'string' ? part : part.textContent)).join(fact.type === 'contacts' ? ', ' : ' ');
 }
 
 function valueParts(fact, topic) {
@@ -175,25 +175,12 @@ function daysParts(days) {
   return [daysText(days), newEl('span', 'meta', meta.filter(Boolean).join(' \u00b7 '))];
 }
 
-// A trip's days while they are open (vault.md#topic): the window its
-// sketch falls within ("Aug 2028" for a whole month) and how long it takes;
-// none if the sketch says neither.
+// A trip's days while they are open: what its sketch says of them
+// (`openDays`), and that they aren't set; none if it says nothing.
 function openParts(sketch) {
-  const from = parseDate(sketch?.window?.from);
-  const to = parseDate(sketch?.window?.to);
-  const n = sketch?.nights;
-  const nights = n == null ? null
-    : typeof n === 'number' ? t('trip.nights', { n }) : t('facts.nights_text', { nights: String(n).replace('-', '\u2013') });
-  const window = from && to ? windowText(from, to) : null;
-  if (!window && !nights) return null;
-  const meta = [window && nights, t('facts.not_set')].filter(Boolean).join(' \u00b7 ');
-  return [window ?? nights, newEl('span', 'meta', meta)];
-}
-
-function windowText(from, to) {
-  const last = new Date(from.getFullYear(), from.getMonth() + 1, 0);
-  const wholeMonth = from.getDate() === 1 && daysBetween(last, to) === 0;
-  return wholeMonth ? SHORT_MONTH_YEAR.format(from) : `${DAY_MONTH.format(from)} \u2013 ${DATE_FORMAT.format(to)}`;
+  const said = openDays(sketch);
+  if (!said.length) return null;
+  return [said[0], newEl('span', 'meta', [...said.slice(1), t('facts.not_set')].join(' \u00b7 '))];
 }
 
 // ----------------------------------------------------------------------------

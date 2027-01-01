@@ -16,7 +16,7 @@ import { trySave } from '../../model/documents.js';
 import { structureCall } from '../../model/structure.js';
 import { registerView } from '../../ui/page.js';
 import { informActions, informUndoable } from '../../ui/statusbar.js';
-import { leaveEditModes } from '../header.js';
+import { leaveEditModes } from '../lenses/topic-page.js';
 import { fillNotes } from '../import/all-notes.js';
 import { vaultButtons } from '../welcome.js';
 

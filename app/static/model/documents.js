@@ -48,7 +48,7 @@ function setDirty(doc_id, dirty) {
 // so refreshDirty/onEdited/trySave can find the right DOM to serialize
 // whether the doc_id belongs to one of the panel's cards (the panel
 // registers/unregisters its own controllers' roots here) or to the
-// selected topic's description under the vault header.
+// selected topic's description on its page.
 export const editorRoots = new Map(); // doc_id -> root element
 
 // Whether `doc_id` is loaded into an editor that is in edit mode.

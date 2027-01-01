@@ -49,10 +49,10 @@ disk (`vault.md#versioning`).
 
 A save is attempted:
 
-- when a card's content's pen, or the topic description's in the
-  vault header, is toggled off, or Escape is pressed;
-- when a different document or topic is selected while the current one
-  is in edit mode — the outgoing one is saved first; also when a card is
+- when a card's content's pen, or the topic description's on its
+  page, is toggled off, or Escape is pressed;
+- when a different document or topic is selected, or the Topics lens left,
+  while the current one is in edit mode — the outgoing one is saved first; also when a card is
   closed and before a delete;
 - for a document in edit mode, once its typing has paused for a second,
   and at the latest 4 seconds after its first unsaved edit while the typing
@@ -106,7 +106,7 @@ the serializer:
 - Only a document currently loaded into *some* editor has a DOM to
   compare (`editorRoots[doc_id]`): every open document or thread member is
   its own card with its own editor (`panel.md#cards`), and the selected
-  topic's description under the vault header is one more editor root,
+  topic's description, while its page shows, is one more editor root,
   keyed by the topic's id. Any other document keeps the state its last
   save reply left it in: a reply covering its latest edit clears it; a
   failed save leaves it dirty.

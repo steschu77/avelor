@@ -3,7 +3,7 @@
 import { rpcCall, rpcOn } from '../core/rpc.js';
 import { store } from '../model/state.js';
 import { savesInFlight } from '../model/documents.js';
-import { leaveEditModes } from './header.js';
+import { leaveEditModes } from './lenses/topic-page.js';
 import { leaveNewCard } from './panel/panel.js';
 
 rpcOn('close', ({ id }) => {

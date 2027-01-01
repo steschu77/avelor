@@ -4,7 +4,10 @@
 // (panel.md#route): its nights, the stops and the legs between them, and
 // what it lacks (`tripGaps`).
 
-import { DATE_FORMAT, DAY_MONTH, WEEKDAY, addDays, dayStart, daysBetween, localDay, parseDate, timeFormatIn, zonedTime } from '../core/format.js';
+import {
+  DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR, WEEKDAY, addDays, dayStart, daysBetween, localDay, parseDate, timeFormatIn,
+  zonedTime,
+} from '../core/format.js';
 import { entities, parseContact, topics, topicsOf } from './entities.js';
 import { idDocumentState, idDocumentsOf } from './id-documents.js';
 import { linkedIds } from './links.js';
@@ -193,8 +196,27 @@ export function daysText(days) {
   return `${WEEKDAY.format(from)} ${DAY_MONTH.format(from)} \u2013 ${WEEKDAY.format(to)} ${DATE_FORMAT.format(to)}`;
 }
 
-// A trip in a line: its days, its nights and its route's places, its home
-// first, at most four; null for a topic that is no trip.
+// A trip's days while they are open, as its sketch (vault.md#topic) says them:
+// the window they fall within ("Aug 2028" for a whole month) and how long it
+// takes, each if it says so.
+export function openDays(sketch) {
+  const from = parseDate(sketch?.window?.from);
+  const to = parseDate(sketch?.window?.to);
+  const n = sketch?.nights;
+  const nights = n == null ? null
+    : typeof n === 'number' ? t('trip.nights', { n }) : t('facts.nights_text', { nights: String(n).replace('-', '\u2013') });
+  return [from && to ? windowText(from, to) : null, nights].filter(Boolean);
+}
+
+function windowText(from, to) {
+  const last = new Date(from.getFullYear(), from.getMonth() + 1, 0);
+  const wholeMonth = from.getDate() === 1 && daysBetween(last, to) === 0;
+  return wholeMonth ? SHORT_MONTH_YEAR.format(from) : `${DAY_MONTH.format(from)} \u2013 ${DATE_FORMAT.format(to)}`;
+}
+
+// A trip in a line: its days and nights, while they are open what its sketch
+// says of them, and its route's places, its home first, at most four; null for
+// a topic that is no trip.
 export function tripLine(id, topic) {
   const route = routeOf(id, topic);
   if (!route) return null;
@@ -204,8 +226,8 @@ export function tripLine(id, topic) {
     .filter(Boolean).filter((place, i, all) => place !== all[i - 1]);
   const shown = places.length > 4 ? [...places.slice(0, 4), '\u2026'] : places;
   return [
-    daysText(topic.facts?.days),
-    from && to && to > from ? t('trip.nights', { n: daysBetween(from, to) }) : null,
+    ...(from && to ? [daysText(topic.facts.days), to > from ? t('trip.nights', { n: daysBetween(from, to) }) : null]
+      : openDays(topic.sketch)),
     places.length > 1 ? shown.join(' \u2192 ') : null,
   ].filter(Boolean).join(' \u00b7 ');
 }

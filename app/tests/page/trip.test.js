@@ -140,6 +140,8 @@ test('a trip in a line: its days, its nights and its places, at most four', () =
   const stops = ['Hamburg', 'Berlin', 'Dresden', 'Leipzig'].map(place => ({ place, nights: 1 }));
   vault(trip({ days: undefined }, { sketch: { stops } }));
   equal(tripLine('trip', topics.get('trip').topic), ['Springfield', 'Hamburg', 'Berlin', 'Dresden', '\u2026'].join(' \u2192 '));
+  vault(trip({ home: undefined, days: undefined }, { sketch: { window: { from: '2028-08-01', to: '2028-08-31' }, nights: '4-5' } }));
+  equal(tripLine('trip', topics.get('trip').topic), 'Aug 2028 \u00b7 facts.nights_text');
   vault(trip({ home: undefined, days: undefined }));
   equal([tripLine('trip', topics.get('trip').topic), tripLine('p', { blueprint: 'move' })], ['', null]);
 });

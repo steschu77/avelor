@@ -385,8 +385,8 @@ metadata fields above. The type-id each role leads to is listed in
 Block: `topic:`
 
 A topic file is either a markdown or a pure YAML file. The content of
-the markdown is the topic's description, shown and edited under the
-vault header. Entities are linked to the topic via their `topics`
+the markdown is the topic's description, shown and edited on the
+topic's page (`panel.md#topic-page`). Entities are linked to the topic via their `topics`
 metadata field.
 
 A topic is a project, or something that stays while projects about it come

@@ -261,8 +261,8 @@ function editTopic(topic_id, row) {
 }
 
 // A new topic of the kind `blueprint`: the host writes it with the
-// blueprint's block (`newTopicBlock`); it becomes the filter, its details
-// unfold and its name opens in the header (`openNewTopic`).
+// blueprint's block (`newTopicBlock`); it becomes the filter, its page shows
+// and its name opens in the header (`openNewTopic`).
 function addTopic(blueprint) {
   const title = blueprint.untitled;
   const topic = newTopicBlock(blueprint);
@@ -280,15 +280,19 @@ function addTopic(blueprint) {
 const addSourceEl = $('add-source');
 addSourceEl.addEventListener('click', () => showMenu(addSourceEl, addSourceItems()));
 
-// The "+" of All Topics: the New topic menu, the kinds of topics, each with
-// what it has.
+// The New topic menu at `anchor`, the "+" of All Topics or the empty Topics
+// lens's button: the kinds of topics, each with what it has.
+export function pickNewTopic(anchor) {
+  showMenu(anchor, BLUEPRINTS.map(blueprint => ({
+    label: blueprint.title, icon: blueprint.icon, desc: blueprint.note, run: () => addTopic(blueprint),
+  })), { head: t('sidebar.new_topic') });
+}
+
 const addTopicBtn = $('add-topic-btn');
 titled(addTopicBtn, t('sidebar.new_topic'));
 addTopicBtn.addEventListener('click', e => {
   e.stopPropagation();
-  showMenu(addTopicBtn, BLUEPRINTS.map(blueprint => ({
-    label: blueprint.title, icon: blueprint.icon, desc: blueprint.note, run: () => addTopic(blueprint),
-  })), { head: t('sidebar.new_topic') });
+  pickNewTopic(addTopicBtn);
 });
 
 for (const blueprint of BLUEPRINTS) {

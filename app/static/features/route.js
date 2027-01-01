@@ -1,8 +1,8 @@
-// A trip's route in its blueprint (panel.md#route), between its facts and
-// its tab line (features/blueprint.js): the trip as its nights, home at both
+// A trip's route on its topic's page (panel.md#route,
+// features/lenses/topic-page.js): the trip as its nights, home at both
 // ends (`routeOf`, model/trip.js). A stop is as wide as its nights and the
 // legs share at most a quarter of the strip, so it keeps to one line at any
-// width, each part saying less as it narrows (header.css). A cell per night
+// width, each part saying less as it narrows (topics.css). A cell per night
 // along a stop's foot, and a leg's line, say booked, planned, missing or
 // sketched; a leg whose parts don't meet, or that leaves in another zone
 // than the trip arrived in, is marked (`issues`). A click on a stop selects
@@ -41,7 +41,7 @@ let picked = null;
 
 // The route of the trip `ctx` (`{ id, topic, writable }`, a topic's
 // blueprint): the strip and, while a part of its sketch is picked, its edit
-// line; none for a topic that is no trip. `render()` draws the blueprint
+// line; none for a topic that is no trip. `render()` draws the page
 // again.
 export function routeEls(ctx, render) {
   const route = routeOf(ctx.id, ctx.topic);

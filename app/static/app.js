@@ -48,6 +48,7 @@ import { scheduleRenderSidebar } from './features/sidebar.js';
 import { getDocRows, initDocumentsLens, revealInDocuments } from './features/lenses/documents.js';
 import { restoreSelection } from './features/selection.js';
 import './features/lenses/assistant.js';
+import './features/lenses/topics.js';
 import './features/lenses/timeline.js';
 import { initCalendarLens } from './features/lenses/calendar.js';
 import './features/lenses/bank.js';
@@ -69,8 +70,8 @@ restoreSelection(revealInDocuments);
 // entities as they are now, the topics, accounts and folder watches the
 // sidebar lists, the threads and topics the Documents lens groups by
 // (`commitThreadChange`), the topics the Timeline lens's rows name,
-// those the Bank lens's transactions are in through their links, and those
-// the People lens's contacts are in; the Bank lens also follows the watches
+// those the Bank lens's transactions are in through their links, those
+// the People lens's contacts are in, and the Topics lens's tiles and page; the Bank lens also follows the watches
 // (an account's source).
 store.subscribe(state => state.entities_rev, () => {
   invalidateLenses();
@@ -79,7 +80,7 @@ store.subscribe(state => state.entities_rev, () => {
 store.subscribe([state => state.topics_rev, state => state.accounts_rev, state => state.watches_rev],
   () => scheduleRenderSidebar());
 store.subscribe([state => state.cards_rev, state => state.topics_rev],
-  () => invalidateLenses('documents', 'timeline', 'bank', 'people'));
+  () => invalidateLenses('topics', 'documents', 'timeline', 'bank', 'people'));
 store.subscribe(state => state.watches_rev, () => invalidateLenses('bank'));
 
 function updateDirtyIndicator(doc_id) {

@@ -140,6 +140,15 @@ export function transactionInTopic(transaction, selected_topic) {
   return selected_topic === NO_TOPIC ? !ids.length : ids.includes(selected_topic);
 }
 
+// The transactions of the topic `id`, those linked into it, as `{ statement,
+// transaction }`; transfers between the vault's accounts left out, as they
+// count for nothing.
+export function topicTransactions(id) {
+  return [...entities.values()].flatMap(statement => (statement.statement?.transactions ?? [])
+    .filter(transaction => transactionInTopic(transaction, id) && !pairOf(transaction))
+    .map(transaction => ({ statement, transaction })));
+}
+
 // Whether the recurring payment `recurringPayment` is in the topic
 // `selected_topic`, by its own topics: for No topic, it has none;
 // without a topic, every one.

@@ -1,7 +1,7 @@
 // The shipped blueprints, the kinds of topics (vault.md#topic,
 // blueprints.rs), from the page's data block (#blueprints, page.rs): what New
 // topic offers, a topic's kind (`kindOf`), its icon and how it ends, and the
-// block a topic of one starts with. A topic's facts as its header shows them
+// block a topic of one starts with. A topic's facts as its page shows them
 // (`factsOf`), and what its checks find (`checksOf`): the gaps, the next
 // steps and how far it is.
 
@@ -9,7 +9,7 @@ import { $ } from '../core/dom.js';
 import { addDays, addMonths, dayStart, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { entities, topics, topicsOf } from './entities.js';
-import { transactionInTopic, cents, pairOf } from './bank.js';
+import { cents, topicTransactions } from './bank.js';
 import { linkedIds } from './links.js';
 import { tripGaps } from './trip.js';
 
@@ -62,34 +62,7 @@ export function withBlueprint(topic, blueprint) {
   return next;
 }
 
-// Whether the topic's block has anything of its own to show.
-function hasBlueprint(topic) {
-  return Boolean(topic?.blueprint || topic?.owner?.length || topic?.ended || Object.keys(topic?.facts ?? {}).length
-    || topic?.documents?.length || topic?.payments?.length || topic?.checks?.length);
-}
-
-// Whether the details of the topic `id` (its block `topic`) are
-// unfolded (ui.md#preferences): as they were left for it, its id in
-// `details_open` or `details_shut` (ids joined by commas), else unfolded
-// for a topic with something to show there (`hasBlueprint`).
-export function detailsOpen(prefs, id, topic) {
-  if (idsOf(prefs.details_open).includes(id)) return true;
-  if (idsOf(prefs.details_shut).includes(id)) return false;
-  return hasBlueprint(topic);
-}
-
-// The preferences that keep the details of the topic `id` unfolded, or
-// folded: its id in the one list, out of the other.
-export function detailsPrefs(prefs, id, open) {
-  const opened = idsOf(prefs.details_open).filter(other => other !== id);
-  const shut = idsOf(prefs.details_shut).filter(other => other !== id);
-  (open ? opened : shut).push(id);
-  return { details_open: opened.join(','), details_shut: shut.join(',') };
-}
-
-const idsOf = list => (list ? list.split(',').filter(Boolean) : []);
-
-// The facts the header shows, `{ name, label, type, value }` each: how and
+// The facts the page shows, `{ name, label, type, value }` each: how and
 // when the topic ended and its owner, keys of the block itself (`part`);
 // its kind's, in its order, set or not; then its others, as text, but for
 // those it had as a project, which stay what they were.
@@ -139,17 +112,9 @@ export function membersOf(id) {
   return [...entities.values()].filter(doc => topicsOf(doc).includes(id));
 }
 
-// What the topic `id` has spent: its transactions, those linked into it
-// (`transactionInTopic`), money out less money in, pending ones too;
-// transfers between the vault's accounts count for nothing.
+// What the topic `id` has spent: money out less money in, pending ones too.
 function spentIn(id) {
-  let sum = 0;
-  for (const statement of entities.values()) {
-    for (const transaction of statement.statement?.transactions ?? []) {
-      if (transactionInTopic(transaction, id) && !pairOf(transaction)) sum -= cents(transaction.amount);
-    }
-  }
-  return sum / 100;
+  return topicTransactions(id).reduce((sum, { transaction }) => sum - cents(transaction.amount), 0) / 100;
 }
 
 // Whether a transaction of the vault is linked to the entity `id`.

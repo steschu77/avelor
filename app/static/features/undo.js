@@ -10,7 +10,7 @@ import { t } from '../core/text.js';
 import { entities, threadOf } from '../model/entities.js';
 import { store, vaultOpen } from '../model/state.js';
 import { structureCall } from '../model/structure.js';
-import { leaveEditModes } from './header.js';
+import { leaveEditModes } from './lenses/topic-page.js';
 
 function replay(cmd) {
   leaveEditModes();
