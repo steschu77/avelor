@@ -1,7 +1,7 @@
 /* The Documents lens (features/lenses/documents.js). */
 
-/* features/lenses/documents.js: the bar of type toggles, then the table of
-   the rows under their topics and threads, then what the types hide. */
+/* features/lenses/documents.js: the table of the rows under their topics
+   and threads, then what is left out. */
 .table {
   display: flex;
   flex-direction: column;
@@ -139,7 +139,7 @@
   max-width: 70%;
 }
 
-/* the head of the hits in the types switched off, at the rows' end */
+/* the head of the hits in the types left out, at the rows' end */
 .docs__found {
   border-top: 1px solid var(--c-line);
 }

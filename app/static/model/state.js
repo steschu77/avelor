@@ -6,7 +6,7 @@ import { rpcCall } from '../core/rpc.js';
 import { dayStart } from '../core/format.js';
 
 // The filter that lets everything through.
-export const NO_FILTER = Object.freeze({ topics: [], sources: [], labels: [], words: null });
+export const NO_FILTER = Object.freeze({ topics: [], sources: [], labels: [], types: [], words: null });
 
 export const store = createStore({
   vault_name: '', // the open vault's folder name and path (the `vault` event)
@@ -58,7 +58,8 @@ export const store = createStore({
   saved_rev: 0,
   // what the lenses show (`matchesFilter`), always replaced, never mutated:
   // in any of `topics` (ids, or NO_TOPIC: in none), from any of `sources`
-  // (keyed as `sourceKeyOf`), carrying all of `labels`, and among the hits of
+  // (keyed as `sourceKeyOf`), carrying all of `labels`, of any of `types`
+  // (ids, model/types.js), and among the hits of
   // `words`, the host's answer for the box, { text, terms, hits: Map id ->
   // { excerpt, where } } or null
   filter: NO_FILTER,

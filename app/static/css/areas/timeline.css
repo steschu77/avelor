@@ -1,7 +1,7 @@
 /* The Timeline lens (features/lenses/timeline.js): the scrubber's bars and
    the feed. */
 
-/* features/lenses/timeline.js: the bar of type toggles, the scrubber
+/* features/lenses/timeline.js: the scrubber
    (components.css) with a bar per week over last year and this one, as
    high as its entries, then the feed of day blocks, the newest first, a
    line at today. */
@@ -36,11 +36,6 @@
   overflow-y: auto;
   padding: 0 var(--p-gutter) 24px;
   container-type: inline-size;
-}
-
-.tl>.lens-hidden {
-  padding-left: 0;
-  padding-right: 0;
 }
 
 .tl__month {

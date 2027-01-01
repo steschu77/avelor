@@ -1,6 +1,6 @@
 // The filter bar (ui.md#filter-bar), the line above every lens: after the words
 // box (features/words.js) a chip per criterion -- the topics, the sources, each
-// label -- each name with an x, then the "+" that offers more, and Clear
+// label, the types -- each name with an x, then the "+" that offers more, and Clear
 // filters. What the lens doesn't follow (`lensFollows`) stays, faint. On a line
 // too short for them the chips collapse into "3 filters", whose menu takes
 // them out again, one by one, and its x all of them.
@@ -12,8 +12,9 @@ import { kindIcon } from '../model/blueprint.js';
 import { NO_TOPIC, entities, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
 import { failedBy, lensFilter, lensFollows } from '../model/filter.js';
 import { NO_FILTER, store } from '../model/state.js';
+import { TASK_STATES, TYPES, ownTypes, typeName, typesOf } from '../model/types.js';
 import { drawRows } from '../ui/field.js';
-import { KIND_ICONS, iconEl } from '../ui/icons.js';
+import { KIND_ICONS, iconEl, typeIcon } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { chipRemove, labelChips } from './chips.js';
 import { selectFilter } from './selection.js';
@@ -25,16 +26,17 @@ const addBtn = $('filter-add-btn');
 const foldedBtn = $('filter-folded-btn');
 const clearBtn = $('filter-clear-btn');
 
-const KINDS = ['topics', 'sources', 'labels'];
+const KINDS = ['topics', 'sources', 'labels', 'types'];
 
 // ----------------------------------------------------------------------------
 function render() {
   const { filter, words } = store.getState();
   const labels = labelChips(filter.labels, next => selectFilter({ labels: next }), stopTitle);
   const rows = [
-    ...orChip('topics', filter.topics.map(topicEntry)),
-    ...orChip('sources', vaultSources().filter(source => filter.sources.includes(source.key)).map(sourceEntry)),
+    ...orChip('topics'),
+    ...orChip('sources'),
     ...labels.map((chip, i) => [`label:${filter.labels[i]}`, unused(chip, 'labels')]),
+    ...orChip('types'),
   ];
   drawRows(chipsEl, rows, render);
   chipsEl.hidden = !rows.length;
@@ -50,9 +52,19 @@ const topicEntry = id => (id === NO_TOPIC
   ? { id, name: t('sidebar.no_topic'), icon: KIND_ICONS.topic.icon }
   : { id, name: topics.get(id)?.name || t('untitled'), icon: kindIcon(topics.get(id)?.topic) });
 const sourceEntry = ({ key, name, icon }) => ({ id: key, name, icon });
+const labelEntry = label => ({ id: label, name: label });
+const typeEntry = id => ({ id, name: typeName(id), icon: typeIcon(id) });
 
-// The row of the one chip of the `picked` topics, or sources: any of them.
-function orChip(kind, picked) {
+// What is picked of `kind`.
+function pickedEntries(kind) {
+  const picked = store.getState().filter[kind];
+  if (kind === 'sources') return vaultSources().filter(({ key }) => picked.includes(key)).map(sourceEntry);
+  return picked.map({ topics: topicEntry, labels: labelEntry, types: typeEntry }[kind]);
+}
+
+// The row of the one chip of the topics, sources or types picked: any of them.
+function orChip(kind) {
+  const picked = pickedEntries(kind);
   if (!picked.length) return [];
   const chip = newEl('span', 'chip');
   picked.forEach(({ id, name, icon }, i) => {
@@ -83,45 +95,57 @@ function toggle(kind, id) {
 const clear = () => selectFilter(NO_FILTER, { words: '' });
 clearBtn.addEventListener('click', clear);
 // the x of the collapsed chips; the words stay, in their box
-$('filter-folded-remove').addEventListener('click', () => selectFilter({ topics: [], sources: [], labels: [] }));
+$('filter-folded-remove').addEventListener('click', () => selectFilter({ ...NO_FILTER, words: store.getState().filter.words }));
 
 // ----------------------------------------------------------------------------
-// The menu of what there is to filter by, what is picked checked. What the
-// lens doesn't follow isn't offered; of it `folded`, the menu in the chips'
-// place, lists what is picked, and it ends with Clear filters.
+// The menu of what there is to filter by: a list per kind, what is picked
+// checked, and typing finds the entries of all lists. What the lens doesn't
+// follow isn't offered. `folded`, the menu in the chips' place, starts with
+// what is picked, followed or not, and ends with Clear filters.
 addBtn.addEventListener('click', () => openMenu(addBtn, false));
 foldedBtn.addEventListener('click', () => openMenu(foldedBtn, true));
+
+// The lists of the menu, `separator` over a group of them; those with entries.
+function listsOf(labels) {
+  return [
+    { kind: 'topics', name: t('sidebar.topics'), entries: [...topicsInOrder().map(({ id }) => topicEntry(id)), topicEntry(NO_TOPIC)] },
+    { kind: 'sources', name: t('sidebar.sources'), entries: vaultSources().map(sourceEntry) },
+    { kind: 'labels', name: t('panel.labels'), entries: labels.map(labelEntry) },
+    { kind: 'types', name: t('filter.types'), entries: [...TYPES.keys()].map(typeEntry) },
+    { kind: 'types', name: t('types.documents'), entries: ownTypes().map(typeEntry), separator: true },
+    { kind: 'types', name: t('types.tasks'), entries: [...TASK_STATES.keys()].map(typeEntry) },
+  ].filter(({ kind, entries }) => lensFollows(kind) && entries.length);
+}
 
 function openMenu(anchor, folded) {
   const { filter } = store.getState();
   const counts = countsIn();
-  const labels = [...new Set([...counts.labels.keys(), ...filter.labels])].sort(compareText);
-  const all = {
-    topics: [...topicsInOrder().map(({ id }) => topicEntry(id)), topicEntry(NO_TOPIC)],
-    sources: vaultSources().map(sourceEntry),
-    labels: labels.map(label => ({ id: label, name: label })),
+  const itemOf = kind => ({ id, name, icon }) => {
+    const n = counts[kind].get(id) ?? 0;
+    const checked = filter[kind].includes(id);
+    // a label narrows further, so one without an entry would leave nothing
+    return { label: name, icon, checked, hint: lensFollows(kind) ? String(n) : '', dim: kind === 'labels' && !n && !checked, run: () => toggle(kind, id) };
   };
-  const heads = { topics: t('sidebar.topics'), sources: t('sidebar.sources'), labels: t('panel.labels') };
-  const items = KINDS.flatMap(kind => {
-    const followed = lensFollows(kind);
-    const listed = all[kind].filter(({ id }) => followed || (folded && filter[kind].includes(id)));
-    return listed.length ? [{ head: heads[kind] }, ...listed.map(({ id, name, icon }) => {
-      const n = counts[kind].get(id) ?? 0;
-      const checked = filter[kind].includes(id);
-      // a label narrows further, so one without an entry would leave nothing
-      return { label: name, icon, checked, hint: followed ? String(n) : '', dim: kind === 'labels' && !n && !checked, run: () => toggle(kind, id) };
-    })] : [];
-  });
+  const lists = listsOf([...new Set([...counts.labels.keys(), ...filter.labels])].sort(compareText))
+    .map(({ kind, name, entries, separator = false }) => ({ label: name, separator, items: entries.map(itemOf(kind)) }));
+  const picked = folded ? KINDS.flatMap(kind => pickedEntries(kind).map(itemOf(kind))) : [];
+  const items = lists.length === 1 && !folded ? lists[0].items
+    : [...picked, ...lists.map((list, i) => (i || !picked.length ? list : { ...list, separator: true }))];
   if (folded) items.push({ label: t('filter.clear'), separator: true, run: clear });
-  showMenu(anchor, items, { filter: { placeholder: t('filter.find') } });
+  const rows = text => {
+    const found = lists.map(list => ({ ...list, items: list.items.filter(({ label }) => label.toLowerCase().includes(text.toLowerCase())) }))
+      .filter(list => list.items.length);
+    return found.flatMap((list, i) => [{ head: list.label, separator: i > 0 }, ...list.items]);
+  };
+  showMenu(anchor, items, { filter: { placeholder: t('filter.find'), rows } });
 }
 
-// How many entities each entry of the menu would show: a topic, or a source,
-// alone in place of those picked, a label besides them; by what the lens
+// How many entities each entry of the menu would show: a topic, a source or a
+// type alone in place of those picked, a label besides them; by what the lens
 // follows.
 function countsIn() {
   const filter = lensFilter();
-  const counts = { topics: new Map(), sources: new Map(), labels: new Map() };
+  const counts = Object.fromEntries(KINDS.map(kind => [kind, new Map()]));
   const count = (kind, id, n = 1) => counts[kind].set(id, (counts[kind].get(id) ?? 0) + n);
   for (const doc of entities.values()) {
     const failed = failedBy(doc, filter);
@@ -131,6 +155,7 @@ function countsIn() {
       for (const id of ids.length ? new Set(ids) : [NO_TOPIC]) count('topics', id);
     }
     if (passes('sources')) count('sources', sourceKeyOf(doc));
+    if (passes('types')) for (const id of typesOf(doc)) count('types', id);
     for (const label of doc.labels ?? []) count('labels', label, failed.length ? 0 : 1);
   }
   return counts;

@@ -4,6 +4,7 @@
 
 import { inTopics, sourceKeyOf, threadMembers, topicsOf } from './entities.js';
 import { NO_FILTER, store } from './state.js';
+import { typesOf } from './types.js';
 
 // A criterion -> whether `doc` passes it, `value` what is picked; called only
 // while something is.
@@ -12,6 +13,7 @@ const TESTS = {
   topics: (doc, value) => inTopics(topicsOf(doc), value),
   sources: (doc, value) => value.includes(sourceKeyOf(doc)),
   labels: (doc, value) => value.every(label => doc.labels?.includes(label)),
+  types: (doc, value) => typesOf(doc).some(id => value.includes(id)),
 };
 const KEYS = Object.keys(TESTS);
 
@@ -22,22 +24,30 @@ export const narrows = filter => KEYS.some(key => holdsBack(filter[key]));
 
 // ----------------------------------------------------------------------------
 // What a lens follows of the filter, where that isn't everything.
-const FOLLOWS = { topics: ['topics'], assistant: [] };
+const PLACES = ['words', 'topics', 'sources', 'labels'];
+const FOLLOWS = { topics: ['topics'], assistant: [], dashboard: PLACES, calendar: PLACES, bank: PLACES, people: PLACES };
 
 const followed = () => FOLLOWS[store.getState().selected_lens] ?? KEYS;
 
 // Whether the lens shown follows the criterion `key`.
 export const lensFollows = key => followed().includes(key);
 
+// `filter` with the criteria `keys` alone.
+const only = (filter, keys) => ({ ...NO_FILTER, ...Object.fromEntries(keys.map(key => [key, filter[key]])) });
+
 // The filter as the lens shown follows it: the rest holds nothing back.
 export function lensFilter() {
   const { filter, selected_lens } = store.getState();
   if (last.filter !== filter || last.selected_lens !== selected_lens) {
-    last = { filter, selected_lens, followed: { ...NO_FILTER, ...Object.fromEntries(followed().map(key => [key, filter[key]])) } };
+    last = { filter, selected_lens, followed: only(filter, followed()) };
   }
   return last.followed;
 }
 let last = {}; // asked once per entity
+
+// The filter for what to link to: by where entries belong, as a bill links to
+// what is no bill.
+export const linkFilter = () => only(lensFilter(), PLACES);
 
 // ----------------------------------------------------------------------------
 // The criteria of `filter` that `doc` fails.

@@ -109,10 +109,8 @@
 }
 
 /* the lenses' own menus in the filter bar, the dashboard's Cards, with the
-   count of the closed ones, and the Types of the Documents and Timeline
-   lenses; and the Ask of a topic's page */
+   count of the closed ones; and the Ask of a topic's page */
 .dash__cards,
-.lens-types,
 .topic__ask {
   gap: 6px;
   font: 400 var(--fs-ui)/1 var(--f-chrome);

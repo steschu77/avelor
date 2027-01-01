@@ -32,18 +32,9 @@ import { invalidateLenses, registerLens } from './registry.js';
 import { scrubber, weekOf, weeksBetween } from './scrub.js';
 import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
-import { hiddenText, typeBar, typeOf } from './types.js';
 
 const lensEl = $('lens-timeline');
 const feedEl = $('tl-feed');
-const hiddenEl = $('tl-hidden');
-const hiddenTextEl = $('tl-hidden-text');
-
-// ----------------------------------------------------------------------------
-// The type selection: every type shown at first.
-const tlTypes = typeBar({ lens: 'timeline', el: $('tl-types'), pref: 'tl_hidden', barPref: 'tl_types_bar' });
-
-$('tl-show-all').addEventListener('click', tlTypes.showAll);
 
 // ----------------------------------------------------------------------------
 // An entry: an entity with a date, but a calendar or a task list (dated when
@@ -105,11 +96,9 @@ let scrollToToday = false;
 // The entity whose row the next render scrolls to.
 let revealId = null;
 
-// Show the row of the entry `id`: its type shown, and a range without it
-// dropped.
+// Show the row of the entry `id`: a range without it is dropped.
 export function revealInTimeline(id) {
   const doc = entities.get(id);
-  tlTypes.show(typeOf(doc));
   scrub.include(doc.date);
   revealId = id;
   invalidateLenses('timeline');
@@ -118,7 +107,7 @@ export function revealInTimeline(id) {
 // ----------------------------------------------------------------------------
 // The scrubber: a bar per week, from the week of 1 January last year to the
 // week of 31 December this year, or of the latest entry past it (a trip
-// next summer), as high as its entries of the types shown against the
+// next summer), as high as its entries against the
 // busiest week's; the weeks to come lighter, the years under the bars.
 // Today also scrolls the feed to today.
 const scrub = scrubber({ lens: 'timeline', onToday: () => { scrollToToday = true; } });
@@ -278,7 +267,7 @@ function renderFeed(listed, today, fill, words) {
     nodes.push(emptyEl);
   }
   todayEl.textContent = t('timeline.today', { day: LONG_DAY.format(today) });
-  placeChildren(feedEl, [...nodes, hiddenEl]);
+  placeChildren(feedEl, nodes);
 }
 
 const markRows = markSelection(feedEl);
@@ -286,22 +275,12 @@ const markRows = markSelection(feedEl);
 function renderTimeline() {
   const state = store.getState();
   const today = dayStart(new Date());
-  const shown = tlTypes.shown();
-  // the filter's entries: those of the types shown on the track; in the
-  // range, counted by type, and those of a type shown listed, newest first
-  const onTrack = [];
-  const counts = new Map();
-  const listed = [];
-  for (const doc of entities.values()) {
-    if (!isEntry(doc) || !matchesFilter(doc, state.filter)) continue;
-    const type = typeOf(doc);
-    if (shown.has(type)) onTrack.push(doc);
-    if (!scrub.holds(doc.date)) continue;
-    counts.set(type, (counts.get(type) ?? 0) + 1);
-    if (shown.has(type)) listed.push(doc);
-  }
-  listed.sort((a, b) => b.date - a.date);
-  const gaps = shown.has('events') ? tripGapItems(topicScope(state)).filter(item => scrub.holds(item.date)) : [];
+  // the filter's entries: all on the track, those in the range listed, the
+  // newest first
+  const onTrack = [...entities.values()].filter(doc => isEntry(doc) && matchesFilter(doc, state.filter));
+  const listed = onTrack.filter(doc => scrub.holds(doc.date)).sort((a, b) => b.date - a.date);
+  const { types } = state.filter;
+  const gaps = !types.length || types.includes('events') ? tripGapItems(topicScope(state)).filter(item => scrub.holds(item.date)) : [];
   const feed = [...listed, ...gaps].sort((a, b) => b.date - a.date);
 
   for (const id of rowEls.keys()) if (!entities.has(id)) rowEls.delete(id);
@@ -314,11 +293,6 @@ function renderTimeline() {
   }
   if (revealId) rowEls.get(revealId)?.scrollIntoView({ block: 'center' });
   revealId = null;
-
-  tlTypes.render(shown, counts);
-  const hidden = [...counts].reduce((n, [type, k]) => n + (shown.has(type) ? 0 : k), 0);
-  hiddenEl.hidden = !hidden;
-  hiddenTextEl.textContent = hidden ? t('types.hidden', { list: hiddenText(shown, counts) }) : '';
 }
 
 // ----------------------------------------------------------------------------

@@ -565,7 +565,7 @@ other side is derived (`linksOf`, `model/links.js`).
   the card, expands the panel and opens the Linked tab with its search
   focused:
   "Links to", "Linked from" (conversations and transactions included), and,
-  under "Link to…", a search over the titles of the entities and threads in the filter (words, topic, source, labels; `matchesFilter`), so narrowing the
+  under "Link to…", a search over the titles of the entities and threads in the filter (its words, topics, sources and labels: `linkFilter`), so narrowing the
   filter narrows what is offered. Picking a result (a click or Enter)
   links the card to it as well; what it links to already isn't offered.
   With only a thread shown, the tab is about the thread.

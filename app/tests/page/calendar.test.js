@@ -3,8 +3,9 @@ import { vault } from './vault.js';
 import { addDays, dayStart, isoInstant, localDay, parseDate } from '../../static/core/format.js';
 import {
   calendarDayOf, dayOccurrences, dayTasks, eventsBetween, eventsOnDay, getDueTasks, getEvents, googleKept, googleLocked,
-  googleType, isOverdue, newEventCalendar, pickNewEventCalendar, writableCalendar,
+  googleType, newEventCalendar, pickNewEventCalendar, writableCalendar,
 } from '../../static/model/calendar.js';
+import { isOverdue } from '../../static/model/types.js';
 import { entities } from '../../static/model/entities.js';
 import { NO_FILTER, store } from '../../static/model/state.js';
 

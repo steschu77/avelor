@@ -13,7 +13,8 @@ import {
   parseDate, relativeDay, sameDay,
 } from '../../core/format.js';
 import { addedBy, entities, parseContact } from '../../model/entities.js';
-import { TASK_STATUSES, googleKept, googleLocked, googleType, isGoogleTask, isOverdue, takesStatus } from '../../model/calendar.js';
+import { TASK_STATUSES, googleKept, googleLocked, googleType, isGoogleTask, takesStatus } from '../../model/calendar.js';
+import { isOverdue, takesType } from '../../model/types.js';
 import { parentTask } from '../../model/links.js';
 import { t } from '../../core/text.js';
 import { PERIODS, eventRuleOf, eventScheduleLines, scheduleLine, periodOf } from '../../model/schedule.js';
@@ -514,8 +515,6 @@ function workField(doc) {
 // A document's type or a mail's (`document: {type}` beside its `email`
 // block), typed in while the host can write it; the types the vault's
 // documents and mails use are offered (`typeList`).
-const takesType = doc => doc?.kind === 'document' || doc?.kind === 'email';
-
 const typeList = newEl('datalist');
 typeList.id = 'type-list';
 document.body.append(typeList);

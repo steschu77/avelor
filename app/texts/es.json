@@ -1258,7 +1258,7 @@
   "files.problem": "{file}: {problem}",
   "filter.add": "Añadir un filtro",
   "filter.clear": "Borrar los filtros",
-  "filter.find": "Tema, fuente o etiqueta",
+  "filter.find": "Filtrar por…",
   "filter.folded": {
     "one": "{n} filtro",
     "other": "{n} filtros"
@@ -1266,6 +1266,7 @@
   "filter.or": "o",
   "filter.remove_folded": "Quitar estos filtros",
   "filter.stop": "Dejar de filtrar por {name}",
+  "filter.types": "Tipos",
   "filter.unused": "Aquí no se usa",
   "find.also": "buscar",
   "find.count": "{at} de {n}",
@@ -1307,8 +1308,6 @@
   "header.edit_description": "Editar descripción",
   "header.link_to": "Enlazar el tema con…",
   "header.rename": "Renombrar tema",
-  "header.types": "Tipos",
-  "header.types_title": "Mostrar u ocultar los tipos",
   "header.unarchive": "Desarchivar tema",
   "history.back": "Atrás",
   "history.back_also": "volver, anterior",
@@ -2462,70 +2461,30 @@
     "one": "{n} elemento bancario",
     "other": "{n} elementos bancarios"
   },
-  "types.count_contacts": {
-    "one": "{n} contacto",
-    "other": "{n} contactos"
-  },
-  "types.count_conversations": {
-    "one": "{n} conversación",
-    "other": "{n} conversaciones"
-  },
   "types.count_documents": {
     "one": "{n} documento",
     "other": "{n} documentos"
-  },
-  "types.count_email": {
-    "one": "{n} correo",
-    "other": "{n} correos"
   },
   "types.count_events": {
     "one": "{n} evento",
     "other": "{n} eventos"
   },
-  "types.count_lists": {
-    "one": "{n} lista",
-    "other": "{n} listas"
-  },
-  "types.count_notes": {
-    "one": "{n} nota",
-    "other": "{n} notas"
-  },
-  "types.count_records": {
-    "one": "{n} registro",
-    "other": "{n} registros"
-  },
-  "types.count_tasks": {
-    "one": "{n} tarea",
-    "other": "{n} tareas"
-  },
   "types.documents": "Documentos",
   "types.email": "Correo",
   "types.events": "Eventos",
   "types.hidden": "{list} ocultos",
-  "types.hide_bank": "Ocultar elementos bancarios",
-  "types.hide_contacts": "Ocultar contactos",
-  "types.hide_conversations": "Ocultar conversaciones",
-  "types.hide_documents": "Ocultar documentos",
-  "types.hide_email": "Ocultar correos",
-  "types.hide_events": "Ocultar eventos",
-  "types.hide_lists": "Ocultar listas",
-  "types.hide_notes": "Ocultar notas",
-  "types.hide_records": "Ocultar registros",
-  "types.hide_tasks": "Ocultar tareas",
+  "types.hide": "Ocultar",
   "types.lists": "Listas",
   "types.notes": "Notas",
   "types.records": "Registros",
-  "types.show_all": "Mostrar todos los tipos",
-  "types.show_bank": "Mostrar elementos bancarios",
-  "types.show_contacts": "Mostrar contactos",
-  "types.show_conversations": "Mostrar conversaciones",
-  "types.show_documents": "Mostrar documentos",
-  "types.show_email": "Mostrar correos",
-  "types.show_events": "Mostrar eventos",
-  "types.show_lists": "Mostrar listas",
-  "types.show_notes": "Mostrar notas",
-  "types.show_records": "Mostrar registros",
-  "types.show_tasks": "Mostrar tareas",
+  "types.show": "Mostrar",
+  "types.shown": "{list} visibles",
+  "types.task_done": "Tareas hechas",
+  "types.task_in_progress": "Tareas en curso",
+  "types.task_open": "Tareas pendientes",
+  "types.task_overdue": "Tareas vencidas",
+  "types.task_todo": "Tareas por hacer",
+  "types.task_waiting": "Tareas en espera",
   "types.tasks": "Tareas",
   "undo.apply_proposals": {
     "one": "{title} creado",

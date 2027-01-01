@@ -6,7 +6,7 @@ import { newEl, titled } from '../core/dom.js';
 import { compareText, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { kindIcon } from '../model/blueprint.js';
-import { isOverdue } from '../model/calendar.js';
+import { isOverdue } from '../model/types.js';
 import { entities, entityById, parseContact, threads, topics, topicsInOrder } from '../model/entities.js';
 import { KIND_ICONS, docIcon, iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';

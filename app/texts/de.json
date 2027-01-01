@@ -1192,7 +1192,7 @@
   "files.problem": "{file}: {problem}",
   "filter.add": "Filter hinzufügen",
   "filter.clear": "Alle Filter leeren",
-  "filter.find": "Thema, Quelle oder Label",
+  "filter.find": "Filtern nach…",
   "filter.folded": {
     "one": "{n} Filter",
     "other": "{n} Filter"
@@ -1200,6 +1200,7 @@
   "filter.or": "oder",
   "filter.remove_folded": "Diese Filter entfernen",
   "filter.stop": "Nicht mehr nach {name} filtern",
+  "filter.types": "Typen",
   "filter.unused": "Hier nicht verwendet",
   "find.also": "finden",
   "find.count": "{at} von {n}",
@@ -1241,8 +1242,6 @@
   "header.edit_description": "Beschreibung bearbeiten",
   "header.link_to": "Das Thema verknüpfen mit…",
   "header.rename": "Thema umbenennen",
-  "header.types": "Typen",
-  "header.types_title": "Typen ein- oder ausblenden",
   "header.unarchive": "Thema wiederherstellen",
   "history.back": "Zurück",
   "history.back_also": "zurückgehen, vorige, vorherige",
@@ -2381,70 +2380,30 @@
     "one": "{n} Bankeintrag",
     "other": "{n} Bankeinträge"
   },
-  "types.count_contacts": {
-    "one": "{n} Kontakt",
-    "other": "{n} Kontakte"
-  },
-  "types.count_conversations": {
-    "one": "{n} Unterhaltung",
-    "other": "{n} Unterhaltungen"
-  },
   "types.count_documents": {
     "one": "{n} Dokument",
     "other": "{n} Dokumente"
-  },
-  "types.count_email": {
-    "one": "{n} E-Mail",
-    "other": "{n} E-Mails"
   },
   "types.count_events": {
     "one": "{n} Termin",
     "other": "{n} Termine"
   },
-  "types.count_lists": {
-    "one": "{n} Liste",
-    "other": "{n} Listen"
-  },
-  "types.count_notes": {
-    "one": "{n} Notiz",
-    "other": "{n} Notizen"
-  },
-  "types.count_records": {
-    "one": "{n} Datensatz",
-    "other": "{n} Datensätze"
-  },
-  "types.count_tasks": {
-    "one": "{n} Aufgabe",
-    "other": "{n} Aufgaben"
-  },
   "types.documents": "Dokumente",
   "types.email": "E-Mail",
   "types.events": "Termine",
   "types.hidden": "{list} ausgeblendet",
-  "types.hide_bank": "Bankeinträge ausblenden",
-  "types.hide_contacts": "Kontakte ausblenden",
-  "types.hide_conversations": "Unterhaltungen ausblenden",
-  "types.hide_documents": "Dokumente ausblenden",
-  "types.hide_email": "E-Mails ausblenden",
-  "types.hide_events": "Termine ausblenden",
-  "types.hide_lists": "Listen ausblenden",
-  "types.hide_notes": "Notizen ausblenden",
-  "types.hide_records": "Datensätze ausblenden",
-  "types.hide_tasks": "Aufgaben ausblenden",
+  "types.hide": "Ausblenden",
   "types.lists": "Listen",
   "types.notes": "Notizen",
   "types.records": "Datensätze",
-  "types.show_all": "Alle Typen zeigen",
-  "types.show_bank": "Bankeinträge zeigen",
-  "types.show_contacts": "Kontakte zeigen",
-  "types.show_conversations": "Unterhaltungen zeigen",
-  "types.show_documents": "Dokumente zeigen",
-  "types.show_email": "E-Mails zeigen",
-  "types.show_events": "Termine zeigen",
-  "types.show_lists": "Listen zeigen",
-  "types.show_notes": "Notizen zeigen",
-  "types.show_records": "Datensätze zeigen",
-  "types.show_tasks": "Aufgaben zeigen",
+  "types.show": "Einblenden",
+  "types.shown": "{list} eingeblendet",
+  "types.task_done": "Erledigte Aufgaben",
+  "types.task_in_progress": "Aufgaben in Arbeit",
+  "types.task_open": "Unerledigte Aufgaben",
+  "types.task_overdue": "Überfällige Aufgaben",
+  "types.task_todo": "Offene Aufgaben",
+  "types.task_waiting": "Wartende Aufgaben",
   "types.tasks": "Aufgaben",
   "undo.apply_proposals": {
     "one": "{title} angelegt",

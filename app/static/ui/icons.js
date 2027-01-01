@@ -85,6 +85,15 @@ export function docIcon(doc) {
   return KIND_ICONS[kind]?.icon || '';
 }
 
+// The icon of a type the filter offers, by its id (model/types.js).
+const TYPE_KINDS = {
+  documents: 'document', email: 'email', notes: 'document', conversations: 'conversation', bank: 'bank-account',
+  lists: 'list', records: 'record', contacts: 'contact', events: 'event',
+};
+export function typeIcon(id) {
+  return id.startsWith('type:') ? docIcon({ kind: 'document', type: id.slice(5) }) : KIND_ICONS[TYPE_KINDS[id] ?? 'task'].icon;
+}
+
 export const IMPORT_ICON = '#i-arrow-import';
 
 // A transaction that is a transfer between two of the vault's accounts

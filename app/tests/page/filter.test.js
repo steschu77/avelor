@@ -38,13 +38,23 @@ test('what is gone leaves the filter, the rest stays', () => {
 });
 
 test('a filter narrows with any of its parts', () => {
-  const parts = [{}, { topics: [NO_TOPIC] }, { sources: ['created'] }, { labels: ['x'] }, { words: { hits: new Map() } }];
-  equal(parts.map(part => narrows({ ...NO_FILTER, ...part })), [false, true, true, true, true]);
+  const parts = [{}, { topics: [NO_TOPIC] }, { sources: ['created'] }, { labels: ['x'] }, { types: ['email'] }, { words: { hits: new Map() } }];
+  equal(parts.map(part => narrows({ ...NO_FILTER, ...part })), [false, true, true, true, true, true]);
 });
 
 test('labels as the filter are all carried', () => {
   vault(doc('a', { labels: ['x', 'y'] }), doc('b', { labels: ['x'] }), doc('c'));
   equal([shown({ labels: ['x'] }), shown({ labels: ['x', 'y'] })], [['a', 'b'], ['a']]);
+});
+
+test('types as the filter: of any of them', () => {
+  vault(
+    doc('bill', { type: 'bill' }), doc('note', { type: 'note' }), { ...doc('mail', { type: 'Bill' }), kind: 'email' },
+    { ...doc('todo'), kind: 'task', task: { status: 'todo', due: '2020-01-01' } }, { ...doc('done'), kind: 'task', task: { status: 'done' } }, { ...doc('party'), kind: 'event', event: {} },
+  );
+  const of = (...types) => shown({ types });
+  equal([of('documents'), of('notes'), of('email', 'events')], [['bill'], ['note'], ['mail', 'party']]);
+  equal([of('type:bill'), of('type:bill', 'task:open'), of('task:overdue'), of('task:done'), of('tasks')], [['bill', 'mail'], ['bill', 'mail', 'todo'], ['todo'], ['done'], ['todo', 'done']]);
 });
 
 test('words and a source as the filter', () => {

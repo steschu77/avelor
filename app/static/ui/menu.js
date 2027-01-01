@@ -73,10 +73,10 @@ export function closeMenu() {
 // `icon` an icon before the label (`#i-<name>`), `checked` shows a check
 // column, `separator` draws a line above the item or the head; `head` labels
 // a section, the items up to the next head. `items` makes the item a
-// submenu's (marked with a triangle): hovering it, Enter or Right opens them
-// beside it, Left and Esc go back. `armed`: the label the item shows after
-// a first press, which keeps the menu open; a second press runs it, and
-// moving off it, or 3 s, takes it back. `options.head` is a label over the
+// submenu's (marked with a triangle): hovering it, Enter or Right (while
+// nothing is typed) opens them beside it, Left and Esc go back. `armed`: the
+// label the item shows after a first press, which keeps the menu open; a
+// second press runs it, and moving off it, or 3 s, takes it back. `options.head` is a label over the
 // items; `options.matchWidth` makes the menu at least as wide as `anchor`;
 // `options.at` ({ x, y }, a right-click's point; `top`: that of the line it
 // ends) opens it there rather than at the anchor; `options.refocus()` puts
@@ -225,7 +225,6 @@ function buildMenu(items, options, sub) {
   const menu = newEl('div', 'menu');
   menu.setAttribute('role', 'menu');
   if (options.head) menu.appendChild(menuHead(options.head));
-  const columns = { icons: items.some(it => it.icon), checks: items.some(it => it.checked !== undefined) };
   const filter = options.filter ? filterInput(options.filter) : null;
 
   // The items shown, and of them the ones that run or open a submenu (the
@@ -249,6 +248,8 @@ function buildMenu(items, options, sub) {
   };
   const fill = its => {
     for (const el of shown) el.remove();
+    const all = [...items, ...its];
+    const columns = { icons: all.some(it => it.icon), checks: all.some(it => it.checked !== undefined) };
     shown = its.map(it => menuItem(it, columns));
     list.append(...shown);
     runnable = its.map((it, i) => ({ it, el: shown[i] })).filter(({ it }) => (it.run || it.items) && !it.dim);
@@ -270,7 +271,7 @@ function buildMenu(items, options, sub) {
     } else if (e.key === 'Enter' || (e.key === ' ' && !filter)) {
       e.preventDefault();
       if (runnable[active]) pressItem(runnable[active].it, runnable[active].el, true);
-    } else if (e.key === 'ArrowRight' && !filter && runnable[active]?.it.items) {
+    } else if (e.key === 'ArrowRight' && !filter?.value && runnable[active]?.it.items) {
       e.preventDefault();
       openSubmenu(runnable[active].el, runnable[active].it.items, true);
     } else if (e.key === 'ArrowLeft' && sub) {

@@ -210,8 +210,6 @@
               data-t="new.contact"></span></button>
           <button type="button" class="btn" id="people-import" aria-haspopup="menu" hidden><svg class="icon"><use href="#i-arrow-import" /></svg><span
               data-t="contacts_import.button"></span></button>
-          <button type="button" class="tool lens-types" id="types-btn" data-t-title="header.types_title"
-            hidden><span data-t="header.types"></span><svg class="icon disclosure"><use href="#i-chevron-down" /></svg></button>
           <span class="meta" id="dash-today" hidden></span>
           <button type="button" class="tool dash__cards" id="dash-cards-btn" data-t-title="header.cards_title"
             aria-haspopup="menu" hidden><span data-t="header.cards"></span><span class="meta" id="dash-cards-closed"
@@ -263,7 +261,6 @@
 
       <!-- Documents (features/lenses/documents.js) -->
       <div class="stack docs-lens" id="lens-documents" hidden>
-        <div class="filter-bar" id="doc-types" hidden></div>
         <div class="table docs">
           <div class="list-row table__head">
             <button class="tool table__sort" data-sort="title"><span class="label" data-t="docs.name"></span></button>
@@ -272,20 +269,14 @@
           <div class="table__body" id="doc-rows"></div>
           <div class="lens-hidden" id="doc-hidden" hidden>
             <span class="note" id="doc-hidden-text"></span>
-            <button type="button" class="tool label" id="doc-show-all" data-t="types.show_all"></button>
+            <button type="button" class="tool label" id="doc-all"></button>
           </div>
         </div>
       </div>
 
       <!-- Timeline (features/lenses/timeline.js) -->
       <div class="stack tl-lens" id="lens-timeline" hidden>
-        <div class="filter-bar" id="tl-types" hidden></div>
-        <div class="tl" id="tl-feed">
-          <div class="lens-hidden" id="tl-hidden" hidden>
-            <span class="note" id="tl-hidden-text"></span>
-            <button type="button" class="tool label" id="tl-show-all" data-t="types.show_all"></button>
-          </div>
-        </div>
+        <div class="tl" id="tl-feed"></div>
       </div>
 
       <!-- Calendar View -->

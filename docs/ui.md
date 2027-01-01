@@ -205,29 +205,41 @@ the Vault page alone.
 
 The line above every lens (`features/filter-bar.js`) holds the filter, one for
 all of them (`filter`, `model/state.js`): what shows is in any of its topics,
-from any of its sources, carries all of its labels and holds all of its words.
+from any of its sources, is of any of its types, carries all of its labels and
+holds all of its words.
 Filtering is on the page, where all metadata arrives with the indexing
 (`matchesFilter`, `model/filter.js`); only the words are found by the host
 (`#words`).
 
 - **In the line**, from the left: the words box; a chip per criterion, "and"
   between them; "+"; Clear filters, from two criteria on, which ends them all;
-  at the end what is the lens's own (its count, Types, Cards, New contact).
+  at the end what is the lens's own (its count, Cards, New contact).
 - **The topics** picked are one chip, "or" between their names, and so are
-  the sources; each label is a chip of its own. Every name has a × that takes
-  it out. No topic is one of the topics, and can stand beside others.
-- **"+"** (`#filter-add-btn`) lists the topics, No topic, the sources and the
-  labels in use, with a box to type in, what is picked checked; a click takes
-  an entry in, or out again. Its count is what would show: a topic's or a
-  source's alone in place of those picked, a label's besides them, a label
-  without any dim.
+  the sources and the types; each label is a chip of its own. Every name has a
+  × that takes it out. No topic is one of the topics, and can stand beside
+  others.
+- **The types** (`model/types.js`) are ten by an entity's kind: Documents (a
+  `document` but a note, a `message`), Email, Notes (the type `note`),
+  Conversations, Bank (bank accounts, statements and recurring payments),
+  Lists, Records, Contacts, Tasks (with task lists) and Events (with
+  calendars); the documents' own types the vault uses, which a mail may have
+  too (Bill, Contract…); and the tasks by state (Open tasks, all that aren't
+  done, Overdue tasks, and one per status).
+- **"+"** (`#filter-add-btn`) lists the kinds, each opening its list beside it:
+  Topics (with No topic), Sources, Labels (those in use), Types, then
+  Documents (their own types) and Tasks (their states). What is picked is
+  checked; a click takes an entry in, or out again. Typing finds the entries
+  of all lists, each under its list's name. An entry's count is what would
+  show: a topic's, a source's or a type's alone in place of those picked, a
+  label's besides them, a label without any dim.
 - **What a lens follows** is listed in `model/filter.js` (`lensFollows`):
-  the Topics lens the topics, the Assistant nothing, the others everything.
+  the Topics lens the topics, the Assistant nothing, Documents and the Timeline
+  everything, the others all but the types.
   The rest stays in the bar for the next lens, faint, "Not used here"; its ×
   works, "+" doesn't offer it, and the box takes no typing.
 - **On a short line** the box shrinks first; then the chips, "+" and Clear
   filters collapse into "3 filters" (`#filter-folded-btn`), whose menu is that
-  of "+" with what is picked and not followed, and Clear filters at its end,
+  of "+" with what is picked first, followed or not, and Clear filters at its end,
   and whose × takes out all it stands for, the words staying;
   then the box's key and the lens's count go (`fit`).
 - **What needs one topic**, where something new is filed
@@ -240,10 +252,8 @@ Filtering is on the page, where all metadata arrives with the indexing
 words", is a filter like a topic or a source, which every lens with entries
 follows.
 It filters, it doesn't search: what holds every word stays in the lens,
-in its own groups and order; the rest drops out. A type switched off
-hides no hit from sight: the type bars show while the words filter, each
-type with its hits counted, and Documents lists the hits of the types
-switched off at its rows' end (`ui.md#documents`).
+in its own groups and order; the rest drops out. Documents lists the hits
+of the types it leaves out at its rows' end (`ui.md#documents`).
 
 - **The words**: every one, in any order and case, also inside a longer
   word, in the title, a label or the text; the host finds them (`search`,
@@ -431,10 +441,10 @@ so is the Timeline's.
 - **The words**: while the filter's words filter (`ui.md#words`),
   the titles mark them, and an entity's row whose title lacks some shows
   where they are after the title (`.docs__hit`): the line of its text, or
-  the label marked "Label". The hits of the types switched off stand at
+  the label marked "Label". The hits of the types left out stand at
   the rows' end, each in no group or thread, under a head of their own
-  ("In hidden types: 2 conversations and 1 contact", `.docs__found`) in
-  place of what is hidden and Show all types.
+  ("In hidden types: 2 bank items and 1 event", `.docs__found`) in place of
+  the line of what is left out.
 - **Files**: signs right after the title, before the read-only tag, say
   what files a row has (`showFiles`, `features/lenses/files.js`, shared with
   the Timeline); a long title is cut before them. They are the
@@ -452,19 +462,11 @@ so is the Timeline's.
   conversation with an AI selected opens in the assistant, beside what
   it is about (`assistant.md#conversations`), or in the panel
   (`panel.md#the-chat-view`).
-- **Types**: the bar under the filter bar (`#doc-types`; its code shared
-  with the Timeline lens, `typeBar`, `features/lenses/types.js`), the
-  lens's own filter — the vault panel's counts and the other lenses don't
-  follow it: Documents (a `document` but a note, a `message`),
-  Email, Notes (the type `note`), Conversations, Bank (bank accounts,
-  statements and recurring payments), Lists, Records, Contacts, Tasks
-  (with task lists) and Events (with calendars), each a toggle with its count in the filter,
-  faint at none. Every type but Events and Bank, which have lenses of
-  their own, is shown at first. The filter bar says how many entities are
-  shown and hidden ("62 entries · 34 hidden"), and its Types button
-  folds the bar, which shows whatever its fold while the words filter,
-  Types gone meanwhile; the rows end with what is hidden and Show all
-  types. The types switched off and the bar's fold are preferences.
+- **What it leaves out** (`LEFT_OUT`): events and bank items, which have
+  lenses of their own, while no type is picked in the filter. The filter bar
+  counts them ("62 entries · 34 hidden"), and the rows end with a line that
+  names them, with Show; once shown, it offers Hide (the `doc_all`
+  preference). With a type picked, just that type shows.
 - **Dragging**: an entity's row drags (with a drag preview chip) onto a
   topic pill, a standalone card or the thread panel
   (`panel.md#structural-edits`), or onto a topic's or a thread's row
@@ -492,20 +494,15 @@ the entities in the filter with a date, each once on its
 day — a recurring event on its first start, a task on its own date — but calendars
 and task lists (dated when they were connected) and cancelled events.
 
-- **Types**: the Documents lens's bar (`#tl-types`, `typeBar`), with the
-  lens's own selection, every type shown at first; each toggle counts its
-  entries in the range. The feed ends with what the types hide and Show
-  all types; the filter bar's Types button folds this lens's.
 - **The scrubber** (`scrubber`, `features/lenses/scrub.js`, shared with
   the Bank lens): "Time · 12 entries" (the feed's), a bar per week from
   Monday over last year and this one, on to the latest entry's week past
-  it (a trip next summer), as high as its entries of the types shown
+  it (a trip next summer), as high as its entries
   against the busiest week's; the weeks to come lighter, a dashed line at
   today, the years under it. A drag across it picks the weeks it passes as
   the range, a click one week, a click on a trip's stop its weeks
   (`showWeeks`, `panel.md#route`); the range is named ("5–18 Oct 2026")
-  with Clear, the feed and the toggles keep to it, and it lasts while the
-  app runs. Today scrolls the feed to today, dropping a range
+  with Clear, the feed keeps to it, and it lasts while the app runs. Today scrolls the feed to today, dropping a range
   without it. Older and later entries are in the feed, not on the
   scrubber.
 - **The feed**: newest first, a heading per month, a block per day with
@@ -1187,15 +1184,12 @@ The page keeps its preferences as one JSON object of strings
 `panel_width` and `context_width`; the lens shown last (`lens`); the
 dashboard's layout (`dashboard_cards`, `dashboard_closed`, card ids
 joined by commas) and the Week card's start (`week_start`: `today` or
-`monday`); the Documents lens's types switched off
-(`doc_hidden`, type ids joined by commas, so a type added since is
-shown), its bar (`doc_types_bar`: `open` or `closed`) and its folded
+`monday`); whether the Documents lens shows the types
+it leaves out (`doc_all`: `yes` or `no`) and its folded
 topics (`doc_folded`, topic ids joined by commas; topic ids are
 unique across vaults, so one list serves every vault); the calendars new
 events go into (`event_calendar`, calendar ids joined by commas, one per
-vault at most); the Timeline lens's types
-switched off and its bar (`tl_hidden`, `tl_types_bar`, as the Documents lens's);
-the selection
+vault at most); the selection
 (`entity`, `thread`: ids, empty for none), saved once the vault's indexing
 has ended and selected again after the next one (`restoreSelection`,
 `features/selection.js`), if it is still in the vault and nothing else
@@ -1265,9 +1259,9 @@ the days as they were.
 | F3 | Dashboard item | a Week event or task, a task card, a row of Upcoming, Payments, Recent or Recent conversations → `selectDocument`; a transaction of Payments → `selectTransaction` | — | the entity (or the transaction) in the panel, its rows marked on the dashboard; a conversation in the assistant, beside what it is about, one about topics or nothing in the panel |
 | F4 | Dashboard layout | a card's ×, the Cards menu, Show all cards, a card's head dropped on another, Reset layout; the Week card's gear | `set_prefs {prefs}` (`dashboard_cards`, `dashboard_closed`, `week_start`) | the cards in their order, the closed ones hidden and counted on the Cards button; kept across restarts |
 | F5 | Task dropped on a column | a task card of the Tasks card dragged onto another column (`dragTask`, `dropColumn`, `features/dashboard/cards.js`; not into Done or out of it while Google keeps the task, `takesStatus`) → `editEntity(id, {task: {status}})` | `edit_entities` → `entity` (with `task.done` for Done), `ok {changed, skipped}` | the task in its new column, Done first; the panel's card follows |
-| F6 | Fold, select, types in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Open → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; a type toggle, Show all types, Types | `set_prefs {prefs}` (`doc_folded`, `doc_hidden`, `doc_types_bar`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the topics' folds and the types kept across restarts |
+| F6 | Fold, select, Show in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Open → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; Show or Hide | `set_prefs {prefs}` (`doc_folded`, `doc_all`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the topics' folds and what Show brought in kept across restarts |
 | F7 | Drop on a row in Documents | an entity's row or a card's head dropped on a topic's row → `joinTopic`, on a thread's row → `joinThread` | `edit_entities` / `join_thread` → `entity` | its rows under the topic or the thread; joined to a thread, it is shown there |
-| F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`); Clear; Today; a type toggle, Show all types, Types; a row → `selectDocument`; a card's head dropped on the lens → `leaveThread` | `set_prefs {prefs}` (`tl_hidden`, `tl_types_bar`); `leave_thread` | the feed kept to the weeks picked, or to all; scrolled to today; the types and the bar kept across restarts; the entity in the panel; the card out of its thread |
+| F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`); Clear; Today; a row → `selectDocument`; a card's head dropped on the lens → `leaveThread` | `leave_thread` | the feed kept to the weeks picked, or to all; scrolled to today; the entity in the panel; the card out of its thread |
 | F2 | Calendar month and day | prev/next/today (`features/lenses/calendar.js`); day click → `selectDay`; event or task click → `selectDay(day, id)`; today's overdue count → `selectDay(today)`, `scrollToOverdue` | — | the day's events as cards, then its tasks due (today: also the overdue ones) as rows; the clicked one focused, a task opened into its card |
 | F10 | Import contacts | the People lens's Import (`pickContactsImport`), an account's Import contacts… or Go to → `openContactsImport` (`features/import/contacts.js`, op `contacts`); a label's circle, a row's tick, All, None, Vault \| Google, a new row's circle; Import or Ctrl+Enter → `importContacts` | `contacts_read {account}` → `ok {read, labels, people, circles, no_label}` → `reviewOf`; `contacts_import {account, circles, no_label, create, merge}` (one step) → `entity` per contact → `ok {created, merged, failed}` | the contacts in `Contacts/`, the page closed, the status bar with Undo |
 | F9 | Bank | the Bank tab; an account's tile → `selectFilter({sources})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`); Clear; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or the + beside the accounts' count → `addBankAccount` | — | the transactions in the scope and the cut, a topic's through their links, kept to the weeks picked, or to all; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |

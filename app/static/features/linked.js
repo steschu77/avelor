@@ -11,7 +11,7 @@ import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { linkFrom } from '../editor/links.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
-import { lensFilter, matchesFilter, threadMatchesFilter } from '../model/filter.js';
+import { linkFilter, matchesFilter, threadMatchesFilter } from '../model/filter.js';
 import { NO_FILTER, store } from '../model/state.js';
 import {
   entities, likelyFirst, threads, topicsInOrder,
@@ -146,7 +146,7 @@ function renderLinkedResults() {
 // `which`: 'entities' or 'threads' only.
 function linkedResults(target, query, { scope = filter => filter, which = null, skip = [] } = {}) {
   const q = query.trim().toLowerCase();
-  const filter = scope(lensFilter());
+  const filter = scope(linkFilter());
   const found = [
     ...(which === 'threads' ? [] : [...entities.values()].filter(doc => doc.imported !== false && matchesFilter(doc, filter))),
     ...(which === 'entities' ? [] : [...threads.values()].filter(thread => threadMatchesFilter(thread.id, filter))),

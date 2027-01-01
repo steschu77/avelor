@@ -24,10 +24,11 @@ import {
 import { lensFilter, matchesFilter } from '../../model/filter.js';
 import { savePrefs, store } from '../../model/state.js';
 import { editEntity } from '../../model/structure.js';
+import { isOverdue } from '../../model/types.js';
 import {
   entities, inTopics, isAiConversation, topicNames, topicsOf,
 } from '../../model/entities.js';
-import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue, takesStatus } from '../../model/calendar.js';
+import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, takesStatus } from '../../model/calendar.js';
 import {
   amountOn, bankScope, transactionMatches, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
   recurringPaymentsIn, recurringPaymentOf,

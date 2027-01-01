@@ -2,9 +2,8 @@
 // filter as rows -- under All Topics in a group per topic, then those in
 // no topic; a thread's members under the thread's row -- each group and
 // thread folding (the topics folded kept in the `doc_folded` preference),
-// an entity dropped on either joining it; its own type selection
-// (features/lenses/types.js; the `doc_hidden` and `doc_types_bar`
-// preferences); and one entity shown on request (`showInDocuments`, the
+// an entity dropped on either joining it; what it leaves out while no type is
+// picked (`LEFT_OUT`, the `doc_all` preference); and one entity shown on request (`showInDocuments`, the
 // `documents.show` action; what was made or restored, `documents.show_made`;
 // `revealInDocuments`, the selection restored on start). This file owns the
 // rows, the folds and the sort-state UI, model/entities.js the entities and
@@ -14,7 +13,7 @@ import { $, newEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 
 import { registerAction } from '../../core/actions.js';
-import { t } from '../../core/text.js';
+import { locale, t } from '../../core/text.js';
 import { matchesFilter } from '../../model/filter.js';
 import { NO_FILTER, savePrefs, showError, store } from '../../model/state.js';
 import { isDirty } from '../../model/documents.js';
@@ -24,6 +23,7 @@ import {
 import { kindIcon } from '../../model/blueprint.js';
 import { calendarDayOf } from '../../model/calendar.js';
 import { joinThread, joinTopic, leaveThread } from '../../model/structure.js';
+import { typeOf } from '../../model/types.js';
 import { KIND_ICONS, docIcon, iconEl } from '../../ui/icons.js';
 import { excerptNodes, markedNodes } from '../../ui/marks.js';
 import {
@@ -33,7 +33,6 @@ import { markSelection, selectById, selectDocument, selectFilter, selectLens } f
 import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
 import { isEntry, revealInTimeline } from './timeline.js';
-import { hiddenText, typeBar, typeOf } from './types.js';
 import { invalidateLenses, registerLens } from './registry.js';
 
 const lensEl = $('lens-documents');
@@ -41,8 +40,9 @@ const rowsEl = $('doc-rows');
 const countEl = $('doc-count');
 const hiddenEl = $('doc-hidden');
 const hiddenTextEl = $('doc-hidden-text');
+const allBtn = $('doc-all');
 
-// While the words filter, the hits of the types switched off stand at the
+// While the words filter, the hits of the types left out stand at the
 // rows' end under a head of their own, each a row in no group or thread
 // (the group key `FOUND`).
 const FOUND = '*found';
@@ -51,14 +51,15 @@ const foundTextEl = newEl('span', 'note');
 foundEl.append(foundTextEl);
 
 // ----------------------------------------------------------------------------
-// The type selection (features/lenses/types.js): every type shown at first
-// but events and bank items, which have lenses of their own.
-const docTypes = typeBar({
-  lens: 'documents', el: $('doc-types'), pref: 'doc_hidden', barPref: 'doc_types_bar',
-  hiddenAtFirst: ['events', 'bank'],
-});
+// The types that have a lens of their own, left out while the filter has no
+// type, unless Show (the `doc_all` preference) brought them in.
+const LEFT_OUT = new Map([['bank', n => t('types.count_bank', { n })], ['events', n => t('types.count_events', { n })]]);
+const LIST = new Intl.ListFormat(locale);
 
-$('doc-show-all').addEventListener('click', docTypes.showAll);
+const showsAll = () => store.getState().prefs.doc_all === 'yes';
+const showAll = all => savePrefs({ doc_all: all ? 'yes' : 'no' });
+allBtn.addEventListener('click', () => showAll(!showsAll()));
+store.subscribe(({ prefs }) => prefs.doc_all, () => invalidateLenses('documents'));
 
 // The filter bar's count, while the lens is shown.
 function showHeader(selected_lens) {
@@ -377,19 +378,19 @@ store.subscribe(state => state.selected_thread, markThreadRows);
 
 function renderDocuments() {
   const { filter } = store.getState();
-  const shown = docTypes.shown();
-  // the filter's entities, counted by type; those of a type shown are listed,
-  // the others found while the words filter
-  const counts = new Map();
+  const all = showsAll();
+  const left = new Map(); // type -> its entities in the filter, of a type left out at first
   const listed = [];
   const found = [];
   for (const doc of entities.values()) {
     if (!matchesFilter(doc, filter)) continue;
     const type = typeOf(doc);
-    counts.set(type, (counts.get(type) ?? 0) + 1);
-    if (shown.has(type)) listed.push(doc);
+    const out = !filter.types.length && LEFT_OUT.has(type);
+    if (out) left.set(type, (left.get(type) ?? 0) + 1);
+    if (!out || all) listed.push(doc);
     else if (filter.words) found.push(doc);
   }
+  const leftText = LIST.format([...LEFT_OUT].filter(([type]) => left.has(type)).map(([type, count]) => count(left.get(type))));
   const memberTotals = new Map(); // thread id -> its members in the vault
   for (const doc of entities.values()) {
     for (const thread_id of knownThreads(doc)) memberTotals.set(thread_id, (memberTotals.get(thread_id) ?? 0) + 1);
@@ -422,7 +423,7 @@ function renderDocuments() {
     }
   }
   if (found.length) {
-    foundTextEl.textContent = t('docs.in_hidden', { list: hiddenText(shown, counts) });
+    foundTextEl.textContent = t('docs.in_hidden', { list: leftText });
     nodes.push(foundEl, ...sortItems(found).map(doc => docRow(FOUND, null, doc, 0, filter.words)));
   }
   placeChildren(topicsEl, topicNodes);
@@ -431,12 +432,12 @@ function renderDocuments() {
   markThreadRows();
   if (revealKey) rows.get(revealKey).scrollIntoView({ block: 'center' });
 
-  docTypes.render(shown, counts);
-  const hidden = [...counts].reduce((n, [type, count]) => n + (shown.has(type) ? 0 : count), 0);
+  const hidden = all ? 0 : [...left.values()].reduce((n, count) => n + count, 0);
   const listedText = t('count.entries', { n: listed.length });
   countEl.textContent = hidden ? `${listedText} \u00b7 ${t('docs.hidden_count', { n: hidden })}` : listedText;
-  hiddenEl.hidden = !hidden || found.length > 0;
-  hiddenTextEl.textContent = hidden ? t('types.hidden', { list: hiddenText(shown, counts) }) : '';
+  hiddenEl.hidden = !left.size || found.length > 0;
+  hiddenTextEl.textContent = all ? t('types.shown', { list: leftText }) : t('types.hidden', { list: leftText });
+  allBtn.textContent = all ? t('types.hide') : t('types.show');
 }
 
 // ----------------------------------------------------------------------------
@@ -532,8 +533,8 @@ export function initDocumentsLens() {
 
 // ----------------------------------------------------------------------------
 // Show the entity or thread `id` in the lens (a new email's notice, an entry
-// found in Go to, through the `documents.show` action): without a filter or
-// a type selection that would hide it, selected and its row unfolded and
+// found in Go to, through the `documents.show` action): without a filter that
+// would hide it, its type brought in if it is left out, selected and its row unfolded and
 // scrolled into view; a thread by its first member in the filter. `behind`:
 // under the open vault page, which stays.
 function showInDocuments(id, { behind = false } = {}) {
@@ -541,7 +542,8 @@ function showInDocuments(id, { behind = false } = {}) {
   const members = thread ? threadMembers(id) : [entities.get(id)].filter(Boolean);
   if (!members.length) return showError(t('docs.gone'));
   showingAny(members);
-  docTypes.show(typeOf(members.find(doc => matchesFilter(doc, store.getState().filter))));
+  const { filter } = store.getState();
+  if (!filter.types.length && !showsAll() && LEFT_OUT.has(typeOf(members.find(doc => matchesFilter(doc, filter))))) showAll(true);
   showLens('documents', behind);
   if (thread) selectById(id);
   else selectDocument(id);

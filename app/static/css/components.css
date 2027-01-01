@@ -518,7 +518,7 @@ mark {
   box-shadow: var(--shadow-pop);
   z-index: 50;
   overflow: auto;
-  max-height: 100%;
+  max-height: calc(100% - 16px);
 }
 
 /* a menu without a filter has the focus itself; its highlight shows where
@@ -958,11 +958,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   font: 500 var(--fs-sub)/1 var(--f-serif);
 }
 
-/* The lenses that list entities (Documents, Timeline): the bar of type
-   toggles -- dashed while off, outlined while shown, faint while the filter
-   has none of the type -- and the note of what it hides; a card dragged out
-   of its thread over the lens (but a row that takes it), which takes it
-   out. */
+/* The Bank lens's cut: a bar of toggles, dashed while off, outlined while on,
+   faint while there is nothing of it. */
 .filter-bar {
   flex: none;
   display: flex;
@@ -1007,6 +1004,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   font-variant-numeric: tabular-nums;
 }
 
+/* a note at a lens's end: what it leaves out */
 .lens-hidden {
   display: flex;
   align-items: center;
@@ -1014,6 +1012,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   padding: 12px var(--p-gutter) 20px;
 }
 
+/* a card dragged out of its thread over the lens (but a row that takes it),
+   which takes it out */
 .docs-lens.is-drop-target,
 .tl-lens.is-drop-target {
   box-shadow: inset 0 0 0 2px var(--c-accent-line);

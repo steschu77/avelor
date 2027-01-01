@@ -121,13 +121,6 @@ export const TASK_STATUSES = [
 ];
 
 // ----------------------------------------------------------------------------
-// Whether the task `doc` is overdue: open, and due on a day before today (a
-// task due today isn't, whatever its time).
-export function isOverdue(doc, today = dayStart(new Date())) {
-    return doc.task?.status !== 'done' && doc.due < today;
-}
-
-// ----------------------------------------------------------------------------
 // The tasks the day stack lists for `day`: those due on it, and on today
 // also those due before it, still open.
 export function dayTasks(day) {
