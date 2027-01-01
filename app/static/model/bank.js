@@ -17,8 +17,9 @@ import {
   entities, inTopics, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
   watches,
 } from './entities.js';
-import { matchesFilter, narrows } from './filter.js';
+import { matchesFilter, namesAny, narrows } from './filter.js';
 import { linkedIds } from './links.js';
+import { namedInTransaction } from './named.js';
 import { NO_FILTER } from './state.js';
 
 // The statements of the bank account `id`: the statement entities
@@ -134,17 +135,23 @@ export function topicsThrough(to) {
   return doc ? topicsOf(doc) : [];
 }
 
-// A statement is filtered without the topics, its transactions are in them
-// through their links, and without the dates, each has its own
-// (`transactionMatches`).
-export const statementFilter = filter => ({ ...filter, topics: [], dates: null });
+// A statement is filtered without the topics, the people and the dates: its
+// transactions are in topics through their links, name people and have a day
+// each (`transactionMatches`).
+export const statementFilter = filter => ({ ...filter, topics: [], people: [], dates: null });
 
 // Whether `transaction`, of a statement in `statementFilter(filter)`, is in
-// `filter`: in any of its topics through its links (`linkTopics`), its day in
-// the dates.
-export function transactionMatches(transaction, { topics: picked, dates }) {
-  return inDates(transactionDay(transaction), dates) && (!picked.length || inTopics(linkTopics(transaction), picked));
+// `filter`: in any of its topics through its links (`linkTopics`), naming
+// any of its people, its day in the dates.
+export function transactionMatches(transaction, { topics: picked, people, dates }) {
+  return inDates(transactionDay(transaction), dates)
+    && (!picked.length || inTopics(linkTopics(transaction), picked))
+    && (!people.length || namesAny(namedInTransaction(transaction), people));
 }
+
+// Whether the recurring payment `doc`, of an account in the scope of `filter`,
+// is in it: in any of its topics, naming any of its people.
+export const recurringPaymentMatches = (doc, { topics, people }) => matchesFilter(doc, { ...NO_FILTER, topics, people });
 
 // The transactions of the topic `id`, those linked into it, as `{ statement,
 // transaction }`; transfers between the vault's accounts left out, as they

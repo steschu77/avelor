@@ -1,17 +1,14 @@
 // People (ui.md#people, vault.md#contact): the contacts, each in its
-// circle, and the entries that name one -- by `@id`, by an address or an
-// IBAN it holds, by a link, or by a name equal to its title (trimmed, case
-// ignored). In a mail the address decides; an address, an IBAN or a title
-// two contacts share names neither. The People lens counts by it, and
-// `contactOf` finds a ContactRef's contact by it.
+// circle, and the entries that name one (model/named.js), which the People lens
+// counts.
 
 import { compareText, parseDate } from '../core/format.js';
 import { fit, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
 import { statementFilter, transactionMatches } from './bank.js';
-import { addedBy, aliases, entities, inTopics, topicsOf } from './entities.js';
+import { entities, inTopics, topicsOf } from './entities.js';
 import { lensFilter, matchesFilter } from './filter.js';
-import { linkedIds } from './links.js';
+import { contactIndex, contactNamed, entryText, namedIn, namedInTransaction } from './named.js';
 import { NO_FILTER } from './state.js';
 
 // The circles, closest to the household first, in words and what each
@@ -32,10 +29,6 @@ export function contactTypeName(doc) {
   return doc.contact?.type === 'org' ? t('contact_type.org') : t('contact_type.person');
 }
 
-// The text of `entry`, an email, a phone or an address of a contact: a text
-// alone or `{ value, label }` (vault.md#contact).
-export const entryText = entry => entry?.value ?? entry;
-
 // Whether the words typed (`wordsOf`, core/match.js) find a contact, the
 // vault's or one of Google's (model/contacts-import.js): in its name, what
 // they are called, an email or a phone. No words find every one.
@@ -46,83 +39,6 @@ export function contactFits(words, { title, contact }) {
   return fit(words, prepare(title ?? '', also)) > 0;
 }
 
-const nameKey = name => String(name ?? '').trim().toLowerCase() || null;
-const ibanKey = iban => String(iban ?? '').replace(/\s+/g, '').toUpperCase() || null;
-const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/;
-
-// A phone number as its digits, with a + for one written with its country
-// code, by + or 00: "0049 40 555-0129" is "+49405550129".
-export function phoneKey(phone) {
-  const text = String(phone ?? '').trim();
-  const digits = text.replace(/\D/g, '');
-  if (!digits) return null;
-  if (text.startsWith('+')) return `+${digits}`;
-  return digits.startsWith('00') ? `+${digits.slice(2)}` : digits;
-}
-
-// The vault's contacts by id (a merged contact's too), address, phone, IBAN
-// and title; a key two contacts share is kept as null, so it finds
-// neither.
-export function contactIndex() {
-  const index = { byId: new Map(), byAddress: new Map(), byPhone: new Map(), byIban: new Map(), byTitle: new Map() };
-  const put = (map, key, doc) => {
-    if (key) map.set(key, map.has(key) && map.get(key) !== doc ? null : doc);
-  };
-  for (const doc of entities.values()) {
-    if (doc.kind !== 'contact') continue;
-    index.byId.set(doc.doc_id, doc);
-    for (const address of doc.contact?.email ?? []) put(index.byAddress, nameKey(entryText(address)), doc);
-    for (const phone of doc.contact?.phone ?? []) put(index.byPhone, phoneKey(entryText(phone)), doc);
-    put(index.byIban, ibanKey(doc.contact?.iban), doc);
-    put(index.byTitle, nameKey(doc.title), doc);
-  }
-  for (const [alias, kept] of aliases) {
-    if (!entities.has(alias) && index.byId.has(kept)) index.byId.set(alias, index.byId.get(kept));
-  }
-  return index;
-}
-
-// The contact the ContactRef `ref` names in `index`, or null.
-function find(index, ref) {
-  const id = /^@(.+)$/.exec(ref)?.[1];
-  if (id) return index.byId.get(id) ?? null;
-  const address = /<([^<>]+)>\s*$/.exec(ref)?.[1] ?? (ADDRESS.test(ref.trim()) ? ref : null);
-  if (address) return index.byAddress.get(nameKey(address)) ?? null;
-  return index.byTitle.get(nameKey(ref)) ?? null;
-}
-
-// The contact the ContactRef `ref` names, or null.
-export function contactOf(ref) {
-  return ref ? find(contactIndex(), String(ref)) : null;
-}
-
-// The ContactRefs `doc` names people by: a mail's addresses, a message's
-// sender and recipient, a document's author, a task's assignee, an
-// event's guests, whose work a calendar is, a bank account's holder, a
-// recurring payment's party, a chat's senders, who added it.
-function refsOf(doc) {
-  const mail = doc.email ?? {};
-  return [
-    mail.from, ...[].concat(mail.to ?? [], mail.cc ?? [], mail.bcc ?? []),
-    doc.message?.sender, doc.message?.recipient, doc.document?.author, doc.task?.assignee,
-    ...(doc.event?.guests ?? []), doc.calendar?.['work-of'], doc['bank-account']?.holder,
-    doc['recurring-payment']?.party, ...(doc.conversation?.messages ?? []).map(message => message.sender),
-    addedBy(doc),
-  ];
-}
-
-// The contacts an entry names, each once: by its `refs`, its `iban` and
-// its `links`.
-function namedBy(index, refs, iban, links) {
-  const named = new Set();
-  for (const ref of refs) {
-    const doc = ref ? find(index, String(ref)) : null;
-    if (doc) named.add(doc);
-  }
-  for (const doc of [index.byIban.get(ibanKey(iban)), ...links.map(id => index.byId.get(id))]) if (doc) named.add(doc);
-  return named;
-}
-
 // ----------------------------------------------------------------------------
 // Each entry of `filter` with the contacts it names:
 // `visit(named, { doc, transaction, date })`. A transaction is an entry
@@ -130,20 +46,16 @@ function namedBy(index, refs, iban, links) {
 // (`transactionMatches`); its statement isn't. A contact is no entry of
 // its own.
 function eachEntry(filter, visit) {
-  const index = contactIndex();
   const ofStatements = statementFilter(filter);
   for (const doc of entities.values()) {
     if (doc.statement) {
       if (!matchesFilter(doc, ofStatements)) continue;
       for (const transaction of doc.statement.transactions ?? []) {
         if (!transactionMatches(transaction, filter)) continue;
-        const named = namedBy(index, [transaction.sender, transaction.receiver], transaction.iban, linkedIds(transaction));
-        visit(named, { doc, transaction, date: dated(parseDate(transaction.date)) });
+        visit(namedInTransaction(transaction), { doc, transaction, date: dated(parseDate(transaction.date)) });
       }
     } else if (matchesFilter(doc, filter)) {
-      const named = namedBy(index, refsOf(doc), null, doc.linked_to ?? []);
-      named.delete(doc);
-      visit(named, { doc, transaction: null, date: dated(doc.date) });
+      visit(namedIn(doc), { doc, transaction: null, date: dated(doc.date) });
     }
   }
 }
@@ -181,7 +93,7 @@ export function entriesOf(id) {
 export function peopleOf(id) {
   const index = contactIndex();
   return [...index.byId.values()]
-    .filter(({ contact }) => contact?.type !== 'org' && contact?.org && find(index, String(contact.org))?.doc_id === id)
+    .filter(({ contact }) => contact?.type !== 'org' && contact?.org && contactNamed(index, String(contact.org))?.doc_id === id)
     .sort((a, b) => compareText(a.title ?? '', b.title ?? ''));
 }
 

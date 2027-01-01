@@ -6,7 +6,7 @@ import { rpcCall } from '../core/rpc.js';
 import { dayStart } from '../core/format.js';
 
 // The filter that lets everything through.
-export const NO_FILTER = Object.freeze({ topics: [], sources: [], labels: [], types: [], dates: null, words: null });
+export const NO_FILTER = Object.freeze({ topics: [], sources: [], labels: [], types: [], dates: null, people: [], has: [], words: null });
 
 export const store = createStore({
   vault_name: '', // the open vault's folder name and path (the `vault` event)
@@ -59,8 +59,9 @@ export const store = createStore({
   // what the lenses show (`matchesFilter`), always replaced, never mutated:
   // in any of `topics` (ids, or NO_TOPIC: in none), from any of `sources`
   // (keyed as `sourceKeyOf`), carrying all of `labels`, of any of `types`
-  // (ids, model/types.js), dated in `dates` (model/dates.js, or null), and among
-  // the hits of `words`, the host's answer for the box, { text, terms, hits: Map id ->
+  // (ids, model/types.js), dated in `dates` (model/dates.js, or null), naming
+  // any of `people` (contacts' ids), with all of `has` (ids, model/has.js), and
+  // among the hits of `words`, the host's answer for the box, { text, terms, hits: Map id ->
   // { excerpt, where } } or null
   filter: NO_FILTER,
   words: '', // the words box as typed (features/words.js)
@@ -112,8 +113,8 @@ export function canRun(cmd) {
   return !needs.vault.includes(cmd) || vaultOpen();
 }
 
-// A patch of the store that takes the topics, or sources (`key`), that are
-// `gone` out of the filter; an empty one if it has none of them.
+// A patch of the store that takes the topics, sources or people (`key`) that
+// are `gone` out of the filter; an empty one if it has none of them.
 export function filterWithout(key, gone) {
   const { filter } = store.getState();
   const left = filter[key].filter(id => !gone(id));

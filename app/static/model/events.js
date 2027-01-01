@@ -102,8 +102,8 @@ function onDocMeta(doc_id, meta, paced) {
 // ----------------------------------------------------------------------------
 // An edit moved `id` to `.trash` (panel.md#structural-edits), or its file is
 // gone: forget it everywhere. Its card goes with the panel rebuild the
-// edit's answer triggers (`structureCall`); a deleted topic that was
-// the filter leaves it, back to all documents.
+// edit's answer triggers (`structureCall`); a deleted topic or
+// contact leaves the filter.
 function onEntityDeleted(id) {
   keepAliases(id, null);
   entities.delete(id);
@@ -115,7 +115,7 @@ function onEntityDeleted(id) {
     entities_rev: entities_rev + 1,
     files_total: Math.max(0, files_total - 1),
     ...(topic && { topics_rev: topics_rev + 1 }),
-    ...filterWithout('topics', topic_id => topic_id === id),
+    ...filterWithout(topic ? 'topics' : 'people', one => one === id),
   });
   forgetNew(id);
 }

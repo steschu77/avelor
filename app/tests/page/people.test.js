@@ -3,7 +3,8 @@ import { vault } from './vault.js';
 import { NO_TOPIC, entities } from '../../static/model/entities.js';
 import { NO_FILTER, store } from '../../static/model/state.js';
 import { wordsOf } from '../../static/core/match.js';
-import { circleOf, contactFits, contactInScope, contactOf, entriesOf, entriesOfContacts, entryText, peopleOf } from '../../static/model/people.js';
+import { contactOf, entryText } from '../../static/model/named.js';
+import { circleOf, contactFits, contactInScope, entriesOf, entriesOfContacts, peopleOf } from '../../static/model/people.js';
 
 const contact = (id, title, fields = {}, more = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields }, ...more });
 const mail = (id, date, fields, more = {}) => ({ id, kind: 'document', title: id, date, email: fields, ...more });

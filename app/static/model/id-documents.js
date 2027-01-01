@@ -4,7 +4,7 @@
 
 import { dayStart, daysBetween, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
-import { contactOf } from './people.js';
+import { contactOf } from './named.js';
 
 // The types the app names, as the vault keeps them and in words; any other
 // is kept as written.

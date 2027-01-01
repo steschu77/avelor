@@ -2,7 +2,7 @@ import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { candidatesOf, mergeOf, mergeReviewOf } from '../../static/model/contacts-merge.js';
 import { entities, entityById, keepAliases, me, parseContact } from '../../static/model/entities.js';
-import { contactOf } from '../../static/model/people.js';
+import { contactOf } from '../../static/model/named.js';
 import { store } from '../../static/model/state.js';
 
 const contact = (id, title, fields = {}, more = {}) => ({

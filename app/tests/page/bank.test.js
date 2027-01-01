@@ -4,7 +4,7 @@ import { addDays, dayStart, localDay, parseDate } from '../../static/core/format
 import {
   amountOn, amountsOf, balanceOn, bankScope, transactionMatches, transactionName, transactionOf, expectedIn, horizonOf, howOften, ledger,
   linkTopics, nextOccurrence, occurrences, pairCandidates, pairOf, partyNames, partyRef, perYear, recurringPaymentEnded,
-  recurringPaymentOf, recurringPaymentsIn, similarNames, statementsEnd, statementsOf, withAmount,
+  recurringPaymentMatches, recurringPaymentOf, recurringPaymentsIn, similarNames, statementsEnd, statementsOf, withAmount,
 } from '../../static/model/bank.js';
 import { NO_TOPIC, entities, inTopics, topicsOf, watches } from '../../static/model/entities.js';
 import { NO_FILTER } from '../../static/model/state.js';
@@ -130,7 +130,7 @@ test('the topics of a transaction are those of what it is linked to', () => {
 test('a transaction with several links is in the topics of all', () => {
   linked();
   equal(linkTopics({ 'linked-to': ['bill', 'gone', 't', 'p'] }), ['p', 'q']);
-  equal(['p', 'q', NO_TOPIC].map(id => transactionMatches({ 'linked-to': ['bill', 't'] }, { topics: [id] })), [true, true, false]);
+  equal(['p', 'q', NO_TOPIC].map(id => transactionMatches({ 'linked-to': ['bill', 't'] }, { ...NO_FILTER, topics: [id] })), [true, true, false]);
 });
 
 test("a transaction without a link is in its recurring payment's topics", () => {
@@ -140,13 +140,24 @@ test("a transaction without a link is in its recurring payment's topics", () => 
 
 test('a transaction is in a topic through its link', () => {
   linked();
-  equal([['p'], ['q'], [], [NO_TOPIC], ['q', 'p']].map(picked => transactionMatches({ 'linked-to': 'bill' }, { topics: picked })), [true, false, true, false, true]);
-  equal(transactionMatches({}, { topics: [NO_TOPIC] }), true);
+  equal([['p'], ['q'], [], [NO_TOPIC], ['q', 'p']].map(picked => transactionMatches({ 'linked-to': 'bill' }, { ...NO_FILTER, topics: picked })), [true, false, true, false, true]);
+  equal(transactionMatches({}, { ...NO_FILTER, topics: [NO_TOPIC] }), true);
 });
 
 test('a transaction is in the dates by its own day', () => {
   const june = { from: new Date(2026, 5, 1), to: new Date(2026, 6, 1) };
-  equal(['2026-05-31', '2026-06-30', '2026-07-01', undefined].map(date => transactionMatches({ date }, { topics: [], dates: june })), [false, true, false, false]);
+  equal(['2026-05-31', '2026-06-30', '2026-07-01', undefined].map(date => transactionMatches({ date }, { ...NO_FILTER, dates: june })), [false, true, false, false]);
+});
+
+test('a transaction, or a recurring payment, names a person', () => {
+  vault(
+    { id: 'vet', kind: 'contact', title: 'Dr. Paws', contact: { iban: 'DE12 3456' } }, { id: 'me', kind: 'contact', title: 'Me', contact: {} },
+    recurring('plan', { party: 'dr. paws' }), recurring('rent', { party: 'Landlord' }),
+  );
+  const filter = { ...NO_FILTER, people: ['vet'] };
+  equal([{ receiver: 'Dr. Paws' }, { iban: 'DE123456' }, { 'linked-to': 'vet' }, { sender: 'Me' }, {}].map(one => transactionMatches(one, filter)), [true, true, true, false, false]);
+  equal(transactionMatches({ sender: 'Me' }, { ...NO_FILTER, people: ['vet', 'me'] }), true);
+  equal(['plan', 'rent'].map(id => recurringPaymentMatches(of(id), filter)), [true, false]);
 });
 
 test('a recurring payment is in its own topics', () => {

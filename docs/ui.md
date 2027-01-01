@@ -205,8 +205,9 @@ the Vault page alone.
 
 The line above every lens (`features/filter-bar.js`) holds the filter, one for
 all of them (`filter`, `model/state.js`): what shows is in any of its topics,
-from any of its sources, is of any of its types, dated in its dates, carries
-all of its labels and holds all of its words.
+from any of its sources, is of any of its types, dated in its dates, names
+any of its people, carries all of its labels, has all that is asked for and
+holds all of its words.
 Filtering is on the page, where all metadata arrives with the indexing
 (`matchesFilter`, `model/filter.js`); only the words are found by the host
 (`#words`).
@@ -215,7 +216,8 @@ Filtering is on the page, where all metadata arrives with the indexing
   between them; "+"; Clear filters, from two criteria on, which ends them all;
   at the end what is the lens's own (its count, Cards, New contact).
 - **The topics** picked are one chip, "or" between their names, and so are
-  the sources and the types; each label is a chip of its own. Every name has a
+  the sources, the types and the people; each label, and each thing an entry
+  has, is a chip of its own. Every name has a
   × that takes it out. No topic is one of the topics, and can stand beside
   others.
 - **The dates** (`filter.dates`, `model/dates.js`) are one range of days,
@@ -231,18 +233,25 @@ Filtering is on the page, where all metadata arrives with the indexing
   calendars); the documents' own types the vault uses, which a mail may have
   too (Bill, Contract…); and the tasks by state (Open tasks, all that aren't
   done, Overdue tasks, and one per status).
+- **The people** are contacts, in any role: whoever a mail, a document, a task,
+  an event or a payment names, as the People lens counts them (`namedIn`,
+  `model/named.js`), and the contact's own entry. A contact deleted or merged
+  leaves the filter, as a deleted topic does.
+- **With…** (`model/has.js`) is what an entry has: a file, attachments (an
+  email's), links to or from anything, a payment's too, or none.
 - **"+"** (`#filter-add-btn`) lists the kinds, each opening its list beside it:
   Topics (with No topic), Sources, Labels (those in use), Dates (this and last
   month, this and last year; From… and Until… ask for a day and keep the other
-  end), Types, then Documents (their own types) and Tasks (their states). What
-  is picked is checked; a click takes an entry in, or out again, dates in place
+  end), Types, then People, Documents (their own types) and Tasks (their
+  states), then With…. What is picked is checked; a click takes an entry in, or out again, dates in place
   of those picked. Typing finds the entries
   of all lists, each under its list's name. An entry's count is what would
-  show: a topic's, a source's, dates' or a type's alone in place of those
-  picked, a label's besides them, a label without any dim.
+  show: a topic's, a source's, dates', a type's or a person's alone in place of
+  those picked, a label's or With…'s besides them, dim without any.
 - **What a lens follows** is listed in `model/filter.js` (`lensFollows`):
   the Topics lens the topics, the Assistant nothing, Documents and the Timeline
-  everything, Bank all but the types, the others neither types nor dates.
+  everything; Bank all but the types and With…; the Dashboard and the Calendar
+  the words, topics, sources, labels and people; People the same but the people.
   The rest stays in the bar for the next lens, faint, "Not used here"; its ×
   works, "+" doesn't offer it, and the box takes no typing.
 - **On a short line** the box shrinks first; then the chips, "+" and Clear
@@ -341,7 +350,7 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 - **Upcoming**: the next six events and open tasks due after the Week's
   seven days (from today while the Week card is closed), within a year.
 - **Payments**: what the recurring payments of the bank accounts in the
-  filter (`vault.md#recurring`; under a topic, those in it) are due to
+  filter (`vault.md#recurring`; under a topic or a person, those in it) are due to
   pay or bring: the running ones' missed occurrences first, tagged
   Overdue, then those expected to the horizon (`#bank`), soonest first,
   muted as a pending transaction, five in all; then the four newest transactions,
@@ -580,7 +589,8 @@ account shows, one without statements too, else the accounts of the
 statements in it and the account of a statements watch picked as the
 source. Under a topic, or No topic, a transaction is in it through its
 link, else its recurring payment (`linkTopics`, `model/bank.js`;
-`vault.md#statement`); the statements are filtered without the topic.
+`vault.md#statement`); under a person, one that names them (`#people`). The
+statements are filtered without either.
 
 - **The accounts** as tiles: type and bank, name and balance, number, what
   is pending and how far the statements go ("statement to 13 Nov"); while
@@ -599,10 +609,10 @@ link, else its recurring payment (`linkTopics`, `model/bank.js`;
   Add a bank account does; with several accounts, their total under it,
   with what is pending and on the horizon, while they share a currency.
   A redraw gives the focus back to the button that had it (`showParts`).
-- **Under a topic**, or several, their sums take the accounts' place: In and
+- **Under a topic** or a person, or several, their sums take the accounts' place: In and
   Out (with what is pending, else their count), Net (with what is
-  pending), transfers in none of them; Expected, what the topic's
-  running recurring payments (by their own topics) pay or bring a month,
+  pending), transfers in none of them; Expected, what the running
+  recurring payments in the filter (`recurringPaymentMatches`) pay or bring a month,
   with the in and the out while there are both, and their count; and the
   accounts and months they
   come from, in the filter's dates. The transactions show no balance, which belongs to
@@ -614,7 +624,8 @@ link, else its recurring payment (`linkTopics`, `model/bank.js`;
   the view, Transactions or Recurring with the count of the running recurring payments.
 - **Recurring**, the view of the fixed costs (`features/lenses/recurring.js`):
   the recurring payments (`vault.md#recurring`) of the accounts in the
-  scope, under a topic those in it (by their own topics). In and Out
+  scope, under a topic or a person those in it (by their own topics, and who
+  they name). In and Out
   count the running recurring payments, and hide the income or the fixed costs;
   Transfers, the link and the cash flow step aside, and the head counts
   the recurring payments, the ended ones and the accounts. Under the cut: Income, Fixed
@@ -688,7 +699,7 @@ label picked; the source and the words as for any entity. With nothing
 narrowing it, every contact shows.
 
 - **A contact's entries** (`entriesOfContacts`) are the scope's entries
-  that name it: by `@id`, by an address it holds, by an IBAN it holds, by
+  that name it (`model/named.js`): by `@id`, by an address it holds, by an IBAN it holds, by
   a link (`linked-to`), or by a name equal to its title, trimmed and case
   ignored. A person is named by a mail's From, To, Cc and Bcc, a
   message's sender and recipient, a document's author, a task's assignee,

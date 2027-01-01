@@ -6,7 +6,8 @@
 import { compareText } from '../core/format.js';
 import { compared, orgName } from './contacts-import.js';
 import { entities } from './entities.js';
-import { circleOf, entryText, phoneKey } from './people.js';
+import { entryText, phoneKey } from './named.js';
+import { circleOf } from './people.js';
 
 const FIELDS = ['called', 'org', 'role', 'birthday', 'iban'];
 const RANK = { email: 0, phone: 0, name: 1 };

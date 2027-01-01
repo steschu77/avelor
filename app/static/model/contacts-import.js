@@ -9,7 +9,8 @@
 // the vault; the others were reviewed before (accounts.md#contacts).
 
 import { compareText } from '../core/format.js';
-import { CIRCLES, contactIndex, contactOf, entryText, phoneKey } from './people.js';
+import { contactIndex, contactOf, entryText, phoneKey } from './named.js';
+import { CIRCLES } from './people.js';
 
 const ENTRIES = ['email', 'phone', 'address'];
 const FIELDS = ['called', 'org', 'role', 'birthday'];

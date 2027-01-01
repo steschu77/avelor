@@ -1,5 +1,5 @@
 import { equal, test } from './harness.js';
-import { vault } from './vault.js';
+import { put, vault } from './vault.js';
 import { NO_TOPIC, entities } from '../../static/model/entities.js';
 import { failedBy, lensFilter, lensFollows, matchesFilter, narrows, threadMatchesFilter } from '../../static/model/filter.js';
 import { NO_FILTER, filterWithout, store } from '../../static/model/state.js';
@@ -38,8 +38,8 @@ test('what is gone leaves the filter, the rest stays', () => {
 });
 
 test('a filter narrows with any of its parts', () => {
-  const parts = [{}, { topics: [NO_TOPIC] }, { sources: ['created'] }, { labels: ['x'] }, { types: ['email'] }, { dates: { from: null, to: new Date(2027, 0, 1) } }, { words: { hits: new Map() } }];
-  equal(parts.map(part => narrows({ ...NO_FILTER, ...part })), [false, true, true, true, true, true, true]);
+  const parts = [{}, { topics: [NO_TOPIC] }, { sources: ['created'] }, { labels: ['x'] }, { types: ['email'] }, { dates: { from: null, to: new Date(2027, 0, 1) } }, { people: ['x'] }, { has: ['file'] }, { words: { hits: new Map() } }];
+  equal(parts.map(part => narrows({ ...NO_FILTER, ...part })), [false, true, true, true, true, true, true, true, true]);
 });
 
 test('labels as the filter are all carried', () => {
@@ -55,6 +55,26 @@ test('types as the filter: of any of them', () => {
   const of = (...types) => shown({ types });
   equal([of('documents'), of('notes'), of('email', 'events')], [['bill'], ['note'], ['mail', 'party']]);
   equal([of('type:bill'), of('type:bill', 'task:open'), of('task:overdue'), of('task:done'), of('tasks')], [['bill', 'mail'], ['bill', 'mail', 'todo'], ['todo'], ['done'], ['todo', 'done']]);
+});
+
+test('people as the filter: whoever an entry names in any role, and their own', () => {
+  const person = (id, title, contact = {}) => ({ id, kind: 'contact', title, contact });
+  vault(
+    person('maya', 'Maya', { email: ['maya@x.org'] }), person('alex', 'Alex'), { ...doc('mail'), kind: 'email', email: { from: 'M. <maya@x.org>' } },
+    { ...doc('todo'), kind: 'task', task: { assignee: 'Alex' } }, { ...doc('party'), kind: 'event', event: { guests: ['@maya', 'Alex'] } }, doc('linked', { linked_to: ['alex'] }), doc('none'),
+  );
+  equal([shown({ people: ['maya'] }), shown({ people: ['maya', 'alex'] })], [['maya', 'mail', 'party'], ['maya', 'alex', 'mail', 'todo', 'party', 'linked']]);
+  put(person('alex', 'Alexander'));
+  equal(shown({ people: ['alex'] }), ['alex', 'linked']);
+});
+
+test('what an entry has as the filter: all of it', () => {
+  vault(
+    doc('scan', { document: { original: 'a.pdf' } }), { ...doc('mail'), kind: 'email' }, doc('file', { document: { original: 'b.pdf', 'attached-to': 'mail' }, linked_to: ['scan'] }),
+    { ...doc('bank'), kind: 'statement', statement: { transactions: [{ id: 't', 'linked-to': 'paid' }] } }, doc('paid'), doc('alone'),
+  );
+  equal(['file', 'attachments', 'links', 'no-links'].map(id => shown({ has: [id] })), [['scan', 'file'], ['mail'], ['scan', 'file', 'paid'], ['mail', 'bank', 'alone']]);
+  equal([shown({ has: ['file', 'links'] }), shown({ has: ['links', 'no-links'] })], [['scan', 'file'], []]);
 });
 
 test('dates as the filter: the day it is listed by, an event by its start', () => {

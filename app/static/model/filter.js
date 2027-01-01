@@ -4,6 +4,8 @@
 
 import { inDates } from './dates.js';
 import { inTopics, sourceKeyOf, threadMembers, topicsOf } from './entities.js';
+import { HAS } from './has.js';
+import { namedIn } from './named.js';
 import { NO_FILTER, store } from './state.js';
 import { typesOf } from './types.js';
 
@@ -16,8 +18,13 @@ const TESTS = {
   labels: (doc, value) => value.every(label => doc.labels?.includes(label)),
   dates: (doc, value) => inDates(doc.date, value),
   types: (doc, value) => typesOf(doc).some(id => value.includes(id)),
+  people: (doc, value) => value.includes(doc.doc_id) || namesAny(namedIn(doc), value),
+  has: (doc, value) => value.every(id => HAS.get(id).holds(doc)),
 };
 const KEYS = Object.keys(TESTS);
+
+// Whether any of the contacts `named` is among `people`, their ids.
+export const namesAny = (named, people) => [...named].some(({ doc_id }) => people.includes(doc_id));
 
 const holdsBack = value => (Array.isArray(value) ? value.length > 0 : value !== null);
 
@@ -27,7 +34,8 @@ export const narrows = filter => KEYS.some(key => holdsBack(filter[key]));
 // ----------------------------------------------------------------------------
 // What a lens follows of the filter, where that isn't everything.
 const PLACES = ['words', 'topics', 'sources', 'labels'];
-const FOLLOWS = { topics: ['topics'], assistant: [], dashboard: PLACES, calendar: PLACES, bank: [...PLACES, 'dates'], people: PLACES };
+const WITH_PEOPLE = [...PLACES, 'people'];
+const FOLLOWS = { topics: ['topics'], assistant: [], people: PLACES, dashboard: WITH_PEOPLE, calendar: WITH_PEOPLE, bank: [...WITH_PEOPLE, 'dates'] };
 
 const followed = () => FOLLOWS[store.getState().selected_lens] ?? KEYS;
 

@@ -26,11 +26,11 @@ import { savePrefs, store } from '../../model/state.js';
 import { editEntity } from '../../model/structure.js';
 import { isOverdue } from '../../model/types.js';
 import {
-  entities, inTopics, isAiConversation, topicNames, topicsOf,
+  entities, isAiConversation, topicNames,
 } from '../../model/entities.js';
 import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, takesStatus } from '../../model/calendar.js';
 import {
-  amountOn, bankScope, transactionMatches, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
+  amountOn, bankScope, transactionMatches, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded, recurringPaymentMatches,
   recurringPaymentsIn, recurringPaymentOf,
 } from '../../model/bank.js';
 import { KIND_ICONS, transactionIcon, docIcon, iconEl } from '../../ui/icons.js';
@@ -320,8 +320,8 @@ function renderUpcoming({ today, shown }) {
 
 // ----------------------------------------------------------------------------
 // Payments: what the recurring payments (vault.md#recurring) of the bank
-// accounts in the filter (`bankScope`; under a topic, the recurring
-// payments in it, by their own topics) are due to pay or bring -- the
+// accounts in the filter (`bankScope`; under a topic or a person, the
+// recurring payments in it, `recurringPaymentMatches`) are due to pay or bring -- the
 // running ones' missed occurrences first, Overdue, then those no transaction
 // pays yet to the end of next month (`expectedOf`, `horizonOf`), soonest
 // first -- over the newest transactions in the filter, transfers between the
@@ -335,7 +335,7 @@ function renderPayments({ today }) {
   const scope = bankScope(filter);
   const horizon = horizonOf(scope.accounts, today);
   const recurringPayments = recurringPaymentsIn(new Set(scope.accounts.map(doc => doc.id)))
-    .filter(doc => inTopics(topicsOf(doc), filter.topics));
+    .filter(doc => recurringPaymentMatches(doc, filter));
   const missed = recurringPayments.filter(doc => !recurringPaymentEnded(doc, today))
     .flatMap(doc => occurrences(doc).filter(entry => entry.state === 'missed')
       .map(entry => ({ recurringPayment: doc, day: entry.day, amount: amountOn(doc, entry.day) ?? 0 })))

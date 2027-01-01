@@ -1,9 +1,10 @@
 // The filter bar (ui.md#filter-bar), the line above every lens: after the words
 // box (features/words.js) a chip per criterion -- the topics, the sources, each
-// label, the dates, the types -- each name with an x, then the "+" that offers
-// more, and Clear filters. What the lens doesn't follow (`lensFollows`) stays,
-// faint. On a line too short for them the chips collapse into "3 filters",
-// whose menu takes them out again, one by one, and its x all of them.
+// label, the dates, the types, the people, each thing an entry has -- each name
+// with an x, then the "+" that offers more, and Clear filters. What the lens
+// doesn't follow (`lensFollows`) stays, faint. On a line too short for them the
+// chips collapse into "3 filters", whose menu takes them out again, one by one,
+// and its x all of them.
 
 import { $, newEl, oncePerFrame } from '../core/dom.js';
 import { DAY_MONTH_YEAR, addDays, compareText, localDay, parseDate } from '../core/format.js';
@@ -12,6 +13,8 @@ import { kindIcon } from '../model/blueprint.js';
 import { datesKey, datesText, inDates, namedDates } from '../model/dates.js';
 import { NO_TOPIC, entities, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
 import { failedBy, lensFilter, lensFollows } from '../model/filter.js';
+import { HAS } from '../model/has.js';
+import { namedIn } from '../model/named.js';
 import { NO_FILTER, store } from '../model/state.js';
 import { TASK_STATES, TYPES, ownTypes, typeName, typesOf } from '../model/types.js';
 import { drawRows } from '../ui/field.js';
@@ -27,7 +30,8 @@ const addBtn = $('filter-add-btn');
 const foldedBtn = $('filter-folded-btn');
 const clearBtn = $('filter-clear-btn');
 
-const KINDS = ['topics', 'sources', 'labels', 'dates', 'types'];
+const KINDS = ['topics', 'sources', 'labels', 'dates', 'types', 'people', 'has'];
+const ALL_OF_THEM = new Set(['labels', 'has']); // each narrows further
 
 // ----------------------------------------------------------------------------
 function render() {
@@ -39,6 +43,8 @@ function render() {
     ...labels.map((chip, i) => [`label:${filter.labels[i]}`, unused(chip, 'labels')]),
     ...orChip('dates'),
     ...orChip('types'),
+    ...orChip('people'),
+    ...pickedEntries('has').map(entry => chipOf('has', entry.id, [entry])),
   ];
   drawRows(chipsEl, rows, render);
   chipsEl.hidden = !rows.length;
@@ -58,6 +64,9 @@ const labelEntry = label => ({ id: label, name: label });
 const dateEntry = ({ name, dates }) => ({ id: datesKey(dates), name, dates });
 const typeEntry = id => ({ id, name: typeName(id), icon: typeIcon(id) });
 
+const personEntry = id => ({ id, name: entities.get(id)?.title || t('untitled'), icon: KIND_ICONS.contact.icon });
+const hasEntry = id => ({ id, name: HAS.get(id).name, stop: t('filter.remove') });
+
 // The ids of what is picked of `kind`; the dates are one, by their key.
 function pickedIds(kind) {
   const { [kind]: picked } = store.getState().filter;
@@ -68,24 +77,29 @@ function pickedEntries(kind) {
   const picked = pickedIds(kind);
   if (kind === 'dates') return picked.map(id => ({ id, name: datesText(store.getState().filter.dates), icon: KIND_ICONS.calendar.icon, stop: t('filter.remove') }));
   if (kind === 'sources') return vaultSources().filter(({ key }) => picked.includes(key)).map(sourceEntry);
-  return picked.map({ topics: topicEntry, labels: labelEntry, types: typeEntry }[kind]);
+  return picked.map({ topics: topicEntry, labels: labelEntry, types: typeEntry, people: personEntry, has: hasEntry }[kind]);
 }
 
 // The row of the one chip of what is picked of `kind`: any of them, or the
 // dates.
 function orChip(kind) {
   const picked = pickedEntries(kind);
-  if (!picked.length) return [];
+  return picked.length ? [chipOf(kind, '', picked)] : [];
+}
+
+// The row of a chip of `entries`, "or" between them; `id` tells it from
+// another of its kind.
+function chipOf(kind, id, entries) {
   const chip = newEl('span', 'chip');
-  picked.forEach(({ id, name, icon, stop = stopTitle(name) }, i) => {
+  entries.forEach(({ id, name, icon, stop = stopTitle(name) }, i) => {
     if (i) chip.append(newEl('span', 'chip__or', t('filter.or')));
     const one = newEl('span', 'chip__one');
     const nameEl = newEl('span', '', name);
     nameEl.title = name;
-    one.append(iconEl(icon), nameEl, chipRemove(stop, () => toggle(kind, id), `${kind}:${id}`));
+    one.append(...(icon ? [iconEl(icon)] : []), nameEl, chipRemove(stop, () => toggle(kind, id), `${kind}:${id}`));
     chip.append(one);
   });
-  return [[kind, unused(chip, kind)]];
+  return [`${kind}:${id}`, unused(chip, kind)];
 }
 
 function unused(chip, kind) {
@@ -117,18 +131,22 @@ $('filter-folded-remove').addEventListener('click', () => selectFilter({ ...NO_F
 addBtn.addEventListener('click', () => openMenu(addBtn, false));
 foldedBtn.addEventListener('click', () => openMenu(foldedBtn, true));
 
-// The lists of the menu, `separator` over a group of them; those with entries.
+// The lists of the menu, in groups; those with entries.
 function listsOf(labels) {
   return [
-    { kind: 'topics', name: t('sidebar.topics'), entries: [...topicsInOrder().map(({ id }) => topicEntry(id)), topicEntry(NO_TOPIC)] },
-    { kind: 'sources', name: t('sidebar.sources'), entries: vaultSources().map(sourceEntry) },
-    { kind: 'labels', name: t('panel.labels'), entries: labels.map(labelEntry) },
-    { kind: 'dates', name: t('filter.dates'), entries: namedDates(new Date()).map(dateEntry) },
-    { kind: 'types', name: t('filter.types'), entries: [...TYPES.keys()].map(typeEntry) },
-    { kind: 'types', name: t('types.documents'), entries: ownTypes().map(typeEntry), separator: true },
-    { kind: 'types', name: t('types.tasks'), entries: [...TASK_STATES.keys()].map(typeEntry) },
+    { kind: 'topics', name: t('sidebar.topics'), entries: [...topicsInOrder().map(({ id }) => topicEntry(id)), topicEntry(NO_TOPIC)], group: 1 },
+    { kind: 'sources', name: t('sidebar.sources'), entries: vaultSources().map(sourceEntry), group: 1 },
+    { kind: 'labels', name: t('panel.labels'), entries: labels.map(labelEntry), group: 1 },
+    { kind: 'dates', name: t('filter.dates'), entries: namedDates(new Date()).map(dateEntry), group: 1 },
+    { kind: 'types', name: t('filter.types'), entries: [...TYPES.keys()].map(typeEntry), group: 1 },
+    { kind: 'people', name: t('filter.people'), entries: contactsByName().map(({ doc_id }) => personEntry(doc_id)), group: 2 },
+    { kind: 'types', name: t('types.documents'), entries: ownTypes().map(typeEntry), group: 2 },
+    { kind: 'types', name: t('types.tasks'), entries: [...TASK_STATES.keys()].map(typeEntry), group: 2 },
+    { kind: 'has', name: t('filter.has'), entries: [...HAS.keys()].map(hasEntry), group: 3 },
   ].filter(({ kind, entries }) => lensFollows(kind) && entries.length);
 }
+
+const contactsByName = () => [...entities.values()].filter(doc => doc.kind === 'contact').sort((a, b) => compareText(a.title ?? '', b.title ?? ''));
 
 function openMenu(anchor, folded) {
   const { filter } = store.getState();
@@ -136,13 +154,13 @@ function openMenu(anchor, folded) {
   const itemOf = kind => ({ id, name, icon, dates }) => {
     const n = counts[kind].get(id) ?? 0;
     const checked = pickedIds(kind).includes(id);
-    // a label narrows further, so one without an entry would leave nothing
-    return { label: name, icon, checked, hint: lensFollows(kind) ? String(n) : '', dim: kind === 'labels' && !n && !checked, run: () => toggle(kind, id, dates) };
+    // what narrows further and has no entry would leave nothing
+    return { label: name, icon, checked, hint: lensFollows(kind) ? String(n) : '', dim: ALL_OF_THEM.has(kind) && !n && !checked, run: () => toggle(kind, id, dates) };
   };
   const lists = listsOf([...new Set([...counts.labels.keys(), ...filter.labels])].sort(compareText))
-    .map(({ kind, name, entries, separator = false }) => {
+    .map(({ kind, name, entries, group }, i, all) => {
       const items = entries.map(itemOf(kind));
-      return { label: name, separator, items: kind === 'dates' ? [...items, ...dayItems(anchor)] : items };
+      return { label: name, separator: i > 0 && group !== all[i - 1].group, items: kind === 'dates' ? [...items, ...dayItems(anchor)] : items };
     });
   const picked = folded ? KINDS.flatMap(kind => pickedEntries(kind).map(itemOf(kind))) : [];
   const items = lists.length === 1 && !folded ? lists[0].items
@@ -185,12 +203,13 @@ function askDay({ label, dayLabel, shown, datesOf }, anchor) {
 }
 
 // How many entities each entry of the menu would show: a topic, a source,
-// dates or a type alone in place of those picked, a label besides them; by
-// what the lens follows.
+// dates, a type or a person alone in place of those picked, a label or what an
+// entry has besides them; by what the lens follows.
 function countsIn() {
   const filter = lensFilter();
   const counts = Object.fromEntries(KINDS.map(kind => [kind, new Map()]));
   const ranges = new Map([...namedDates(new Date()), ...(filter.dates ? [filter] : [])].map(({ dates }) => [datesKey(dates), dates]));
+  const peopleIn = doc => [...(doc.kind === 'contact' ? [doc] : []), ...namedIn(doc)].map(({ doc_id }) => doc_id);
   const count = (kind, id, n = 1) => counts[kind].set(id, (counts[kind].get(id) ?? 0) + n);
   for (const doc of entities.values()) {
     const failed = failedBy(doc, filter);
@@ -202,6 +221,8 @@ function countsIn() {
     if (passes('sources')) count('sources', sourceKeyOf(doc));
     if (passes('dates')) for (const [id, dates] of ranges) if (inDates(doc.date, dates)) count('dates', id);
     if (passes('types')) for (const id of typesOf(doc)) count('types', id);
+    if (passes('people')) for (const id of peopleIn(doc)) count('people', id);
+    if (!failed.length && lensFollows('has')) for (const [id, { holds }] of HAS) if (holds(doc)) count('has', id);
     for (const label of doc.labels ?? []) count('labels', label, failed.length ? 0 : 1);
   }
   return counts;
@@ -221,7 +242,10 @@ function fit() {
 const resized = new ResizeObserver(oncePerFrame(fit));
 for (const el of [barEl, ...barEl.children]) resized.observe(el);
 
+// the names of the people picked, which an edit may change
+const contactNames = ({ filter }) => filter.people.map(id => entities.get(id)?.title).join('\n');
+
 store.subscribe([
   state => state.filter, state => state.words, state => state.selected_lens,
-  state => state.topics_rev, state => state.watches_rev, state => state.accounts_rev,
+  state => state.topics_rev, contactNames, state => state.watches_rev, state => state.accounts_rev,
 ], render);

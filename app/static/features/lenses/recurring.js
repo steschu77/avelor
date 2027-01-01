@@ -1,6 +1,6 @@
 // The Bank lens's Recurring view (ui.md#bank): the fixed costs. The recurring
 // payments (vault.md#recurring) of the accounts in the scope -- under a
-// topic, those in it -- by category, income first, then the costs, the
+// topic or a person, those in it -- by category, income first, then the costs, the
 // largest first; each its schedule, its amount each time, a month's and a
 // year's (`perYear`, model/bank.js), and what is wrong with it (missed and
 // off occurrences, `occurrences`). Over them, a month's income, fixed costs
@@ -11,24 +11,22 @@
 import { newEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_SHORT_MONTH, parseDate, signedAmount } from '../../core/format.js';
 import { t } from '../../core/text.js';
-import { amountOn, cents, occurrences, perYear, recurringPaymentEnded, recurringPaymentsIn, statementsEnd } from '../../model/bank.js';
-import { inTopics, topicsOf } from '../../model/entities.js';
+import { amountOn, cents, occurrences, perYear, recurringPaymentEnded, recurringPaymentMatches, recurringPaymentsIn, statementsEnd } from '../../model/bank.js';
 import { KIND_ICONS, iconEl } from '../../ui/icons.js';
 import { stat, stats } from '../../ui/page.js';
 import { scheduleText } from '../panel/schedule-field.js';
 
-// The recurring payments of `accounts` (entities) in any of the filter's topics
-// `picked`, by their own (`inTopics`): the running ones
-// and the ended ones, each `{ recurringPayment, amount, month, year,
+// The recurring payments of `accounts` (entities) in `filter`
+// (`recurringPaymentMatches`): the running ones and the ended ones, each `{ recurringPayment, amount, month, year,
 // occurrences }` -- the amount as of today and its sums, null for a schedule
 // the page doesn't read; a running one's occurrences (`occurrences`).
-export function recurringOf(accounts, picked) {
+export function recurringOf(accounts, filter) {
   const today = new Date();
   const ids = new Set(accounts.map(doc => doc.id));
   const current = [];
   const ended = [];
   for (const recurringPayment of recurringPaymentsIn(ids)) {
-    if (!inTopics(topicsOf(recurringPayment), picked)) continue;
+    if (!recurringPaymentMatches(recurringPayment, filter)) continue;
     const amount = amountOn(recurringPayment, today) ?? 0;
     const times = perYear(recurringPayment);
     const entry = { recurringPayment, amount, year: times == null ? null : amount * times, month: times == null ? null : (amount * times) / 12 };

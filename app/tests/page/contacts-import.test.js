@@ -2,7 +2,7 @@ import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { keepAliases } from '../../static/model/entities.js';
 import { circleOfLabels, importOf, labelsOfNews, reviewOf, tickedFirst, waitingCount } from '../../static/model/contacts-import.js';
-import { phoneKey } from '../../static/model/people.js';
+import { phoneKey } from '../../static/model/named.js';
 
 const contact = (id, title, fields = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields } });
 const google = (resource, title, contact = {}, more = {}) => ({
