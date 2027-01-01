@@ -187,15 +187,15 @@ let chatsMade = 0;
 
 // A chat in `el`, which gets the markup of index.html's template. `inLens`:
 // it is about a topic or the whole vault (the lens's, the panel's), so a
-// reply's task links to nothing; `headed`: a head over it has the title, and
-// nothing else says what it is about, so its chips say all of it;
+// reply's task is in that topic, or in none; `headed`: a head over it has the
+// title, and nothing else says what it is about, so its chips say all of it;
 // `onSwitch(id)`: the user picked a conversation in the switcher, or a new
 // one (null); `onBegun(id)`: a first message has made the conversation shown.
 // Returns what its owner drives it with:
 // `show` (what it is about), `openChat`, `begun` (whether it shows a
 // conversation, or the first message of one is typed or being sent), `focus`
-// (the input), `scrollToEnd`, `shown` (it is on screen again) and `update`
-// (the vault has changed).
+// (the input), `opened` (the conversation shown, or null), `scrollToEnd`,
+// `shown` (it is on screen again) and `update` (the vault has changed).
 export function createChat(el, { inLens = false, headed = false, onSwitch = null, onBegun = null } = {}) {
   const channel = `chat_open:${++chatsMade}`; // two chats may open one at once
   el.append($('chat-template').content.cloneNode(true));
@@ -432,7 +432,7 @@ export function createChat(el, { inLens = false, headed = false, onSwitch = null
   // Save as document: the reply of `node` becomes a document -- its markdown
   // the body, titled by its first line, linked to what the conversation is
   // about and in its topics (`topicsFor`), or only in the topic it is
-  // about. The conversation stays; the reply notes the document.
+  // about, if any. The conversation stays; the reply notes the document.
   function assistantSaveReply(node) {
     const content = node.content.trim();
     const saved = assistantSaved.get(node.id);
@@ -441,7 +441,8 @@ export function createChat(el, { inLens = false, headed = false, onSwitch = null
     const item = about.includes(assistantItem) ? assistantItem : about[0] ?? null;
     const linked = item && !topics.has(item) && linkTarget(item) ? item : null;
     const title = assistantTitleOf(content) || assistantConversation?.title || t('chat.assistant_reply');
-    const args = { roles: { document: { type: 'note' } }, title, content, topics: topicsFor(linked) };
+    const inTopics = linked ? topicsFor(linked) : [item].filter(id => topics.has(id));
+    const args = { roles: { document: { type: 'note' } }, title, content, topics: inTopics };
     if (linked) args.linked_to = linked;
     if (node.personal) args.classification = 'masked';
     assistantSaved.set(node.id, { busy: true });
@@ -511,8 +512,8 @@ export function createChat(el, { inLens = false, headed = false, onSwitch = null
   // What else the conversation is about than the item it is shown with, or
   // all of it if `headed`: a chip each, which selects it, the conversation
   // staying open, with an x; then "+", which adds one. One about nothing in
-  // particular opens where it belongs then: with its topic picked, or beside
-  // its entity or thread. A new one names its topic if `headed`.
+  // particular opens where it belongs then: in the panel, or beside its entity
+  // or thread. A new one names its topic if `headed`.
   function renderAssistantAbout() {
     const id = assistantOpen;
     const doc = id ? entities.get(id) : null;
@@ -752,7 +753,7 @@ export function createChat(el, { inLens = false, headed = false, onSwitch = null
       id: message.id, el, label, body, looked, notes, role: 'assistant', actions, task, saved: null, content: '', html: null,
       personal: false, proposals: [], proposalsEl: null, message: null, doing: false,
     };
-    task.addEventListener('click', () => runAction('task.with', node.html, node.personal, inLens ? '' : undefined));
+    task.addEventListener('click', () => runAction('task.with', node.html, node.personal, inLens ? [assistantItem].filter(Boolean) : null));
     return node;
   }
 
@@ -909,6 +910,7 @@ export function createChat(el, { inLens = false, headed = false, onSwitch = null
   return {
     show,
     openChat: assistantOpenChat,
+    opened: () => assistantOpen,
     begun: () => !!(assistantOpen || assistantSend || assistantDraftText()),
     focus: options => assistantInput.focus(options),
     scrollToEnd: assistantScrollDown,

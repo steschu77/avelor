@@ -2,10 +2,10 @@
 // its icon and its description, an editor bound like any document's
 // (saving.md) while the page shows, with its pen; its facts, its own labels
 // and links; a trip's route (features/route.js) and, while its days are open,
-// its When (features/when.js); how far it is; then Missing, Next, Documents and
-// Money. A part without content isn't there. Also `leaveEditModes`, which
-// takes every editor out of edit mode, the cards' and the description
-// (closing the app, switching the vault).
+// its When (features/when.js); how far it is; then Missing, Next, Documents,
+// Money and its conversations. A part without content isn't there. Also
+// `leaveEditModes`, which takes every editor out of edit mode, the cards' and
+// the description (closing the app, switching the vault).
 
 import { $, newEl } from '../../core/dom.js';
 import { amountText, shortDate, signedAmount } from '../../core/format.js';
@@ -17,21 +17,21 @@ import { checksOf, kindIcon, kindOf } from '../../model/blueprint.js';
 import {
   beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
 } from '../../model/documents.js';
-import { topicScope, topics } from '../../model/entities.js';
+import { assistantConversations, topicScope, topics } from '../../model/entities.js';
 import { linksOf } from '../../model/links.js';
 import { store } from '../../model/state.js';
 import { addLink, removeLink, setLabels } from '../../model/structure.js';
 import { moneyOf, nextOf } from '../../model/topics.js';
 import { whenOf } from '../../model/when.js';
 import { drawRows } from '../../ui/field.js';
-import { iconEl, transactionIcon } from '../../ui/icons.js';
+import { KIND_ICONS, iconEl, transactionIcon } from '../../ui/icons.js';
 import { createEditorToolbar, toolButton } from '../../ui/toolbar.js';
 import { documentRows, factRows, gapRow, itemEl, nextRow, progressText } from '../blueprint.js';
 import { addChip, labelChips, linkChip } from '../chips.js';
 import { linkMenuChip, showTextLinkMenu } from '../linked.js';
 import { leaveCardEditMode } from '../panel/panel.js';
 import { routeEls } from '../route.js';
-import { openLink, selectLens, selectTransaction } from '../selection.js';
+import { openLink, selectDocument, selectLens, selectTransaction } from '../selection.js';
 import { whenEls } from '../when.js';
 import { invalidateLenses } from './registry.js';
 
@@ -183,10 +183,12 @@ export function renderTopicPage(topic) {
     documents: [t('types.documents'), block?.documents?.length ? documentRows(ctx, checks.missing) : []],
   };
   const money = moneyOf(id, block);
+  const conversations = assistantConversations(id).map(conversationRow);
+  const part = (name, title, rows) => (rows.length ? [[`${id}:${name}`, partEl(name, title, rows.length, rows)]] : []);
   drawRows(partsEl, [
-    ...Object.entries(parts).filter(([, [, rows]]) => rows.length)
-      .map(([part, [name, rows]]) => [`${id}:${part}`, partEl(part, name, rows.length, rows)]),
+    ...Object.entries(parts).flatMap(([name, [title, rows]]) => part(name, title, rows)),
     ...(money ? [[`${id}:money`, moneyEl(money)]] : []),
+    ...part('conversations', t('types.conversations'), conversations),
   ], render);
 
   if (id !== drawnId) pageEl.scrollTop = 0;
@@ -253,4 +255,13 @@ function moneyEl({ budget, spent, year, sum, newest }) {
   const note = budget ? t('count.of_total', { at: amountText(spent), n: amountText(budget) })
     : year ? t('topics.year_sum', { year: String(year), amount: signedAmount(sum) }) : signedAmount(sum);
   return partEl('money', t('topics.money'), null, rows, note);
+}
+
+// A conversation with the assistant about the topic, which opens in the panel,
+// or beside the entry it is about too.
+function conversationRow(doc) {
+  return itemEl(KIND_ICONS.conversation.icon, doc.title || t('untitled'), null, {
+    action: newEl('span', 'bp__sum', doc.date ? shortDate(doc.date) : ''),
+    open: () => selectDocument(doc.doc_id),
+  });
 }

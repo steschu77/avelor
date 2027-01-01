@@ -298,10 +298,15 @@ export function isAiConversation(doc) {
 }
 
 // Whether `doc` is such a conversation about topics only or nothing in
-// particular: the Assistant lens shows it, or in another lens the panel, as a
-// chat of its own.
-export function isLensConversation(doc) {
+// particular: a chat of its own, which the panel shows.
+export function isOwnChat(doc) {
   return isAiConversation(doc) && (doc.linked_to ?? []).every(id => topics.has(id));
+}
+
+// Whether `doc` is one about nothing in particular, over the whole vault: the
+// Assistant lens's, which shows it while it is open.
+export function isLensChat(doc) {
+  return isAiConversation(doc) && !doc.linked_to?.length;
 }
 
 // What the conversation `doc` opens beside: the first entity or thread it is

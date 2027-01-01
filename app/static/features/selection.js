@@ -8,7 +8,7 @@ import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { isLink } from '../editor/links.js';
 import { savePrefs, showError, store } from '../model/state.js';
-import { entities, isLensConversation, threads, topicScope, topics } from '../model/entities.js';
+import { entities, isOwnChat, threads, topics } from '../model/entities.js';
 import { transactionById } from '../model/bank.js';
 import { calendarDayOf } from '../model/calendar.js';
 import { dayShows, setSelection } from '../model/selection.js';
@@ -30,23 +30,14 @@ export function selectFilter(patch) {
 // standalone. The calendar's panel shows a day: an entity it lists is
 // focused there, an event of the calendar selects its (first) day and an
 // open task its due day, and anything else is shown in the Documents lens.
-// An AI conversation about a topic or nothing opens in the panel in every
-// lens (features/panel/chat-view.js) but the Assistant's, which shows it,
-// its topic picked.
+// An AI conversation about a topic or nothing opens in the panel, the lens
+// staying (features/panel/chat-view.js); one about nothing, in the Assistant
+// lens, there.
 export function selectDocument(doc_id, thread_id = null) {
-  const doc = entities.get(doc_id);
-  if (isLensConversation(doc) && store.getState().selected_lens === 'assistant') showItsLens(doc);
-  selectInLens(doc_id, thread_id);
-}
-
-// Selects an entity as `selectDocument` does, the filter staying as it is
-// for such a conversation too: in Documents, where it was asked for, and on
-// start.
-export function selectInLens(doc_id, thread_id = null) {
   const { selected_lens, selected_new } = store.getState();
   const doc = entities.get(doc_id);
   const also = {};
-  if (selected_lens === 'calendar' && selected_new !== doc_id && !dayShows(doc_id) && !isLensConversation(doc)) {
+  if (selected_lens === 'calendar' && selected_new !== doc_id && !dayShows(doc_id) && !isOwnChat(doc)) {
     const day = calendarDayOf(doc);
     if (day) return selectDay(day, doc_id);
     also.selected_lens = 'documents';
@@ -80,7 +71,7 @@ export function selectLeg(ids) {
 // to the day.
 export function selectDay(selected_day, doc_id = null) {
   openPanel();
-  const chat = isLensConversation(entities.get(store.getState().selected_entity));
+  const chat = isOwnChat(entities.get(store.getState().selected_entity));
   setSelection({
     selected_day,
     ...(doc_id ? { selected_entity: doc_id } : { selected_new: null, selected_chat: null }),
@@ -117,21 +108,6 @@ export function documentsIfCalendar() {
 export function selectLens(selected_lens) {
   closeVaultArea();
   store.setState({ selected_lens });
-}
-
-// The topic the Assistant lens shows its conversation `doc` with: the one
-// picked if it is about that, else the first it is about, or none (null).
-export function itsTopic(doc) {
-  const linked = doc.linked_to ?? [];
-  return linked.includes(topicScope()) ? topicScope() : linked[0] ?? null;
-}
-
-// The Assistant lens for its conversation `doc`, its topic picked
-// (`itsTopic`).
-export function showItsLens(doc) {
-  const topic = itsTopic(doc);
-  if (topic !== topicScope()) selectFilter({ selected_topic: topic });
-  selectLens('assistant');
 }
 
 // Open a link clicked in a preview (an editor's `onLinkClick`, a reply of
@@ -204,7 +180,7 @@ export function restoreSelection(reveal) {
     if (selected_entity || selected_thread) {
       remember([selected_entity, selected_thread]); // selected meanwhile
     } else if (entities.has(entity)) {
-      selectInLens(entity, thread || null);
+      selectDocument(entity, thread || null);
       reveal(entity);
     } else if (threads.has(thread)) {
       selectById(thread);

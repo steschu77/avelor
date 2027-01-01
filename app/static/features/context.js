@@ -8,7 +8,7 @@
 import { runAction } from '../core/actions.js';
 import { $, newEl } from '../core/dom.js';
 import { t } from '../core/text.js';
-import { entities, isLensConversation } from '../model/entities.js';
+import { entities, isLensChat, isOwnChat } from '../model/entities.js';
 import { coveredMode, dayShows } from '../model/selection.js';
 import { store } from '../model/state.js';
 import { tabStrip, tieTab } from '../ui/tab-strip.js';
@@ -83,11 +83,12 @@ export function openLinkedTab(doc_id) {
 // A card's Ask: the Conversation tab beside the card, the panel
 // half-open (`panel_size: 'chat'`; at full width it stays so), the input
 // focused. Pressed while the chat is open, it goes back to the normal panel.
-// A conversation about a topic or nothing is the chat itself: in the
-// Assistant lens it opens there, else in the panel.
+// A conversation about a topic or nothing is the chat itself, in the panel;
+// one about nothing, in the Assistant lens, there.
 export function toggleCardChat(doc_id) {
-  if (isLensConversation(entities.get(doc_id))) {
-    if (store.getState().selected_lens === 'assistant') runAction('chat.in_lens', doc_id);
+  const doc = entities.get(doc_id);
+  if (isOwnChat(doc)) {
+    if (isLensChat(doc) && store.getState().selected_lens === 'assistant') runAction('chat.in_lens', doc_id);
     else selectDocument(doc_id);
     return;
   }

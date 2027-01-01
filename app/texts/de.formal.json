@@ -34,7 +34,6 @@
   "ai.tick_then_pick": "Für {feature} haken Sie unter KI-Modelle ein Modell an und wählen es dann.",
   "ai.unpriced_under_limit": "{model} hat keinen bekannten Preis, daher kann das Ausgabenlimit es nicht zählen; wählen Sie ein anderes Modell.",
   "assistant.placeholder": "Fragen Sie etwas …",
-  "assistant.scope_title": "Wählen Sie ein Thema, um dazu zu fragen; die anderen Filter gelten hier nicht",
   "bank.choose_folder": "Wählen Sie zuerst den Ordner mit den Kontoauszügen des Kontos.",
   "bank.choose_type": "Wählen Sie die Art des Kontos.",
   "bank.enter_name": "Geben Sie den Namen des Kontos ein.",

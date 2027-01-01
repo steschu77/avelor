@@ -38,7 +38,7 @@ import { drawRows, editTextInPlace, penButton } from '../../ui/field.js';
 import {
   MEMBER_DRAG, attachDropZone, endDragPreview, startDragPreview,
 } from '../../ui/dropzone.js';
-import { documentsIfCalendar, openLink, openOriginal, selectById, selectDocument, selectInLens, selectTransaction } from '../selection.js';
+import { documentsIfCalendar, openLink, openOriginal, selectById, selectDocument, selectTransaction } from '../selection.js';
 import { addChip, labelChips, linkChip, linkTarget, taskTag, topicChips } from '../chips.js';
 import { cardActions, cardMenu, renderCardActions } from './card-menu.js';
 import { showPanelChat } from './chat-view.js';
@@ -149,7 +149,7 @@ function deleteEntity(doc_id, thread_id) {
   const said = n ? t('undo.delete_with_subtasks', { title, n }) : t('undo.delete_entity', { title });
   const group = newGroup('delete');
   structureCall('delete_entity', { id: doc_id }, selectionWithout(doc_id, thread_id), group).then(() =>
-    informUndoable(said, group, { after: () => selectInLens(doc_id, thread_id) }));
+    informUndoable(said, group, { after: () => selectDocument(doc_id, thread_id) }));
 }
 
 // ----------------------------------------------------------------------------

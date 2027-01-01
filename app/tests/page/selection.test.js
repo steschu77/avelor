@@ -43,12 +43,14 @@ test('the panel shows what is selected', () => {
     [{ selected_entity: 'letter', selected_new: 'gone' }, 'document'],
     [{ selected_entity: 'open' }, 'chat'],
     [{ selected_entity: 'roof', selected_lens: 'calendar' }, 'chat'],
-    [{ selected_entity: 'roof', selected_lens: 'assistant' }, 'document'],
+    [{ selected_entity: 'open', selected_lens: 'assistant' }, 'document'],
+    [{ selected_entity: 'roof', selected_lens: 'assistant' }, 'chat'],
     [{ selected_entity: 'roof', selected_new: 'note' }, 'new'],
     [{ selected_entity: 'asked' }, 'document'],
     [{ selected_chat: '' }, 'chat'],
     [{ selected_chat: 'house', selected_lens: 'calendar' }, 'chat'],
-    [{ selected_chat: 'house', selected_lens: 'assistant' }, 'none'],
+    [{ selected_chat: 'house', selected_lens: 'assistant' }, 'chat'],
+    [{ selected_chat: '', selected_lens: 'assistant' }, 'none'],
   ]) equal([selection, panelMode({ ...NOTHING, ...selection })], [selection, mode]);
 });
 

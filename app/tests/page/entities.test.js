@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { entity, vault } from './vault.js';
 import {
-  NO_TOPIC, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isLensConversation, knownThreads, likelyFirst, matchesFilter, me, parseContact,
+  NO_TOPIC, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isLensChat, isOwnChat, knownThreads, likelyFirst, matchesFilter, me, parseContact,
   sourceKeyOf, threadMatchesFilter, threadMembers, threadOf, threadTopics, topicNames, topicScope, topics, topicsFor,
   topicsInOrder, topicsOf, watches,
 } from '../../static/model/entities.js';
@@ -151,7 +151,7 @@ test('the conversations with an AI on an entity, the newest first', () => {
     chat('5', '2027-07-10', { linked_to: [] }), topic('house'), chat('6', '2027-07-08', { linked_to: ['house'] }),
   );
   equal(['letter', null, 'house'].map(item => ids(assistantConversations(item))), [['3', '2', '1'], ['5'], ['6']]);
-  equal([...entities.values()].filter(isLensConversation).map(doc => doc.doc_id), ['5', '6']);
+  equal([isOwnChat, isLensChat].map(of => [...entities.values()].filter(of).map(doc => doc.doc_id)), [['5', '6'], ['5']]);
 });
 
 test('a contact of the vault, one named with an email, and one as written', () => {

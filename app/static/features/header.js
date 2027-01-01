@@ -16,12 +16,13 @@ import { nextOf } from '../model/topics.js';
 import { iconEl } from '../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { drawRows, editTextInPlace } from '../ui/field.js';
-import { selectFilter, selectLens } from './selection.js';
+import { selectFilter } from './selection.js';
 import { chipRemove, labelChips } from './chips.js';
 import { BLUEPRINTS, checksOf, factsOf, kindOf, withBlueprint } from '../model/blueprint.js';
 import { tripLine } from '../model/trip.js';
 import { factText } from './facts.js';
 import { leaveEditModes, linkPick, showTopicPage } from './lenses/topic-page.js';
+import { askAbout } from './panel/chat-view.js';
 import { renameSelected } from './panel/panel.js';
 import { showLinkMenu } from './linked.js';
 import { vaultSources } from './sources.js';
@@ -241,11 +242,11 @@ store.subscribe(
     if (topic) titled(topicMoreBtn, t('menu.actions', { name: topic.name || t('untitled') }));
   });
 
-// Ask, the Assistant lens about the topic (features/lenses/assistant.js),
-// from every other lens: marked with a dot and titled with how many, as a
-// card's is, while there are conversations about it.
+// Ask, the topic's newest conversation in the panel, or a new one about it
+// (`askAbout`): marked with a dot and titled with how many, as a card's is,
+// while there are conversations about it.
 const topicAskBtn = $('topic-ask-btn');
-topicAskBtn.addEventListener('click', () => selectLens('assistant'));
+topicAskBtn.addEventListener('click', () => askAbout(topicScope()));
 const renderTopicAsk = oncePerFrame(() => {
   const count = topicAskBtn.hidden ? 0 : assistantConversations(topicScope()).length;
   topicAskBtn.toggleAttribute('data-conversations', count > 0);
@@ -253,8 +254,8 @@ const renderTopicAsk = oncePerFrame(() => {
   else topicAskBtn.removeAttribute('title');
 });
 store.subscribe(
-  [topicScope, state => state.selected_lens, state => state.entities_rev],
-  ([topic, selected_lens]) => {
-    topicAskBtn.hidden = !topic || selected_lens === 'assistant';
+  [topicScope, state => state.entities_rev],
+  ([topic]) => {
+    topicAskBtn.hidden = !topic;
     renderTopicAsk();
   });

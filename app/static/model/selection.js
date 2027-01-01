@@ -5,7 +5,7 @@
 // panel and picks the lens, is features/selection.js.
 
 import { transactionOf } from './bank.js';
-import { entities, isLensConversation, threadOf, threads } from './entities.js';
+import { entities, isLensChat, isOwnChat, threadOf, threads } from './entities.js';
 import { store } from './state.js';
 
 // The store's keys of the selection.
@@ -57,7 +57,10 @@ export function panelMode({
   if (selected_new && entities.has(selected_new)) {
     return 'new';
   }
-  if (selected_lens !== 'assistant' && (selected_chat !== null || isLensConversation(entities.get(selected_entity)))) {
+  const conversation = entities.get(selected_entity);
+  // the Assistant lens shows its own, and the panel the card of one
+  const inLens = selected_lens === 'assistant' && (selected_chat === '' || isLensChat(conversation));
+  if (!inLens && (selected_chat !== null || isOwnChat(conversation))) {
     return 'chat';
   }
   if (selected_lens === 'calendar') {

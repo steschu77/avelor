@@ -16,7 +16,6 @@
 // takes its status (`editEntity`).
 
 import { newEl, pressable } from '../../core/dom.js';
-import { runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import {
   DAY_LONG_MONTH, DAY_MONTH, DAY_MONTH_YEAR, DAY_SHORT_MONTH, MONTH, TIME_FORMAT, WEEKDAY, addDays, compareText,
@@ -36,6 +35,7 @@ import { KIND_ICONS, transactionIcon, docIcon, iconEl } from '../../ui/icons.js'
 import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
 import { showMenu } from '../../ui/menu.js';
 import { selectTransaction, selectDocument } from '../selection.js';
+import { newConversation } from '../panel/chat-view.js';
 import { markUnread } from '../panel/schedule-field.js';
 import { renderSetup, setupDone } from './setup.js';
 
@@ -422,11 +422,11 @@ function renderFiles() {
 
 // ----------------------------------------------------------------------------
 // Recent conversations: the newest conversations with an AI, with their
-// topics; + New conversation starts one about the topic picked, else
-// about nothing, in the Assistant lens (`chat.in_lens`,
-// features/lenses/assistant.js).
+// topics; + New conversation starts one about the topic picked, in the panel,
+// else about nothing, in the Assistant lens (`newConversation`,
+// features/panel/chat-view.js).
 const CHATS_SHOWN = 4;
-const newChatBtn = toolButton('tool', t('dash.new_conversation'), '', () => runAction('chat.in_lens'));
+const newChatBtn = toolButton('tool', t('dash.new_conversation'), '', newConversation);
 
 function renderConversations() {
   const conversations = [...entities.values()]

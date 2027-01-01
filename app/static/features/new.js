@@ -179,10 +179,11 @@ function newSubtask(parent) {
 }
 
 // An assistant reply's "+ Task from this" (the `task.with` action): a task
-// for `target`, what the panel shows if not given ('' for nothing: the
-// Assistant lens's), the reply's `html` its body; `personal` (a reply showing
+// for what the panel shows, or for nothing, in `topics`, those the chat itself
+// is about; the reply's `html` is its body; `personal` (a reply showing
 // personal values) makes it `masked`. The conversation stays where it is.
-function newTaskWith(html, personal = false, target = contextTarget(store.getState())) {
-  newTaskFor(target, { html, ...(personal && { classification: 'masked' }) });
+function newTaskWith(html, personal = false, topics = null) {
+  newTaskFor(topics ? null : contextTarget(store.getState()),
+    { html, ...(personal && { classification: 'masked' }), ...(topics && { topics }) });
 }
 registerAction({ id: 'task.with', title: t('new.task_with'), run: newTaskWith });

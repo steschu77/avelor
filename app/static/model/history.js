@@ -5,7 +5,7 @@
 // made it. The page's side of it, the buttons and the keys, is
 // features/history.js.
 
-import { accounts, entities, entityById, isLensConversation, threadOf, threads, topics, watches } from './entities.js';
+import { accounts, entities, entityById, isOwnChat, threadOf, threads, topics, watches } from './entities.js';
 import { setSelection } from './selection.js';
 import { store } from './state.js';
 
@@ -64,7 +64,7 @@ function placeNow(place) {
 
 // Whether `place` is the conversation begun in the new one `before`: it takes
 // its step, so Back doesn't lead to the empty chat.
-const begunIn = (before, place) => before.selected_chat !== null && isLensConversation(entities.get(place.selected_entity));
+const begunIn = (before, place) => before.selected_chat !== null && isOwnChat(entities.get(place.selected_entity));
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

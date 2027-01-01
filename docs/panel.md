@@ -244,7 +244,7 @@ the rest.
 | Mode | When | Shows |
 |---|---|---|
 | `new` | `selected_new` is a known entity, whatever the lens | `#panel-new-view`, its card (`#new-entries`) |
-| `chat` | `selected_entity` is a conversation with the assistant about topics or nothing (`isLensConversation`), or `selected_chat` is one to begin; not in the Assistant lens | `#panel-chat-view`, the chat (`#the-chat-view`) |
+| `chat` | `selected_entity` is a conversation with the assistant about topics or nothing (`isOwnChat`), or `selected_chat` is one to begin; in the Assistant lens only one about a topic | `#panel-chat-view`, the chat (`#the-chat-view`) |
 | `day` | `selected_lens === 'calendar'` | `#panel-day-view`, its events, tasks |
 | `transaction` | `selected_transaction` is a transaction of `selected_entity`, a statement | `#panel-transaction-view`, the transaction's card (`#transaction-card`) |
 | `leg` | `selected_entity` is one of the parts of `selected_leg` | `#panel-leg-view`, the leg's head ("Leg 1 of 3 · via Frankfurt", "Springfield → Hamburg") and its parts |
@@ -292,7 +292,7 @@ several — and otherwise uses the entity's first thread in the vault
 names but that isn't in the vault — dissolved while the entity was in the
 trash — is skipped. Under the calendar lens it does more
 (`panel.md#the-day-view`), and in the Assistant lens an AI conversation
-linked to a topic or to nothing opens there (`ui.md#assistant-lens`).
+linked to nothing opens there (`ui.md#assistant-lens`).
 
 Three related but independent things happen when an entity becomes "the
 one in view":
@@ -461,6 +461,9 @@ rename, link or delete it, and under it the chat
 is the chat. What it is about stands as chips over the messages, its topic
 too.
 
+- **From a topic**: its Ask and its page's Conversations open one here
+  (`#topics`, `#topic-page`), and + New conversation, on the dashboard or in Go
+  to, starts one while a topic is picked (`newConversation`).
 - **New conversation**, in the switcher or in Go to, starts one about the same
   topic in its place (`newPanelChat`, `selected_chat`). Its first message
   makes the conversation, which is then the one selected.
@@ -470,8 +473,8 @@ too.
   as the chat needs none beside it. Expanded, the context column's Tasks and
   Linked tabs are about the conversation.
 - **In the Calendar** it covers the day until a day or an event is picked.
-- **In the Assistant lens** the lens shows the conversation, and the panel its
-  card (`ui.md#assistant-lens`).
+- **In the Assistant lens** the lens shows one about nothing, and the panel its
+  card (`ui.md#assistant-lens`); one about a topic is in the panel there too.
 - Linked to an entry or a thread, it is no longer this view's: it opens beside
   that (`besideShown`, `features/assistant/assistant.js`).
 
@@ -773,9 +776,10 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   `{topic: {leave}}`). Only a pill is a valid target (`features/sidebar.js`),
   highlighted (`.is-drop-target`) while dragged over. A card's head dragged
   out of a thread joins a topic the same way.
-- **Ask**: before the header's menu (`#topic-ask-btn`), the Assistant
-  lens about the topic (`ui.md#assistant-lens`), in every lens but that
-  one; with a card's dot, titled with how many, while there are
+- **Ask**: before the header's menu (`#topic-ask-btn`), in every lens: the
+  newest conversation about the topic and no entry, in the panel, or an empty
+  chat about it (`askAbout`, `features/panel/chat-view.js`, `#the-chat-view`), the lens
+  staying; with a card's dot, titled with how many, while there are
   conversations about it.
 - **The header's menu**: at the head's end, the pill's menu
   (`topicMenu`, `features/topics.js`), with Kind ▸ while the
@@ -836,14 +840,16 @@ isn't there:
   covered and journeys booked first, "nights 9 of 10 · journeys 2 of 3
   booked"; while a trip's days are open, what its sketch will need
   (`#route-gaps`).
-- **Missing**, **Next**, **Documents** (`#blueprint`) and **Money**, two beside
-  each other where there is room.
+- **Missing**, **Next**, **Documents** (`#blueprint`), **Money** and
+  **Conversations**, two beside each other where there is room.
 - **Money** (`moneyOf`, `model/topics.js`): the topic's transactions, those
   linked into it (`topicTransactions`, `model/bank.js`), transfers between the
   vault's accounts left out. Its head says how much of the budget is spent,
   over a bar, else the sum of the year of the newest transaction ("2026:
   −545.00"); under it the four newest, each opening its card, and Show in Bank,
   where the topic is the filter.
+- **Conversations**: those with the assistant linked to the topic, the newest
+  first, each opening in the panel, or beside the entry it is about too.
 
 ### A topic's blueprint <a id="blueprint"></a>
 

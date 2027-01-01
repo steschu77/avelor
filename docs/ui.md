@@ -320,8 +320,9 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 - **Recent**: the six newest dated entities that aren't events,
   tasks, calendars, task lists or conversations with an AI.
 - **Recent conversations**: the four newest conversations with an AI, with their
-  topics; + New conversation in the head starts one in the Assistant
-  lens (`#assistant-lens`), about the topic picked if one is.
+  topics; + New conversation in the head starts one about the topic picked, in
+  the panel (`panel.md#the-chat-view`), else one about nothing, in the Assistant
+  lens (`#assistant-lens`; `newConversation`, `features/panel/chat-view.js`).
 
 The cards (`features/dashboard/cards.js`) are drawn by the lens
 (`features/dashboard/dashboard.js`), again when what they show changes,
@@ -337,30 +338,24 @@ know is dropped, a card they don't name joins at the end.
 
 ### Assistant <a id="assistant-lens"></a>
 
-`features/lenses/assistant.js`: a chat with the assistant about the
-topic picked in the vault panel, else about nothing in particular, over
-the whole vault, with all a card's chat has
+`features/lenses/assistant.js`: a chat with the assistant about nothing in
+particular, over the whole vault, with all a card's chat has
 (`assistant.md#conversations`), as a column in the middle of the lens.
 
-- **Its conversations** are those linked to that topic, else those
-  linked to nothing: the switcher lists them, and a new one is linked like
-  them, and in the topic (`vault.md#conversation`). The newest shows at
-  first, once the vault is read, unless a question was begun meanwhile;
-  another topic picked, the one last shown for it. One about an entity or
-  a thread opens beside its card instead.
-- **What it is about** stands in the lens head: this topic, whose name
-  is there too, or the whole vault, with All Topics and No topic. The
-  vault panel's other filters don't apply, and their chips are hidden. What
-  the model looks up
-  (`assistant.md#tools`) is the whole vault's either way.
-- **Selected in the lens**, through Go to or a link, such a conversation opens
-  there, its topic picked, or All Topics (`selectDocument`,
-  `showItsLens`), its own card in the panel, to rename or
-  delete it. In any other lens it opens in the panel, and the lens stays
-  (`panel.md#the-chat-view`). The selection restored on start leaves the
-  topic as it is (`selectInLens`). A
+- **Its conversations** are those linked to nothing (`isLensChat`,
+  `model/entities.js`): the switcher lists them, and a new one is linked to
+  nothing too (`vault.md#conversation`). The newest shows at first, once the
+  vault is read, unless a question was begun meanwhile. One about a topic is in
+  the panel, from the topic's Ask or its page (`panel.md#topics`); one about an
+  entity or a thread opens beside its card.
+- **No filter** applies, the topic neither, and the chips of the others are
+  hidden.
+- **Selected in the lens**, through Go to or a link, one of its conversations
+  opens there, its own card in the panel, to rename or delete it. In any other
+  lens it opens in the panel, and the lens stays (`panel.md#the-chat-view`). A
   conversation picked in the switcher takes the place of the one whose
-  card the panel shows (`switched`).
+  card the panel shows (`switched`). Linked to a topic or an entry, it leaves
+  the lens, which shows its newest.
 - **A source** in a reply opens as its card in the panel, the reply
   beside it; that card's Ask opens the card's own chat.
 - Shown, the lens is at the chat's end, the focus in its input.
@@ -878,7 +873,7 @@ of the others.
   Money Pit", an entry's or a topic's. Undo takes that step back alone (`undo` with its
   group, `saving.md#undo`): if another came after it, nothing is undone,
   and the bar says so; an entry deleted comes back selected, in the lens
-  shown (`selectInLens`), the filter as it is. A link added or removed
+  shown (`selectDocument`), the filter as it is. A link added or removed
   shows on the card and is no message. Import contacts' message has Show
   before Undo, which opens People.
 - What needs a vault while none is open says so the same way, with New
@@ -1249,7 +1244,7 @@ the days as they were.
 | B2 | Filter by source | source row → `selectSource(key)` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+8 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
-| B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectInLens` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
+| B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B7 | Back and forward | a button, Alt+Left or Alt+Right, the mouse's buttons, Go to → `go` (`model/history.js`) → `setSelection`, `openVaultOp` or `closeVaultArea` | — | the lens or page and the selection of the place; the buttons say whether there is a way |
 | B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text, by}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |

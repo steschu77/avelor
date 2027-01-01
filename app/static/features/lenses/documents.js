@@ -28,7 +28,7 @@ import { excerptNodes, markedNodes } from '../../ui/marks.js';
 import {
   dropTarget, endDragPreview, startDragPreview, takeMemberDrops,
 } from '../../ui/dropzone.js';
-import { markSelection, selectById, selectDocument, selectFilter, selectInLens, selectLens } from '../selection.js';
+import { markSelection, selectById, selectDocument, selectFilter, selectLens } from '../selection.js';
 import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
 import { isEntry, revealInTimeline } from './timeline.js';
@@ -543,7 +543,7 @@ function showInDocuments(id, { behind = false } = {}) {
   docTypes.show(typeOf(members.find(doc => matchesFilter(doc))));
   showLens('documents', behind);
   if (thread) selectById(id);
-  else selectInLens(id);
+  else selectDocument(id);
   revealInDocuments(id);
 }
 registerAction({ id: 'documents.show', title: t('docs.show_in_documents'), run: showInDocuments });
@@ -560,7 +560,7 @@ function showMade(id, { behind = false } = {}) {
   if (inTimeline || doc?.kind === 'event') showingAny([doc]);
   if (inTimeline) {
     showLens('timeline', behind);
-    selectInLens(id);
+    selectDocument(id);
     return revealInTimeline(id);
   }
   const inCalendar = doc?.kind === 'event' || selected_lens === 'calendar';

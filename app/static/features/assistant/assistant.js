@@ -8,13 +8,13 @@
 // or, with nothing shown, to select something.
 
 import { $ } from '../../core/dom.js';
-import { registerAction, runAction } from '../../core/actions.js';
+import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { besideItem, entities, isAiConversation, isLensConversation } from '../../model/entities.js';
+import { besideItem, entities, isAiConversation, isOwnChat } from '../../model/entities.js';
 import { chatShown, coveredMode, dayShows } from '../../model/selection.js';
 import { registerContextTab, selectContextTab } from '../context.js';
-import { newPanelChat } from '../panel/chat-view.js';
+import { newConversation, newPanelChat } from '../panel/chat-view.js';
 import { createChat } from './chat.js';
 
 const chatEl = $('assistant-chat');
@@ -58,14 +58,14 @@ function assistantShow(state) {
 }
 
 // A new conversation about what is shown, beside it, or in the place of the
-// chat the panel shows; with nothing shown or in the Assistant lens, one
-// there, about the topic picked if one is.
+// chat the panel shows; with nothing shown or in the Assistant lens, as the
+// dashboard's (`newConversation`).
 registerAction({
   id: 'chat.new', group: 'assistant', title: t('chat.new_conversation'), icon: '#i-chat', also: t('chat.also'),
   when: vaultOpen,
   run: () => {
     if (coveredMode(store.getState()) === 'chat') return newPanelChat();
-    if (chatEl.hidden || store.getState().selected_lens === 'assistant') return runAction('chat.in_lens');
+    if (chatEl.hidden || store.getState().selected_lens === 'assistant') return newConversation();
     if (store.getState().panel_size !== 'expanded') store.setState({ panel_size: 'chat' });
     selectContextTab('conversation', true);
     chat.openChat(null);
@@ -87,7 +87,7 @@ store.subscribe([
 // or its first link to such an item.
 function besideShown({ selected_entity }) {
   const doc = entities.get(selected_entity);
-  return isAiConversation(doc) && !isLensConversation(doc) ? selected_entity : null;
+  return isAiConversation(doc) && !isOwnChat(doc) ? selected_entity : null;
 }
 
 store.subscribe(besideShown, id => {
