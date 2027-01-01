@@ -3,14 +3,37 @@
 // done (`look`), in their order. Which lessons are done is kept (the
 // `lessons_done` preference); a step done is for this run only.
 
+import { entities, topics, topicsOf } from './entities.js';
 import { savePrefs, store } from './state.js';
 
 // A lesson's steps, each with `done(state, seen)`. `seen` is what the step
 // remembers from before it was done: `seen(state, before)` makes it at every
 // look, `before` the one of the last, null when the step begins.
 export const LESSONS = [
+  {
+    id: 'sources',
+    steps: [
+      { done: ({ filter }) => filter.sources.length > 0 },
+      // turned to "not ...", it still leaves something out
+      { done: ({ filter }) => !filter.sources.length && !filter.not_sources.length },
+    ],
+  },
+  {
+    id: 'topics',
+    steps: [
+      { done: () => [...topics.values()].some(({ archived }) => !archived) },
+      oneMore(() => [...entities.values()].reduce((n, doc) => n + topicsOf(doc).length, 0)),
+    ],
+  },
   { id: 'lenses', steps: [{ done: ({ selected_lens }) => selected_lens === 'timeline' }] },
+  { id: 'find', steps: [{ done: ({ filter }) => filter.words !== null }, { done: ({ words }) => !words }] },
 ];
+
+// A step done once there is one more of what `count()` counts than when it
+// began; what goes meanwhile isn't made up for first.
+function oneMore(count) {
+  return { seen: (state, before) => Math.min(before ?? Infinity, count()), done: (state, seen) => count() > seen };
+}
 
 // The pages before the first lesson and after the last (`lesson`).
 export const START = 'start';

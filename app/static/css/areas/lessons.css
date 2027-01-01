@@ -117,6 +117,7 @@
 .lesson__foot>.btn {
   min-width: 84px;
   justify-content: center;
+  white-space: nowrap;
 }
 
 .lesson__foot>.btn:last-child {

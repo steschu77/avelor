@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
-import { vault } from './vault.js';
+import { put, remove, vault } from './vault.js';
 import { END, LESSONS, START, lessonAfter, lessonsDone, look, openLessons, showLesson, startLessons, stepsDone } from '../../static/model/lessons.js';
-import { store } from '../../static/model/state.js';
+import { NO_FILTER, store } from '../../static/model/state.js';
 
 const IDS = LESSONS.map(({ id }) => id);
 
@@ -62,4 +62,53 @@ test('what is already true is ticked at once, but not while the vault is read or
   equal(stepsDone('lenses'), 0);
   show('lenses');
   equal(stepsDone('lenses'), 1);
+});
+
+const doc = (id, more = {}) => ({ id, kind: 'document', title: id, topics: [], ...more });
+const topic = (id, more = {}) => ({ id, kind: 'topic', title: id, topic: {}, ...more });
+const filter = patch => now({ filter: { ...NO_FILTER, ...patch } });
+
+test('Sources: one picked, then none', () => {
+  begin([doc('a')]);
+  show('sources');
+  equal(stepsDone('sources'), 0);
+  filter({ sources: ['files'] });
+  equal(stepsDone('sources'), 1);
+  filter({ sources: ['files', 'created'] });
+  equal(stepsDone('sources'), 1);
+  filter({ not_sources: ['files'] });
+  equal(stepsDone('sources'), 1);
+  filter({});
+  equal([stepsDone('sources'), lessonsDone()], [2, ['sources']]);
+});
+
+test('Topics: one made, and an entry put into one', () => {
+  begin([topic('old', { archived: true }), doc('a', { topics: ['old'] }), doc('b')]);
+  show('topics');
+  equal(stepsDone('topics'), 0);
+  vault(topic('home'), doc('a', { topics: ['home'] }), doc('b'));
+  look();
+  equal(stepsDone('topics'), 1);
+  remove('a'); // one less isn't to be made up for
+  look();
+  put(doc('b', { topics: ['home'] }));
+  look();
+  equal([stepsDone('topics'), lessonsDone()], [2, ['topics']]);
+});
+
+test('with a topic there only the dragging is left; what was in a topic before doesn\'t count', () => {
+  begin([topic('home'), doc('a', { topics: ['home'] })]);
+  show('topics');
+  equal(stepsDone('topics'), 1);
+});
+
+test('Find: the words answered, then the box empty', () => {
+  begin([doc('a')]);
+  show('find');
+  now({ words: 'roof' });
+  equal(stepsDone('find'), 0);
+  now({ filter: { ...NO_FILTER, words: { text: 'roof', terms: ['roof'], hits: new Map() } } });
+  equal(stepsDone('find'), 1);
+  now({ words: '', filter: NO_FILTER });
+  equal([stepsDone('find'), lessonsDone()], [2, ['find']]);
 });

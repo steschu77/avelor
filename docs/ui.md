@@ -890,7 +890,9 @@ in its place, behind the card.
   `model/lessons.js`), never a press on the card. Steps are ticked in their
   order; one that is already true is ticked at once.
 - **Show me** marks the place of the next step until it is done. It presses
-  nothing.
+  nothing. In a lens that doesn't follow what the step filters by, the place is
+  the Documents tab first; what is folded away, a section of the vault panel
+  or the filter bar's chips, is marked by what unfolds it.
 - Which lessons are done is kept (`#preferences`). Lessons opens the first page
   while none is, then the first one left, and starts over once all are done.
 - A vault that holds nothing but contacts and bank accounts has nothing to show
@@ -899,7 +901,10 @@ in its place, behind the card.
 
 | Lesson | Steps | Done when |
 |---|---|---|
+| Sources | pick a source with "+" in the filter bar; take it out with its × | the filter has a source; it has none, left out either |
+| Topics | make a topic with + at Topics; in Documents, drag an entry onto it | there is a topic that isn't archived; an entry has joined a topic since |
 | Lenses | click Timeline | the Timeline is shown |
+| Find | type a word into Filter by words; clear it | the words have their answer; the box is empty |
 
 A lesson points only at what stays where it is, and takes a control's name from
 the control's own text.

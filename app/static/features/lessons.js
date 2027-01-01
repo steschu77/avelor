@@ -5,8 +5,10 @@
 // text, so a lesson can't name it wrongly.
 
 import { $, newEl, oncePerFrame, placeChildren, setAria, titled } from '../core/dom.js';
-import { registerAction, runAction } from '../core/actions.js';
+import { registerAction, runAction, shortcutHint } from '../core/actions.js';
 import { t } from '../core/text.js';
+import { topicsInOrder } from '../model/entities.js';
+import { lensFollows } from '../model/filter.js';
 import { END, LESSONS, START, lessonAfter, lessonsDone, look, openLessons, showLesson, stepsDone } from '../model/lessons.js';
 import { canRun, store, vaultOpen } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
@@ -14,14 +16,56 @@ import { closeVaultArea } from '../ui/page.js';
 import { holdsSomething } from './dashboard/setup.js';
 
 const lensTab = lens => document.querySelector(`#lens-tabs [data-lens="${lens}"]`);
+const inDocuments = (shown, el) => (shown ? el() : lensTab('documents'));
+
+// On a line too short for them, what the filter bar's chips and "+" collapse into.
+const inFilterBar = el => ($('filter-bar').hasAttribute('data-folded') ? $('filter-folded-btn') : el);
+const sourceX = () => inFilterBar(document.querySelector('#filter-chips [data-focus-key^="sources:"]'));
+
+// `el` of the vault panel; while its section is folded, the section's name.
+function inVaultPanel(el) {
+  let part = el?.closest('.sidebar__scroll > *');
+  if (!part?.hidden) return el;
+  while (part && !part.matches('.nav-section')) part = part.previousElementSibling;
+  return part;
+}
+
+function topicRow() {
+  const first = topicsInOrder().find(({ archived }) => !archived);
+  return inVaultPanel([...document.querySelectorAll('#topics .nav-item--topic')].find(el => el.dataset.id === first?.id));
+}
 
 // A lesson's texts; of each step what to do, and where (`at`), for Show me;
 // `after`: what one sees then.
 const TEXTS = {
+  sources: {
+    name: t('sidebar.sources'), title: t('lessons.sources.title'), text: t('lessons.sources.text'),
+    steps: [
+      { text: t('lessons.sources.pick', { sources: t('sidebar.sources') }), at: () => inDocuments(lensFollows('sources'), () => inFilterBar($('filter-add-btn'))) },
+      { text: t('lessons.sources.all'), at: sourceX },
+    ],
+    after: t('lessons.sources.after', { source: t('sidebar.add_source') }),
+  },
+  topics: {
+    name: t('sidebar.topics'), title: t('lessons.topics.title'), text: t('lessons.topics.text'),
+    steps: [
+      { text: t('lessons.topics.make', { topics: t('sidebar.topics') }), at: () => $('add-topic-btn') },
+      { text: t('lessons.topics.drag', { lens: t('lens.documents') }), at: ({ selected_lens }) => inDocuments(selected_lens === 'documents', topicRow) },
+    ],
+    after: t('lessons.topics.after'),
+  },
   lenses: {
     name: t('shell.lenses'), title: t('lessons.lenses.title'), text: t('lessons.lenses.text'),
     steps: [{ text: t('lessons.lenses.pick', { lens: t('lens.timeline') }), at: () => lensTab('timeline') }],
     after: t('lessons.lenses.after'),
+  },
+  find: {
+    name: t('lessons.find'), title: t('lessons.find.title'), text: t('lessons.find.text', { box: t('words.placeholder') }),
+    steps: [
+      { text: t('lessons.find.type', { box: t('words.placeholder') }), at: () => inDocuments(lensFollows('words'), () => $('words-box')) },
+      { text: t('lessons.find.clear'), at: () => $('words-clear') },
+    ],
+    after: t('lessons.find.after', { key: shortcutHint('words.focus') }),
   },
 };
 
