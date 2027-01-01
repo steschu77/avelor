@@ -5,6 +5,7 @@
 import { newEl, titled } from '../core/dom.js';
 import { compareText, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
+import { kindIcon } from '../model/blueprint.js';
 import { isOverdue } from '../model/calendar.js';
 import { entities, entityById, parseContact, threads, topics, topicsInOrder } from '../model/entities.js';
 import { KIND_ICONS, docIcon, iconEl } from '../ui/icons.js';
@@ -88,7 +89,7 @@ export function linkTarget(id) {
   const thread = threads.get(id);
   if (thread) return { title: thread.title, icon: KIND_ICONS.thread.icon, date: parseDate(thread.date) };
   const topic = topics.get(id);
-  if (topic) return { title: topic.name, icon: KIND_ICONS.topic.icon, date: undefined };
+  if (topic) return { title: topic.name, icon: kindIcon(topic.topic), date: undefined };
   return null;
 }
 

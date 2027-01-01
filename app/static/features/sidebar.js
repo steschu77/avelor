@@ -13,7 +13,7 @@ import { t } from '../core/text.js';
 import { canRun, showError, store, vaultOpen } from '../model/state.js';
 import { NO_TOPIC, accounts, entities, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
 import { joinTopic, setTitle, structureCall } from '../model/structure.js';
-import { BLUEPRINTS, newTopicBlock } from '../model/blueprint.js';
+import { BLUEPRINTS, kindIcon, newTopicBlock } from '../model/blueprint.js';
 import { IMPORT_ICON, KIND_ICONS, iconEl } from '../ui/icons.js';
 import { onEditEnd, penButton } from '../ui/field.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
@@ -46,8 +46,8 @@ onWaiting(scheduleRenderSidebar);
 
 // A sidebar row without its count and highlight, which `updateNavItem` sets;
 // `nameNavItem` changes its name.
-// `pen` ({ title, onClick }) becomes a pen right after the name; `menu()`,
-// the items of the row's menu, a round button with three dots at its right
+// `pen` ({ title, onClick }) becomes a pen right after the name;
+// `menu(button)`, the items of the row's menu, a round button with three dots at its right
 // end, in the count's place: both are shown while the row is hovered or has
 // the focus. A right-click on the row (the Menu key and Shift+F10 too) opens
 // the same menu, at its point. `onClick`s get the row.
@@ -73,10 +73,10 @@ function sidebarNavItem(className, name, classIcon, icon, onClick, { pen, menu }
     titled(btn, t('menu.actions', { name }));
     btn.addEventListener('click', e => {
       e.stopPropagation();
-      showMenu(btn, menu());
+      showMenu(btn, menu(btn));
     });
     el.appendChild(btn);
-    menuOnRightClick(el, btn, menu);
+    menuOnRightClick(el, btn, () => menu(btn));
   }
   el.addEventListener('click', onClick);
   return el;
@@ -136,16 +136,19 @@ let archivedRow = null; // the "Archived" row, once there is an archived topic
 
 function buildTopicRow({ id, name }) {
   const el = sidebarNavItem('nav-item nav-item--topic', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => selectTopic(id),
-    { pen: { title: t('header.rename'), onClick: row => editTopic(id, row) }, menu: () => topicMenu(id) });
+    { pen: { title: t('header.rename'), onClick: row => editTopic(id, row) }, menu: btn => topicMenu(id, btn) });
   el.dataset.id = id; // the drop target of `joinTopic`, see below
+  const kind = iconEl('', 'nav-item__icon');
+  el.querySelector('.nav-item__name').before(kind);
   // the mouse's star; the keyboard's is in the menu
   const star = el.querySelector('.nav-item__icon');
   star.addEventListener('click', e => {
     e.stopPropagation();
     toggleStar(id);
   });
-  const fill = ({ name: now, starred, archived, count, current }) => {
+  const fill = ({ name: now, icon, starred, archived, count, current }) => {
     nameNavItem(el, now);
+    kind.querySelector('use').setAttribute('href', icon);
     el.classList.toggle('nav-item--archived', archived);
     updateNavItem(el, count, current, starred);
     // The star's symbol follows `starred`: an SVG's can't change in CSS.
@@ -197,13 +200,12 @@ function sidebarCounts() {
   return { byTopic, bySource, noTopic };
 }
 
-// Starred topics first; otherwise in the order they arrived, so a new
-// topic's pill stays last while it is renamed in place. The archived
-// ones follow, folded under an "Archived" row (`archivedUnfolded`).
+// Starred topics first; otherwise in the order they arrived, a new one
+// last. The archived ones follow, folded under an "Archived" row (`archivedUnfolded`).
 function renderTopicRows(byTopic, selected) {
   const inOrder = topicsInOrder();
-  const rows = topicRow(inOrder.map(({ id, name, starred, archived }) =>
-    ({ id, name, starred, archived, count: byTopic.get(id) ?? 0, current: id === selected })));
+  const rows = topicRow(inOrder.map(({ id, name, topic, starred, archived }) =>
+    ({ id, name, icon: kindIcon(topic), starred, archived, count: byTopic.get(id) ?? 0, current: id === selected })));
   const topicRows = rows.filter((_, i) => !inOrder[i].archived);
   const archivedRows = rows.filter((_, i) => inOrder[i].archived);
   if (archivedRows.length) {
@@ -214,11 +216,6 @@ function renderTopicRows(byTopic, selected) {
     if (archivedUnfolded) topicRows.push(...archivedRows);
   }
   placeChildren(topicsContainer, topicRows);
-  const editRow = rows.find(row => row.dataset.id === editTopicId);
-  if (editRow) {
-    editTopicId = null;
-    editTopic(editRow.dataset.id, editRow);
-  }
 }
 
 function renderSidebar() {
@@ -263,25 +260,10 @@ function editTopic(topic_id, row) {
   editSidebarName(row, name, title => setTitle(topic_id, title));
 }
 
-// The topic `addTopic` created, to be renamed in place as soon as
-// `renderSidebar` has built its pill.
-let editTopicId = null;
-
-// Topic in the New topic menu: the host writes a new topic and
-// pushes it as `entity`; its pill then opens in rename mode. The selection
-// stays.
-function addTopic() {
-  structureCall('create_topic', { title: t('sidebar.new_topic') }, topic_id => {
-    editTopicId = topic_id;
-    scheduleRenderSidebar();
-    return store.getState();
-  });
-}
-
-// A shipped blueprint in the menu: the host writes the topic with the
+// A new topic of the kind `blueprint`: the host writes it with the
 // blueprint's block (`newTopicBlock`); it becomes the filter, its details
 // unfold and its name opens in the header (`openNewTopic`).
-function addBlueprintTopic(blueprint) {
+function addTopic(blueprint) {
   const title = blueprint.untitled;
   const topic = newTopicBlock(blueprint);
   structureCall('create_topic', { title, topic }, topic_id => {
@@ -298,28 +280,23 @@ function addBlueprintTopic(blueprint) {
 const addSourceEl = $('add-source');
 addSourceEl.addEventListener('click', () => showMenu(addSourceEl, addSourceItems()));
 
-// The Topics section's "+ Topic": the New topic menu, a blank
-// topic, then the shipped blueprints, each with what it makes.
+// The "+" of All Topics: the New topic menu, the kinds of topics, each with
+// what it has.
 const addTopicBtn = $('add-topic-btn');
-addTopicBtn.addEventListener('click', () => showMenu(addTopicBtn, [
-  { label: t('sidebar.menu_topic'), icon: KIND_ICONS.topic.icon, desc: t('sidebar.menu_blank'), run: addTopic },
-  ...(BLUEPRINTS.length ? [{ head: t('sidebar.blueprints'), separator: true }] : []),
-  ...BLUEPRINTS.map(blueprint => ({
-    label: blueprint.title, icon: blueprint.icon, desc: blueprint.note,
-    run: () => addBlueprintTopic(blueprint),
-  })),
-], { head: t('sidebar.new_topic') }));
-
-registerAction({
-  id: 'topic.new', group: 'new', title: t('sidebar.new_topic'), icon: KIND_ICONS.topic.icon,
-  when: vaultOpen,
-  run: addTopic,
+titled(addTopicBtn, t('sidebar.new_topic'));
+addTopicBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  showMenu(addTopicBtn, BLUEPRINTS.map(blueprint => ({
+    label: blueprint.title, icon: blueprint.icon, desc: blueprint.note, run: () => addTopic(blueprint),
+  })), { head: t('sidebar.new_topic') });
 });
+
 for (const blueprint of BLUEPRINTS) {
   registerAction({
-    id: `topic.new_${blueprint.name}`, group: 'new', title: blueprint.untitled, icon: blueprint.icon, also: blueprint.title,
+    id: `topic.new_${blueprint.name}`, group: 'new', title: blueprint.untitled, icon: blueprint.icon,
+    also: `${blueprint.title}, ${t('sidebar.new_topic')}`,
     when: vaultOpen,
-    run: () => addBlueprintTopic(blueprint),
+    run: () => addTopic(blueprint),
   });
 }
 
@@ -417,11 +394,11 @@ function setAutoSync(source, enabled) {
 
 // The vault panel's rows as places Go to finds: each filters by its topic
 // or its source, the lens shown stays.
-function topicPlace({ id, name, starred, archived }) {
+function topicPlace({ id, name, topic, starred, archived }) {
   const n = () => [...entities.values()].filter(doc => doc.topics?.includes(id)).length;
   return {
     id: `place.${id}`, place: 'topic', archived, title: name || t('untitled'),
-    icon: starred ? '#i-star-filled' : KIND_ICONS.topic.icon,
+    icon: starred ? '#i-star-filled' : kindIcon(topic),
     end: () => (archived ? t('palette.archived_n', { n: n() }) : t('palette.topic_n', { n: n() })),
     run: () => selectFilter({ selected_topic: id }),
   };

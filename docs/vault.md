@@ -389,13 +389,22 @@ the markdown is the topic's description, shown and edited under the
 vault header. Entities are linked to the topic via their `topics`
 metadata field.
 
-The block can carry a blueprint: what the topic needs, as data in its
-own file. Every field is optional; a topic without one is `topic: {}`.
+A topic is a project, or something that stays while projects about it come
+and go: a house, a car, a pet. The block says which, whose it is, how it
+ended, and can carry what the topic needs, as data in its own file. Every
+field is optional; an empty one is `topic: {}`.
 
-* `blueprint`: string, the shipped blueprint it came from (`travel`, the
-  name of its file in `app/blueprints`), set when the topic is made or
-  later on one without (`panel.md#blueprint`), never taken off; absent for
-  one of its own,
+* `blueprint`: string, its kind, the shipped blueprint it came from (the
+  name of its file in `app/blueprints`): `project`, `travel`, `home`,
+  `car`, `pet` or `thing`. Without one, or with one the app doesn't know, it
+  is a general project. Set when the topic is made, or later on a project
+  (`panel.md#blueprint`), never taken off,
+* `owner`: ContactRef, or a list of them: whose it is, or who is
+  responsible for a project or a trip,
+* `ended`: how and when it ended: `on` (Date), and `as`, one of `done`,
+  `sold`, `gone`, `died`; another value stays and reads as `gone`. The
+  app writes it together with `archived` (`#metadata`); a topic archived
+  without it ended without saying how,
 * `facts`: map, the topic's own values by name (`home: Springfield`,
   `budget: 6000`); what each is, the blueprint says,
 * `documents`: [ExpectedDocument], what the topic expects:
@@ -411,7 +420,7 @@ own file. Every field is optional; a topic without one is `topic: {}`.
 * `checks`: [string], the gaps the header shows, by their kind
   (`documents`, `payments`, `budget`, `deadlines`; a trip's `nights`,
   `journeys`, `tickets` and `id-documents`, `panel.md#route-gaps`),
-* `afterwards`: [Afterwards], tasks written when the topic is archived:
+* `afterwards`: [Afterwards], tasks written when the topic ends:
   `title`, and `due`, a fact plus a span (`handover + 5y`),
 * `labels`: [string], what the topic is about, carried by its members
   and its tasks,
@@ -446,6 +455,14 @@ own file. Every field is optional; a topic without one is `topic: {}`.
   before the lane's `counts`: a day off is a reason, a remote day worse. A
   traveler's work calendar is a lane without being listed; listed, its
   `counts` is how its other events count, `none` leaves it out.
+
+```yaml
+topic:
+  blueprint: car
+  owner: ["@01a0…"]
+  ended: {on: 2026-10-10, as: sold}
+  facts: {plate: ELNR 67, vin: 7F02C112358}
+```
 
 ```yaml
 topic:
@@ -1310,6 +1327,8 @@ its story in `tools/forge/story.md`) shows the model in use:
 | `Topics/…7947.tpc.md` | topic | `topic`, `created` | body = topic description (The Money Pit, starred); a blueprint of its own: the documents it expects, a payment back |
 | `Topics/…c947.tpc.md` | topic | `topic`, `created` | a trip (`blueprint: travel`): its dates set, the travelers as contacts, a payment to make |
 | `Topics/…8b55.tpc.md` | topic | `topic`, `created` | a trip sketched: the window, the length, the stops |
+| `Topics/…6e83.tpc.md` | topic | `topic`, `created` | a car (`blueprint: car`): `ended`, sold, and `archived` |
+| `Topics/…ad6c.tpc.yaml` | topic | `topic`, `created` | a pet and its `owner`, a pure YAML file |
 | `Calendar/Family/…4481.evt.md` | event | `event`, `remote` | a flight: `type`, `by`, `booking`, its arrival in its own zone |
 | `Attachments/…c7c2.doc.md` | document | `document`, `remote` | an attachment: its `original` beside it, `attached-to` its email |
 | `Calendar/…d6f1.cal.yaml` | calendar | `calendar`, `remote` | a work calendar (`work-of`) |

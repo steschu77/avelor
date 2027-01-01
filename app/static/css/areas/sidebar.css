@@ -166,25 +166,6 @@
   color: var(--c-ink-mute);
 }
 
-/* "+ Topic" on the section label, always shown */
-.nav-section__add {
-  margin-left: auto;
-  padding: 1px 6px;
-  border: 1px solid transparent;
-  border-radius: var(--r-pill);
-  background: none;
-  font: inherit;
-  font-size: var(--fs-meta);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--c-ink-mute);
-}
-
-.nav-section__add:hover {
-  background: var(--c-hover);
-  color: var(--c-ink);
-}
-
 .nav-item {
   /* the pill's side padding; the round controls at its ends are placed
      from it and the row height */
@@ -233,6 +214,8 @@
   flex: none;
   width: 12px;
   height: 12px;
+  /* half the row's gap after it: a topic has two before its name */
+  margin-right: -4px;
 }
 
 /* a topic's star: the glyph follows the row's aria-selected (starred);
@@ -284,6 +267,12 @@
   margin-right: calc((var(--h-nav-row) - 2px - var(--h-control-sm)) / 2 - var(--nav-pad));
   font-size: var(--fs-ui);
   line-height: 1;
+}
+
+/* All Topics' "+", after its count, always shown; placed as the dots are */
+.nav-item__add {
+  flex: none;
+  margin-right: calc((var(--h-nav-row) - 2px - var(--h-control-sm)) / 2 - var(--nav-pad));
 }
 
 /* the pen right after a name that can be changed, shown with the dots */

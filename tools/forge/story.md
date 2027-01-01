@@ -238,6 +238,7 @@ selling her needs her title, and the title is in the shoebox.
 | Dec 17 | Oma is rebooked for January 2. Gus: "told you". |
 | Dec 18 | Exams are over: pizza. Carburetor clock: 47. Alex pays Gus half the Scottsdale motel. Hanseflug moves July's flight home by two hours. |
 | Dec 19 (Sat) | Oma puts real candles on the tree. Alex buys a fire extinguisher and adds a line to the home insurance record. |
+| Dec 20 | The tree stand lacks a screw. In the attic Alex finds a small wooden box instead, left by the owners before; in it is a mechanical hand. Critter Busters' invoices never mentioned it. 47 minutes later it drums its fingers, and Pickles brings it the leash. Lisa files it: "it literally says Thing." Maya: "Is it a tool or a pet?" Lisa: "yes." Oma shakes it every morning: "Ach, ein eiskaltes Händchen." |
 | Dec 21 | Oma's Christmas money for Lisa comes by bank transfer, though Oma is in the living room: "Das macht man so." |
 | Dec 22 | Rita asks whether Alex could look at her mother's e-scooter. "Don't tell anyone I asked." |
 | Dec 23 | Cogsworth's Christmas party: Alex rebuilds the carburetor in 45:58. Rita: "Again in January." |
@@ -354,6 +355,8 @@ the filename. Ids are generated, except for the existing entities (§7).
 
 ### 5.1 Topics
 
+The projects, then the things, each with its blueprint:
+
 | Topic | Starred | Body (readme) | Notes |
 |---|---|---|---|
 | The Money Pit | ⭐ | the editor showcase (§5.12) | house, closing, move, deposit, raccoons; a blueprint of its own: the address, three documents it expects (the inspection report and the closing disclosure are there, the home insurance policy isn't), the deposit back (paid) |
@@ -367,6 +370,11 @@ the filename. Ids are generated, except for the existing entities (§7).
 | Isle Royale 2028 | | "Moose, wolves, a ferry, no Wi-Fi." | a trip sketched, its days open: August 2028, 4–5 nights; Duluth for a night by car, Isle Royale for three by car and ferry, back by ferry and car; When's lanes: Lisa's school (only its summer break), the Duluth folk festival, Pickles' sitter (Diesel's fishing trip, Aug 1–5), and Alex's Work by itself |
 | Eurotrip 2025 | | | archived |
 | Eleanor Restoration 2015–2026 | | "11 years, 4 states, 1 very patient wife." | archived |
+| Eleanor — 1967 Ford Mustang Fastback | | "Eleven years, and she started first time on the day she left." | `car`, sold on 2026-10-10 and archived; plate `ELNR 67`, VIN `7F02C112358`, make, bought 2015-06-13 for 1,967; model, year 1967, color "Highland Green", engine, sold-to *Dom Castellano*, sold-for 48,500 |
+| 1313 Mockingbird Lane | | "1924, three bedrooms, one and a half baths, one attic." | `home` of *Alex* and *Maya*: the address, bought 2026-10-15 for 289,000, built 1924, 3 bedrooms, 1.5 baths, mortgage *the recurring payment*, note "with character" |
+| Pickles | | | `pet` of *Alex*: dog, "Beagle mix (mostly snack)", adopted 2026-10-24, microchip `985141000012345` (registered 2026-11-18, Found Paws). **Broken** in the overlay (§5.11) |
+| Diesel's pickup | | "Electric. You didn't see it here. (Diesel)" | `car` of *Diesel*, so not one of the household's: electric, parked behind the car wash, charged from the slushie machine's outlet, 12-volt battery replaced 2026-12-05 (47 minutes) |
+| Thing | | Lisa's: "it literally says Thing." | `thing` of *Lisa*: species "hand (right)", fingers 5, found 2026-12-20 in the attic, food "one AA battery", tricks "fetches the mail, points at raccoons"; no serial number: "it won't hold still" |
 
 ### 5.2 Threads
 
@@ -565,7 +573,7 @@ new, 3 updated, 0 pushed, 1 conflict, 0 failed".
 | Renew ID card (existing) | done | Alex | Sep 20 | the renewal letter | Adulting |
 | Find Eleanor's title | done | Alex | Sep 10 | Shoebox Day's title scan | Operation Eleanor |
 | Sell Eleanor before closing | done | Alex | Oct 14 | bill of sale | Operation Eleanor, The Money Pit |
-| Cancel Eleanor's insurance | done | Alex | Oct 14 | Eleanor's record | Operation Eleanor |
+| Cancel Eleanor's insurance | done | Alex | Oct 14 | | Operation Eleanor, Eleanor |
 | Sign the field-trip permission slip | done (a day late) | Alex | Oct 20 | the slip's scan | Lisa vs. 8th Grade |
 | Hand in the resignation | done | Alex | Oct 23 | resignation letter | Mission: Employable |
 | Call pest control about the attic (raccoons, NOT ghosts) | done | Alex | Nov 12 | inspection report | The Money Pit |
@@ -573,13 +581,15 @@ new, 3 updated, 0 pushed, 1 conflict, 0 failed".
 | Change of address everywhere | done (except Oma) | Maya | Nov 30 | the list (§5.6) | Adulting |
 | Follow up on the couch claim | done (a sectional) | Alex | Nov 20 | Pivot!'s "Claim resolved" | The Money Pit |
 | Dispute the deposit deductions | done | Alex | Nov 24 | the deposit statement | The Money Pit |
-| Register Pickles' microchip | done (second try) | Lisa | Nov 20 | Pickles' record | Lisa vs. 8th Grade |
+| Register Pickles' microchip | done (second try) | Lisa | Nov 20 | | Lisa vs. 8th Grade, Pickles |
 | Buy the Thanksgiving turkey | done (and a goose, Oma) | Alex | Nov 24 | | |
 | Fix the air pump at Speedy Mart | done | Alex | | the sign's photo | Volt Club |
 | Pick up Oma's suitcase at Shady Pines | done | Alex | Nov 30 | Shady Pines' mail | Planes, Trains & Oma |
 | Rebook Oma's flight | done (twice) | Maya | Dec 7 | the first cancellation | Planes, Trains & Oma |
 | Buy a fire extinguisher | done | Alex | Dec 19 | home insurance record | The Money Pit |
 | Beat Rita's record | done (45:58) | Alex | | Rita's "45:58" | Mission: Employable |
+| Teach Thing to high-five | done ("took 4 batteries") | Lisa | | | Thing |
+| Teach Thing to let go | todo | Lisa | | | Thing |
 | Return the red stapler | todo (overdue) | Alex | Nov 27 | HR's exit checklist | Mission: Employable |
 | High school application | in-progress | Lisa | 2027-01-15 | | Lisa vs. 8th Grade |
 | Find the next project car | in-progress | Alex | | the "After Christmas" list | |
@@ -625,11 +635,7 @@ A field in *italics* names an item of the vault, by its id (§5.13).
 
 | Entity | Type | Fields |
 |---|---|---|
-| Eleanor — 1967 Ford Mustang Fastback | `rec` | make, model, year 1967, color "Highland Green", VIN `7F02C112358`, plate `ELNR 67`, sold-to *Dom Castellano*, sold 2026-10-10, price 48,500 |
-| Pickles | `rec` | species dog, breed "Beagle mix (mostly snack)", microchip `985141000012345` (registered 2026-11-18, Found Paws), owner *Alex*, adopted 2026-10-24. **Broken** (§5.11) |
 | Home insurance — 1313 Mockingbird Lane | `rec` | insurer Steady Hands Insurance, insured *the house*, holders *Alex* and *Maya*, policy `SH-1313-0031`, note "raccoons: not covered; candles on trees: not covered" |
-| 1313 Mockingbird Lane | `rec` | the address, built 1924, 3 bedrooms, 1.5 baths, owners *Alex* and *Maya*, bought 2026-10-15 for 289,000, mortgage *the recurring payment*, note "with character" |
-| Diesel's pickup | `rec` | owner *Diesel*, electric, parked behind the car wash, charged from the slushie machine's outlet, 12-volt battery replaced 2026-12-05 (47 minutes) |
 | Change of address | `lst` | First Bank of Springfield · Power Station HR · Cogsworth HR · Motor Vehicle Office · Steady Hands Insurance · Springfield Middle School · Springfield Vet Clinic · Oma (she'll write to the old address anyway) · the car warranty people (no) |
 | Moving day survival kit | `lst` | coffee · donuts (3 dozen) · toilet paper · chargers · Pickles' leash · the box cutter · the box the box cutter is in (labelled!) |
 | Things in the shoebox that are not Eleanor's title | `lst` | a pizza coupon (2009) · a fortune cookie slip · a parking ticket (2014, paid?) · Lisa's first tooth · the warranty card of a toaster we no longer own · the shoebox's own receipt |
@@ -698,7 +704,7 @@ stated otherwise.
 | # | Title | Date | Linked to | Shows |
 |---|---|---|---|---|
 | C1 | Preparing the ID card appointment (existing) | Sep 21 | "Appointment booked" | siblings (two replies about paying by card) |
-| C2 | Is Eleanor a real Shelby? | Sep 16 | Eleanor's record | retry ×2 (three siblings), an edited message (new branch), `active` on the last |
+| C2 | Is Eleanor a real Shelby? | Sep 16 | Operation Eleanor, Eleanor | retry ×2 (three siblings), an edited message (new branch), `active` on the last |
 | C3 | Is DreamJobz legit? | Oct 2 | the DreamJobz mail | the AI answers from the linked mail |
 | C4 | Cover letter for Cogsworth | Oct 1 | Cogsworth's job ad (web clip) | a stopped reply, kept; a retry |
 | C5 | What does the inspection say? | Aug 21, continued Nov 3 | the inspection report | linked document as context; "Task from this" |
@@ -894,7 +900,8 @@ approved" (Sep 3) · Found Paws "Registration failed" (the colon) and
 "Registration complete" (Nov 18) · Mr. Keating "Thank you for coming"
 (Nov 20: "we don't talk about the volcano") · Rita "Welcome aboard" (Dec 1)
 · Maya "FW: Concerns about Friday's story time" (Dec 14) · Rita "45:58"
-(Dec 23) · the warranty notice in German, "ALLERLETZTE MAHNUNG" (Dec 30,
+(Dec 23) · the vet's "We can see Pickles on Monday. We don't treat hands."
+(Dec 22, about Pickles and Thing) · the warranty notice in German, "ALLERLETZTE MAHNUNG" (Dec 30,
 tag `sus`).
 
 **Labels** (`tags`): `authority`, `bill`, `paid`, `receipt`, `waiting`,
@@ -902,10 +909,15 @@ tag `sus`).
 calendar sync. A filter on `bill` + `paid` lists the plumber, the movers,
 Critter Busters and the vet.
 
-**What hangs on what** (`linked-to`): the title, the bill of sale and the ad
-on Eleanor's record; the listing, the inspection, the closing disclosure and
-the repairs' invoices on the house's; the adoption contract and the vet's
-invoices on Pickles'; Pivot!'s booking and final invoice on their quote; the
+**What is about a thing** is in its topic (`topics`), beside the project
+that brought it: the title, the bill of sale, the ad, Dom's mails and the
+tasks of the sale in Eleanor's; the listing, the inspection, the closing
+disclosure, the home insurance and the repairs' invoices in the house's; the
+adoption contract, the vet's invoices and the registry's mails in Pickles';
+a photo of the box, the receipt for batteries and one glove, and Lisa's two
+tasks in Thing's.
+
+**What hangs on what** (`linked-to`): Pivot!'s booking and final invoice on their quote; the
 rent, the end of the lease and the deposit statement on the **lease** of
 Unit 4B (from March 1, 2025; $1,150.00 a month, as much again as the
 deposit), which Alex photographs on Nov 10 for the dispute.
@@ -939,7 +951,7 @@ load, to carry a generated name and a source.
 | Hand-named file, *overlay* | `Recipes/Oma's Lebkuchen.md`, made by Maya in Obsidian (CRLF, an unknown key `aliases:`) | `rename` absent: the "normalize?" chip; line endings and `aliases` are kept on save |
 | `rename: false`, *overlay* | `README.md` at the vault root, "How this vault works (by Alex)" | never renamed |
 | Read-only file | Closing disclosure (signed), set read-only by Maya "so nobody touches it" | the app offers a duplicate |
-| Broken YAML, *overlay* | `Records/…pickles….rec.yaml`, replacing the valid one: Lisa typed `name: Pickles: the goodest boy` | unreadable: listed on the Vault page |
+| Broken YAML, *overlay* | `Topics/…pickles….tpc.yaml`, replacing the valid one: Lisa typed `title: Pickles: the goodest boy` | unreadable: listed on the Vault page |
 | Broken frontmatter, *overlay* | `Documents/Thanksgiving menu.md`: `title: Thanksgiving: the sequel` | loads as a body with the error; never rewritten |
 | Duplicate id, *overlay* | `Documents/Resignation letter - Copy.md`: Alex kept the "Hasta la vista" version with Explorer | both files listed as one issue |
 | External edit | the resignation letter: Maya deletes the P.S. in Obsidian while Alex types | the app asks which edit to keep |
@@ -1001,7 +1013,7 @@ its file.
 | `bill` | a document that asks for money, a block of its own | `number` and `due` if the bill has them, `amount`, what is to pay, positive. Whether it is paid isn't written: the transactions linked to it say so |
 | `holders` | a bank account of several, in place of `holder`; a record | a list of ContactRefs |
 | `in-reply-to`, `references` | an email's block | the Message-ID of the mail it answers, and of those before it, the oldest first, as in its headers |
-| any key of a record | a record | `"@<id>"`, an item of any type; the key says what it is to the record |
+| any key of a record, a fact of a topic | a record, a topic | `"@<id>"`, an item of any type; the key says what it is to the record |
 
 Seven bills: the plumber's (380.00, due Oct 30) and Pivot!'s (1,140.00, due
 Oct 31) are paid, as are Critter Busters' first, the vet's first and the
@@ -1022,7 +1034,7 @@ built yet have their data too, so they can be shown as soon as they are.
 | Area | Feature | Shown by |
 |---|---|---|
 | Vault | open on start, switch, show in Explorer | the forged vault; the `Garage` vault (§5.11) |
-| | unreadable files on the Vault page | Pickles' record |
+| | unreadable files on the Vault page | Pickles' topic |
 | | scan with job progress | ~150 entities |
 | | 14 roles → derived type | every type appears: tpc, doc, rec, lst, cnt, cal, evt, tsk, thd, msg, eml, cvn, bnk, txs |
 | | generated filenames | everything made in the app |
@@ -1032,19 +1044,19 @@ built yet have their data too, so they can be shown as soon as they are.
 | | duplicate ids | `Resignation letter - Copy.md` |
 | | external edits | the resignation letter |
 | | git history, inbox and adoption, normalizing names | Lisa's readme edit; `Inbox/`; `Oma's Lebkuchen.md`, `README.md` |
-| Navigation | filter by topic | seven topics |
+| Navigation | filter by topic | the topics of §5.1 |
 | | filter by source | Created Here, four watches (Old notes is off), Email ×2, Personal, Family, School, Contacts |
 | | filter by labels, all must match | `bill` + `paid` |
 | | counts, starred first | The Money Pit ⭐ |
 | | search, new, import | "title" finds Eleanor's title and the pizza coupon |
-| | add label, archived topics | `sus`; Eurotrip 2025, Eleanor Restoration |
+| | add label, archived topics | `sus`; Eurotrip 2025, Eleanor Restoration, Eleanor |
 | | Go to | "find Eleanor's title" |
 | Lenses | Table | sorted by date: Shoebox Day's documents |
 | | Calendar | October 2026: closing, Halloween, two "Movers arrive" |
 | | Timeline | Aug 14 – Jan 2, the whole story |
 | | Dashboard | the week of the closing; the tasks of §5.4 by status on the Tasks card: todo, in-progress, waiting, done |
 | | Cards | the contacts as cards |
-| Side panel | a standalone card | Eleanor's record |
+| Side panel | a standalone card | the home insurance |
 | | a thread's members as cards | T2–T7 |
 | | day view under the calendar | Oct 31 |
 | | edit, remove from thread, delete | T5, T6 |
@@ -1056,7 +1068,8 @@ built yet have their data too, so they can be shown as soon as they are.
 | | source mode | Alex fixes the room table Lisa broke |
 | | links and vault images in preview | the listing link, the floor plan |
 | Topics | create, rename, star, add by drop, remove, readme | "Thanksgiving 2026", created in a demo; the others in §5.1 |
-| | chat, archive, delete | the archived two |
+| | chat, delete | the archived ones |
+| | kinds, owners, an end | Eleanor (sold), the house, Pickles, Diesel's pickup (his), Thing |
 | | blueprints: facts, Missing, Next, progress | Summer with Oma 2027 (the budget, the tasks, the hotel to pay); The Money Pit (the insurance policy to find, the deposit back) |
 | | trips: the days, held and booked, the route, its gaps, Fix dates | Summer with Oma 2027 (the night of the 17th, the held train); Isle Royale 2028, sketched |
 | | work calendars | Alex's Work: days off held over the trip, a remote day inside them |

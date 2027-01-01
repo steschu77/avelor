@@ -1,0 +1,12 @@
+title: blueprint.thing.title
+note: blueprint.thing.note
+untitled: blueprint.thing.untitled
+icon: "#i-cube"
+owner: blueprint.owner
+facts:
+  - {name: maker, label: blueprint.thing.maker, type: text}
+  - {name: serial, label: blueprint.thing.serial, type: text, identifies: true}
+  - {name: bought, label: blueprint.thing.bought, type: date}
+  - {name: bought-for, label: blueprint.thing.bought_for, type: amount}
+ends: [sold, gone]
+checks: [deadlines]

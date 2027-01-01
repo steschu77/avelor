@@ -1,0 +1,10 @@
+title: blueprint.project.title
+note: blueprint.project.note
+untitled: blueprint.project.untitled
+icon: "#i-folder"
+owner: blueprint.responsible
+facts:
+  - {name: due, label: blueprint.project.due, type: date}
+  - {name: budget, label: blueprint.project.budget, type: amount}
+ends: [done]
+checks: [budget, deadlines]

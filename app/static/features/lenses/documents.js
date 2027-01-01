@@ -20,6 +20,7 @@ import { isDirty } from '../../model/documents.js';
 import {
   entities, knownThreads, matchesFilter, threadMembers, threads, topics, topicsInOrder, topicsOf,
 } from '../../model/entities.js';
+import { kindIcon } from '../../model/blueprint.js';
 import { calendarDayOf } from '../../model/calendar.js';
 import { joinThread, joinTopic, leaveThread } from '../../model/structure.js';
 import { KIND_ICONS, docIcon, iconEl } from '../../ui/icons.js';
@@ -224,7 +225,7 @@ function groupRow(group) {
     const row = pressable(newEl('div', 'list-row group-row'));
     row.dataset.group = group.key;
     const cell = nameCell(0);
-    const icon = iconEl(KIND_ICONS.topic.icon, 'group-row__icon');
+    const icon = iconEl('', 'group-row__icon');
     const name = newEl('span', 'group-row__name');
     const count = newEl('span', 'meta');
     const open = newEl('button', 'tool label group-row__open', t('context.open'));
@@ -233,8 +234,9 @@ function groupRow(group) {
     row.append(cell, newEl('span'));
     return row;
   });
-  const [fold, , name, count, open] = el.firstChild.children;
+  const [fold, icon, name, count, open] = el.firstChild.children;
   const folded = groupFolded(group.key);
+  icon.querySelector('use').setAttribute('href', kindIcon(topics.get(group.key)?.topic));
   fold.setAttribute('aria-expanded', String(!folded));
   el.setAttribute('aria-expanded', String(!folded));
   name.textContent = group.name;

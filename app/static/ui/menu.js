@@ -85,8 +85,9 @@ export function closeMenu() {
 // value }) puts a text box over the items, focused: typing keeps the items
 // whose label contains the text (a head while an item of its section stays)
 // and adds `extra(text)`'s, or shows `rows(text)` instead of both. The box
-// starts with `value`, selected, which narrows nothing yet. A menu without
-// one takes the focus itself. Up and down move the highlight, Enter runs it
+// starts with `value`, selected, which narrows nothing yet; of the `type`
+// date it asks for a day, its rows those of the day it starts with. A menu
+// without one takes the focus itself. Up and down move the highlight, Enter runs it
 // (in a menu without a filter Space too).
 // The anchor is marked `aria-expanded` while its menu is open. Showing the
 // open menu's anchor again closes it (a toggle), unless at a point.
@@ -198,9 +199,9 @@ function menuItem(it, { icons, checks }) {
   return mi;
 }
 
-function filterInput({ placeholder = '', value = '' }) {
+function filterInput({ type = 'text', placeholder = '', value = '' }) {
   const filter = newEl('input', 'input menu__filter');
-  filter.type = 'text';
+  filter.type = type;
   filter.placeholder = placeholder;
   filter.setAttribute('aria-label', placeholder);
   filter.value = value;
@@ -258,7 +259,9 @@ function buildMenu(items, options, sub) {
     }));
     if (filter) highlight(0);
   };
+  const asksDay = options.filter?.type === 'date';
   menu.addEventListener('keydown', e => {
+    if (asksDay && e.key.startsWith('Arrow')) return; // the date box's own
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const step = e.key === 'ArrowDown' ? 1 : -1;
@@ -283,7 +286,7 @@ function buildMenu(items, options, sub) {
     const matching = text => matchingItems(items, options.filter, text);
     filter.addEventListener('input', () => fill(matching(filter.value.trim())));
     menu.append(filter, list);
-    fill(matching(''));
+    fill(matching(asksDay ? filter.value : ''));
   } else {
     fill(items);
     menu.tabIndex = -1;

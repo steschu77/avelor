@@ -16,7 +16,7 @@ import { t } from '../core/text.js';
 import { idDocumentOf, idDocumentState } from '../model/id-documents.js';
 import { store } from '../model/state.js';
 import { topics } from '../model/entities.js';
-import { checksOf, factsOf, hasBlueprint, membersOf } from '../model/blueprint.js';
+import { checksOf, factsOf, membersOf } from '../model/blueprint.js';
 import { TASK_STATUSES } from '../model/calendar.js';
 import { setTopic } from '../model/structure.js';
 import { zoneName } from '../model/trip.js';
@@ -62,7 +62,7 @@ const factsEl = newEl('div', 'bp__facts');
 // pressed (`drawRows`).
 const render = oncePerFrame(() => {
   const topic = shownId ? topics.get(shownId) : null;
-  bpEl.hidden = !topic || !hasBlueprint(topic.topic);
+  bpEl.hidden = !topic;
   if (bpEl.hidden) {
     drawRows(factsEl, [], render);
     drawRows(bpEl, [], render);

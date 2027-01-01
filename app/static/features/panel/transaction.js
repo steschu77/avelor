@@ -12,6 +12,7 @@ import {
   partyRef, recurringPaymentEnded, recurringPaymentOf, recurringPaymentsIn, similarNames, transactionDay,
   topicsThrough, transactionName, transactionOf,
 } from '../../model/bank.js';
+import { kindIcon } from '../../model/blueprint.js';
 import { linkedIds } from '../../model/links.js';
 import { panelMode } from '../../model/selection.js';
 import { pairTransfer, setTransactionLink, setTransactionRecurringPayment, unpairTransfer } from '../../model/structure.js';
@@ -202,7 +203,7 @@ function addLinkChip(statement, transaction) {
   const linked = linkedIds(transaction);
   const link = to => setTransactionLink(statement.doc_id, transaction.id, { add: to });
   const topicItems = () => topicsInOrder().filter(p => !p.archived && !linked.includes(p.id))
-    .map(p => ({ label: p.name, icon: KIND_ICONS.topic.icon, run: () => link(p.id) }));
+    .map(p => ({ label: p.name, icon: kindIcon(p.topic), run: () => link(p.id) }));
   return linkMenuChip(t('transaction.link_paid_for'), {
     target: statement.doc_id,
     skip: linked,

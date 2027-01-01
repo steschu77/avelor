@@ -21,13 +21,13 @@ def build(f):
     # -- web clips -------------------------------------------------------------------
     doc('web:ad', 'Clippings', '1967 Ford Mustang Fastback — Highland Green — $67,000',
         '2026-09-15 19:40', f.web('https://classicwheels.example/listing/67-fastback-eleanor'),
-        'ad', AD, linked='rec:eleanor', topics=['tpc:eleanor'], tags=['eleanor'])
+        'ad', AD, topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     doc('web:shelby', 'Clippings', 'How to spot a real Shelby GT500', '2026-09-16 20:50',
         f.web('https://mustang-forum.example/t/how-to-spot-a-real-shelby'), 'article', SHELBY,
-        topics=['tpc:eleanor'], tags=['eleanor'])
+        topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     doc('web:listing', 'Clippings', 'Charming 1924 home with character', '2026-08-10 21:15',
-        f.web('https://homes.example/1313-mockingbird-lane'), 'listing', LISTING, linked='rec:house',
-        topics=['tpc:pit'])
+        f.web('https://homes.example/1313-mockingbird-lane'), 'listing', LISTING,
+        topics=['tpc:pit', 'tpc:house'])
     doc('web:jobad', 'Clippings', 'Now hiring: Restoration Mechanic', '2026-09-29 20:10',
         f.web('https://cogsworth-restoration.example/jobs/restoration-mechanic'), 'job ad',
         JOBAD, topics=['tpc:job'])

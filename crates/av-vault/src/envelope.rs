@@ -101,10 +101,21 @@ impl fmt::Display for DocumentType {
 /// A topic's block, its blueprint (vault.md#topic).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Topic {
-    /// The shipped blueprint it came from (its file's name, `travel`);
-    /// absent for one of its own.
+    /// The shipped blueprint it came from, its kind (its file's name,
+    /// `travel`); absent for a general project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blueprint: Option<String>,
+    /// Whose it is, or who is responsible for it.
+    #[serde(
+        default,
+        deserialize_with = "one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub owner: Vec<ContactRef>,
+    /// How and when it ended; absent while it hasn't, and for one archived
+    /// without saying.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
     /// Its own values by name; what each is, the blueprint says.
     #[serde(default, skip_serializing_if = "Extra::is_empty")]
     pub facts: Extra,
@@ -115,7 +126,7 @@ pub struct Topic {
     /// The gaps the header shows, by their kind (`documents`, `budget`, …).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<String>,
-    /// Tasks written when the topic is archived.
+    /// Tasks written when the topic ends.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub afterwards: Vec<Afterwards>,
     /// What the topic is about, carried by its members and its tasks.
@@ -127,6 +138,19 @@ pub struct Topic {
     /// What limits a trip's days: a lane each, shown in its When.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lanes: Vec<Lane>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+// ----------------------------------------------------------------------------
+/// A topic's end (vault.md#topic).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Ended {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<DateTime>,
+    /// `done`, `sold`, `gone` or `died`; another one stays, read as gone.
+    #[serde(rename = "as", default, skip_serializing_if = "Option::is_none")]
+    pub how: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -287,7 +311,7 @@ pub struct ExpectedPayment {
 }
 
 // ----------------------------------------------------------------------------
-/// A task written when the topic is archived, due from one of its facts
+/// A task written when the topic ends, due from one of its facts
 /// plus a span (`handover + 5y`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Afterwards {
@@ -2475,6 +2499,7 @@ contact:
         let date = "2026-12-01";
         let roles = format!(
             "topic:
+  ended: {{on: {date}}}
   facts: {{days: {{from: {date}}}}}
   documents: [{{name: quotes}}]
   payments: [{{name: payout}}]
@@ -2556,6 +2581,13 @@ conversation:
             "title: Bad 2027
 topic:
   blueprint: renovation
+  owner:
+  - '@{PROJ_ID}'
+  - Oma
+  ended:
+    on: 2027-09-30
+    as: abandoned
+    why: kept
   facts:
     budget: 15000
     days:
@@ -2631,6 +2663,15 @@ topic:
         let env = Envelope::parse(&yaml).unwrap();
         let topic = env.roles.topic.as_ref().unwrap();
         assert_eq!(topic.blueprint.as_deref(), Some("renovation"));
+        let owner = [
+            ContactRef::Id(Id::parse(PROJ_ID).unwrap()),
+            ContactRef::Name("Oma".into()),
+        ];
+        assert_eq!(topic.owner, owner);
+        let ended = topic.ended.as_ref().unwrap();
+        assert_eq!(ended.on.unwrap().as_iso8601(), "2027-09-30");
+        assert_eq!(ended.how.as_deref(), Some("abandoned"));
+        assert!(ended.extra.contains_key("why"));
         assert_eq!(topic.facts["budget"].as_u64(), Some(15000));
         assert_eq!(
             topic.documents[0].doc_type,
@@ -2673,6 +2714,14 @@ topic:
         let env = Envelope::parse("title: P\ntopic: {}\n").unwrap();
         assert_eq!(env.roles.topic, Some(Topic::default()));
         assert_eq!(env.compose().unwrap(), "title: P\ntopic: {}\n");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_topics_one_owner_may_stand_alone() {
+        let env = Envelope::parse("title: P\ntopic:\n  owner: Oma\n").unwrap();
+        let owner = env.roles.topic.unwrap().owner;
+        assert_eq!(owner, [ContactRef::Name("Oma".into())]);
     }
 
     // ------------------------------------------------------------------------

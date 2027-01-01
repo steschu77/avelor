@@ -2,7 +2,8 @@ import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { topics } from '../../static/model/entities.js';
 import {
-  checksOf, detailsOpen, detailsPrefs, factsOf, hasBlueprint, membersOf, newTopicBlock, topicCalendar, withBlueprint, withFact,
+  BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, kindIcon, kindOf, membersOf, newTopicBlock, topicCalendar,
+  withBlueprint, withFact, withOwner,
 } from '../../static/model/blueprint.js';
 
 const TODAY = new Date(2027, 2, 15);
@@ -23,9 +24,10 @@ test('a blueprint put on a topic leaves what it has', () => {
     { blueprint: 'move', checks: ['budget', 'deadlines', 'documents'], labels: ['move'], facts: { a: 1 } });
 });
 
-test('a topic has something for its header to show', () => {
-  equal([{ blueprint: 'move' }, { facts: { a: 1 } }, { documents: [{}] }, { payments: [{}] }, { checks: ['budget'] }, { facts: {}, documents: [] }, {}, null].map(hasBlueprint),
-    [true, true, true, true, true, false, false, false]);
+test('a topic with something of its own shows its details at first', () => {
+  equal([{ blueprint: 'move' }, { facts: { a: 1 } }, { documents: [{}] }, { payments: [{}] }, { checks: ['budget'] }, { owner: ['Oma'] }, { ended: {} },
+    { facts: {}, documents: [] }, {}, null].map(block => detailsOpen({}, 'p', block)),
+  [true, true, true, true, true, true, true, false, false, false]);
 });
 
 test("a topic's details are open at first if they have something to show, then as they were left", () => {
@@ -46,6 +48,42 @@ test("a topic's own facts, as text", () => {
     { name: 'landlord', label: 'landlord', type: 'text', value: 'Shady Pines' }, { name: 'rent', label: 'rent', type: 'text', value: 1150 },
   ]);
   equal(factsOf(null), []);
+});
+
+// The kinds of topics `run` sees: a project and a car.
+function withKinds(run) {
+  BLUEPRINTS.push(
+    { name: 'project', icon: '#i-folder', owner: 'Responsible', facts: [{ name: 'due', label: 'Due', type: 'date' }], ends: ['done'] },
+    { name: 'car', icon: '#i-vehicle-car', owner: 'Owner', facts: [{ name: 'plate', label: 'Plate', type: 'text', identifies: true }], ends: ['sold', 'gone'] },
+  );
+  try {
+    run();
+  } finally {
+    BLUEPRINTS.length = 0;
+  }
+}
+
+test('a topic without a kind, or with one the app does not know, is a project', () => withKinds(() => {
+  equal([{}, { blueprint: 'boat' }, { blueprint: 'car' }].map(block => kindOf(block).name), ['project', 'project', 'car']);
+  equal([kindIcon({}), kindIcon({ blueprint: 'car' })], ['#i-folder', '#i-vehicle-car']);
+}));
+
+test("a topic's facts start with its end and its owner", () => withKinds(() => {
+  const facts = factsOf({ blueprint: 'car', owner: ['Oma'], ended: { on: '2026-10-10', as: 'sold' }, facts: { owner: 'x' } });
+  equal(facts.map(({ part, name, label, type, value }) => [part, name, label, type, value]), [
+    ['ended', ':ended', 'topic.ended.sold', 'date', '2026-10-10'], ['owner', ':owner', 'Owner', 'contacts', ['Oma']],
+    [undefined, 'plate', 'Plate', 'text', null], [undefined, 'owner', 'owner', 'text', 'x'],
+  ]);
+  equal(factsOf({ ended: { as: 'melted' } }).map(fact => [fact.label, fact.value]), [['topic.ended.gone', null], ['Responsible', null], ['Due', null]]);
+}));
+
+test('a project that becomes a car keeps its day as a day', () => withKinds(() => {
+  equal(factsOf({ blueprint: 'car', facts: { due: '2027-05-01' } }).at(-1), { name: 'due', label: 'Due', type: 'date', value: '2027-05-01' });
+}));
+
+test('an owner is set and, empty, removed', () => {
+  equal(withOwner({ blueprint: 'car' }, ['@a']), { blueprint: 'car', owner: ['@a'] });
+  equal([[], null].map(owner => withOwner({ owner: ['@a'] }, owner)), [{}, {}]);
 });
 
 test('a fact is set, changed and, empty, removed', () => {

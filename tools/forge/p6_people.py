@@ -35,16 +35,15 @@ def build(f):
     task('tsk:title', "Find Eleanor's title", '2026-09-01 21:00', ('done', '2026-09-05 13:12'),
          "It's in the shoebox. Somewhere.\n\n- [x] Photograph the whole shoebox\n"
          '- [x] Search for "title"\n- [x] Peel it off the pizza coupon',
-         due='2026-09-10', linked='doc:title', topics=['tpc:eleanor'], tags=['eleanor'])
+         due='2026-09-10', linked='doc:title', topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     task('tsk:sell', 'Sell Eleanor before closing', '2026-08-15 08:00', ('done', '2026-10-12 11:05'),
          'The bank needs $45,000 on October 15. The House fund has $19,700.\n\n'
          '- [x] Ad\n- [x] Test drive\n- [x] Bill of sale\n- [x] Money in the House fund',
-         due='2026-10-14', linked='doc:billofsale', topics=['tpc:eleanor', 'tpc:pit'],
+         due='2026-10-14', linked='doc:billofsale', topics=['tpc:eleanor', 'tpc:pit', 'tpc:car'],
          tags=['eleanor'])
     task('tsk:insurance', "Cancel Eleanor's insurance", '2026-10-10 16:00', ('done', '2026-10-14 09:10'),
          'Steady Hands Insurance, policy for the Mustang. Refund pro rata.', due='2026-10-14',
-         linked='rec:eleanor',
-         topics=['tpc:eleanor'], tags=['eleanor'])
+         topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     task('tsk:slip', 'Sign the field-trip permission slip', '2026-10-19 19:35', ('done', '2026-10-21 08:03'),
          'Due Tuesday. Signed Wednesday. Lisa: "DAD."', due='2026-10-20', linked='doc:slip',
          topics=['tpc:lisa'], tags=['school'])
@@ -78,7 +77,7 @@ def build(f):
          'Microchip 985141000012345. The vet says: register it with our address. The NEW '
          'address.\n\nFirst try: "Pickles: the goodest boy". The registry doesn\'t take colons '
          'either. Second try: "Pickles the goodest boy".', assignee='Lisa Yahnek',
-         due='2026-11-20', linked='rec:pickles', topics=['tpc:lisa'], tags=['pickles'])
+         due='2026-11-20', topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'])
     task('tsk:turkey', 'Buy the Thanksgiving turkey', '2026-11-08 21:05', ('done', '2026-11-23 19:20'),
          'For 4 people and Oma (Oma counts as 2). Not from Speedy Mart.\n\n'
          "Bought Nov 23. Didn't fit the oven. Oma bought a goose.", due='2026-11-24')
@@ -106,6 +105,10 @@ def build(f):
     task('tsk:record', "Beat Rita's record", '2026-12-01 18:00', ('done', '2026-12-23 19:35'),
          '46 minutes.\n\n- Dec 4: 47\n- Dec 11: 47\n- Dec 18: 47\n- Dec 23: **45:58**',
          linked='eml:record', topics=['tpc:job'])
+    task('tsk:highfive', 'Teach Thing to high-five', '2026-12-20 18:30', ('done', '2026-12-21 16:05'),
+         'took 4 batteries. worth it.', assignee='Lisa Yahnek', topics=['tpc:thing'])
+    task('tsk:letgo', 'Teach Thing to let go', '2026-12-21 16:06', 'todo',
+         'of the mailman.', assignee='Lisa Yahnek', topics=['tpc:thing'])
     task('tsk:stapler', 'Return the red stapler', '2026-11-27 17:00', 'todo',
          'Bill wants it back.', due='2026-11-27', linked='eml:exit', topics=['tpc:job'])
 
@@ -198,7 +201,7 @@ def build(f):
     contact('cnt:dom', 'Dom Castellano', 'person', called='Dom',
             email=['dom.castellano@example.com'],
             phone=['+1-555-0108'], when='2026-09-28 19:30', tags=['eleanor'],
-            body='Bought [Eleanor](id:{{rec:eleanor}}). Paid in full, cried a little (me, not Dom).')
+            body='Bought [Eleanor](id:{{tpc:car}}). Paid in full, cried a little (me, not Dom).')
     contact('cnt:gus', 'Gus Pappas', 'person', circle='close', called='Gus',
             phone=['+1-555-0111'], source=imp,
             body='Mechanic friend. Signal only. Answers everything with "F".')
@@ -239,49 +242,19 @@ def build(f):
     contact('cnt:diesel', 'Earl "Diesel" Mahoney', 'person', called='Diesel',
             phone=['+1-555-0147'],
             address=['Speedy Mart, 88 Depot Road, Springfield 12345'], when='2026-11-15 10:45',
-            body="Owns Speedy Mart. [Drives electric](id:{{rec:pickup}}). You didn't hear it from me.")
+            body="Owns Speedy Mart. [Drives electric](id:{{tpc:pickup}}). You didn't hear it from me.")
     contact('cnt:hanseflug', 'Hanseflug', 'org', email=['service@hanseflug.example'],
             when='2026-11-05 20:00', tags=['oma'],
             body="Oma's airline. Cancels for snow, and for strikes.")
 
     # -- records -----------------------------------------------------------------------
     # A field's '@<id>' names an item: whose it is, what it is about.
-    def record(key, title, when, fields, *, topics=(), tags=()):
-        return f.ent(key, 'Records', title, f.t(when), f.created(), {'record': {}}, fmt='yaml',
-                     topics=topics, tags=tags, extra=fields)
-
-    record('rec:eleanor', 'Eleanor — 1967 Ford Mustang Fastback', '2015-06-13 10:00',
-           {'make': 'Ford', 'model': 'Mustang Fastback', 'year': 1967, 'color': 'Highland Green',
-            'engine': '289 V8', 'vin': '7F02C112358', 'plate': 'ELNR 67',
-            'bought': f.d('2015-06-13'), 'bought-for': 1967, 'sold-to': ContactLink('cnt:dom'),
-            'sold': f.d('2026-10-10'), 'price': 48500},
-           topics=['tpc:eleanor', 'tpc:resto'], tags=['eleanor'])
-    record('rec:insurance', 'Home insurance — 1313 Mockingbird Lane', '2026-10-14 17:00',
-           {'insurer': 'Steady Hands Insurance', 'insured': ItemLink('rec:house'),
-            'holders': [ContactLink('cnt:alex'), ContactLink('cnt:maya')], 'policy': 'SH-1313-0031',
-            'start': f.d('2026-10-15'), 'premium': 1236,
-            'note': 'raccoons: not covered; candles on trees: not covered'},
-           topics=['tpc:pit', 'tpc:adult'])
-    record('rec:house', '1313 Mockingbird Lane', '2026-10-15 12:00',
-           {'address': home, 'built': 1924, 'bedrooms': 3, 'baths': 1.5,
-            'owners': [ContactLink('cnt:alex'), ContactLink('cnt:maya')],
-            'bought': f.d('2026-10-15'), 'bought-for': 289000,
-            'mortgage': ItemLink('rcp:mortgage'), 'note': 'with character'},
-           topics=['tpc:pit'])
-    record('rec:pickup', "Diesel's pickup", '2026-12-03 21:40',
-           {'owner': ContactLink('cnt:diesel'), 'drive': 'electric', 'parked': 'behind the car wash',
-            'charged-from': "the slushie machine's outlet",
-            '12v-battery': 'replaced 2026-12-05 by Alex (47 minutes)'},
-           topics=['tpc:volt'])
-
-    # Pickles. The edge overlay (forge.py) replaces this file with the version
-    # Lisa broke in Notepad.
-    record('rec:pickles', 'Pickles', '2026-10-24 12:30',
-           {'name': 'Pickles', 'species': 'dog', 'breed': 'Beagle mix (mostly snack)',
-            'microchip': '985141000012345', 'registered': f.d('2026-11-18'),
-            'registry': 'Found Paws', 'owner': ContactLink('cnt:alex'),
-            'adopted': f.d('2026-10-24')},
-           topics=['tpc:lisa'], tags=['pickles'])
+    f.ent('rec:insurance', 'Records', 'Home insurance — 1313 Mockingbird Lane', f.t('2026-10-14 17:00'),
+          f.created(), {'record': {}}, fmt='yaml', topics=['tpc:pit', 'tpc:adult', 'tpc:house'],
+          extra={'insurer': 'Steady Hands Insurance', 'insured': ItemLink('tpc:house'),
+                 'holders': [ContactLink('cnt:alex'), ContactLink('cnt:maya')],
+                 'policy': 'SH-1313-0031', 'start': f.d('2026-10-15'), 'premium': 1236,
+                 'note': 'raccoons: not covered; candles on trees: not covered'})
 
     # -- lists -------------------------------------------------------------------------
     def lst(key, title, when, items, topics=()):

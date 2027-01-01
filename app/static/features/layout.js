@@ -264,10 +264,6 @@ for (const section of sidebar.querySelectorAll('.nav-section')) {
   });
 }
 
-for (const btn of sidebar.querySelectorAll('.nav-section__add')) {
-  btn.addEventListener('click', e => e.stopPropagation());
-}
-
 // Close and Open are at the same place, and the focus goes from one to the
 // other, not scrolled to: the panel is still sliding.
 function closePanel() {

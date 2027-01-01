@@ -1,11 +1,13 @@
-// The shipped blueprints (vault.md#topic, blueprints.rs), from the page's
-// data block (#blueprints, page.rs): what New topic offers, and the block a
-// topic of one starts with. A topic's facts as its header shows them
+// The shipped blueprints, the kinds of topics (vault.md#topic,
+// blueprints.rs), from the page's data block (#blueprints, page.rs): what New
+// topic offers, a topic's kind (`kindOf`), its icon and how it ends, and the
+// block a topic of one starts with. A topic's facts as its header shows them
 // (`factsOf`), and what its checks find (`checksOf`): the gaps, the next
 // steps and how far it is.
 
 import { $ } from '../core/dom.js';
 import { addDays, addMonths, dayStart, parseDate } from '../core/format.js';
+import { t } from '../core/text.js';
 import { entities, topics, topicsOf } from './entities.js';
 import { transactionInTopic, cents, pairOf } from './bank.js';
 import { linkedIds } from './links.js';
@@ -20,6 +22,24 @@ const TRIP_CHECKS = ['nights', 'journeys', 'tickets', 'id-documents'];
 function blueprintOf(name) {
   return BLUEPRINTS.find(blueprint => blueprint.name === name) ?? null;
 }
+
+// The kind of a topic by its block: its blueprint, or a general project
+// without one, or with one the app doesn't know.
+export function kindOf(topic) {
+  return blueprintOf(topic?.blueprint) ?? blueprintOf('project');
+}
+
+export function kindIcon(topic) {
+  return kindOf(topic)?.icon ?? '#i-folder';
+}
+
+// How a topic ends (its `ended.as`): as its menu asks, and once it has.
+export const ENDS = {
+  done: { ask: t('topic.end.done'), label: t('topic.ended.done') },
+  sold: { ask: t('topic.end.sold'), label: t('topic.ended.sold') },
+  gone: { ask: t('topic.end.gone'), label: t('topic.ended.gone') },
+  died: { ask: t('topic.end.died'), label: t('topic.ended.died') },
+};
 
 // The block a new topic of `blueprint` starts with: its name and what it
 // takes from it (its checks, its labels), so a release changes no topic.
@@ -42,9 +62,9 @@ export function withBlueprint(topic, blueprint) {
   return next;
 }
 
-// Whether the topic's block has anything for its header to show.
-export function hasBlueprint(topic) {
-  return Boolean(topic?.blueprint || Object.keys(topic?.facts ?? {}).length
+// Whether the topic's block has anything of its own to show.
+function hasBlueprint(topic) {
+  return Boolean(topic?.blueprint || topic?.owner?.length || topic?.ended || Object.keys(topic?.facts ?? {}).length
     || topic?.documents?.length || topic?.payments?.length || topic?.checks?.length);
 }
 
@@ -69,17 +89,31 @@ export function detailsPrefs(prefs, id, open) {
 
 const idsOf = list => (list ? list.split(',').filter(Boolean) : []);
 
-// The facts the header shows, `{ name, label, type, value }` each: the
-// blueprint's, in its order, set or not; then the topic's others, as text.
+// The facts the header shows, `{ name, label, type, value }` each: how and
+// when the topic ended and its owner, keys of the block itself (`part`);
+// its kind's, in its order, set or not; then its others, as text, but for
+// those it had as a project, which stay what they were.
 export function factsOf(topic) {
   const facts = topic?.facts ?? {};
-  const named = blueprintOf(topic?.blueprint)?.facts ?? [];
+  const kind = kindOf(topic);
+  const named = kind?.facts ?? [];
   const known = new Set(named.map(fact => fact.name));
+  const { ended, owner } = topic ?? {};
+  const asProject = name => blueprintOf('project')?.facts.find(fact => fact.name === name);
   return [
+    ...(ended ? [{ part: 'ended', name: ':ended', label: (ENDS[ended.as] ?? ENDS.gone).label, type: 'date', value: ended.on ?? null }] : []),
+    ...(kind ? [{ part: 'owner', name: ':owner', label: kind.owner, type: 'contacts', value: owner ?? null }] : []),
     ...named.map(fact => ({ ...fact, value: facts[fact.name] ?? null })),
     ...Object.keys(facts).filter(name => !known.has(name))
-      .map(name => ({ name, label: name, type: 'text', value: facts[name] })),
+      .map(name => ({ name, label: name, type: 'text', ...asProject(name), value: facts[name] })),
   ];
+}
+
+// `topic` with the contacts `owner`; none removes it.
+export function withOwner(topic, owner) {
+  const next = { ...topic, owner };
+  if (!owner?.length) delete next.owner;
+  return next;
 }
 
 // `topic` with the fact `name` set to `value`; null or empty removes it.

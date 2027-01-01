@@ -285,12 +285,12 @@ pub fn html_keys(html: &str) -> Result<BTreeSet<String>, Vec<String>> {
 
 // ----------------------------------------------------------------------------
 /// The keys a shipped blueprint (YAML, `app/blueprints`) names, which the
-/// host shows: its `title`, `note` and `untitled`, and each fact's
+/// host shows: its `title`, `note`, `untitled` and `owner`, and each fact's
 /// `label`.
 pub fn blueprint_keys(yaml: &str) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
     for line in yaml.lines() {
-        for field in ["title: ", "note: ", "untitled: "] {
+        for field in ["title: ", "note: ", "untitled: ", "owner: "] {
             if let Some(key) = line.strip_prefix(field) {
                 keys.insert(key.trim().to_string());
             }

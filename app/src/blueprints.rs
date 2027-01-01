@@ -1,4 +1,4 @@
-//! The shipped blueprints (`vault.md#topic`): YAML in the app
+//! The shipped blueprints, the kinds of topics (`vault.md#topic`): YAML in the app
 //! (`app/blueprints`), their words keys of the catalogs, handed to the page
 //! as JSON in its data block (`page::html`) in the run's language.
 
@@ -7,11 +7,18 @@ use serde::{Deserialize, Serialize};
 use crate::texts;
 
 /// The shipped blueprints' files, by the name a topic's `blueprint` gives.
-const SHIPPED: [(&str, &str); 1] = [("travel", include_str!("../blueprints/travel.yaml"))];
+const SHIPPED: [(&str, &str); 6] = [
+    ("project", include_str!("../blueprints/project.yaml")),
+    ("travel", include_str!("../blueprints/travel.yaml")),
+    ("home", include_str!("../blueprints/home.yaml")),
+    ("car", include_str!("../blueprints/car.yaml")),
+    ("pet", include_str!("../blueprints/pet.yaml")),
+    ("thing", include_str!("../blueprints/thing.yaml")),
+];
 
 // ----------------------------------------------------------------------------
 /// A shipped blueprint: what New topic offers, the facts a topic of it
-/// has, what it checks, its labels.
+/// has, how it ends, what it checks, its labels.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Blueprint {
@@ -25,8 +32,11 @@ pub struct Blueprint {
     pub untitled: String,
     /// The page's icon (`#i-…`); `build.rs` checks it is there.
     pub icon: String,
+    /// What its `owner` is called: Owner, or Responsible.
+    pub owner: String,
     #[serde(default)]
     pub facts: Vec<Fact>,
+    pub ends: Vec<End>,
     #[serde(default)]
     pub checks: Vec<String>,
     #[serde(default)]
@@ -46,6 +56,20 @@ pub struct Fact {
     /// A `choice`'s values.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<String>,
+    /// A number that is this one's alone, as a plate is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub identifies: bool,
+}
+
+// ----------------------------------------------------------------------------
+/// How a topic ends, its `ended.as`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum End {
+    Done,
+    Sold,
+    Gone,
+    Died,
 }
 
 // ----------------------------------------------------------------------------
@@ -93,6 +117,7 @@ pub fn json() -> String {
             title: texts::of(&blueprint.title),
             note: texts::of(&blueprint.note),
             untitled: texts::of(&blueprint.untitled),
+            owner: texts::of(&blueprint.owner),
             facts: blueprint
                 .facts
                 .into_iter()
@@ -119,6 +144,7 @@ mod tests {
                 .unwrap_or_else(|err| panic!("blueprints/{name}.yaml: {err}"));
             assert!(blueprint.icon.starts_with("#i-"), "{name}");
             assert!(!blueprint.facts.is_empty(), "{name}");
+            assert!(!blueprint.ends.is_empty(), "{name}");
         }
         assert_eq!(shipped().len(), SHIPPED.len());
     }
@@ -155,7 +181,18 @@ mod tests {
         );
         assert_eq!(trip.labels, ["travel"]);
         let json: serde_json::Value = serde_json::from_str(&json()).unwrap();
-        assert_eq!(json[0]["name"], "travel");
-        assert_eq!(json[0]["facts"][0]["type"], "days");
+        assert_eq!(json[1]["name"], "travel");
+        assert_eq!(json[1]["facts"][0]["type"], "days");
+        assert_eq!(json[1]["facts"][0]["identifies"], serde_json::Value::Null);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_car_is_sold_or_gone_and_known_by_its_numbers() {
+        let car = shipped().into_iter().find(|b| b.name == "car").unwrap();
+        assert_eq!(car.ends, [End::Sold, End::Gone]);
+        let numbers = car.facts.iter().filter(|fact| fact.identifies);
+        let numbers: Vec<_> = numbers.map(|fact| fact.name.as_str()).collect();
+        assert_eq!(numbers, ["plate", "vin"]);
     }
 }

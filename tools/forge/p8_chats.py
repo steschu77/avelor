@@ -92,7 +92,7 @@ def build(f):
          'pricing method.'),
         ('q3', 'a3', 'me', '2026-09-16 21:05:50', 'I know what I have.'),
         ('a4', 'q3', claude, '2026-09-16 21:05:53', 'You do. You have a $48,000 car.'),
-    ], linked='rec:eleanor', topics=['tpc:eleanor'], tags=['eleanor'])
+    ], topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
 
     # -- C3 DreamJobz ---------------------------------------------------------------------
     conversation('cvn:dreamjobz', 'Is DreamJobz legit?', f.ai(), [
@@ -214,7 +214,7 @@ def build(f):
          'any car battery. Leave the orange cables alone: that\'s the high-voltage side.'),
         ('q2', 'a1', 'me', '2026-12-03 21:31:30', "So it's a golf cart with a mortgage."),
         ('a2', 'q2', claude, '2026-12-03 21:31:33', 'A golf cart with a mortgage and an app.'),
-    ], linked='rec:pickup', topics=['tpc:volt'])
+    ], topics=['tpc:volt', 'tpc:pickup'])
 
     # -- C11 The readme's script, read by the AI ------------------------------------------------------
     conversation('cvn:script', 'Would my deposit script have fired?', f.ai(), [
@@ -346,7 +346,7 @@ def build(f):
         ('2026-09-28 19:36:00', 'Dom', "Good. I don't want a movie car. I want a family car."),
         ('2026-10-10 15:02:00', 'Dom', 'Transfer is out.'),
         ('2026-10-10 15:03:00', 'Alex', 'Take care of her.'),
-    ], topics=['tpc:eleanor'], tags=['eleanor'])
+    ], topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     chat('cvn:gus', 'Gus Pappas', 'Signal/gus-pappas.txt', [
         ('2026-09-14 22:10:00', 'Gus', "heard you're selling Eleanor"),
         ('2026-09-14 22:11:00', 'Alex', 'Gotta. The house.'),

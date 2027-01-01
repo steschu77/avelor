@@ -1,8 +1,8 @@
 //! One change to entities (`api.md#structure`'s `edit_entities`): what any
 //! entity has (its title, star, place in the archive, labels, link and
 //! topics), a document's type, one of a task's fields, an event's fields,
-//! a calendar's, an entity's own fields by path (`Change::Fields`), or its
-//! date.
+//! a calendar's, a topic's end, an entity's own fields by path
+//! (`Change::Fields`), or its date.
 //! [`Index::edit_entities`] writes it to every entity named that can take
 //! it.
 //!
@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_yaml_ng::Value;
 
 use crate::document::Document;
-use crate::envelope::{DocumentType, Event, Source};
+use crate::envelope::{DocumentType, Ended, Event, Source};
 use crate::schedule::is_schedule;
 use crate::schema::remote::TASK_ID;
 #[cfg(test)]
@@ -37,9 +37,9 @@ const STATUSES: [&str; 2] = ["confirmed", "tentative"];
 /// `{"archived": …}`, `{"labels": […]}`, `{"link": …}`, `{"topic":
 /// {"join" | "leave": …}}`, `{"type": …}`, `{"task":
 /// {"status" | "due" | "assignee" | "list": …}}`, `{"event": {…}}`, `{"calendar":
-/// {"work-of": …}}`, `{"fields": {path: …}}` or `{"date": …}`. A null, false
-/// or empty value removes the key; what can't be written at all is refused
-/// by [`Change::check`].
+/// {"work-of": …}}`, `{"ended": {"on": …, "as": …}}`, `{"fields":
+/// {path: …}}` or `{"date": …}`. A null, false or empty value removes the
+/// key; what can't be written at all is refused by [`Change::check`].
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Change {
@@ -60,6 +60,9 @@ pub enum Change {
     Event(Box<EventChange>),
     /// A calendar's fields (vault.md#calendar).
     Calendar(CalendarChange),
+    /// A topic's end (vault.md#topic), which archives it; none takes it back,
+    /// out of the archive too.
+    Ended(Option<Ended>),
     /// An entity's own fields by path (`Document::with_fields`).
     Fields(BTreeMap<String, Value>),
     /// An entity's date (vault.md#metadata), not an event's: its date is
@@ -231,7 +234,8 @@ impl Change {
     // ------------------------------------------------------------------------
     /// Whether the change can be written at all: a task's status can't be
     /// empty; an event's status is `confirmed` or `tentative`, its type
-    /// one of a trip's, and its start stays.
+    /// one of a trip's, and its start stays; a topic's end has its day and
+    /// how it ended.
     pub fn check(&self) -> Result<()> {
         match self {
             Change::Task(TaskChange::Status(status)) if status.trim().is_empty() => {
@@ -240,6 +244,11 @@ impl Change {
                 })
             }
             Change::Event(event) => event.check(),
+            Change::Ended(Some(ended)) if ended.on.is_none() || text(&ended.how).is_none() => {
+                Err(Error::InvalidArgument {
+                    arg: "ended".into(),
+                })
+            }
             Change::Fields(fields) if fields.is_empty() => Err(Error::InvalidArgument {
                 arg: "fields".into(),
             }),
@@ -257,7 +266,7 @@ impl Change {
     /// - an event's: an event whose times stay in order (`in_order`; moving a
     ///   recurring event moves all its occurrences), a timed schedule given
     ///   with a zone, and a synced event kept in a calendar;
-    /// - a calendar's: a calendar;
+    /// - a calendar's: a calendar; an end: a topic;
     /// - its own fields: an entity they leave readable, its core as it was;
     /// - a date: anything but an event.
     pub(crate) fn fits(&self, doc: &Document) -> bool {
@@ -292,6 +301,7 @@ impl Change {
                 kind == DocumentType::Event && in_order(&event) && !zoneless && !removed
             }
             Change::Calendar(_) => kind == DocumentType::Calendar,
+            Change::Ended(_) => kind == DocumentType::Topic,
             Change::Fields(fields) => doc.with_fields(fields).is_some(),
             Change::Date(_) => kind != DocumentType::Event,
         }
@@ -338,6 +348,14 @@ impl Change {
                     calendar.work_of = text(work_of).map(ContactRef::parse);
                 }
                 doc.set_calendar(Some(calendar));
+            }
+            Change::Ended(ended) => {
+                doc.change_roles(|roles| {
+                    if let Some(topic) = &mut roles.topic {
+                        topic.ended = ended.clone();
+                    }
+                });
+                doc.set_archived(ended.is_some());
             }
             Change::Fields(fields) => {
                 if let Some(envelope) = doc.with_fields(fields) {
@@ -650,6 +668,35 @@ mod tests {
         assert!(calendar.color.is_some(), "the rest stays");
         calendar_change("{work-of: null}").apply(&mut doc, date(NOW));
         assert_eq!(doc.roles().calendar.clone().unwrap().work_of, None);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_topics_end_archives_it_and_is_taken_back_with_it() {
+        let ended = |yaml: &str| Change::Ended(serde_yaml_ng::from_str(yaml).unwrap());
+        for lacking in [
+            "{on: 2026-10-10}",
+            "{as: sold}",
+            "{on: 2026-10-10, as: ' '}",
+        ] {
+            assert!(ended(lacking).check().is_err(), "{lacking}");
+        }
+        let mut doc = entity("topic:\n  blueprint: car\n");
+        let sold = ended("{on: 2026-10-10, as: sold}");
+        assert!(sold.check().is_ok() && sold.fits(&doc) && !sold.fits(&entity("document: {}\n")));
+        sold.apply(&mut doc, date(NOW));
+        let topic = doc.roles().topic.clone().unwrap();
+        assert_eq!(topic.ended.unwrap().how.as_deref(), Some("sold"));
+        assert!(
+            doc.archived() && topic.blueprint.is_some(),
+            "the rest stays"
+        );
+
+        let back = ended("null");
+        assert!(back.check().is_ok());
+        back.apply(&mut doc, date(NOW));
+        assert_eq!(doc.roles().topic.clone().unwrap().ended, None);
+        assert!(!doc.archived());
     }
 
     // ------------------------------------------------------------------------

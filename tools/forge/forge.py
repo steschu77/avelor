@@ -47,7 +47,7 @@ OVERLAY = """Edge cases for the forged vault (story.md, 5.11).
 Copy everything in this folder (except this file) over data/forged, or over
 a copy of it, to show how the app handles files that break the vault's
 rules: the Inbox (no ids), hand-named files, rename: false, a duplicate id,
-broken frontmatter, and an unreadable YAML record. data/forged itself stays
+broken frontmatter, and an unreadable YAML topic. data/forged itself stays
 valid for the po-vault tests.
 """
 
@@ -150,9 +150,9 @@ def main():
     vault = [x for x in files if not is_edge(x[0])]
     edge = [x for x in files if is_edge(x[0])]
 
-    # Lisa's edit of Pickles' record, a colon too many: unreadable on purpose.
+    # Lisa's edit of Pickles' topic, a colon too many: unreadable on purpose.
     path, text, _ = next(x for x in vault if '.pickles.' in x[0])
-    edge.append((path, text.replace('name: Pickles\n', 'name: Pickles: the goodest boy\n'), {}))
+    edge.append((path, text.replace('title: Pickles\n', 'title: Pickles: the goodest boy\n'), {}))
     edge.append(('OVERLAY.txt', OVERLAY, {}))
 
     broken = [p for p, text, _ in vault if not check(p, text)]

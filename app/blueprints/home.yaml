@@ -1,0 +1,13 @@
+title: blueprint.home.title
+note: blueprint.home.note
+untitled: blueprint.home.untitled
+icon: "#i-home"
+owner: blueprint.owner
+facts:
+  - {name: address, label: blueprint.home.address, type: text}
+  - {name: bought, label: blueprint.home.bought, type: date}
+  - {name: bought-for, label: blueprint.home.bought_for, type: amount}
+  - {name: built, label: blueprint.home.built, type: text}
+  - {name: meters, label: blueprint.home.meters, type: text, identifies: true}
+ends: [sold, gone]
+checks: [deadlines]

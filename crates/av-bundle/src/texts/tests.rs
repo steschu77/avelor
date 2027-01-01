@@ -193,6 +193,7 @@ fn a_blueprint_names_its_title_note_and_labels() {
     let yaml = concat!(
         "title: blueprint.trip.title\n",
         "note: blueprint.trip.note\n",
+        "owner: blueprint.owner\n",
         "facts:\n",
         "  - {name: days, label: blueprint.trip.days, type: days}\n",
         "labels: [travel]\n",
@@ -201,6 +202,7 @@ fn a_blueprint_names_its_title_note_and_labels() {
     assert_eq!(
         keys.into_iter().collect::<Vec<_>>(),
         [
+            "blueprint.owner",
             "blueprint.trip.days",
             "blueprint.trip.note",
             "blueprint.trip.title"

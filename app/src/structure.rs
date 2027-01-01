@@ -254,7 +254,8 @@ fn edit_step(app: &App, ids: &[Id], change: &Change) -> Text {
         Change::Starred(true) => Text::new("undo.set_starred"),
         Change::Starred(false) => Text::new("undo.set_unstarred"),
         Change::Archived(true) => Text::new("undo.set_archived"),
-        Change::Archived(false) => Text::new("undo.set_unarchived"),
+        Change::Archived(false) | Change::Ended(None) => Text::new("undo.set_unarchived"),
+        Change::Ended(Some(_)) => Text::new("undo.set_ended"),
         Change::Labels(_) => Text::new("undo.set_labels"),
         Change::Link(_) => Text::new("undo.set_link"),
         Change::Topic(Membership::Join(topic)) => {
@@ -896,6 +897,19 @@ mod tests {
             &mut h,
             "edit_entities",
             json!({ "ids": [topic], "change": { "archived": false } }),
+        );
+        let sent = undoes(
+            &mut h,
+            "edit_entities",
+            json!({ "ids": [topic], "change": { "ended": { "on": "2026-10-10", "as": "done" } } }),
+        );
+        let ended = json!({ "on": "2026-10-10", "as": "done" });
+        assert_eq!(sent[0]["data"]["topic"]["ended"], ended);
+        assert_eq!(sent[0]["data"]["archived"], true);
+        undoes(
+            &mut h,
+            "edit_entities",
+            json!({ "ids": [topic], "change": { "ended": null } }),
         );
         undoes(
             &mut h,

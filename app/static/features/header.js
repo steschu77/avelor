@@ -1,7 +1,7 @@
 // The lens header (panel.md#topics): the selected topic's name with its
 // pen, the words filtering (ui.md#words) and the active labels with the "+"
 // that filters by another one (ui.md#vault-panel), its menu at the end (the
-// pill's, features/topics.js, with Blueprint and Link to), and the
+// pill's, features/topics.js, with Kind and Link to), and the
 // topic's details -- its own labels and link, and the description, an
 // editor bound like any document's (saving.md) with its pen. Also
 // `leaveEditModes`, which takes every editor out of edit mode, the cards'
@@ -27,7 +27,7 @@ import { drawRows, editTextInPlace } from '../ui/field.js';
 import { openLink, selectFilter, selectLens } from './selection.js';
 import { showBlueprint } from './blueprint.js';
 import { addChip, chipRemove, labelChips, linkChip } from './chips.js';
-import { BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, hasBlueprint, withBlueprint } from '../model/blueprint.js';
+import { BLUEPRINTS, checksOf, detailsOpen, detailsPrefs, factsOf, kindOf, withBlueprint } from '../model/blueprint.js';
 import { tripLine } from '../model/trip.js';
 import { factText } from './facts.js';
 import { leaveCardEditMode, renameSelected } from './panel/panel.js';
@@ -254,7 +254,7 @@ function renderFolded() {
   const topic = topics.get(descTopicId);
   const folded = Boolean(topic) && !topicUnfolded();
   const rows = [];
-  if (folded && hasBlueprint(topic.topic)) {
+  if (folded) {
     const { missing, next } = checksOf(topic.id, topic.topic);
     if (missing.length) rows.push(['missing', checkChip(t('bp.missing'), missing.length, 'missing')]);
     if (next.length) rows.push(['next', checkChip(t('props.next'), next.length, 'next')]);
@@ -289,7 +289,7 @@ function topicSummary({ id, topic }) {
     .map(fact => factText(fact, topic)).join(' \u00b7 ');
 }
 
-// A topic New topic just made from a blueprint, selected: its details
+// A topic New topic just made, selected: its details
 // unfold to be filled in, and its name opens to be edited in place
 // (features/sidebar.js).
 export function openNewTopic() {
@@ -325,10 +325,10 @@ topicDescAddBtn.addEventListener('click', () => {
   topicDescEl.focus();
 });
 
-// The topic's menu, its pill's (`topicMenu`) with the header's
-// Blueprint and Link to: panel.md#topics, panel.md#blueprint. The
-// description is saved before a delete. A right-click on the head opens it
-// too.
+// The topic's menu, its pill's (`topicMenu`) with the header's Kind, while
+// it is a general project, and Link to: panel.md#topics,
+// panel.md#blueprint. The description is saved before a delete. A
+// right-click on the head opens it too.
 const topicMoreBtn = $('topic-more-btn');
 topicMoreBtn.addEventListener('click', () => showMenu(topicMoreBtn, headerMenu()));
 menuOnRightClick(topicMoreBtn.parentElement, topicMoreBtn, headerMenu);
@@ -338,12 +338,13 @@ function headerMenu() {
   if (!topic) return [];
   const { id, writable } = topic;
   const more = [];
-  if (writable && !topic.topic.blueprint && BLUEPRINTS.length) {
+  const kind = kindOf(topic.topic);
+  if (writable && kind?.name === 'project') {
     more.push({
-      label: t('topic.blueprint'),
+      label: t('topic.kind'),
       items: BLUEPRINTS.map(blueprint => ({
-        label: blueprint.title, icon: blueprint.icon, desc: blueprint.note,
-        run: () => setTopic(id, withBlueprint(topic.topic, blueprint)),
+        label: blueprint.title, icon: blueprint.icon, desc: blueprint.note, checked: blueprint === kind,
+        run: () => blueprint.name !== topic.topic.blueprint && setTopic(id, withBlueprint(topic.topic, blueprint)),
       })),
     });
   }
@@ -353,7 +354,7 @@ function headerMenu() {
       run: () => showLinkMenu(topicMoreBtn, linkPick(id)),
     });
   }
-  return topicMenu(id, { more, beforeDelete: () => setTopicDescEditMode(false) });
+  return topicMenu(id, topicMoreBtn, { more, beforeDelete: () => setTopicDescEditMode(false) });
 }
 
 // What a topic may link to: the entities beyond the topic itself.

@@ -277,7 +277,7 @@ mod tests {
     fn the_page_carries_the_shipped_blueprints() {
         let page = html(&Prefs::new(), Theme::System, BRIDGE_JS);
         assert!(!page.contains(BLUEPRINTS_BLOCK));
-        let start = r#"<script type="application/json" id="blueprints">[{"name":"travel","#;
+        let start = r#"<script type="application/json" id="blueprints">[{"name":"project","#;
         assert!(page.contains(start));
     }
 }

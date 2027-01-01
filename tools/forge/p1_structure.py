@@ -1,6 +1,6 @@
 """Accounts and watches (ids only), topics, threads, calendars."""
 
-from core import ContactLink, Ref
+from core import ContactLink, ItemLink, Ref
 
 MONEY_PIT = """## The plan
 
@@ -115,7 +115,7 @@ Speedy Mart, behind the car wash, after dark.
 | Nov 15 | the air pump (out of order since 2014) |
 | Nov 18 | the ice machine |
 | Nov 21 | the car wash |
-| Dec 5 | [Diesel's pickup](id:{{rec:pickup}}): the 12-volt battery, 47 minutes |
+| Dec 5 | [Diesel's pickup](id:{{tpc:pickup}}): the 12-volt battery, 47 minutes |
 | Dec 12 | an electric minivan at pump 4 |
 | Dec 27 | Rita's mother's scooter (don't tell anyone) |
 """
@@ -128,6 +128,28 @@ Oma, at Thanksgiving: "Next summer you come to me."
 ISLE = """Moose, wolves, a ferry, no Wi-Fi.
 
 Lisa: "I will not survive." Maya: "You will."
+"""
+
+HOUSE = """1924, three bedrooms, one and a half baths, one attic.
+
+What it costs is in [The Money Pit](id:{{tpc:pit}}).
+"""
+
+CAR = """Eleven years, and she started first time on the day she left.
+
+[The restoration](id:{{tpc:resto}}), [the sale](id:{{tpc:eleanor}}).
+"""
+
+PICKUP = """Electric. You didn't see it here. (Diesel)
+"""
+
+THING = """it literally says Thing.
+
+found in the attic, in a box. it's a hand. the raccoon guys never mentioned it.
+
+- mom: "Is it a tool or a pet?" me: "yes."
+- oma: "Ach, ein eiskaltes Händchen." she shakes it every morning
+- serial number: it won't hold still
 """
 
 FAMILY_CAL = 'c_9f2e4b7a1d3c5e8f0a6b2d4c@group.calendar.google.com'
@@ -215,6 +237,43 @@ def build(f):
                               'note': "Diesel's fishing trip"}]}],
               'checks': trip_checks, 'labels': ['travel']}},
           ISLE)
+
+    # Things: a topic each, kept while projects about them come and go.
+    def thing(key, title, when, blueprint, facts, body, *, owner=(), ended=None, **kw):
+        block = {'blueprint': blueprint}
+        if owner:
+            block['owner'] = [ContactLink(c) for c in owner]
+        if ended:
+            block['ended'] = {'on': f.d(ended[0]), 'as': ended[1]}
+        f.ent(key, 'Topics', title, f.t(when), c,
+              {'topic': {**block, 'facts': facts, 'checks': ['deadlines']}}, body,
+              archived=bool(ended), **kw)
+
+    thing('tpc:car', 'Eleanor — 1967 Ford Mustang Fastback', '2015-06-13 10:30', 'car',
+          {'plate': 'ELNR 67', 'vin': '7F02C112358', 'make': 'Ford', 'bought': f.d('2015-06-13'),
+           'bought-for': 1967, 'model': 'Mustang Fastback', 'year': 1967, 'color': 'Highland Green',
+           'engine': '289 V8', 'sold-to': ContactLink('cnt:dom'), 'sold-for': 48500},
+          CAR, ended=('2026-10-10', 'sold'), tags=['eleanor'])
+    thing('tpc:house', '1313 Mockingbird Lane', '2026-10-15 12:00', 'home',
+          {'address': '1313 Mockingbird Lane, Springfield 12345', 'bought': f.d('2026-10-15'),
+           'bought-for': 289000, 'built': '1924', 'bedrooms': 3, 'baths': 1.5,
+           'mortgage': ItemLink('rcp:mortgage'), 'note': 'with character'},
+          HOUSE, owner=['cnt:alex', 'cnt:maya'])
+    # Pure YAML: the edge overlay (forge.py) replaces this file with the
+    # version Lisa broke in Notepad.
+    thing('tpc:pickles', 'Pickles', '2026-10-24 12:30', 'pet',
+          {'species': 'dog', 'breed': 'Beagle mix (mostly snack)', 'adopted': f.d('2026-10-24'),
+           'microchip': '985141000012345', 'registered': f.d('2026-11-18'), 'registry': 'Found Paws'},
+          None, owner=['cnt:alex'], tags=['pickles'], fmt='yaml')
+    thing('tpc:pickup', "Diesel's pickup", '2026-12-03 21:40', 'car',
+          {'drive': 'electric', 'parked': 'behind the car wash',
+           'charged-from': "the slushie machine's outlet",
+           '12v-battery': 'replaced 2026-12-05 by Alex (47 minutes)'},
+          PICKUP, owner=['cnt:diesel'])
+    thing('tpc:thing', 'Thing', '2026-12-20 15:20', 'thing',
+          {'species': 'hand (right)', 'fingers': 5, 'found': '2026-12-20, in the attic',
+           'food': 'one AA battery', 'tricks': 'fetches the mail, points at raccoons'},
+          THING, owner=['cnt:lisa'])
     f.raw_file('Topics/money-pit-floorplan.svg', FLOORPLAN)
 
     # a thread has no topics of its own: they are its members'

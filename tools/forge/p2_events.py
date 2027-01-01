@@ -77,14 +77,14 @@ def build(f):
                'Bring the letter and the old ID card.')
     event('evt:oilchange', 'cal:personal', "Eleanor's last oil change", '2026-09-12 10:00',
           '2026-09-12 11:00', location='Springfield Self Storage, Unit 12, 77 Depot Road',
-          topics=['tpc:eleanor'], tags=['eleanor'],
+          topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'],
           body='Last oil change before the sale. 10W-40, the good stuff.\n\n'
                '(Deleted it in the vault on Oct 11. It came back. She won\'t leave.)')
     event('evt:testdrive', 'cal:personal', 'Test drive with Dom', '2026-10-03 11:00',
           '2026-10-03 12:00', location='Springfield Self Storage, Unit 12, 77 Depot Road',
           attendees=['Dom Castellano <dom.castellano@example.com>',
                      'Alexander Yahnek <alex@example.com>'],
-          threads=['thd:dom'], topics=['tpc:eleanor'], tags=['eleanor'],
+          threads=['thd:dom'], topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'],
           body='Bring the title. Bring the binder with the receipts. Don\'t cry.')
     event('evt:dmv', 'cal:personal', 'Title transfer at the Motor Vehicle Office',
           '2026-10-12 09:00', '2026-10-12 09:45',
@@ -135,7 +135,7 @@ def build(f):
           topics=['tpc:job'], body='Bring the good wrenches. Leave the stapler.')
     event('evt:pickup12v', 'cal:personal', "Diesel's pickup", '2026-12-05 13:00',
           '2026-12-05 14:00', location='Speedy Mart, 88 Depot Road, behind the car wash',
-          linked='rec:pickup', threads=['thd:volt'], topics=['tpc:volt'],
+          threads=['thd:volt'], topics=['tpc:volt', 'tpc:pickup'],
           body='Bring the multimeter and a 12-volt battery. Park in front, not behind.')
     event('evt:xmasparty', 'cal:personal', 'Cogsworth Christmas party', '2026-12-23 16:00',
           '2026-12-23 19:00', location='Cogsworth Classic Restoration, 12 Gear Street',
@@ -154,11 +154,11 @@ def build(f):
           topics=['tpc:pit'], body='Cancelled: Maya found 1313 Mockingbird Lane.')
     event('evt:adoption', 'cal:family', 'Pickles adoption', '2026-10-24 11:00',
           '2026-10-24 12:00', location='Springfield Animal Shelter, 3 Kennel Road',
-          linked='doc:adoption', topics=['tpc:lisa'], tags=['pickles'],
+          linked='doc:adoption', topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'],
           body='Lisa picks. (Lisa has already picked. His name is Pickles.)')
     event('evt:vet', 'cal:family', "Vet: Pickles' first checkup", '2026-10-28 17:30',
           '2026-10-28 18:00', location='Springfield Vet Clinic, 9 Elm Street',
-          linked='doc:vetinvoice', topics=['tpc:lisa'], tags=['pickles'])
+          linked='doc:vetinvoice', topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'])
     event('evt:internet', 'cal:family', 'Internet install', '2026-10-30 08:00',
           '2026-10-30 17:00', location='1313 Mockingbird Lane, Springfield 12345',
           topics=['tpc:pit'],
@@ -177,7 +177,7 @@ def build(f):
                'Bring donuts (3 dozen). Maya says 2. Maya is wrong.')
     event('evt:heartworm', 'cal:family', 'Heartworm pill — Pickles', '2026-11-01',
           '2026-11-02', allday=True, rrule=['RRULE:FREQ=MONTHLY;BYMONTHDAY=1'],
-          topics=['tpc:lisa'], tags=['pickles'],
+          topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'],
           body='Hide it in cheese. He knows. Hide it anyway.')
     event('evt:soccer', 'cal:family', 'Lisa — soccer practice', '2026-09-01 16:30',
           '2026-09-01 18:00', tz='America/Chicago',
@@ -211,7 +211,7 @@ def build(f):
           body='Boots out by the door the night before. Clean ones. (Oma)')
     event('evt:vet2', 'cal:family', 'Vet: Pickles vs. Nikolaus', '2026-12-07 17:30',
           '2026-12-07 18:15', location='Springfield Vet Clinic, 9 Elm Street',
-          linked='doc:vetinvoice2', topics=['tpc:lisa'], tags=['pickles'],
+          linked='doc:vetinvoice2', topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'],
           body="He ate the chocolate out of Alex's boot. Not the boot.")
     event('evt:kindergarten', 'cal:family', 'Kindergarten Christmas party', '2026-12-11 15:00',
           '2026-12-11 16:30', location='Little Sprouts Kindergarten, 3 Daisy Lane',

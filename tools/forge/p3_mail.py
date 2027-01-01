@@ -18,6 +18,7 @@ BILL = 'Bill Lundberg <b.lundberg@springfield-power.example>'
 DOM = 'Dom Castellano <dom.castellano@example.com>'
 CRITTERS = 'Critter Busters <ray@critterbusters.example>'
 KEATING = 'Mr. Keating <keating@sms.springfield.example>'
+VET = 'Springfield Vet Clinic <office@springfield-vet.example>'
 FOUNDPAWS = 'Found Paws Microchip Registry <noreply@foundpaws.example>'
 SPREEBLICK = 'Hotel Spreeblick <reservierung@hotel-spreeblick.example>'
 FERNBAHN = 'Fernbahn <tickets@fernbahn.example>'
@@ -144,7 +145,7 @@ def build(f):
     mail('eml:iknow', m, "Re: $500 and my cousin's jet ski?", '2026-09-17 23:59', MUSTANG,
          ['JetSkiDave <reply-4471@classicwheels.example>'], 'I know what I have.',
          answers='eml:lowball2',
-         topics=['tpc:eleanor'], tags=['eleanor'])
+         topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     for key, when, subject in [
             ('eml:warranty1', '2026-09-18 10:00', "FINAL NOTICE: Your vehicle's extended warranty"),
             ('eml:warranty2', '2026-10-09 10:00', "FINAL FINAL NOTICE: Your vehicle's extended warranty"),
@@ -161,13 +162,13 @@ def build(f):
          'and I don\'t have a jet ski.\n\nOne question. Is she the real Eleanor? Because I don\'t '
          'want a movie car. I want a family car. My dad had a \'67 Fastback, I learned to drive '
          'in it.\n\nCould I see her on Saturday?\n\nDom',
-         threads=['thd:dom'], topics=['tpc:eleanor'], tags=['eleanor'])
+         threads=['thd:dom'], topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     mail('eml:dom2', a, "She's home.", '2026-10-14 20:15',
          DOM, [ALEX],
          'Alex,\n\nShe made it home. My kids already fight about who sits in the back.\n\nI\'ll '
          'send you a photo every year on October 10. Promise.\n\nDom\n\nAttached: '
          'eleanor-home.jpg',
-         threads=['thd:dom'], topics=['tpc:eleanor'], tags=['eleanor'])
+         threads=['thd:dom'], topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
 
     # -- Mission: Employable ---------------------------------------------------------
     mail('eml:fastlane', a, "We'll be in touch.", '2026-09-30 18:20',
@@ -285,13 +286,13 @@ def build(f):
          'Hello,\n\nWe could not register microchip 985141000012345. The pet name "Pickles: the '
          'goodest boy" contains a character we don\'t accept (:).\n\nPlease use letters, '
          'numbers and spaces.\n\nFound Paws Microchip Registry',
-         topics=['tpc:lisa'], tags=['pickles'])
+         topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'])
     mail('eml:registryok', a, 'Registration complete: Pickles the goodest boy',
          '2026-11-18 19:52', FOUNDPAWS, [ALEX],
          'Hello,\n\nMicrochip 985141000012345 is now registered.\n\n| | |\n| --- | --- |\n'
          '| Pet | Pickles the goodest boy |\n| Owner | Alexander Yahnek |\n'
          '| Address | 1313 Mockingbird Lane, Springfield 12345 |\n\nFound Paws Microchip Registry',
-         topics=['tpc:lisa'], tags=['pickles'])
+         topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'])
     mail('eml:keating2', a, 'Thank you for coming', '2026-11-20 08:10', KEATING, [ALEX, MAYA],
          'Dear Mr. and Mrs. Yahnek,\n\nThank you for coming yesterday. Lisa is doing very well, '
          'and her application for the STEM track has my full support.\n\nFor the record: we '
@@ -417,10 +418,14 @@ def build(f):
          '15, 8:00 am, attic, humane removal of one (1) raccoon.\n\nPlease don\'t feed the '
          'raccoon. Especially not cookies.\n\nRay  \nCritter Busters',
          threads=['thd:raccoon'], topics=['tpc:pit'])
+    mail('eml:vet', a, 'Your appointment request', '2026-12-22 09:15', VET, [ALEX],
+         'Hello,\n\nThank you for your message.\n\nWe can see Pickles on Monday at 5:30 pm. We '
+         'don\'t treat hands.\n\nSpringfield Vet Clinic',
+         topics=['tpc:pickles', 'tpc:thing'], tags=['pickles'])
     mail('eml:domxmas', a, 'Merry Christmas from Eleanor', '2026-12-24 11:00', DOM, [ALEX],
          'Alex,\n\nShe started at minus five this morning. First try. The kids put a bow on '
          'her.\n\nMerry Christmas to you and yours.\n\nDom\n\nAttached: eleanor-xmas.jpg',
-         threads=['thd:dom'], topics=['tpc:eleanor'], tags=['eleanor'])
+         threads=['thd:dom'], topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
     mail('eml:warranty4', m, 'ALLERLETZTE MAHNUNG: Die erweiterte Garantie Ihres Fahrzeugs',
          '2026-12-30 10:00', WARRANTY, [MUSTANG],
          'Wir haben versucht, Sie wegen der erweiterten Garantie Ihres Fahrzeugs zu '

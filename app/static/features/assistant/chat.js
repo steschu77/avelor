@@ -31,10 +31,11 @@ import { showError, store } from '../../model/state.js';
 import {
   assistantConversations, entities, me, parseContact, threads, topics, topicsFor, topicsInOrder, vaultSettings,
 } from '../../model/entities.js';
+import { kindIcon } from '../../model/blueprint.js';
 import { linksOf } from '../../model/links.js';
 import { addLink, removeLink } from '../../model/structure.js';
 import { pairOf, recurringPaymentOf, transactionById, transactionName } from '../../model/bank.js';
-import { KIND_ICONS, iconEl, transactionIcon } from '../../ui/icons.js';
+import { iconEl, transactionIcon } from '../../ui/icons.js';
 import { drawRows, penButton } from '../../ui/field.js';
 import { showMenu } from '../../ui/menu.js';
 import { linkChip, linkTarget } from '../chips.js';
@@ -546,7 +547,7 @@ export function createChat(el, { inLens = false, headed = false, onSwitch = null
   // The active topics a conversation can be about beside those `linked`.
   const aboutTopics = (linked, id) => () => {
     const items = topicsInOrder().filter(topic => !topic.archived && !linked.includes(topic.id))
-      .map(topic => ({ label: topic.name, icon: KIND_ICONS.topic.icon, run: () => aboutMore(id, topic.id) }));
+      .map(topic => ({ label: topic.name, icon: kindIcon(topic.topic), run: () => aboutMore(id, topic.id) }));
     return items.length ? [{ head: t('sidebar.topics') }, ...items] : [];
   };
 

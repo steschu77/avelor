@@ -35,8 +35,9 @@ it covers (the main view and the panel) is inert: Tab and F6 stay in the
 top bar and the vault panel, Tab going round in them. Menus are popups
 (`showMenu`, `ui/menu.js`), which mark their anchor `aria-expanded`; one
 may have a box that narrows its items as one types, a text's link menu
-(`editor.md#links`) one that takes an address too; an item may say on its right what it makes (`.menu__desc`, New topic's
-blueprints), open a submenu beside it, marked with a triangle (a
+(`editor.md#links`) one that takes an address too, a topic's end one for
+its day (`panel.md#topics`); an item may say on its right what it makes (`.menu__desc`, New topic's
+kinds), open a submenu beside it, marked with a triangle (a
 topic's New here), or ask once more before it runs: its first press
 says what it would do ("Delete topic?") and keeps the menu open, its
 second runs it, and moving off it or 3 s take it back. ⋯ stands at the
@@ -83,7 +84,7 @@ vault is, and a first tile, **Open Large again** (its path; last opened),
 opens it as Open a vault… would, without asking about the folder again.
 
 Meanwhile what needs a vault (marked `data-needs-vault` in `index.html`:
-the lens tabs, Filter by words, New, the Topics and Sources rows, + Topic,
+the lens tabs, Filter by words, New, the Topics and Sources rows,
 + Source and the Workspace pages) is greyed and titled "Open a vault
 first"; a press on it, and Ctrl+N, says so in the status bar instead ("This
 needs a vault. Make or open one first.") with New vault… and Open a
@@ -151,7 +152,7 @@ the Vault page alone.
   shows ⋯ in its count's place (`.nav-item__more`), and a right-click on
   it, the Menu key or Shift+F10 opens the same menu at its point. Its
   first entry gets something new from it: a topic's New here ▸ (New's
-  types, made in that topic), then Star, Archive and Delete
+  types, made in that topic), then Star, its end (Done…, Sold…) and Delete
   (`features/topics.js`, `panel.md#topics`); a folder watch's Import
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Sources;
@@ -166,8 +167,9 @@ the Vault page alone.
   watch's (`set_watch`, empty its folder's name) and a bank account's, its
   account's title (`edit_entities`, never empty). An email's and a
   calendar's names are Google's and have none.
-- **Topics**: "+ Topic" in the head, always shown, opens New
-  topic's menu; "All Topics" clears the topic; "No topic" shows the
+- **Topics**: "All Topics" clears the topic, and its "+", always shown,
+  opens New topic's menu; a topic's pill shows its kind's icon after the
+  star; "No topic" shows the
   entities in no topic of the vault (`NO_TOPIC` as
   `selected_topic`); starred topics come first; archived topics are
   folded under an "Archived" row at the end, still selectable

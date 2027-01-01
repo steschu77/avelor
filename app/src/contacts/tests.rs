@@ -438,7 +438,7 @@ const TRIP: &str = "01a0e1cc-a24c-7490-82fe-e75669985d11";
 fn a_fact_and_a_key_the_app_keeps_unread_name_the_kept_contact_too() {
     let mut files = vault(CREATED);
     let trip = format!(
-        "---\ntitle: Trip\ntopic:\n  blueprint: travel\n  facts:\n\
+        "---\ntitle: Trip\ntopic:\n  blueprint: travel\n  owner: ['@{GUSTAV}']\n  facts:\n\
          \x20   home: Springfield\n    travelers: ['@{GUSTAV}', '@{GUS}']\n\
          \x20   note: With @{GUSTAV}, {GUSTAV}-ish\nholders: ['@{GUSTAV}']\n\
          checked-by: {GUSTAV}\navelor:\n  id: {TRIP}\n---\n"

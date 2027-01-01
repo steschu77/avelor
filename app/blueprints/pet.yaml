@@ -1,0 +1,13 @@
+title: blueprint.pet.title
+note: blueprint.pet.note
+untitled: blueprint.pet.untitled
+icon: "#i-animal-dog"
+owner: blueprint.owner
+facts:
+  - {name: species, label: blueprint.pet.species, type: text}
+  - {name: breed, label: blueprint.pet.breed, type: text}
+  - {name: born, label: blueprint.pet.born, type: date}
+  - {name: adopted, label: blueprint.pet.adopted, type: date}
+  - {name: microchip, label: blueprint.pet.microchip, type: text, identifies: true}
+ends: [died]
+checks: [deadlines]

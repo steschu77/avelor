@@ -1,0 +1,13 @@
+title: blueprint.car.title
+note: blueprint.car.note
+untitled: blueprint.car.untitled
+icon: "#i-vehicle-car"
+owner: blueprint.owner
+facts:
+  - {name: plate, label: blueprint.car.plate, type: text, identifies: true}
+  - {name: vin, label: blueprint.car.vin, type: text, identifies: true}
+  - {name: make, label: blueprint.car.make, type: text}
+  - {name: bought, label: blueprint.car.bought, type: date}
+  - {name: bought-for, label: blueprint.car.bought_for, type: amount}
+ends: [sold, gone]
+checks: [deadlines]

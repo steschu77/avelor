@@ -3,10 +3,11 @@
 // place by its type (blueprints.rs): typed in (text, an amount), a date, a
 // trip's days (from and to), or picked from a menu (contacts, a calendar, a
 // choice). An edit writes the whole block through `set_topic`
-// (`setTopic`), if the value changed; empty removes the fact. While
-// a trip's dates aren't set, they show what its sketch says of them, and
-// setting them opens Set the dates (features/set-dates.js) instead. The
-// menus of calendars and contacts serve New and Sources too.
+// (`setTopic`), if the value changed; empty removes the fact. Its owner is
+// one of them, and how it ended, whose day alone can change. While a trip's
+// dates aren't set, they show what its sketch says of them, and setting
+// them opens Set the dates (features/set-dates.js) instead. The menus of
+// calendars and contacts serve New and Sources too.
 
 import { newEl, pressable } from '../core/dom.js';
 import {
@@ -15,14 +16,14 @@ import {
 } from '../core/format.js';
 import { t } from '../core/text.js';
 import { entities, parseContact, topics } from '../model/entities.js';
-import { factsOf, withFact } from '../model/blueprint.js';
+import { factsOf, withFact, withOwner } from '../model/blueprint.js';
 import { idDocumentType, idDocumentState, idDocumentsOf } from '../model/id-documents.js';
-import { setTopic } from '../model/structure.js';
+import { editEntity, setTopic } from '../model/structure.js';
 import { daysText, tripEndOf } from '../model/trip.js';
 import { fieldInput, nameFields, penButton } from '../ui/field.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
-import { contactChip, entityChip } from './chips.js';
+import { contactChip, entityChip, linkTarget } from './chips.js';
 import { openSetDates } from './set-dates.js';
 import { calendarMenu } from './panel/event-fields.js';
 
@@ -44,6 +45,8 @@ export function factEl(fact, { id, topic, writable }, meta = null) {
   const save = next => {
     if (JSON.stringify(next ?? null) === JSON.stringify(fact.value ?? null)) return;
     const block = blockOf(id, topic);
+    if (fact.part === 'ended') return next && editEntity(id, { ended: { as: 'gone', ...block.ended, on: next } });
+    if (fact.part === 'owner') return setTopic(id, withOwner(block, next));
     if (fact.type === 'days' && block.sketch && parseDate(next?.to) > parseDate(next?.from)) return openSetDates(id, next);
     setTopic(id, withFact(block, fact.name, next));
   };
@@ -139,6 +142,8 @@ function valueParts(fact, topic) {
     const calendar = entities.get(String(value));
     return [calendar ? entityChip(calendar.doc_id, calendar.title || t('untitled')) : String(value)];
   }
+  const named = typeof value === 'string' && value.startsWith('@') ? linkTarget(value.slice(1)) : null;
+  if (named) return [entityChip(value.slice(1), named.title || t('untitled'))];
   return [typeof value === 'object' ? JSON.stringify(value) : String(value)];
 }
 
