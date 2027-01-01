@@ -6,7 +6,7 @@
 // along a stop's foot, and a leg's line, say booked, planned, missing or
 // sketched; a leg whose parts don't meet, or that leaves in another zone
 // than the trip arrived in, is marked (`issues`). A click on a stop selects
-// its first stay and keeps the Timeline to its weeks; on a leg, its parts,
+// its first stay and makes its weeks the filter's dates; on a leg, its parts,
 // their cards in the panel; on a gap, the menu that fills it (`fillGap`,
 // features/gaps.js). While the days are open the route is the sketch,
 // its parts picked to edit in a line under the strip: a stop's place,
@@ -201,7 +201,7 @@ function legEl(leg) {
 
 // A click on the part `part` (its element `el`) of the dated route of the
 // trip `id`: a gap opens the menu that fills it, a stop selects its first
-// stay and keeps the Timeline to its days, a leg of parts selects them all
+// stay and makes its weeks the filter's dates, a leg of parts selects them all
 // with the layovers it runs over (`selectLeg`), one of one part that one.
 function openPart(part, el, id) {
   if (part.type === 'leg' && part.state === 'missing') {

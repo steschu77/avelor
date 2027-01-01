@@ -38,8 +38,8 @@ test('what is gone leaves the filter, the rest stays', () => {
 });
 
 test('a filter narrows with any of its parts', () => {
-  const parts = [{}, { topics: [NO_TOPIC] }, { sources: ['created'] }, { labels: ['x'] }, { types: ['email'] }, { words: { hits: new Map() } }];
-  equal(parts.map(part => narrows({ ...NO_FILTER, ...part })), [false, true, true, true, true, true]);
+  const parts = [{}, { topics: [NO_TOPIC] }, { sources: ['created'] }, { labels: ['x'] }, { types: ['email'] }, { dates: { from: null, to: new Date(2027, 0, 1) } }, { words: { hits: new Map() } }];
+  equal(parts.map(part => narrows({ ...NO_FILTER, ...part })), [false, true, true, true, true, true, true]);
 });
 
 test('labels as the filter are all carried', () => {
@@ -55,6 +55,13 @@ test('types as the filter: of any of them', () => {
   const of = (...types) => shown({ types });
   equal([of('documents'), of('notes'), of('email', 'events')], [['bill'], ['note'], ['mail', 'party']]);
   equal([of('type:bill'), of('type:bill', 'task:open'), of('task:overdue'), of('task:done'), of('tasks')], [['bill', 'mail'], ['bill', 'mail', 'todo'], ['todo'], ['done'], ['todo', 'done']]);
+});
+
+test('dates as the filter: the day it is listed by, an event by its start', () => {
+  const at = (id, date, more = {}) => ({ ...doc(id), date, ...more });
+  vault(at('may', '2026-05-31'), at('june', '2026-06-01'), at('party', '2026-06-30T20:00:00', { kind: 'event', event: {} }), at('july', '2026-07-01'), doc('undated'));
+  const [from, to] = [new Date(2026, 5, 1), new Date(2026, 6, 1)];
+  equal([{ from, to }, { from, to: null }, { from: null, to }].map(dates => shown({ dates })), [['june', 'party'], ['june', 'party', 'july'], ['may', 'june', 'party']]);
 });
 
 test('words and a source as the filter', () => {

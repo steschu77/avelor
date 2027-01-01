@@ -11,6 +11,7 @@
 
 import { addDays, dayStart, daysBetween, localDay, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
+import { inDates } from './dates.js';
 import { periodOf, scheduleStarts, timesAYear } from './schedule.js';
 import {
   entities, inTopics, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
@@ -133,14 +134,16 @@ export function topicsThrough(to) {
   return doc ? topicsOf(doc) : [];
 }
 
-// A statement is filtered without the topics: its transactions are in them
-// through their links (`transactionMatches`).
-export const statementFilter = filter => ({ ...filter, topics: [] });
+// A statement is filtered without the topics, its transactions are in them
+// through their links, and without the dates, each has its own
+// (`transactionMatches`).
+export const statementFilter = filter => ({ ...filter, topics: [], dates: null });
 
 // Whether `transaction`, of a statement in `statementFilter(filter)`, is in
-// `filter`: in any of its topics through its links (`linkTopics`).
-export function transactionMatches(transaction, { topics: picked }) {
-  return !picked.length || inTopics(linkTopics(transaction), picked);
+// `filter`: in any of its topics through its links (`linkTopics`), its day in
+// the dates.
+export function transactionMatches(transaction, { topics: picked, dates }) {
+  return inDates(transactionDay(transaction), dates) && (!picked.length || inTopics(linkTopics(transaction), picked));
 }
 
 // The transactions of the topic `id`, those linked into it, as `{ statement,
@@ -154,8 +157,8 @@ export function topicTransactions(id) {
 
 // The bank accounts and statements in `filter`:
 // `{ accounts, statements }`, the statements a Set, those in
-// `statementFilter(filter)`. With nothing narrowing the scope, every bank
-// account; else the accounts of the statements in it, and the account of each
+// `statementFilter(filter)`. With nothing but dates narrowing the scope, every
+// bank account; else the accounts of the statements in it, and the account of each
 // statements watch picked as a source.
 export function bankScope(filter) {
   const ofStatements = statementFilter(filter);
@@ -165,7 +168,7 @@ export function bankScope(filter) {
     if (doc.kind === 'bank-account') all.push(doc);
     else if (doc.statement && matchesFilter(doc, ofStatements)) statements.add(doc);
   }
-  if (!narrows(filter)) return { accounts: all, statements };
+  if (!narrows({ ...filter, dates: null })) return { accounts: all, statements };
   const ids = new Set([...statements].map(doc => doc.statement.account));
   for (const watch of watches.values()) {
     if (watch.account && filter.sources.includes(watchSourceKey(watch.id))) ids.add(watch.account);

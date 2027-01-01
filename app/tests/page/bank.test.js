@@ -144,6 +144,11 @@ test('a transaction is in a topic through its link', () => {
   equal(transactionMatches({}, { topics: [NO_TOPIC] }), true);
 });
 
+test('a transaction is in the dates by its own day', () => {
+  const june = { from: new Date(2026, 5, 1), to: new Date(2026, 6, 1) };
+  equal(['2026-05-31', '2026-06-30', '2026-07-01', undefined].map(date => transactionMatches({ date }, { topics: [], dates: june })), [false, true, false, false]);
+});
+
 test('a recurring payment is in its own topics', () => {
   linked();
   equal([['q'], ['p'], [NO_TOPIC], [], ['p', 'q']].map(picked => inTopics(topicsOf(of('rent')), picked)), [true, false, false, true, true]);
@@ -161,6 +166,7 @@ test('the accounts and statements in the filter', () => {
     return [accounts.map(one => one.id), [...statements].map(one => one.id)];
   };
   equal(scope({}), [['checking', 'savings', 'empty'], ['s1', 's2']]);
+  equal(scope({ dates: { from: null, to: new Date(2020, 0, 1) } }), [['checking', 'savings', 'empty'], ['s1', 's2']]);
   equal(scope({ labels: ['x'] }), [['checking'], ['s1']]);
   equal(scope({ topics: ['p'] }), [['checking', 'savings'], ['s1', 's2']]);
   equal(scope({ sources: ['watch:w'] }), [['empty'], []]);

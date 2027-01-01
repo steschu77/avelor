@@ -1,16 +1,18 @@
 // The scrubber of a lens (ui.md#timeline, ui.md#bank): a head -- what the
-// lens counts, the range picked with Clear, Today -- over a track of a bar
-// per week with a dashed line at today, and labels under it. A drag across
-// the track picks the weeks it passes as the range, a click alone the week
-// under it; the range lasts while the app runs. A lens makes its scrubber
-// once with `scrubber`, draws each week's bar and keeps to the range
-// (`holds`); a change of the range renders the lens again.
+// lens counts, Today -- over a track of a bar per week with a dashed line at
+// today, and labels under it. The weeks with a day in the filter's dates are
+// marked; a drag across the track makes the weeks it passes the dates, a
+// click alone the week under it. A lens makes its scrubber once with
+// `scrubber` and draws each week's bar.
 
 import { newEl, placeChildren } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import {
-    DAY_MONTH_YEAR, MONTH, SHORT_MONTH_YEAR, addDays, dayStart, daysBetween, localDay, weekStartOf,
+    MONTH, SHORT_MONTH_YEAR, addDays, dayStart, daysBetween, localDay, weekStartOf,
 } from '../../core/format.js';
+import { inDates } from '../../model/dates.js';
+import { store } from '../../model/state.js';
+import { selectFilter } from '../selection.js';
 import { invalidateLenses } from './registry.js';
 
 // The weeks' first days, from `first`'s week to `last`'s.
@@ -42,26 +44,26 @@ function labelsOf(weeks, by) {
   return labels;
 }
 
+const pickedDates = () => store.getState().filter.dates;
+
+// Dates that don't hold `date` leave the filter.
+export function leaveDatesWithout(date) {
+  if (!inDates(date, pickedDates())) selectFilter({ dates: null });
+}
+
 // The scrubber of the lens `lens`, its element `el` placed by the lens;
 // `meta` says how to read its bars, `track` is a class of its track's
-// besides `scrub__track`, `onToday` what Today does besides dropping a
-// range without today. `render` draws it: its `title`, the
+// besides `scrub__track`, `onToday` what Today does besides dropping
+// dates without today. `render` draws it: its `title`, the
 // `weeks` (their first days), `today`, each week's bar from `bar(i, kept)`
 // (the element it had, kept by its day, or none yet) and the `labels`,
-// 'years' or 'months'. `range()` is the range picked, its first week's
-// first day and the day after its last week, or null; `holds(date)` whether
-// `date` is in it, or there is none; `include(date)` drops a range without
-// it, the caller renders; `pick(from, to)` picks the weeks from
-// `from`'s to `to`'s, as a drag across them would.
+// 'years' or 'months'.
 export function scrubber({ lens, meta = null, track = null, onToday = null }) {
   const titleEl = newEl('span', 'label');
-  const rangeEl = newEl('span', 'label scrub__range');
-  const clearBtn = newEl('button', 'tool label', t('scrub.clear'));
   const todayBtn = newEl('button', 'tool label push', t('cal.today'));
-  clearBtn.type = todayBtn.type = 'button';
-  rangeEl.hidden = clearBtn.hidden = true;
+  todayBtn.type = 'button';
   const head = newEl('div', 'scrub__head');
-  head.append(titleEl, ...(meta ? [newEl('span', 'meta', meta)] : []), rangeEl, clearBtn, todayBtn);
+  head.append(titleEl, ...(meta ? [newEl('span', 'meta', meta)] : []), todayBtn);
   const trackEl = newEl('div', track ? `scrub__track ${track}` : 'scrub__track');
   trackEl.title = t('scrub.drag');
   const labelsEl = newEl('div', 'scrub__years');
@@ -69,25 +71,19 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
   const el = newEl('div', 'scrub');
   el.append(head, trackEl, labelsEl);
 
-  let range = null;
   let weeks = [];
   let barEls = new Map(); // a week's first day -> its bar
   let brushFrom = null; // the week a drag started on, by its index
 
-  const holds = date => !range || (date >= range.from && date < range.to);
-
-  const include = date => {
-    if (!holds(date)) range = null;
-  };
-
   // Where `date` falls along the track, in percent.
   const trackPos = date => daysBetween(weeks[0], date) / (weeks.length * 7) * 100;
 
-  // The weeks of `picked` marked on the track (none for null).
-  function mark(picked) {
-    trackEl.classList.toggle('has-range', !!picked);
+  // The weeks with a day in `dates` marked on the track (none for null).
+  function mark(dates) {
+    trackEl.classList.toggle('has-range', !!dates);
     for (const [i, bar] of [...barEls.values()].entries()) {
-      bar.classList.toggle('is-in', !!picked && weeks[i] >= picked.from && weeks[i] < picked.to);
+      const picked = dates && (!dates.to || weeks[i] < dates.to) && (!dates.from || addDays(weeks[i], 7) > dates.from);
+      bar.classList.toggle('is-in', !!picked);
     }
   }
 
@@ -109,9 +105,7 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
       label.style.left = `${trackPos(day)}%`;
       return label;
     }));
-    mark(range);
-    rangeEl.hidden = clearBtn.hidden = !range;
-    rangeEl.textContent = range ? DAY_MONTH_YEAR.formatRange(range.from, addDays(range.to, -1)) : '';
+    mark(pickedDates());
   }
 
   function weekAt(ev) {
@@ -120,7 +114,7 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
     return Math.min(Math.max(week, 0), weeks.length - 1);
   }
 
-  function brushRange(ev) {
+  function brushDates(ev) {
     const [first, last] = [brushFrom, weekAt(ev)].sort((a, b) => a - b);
     return { from: weeks[first], to: addDays(weeks[last], 7) };
   }
@@ -129,40 +123,30 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
     if (ev.button !== 0 || !weeks.length) return;
     trackEl.setPointerCapture(ev.pointerId);
     brushFrom = weekAt(ev);
-    mark(brushRange(ev));
+    mark(brushDates(ev));
   });
 
   trackEl.addEventListener('pointermove', ev => {
-    if (brushFrom !== null) mark(brushRange(ev));
+    if (brushFrom !== null) mark(brushDates(ev));
   });
 
   trackEl.addEventListener('pointerup', ev => {
     if (brushFrom === null) return;
-    range = brushRange(ev);
+    const dates = brushDates(ev);
     brushFrom = null;
-    invalidateLenses(lens);
+    selectFilter({ dates });
   });
 
   trackEl.addEventListener('pointercancel', () => {
     brushFrom = null;
-    invalidateLenses(lens);
-  });
-
-  clearBtn.addEventListener('click', () => {
-    range = null;
-    invalidateLenses(lens);
+    mark(pickedDates());
   });
 
   todayBtn.addEventListener('click', () => {
-    include(dayStart(new Date()));
+    leaveDatesWithout(dayStart(new Date()));
     onToday?.();
     invalidateLenses(lens);
   });
 
-  const pick = (from, to) => {
-    range = { from: weekStartOf(from), to: addDays(weekStartOf(to), 7) };
-    invalidateLenses(lens);
-  };
-
-  return { el, range: () => range, holds, include, pick, render };
+  return { el, render };
 }

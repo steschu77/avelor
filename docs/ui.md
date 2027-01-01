@@ -205,8 +205,8 @@ the Vault page alone.
 
 The line above every lens (`features/filter-bar.js`) holds the filter, one for
 all of them (`filter`, `model/state.js`): what shows is in any of its topics,
-from any of its sources, is of any of its types, carries all of its labels and
-holds all of its words.
+from any of its sources, is of any of its types, dated in its dates, carries
+all of its labels and holds all of its words.
 Filtering is on the page, where all metadata arrives with the indexing
 (`matchesFilter`, `model/filter.js`); only the words are found by the host
 (`#words`).
@@ -218,6 +218,12 @@ Filtering is on the page, where all metadata arrives with the indexing
   the sources and the types; each label is a chip of its own. Every name has a
   × that takes it out. No topic is one of the topics, and can stand beside
   others.
+- **The dates** (`filter.dates`, `model/dates.js`) are one range of days,
+  either end open: "June 2026", "2026", "since Jun 1, 2026", "until …", else
+  its first and last day. What counts is the date a lens lists an entry by: an
+  event's start, a transaction's own day; an entry without a date drops out.
+  The tracks of the Timeline and the Bank lens mark and set the same range
+  (`ui.md#timeline`).
 - **The types** (`model/types.js`) are ten by an entity's kind: Documents (a
   `document` but a note, a `message`), Email, Notes (the type `note`),
   Conversations, Bank (bank accounts, statements and recurring payments),
@@ -226,15 +232,17 @@ Filtering is on the page, where all metadata arrives with the indexing
   too (Bill, Contract…); and the tasks by state (Open tasks, all that aren't
   done, Overdue tasks, and one per status).
 - **"+"** (`#filter-add-btn`) lists the kinds, each opening its list beside it:
-  Topics (with No topic), Sources, Labels (those in use), Types, then
-  Documents (their own types) and Tasks (their states). What is picked is
-  checked; a click takes an entry in, or out again. Typing finds the entries
+  Topics (with No topic), Sources, Labels (those in use), Dates (this and last
+  month, this and last year; From… and Until… ask for a day and keep the other
+  end), Types, then Documents (their own types) and Tasks (their states). What
+  is picked is checked; a click takes an entry in, or out again, dates in place
+  of those picked. Typing finds the entries
   of all lists, each under its list's name. An entry's count is what would
-  show: a topic's, a source's or a type's alone in place of those picked, a
-  label's besides them, a label without any dim.
+  show: a topic's, a source's, dates' or a type's alone in place of those
+  picked, a label's besides them, a label without any dim.
 - **What a lens follows** is listed in `model/filter.js` (`lensFollows`):
   the Topics lens the topics, the Assistant nothing, Documents and the Timeline
-  everything, the others all but the types.
+  everything, Bank all but the types, the others neither types nor dates.
   The rest stays in the bar for the next lens, faint, "Not used here"; its ×
   works, "+" doesn't offer it, and the box takes no typing.
 - **On a short line** the box shrinks first; then the chips, "+" and Clear
@@ -499,16 +507,17 @@ and task lists (dated when they were connected) and cancelled events.
   Monday over last year and this one, on to the latest entry's week past
   it (a trip next summer), as high as its entries
   against the busiest week's; the weeks to come lighter, a dashed line at
-  today, the years under it. A drag across it picks the weeks it passes as
-  the range, a click one week, a click on a trip's stop its weeks
-  (`showWeeks`, `panel.md#route`); the range is named ("5–18 Oct 2026")
-  with Clear, the feed keeps to it, and it lasts while the app runs. Today scrolls the feed to today, dropping a range
-  without it. Older and later entries are in the feed, not on the
+  today, the years under it. It shows the entries of every day and marks the
+  weeks with a day in the filter's dates (`#filter-bar`), which the feed keeps
+  to. A drag across it makes the weeks it passes the filter's dates, a click
+  one week, a click on a trip's stop its weeks (`showWeeks`,
+  `panel.md#route`). Today scrolls the feed to today, and takes dates without
+  it out of the filter. Older and later entries are in the feed, not on the
   scrubber.
 - **The feed**: newest first, a heading per month, a block per day with
   its number and weekday beside its entries (the date stays while they
   scroll), the latest first; the days to come dimmed, "Today · Tuesday 13
-  October" between them and the past, while today is in the range. Once a
+  October" between them and the past, while today is in the filter's dates. Once a
   vault is open, the feed starts at that line; at midnight, today moves
   on.
 - **A row**: its type's icon (a trip's event by what part it is), its
@@ -566,7 +575,7 @@ in either place; cancelled events hidden.
 `features/lenses/bank.js`: the transactions of the bank accounts
 (`vault.md`, Bank Account and Statement), as statements watches bring
 them (`import.md#statements`). The scope is the filter on
-the statements (`matchesFilter`); with nothing narrowing it, every bank
+the statements (`matchesFilter`); with nothing but dates narrowing it, every bank
 account shows, one without statements too, else the accounts of the
 statements in it and the account of a statements watch picked as the
 source. Under a topic, or No topic, a transaction is in it through its
@@ -596,11 +605,11 @@ link, else its recurring payment (`linkTopics`, `model/bank.js`;
   running recurring payments (by their own topics) pay or bring a month,
   with the in and the out while there are both, and their count; and the
   accounts and months they
-  come from, in the weeks picked on the cash flow. The transactions show no balance, which belongs to
+  come from, in the filter's dates. The transactions show no balance, which belongs to
   an account; the note under them says how a transaction is in a topic.
 - **The cut**, for the session: In, Out and Transfers (between the
   vault's accounts, `pairOf`, `model/bank.js`, in neither In nor Out), a
-  toggle each with its count in the weeks picked; then All, Linked and Not
+  toggle each with its count in the filter's dates; then All, Linked and Not
   linked, counted within them, a transfer linked by its other half; then
   the view, Transactions or Recurring with the count of the running recurring payments.
 - **Recurring**, the view of the fixed costs (`features/lenses/recurring.js`):
@@ -633,13 +642,12 @@ link, else its recurring payment (`linkTopics`, `model/bank.js`;
   them, faint, the pending ones and the payments expected (under a
   topic, its recurring payments'; In and Out cut them, the link doesn't), each named
   in the week's tooltip. The months are under it, the years over a year
-  of weeks. A drag across it picks the weeks it passes, a click one week:
+  of weeks. It shows every day's and marks the weeks with a day in the filter's
+  dates, which a drag, a click and Today set as on the Timeline's:
   the transactions, the cut's counts, the head's count and a topic's sums
-  keep to them ("No transactions in these weeks." while none is, "…, but 2
+  keep to the dates ("No transactions on these dates." while none is, "…, but 2
   payments expected." while payments are; with transactions, the note under
-  them counts the payments expected), the accounts' tiles don't. The
-  range is named with
-  Clear and lasts while the app runs; Today drops a range without today.
+  them counts the payments expected), the accounts' tiles and Recurring don't.
   At midnight, today moves on.
 - **The transactions** by month, newest first, a pending one before the posted
   ones of its day: the day; who paid or was paid (the sender of money in,
@@ -957,7 +965,7 @@ menu, a card's and a topic page's open by a right-click too, the **Menu** key an
 table or code, and goes on elsewhere (`editor.md#keys`); Esc leaves edit
 mode, back on its pen. Left to the mouse: the Dashboard's cards reordered, a scan's pages in any
 order (a first or last page still moves to the next document by its
-button), the scrubber's range of weeks (Clear and Today remain), and
+button), a range of weeks dragged on a scrubber ("+" has From… and Until…), and
 the editor's toolbar.
 
 The host switches off the browser's accelerator keys so they reach the page
@@ -1261,7 +1269,7 @@ the days as they were.
 | F5 | Task dropped on a column | a task card of the Tasks card dragged onto another column (`dragTask`, `dropColumn`, `features/dashboard/cards.js`; not into Done or out of it while Google keeps the task, `takesStatus`) → `editEntity(id, {task: {status}})` | `edit_entities` → `entity` (with `task.done` for Done), `ok {changed, skipped}` | the task in its new column, Done first; the panel's card follows |
 | F6 | Fold, select, Show in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Open → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; Show or Hide | `set_prefs {prefs}` (`doc_folded`, `doc_all`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the topics' folds and what Show brought in kept across restarts |
 | F7 | Drop on a row in Documents | an entity's row or a card's head dropped on a topic's row → `joinTopic`, on a thread's row → `joinThread` | `edit_entities` / `join_thread` → `entity` | its rows under the topic or the thread; joined to a thread, it is shown there |
-| F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`); Clear; Today; a row → `selectDocument`; a card's head dropped on the lens → `leaveThread` | `leave_thread` | the feed kept to the weeks picked, or to all; scrolled to today; the entity in the panel; the card out of its thread |
+| F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`): each → `selectFilter({dates})`; Today; a row → `selectDocument`; a card's head dropped on the lens → `leaveThread` | `leave_thread` | the filter's dates, which the feed keeps to; scrolled to today; the entity in the panel; the card out of its thread |
 | F2 | Calendar month and day | prev/next/today (`features/lenses/calendar.js`); day click → `selectDay`; event or task click → `selectDay(day, id)`; today's overdue count → `selectDay(today)`, `scrollToOverdue` | — | the day's events as cards, then its tasks due (today: also the overdue ones) as rows; the clicked one focused, a task opened into its card |
 | F10 | Import contacts | the People lens's Import (`pickContactsImport`), an account's Import contacts… or Go to → `openContactsImport` (`features/import/contacts.js`, op `contacts`); a label's circle, a row's tick, All, None, Vault \| Google, a new row's circle; Import or Ctrl+Enter → `importContacts` | `contacts_read {account}` → `ok {read, labels, people, circles, no_label}` → `reviewOf`; `contacts_import {account, circles, no_label, create, merge}` (one step) → `entity` per contact → `ok {created, merged, failed}` | the contacts in `Contacts/`, the page closed, the status bar with Undo |
-| F9 | Bank | the Bank tab; an account's tile → `selectFilter({sources})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`); Clear; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or the + beside the accounts' count → `addBankAccount` | — | the transactions in the scope and the cut, a topic's through their links, kept to the weeks picked, or to all; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |
+| F9 | Bank | the Bank tab; an account's tile → `selectFilter({sources})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`) → `selectFilter({dates})`; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or the + beside the accounts' count → `addBankAccount` | — | the transactions in the scope and the cut, a topic's through their links, kept to the filter's dates; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |

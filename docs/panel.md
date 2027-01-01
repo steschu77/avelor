@@ -942,8 +942,8 @@ at both ends, named in their tooltips (`routeOf`, `model/trip.js`).
   ("9–15"), then its name or its nights alone; a leg its words, then all
   but its first part. Its tooltip says the rest, a leg's parts with their
   times (`tripSummary`).
-- **A click** on a stop selects its first stay and keeps the Timeline to
-  its weeks (`showWeeks`, `ui.md#timeline`); on a leg of more than one
+- **A click** on a stop selects its first stay and makes its weeks the
+  filter's dates (`showWeeks`, `ui.md#timeline`); on a leg of more than one
   part, its parts, their cards in the panel as a day's events in the
   calendar's, the first focused (`selectLeg`, `#panel-state`), under the
   calendar lens the first one's day; on one of one part, that part.

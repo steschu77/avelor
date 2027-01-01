@@ -2,6 +2,7 @@
 // follows, and what of the vault passes. A transaction is tested through its
 // links (`transactionMatches`, model/bank.js).
 
+import { inDates } from './dates.js';
 import { inTopics, sourceKeyOf, threadMembers, topicsOf } from './entities.js';
 import { NO_FILTER, store } from './state.js';
 import { typesOf } from './types.js';
@@ -13,6 +14,7 @@ const TESTS = {
   topics: (doc, value) => inTopics(topicsOf(doc), value),
   sources: (doc, value) => value.includes(sourceKeyOf(doc)),
   labels: (doc, value) => value.every(label => doc.labels?.includes(label)),
+  dates: (doc, value) => inDates(doc.date, value),
   types: (doc, value) => typesOf(doc).some(id => value.includes(id)),
 };
 const KEYS = Object.keys(TESTS);
@@ -25,7 +27,7 @@ export const narrows = filter => KEYS.some(key => holdsBack(filter[key]));
 // ----------------------------------------------------------------------------
 // What a lens follows of the filter, where that isn't everything.
 const PLACES = ['words', 'topics', 'sources', 'labels'];
-const FOLLOWS = { topics: ['topics'], assistant: [], dashboard: PLACES, calendar: PLACES, bank: PLACES, people: PLACES };
+const FOLLOWS = { topics: ['topics'], assistant: [], dashboard: PLACES, calendar: PLACES, bank: [...PLACES, 'dates'], people: PLACES };
 
 const followed = () => FOLLOWS[store.getState().selected_lens] ?? KEYS;
 

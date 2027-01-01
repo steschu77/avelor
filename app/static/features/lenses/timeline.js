@@ -1,12 +1,9 @@
-// The Timeline lens (ui.md#timeline): the dated entities in the vault
-// panel's filter, of the types the lens shows (its own selection,
-// features/lenses/types.js: the `tl_hidden` and `tl_types_bar`
-// preferences), as a feed of day blocks under month headings, the newest
-// first, a Today line between what is coming and what was; above it a
-// scrubber (features/lenses/scrub.js) with a bar per week over last year
-// and this one, across which a drag picks a range of weeks that the feed
-// keeps to (while the app runs), as a click on a trip's stop does
-// (`showWeeks`). A row selects its entity and drags like a row of the
+// The Timeline lens (ui.md#timeline): the dated entities in the filter, as a
+// feed of day blocks under month headings, the newest first, a Today line
+// between what is coming and what was; above it a scrubber
+// (features/lenses/scrub.js) with a bar per week over last year and this one,
+// across which a drag sets the filter's dates, as a click on a trip's stop
+// does (`showWeeks`). A row selects its entity and drags like a row of the
 // Documents lens; a card dragged out of its thread onto the lens leaves it.
 // A planned event (tentative) is dashed. While a trip is the filter, its
 // nights and journeys missing show as rows of their own on their days, with
@@ -14,7 +11,8 @@
 
 import { $, newEl, placeChildren, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
-import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, dayStart, everyMidnight, localDay, shortDate } from '../../core/format.js';
+import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, everyMidnight, localDay, shortDate, weekStartOf } from '../../core/format.js';
+import { inDates } from '../../model/dates.js';
 import { matchesFilter } from '../../model/filter.js';
 import { store } from '../../model/state.js';
 import { entities, parseContact, topicNames, topicScope, topics } from '../../model/entities.js';
@@ -27,9 +25,9 @@ import { excerptNodes, markedNodes } from '../../ui/marks.js';
 import { endDragPreview, startDragPreview, takeMemberDrops } from '../../ui/dropzone.js';
 import { fillGap, gapText } from '../gaps.js';
 import { scheduleText } from '../panel/schedule-field.js';
-import { markSelection, selectDocument } from '../selection.js';
+import { markSelection, selectDocument, selectFilter } from '../selection.js';
 import { invalidateLenses, registerLens } from './registry.js';
-import { scrubber, weekOf, weeksBetween } from './scrub.js';
+import { leaveDatesWithout, scrubber, weekOf, weeksBetween } from './scrub.js';
 import { filesCell, showFiles } from './files.js';
 import { readOnlyTag } from './read-only.js';
 
@@ -96,10 +94,10 @@ let scrollToToday = false;
 // The entity whose row the next render scrolls to.
 let revealId = null;
 
-// Show the row of the entry `id`: a range without it is dropped.
+// Show the row of the entry `id`: dates without it leave the filter.
 export function revealInTimeline(id) {
   const doc = entities.get(id);
-  scrub.include(doc.date);
+  leaveDatesWithout(doc.date);
   revealId = id;
   invalidateLenses('timeline');
 }
@@ -113,9 +111,9 @@ export function revealInTimeline(id) {
 const scrub = scrubber({ lens: 'timeline', onToday: () => { scrollToToday = true; } });
 feedEl.before(scrub.el);
 
-// Keep the feed to the weeks from `from`'s to `to`'s.
+// The weeks from `from`'s to `to`'s as the filter's dates.
 export function showWeeks(from, to) {
-  scrub.pick(from, to);
+  selectFilter({ dates: { from: weekStartOf(from), to: addDays(weekStartOf(to), 7) } });
 }
 
 function renderTrack(entries, today, title) {
@@ -234,8 +232,8 @@ function tripGapItems(id) {
 
 // The entries, newest first, as day blocks under their months' headings;
 // the Today line before the first day that isn't to come, while today is
-// in the range. An entry is an entity or a trip's gap (`tripGapItems`).
-function renderFeed(listed, today, fill, words) {
+// in `dates`. An entry is an entity or a trip's gap (`tripGapItems`).
+function renderFeed(listed, today, fill, { words, dates }) {
   const days = [];
   for (const doc of listed) {
     const day = dayStart(doc.date);
@@ -244,7 +242,7 @@ function renderFeed(listed, today, fill, words) {
     else days.push({ day, docs: [doc] });
   }
   const nodes = [];
-  let todayPlaced = !listed.length || !scrub.holds(today);
+  let todayPlaced = !listed.length || !inDates(today, dates);
   let month = null;
   for (const { day, docs } of days) {
     const future = day > today;
@@ -263,7 +261,7 @@ function renderFeed(listed, today, fill, words) {
   }
   if (!todayPlaced) nodes.push(todayEl);
   if (!listed.length) {
-    emptyEl.textContent = scrub.range() ? t('timeline.none_weeks') : t('timeline.none_dated');
+    emptyEl.textContent = dates ? t('timeline.none_dates') : t('timeline.none_dated');
     nodes.push(emptyEl);
   }
   todayEl.textContent = t('timeline.today', { day: LONG_DAY.format(today) });
@@ -275,17 +273,17 @@ const markRows = markSelection(feedEl);
 function renderTimeline() {
   const state = store.getState();
   const today = dayStart(new Date());
-  // the filter's entries: all on the track, those in the range listed, the
-  // newest first
-  const onTrack = [...entities.values()].filter(doc => isEntry(doc) && matchesFilter(doc, state.filter));
-  const listed = onTrack.filter(doc => scrub.holds(doc.date)).sort((a, b) => b.date - a.date);
-  const { types } = state.filter;
-  const gaps = !types.length || types.includes('events') ? tripGapItems(topicScope(state)).filter(item => scrub.holds(item.date)) : [];
+  // the filter's entries: those of every day on the track, those in its dates
+  // listed, the newest first
+  const onTrack = [...entities.values()].filter(doc => isEntry(doc) && matchesFilter(doc, { ...state.filter, dates: null }));
+  const { types, dates } = state.filter;
+  const listed = onTrack.filter(doc => inDates(doc.date, dates)).sort((a, b) => b.date - a.date);
+  const gaps = !types.length || types.includes('events') ? tripGapItems(topicScope(state)).filter(item => inDates(item.date, dates)) : [];
   const feed = [...listed, ...gaps].sort((a, b) => b.date - a.date);
 
   for (const id of rowEls.keys()) if (!entities.has(id)) rowEls.delete(id);
   renderTrack(onTrack, today, t('timeline.time', { entries: t('count.entries', { n: listed.length }) }));
-  renderFeed(feed, today, `${state.topics_rev}\n${state.filter.topics}`, state.filter.words);
+  renderFeed(feed, today, `${state.topics_rev}\n${state.filter.topics}`, state.filter);
   markRows();
   if (scrollToToday && listed.length) {
     feedEl.scrollTop = todayEl.isConnected ? todayEl.offsetTop : 0;

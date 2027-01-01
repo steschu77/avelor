@@ -1020,9 +1020,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 /* The scrubber of a lens (features/lenses/scrub.js; the Timeline's bars in
-   timeline.css, the Bank's cash flow in bank.css): its head, the range
-   picked, the track of a bar per week with a dashed line at today, the
-   labels under it. */
+   timeline.css, the Bank's cash flow in bank.css): its head, the track of a
+   bar per week with a dashed line at today, the labels under it. */
 .scrub {
   flex: none;
   display: flex;
@@ -1042,13 +1041,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .scrub__head>* {
   flex: none;
   white-space: nowrap;
-}
-
-/* the range picked */
-.scrub__range {
-  padding: 3px 8px;
-  border: 1px solid var(--c-ink);
-  color: var(--c-ink);
 }
 
 .scrub__track {
