@@ -6,7 +6,7 @@ import { compareText, parseDate } from '../core/format.js';
 import { fit, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
 import { statementFilter, transactionMatches } from './bank.js';
-import { entities, inTopics, topicsOf } from './entities.js';
+import { entities, topicsOf } from './entities.js';
 import { lensFilter, matchesFilter } from './filter.js';
 import { contactIndex, contactNamed, entryText, namedIn, namedInTransaction } from './named.js';
 import { NO_FILTER } from './state.js';
@@ -98,13 +98,11 @@ export function peopleOf(id) {
 }
 
 // Whether the contact `doc` shows under `filter`: one without a topic
-// always, one with topics where it is in any picked; one without labels
-// always, one with labels where it carries every label picked; the sources
-// and the words as for any entity.
+// always by the topics, one without labels by the labels; else as any entity.
 export function contactInScope(doc, filter = lensFilter()) {
-  const own = topicsOf(doc);
-  if (own.length && !inTopics(own, filter.topics)) return false;
-  const labels = doc.labels ?? [];
-  if (labels.length && !filter.labels.every(label => labels.includes(label))) return false;
-  return matchesFilter(doc, { ...filter, topics: [], labels: [] });
+  return matchesFilter(doc, {
+    ...filter,
+    ...(!topicsOf(doc).length && { topics: [], not_topics: [] }),
+    ...(!doc.labels?.length && { labels: [], not_labels: [] }),
+  });
 }

@@ -40,11 +40,11 @@ export function topicChips(topic_ids, onRemove) {
 
 // ----------------------------------------------------------------------------
 // Labels as chips, each with an x that calls `onChange(labels)` with
-// the label removed -- no x without it; `removeTitle(label)` titles the x.
-export function labelChips(labels, onChange, removeTitle = label => t('panel.remove_label', { label })) {
+// the label removed -- no x without it.
+export function labelChips(labels, onChange) {
   return labels.map(label => {
     const chip = newEl('span', 'chip chip--label', label);
-    if (onChange) chip.append(chipRemove(removeTitle(label), () => onChange(labels.filter(t => t !== label)), `label-remove:${label}`));
+    if (onChange) chip.append(chipRemove(t('panel.remove_label', { label }), () => onChange(labels.filter(t => t !== label)), `label-remove:${label}`));
     return chip;
   });
 }

@@ -66,11 +66,13 @@ function renderTopicsLens() {
 function renderTiles() {
   const active = tilesEl.contains(document.activeElement) ? document.activeElement.dataset.topic : null;
   if (active) focusOn ??= () => tilesEl.querySelector(`[data-topic="${active}"]`);
-  const picked = store.getState().filter.topics.filter(id => topics.has(id));
+  const { filter } = store.getState();
+  const picked = filter.topics.filter(id => topics.has(id));
+  const isShown = id => (!picked.length || picked.includes(id)) && !filter.not_topics.includes(id);
   const groups = Object.entries(topicGroups())
-    .map(([group, list]) => [group, picked.length ? list.filter(({ id }) => picked.includes(id)) : list])
+    .map(([group, list]) => [group, list.filter(({ id }) => isShown(id))])
     .filter(([, list]) => list.length);
-  countEl.textContent = t('topics.count', { n: picked.length || topics.size });
+  countEl.textContent = t('topics.count', { n: [...topics.keys()].filter(isShown).length });
   tilesEl.replaceChildren(...(groups.length ? groups.map(renderGroup) : [renderEmpty()]));
 }
 
@@ -131,14 +133,14 @@ function endText(ended) {
   return day ? t('topic.ended_on', { how, day: DATE_FORMAT.format(day) }) : how;
 }
 
-// No topic yet: a line and New topic.
+// No topic yet, or all left out: a line and New topic.
 function renderEmpty() {
   const empty = newEl('div', 'empty');
   const add = newEl('button', 'btn btn--primary', t('sidebar.new_topic'));
   add.type = 'button';
   add.setAttribute('aria-haspopup', 'menu');
   add.addEventListener('click', () => pickNewTopic(add));
-  empty.append(iconEl('#i-folder', 'empty__icon'), newEl('span', 'empty__title', t('topics.none')), add);
+  empty.append(iconEl('#i-folder', 'empty__icon'), newEl('span', 'empty__title', topics.size ? t('topics.none_here') : t('topics.none')), add);
   return empty;
 }
 

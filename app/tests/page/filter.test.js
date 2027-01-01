@@ -35,6 +35,8 @@ test('what is gone leaves the filter, the rest stays', () => {
   store.setState({ filter: { ...NO_FILTER, topics: ['p', 'q'], labels: ['x'] } });
   equal(filterWithout('topics', id => id === 'p'), { filter: { ...NO_FILTER, topics: ['q'], labels: ['x'] } });
   equal([filterWithout('topics', id => id === 'r'), filterWithout('sources', () => true)], [{}, {}]);
+  store.setState({ filter: { ...NO_FILTER, topics: ['p'], not_topics: ['q', 'r'] } });
+  equal(filterWithout('topics', id => id === 'q'), { filter: { ...NO_FILTER, topics: ['p'], not_topics: ['r'] } });
 });
 
 test('a filter narrows with any of its parts', () => {
@@ -73,8 +75,22 @@ test('what an entry has as the filter: all of it', () => {
     doc('scan', { document: { original: 'a.pdf' } }), { ...doc('mail'), kind: 'email' }, doc('file', { document: { original: 'b.pdf', 'attached-to': 'mail' }, linked_to: ['scan'] }),
     { ...doc('bank'), kind: 'statement', statement: { transactions: [{ id: 't', 'linked-to': 'paid' }] } }, doc('paid'), doc('alone'),
   );
-  equal(['file', 'attachments', 'links', 'no-links'].map(id => shown({ has: [id] })), [['scan', 'file'], ['mail'], ['scan', 'file', 'paid'], ['mail', 'bank', 'alone']]);
-  equal([shown({ has: ['file', 'links'] }), shown({ has: ['links', 'no-links'] })], [['scan', 'file'], []]);
+  equal(['file', 'attachments', 'links'].map(id => shown({ has: [id] })), [['scan', 'file'], ['mail'], ['scan', 'file', 'paid']]);
+  equal([shown({ has: ['file', 'links'] }), shown({ not_has: ['links'] }), shown({ has: ['links'], not_has: ['file'] })], [['scan', 'file'], ['mail', 'bank', 'alone'], ['paid']]);
+});
+
+test('left out: none of it, alone, several and beside what is picked', () => {
+  const person = (id, more) => ({ id, kind: 'contact', title: id, contact: more });
+  vault(
+    topic('p'), topic('q'), person('maya', { email: ['maya@x.org'] }),
+    doc('a', { topics: ['p'], labels: ['x'], source: { created: {} } }), doc('b', { topics: ['p', 'q'], labels: ['x', 'y'], type: 'bill' }),
+    doc('c', { source: { scan: { watch: 'w' } }, labels: ['y'] }), { ...doc('mail'), kind: 'email', email: { from: 'maya@x.org' } },
+  );
+  equal(['p', 'q', NO_TOPIC].map(id => shown({ not_topics: [id] })), [['maya', 'c', 'mail'], ['maya', 'a', 'c', 'mail'], ['a', 'b']]);
+  equal([shown({ not_topics: ['p', NO_TOPIC] }), shown({ topics: ['p'], not_topics: ['q'] })], [[], ['a']]);
+  equal([shown({ not_labels: ['x'] }), shown({ not_labels: ['x', 'y'] }), shown({ labels: ['x'], not_labels: ['y'] })], [['maya', 'c', 'mail'], ['maya', 'mail'], ['a']]);
+  equal([shown({ not_sources: ['watch:w'] }), shown({ not_types: ['type:bill', 'email', 'contacts'] }), shown({ not_people: ['maya'] })], [['maya', 'a', 'b', 'mail'], ['a', 'c'], ['a', 'b', 'c']]);
+  equal(Object.keys(NO_FILTER).filter(key => key.startsWith('not_')).map(key => narrows({ ...NO_FILTER, [key]: ['x'] })), Array(6).fill(true));
 });
 
 test('dates as the filter: the day it is listed by, an event by its start', () => {
@@ -125,5 +141,10 @@ test("what the lens shown doesn't follow holds nothing back", () => {
   store.setState({ shown_topic: null });
   equal(at('topics'), [true, false, true, ['a', 'b']]);
   equal(at('assistant'), [false, false, false, ['a', 'b', 'c']]);
+  const left = selected_lens => {
+    store.setState({ filter: { ...NO_FILTER, not_topics: ['p'], not_types: ['documents'] }, selected_lens });
+    return [...entities.values()].filter(one => matchesFilter(one)).map(one => one.id);
+  };
+  equal([left('documents'), left('dashboard'), left('topics'), left('assistant')], [[], ['c'], ['c'], ['a', 'b', 'c']]);
   store.setState({ selected_lens: 'dashboard' });
 });

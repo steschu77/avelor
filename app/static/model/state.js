@@ -6,7 +6,13 @@ import { rpcCall } from '../core/rpc.js';
 import { dayStart } from '../core/format.js';
 
 // The filter that lets everything through.
-export const NO_FILTER = Object.freeze({ topics: [], sources: [], labels: [], types: [], dates: null, people: [], has: [], words: null });
+export const NO_FILTER = Object.freeze({
+  topics: [], sources: [], labels: [], types: [], dates: null, people: [], has: [], words: null,
+  not_topics: [], not_sources: [], not_labels: [], not_types: [], not_people: [], not_has: [],
+});
+
+// The list of what is left out, of the filter's list `key`.
+export const notKey = key => `not_${key}`;
 
 export const store = createStore({
   vault_name: '', // the open vault's folder name and path (the `vault` event)
@@ -60,8 +66,8 @@ export const store = createStore({
   // in any of `topics` (ids, or NO_TOPIC: in none), from any of `sources`
   // (keyed as `sourceKeyOf`), carrying all of `labels`, of any of `types`
   // (ids, model/types.js), dated in `dates` (model/dates.js, or null), naming
-  // any of `people` (contacts' ids), with all of `has` (ids, model/has.js), and
-  // among the hits of `words`, the host's answer for the box, { text, terms, hits: Map id ->
+  // any of `people` (contacts' ids), with all of `has` (ids, model/has.js), none
+  // of what the lists `not_...` leave out, and among the hits of `words`, the host's answer for the box, { text, terms, hits: Map id ->
   // { excerpt, where } } or null
   filter: NO_FILTER,
   words: '', // the words box as typed (features/words.js)
@@ -115,11 +121,13 @@ export function canRun(cmd) {
 }
 
 // A patch of the store that takes the topics, sources or people (`key`) that
-// are `gone` out of the filter; an empty one if it has none of them.
+// are `gone` out of the filter, picked or left out; an empty one if it has none
+// of them.
 export function filterWithout(key, gone) {
   const { filter } = store.getState();
-  const left = filter[key].filter(id => !gone(id));
-  return left.length === filter[key].length ? {} : { filter: { ...filter, [key]: left } };
+  const lists = [key, notKey(key)];
+  if (!lists.some(list => filter[list].some(gone))) return {};
+  return { filter: { ...filter, ...Object.fromEntries(lists.map(list => [list, filter[list].filter(id => !gone(id))])) } };
 }
 
 // ----------------------------------------------------------------------------

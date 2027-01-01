@@ -90,6 +90,8 @@ test("a contact is in a topic's scope without one or in it, and counts the scope
   equal(shown({ topics: ['p1', NO_TOPIC] }, 'free', 'in1', 'in2'), ['free', 'in1']);
   equal(shown({ topics: [NO_TOPIC] }, 'free', 'in1', 'in2'), ['free']);
   equal(shown({}, 'free', 'in1', 'in2'), ['free', 'in1', 'in2']);
+  equal([shown({ not_topics: ['p1'] }, 'free', 'in1', 'in2'), shown({ not_topics: [NO_TOPIC] }, 'free', 'in1')], [['free', 'in2'], ['free', 'in1']]);
+  equal(counts({ ...NO_FILTER, not_topics: ['p1'] }), { free: [2, [2027, 1, 3]] });
   equal(counts({ ...NO_FILTER, topics: ['p1'] }), { free: [1, [2027, 1, 1]] });
   equal(counts({ ...NO_FILTER, topics: ['p1', NO_TOPIC] }), { free: [2, [2027, 1, 3]] });
   equal(counts(), { free: [3, [2027, 1, 3]] });
@@ -98,6 +100,7 @@ test("a contact is in a topic's scope without one or in it, and counts the scope
 test('a contact without labels always shows, one with labels where it carries every label picked', () => {
   vault(contact('plain', 'Plain'), contact('family', 'Family', {}, { labels: ['family'] }));
   equal(shown({ labels: ['family'] }, 'plain', 'family'), ['plain', 'family']);
+  equal(shown({ not_labels: ['family'] }, 'plain', 'family'), ['plain']);
   equal(shown({ labels: ['work'] }, 'plain', 'family'), ['plain']);
 });
 

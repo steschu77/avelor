@@ -276,9 +276,10 @@ function renderTimeline() {
   // the filter's entries: those of every day on the track, those in its dates
   // listed, the newest first
   const onTrack = [...entities.values()].filter(doc => isEntry(doc) && matchesFilter(doc, { ...state.filter, dates: null }));
-  const { types, dates, people, has } = state.filter;
+  const { types, not_types, dates, people, has } = state.filter;
   const listed = onTrack.filter(doc => inDates(doc.date, dates)).sort((a, b) => b.date - a.date);
-  const gaps = (!types.length || types.includes('events')) && !people.length && !has.length ? tripGapItems(topicScope(state)).filter(item => inDates(item.date, dates)) : [];
+  const gapsListed = (!types.length || types.includes('events')) && !not_types.includes('events') && !people.length && !has.length;
+  const gaps = gapsListed ? tripGapItems(topicScope(state)).filter(item => inDates(item.date, dates)) : [];
   const feed = [...listed, ...gaps].sort((a, b) => b.date - a.date);
 
   for (const id of rowEls.keys()) if (!entities.has(id)) rowEls.delete(id);

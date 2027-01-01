@@ -138,20 +138,23 @@ export function topicsThrough(to) {
 // A statement is filtered without the topics, the people and the dates: its
 // transactions are in topics through their links, name people and have a day
 // each (`transactionMatches`).
-export const statementFilter = filter => ({ ...filter, topics: [], people: [], dates: null });
+export const statementFilter = filter => ({ ...filter, topics: [], not_topics: [], people: [], not_people: [], dates: null });
 
 // Whether `transaction`, of a statement in `statementFilter(filter)`, is in
 // `filter`: in any of its topics through its links (`linkTopics`), naming
-// any of its people, its day in the dates.
-export function transactionMatches(transaction, { topics: picked, people, dates }) {
+// any of its people, in and naming none of those left out, its day in the dates.
+export function transactionMatches(transaction, { topics: picked, not_topics, people, not_people, dates }) {
+  const isIn = ids => inTopics(linkTopics(transaction), ids);
+  const names = ids => namesAny(namedInTransaction(transaction), ids);
   return inDates(transactionDay(transaction), dates)
-    && (!picked.length || inTopics(linkTopics(transaction), picked))
-    && (!people.length || namesAny(namedInTransaction(transaction), people));
+    && (!picked.length || isIn(picked)) && (!not_topics.length || !isIn(not_topics))
+    && (!people.length || names(people)) && (!not_people.length || !names(not_people));
 }
 
 // Whether the recurring payment `doc`, of an account in the scope of `filter`,
-// is in it: in any of its topics, naming any of its people.
-export const recurringPaymentMatches = (doc, { topics, people }) => matchesFilter(doc, { ...NO_FILTER, topics, people });
+// is in it, by its topics and its people.
+export const recurringPaymentMatches = (doc, { topics, not_topics, people, not_people }) =>
+  matchesFilter(doc, { ...NO_FILTER, topics, not_topics, people, not_people });
 
 // The transactions of the topic `id`, those linked into it, as `{ statement,
 // transaction }`; transfers between the vault's accounts left out, as they

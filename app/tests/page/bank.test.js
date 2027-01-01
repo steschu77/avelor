@@ -144,6 +144,15 @@ test('a transaction is in a topic through its link', () => {
   equal(transactionMatches({}, { ...NO_FILTER, topics: [NO_TOPIC] }), true);
 });
 
+test('a transaction, or a recurring payment, leaves with a topic left out', () => {
+  linked();
+  const matches = (one, filter) => transactionMatches(one, { ...NO_FILTER, ...filter });
+  equal([['p'], ['q'], [NO_TOPIC]].map(left => matches({ 'linked-to': 'bill' }, { not_topics: left })), [false, true, true]);
+  equal([matches({}, { not_topics: ['p'] }), matches({}, { not_topics: [NO_TOPIC] })], [true, false]);
+  equal(matches({ 'linked-to': ['bill', 't'] }, { topics: ['p'], not_topics: ['q'] }), false);
+  equal([['q'], ['p']].map(left => recurringPaymentMatches(of('rent'), { ...NO_FILTER, not_topics: left })), [false, true]);
+});
+
 test('a transaction is in the dates by its own day', () => {
   const june = { from: new Date(2026, 5, 1), to: new Date(2026, 6, 1) };
   equal(['2026-05-31', '2026-06-30', '2026-07-01', undefined].map(date => transactionMatches({ date }, { ...NO_FILTER, dates: june })), [false, true, false, false]);
@@ -158,6 +167,9 @@ test('a transaction, or a recurring payment, names a person', () => {
   equal([{ receiver: 'Dr. Paws' }, { iban: 'DE123456' }, { 'linked-to': 'vet' }, { sender: 'Me' }, {}].map(one => transactionMatches(one, filter)), [true, true, true, false, false]);
   equal(transactionMatches({ sender: 'Me' }, { ...NO_FILTER, people: ['vet', 'me'] }), true);
   equal(['plan', 'rent'].map(id => recurringPaymentMatches(of(id), filter)), [true, false]);
+  const left = { ...NO_FILTER, not_people: ['vet'] };
+  equal([{ receiver: 'Dr. Paws' }, { sender: 'Me' }, {}].map(one => transactionMatches(one, left)), [false, true, true]);
+  equal(['plan', 'rent'].map(id => recurringPaymentMatches(of(id), left)), [false, true]);
 });
 
 test('a recurring payment is in its own topics', () => {
@@ -180,6 +192,7 @@ test('the accounts and statements in the filter', () => {
   equal(scope({ dates: { from: null, to: new Date(2020, 0, 1) } }), [['checking', 'savings', 'empty'], ['s1', 's2']]);
   equal(scope({ labels: ['x'] }), [['checking'], ['s1']]);
   equal(scope({ topics: ['p'] }), [['checking', 'savings'], ['s1', 's2']]);
+  equal([scope({ not_topics: ['p'] }), scope({ not_labels: ['x'] })], [[['checking', 'savings'], ['s1', 's2']], [['savings'], ['s2']]]);
   equal(scope({ sources: ['watch:w'] }), [['empty'], []]);
   equal(scope({ sources: ['created', 'watch:w'] }), [['empty'], []]);
 });

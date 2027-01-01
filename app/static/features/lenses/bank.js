@@ -116,7 +116,8 @@ function renderBankLens() {
   }
   const filter = lensFilter();
   // what an account holds says nothing of a topic or a person
-  const sums = filter.topics.some(id => id !== NO_TOPIC) || filter.people.length > 0;
+  const byPeople = filter.people.length + filter.not_people.length > 0;
+  const sums = filter.topics.some(id => id !== NO_TOPIC) || filter.not_topics.length > 0 || byPeople;
   const scope = bankScope(filter);
   const ledgers = new Map(scope.accounts.map(doc => [doc.id, ledger(doc)]));
   const recurring = recurringOf(scope.accounts, filter);
@@ -178,7 +179,7 @@ function renderBankLens() {
     parts.push(renderTransactions(shown, accounts, ledgers, sums, aheadNote));
   } else {
     const text = !transactions.length
-      ? (topicScope(state) && !filter.people.length ? t('bank.none_topic')
+      ? (topicScope(state) && !byPeople ? t('bank.none_topic')
         : accounts.length ? t('bank.none_here') : t('bank.no_account'))
       : picked.length ? t('bank.none_here')
         : aheadPicked ? t('bank.none_dates_expected', { n: aheadPicked }) : t('bank.none_dates');

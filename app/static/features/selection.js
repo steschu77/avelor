@@ -7,7 +7,7 @@ import { setAria } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { isLink } from '../editor/links.js';
-import { savePrefs, showError, store } from '../model/state.js';
+import { notKey, savePrefs, showError, store } from '../model/state.js';
 import { entities, isOwnChat, threads, topics } from '../model/entities.js';
 import { transactionById } from '../model/bank.js';
 import { calendarDayOf } from '../model/calendar.js';
@@ -16,12 +16,17 @@ import { closeVaultArea } from '../ui/page.js';
 
 // Merge `patch` into the filter, and `also` into the store with it (the lens):
 // a filter row's click closes the open vault page, even if the filter stays
-// the same (features/sidebar.js).
+// the same (features/sidebar.js). What it picks is no longer left out.
 export function selectFilter(patch, also = {}) {
   closeVaultArea();
   const { filter } = store.getState();
-  const changed = Object.entries(patch).some(([key, value]) => filter[key] !== value);
-  store.setState({ ...also, ...(changed && { filter: { ...filter, ...patch } }) });
+  const next = { ...filter, ...patch };
+  for (const key of Object.keys(patch)) {
+    const left = next[notKey(key)];
+    if (left?.some(id => next[key].includes(id))) next[notKey(key)] = left.filter(id => !next[key].includes(id));
+  }
+  const changed = Object.entries(next).some(([key, value]) => filter[key] !== value);
+  store.setState({ ...also, ...(changed && { filter: next }) });
 }
 
 // The topics, or sources, `picked` after a click on `id`'s row or tile: that

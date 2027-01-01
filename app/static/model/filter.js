@@ -6,20 +6,29 @@ import { inDates } from './dates.js';
 import { inTopics, pageTopic, sourceKeyOf, threadMembers, topicsOf } from './entities.js';
 import { HAS } from './has.js';
 import { namedIn } from './named.js';
-import { NO_FILTER, store } from './state.js';
+import { NO_FILTER, notKey, store } from './state.js';
 import { typesOf } from './types.js';
 
-// A criterion -> whether `doc` passes it, `value` what is picked; called only
-// while something is.
+// A list of the filter -> whether any of `ids` holds for `doc`.
+const ANY = {
+  topics: (doc, ids) => inTopics(topicsOf(doc), ids),
+  sources: (doc, ids) => ids.includes(sourceKeyOf(doc)),
+  labels: (doc, ids) => ids.some(label => doc.labels?.includes(label)),
+  types: (doc, ids) => typesOf(doc).some(id => ids.includes(id)),
+  people: (doc, ids) => ids.includes(doc.doc_id) || namesAny(namedIn(doc), ids),
+  has: (doc, ids) => ids.some(id => HAS.get(id).holds(doc)),
+};
+const all = key => (doc, ids) => ids.every(id => ANY[key](doc, [id]));
+
+// A criterion -> whether `doc` passes it, `value` what is picked, or left out;
+// called only while something is.
 const TESTS = {
   words: (doc, value) => value.hits.has(doc.doc_id),
-  topics: (doc, value) => inTopics(topicsOf(doc), value),
-  sources: (doc, value) => value.includes(sourceKeyOf(doc)),
-  labels: (doc, value) => value.every(label => doc.labels?.includes(label)),
   dates: (doc, value) => inDates(doc.date, value),
-  types: (doc, value) => typesOf(doc).some(id => value.includes(id)),
-  people: (doc, value) => value.includes(doc.doc_id) || namesAny(namedIn(doc), value),
-  has: (doc, value) => value.every(id => HAS.get(id).holds(doc)),
+  ...ANY,
+  labels: all('labels'),
+  has: all('has'),
+  ...Object.fromEntries(Object.entries(ANY).map(([key, any]) => [notKey(key), (doc, ids) => !any(doc, ids)])),
 };
 const KEYS = Object.keys(TESTS);
 
@@ -32,11 +41,12 @@ const holdsBack = value => (Array.isArray(value) ? value.length > 0 : value !== 
 export const narrows = filter => KEYS.some(key => holdsBack(filter[key]));
 
 // ----------------------------------------------------------------------------
-// What a lens follows of the filter, where that isn't everything; a topic's
-// page follows nothing.
-const PLACES = ['words', 'topics', 'sources', 'labels'];
-const WITH_PEOPLE = [...PLACES, 'people'];
-const FOLLOWS = { topics: ['topics'], assistant: [], people: PLACES, dashboard: WITH_PEOPLE, calendar: WITH_PEOPLE, bank: [...WITH_PEOPLE, 'dates'] };
+// What a lens follows of the filter, where that isn't everything, each list with
+// what is left out of it; a topic's page follows nothing.
+const both = key => [key, notKey(key)];
+const PLACES = ['words', ...['topics', 'sources', 'labels'].flatMap(both)];
+const WITH_PEOPLE = [...PLACES, ...both('people')];
+const FOLLOWS = { topics: both('topics'), assistant: [], people: PLACES, dashboard: WITH_PEOPLE, calendar: WITH_PEOPLE, bank: [...WITH_PEOPLE, 'dates'] };
 
 const followed = () => (pageTopic() ? [] : FOLLOWS[store.getState().selected_lens] ?? KEYS);
 

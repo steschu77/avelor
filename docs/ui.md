@@ -206,8 +206,8 @@ the Vault page alone.
 The line above every lens (`features/filter-bar.js`) holds the filter, one for
 all of them (`filter`, `model/state.js`): what shows is in any of its topics,
 from any of its sources, is of any of its types, dated in its dates, names
-any of its people, carries all of its labels, has all that is asked for and
-holds all of its words.
+any of its people, carries all of its labels, has all that is asked for,
+holds all of its words, and is, names, carries and has none of what is left out.
 Filtering is on the page, where all metadata arrives with the indexing
 (`matchesFilter`, `model/filter.js`); only the words are found by the host
 (`#words`).
@@ -221,6 +221,12 @@ Filtering is on the page, where all metadata arrives with the indexing
   × that takes it out. No topic, what is in no topic of the vault (`NO_TOPIC`),
   is one of the topics, and can stand beside
   others.
+- **Left out** is what a click on its name turns to "not House", a chip of its own, and
+  a second click picks it again: topics, sources, labels, types, people and With… (`turn`),
+  not the dates or the words. In the filter they are lists beside those picked (`not_topics`…,
+  `notKey`). No topic turns to "Any topic", "With a file" to "Without a file". A lens
+  follows both lists of a kind or neither; what is picked anywhere is no longer left
+  out (`selectFilter`).
 - **The dates** (`filter.dates`, `model/dates.js`) are one range of days,
   either end open: "June 2026", "2026", "since Jun 1, 2026", "until …", else
   its first and last day. What counts is the date a lens lists an entry by: an
@@ -239,14 +245,14 @@ Filtering is on the page, where all metadata arrives with the indexing
   `model/named.js`), and the contact's own entry. A contact deleted or merged
   leaves the filter, as a deleted topic does.
 - **With…** (`model/has.js`) is what an entry has: a file, attachments (an
-  email's), links to or from anything, a payment's too, or none.
+  email's), links to or from anything, a payment's too.
 - **"+"** (`#filter-add-btn`) lists the kinds, each opening its list beside it:
   Topics (with No topic), Sources (with Created Here: what was made in the
   app, but an event in a Google calendar, which is under that calendar at once),
   Labels (those in use), Dates (this and last
   month, this and last year; From… and Until… ask for a day and keep the other
   end), Types, then People, Documents (their own types) and Tasks (their
-  states), then With…. What is picked is checked; a click takes an entry in, or out again, dates in place
+  states), then With…. What is picked or left out is checked; a click takes an entry in, or out again, dates in place
   of those picked. Typing finds the entries
   of all lists, each under its list's name. An entry's count is what would
   show: a topic's, a source's, dates', a type's or a person's alone in place of
@@ -411,7 +417,7 @@ particular, over the whole vault, with all a card's chat has
 (`shown_topic`). Of the filter the tiles follow only the topics, a page nothing:
 every chip is faint above it.
 
-- **The tiles**, of the topics picked in the filter bar or of all, are in groups
+- **The tiles**, of the topics picked in the filter bar or of all, without those left out, are in groups
   (`topicGroups`, `model/topics.js`), each in the vault panel's order:
   **Projects**, with the trips; of the homes, cars, pets and things **Ours**,
   without an owner or with one who is the user or of the household, and
@@ -595,8 +601,8 @@ account shows, one without statements too, else the accounts of the
 statements in it and the account of a statements watch picked as the
 source. Under a topic, or No topic, a transaction is in it through its
 link, else its recurring payment (`linkTopics`, `model/bank.js`;
-`vault.md#statement`); under a person, one that names them (`#people`). The
-statements are filtered without either.
+`vault.md#statement`); under a person, one that names them (`#people`); what is
+left out of both, likewise. The statements are filtered without either.
 
 - **The accounts** as tiles: type and bank, name and balance, number, what
   is pending and how far the statements go ("statement to 13 Nov"); while
@@ -615,7 +621,7 @@ statements are filtered without either.
   Add a bank account does; with several accounts, their total under it,
   with what is pending and on the horizon, while they share a currency.
   A redraw gives the focus back to the button that had it (`showParts`).
-- **Under a topic** or a person, or several, their sums take the accounts' place: In and
+- **Under a topic** or a person, or several, or with one left out, their sums take the accounts' place: In and
   Out (with what is pending, else their count), Net (with what is
   pending), transfers in none of them; Expected, what the running
   recurring payments in the filter (`recurringPaymentMatches`) pay or bring a month,
@@ -700,8 +706,7 @@ statements are filtered without either.
 closest first (`model/people.js`). The scope is the filter
 as a contact takes it (`contactInScope`): under a topic, the contacts
 without a topic and those in it; under No topic, those without one;
-a contact without labels always, one with labels where it carries every
-label picked; the source and the words as for any entity. With nothing
+a contact without labels always, one with labels by the labels; the source and the words as for any entity. With nothing
 narrowing it, every contact shows.
 
 - **A contact's entries** (`entriesOfContacts`) are the scope's entries

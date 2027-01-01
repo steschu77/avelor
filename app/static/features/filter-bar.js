@@ -1,7 +1,8 @@
 // The filter bar (ui.md#filter-bar), the line above every lens: after the words
 // box (features/words.js) a chip per criterion -- the topics, the sources, each
-// label, the dates, the types, the people, each thing an entry has -- each name
-// with an x, then the "+" that offers more, and Clear filters. What the lens
+// label, the dates, the types, the people, each thing an entry has, and each of
+// them left out -- each name with an x, then the "+" that offers more, and Clear
+// filters. A click on a name leaves it out, or picks it again. What the lens
 // doesn't follow (`lensFollows`) stays, faint. On a line too short for them the
 // chips collapse into "3 filters", whose menu takes them out again, one by one,
 // and its x all of them.
@@ -16,12 +17,12 @@ import { NO_TOPIC, entities, pageTopic, sourceKeyOf, topics, topicsInOrder, topi
 import { failedBy, lensFilter, lensFollows } from '../model/filter.js';
 import { HAS } from '../model/has.js';
 import { namedIn } from '../model/named.js';
-import { NO_FILTER, store, vaultOpen } from '../model/state.js';
+import { NO_FILTER, notKey, store, vaultOpen } from '../model/state.js';
 import { TASK_STATES, TYPES, ownTypes, typeName, typesOf } from '../model/types.js';
 import { drawRows } from '../ui/field.js';
 import { KIND_ICONS, iconEl, typeIcon } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
-import { chipRemove, labelChips } from './chips.js';
+import { chipRemove } from './chips.js';
 import { selectFilter, uncoverLens } from './selection.js';
 import { vaultSources } from './sources.js';
 
@@ -36,17 +37,8 @@ const ALL_OF_THEM = new Set(['labels', 'has']); // each narrows further
 
 // ----------------------------------------------------------------------------
 function render() {
-  const { filter, words } = store.getState();
-  const labels = labelChips(filter.labels, next => selectFilter({ labels: next }), stopTitle);
-  const rows = [
-    ...orChip('topics'),
-    ...orChip('sources'),
-    ...labels.map((chip, i) => [`label:${filter.labels[i]}`, unused(chip, 'labels')]),
-    ...orChip('dates'),
-    ...orChip('types'),
-    ...orChip('people'),
-    ...pickedEntries('has').map(entry => chipOf('has', entry.id, [entry])),
-  ];
+  const { words } = store.getState();
+  const rows = KINDS.flatMap(chipsOf);
   drawRows(chipsEl, rows, render);
   chipsEl.hidden = !rows.length;
   foldedBtn.textContent = t('filter.folded', { n: rows.length });
@@ -58,10 +50,10 @@ function render() {
 // Whether the lens follows anything "+" could offer.
 const offersAny = () => KINDS.some(kind => lensFollows(kind));
 
-const stopTitle = name => t('filter.stop', { name });
-
+// What there is to filter by: `{ id, name, icon?, not? }`, `not` its name while
+// it is left out, where that isn't "not" and the name.
 const topicEntry = id => (id === NO_TOPIC
-  ? { id, name: t('sidebar.no_topic'), icon: KIND_ICONS.topic.icon }
+  ? { id, name: t('sidebar.no_topic'), not: t('filter.any_topic'), icon: KIND_ICONS.topic.icon }
   : { id, name: topics.get(id)?.name || t('untitled'), icon: kindIcon(topics.get(id)?.topic) });
 const sourceEntry = ({ key, name, icon }) => ({ id: key, name, icon });
 const labelEntry = label => ({ id: label, name: label });
@@ -69,7 +61,7 @@ const dateEntry = ({ name, dates }) => ({ id: datesKey(dates), name, dates });
 const typeEntry = id => ({ id, name: typeName(id), icon: typeIcon(id) });
 
 const personEntry = id => ({ id, name: entities.get(id)?.title || t('untitled'), icon: KIND_ICONS.contact.icon });
-const hasEntry = id => ({ id, name: HAS.get(id).name, stop: t('filter.remove') });
+const hasEntry = id => ({ id, name: HAS.get(id).name, not: HAS.get(id).not });
 
 // The ids of what is picked of `kind`; the dates are one, by their key.
 function pickedIds(kind) {
@@ -77,36 +69,41 @@ function pickedIds(kind) {
   return kind === 'dates' ? (picked ? [datesKey(picked)] : []) : picked;
 }
 
-function pickedEntries(kind) {
-  const picked = pickedIds(kind);
-  if (kind === 'dates') return picked.map(id => ({ id, name: datesText(store.getState().filter.dates), icon: KIND_ICONS.calendar.icon, stop: t('filter.remove') }));
-  if (kind === 'sources') return vaultSources().filter(({ key }) => picked.includes(key)).map(sourceEntry);
-  return picked.map({ topics: topicEntry, labels: labelEntry, types: typeEntry, people: personEntry, has: hasEntry }[kind]);
+// The ids of what is left out of `kind`, which the dates can't be.
+const leftOut = kind => store.getState().filter[notKey(kind)] ?? [];
+
+const pickedEntries = kind => entriesOf(kind, pickedIds(kind));
+
+function entriesOf(kind, ids) {
+  if (kind === 'dates') return ids.map(id => ({ id, name: datesText(store.getState().filter.dates), icon: KIND_ICONS.calendar.icon }));
+  if (kind === 'sources') return vaultSources().filter(({ key }) => ids.includes(key)).map(sourceEntry);
+  return ids.map({ topics: topicEntry, labels: labelEntry, types: typeEntry, people: personEntry, has: hasEntry }[kind]);
 }
 
-// The row of the one chip of what is picked of `kind`: any of them, or the
-// dates.
-function orChip(kind) {
+const notName = ({ name, not }) => not ?? t('filter.not', { name });
+
+// The rows of the chips of `kind`: one for any of what is picked, or for the
+// dates, or one for each where all hold; and one for each left out.
+function chipsOf(kind) {
   const picked = pickedEntries(kind);
-  return picked.length ? [chipOf(kind, '', picked)] : [];
+  const groups = ALL_OF_THEM.has(kind) ? picked.map(entry => [entry]) : picked.length ? [picked] : [];
+  return [
+    ...groups.map(entries => [`${kind}:${ALL_OF_THEM.has(kind) ? entries[0].id : ''}`, chipOf(kind, entries, false)]),
+    ...entriesOf(kind, leftOut(kind)).map(entry => [`${notKey(kind)}:${entry.id}`, chipOf(kind, [entry], true)]),
+  ];
 }
 
-// The row of a chip of `entries`, "or" between them; `id` tells it from
-// another of its kind.
-function chipOf(kind, id, entries) {
-  const chip = newEl('span', 'chip');
-  entries.forEach(({ id, name, icon, stop = stopTitle(name) }, i) => {
+// A chip of `entries`, "or" between them, or of the one `left` out.
+function chipOf(kind, entries, left) {
+  const chip = newEl('span', kind === 'labels' ? 'chip chip--label' : 'chip');
+  entries.forEach((entry, i) => {
     if (i) chip.append(newEl('span', 'chip__or', t('filter.or')));
+    const { id, name, icon } = entry;
     const one = newEl('span', 'chip__one');
-    const nameEl = newEl('span', '', name);
-    nameEl.title = name;
-    one.append(...(icon ? [iconEl(icon)] : []), nameEl, chipRemove(stop, () => toggle(kind, id), `${kind}:${id}`));
+    const stop = left || kind === 'dates' || kind === 'has' ? t('filter.remove') : t('filter.stop', { name });
+    one.append(...(icon ? [iconEl(icon)] : []), nameOf(kind, entry, left), chipRemove(stop, () => toggle(kind, id), `${kind}:${id}`));
     chip.append(one);
   });
-  return [`${kind}:${id}`, unused(chip, kind)];
-}
-
-function unused(chip, kind) {
   if (!lensFollows(kind)) {
     chip.classList.add('is-unused');
     chip.title = t('filter.unused');
@@ -114,12 +111,40 @@ function unused(chip, kind) {
   return chip;
 }
 
-// Take `id` into the filter's `kind`, or out of it; `dates`, what the id of
-// dates stands for, take the place of those picked.
+// The name of `entry` in its chip: a button that leaves it out, or picks it
+// again; the dates' is text.
+function nameOf(kind, entry, left) {
+  const { id, name, not } = entry;
+  if (kind === 'dates') {
+    const el = newEl('span', '', name);
+    el.title = name;
+    return el;
+  }
+  const el = newEl('button', 'chip__name', left ? notName(entry) : name);
+  el.type = 'button';
+  el.title = not ? t('filter.turn', { name: left ? name : not })
+    : left ? t('filter.by', { name }) : t('filter.leave_out', { name });
+  el.dataset.focusKey = `turn:${kind}:${id}`;
+  el.addEventListener('click', () => turn(kind, id));
+  return el;
+}
+
+const without = (ids, id) => ids.filter(one => one !== id);
+
+// Take `id` into the filter's `kind`, or out of it, picked or left out; `dates`,
+// what the id of dates stands for, take the place of those picked.
 function toggle(kind, id, dates) {
   const picked = pickedIds(kind);
   if (kind === 'dates') selectFilter({ dates: picked.includes(id) ? null : dates });
-  else selectFilter({ [kind]: picked.includes(id) ? picked.filter(one => one !== id) : [...picked, id] });
+  else if (leftOut(kind).includes(id)) selectFilter({ [notKey(kind)]: without(leftOut(kind), id) });
+  else selectFilter({ [kind]: picked.includes(id) ? without(picked, id) : [...picked, id] });
+}
+
+// What is picked is left out instead, and the other way round.
+function turn(kind, id) {
+  const picked = pickedIds(kind);
+  const left = leftOut(kind);
+  selectFilter(left.includes(id) ? { [kind]: [...picked, id] } : { [kind]: without(picked, id), [notKey(kind)]: [...left, id] });
 }
 
 const clear = () => selectFilter(NO_FILTER, { words: '' });
@@ -171,18 +196,24 @@ const contactsByName = () => [...entities.values()].filter(doc => doc.kind === '
 function openMenu(anchor, folded) {
   const { filter } = store.getState();
   const counts = countsIn();
-  const itemOf = kind => ({ id, name, icon, dates }) => {
+  const itemOf = kind => entry => {
+    const { id, icon, dates } = entry;
     const n = counts[kind].get(id) ?? 0;
-    const checked = pickedIds(kind).includes(id);
-    // what narrows further and has no entry would leave nothing
-    return { label: name, icon, checked, hint: lensFollows(kind) ? String(n) : '', dim: ALL_OF_THEM.has(kind) && !n && !checked, run: () => toggle(kind, id, dates) };
+    const left = leftOut(kind).includes(id);
+    const checked = left || pickedIds(kind).includes(id);
+    return {
+      label: left ? notName(entry) : entry.name, icon, checked, hint: lensFollows(kind) && !left ? String(n) : '',
+      // what narrows further and has no entry would leave nothing
+      dim: ALL_OF_THEM.has(kind) && !n && !checked,
+      run: () => toggle(kind, id, dates),
+    };
   };
-  const lists = listsOf([...new Set([...counts.labels.keys(), ...filter.labels])].sort(compareText))
+  const lists = listsOf([...new Set([...counts.labels.keys(), ...filter.labels, ...filter.not_labels])].sort(compareText))
     .map(({ kind, name, entries, group }, i, all) => {
       const items = entries.map(itemOf(kind));
       return { label: name, separator: i > 0 && group !== all[i - 1].group, items: kind === 'dates' ? [...items, ...dayItems(anchor)] : items };
     });
-  const picked = folded ? KINDS.flatMap(kind => pickedEntries(kind).map(itemOf(kind))) : [];
+  const picked = folded ? KINDS.flatMap(kind => [...pickedEntries(kind), ...entriesOf(kind, leftOut(kind))].map(itemOf(kind))) : [];
   const items = lists.length === 1 && !folded ? lists[0].items
     : [...picked, ...lists.map((list, i) => (i || !picked.length ? list : { ...list, separator: true }))];
   if (folded) items.push({ label: t('filter.clear'), separator: true, run: clear });
@@ -262,8 +293,8 @@ function fit() {
 const resized = new ResizeObserver(oncePerFrame(fit));
 for (const el of [barEl, ...barEl.children]) resized.observe(el);
 
-// the names of the people picked, which an edit may change
-const contactNames = ({ filter }) => filter.people.map(id => entities.get(id)?.title).join('\n');
+// the names of the people in the filter, which an edit may change
+const contactNames = ({ filter }) => [...filter.people, ...filter.not_people].map(id => entities.get(id)?.title).join('\n');
 
 store.subscribe([
   state => state.filter, state => state.words, state => state.selected_lens, pageTopic,

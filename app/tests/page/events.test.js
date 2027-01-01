@@ -44,6 +44,10 @@ test('a deleted topic closes its page and leaves the filter', () => {
   equal([store.getState().shown_topic, store.getState().filter.topics], ['p', ['p']]);
   receive('entity_deleted', { id: 'p' });
   equal([store.getState().shown_topic, store.getState().filter.topics], [null, []]);
+  receive('entity', { ...doc('r'), kind: 'topic', topic: {} });
+  store.setState({ filter: { ...NO_FILTER, not_topics: ['r'] } });
+  receive('entity_deleted', { id: 'r' });
+  equal(store.getState().filter.not_topics, []);
 });
 
 test('the files an indexing brings are shown paced, and all of them once the vault is open', () => {
