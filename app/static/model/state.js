@@ -5,6 +5,9 @@ import { createStore } from '../core/store.js';
 import { rpcCall } from '../core/rpc.js';
 import { dayStart } from '../core/format.js';
 
+// The filter that lets everything through.
+export const NO_FILTER = Object.freeze({ topics: [], sources: [], labels: [], words: null });
+
 export const store = createStore({
   vault_name: '', // the open vault's folder name and path (the `vault` event)
   vault_path: '',
@@ -53,8 +56,13 @@ export const store = createStore({
   entities_rev: 0,
   settings_rev: 0,
   saved_rev: 0,
-  selected_topic: null, // topic filter: one, NO_TOPIC (in none) or null (all), see matchesFilter
-  selected_source: null, // source filter: one or none (all), keyed as `sourceKeyOf`
+  // what the lenses show (`matchesFilter`), always replaced, never mutated:
+  // in any of `topics` (ids, or NO_TOPIC: in none), from any of `sources`
+  // (keyed as `sourceKeyOf`), carrying all of `labels`, and among the hits of
+  // `words`, the host's answer for the box, { text, terms, hits: Map id ->
+  // { excerpt, where } } or null
+  filter: NO_FILTER,
+  words: '', // the words box as typed (features/words.js)
   vault_op: null, // the Workspace op shown in the expanded vault area ("accounts", "email", "trash")
   vault_expanded: false, // the vault area is open
   // what the Sources page and AI models show: an account's or a watch's id,
@@ -64,12 +72,6 @@ export const store = createStore({
   // the panel's width: 'closed', 'normal', 'chat' (the normal panel with the
   // context column beside it, `toggleCardChat`) or 'expanded' (full width)
   panel_size: 'normal',
-  selected_labels: [], // label filter: a doc must carry all of them; always replaced, never mutated
-  // the words filter (features/words.js): the box as typed, and the host's
-  // answer for it, { text, terms, hits: Map id -> { excerpt, where } } or
-  // null; a doc must be among the hits. Cleared only with NO_WORDS
-  words: '',
-  word_filter: null,
   selected_entity: null,
   places_rev: 0, // bumped once the places Back and Forward go through are up to date (model/history.js)
   selected_rev: 0, // bumped whenever an entity is selected, the selected one too (`setSelection`)
@@ -109,8 +111,18 @@ export function canRun(cmd) {
   return !needs.vault.includes(cmd) || vaultOpen();
 }
 
-// The words filter cleared: the box empty, its answer gone.
-export const NO_WORDS = Object.freeze({ words: '', word_filter: null });
+// Whether `filter` holds anything back.
+export function narrows({ topics, sources, labels, words }) {
+  return Boolean(topics.length || sources.length || labels.length || words);
+}
+
+// A patch of the store that takes the topics, or sources (`key`), that are
+// `gone` out of the filter; an empty one if it has none of them.
+export function filterWithout(key, gone) {
+  const { filter } = store.getState();
+  const left = filter[key].filter(id => !gone(id));
+  return left.length === filter[key].length ? {} : { filter: { ...filter, [key]: left } };
+}
 
 // ----------------------------------------------------------------------------
 // Merge `patch` into the page's preferences and send them all to the host

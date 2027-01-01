@@ -2,11 +2,12 @@ import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { addDays, dayStart, localDay, parseDate } from '../../static/core/format.js';
 import {
-  amountOn, amountsOf, balanceOn, bankScope, transactionInTopic, transactionName, transactionOf, expectedIn, horizonOf, howOften, ledger,
+  amountOn, amountsOf, balanceOn, bankScope, transactionInTopics, transactionName, transactionOf, expectedIn, horizonOf, howOften, ledger,
   linkTopics, nextOccurrence, occurrences, pairCandidates, pairOf, partyNames, partyRef, perYear, recurringPaymentEnded,
-  recurringPaymentInTopic, recurringPaymentOf, recurringPaymentsIn, similarNames, statementsEnd, statementsOf, withAmount,
+  recurringPaymentOf, recurringPaymentsIn, similarNames, statementsEnd, statementsOf, withAmount,
 } from '../../static/model/bank.js';
-import { NO_TOPIC, entities, watches } from '../../static/model/entities.js';
+import { NO_TOPIC, entities, inTopics, topicsOf, watches } from '../../static/model/entities.js';
+import { NO_FILTER } from '../../static/model/state.js';
 
 const account = (id, balance) => ({ id, kind: 'bank-account', title: id, 'bank-account': { balance } });
 const statement = (id, of, transactions, more = {}) => ({ id, kind: 'statement', title: id, date: '2027-01-01', statement: { account: of, transactions, ...more } });
@@ -15,7 +16,6 @@ const recurring = (id, more = {}) => ({
   id, kind: 'recurring-payment', title: id, 'recurring-payment': { account: 'checking', schedule: ['RRULE:FREQ=MONTHLY;BYMONTHDAY=1'], from: '2027-01-01', ...more },
 });
 const of = id => entities.get(id);
-const FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 const titles = entries => entries.map(entry => [entry.transaction.id, entry.balance]);
 
 test("the balances are walked back from the account's", () => {
@@ -130,7 +130,7 @@ test('the topics of a transaction are those of what it is linked to', () => {
 test('a transaction with several links is in the topics of all', () => {
   linked();
   equal(linkTopics({ 'linked-to': ['bill', 'gone', 't', 'p'] }), ['p', 'q']);
-  equal(['p', 'q', NO_TOPIC].map(id => transactionInTopic({ 'linked-to': ['bill', 't'] }, id)), [true, true, false]);
+  equal(['p', 'q', NO_TOPIC].map(id => transactionInTopics({ 'linked-to': ['bill', 't'] }, [id])), [true, true, false]);
 });
 
 test("a transaction without a link is in its recurring payment's topics", () => {
@@ -140,13 +140,13 @@ test("a transaction without a link is in its recurring payment's topics", () => 
 
 test('a transaction is in a topic through its link', () => {
   linked();
-  equal(['p', 'q', null, NO_TOPIC].map(id => transactionInTopic({ 'linked-to': 'bill' }, id)), [true, false, true, false]);
-  equal(transactionInTopic({}, NO_TOPIC), true);
+  equal([['p'], ['q'], [], [NO_TOPIC], ['q', 'p']].map(picked => transactionInTopics({ 'linked-to': 'bill' }, picked)), [true, false, true, false, true]);
+  equal(transactionInTopics({}, [NO_TOPIC]), true);
 });
 
 test('a recurring payment is in its own topics', () => {
   linked();
-  equal(['q', 'p', NO_TOPIC, null].map(id => recurringPaymentInTopic(of('rent'), id)), [true, false, false, true]);
+  equal([['q'], ['p'], [NO_TOPIC], [], ['p', 'q']].map(picked => inTopics(topicsOf(of('rent')), picked)), [true, false, false, true, true]);
 });
 
 test('the accounts and statements in the filter', () => {
@@ -157,13 +157,14 @@ test('the accounts and statements in the filter', () => {
     { ...statement('s1', 'checking', []), labels: ['x'] }, statement('s2', 'savings', []),
   );
   const scope = filter => {
-    const { accounts, statements } = bankScope({ ...FILTER, ...filter });
+    const { accounts, statements } = bankScope({ ...NO_FILTER, ...filter });
     return [accounts.map(one => one.id), [...statements].map(one => one.id)];
   };
   equal(scope({}), [['checking', 'savings', 'empty'], ['s1', 's2']]);
-  equal(scope({ selected_labels: ['x'] }), [['checking'], ['s1']]);
-  equal(scope({ selected_topic: 'p' }), [['checking', 'savings'], ['s1', 's2']]);
-  equal(scope({ selected_source: 'watch:w' }), [['empty'], []]);
+  equal(scope({ labels: ['x'] }), [['checking'], ['s1']]);
+  equal(scope({ topics: ['p'] }), [['checking', 'savings'], ['s1', 's2']]);
+  equal(scope({ sources: ['watch:w'] }), [['empty'], []]);
+  equal(scope({ sources: ['created', 'watch:w'] }), [['empty'], []]);
 });
 
 // A recurring payment of `checking` on the first of the month, its transactions

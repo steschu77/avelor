@@ -6,7 +6,7 @@
 import { registerAction, runAction } from '../core/actions.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { showError, store } from '../model/state.js';
+import { filterWithout, showError, store } from '../model/state.js';
 import { accounts, watchSourceKey, watches } from '../model/entities.js';
 import { KIND_ICONS } from '../ui/icons.js';
 import { finishNewCard } from './panel/panel.js';
@@ -119,7 +119,7 @@ function syncNow(cmd, args, name) {
 // Dashboard (its Tasks card), an account's contacts in People, any other's in
 // Documents.
 function showSource(key) {
-  selectFilter({ selected_source: key, selected_lens: lensOf(key) });
+  selectFilter({ sources: [key] }, { selected_lens: lensOf(key) });
 }
 registerAction({ id: 'sources.show', run: showSource });
 
@@ -134,7 +134,6 @@ export function lensOf(key) {
 // disconnected, its access or the calendar off -- is no filter either, as a
 // watch's isn't (model/events.js); its key holds a newline.
 store.subscribe(state => state.accounts_rev, () => {
-  const { selected_source } = store.getState();
-  if (!selected_source?.includes('\n')) return;
-  if (!vaultSources().some(source => source.key === selected_source)) store.setState({ selected_source: null });
+  const keys = vaultSources().map(source => source.key);
+  store.setState(filterWithout('sources', key => key.includes('\n') && !keys.includes(key)));
 });

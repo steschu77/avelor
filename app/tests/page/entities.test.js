@@ -5,14 +5,13 @@ import {
   sourceKeyOf, threadMatchesFilter, threadMembers, threadOf, threadTopics, topicNames, topicScope, topics, topicsFor,
   topicsInOrder, topicsOf, watches,
 } from '../../static/model/entities.js';
-import { store } from '../../static/model/state.js';
+import { NO_FILTER, filterWithout, narrows, store } from '../../static/model/state.js';
 
 const topic = (id, more = {}) => ({ id, kind: 'topic', title: id, ...more });
 const doc = (id, more = {}) => ({ id, kind: 'document', title: id, ...more });
 const thread = (id, more = {}) => ({ id, kind: 'thread', title: id, ...more });
 const ids = list => list.map(one => one.id);
-const FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
-const shown = filter => [...entities.values()].filter(one => matchesFilter(one, { ...FILTER, ...filter })).map(one => one.id);
+const shown = filter => [...entities.values()].filter(one => matchesFilter(one, { ...NO_FILTER, ...filter })).map(one => one.id);
 
 test('the starred topics come first, the archived last, else as they arrived', () => {
   vault(topic('b'), topic('gone by', { archived: true }), topic('a'), topic('star', { starred: true }));
@@ -31,25 +30,47 @@ test('without a filter everything is shown', () => {
 
 test('a topic as the filter, and none', () => {
   vault(topic('p'), topic('q'), doc('a', { topics: ['p'] }), doc('b', { topics: ['q', 'p'] }), doc('c'), doc('d', { topics: ['deleted'] }));
-  equal(shown({ selected_topic: 'p' }), ['a', 'b']);
-  equal(shown({ selected_topic: NO_TOPIC }), ['c', 'd']);
+  equal(shown({ topics: ['p'] }), ['a', 'b']);
+  equal(shown({ topics: [NO_TOPIC] }), ['c', 'd']);
+});
+
+test('several topics, or sources, as the filter: in any of them', () => {
+  vault(
+    topic('p'), topic('q'), doc('a', { topics: ['p'], source: { created: {} } }), doc('b', { topics: ['q'] }),
+    doc('c', { source: { scan: { watch: 'w' } } }), doc('d', { topics: ['r'] }), topic('r'),
+  );
+  equal(shown({ topics: ['p', 'q'] }), ['a', 'b']);
+  equal(shown({ topics: ['q', NO_TOPIC] }), ['b', 'c']);
+  equal(shown({ sources: ['created', 'watch:w'] }), ['a', 'c']);
+  equal(shown({ topics: ['p', 'q'], sources: ['created', 'watch:w'] }), ['a']);
+});
+
+test('what is gone leaves the filter, the rest stays', () => {
+  store.setState({ filter: { ...NO_FILTER, topics: ['p', 'q'], labels: ['x'] } });
+  equal(filterWithout('topics', id => id === 'p'), { filter: { ...NO_FILTER, topics: ['q'], labels: ['x'] } });
+  equal([filterWithout('topics', id => id === 'r'), filterWithout('sources', () => true)], [{}, {}]);
+});
+
+test('a filter narrows with any of its parts', () => {
+  const parts = [{}, { topics: [NO_TOPIC] }, { sources: ['created'] }, { labels: ['x'] }, { words: { hits: new Map() } }];
+  equal(parts.map(part => narrows({ ...NO_FILTER, ...part })), [false, true, true, true, true]);
 });
 
 test('labels as the filter are all carried', () => {
   vault(doc('a', { labels: ['x', 'y'] }), doc('b', { labels: ['x'] }), doc('c'));
-  equal([shown({ selected_labels: ['x'] }), shown({ selected_labels: ['x', 'y'] })], [['a', 'b'], ['a']]);
+  equal([shown({ labels: ['x'] }), shown({ labels: ['x', 'y'] })], [['a', 'b'], ['a']]);
 });
 
 test('words and a source as the filter', () => {
   vault(doc('a', { source: { created: {} } }), doc('b', { source: { scan: { watch: 'w' } } }));
-  equal(shown({ word_filter: { hits: new Map([['b', {}]]) } }), ['b']);
-  equal(shown({ selected_source: 'created' }), ['a']);
-  equal(shown({ selected_source: 'watch:w', word_filter: { hits: new Map([['a', {}]]) } }), []);
+  equal(shown({ words: { hits: new Map([['b', {}]]) } }), ['b']);
+  equal(shown({ sources: ['created'] }), ['a']);
+  equal(shown({ sources: ['watch:w'], words: { hits: new Map([['a', {}]]) } }), []);
 });
 
 test("the store's filter is the one without another", () => {
   vault(topic('p'), doc('a', { topics: ['p'] }), doc('b'));
-  store.setState({ selected_topic: 'p' });
+  store.setState({ filter: { ...NO_FILTER, topics: ['p'] } });
   equal([...entities.values()].map(one => matchesFilter(one)), [true, false]);
 });
 
@@ -85,23 +106,26 @@ test("a thread's topics are its members', each once", () => {
 
 test('a thread is in the filter with one of its members', () => {
   vault(...MEMBERS);
-  equal([threadMatchesFilter('t', { ...FILTER, selected_topic: 'p' }), threadMatchesFilter('t', { ...FILTER, selected_topic: NO_TOPIC })], [true, false]);
+  equal([threadMatchesFilter('t', { ...NO_FILTER, topics: ['p'] }), threadMatchesFilter('t', { ...NO_FILTER, topics: [NO_TOPIC] })], [true, false]);
 });
 
 test('something new starts in the topics of what it is for, else in the one selected', () => {
   threaded(topic('p'), topic('q'), doc('a', { topics: ['q'] }), doc('b'), doc('m', { threads: ['t'], topics: ['q'] }));
-  store.setState({ selected_topic: 'p' });
+  store.setState({ filter: { ...NO_FILTER, topics: ['p'] } });
   equal(topicsFor('a'), ['q']);
   equal(topicsFor('t'), ['q']);
   equal([topicsFor('b'), topicsFor(null)], [['p'], ['p']]);
-  store.setState({ selected_topic: NO_TOPIC });
-  equal([topicsFor('b'), topicScope()], [[], null]);
+  for (const picked of [[NO_TOPIC], ['p', 'q']]) {
+    store.setState({ filter: { ...NO_FILTER, topics: picked } });
+    equal([topicsFor('b'), topicScope()], [[], null]);
+  }
 });
 
-test("the names of an entity's topics, while none is the filter", () => {
+test("the names of an entity's topics, but under a single one", () => {
   vault(topic('p'), topic('q'));
-  equal(topicNames({ topics: ['p', 'q', 'deleted'] }, { selected_topic: null }), 'p \u00b7 q');
-  equal(topicNames({ topics: ['p'] }, { selected_topic: 'p' }), '');
+  equal(topicNames({ topics: ['p', 'q', 'deleted'] }, NO_FILTER), 'p \u00b7 q');
+  equal(topicNames({ topics: ['p'] }, { ...NO_FILTER, topics: ['p', 'q'] }), 'p');
+  equal(topicNames({ topics: ['p'] }, { ...NO_FILTER, topics: ['p'] }), '');
 });
 
 test('the source of what was made in the app, and of what none brought', () => {

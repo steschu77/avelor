@@ -13,10 +13,11 @@ import { addDays, dayStart, daysBetween, localDay, parseDate } from '../core/for
 import { t } from '../core/text.js';
 import { periodOf, scheduleStarts, timesAYear } from './schedule.js';
 import {
-  NO_TOPIC, entities, matchesFilter, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
+  entities, inTopics, matchesFilter, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
   watches,
 } from './entities.js';
 import { linkedIds } from './links.js';
+import { narrows } from './state.js';
 
 // The statements of the bank account `id`: the statement entities
 // naming it.
@@ -131,13 +132,10 @@ export function topicsThrough(to) {
   return doc ? topicsOf(doc) : [];
 }
 
-// Whether `transaction` is in the topic `selected_topic`, through its links
-// (`linkTopics`): for No topic, it has none that way; without a
-// topic, every transaction.
-export function transactionInTopic(transaction, selected_topic) {
-  if (!selected_topic) return true;
-  const ids = linkTopics(transaction);
-  return selected_topic === NO_TOPIC ? !ids.length : ids.includes(selected_topic);
+// Whether `transaction` is in any of the filter's topics `picked`, through its
+// links (`linkTopics`, `inTopics`).
+export function transactionInTopics(transaction, picked) {
+  return !picked.length || inTopics(linkTopics(transaction), picked);
 }
 
 // The transactions of the topic `id`, those linked into it, as `{ statement,
@@ -145,39 +143,28 @@ export function transactionInTopic(transaction, selected_topic) {
 // count for nothing.
 export function topicTransactions(id) {
   return [...entities.values()].flatMap(statement => (statement.statement?.transactions ?? [])
-    .filter(transaction => transactionInTopic(transaction, id) && !pairOf(transaction))
+    .filter(transaction => transactionInTopics(transaction, [id]) && !pairOf(transaction))
     .map(transaction => ({ statement, transaction })));
 }
 
-// Whether the recurring payment `recurringPayment` is in the topic
-// `selected_topic`, by its own topics: for No topic, it has none;
-// without a topic, every one.
-export function recurringPaymentInTopic(recurringPayment, selected_topic) {
-  if (!selected_topic) return true;
-  const ids = topicsOf(recurringPayment);
-  return selected_topic === NO_TOPIC ? !ids.length : ids.includes(selected_topic);
-}
-
-// The bank accounts and statements in the vault panel's filter `state`:
+// The bank accounts and statements in `filter`:
 // `{ accounts, statements }`, the statements a Set. Under a topic, or No
 // topic, the statements are filtered without it: their transactions are in it
-// through their links (`transactionInTopic`). With nothing narrowing the
+// through their links (`transactionInTopics`). With nothing narrowing the
 // scope, every bank account; else the accounts of the statements in it,
-// and the account of a statements watch picked as the source.
-export function bankScope(state) {
-  const filter = state.selected_topic ? { ...state, selected_topic: null } : state;
+// and the account of each statements watch picked as a source.
+export function bankScope(filter) {
+  const ofStatements = { ...filter, topics: [] };
   const statements = new Set();
   const all = [];
   for (const doc of entities.values()) {
     if (doc.kind === 'bank-account') all.push(doc);
-    else if (doc.statement && matchesFilter(doc, filter)) statements.add(doc);
+    else if (doc.statement && matchesFilter(doc, ofStatements)) statements.add(doc);
   }
-  const narrowed = state.selected_topic || state.selected_source || state.selected_labels.length
-    || state.word_filter;
-  if (!narrowed) return { accounts: all, statements };
+  if (!narrows(filter)) return { accounts: all, statements };
   const ids = new Set([...statements].map(doc => doc.statement.account));
   for (const watch of watches.values()) {
-    if (watch.account && watchSourceKey(watch.id) === state.selected_source) ids.add(watch.account);
+    if (watch.account && filter.sources.includes(watchSourceKey(watch.id))) ids.add(watch.account);
   }
   return { accounts: all.filter(doc => ids.has(doc.id)), statements };
 }

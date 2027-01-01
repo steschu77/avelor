@@ -228,7 +228,7 @@ function propRows({ id, labels, writable }) {
 // What a topic may link to: the entities beyond the topic itself.
 export function linkPick(id) {
   return {
-    target: id, scope: state => ({ ...state, selected_topic: null }), skip: linksOf(id).to, onPick: other => addLink(id, other),
+    target: id, scope: filter => ({ ...filter, topics: [] }), skip: linksOf(id).to, onPick: other => addLink(id, other),
   };
 }
 

@@ -1,9 +1,9 @@
 import { equal, posted, test } from './harness.js';
 import { entity, vault } from './vault.js';
-import { entities } from '../../static/model/entities.js';
+import { NO_TOPIC, entities } from '../../static/model/entities.js';
 import { reportEditing } from '../../static/model/documents.js';
 import { duplicateEntity, forgetNew, makeNew } from '../../static/model/new-entry.js';
-import { store } from '../../static/model/state.js';
+import { NO_FILTER, store } from '../../static/model/state.js';
 
 const topic = id => ({ id, kind: 'topic', title: id, topic: {} });
 const SHOWN = { selected_lens: 'documents', selected_entity: 'letter', selected_thread: null, selected_transaction: null, selected_leg: null, selected_new: null };
@@ -31,12 +31,14 @@ async function asked(kind, prefill) {
 
 test('a new entity starts untitled in the selected topic, or in the one New here names', async () => {
   vault(topic('p'), topic('q'));
-  store.setState({ selected_topic: 'q' });
+  store.setState({ filter: { ...NO_FILTER, topics: ['q'] } });
   equal(await asked('task'), { roles: { task: { status: 'todo' } }, title: '', topics: ['q'], labels: [] });
   equal((await asked('task', { topic: 'p' })).topics, ['p']);
   equal((await asked('task', { topics: ['p'], linked_to: 'letter' })).linked_to, 'letter');
-  store.setState({ selected_topic: null });
-  equal((await asked('document')).topics, []);
+  for (const picked of [[], [NO_TOPIC], ['p', 'q']]) {
+    store.setState({ filter: { ...NO_FILTER, topics: picked } });
+    equal((await asked('document')).topics, []);
+  }
 });
 
 test('a new event has its day, or what a gap lacks', async () => {

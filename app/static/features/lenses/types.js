@@ -64,7 +64,7 @@ const bars = new Map(); // lens id -> { el, barPref }
 
 function showTypesBtn(selected_lens) {
   const bar = bars.get(selected_lens);
-  typesBtn.hidden = !bar || !!store.getState().word_filter;
+  typesBtn.hidden = !bar || !!store.getState().filter.words;
   if (bar) typesBtn.setAttribute('aria-expanded', String(!bar.el.hidden));
 }
 store.subscribe(state => state.selected_lens, showTypesBtn);
@@ -119,7 +119,7 @@ export function typeBar({ lens, el, pref, barPref, hiddenAtFirst = [] }) {
   }
 
   bars.set(lens, { el, barPref });
-  store.subscribe([({ prefs }) => prefs[barPref], state => !!state.word_filter], ([value, words]) => {
+  store.subscribe([({ prefs }) => prefs[barPref], state => !!state.filter.words], ([value, words]) => {
     el.hidden = value === 'closed' && !words;
     showTypesBtn(store.getState().selected_lens);
   });

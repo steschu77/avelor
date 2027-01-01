@@ -3,9 +3,7 @@
 
 import { parseDate } from '../../static/core/format.js';
 import { aliases, entities, keepAliases, threads, topics } from '../../static/model/entities.js';
-import { store } from '../../static/model/state.js';
-
-const UNFILTERED = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
+import { NO_FILTER, store } from '../../static/model/state.js';
 
 // The vault of `metas`, each an entity, a topic or a thread as its event
 // brings it (api.md#events), in place of the one before.
@@ -23,7 +21,7 @@ export function vault(...metas) {
       change(meta);
     }
   }
-  raise(UNFILTERED);
+  raise({ filter: NO_FILTER });
 }
 
 // The entity of `meta` as it is now, and one that is gone.

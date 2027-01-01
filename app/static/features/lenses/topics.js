@@ -37,13 +37,13 @@ let focusOn = null;
 backBtn.addEventListener('click', () => {
   const id = topicScope();
   focusOn = () => tilesEl.querySelector(`[data-topic="${id}"]`);
-  selectFilter({ selected_topic: null });
+  selectFilter({ topics: [] });
 });
 tilesEl.addEventListener('click', e => {
   const tile = e.target.closest('[data-topic]');
   if (!tile) return;
   focusOn = () => backBtn;
-  selectFilter({ selected_topic: tile.dataset.topic });
+  selectFilter({ topics: [tile.dataset.topic] });
 });
 
 store.subscribe([state => state.selected_entity, state => state.me], () => invalidateLenses('topics'));

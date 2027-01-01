@@ -78,8 +78,8 @@ export function topicsInOrder() {
   return [...sorted.filter(p => !p.archived), ...sorted.filter(p => p.archived)];
 }
 
-// `selected_topic` while the vault panel's "No topic" is selected: the
-// entities in no topic of the vault.
+// Among the filter's topics while the vault panel's "No topic" is selected:
+// the entities in no topic of the vault.
 export const NO_TOPIC = 'none';
 
 // The topics of `doc` that are in the vault (a restored file may still
@@ -88,41 +88,39 @@ export function topicsOf(doc) {
   return (doc.topics ?? []).filter(id => topics.has(id));
 }
 
-// The names of `doc`'s topics, joined, while no topic is selected (the
+// The names of `doc`'s topics, joined, but not under a single one (the
 // filter names it already): the dashboard's cards, the Timeline lens.
-export function topicNames(doc, { selected_topic } = store.getState()) {
-  if (selected_topic) return '';
+export function topicNames(doc, filter = store.getState().filter) {
+  if (filter.topics.length === 1) return '';
   return topicsOf(doc).map(id => topics.get(id).name).filter(Boolean).join(' \u00b7 ');
 }
 
-// The topic something new starts in, and the header shows: the selected
-// one, null for All Topics and No topic.
-export function topicScope({ selected_topic } = store.getState()) {
-  return selected_topic === NO_TOPIC ? null : selected_topic;
+// The topic something new starts in, and the header shows: the one the filter
+// names, null for none, several and No topic.
+export function topicScope({ filter: { topics: picked } } = store.getState()) {
+  return picked.length === 1 && picked[0] !== NO_TOPIC ? picked[0] : null;
 }
 
 // ----------------------------------------------------------------------------
-// The vault panel's filter: `doc` is in `selected_topic` (if one is set;
-// in none for `NO_TOPIC`), came from `selected_source` (if one is set),
-// holds the words (if the box filters: `word_filter`, the host's answer)
-// and carries every one of `selected_labels`. The lenses show only
-// matching entities; thread membership is never filtered.
-export function matchesFilter(doc, {
-  selected_topic, selected_source, selected_labels, word_filter,
-} = store.getState()) {
-  if (selected_topic === NO_TOPIC) {
-    if (topicsOf(doc).length) return false;
-  } else if (selected_topic && !doc.topics?.includes(selected_topic)) {
-    return false;
-  }
-  if (selected_source && sourceKeyOf(doc) !== selected_source) return false;
-  if (word_filter && !word_filter.hits.has(doc.doc_id)) return false;
-  return selected_labels.every(label => doc.labels?.includes(label));
+// Whether what is in the topics `ids` is in any of the filter's, `picked`: in
+// none for `NO_TOPIC`; without one picked, always.
+export function inTopics(ids, picked) {
+  return !picked.length || picked.some(id => (id === NO_TOPIC ? !ids.length : ids.includes(id)));
+}
+
+// The filter: `doc` is in any of its topics (`inTopics`), came from any of its
+// sources, holds its words and carries every one of its labels. The lenses
+// show only matching entities; thread membership is never filtered.
+export function matchesFilter(doc, { topics: picked, sources, labels, words } = store.getState().filter) {
+  if (!inTopics(topicsOf(doc), picked)) return false;
+  if (sources.length && !sources.includes(sourceKeyOf(doc))) return false;
+  if (words && !words.hits.has(doc.doc_id)) return false;
+  return labels.every(label => doc.labels?.includes(label));
 }
 
 // A thread is in the filter while one of its members is.
-export function threadMatchesFilter(thread_id, state = store.getState()) {
-  return threadMembers(thread_id).some(doc => matchesFilter(doc, state));
+export function threadMatchesFilter(thread_id, filter = store.getState().filter) {
+  return threadMembers(thread_id).some(doc => matchesFilter(doc, filter));
 }
 
 // ----------------------------------------------------------------------------
@@ -250,10 +248,11 @@ function taskListSourceKey(list) {
   return account && id ? `${account}\ntasks\n${id}` : null;
 }
 
-// The task list whose source is selected in the sidebar; null for none.
+// The task list whose source is the filter's only one; null for none.
 export function selectedTaskList() {
-  const key = store.getState().selected_source;
-  if (!key) return null;
+  const { sources } = store.getState().filter;
+  if (sources.length !== 1) return null;
+  const [key] = sources;
   return [...entities.values()].find(doc => doc.kind === 'task-list' && taskListSourceKey(doc) === key)?.doc_id ?? null;
 }
 
@@ -280,7 +279,7 @@ export function calendarEntityOf(account, calendarId) {
   return null;
 }
 
-// The key of a watch's source in the sidebar (`selected_source`).
+// The key of a watch's source in the sidebar and the filter.
 export function watchSourceKey(id) {
   return `watch:${id}`;
 }

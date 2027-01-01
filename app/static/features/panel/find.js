@@ -31,7 +31,7 @@ let startOver = true;
 // The words the entry `id` was opened by, { id, text, terms }: before the
 // filter's, until something else is selected or the filter's words change.
 let opened = null;
-const wordsNow = () => opened ?? store.getState().word_filter;
+const wordsNow = () => opened ?? store.getState().filter.words;
 
 const scheduleMark = oncePerFrame(mark);
 const observer = new MutationObserver(scheduleMark);
@@ -41,7 +41,7 @@ const restart = () => {
   startOver = true;
   scheduleMark();
 };
-store.subscribe(state => state.word_filter, () => {
+store.subscribe(state => state.filter.words, () => {
   opened = null;
   restart();
 });

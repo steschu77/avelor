@@ -14,12 +14,20 @@ import { calendarDayOf } from '../model/calendar.js';
 import { dayShows, setSelection } from '../model/selection.js';
 import { closeVaultArea } from '../ui/page.js';
 
-// Set the vault panel's filter to `patch`: a filter row's click closes
-// the open vault page, even if the filter stays the same
-// (features/sidebar.js).
-export function selectFilter(patch) {
+// Merge `patch` into the filter, and `also` into the store with it (the lens):
+// a filter row's click closes the open vault page, even if the filter stays
+// the same (features/sidebar.js).
+export function selectFilter(patch, also = {}) {
   closeVaultArea();
-  store.setState(patch);
+  const { filter } = store.getState();
+  const changed = Object.entries(patch).some(([key, value]) => filter[key] !== value);
+  store.setState({ ...also, ...(changed && { filter: { ...filter, ...patch } }) });
+}
+
+// The topics, or sources, `picked` after a click on `id`'s row or tile: that
+// one alone, or none if it was.
+export function onlyOrNone(picked, id) {
+  return picked.length === 1 && picked[0] === id ? [] : [id];
 }
 
 // Selects an entity, in the thread `thread_id` if it is one of its members
@@ -148,7 +156,7 @@ export function selectById(id) {
     openPanel();
     setSelection({ selected_entity: null, selected_thread: id }, documentsIfCalendar());
   } else if (topics.has(id)) {
-    selectFilter({ selected_topic: id });
+    selectFilter({ topics: [id] });
   } else if (transaction) {
     selectTransaction(transaction.statement.id, id);
   } else {

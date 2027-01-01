@@ -8,10 +8,10 @@
 import { compareText, parseDate } from '../core/format.js';
 import { fit, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
-import { transactionInTopic } from './bank.js';
-import { NO_TOPIC, addedBy, aliases, entities, matchesFilter, topicsOf } from './entities.js';
+import { transactionInTopics } from './bank.js';
+import { addedBy, aliases, entities, inTopics, matchesFilter, topicsOf } from './entities.js';
 import { linkedIds } from './links.js';
-import { store } from './state.js';
+import { NO_FILTER, store } from './state.js';
 
 // The circles, closest to the household first, in words and what each
 // holds; a contact without one is known.
@@ -123,23 +123,23 @@ function namedBy(index, refs, iban, links) {
 }
 
 // ----------------------------------------------------------------------------
-// Each entry of the vault panel's filter `state` with the contacts it names:
+// Each entry of `filter` with the contacts it names:
 // `visit(named, { doc, transaction, date })`. A transaction is an entry
 // (`doc` its statement), in a topic through its links
-// (`transactionInTopic`); its statement isn't. A contact is no entry of
+// (`transactionInTopics`); its statement isn't. A contact is no entry of
 // its own.
-function eachEntry(state, visit) {
+function eachEntry(filter, visit) {
   const index = contactIndex();
-  const statements = state.selected_topic ? { ...state, selected_topic: null } : state;
+  const ofStatements = { ...filter, topics: [] };
   for (const doc of entities.values()) {
     if (doc.statement) {
-      if (!matchesFilter(doc, statements)) continue;
+      if (!matchesFilter(doc, ofStatements)) continue;
       for (const transaction of doc.statement.transactions ?? []) {
-        if (!transactionInTopic(transaction, state.selected_topic)) continue;
+        if (!transactionInTopics(transaction, filter.topics)) continue;
         const named = namedBy(index, [transaction.sender, transaction.receiver], transaction.iban, linkedIds(transaction));
         visit(named, { doc, transaction, date: dated(parseDate(transaction.date)) });
       }
-    } else if (matchesFilter(doc, state)) {
+    } else if (matchesFilter(doc, filter)) {
       const named = namedBy(index, refsOf(doc), null, doc.linked_to ?? []);
       named.delete(doc);
       visit(named, { doc, transaction: null, date: dated(doc.date) });
@@ -149,12 +149,12 @@ function eachEntry(state, visit) {
 
 const dated = date => (date && !isNaN(date) ? date : null);
 
-// The entries of the filter `state` that name each contact:
+// The entries of `filter` that name each contact:
 // `Map(id -> { n, latest })`, `latest` the date of the newest, null while
 // none has one.
-export function entriesOfContacts(state = store.getState()) {
+export function entriesOfContacts(filter = store.getState().filter) {
   const found = new Map();
-  eachEntry(state, (named, { date }) => {
+  eachEntry(filter, (named, { date }) => {
     for (const doc of named) {
       const entry = found.get(doc.doc_id) ?? { n: 0, latest: null };
       entry.n++;
@@ -164,8 +164,6 @@ export function entriesOfContacts(state = store.getState()) {
   });
   return found;
 }
-
-const NO_FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 
 // The entries of the whole vault that name the contact `id`, the newest
 // first, those without a date last: `{ doc, transaction, date }` each.
@@ -186,15 +184,14 @@ export function peopleOf(id) {
     .sort((a, b) => compareText(a.title ?? '', b.title ?? ''));
 }
 
-// Whether the contact `doc` shows in the vault panel's filter `state`:
-// under a topic, one without a topic or in it; under No topic, one
-// without; one without labels always, one with labels where it carries
-// every label picked; the source and the words as for any entity.
-export function contactInScope(doc, state = store.getState()) {
+// Whether the contact `doc` shows under `filter`: one without a topic
+// always, one with topics where it is in any picked; one without labels
+// always, one with labels where it carries every label picked; the sources
+// and the words as for any entity.
+export function contactInScope(doc, filter = store.getState().filter) {
   const own = topicsOf(doc);
-  const topic = state.selected_topic;
-  if (topic === NO_TOPIC ? own.length : topic && own.length && !own.includes(topic)) return false;
+  if (own.length && !inTopics(own, filter.topics)) return false;
   const labels = doc.labels ?? [];
-  if (labels.length && !state.selected_labels.every(label => labels.includes(label))) return false;
-  return matchesFilter(doc, { ...state, selected_topic: null, selected_labels: [] });
+  if (labels.length && !filter.labels.every(label => labels.includes(label))) return false;
+  return matchesFilter(doc, { ...filter, topics: [], labels: [] });
 }

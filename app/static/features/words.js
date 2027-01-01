@@ -8,7 +8,7 @@ import { $ } from '../core/dom.js';
 import { registerAction } from '../core/actions.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { canRun, NO_WORDS, showError, store } from '../model/state.js';
+import { canRun, showError, store } from '../model/state.js';
 import { selectFilter } from './selection.js';
 
 // At most one search this often, with the words as they are then.
@@ -21,7 +21,7 @@ let searchTimer = null;
 
 inputEl.addEventListener('input', () => {
   const words = inputEl.value;
-  selectFilter(words.trim() ? { words } : { words, word_filter: null });
+  selectFilter(words.trim() ? {} : { words: null }, { words });
 });
 
 // Esc empties the box, a second one leaves it: the box's own, not the open
@@ -29,14 +29,19 @@ inputEl.addEventListener('input', () => {
 inputEl.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
   ev.preventDefault();
-  if (inputEl.value) selectFilter({ ...NO_WORDS });
+  if (inputEl.value) clearWords();
   else inputEl.blur();
 });
 
 $('words-clear').addEventListener('click', () => {
-  selectFilter({ ...NO_WORDS });
+  clearWords();
   inputEl.focus();
 });
+
+// The box empty, its answer gone from the filter.
+export function clearWords() {
+  selectFilter({ words: null }, { words: '' });
+}
 
 // Ctrl+F goes to the box, but not from an editor or a field, where it is
 // to find within what is typed.
@@ -75,7 +80,7 @@ function search() {
   rpcCall('search', { text, by: 'filter' }, { channel: 'search' }).then(({ terms, hits }) => {
     if (store.getState().words !== text) return;
     const byId = new Map(hits.map(({ id, excerpt, where }) => [id, { excerpt, where }]));
-    store.setState({ word_filter: { text, terms, hits: byId } });
+    store.setState({ filter: { ...store.getState().filter, words: { text, terms, hits: byId } } });
   }, e => {
     if (e.code !== 'superseded' && e.code !== 'cancelled') showError(e.message);
   });

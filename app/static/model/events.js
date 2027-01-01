@@ -2,7 +2,7 @@
 // Maps (model/entities.js): architecture.md#page-state.
 
 import { rpcOn } from '../core/rpc.js';
-import { NO_WORDS, store } from './state.js';
+import { NO_FILTER, filterWithout, store } from './state.js';
 import {
   accounts, aliases, entities, entityOf, keepAliases, setVaultSettings, threads, topics, watchSourceKey,
   watches,
@@ -110,12 +110,12 @@ function onEntityDeleted(id) {
   threads.delete(id);
   const topic = topics.delete(id);
   forgetDocument(id);
-  const { entities_rev, files_total, topics_rev, selected_topic } = store.getState();
+  const { entities_rev, files_total, topics_rev } = store.getState();
   store.setState({
     entities_rev: entities_rev + 1,
     files_total: Math.max(0, files_total - 1),
     ...(topic && { topics_rev: topics_rev + 1 }),
-    ...(selected_topic === id && { selected_topic: null }),
+    ...filterWithout('topics', topic_id => topic_id === id),
   });
   forgetNew(id);
 }
@@ -167,9 +167,8 @@ rpcOn('watch_removed', ({ id }) => {
 });
 
 function onWatchesChanged(left) {
-  const { selected_source, watches_rev } = store.getState();
-  const unfiltered = left.some(id => selected_source === watchSourceKey(id));
-  store.setState({ watches_rev: watches_rev + 1, ...(unfiltered && { selected_source: null }) });
+  const gone = left.map(watchSourceKey);
+  store.setState({ watches_rev: store.getState().watches_rev + 1, ...filterWithout('sources', key => gone.includes(key)) });
 }
 
 // ----------------------------------------------------------------------------
@@ -190,7 +189,7 @@ function forgetVault() {
 
   const { topics_rev, cards_rev, entities_rev } = store.getState();
   setSelection({ selected_entity: null, selected_thread: null }, {
-    selected_topic: null, selected_source: null, selected_labels: [], ...NO_WORDS,
+    filter: NO_FILTER, words: '',
     topics_rev: topics_rev + 1, cards_rev: cards_rev + 1, entities_rev: entities_rev + 1,
   });
 }

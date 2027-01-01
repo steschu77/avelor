@@ -8,7 +8,7 @@
 import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { compareText } from '../core/format.js';
 import { t } from '../core/text.js';
-import { NO_WORDS, store, vaultOpen } from '../model/state.js';
+import { NO_FILTER, store, vaultOpen } from '../model/state.js';
 import { registerAction } from '../core/actions.js';
 import { NO_TOPIC, assistantConversations, entities, matchesFilter, topicScope, topics } from '../model/entities.js';
 import { setTitle, setTopic } from '../model/structure.js';
@@ -27,6 +27,7 @@ import { renameSelected } from './panel/panel.js';
 import { showLinkMenu } from './linked.js';
 import { vaultSources } from './sources.js';
 import { topicMenu } from './topics.js';
+import { clearWords } from './words.js';
 
 const topicNameEl = $('topic-name');
 
@@ -34,11 +35,11 @@ const topicNameEl = $('topic-name');
 // `topics_rev` catches a rename. A name being edited in place is left
 // alone.
 store.subscribe(
-  [state => state.selected_topic, state => state.topics_rev],
-  ([selected_topic]) => {
+  [state => state.filter.topics, state => state.topics_rev],
+  ([[picked]]) => {
     if (topicNameEl.hasAttribute('contenteditable')) return;
-    if (selected_topic === NO_TOPIC) topicNameEl.textContent = t('sidebar.no_topic');
-    else if (selected_topic) topicNameEl.textContent = topics.get(selected_topic)?.name ?? '';
+    if (picked === NO_TOPIC) topicNameEl.textContent = t('sidebar.no_topic');
+    else if (picked) topicNameEl.textContent = topics.get(picked)?.name ?? '';
     else topicNameEl.textContent = t('sidebar.all_topics');
   });
 
@@ -52,20 +53,21 @@ const labelFilterEl = $('label-filter');
 const labelAddBtn = $('label-add-btn');
 const clearFiltersBtn = $('clear-filters-btn');
 store.subscribe(
-  [state => state.selected_labels, state => state.word_filter, state => state.selected_source,
-    state => state.watches_rev, state => state.accounts_rev, state => state.selected_lens],
+  [state => state.filter, state => state.watches_rev, state => state.accounts_rev, state => state.selected_lens],
   renderFilterChips);
-clearFiltersBtn.addEventListener('click', () => selectFilter({ selected_source: null, selected_labels: [], ...NO_WORDS }));
+clearFiltersBtn.addEventListener('click', () => {
+  selectFilter({ ...NO_FILTER, topics: store.getState().filter.topics }, { words: '' });
+});
 
 function renderFilterChips() {
-  const { selected_labels, word_filter, selected_source, selected_lens } = store.getState();
-  const labels = labelChips(selected_labels,
-    next => selectFilter({ selected_labels: next }),
+  const { filter, selected_lens } = store.getState();
+  const labels = labelChips(filter.labels,
+    next => selectFilter({ labels: next }),
     label => t('header.stop_label', { label }));
   const rows = [
-    ...(word_filter ? [['words', wordsChip(word_filter.text)]] : []),
-    ...sourceChips(selected_source).map(chip => ['source', chip]),
-    ...labels.map((chip, i) => [`label:${selected_labels[i]}`, chip]),
+    ...(filter.words ? [['words', wordsChip(filter.words.text)]] : []),
+    ...sourceChips(filter.sources).map(chip => ['source', chip]),
+    ...labels.map((chip, i) => [`label:${filter.labels[i]}`, chip]),
   ];
   drawRows(labelFilterEl, rows, renderFilterChips);
   labelFilterEl.hidden = withoutChips(selected_lens);
@@ -76,18 +78,18 @@ function renderFilterChips() {
 function wordsChip(text) {
   const chip = newEl('span', 'chip chip--words');
   chip.title = t('header.every_word');
-  const remove = chipRemove(t('header.clear_filter'), () => selectFilter({ ...NO_WORDS }), 'words-remove');
+  const remove = chipRemove(t('header.clear_filter'), clearWords, 'words-remove');
   chip.append(iconEl('#i-search'), newEl('span', '', text.trim()), remove);
   return chip;
 }
 
 // The source's chip: its icon and name, and an x that ends the filter; none
 // while the source isn't listed yet.
-function sourceChips(selected_source) {
-  const source = selected_source && vaultSources().find(s => s.key === selected_source);
+function sourceChips([picked]) {
+  const source = picked && vaultSources().find(s => s.key === picked);
   if (!source) return [];
   const chip = newEl('span', 'chip chip--source');
-  const remove = chipRemove(t('header.stop_source', { source: source.name }), () => selectFilter({ selected_source: null }), 'source-remove');
+  const remove = chipRemove(t('header.stop_source', { source: source.name }), () => selectFilter({ sources: [] }), 'source-remove');
   chip.append(iconEl(source.icon), newEl('span', '', source.name), remove);
   return [chip];
 }
@@ -101,19 +103,19 @@ store.subscribe([state => state.entities_rev, state => state.selected_lens], sch
 // each with what the filter would show with it added; one that would show
 // nothing is dim.
 labelAddBtn.addEventListener('click', () => {
-  const state = store.getState();
+  const { filter } = store.getState();
   const counts = new Map(); // label -> the entities in the filter carrying it
   for (const doc of entities.values()) {
-    const shown = matchesFilter(doc, state);
+    const shown = matchesFilter(doc, filter);
     for (const label of doc.labels ?? []) counts.set(label, (counts.get(label) ?? 0) + (shown ? 1 : 0));
   }
-  const items = [...counts.keys()].filter(label => !state.selected_labels.includes(label))
+  const items = [...counts.keys()].filter(label => !filter.labels.includes(label))
     .sort(compareText)
     .map(label => ({
       label: label,
       hint: String(counts.get(label)),
       dim: !counts.get(label),
-      run: () => selectFilter({ selected_labels: [...store.getState().selected_labels, label] }),
+      run: () => selectFilter({ labels: [...store.getState().filter.labels, label] }),
     }));
   showMenu(labelAddBtn, items.length ? items : [{ label: t('header.no_other_labels'), dim: true }],
     { head: t('header.filter_label'), filter: { placeholder: t('header.filter_labels') } });
@@ -136,7 +138,7 @@ function editTopicName() {
 const topicChecksEl = $('topic-checks');
 const topicSummaryEl = $('topic-summary');
 const scheduleChecks = oncePerFrame(renderChecks);
-store.subscribe([state => state.selected_topic, state => state.topics_rev, state => state.entities_rev], () => scheduleChecks());
+store.subscribe([topicScope, state => state.topics_rev, state => state.entities_rev], () => scheduleChecks());
 
 function renderChecks() {
   const topic = topics.get(topicScope());
@@ -233,7 +235,7 @@ function headerMenu() {
 // The pen and the menu follow the selected topic: the pen while the host
 // may write its file, the menu named after it.
 store.subscribe(
-  [state => state.selected_topic, state => state.topics_rev],
+  [topicScope, state => state.topics_rev],
   () => {
     const topic = topics.get(topicScope());
     topicRenameBtn.hidden = !topic?.writable;

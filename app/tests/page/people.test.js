@@ -1,16 +1,15 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { NO_TOPIC, entities } from '../../static/model/entities.js';
-import { store } from '../../static/model/state.js';
+import { NO_FILTER, store } from '../../static/model/state.js';
 import { wordsOf } from '../../static/core/match.js';
 import { circleOf, contactFits, contactInScope, contactOf, entriesOf, entriesOfContacts, entryText, peopleOf } from '../../static/model/people.js';
 
-const FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 const contact = (id, title, fields = {}, more = {}) => ({ id, kind: 'contact', title, contact: { type: 'person', ...fields }, ...more });
 const mail = (id, date, fields, more = {}) => ({ id, kind: 'document', title: id, date, email: fields, ...more });
 const day = date => date && [date.getFullYear(), date.getMonth() + 1, date.getDate()];
-const counts = (state = FILTER) => Object.fromEntries([...entriesOfContacts(state)].map(([id, { n, latest }]) => [id, [n, day(latest)]]));
-const shown = (state, ...ids) => ids.filter(id => contactInScope(entities.get(id), { ...FILTER, ...state }));
+const counts = (filter = NO_FILTER) => Object.fromEntries([...entriesOfContacts(filter)].map(([id, { n, latest }]) => [id, [n, day(latest)]]));
+const shown = (filter, ...ids) => ids.filter(id => contactInScope(entities.get(id), { ...NO_FILTER, ...filter }));
 
 const ANNA = contact('anna', 'Anna Berg', { email: ['anna@berg.de'], iban: 'DE12 3456' });
 const BOB = contact('bob', 'Bob');
@@ -66,9 +65,9 @@ test("a contact's entries as a list: the newest first, one without a date last, 
     mail('m2', '2027-01-04', { from: 'Anna Berg <anna@berg.de>' }));
   const listed = () => entriesOf('anna').map(({ doc, transaction }) => transaction?.id ?? doc.doc_id);
   equal(listed(), ['t1', 'm2', 'm1', 'task']);
-  store.setState({ selected_topic: NO_TOPIC, selected_labels: ['x'] });
+  store.setState({ filter: { ...NO_FILTER, topics: [NO_TOPIC], labels: ['x'] } });
   equal(listed(), ['t1', 'm2', 'm1', 'task']);
-  store.setState({ selected_topic: null, selected_labels: [] });
+  store.setState({ filter: NO_FILTER });
   equal(entriesOf('bob'), []);
 });
 
@@ -85,17 +84,20 @@ test("a contact is in a topic's scope without one or in it, and counts the scope
     { id: 'n1', kind: 'note', title: 'n1', date: '2027-01-01', linked_to: ['free'], topics: ['p1'] },
     { id: 'n2', kind: 'note', title: 'n2', date: '2027-01-02', linked_to: ['free'], topics: ['p2'] },
     { id: 'n3', kind: 'note', title: 'n3', date: '2027-01-03', linked_to: ['free'] });
-  equal(shown({ selected_topic: 'p1' }, 'free', 'in1', 'in2'), ['free', 'in1']);
-  equal(shown({ selected_topic: NO_TOPIC }, 'free', 'in1', 'in2'), ['free']);
+  equal(shown({ topics: ['p1'] }, 'free', 'in1', 'in2'), ['free', 'in1']);
+  equal(shown({ topics: ['p1', 'p2'] }, 'free', 'in1', 'in2'), ['free', 'in1', 'in2']);
+  equal(shown({ topics: ['p1', NO_TOPIC] }, 'free', 'in1', 'in2'), ['free', 'in1']);
+  equal(shown({ topics: [NO_TOPIC] }, 'free', 'in1', 'in2'), ['free']);
   equal(shown({}, 'free', 'in1', 'in2'), ['free', 'in1', 'in2']);
-  equal(counts({ ...FILTER, selected_topic: 'p1' }), { free: [1, [2027, 1, 1]] });
+  equal(counts({ ...NO_FILTER, topics: ['p1'] }), { free: [1, [2027, 1, 1]] });
+  equal(counts({ ...NO_FILTER, topics: ['p1', NO_TOPIC] }), { free: [2, [2027, 1, 3]] });
   equal(counts(), { free: [3, [2027, 1, 3]] });
 });
 
 test('a contact without labels always shows, one with labels where it carries every label picked', () => {
   vault(contact('plain', 'Plain'), contact('family', 'Family', {}, { labels: ['family'] }));
-  equal(shown({ selected_labels: ['family'] }, 'plain', 'family'), ['plain', 'family']);
-  equal(shown({ selected_labels: ['work'] }, 'plain', 'family'), ['plain']);
+  equal(shown({ labels: ['family'] }, 'plain', 'family'), ['plain', 'family']);
+  equal(shown({ labels: ['work'] }, 'plain', 'family'), ['plain']);
 });
 
 test('a contact without a circle is known', () => {

@@ -11,23 +11,24 @@
 import { newEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_SHORT_MONTH, parseDate, signedAmount } from '../../core/format.js';
 import { t } from '../../core/text.js';
-import { amountOn, cents, occurrences, perYear, recurringPaymentEnded, recurringPaymentsIn, recurringPaymentInTopic, statementsEnd } from '../../model/bank.js';
+import { amountOn, cents, occurrences, perYear, recurringPaymentEnded, recurringPaymentsIn, statementsEnd } from '../../model/bank.js';
+import { inTopics, topicsOf } from '../../model/entities.js';
 import { KIND_ICONS, iconEl } from '../../ui/icons.js';
 import { stat, stats } from '../../ui/page.js';
 import { scheduleText } from '../panel/schedule-field.js';
 
-// The recurring payments of `accounts` (entities) in the topic
-// `selected_topic` (all without one; none for No topic): the running ones
+// The recurring payments of `accounts` (entities) in any of the filter's topics
+// `picked`, by their own (`inTopics`): the running ones
 // and the ended ones, each `{ recurringPayment, amount, month, year,
 // occurrences }` -- the amount as of today and its sums, null for a schedule
 // the page doesn't read; a running one's occurrences (`occurrences`).
-export function recurringOf(accounts, selected_topic) {
+export function recurringOf(accounts, picked) {
   const today = new Date();
   const ids = new Set(accounts.map(doc => doc.id));
   const current = [];
   const ended = [];
   for (const recurringPayment of recurringPaymentsIn(ids)) {
-    if (!recurringPaymentInTopic(recurringPayment, selected_topic)) continue;
+    if (!inTopics(topicsOf(recurringPayment), picked)) continue;
     const amount = amountOn(recurringPayment, today) ?? 0;
     const times = perYear(recurringPayment);
     const entry = { recurringPayment, amount, year: times == null ? null : amount * times, month: times == null ? null : (amount * times) / 12 };

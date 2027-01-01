@@ -15,7 +15,7 @@ import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
-import { NO_WORDS, savePrefs, showError, store } from '../../model/state.js';
+import { NO_FILTER, savePrefs, showError, store } from '../../model/state.js';
 import { isDirty } from '../../model/documents.js';
 import {
   entities, knownThreads, matchesFilter, threadMembers, threads, topics, topicsInOrder, topicsOf,
@@ -94,8 +94,8 @@ function sortItems(items) {
 // in each), and then the entities in no topic of the vault, a group
 // without a row (`key` ''); with a topic or No topic selected, that
 // group alone.
-function groupsOf(docs, selected_topic) {
-  if (selected_topic) return [{ key: '', docs }];
+function groupsOf(docs, picked) {
+  if (picked.length) return [{ key: '', docs }];
   const order = topicsInOrder();
   const byTopic = new Map(order.map(topic => [topic.id, []]));
   const none = [];
@@ -173,7 +173,7 @@ function toggleThread(thread_id) {
 // the lens every frame.
 const rows = new Map();
 const rowFor = new WeakMap(); // row element -> { group, thread_id, doc_id }
-const rowFills = new WeakMap(); // a document's row -> { doc, word_filter } it was filled from
+const rowFills = new WeakMap(); // a document's row -> { doc, words } it was filled from
 
 const groupKey = key => `g\n${key}`;
 const threadKey = (group, thread_id) => `t\n${group}\n${thread_id}`;
@@ -253,7 +253,7 @@ const topicsEl = newEl('div', 'docs__topics');
 // A thread's row: its fold, icon, title (the words marked), "5 of 6,
 // 14/08 - 23/09" (its members shown here of all of them, and their days)
 // and its newest member's date. A click shows the thread in the panel.
-function threadRow(group, item, depth, total, word_filter) {
+function threadRow(group, item, depth, total, words) {
   const key = threadKey(group, item.thread_id);
   const el = cachedRow(key, { group, thread_id: item.thread_id }, () => {
     const row = pressable(newEl('div', 'list-row table__row'));
@@ -271,7 +271,7 @@ function threadRow(group, item, depth, total, word_filter) {
   const unfolded = unfoldedThreads.has(item.thread_id);
   fold.setAttribute('aria-expanded', String(unfolded));
   fold.title = unfolded ? t('docs.fold_thread') : t('docs.unfold_thread');
-  title.replaceChildren(...markedNodes(item.title, word_filter?.terms));
+  title.replaceChildren(...markedNodes(item.title, words?.terms));
   const count = item.members.length === total ? `${total}` : t('count.of_total', { at: item.members.length, n: total });
   const days = memberDays(item.members);
   members.textContent = days ? `${count} \u00b7 ${days}` : count;
@@ -293,7 +293,7 @@ function memberDays(members) {
 // always stores a fresh one) or the words' answer is another: its title
 // with the words marked, then where they are if the title lacks some
 // (ui.md#words). Any entity can be dragged into a thread or a topic.
-function docRow(group, thread_id, doc, depth, word_filter) {
+function docRow(group, thread_id, doc, depth, words) {
   const el = cachedRow(docKey(group, thread_id, doc.doc_id), { group, thread_id, doc_id: doc.doc_id }, () => {
     const row = pressable(newEl('div', 'list-row table__row'));
     row.dataset.id = doc.doc_id;
@@ -316,23 +316,23 @@ function docRow(group, thread_id, doc, depth, word_filter) {
   const filled = rowFills.get(el);
   // an event's calendar names whether Google keeps it as it is
   const calendar = entities.get(doc.event?.calendar);
-  if (filled?.doc !== doc || filled.word_filter !== word_filter || filled.calendar !== calendar) {
+  if (filled?.doc !== doc || filled.words !== words || filled.calendar !== calendar) {
     icon.firstChild.setAttribute('href', docIcon(doc));
-    title.replaceChildren(...markedNodes(doc.title, word_filter?.terms), title.lastChild);
+    title.replaceChildren(...markedNodes(doc.title, words?.terms), title.lastChild);
     tag.replaceChildren(...readOnlyTag(doc));
-    const hit = word_filter?.hits.get(doc.doc_id);
+    const hit = words?.hits.get(doc.doc_id);
     let hitEl = tag.nextElementSibling;
     if (hit?.excerpt) {
       if (!hitEl) {
         hitEl = newEl('span', 'docs__hit');
         tag.after(hitEl);
       }
-      hitEl.replaceChildren(...excerptNodes(hit, word_filter.terms));
+      hitEl.replaceChildren(...excerptNodes(hit, words.terms));
     } else {
       hitEl?.remove();
     }
     el.lastChild.textContent = doc.date ? DATE_FORMAT.format(doc.date) : '\u2014';
-    rowFills.set(el, { doc, word_filter, calendar });
+    rowFills.set(el, { doc, words, calendar });
   }
   showFiles(files, [doc], doc.document?.original);
   return el;
@@ -375,7 +375,7 @@ function markThreadRows() {
 store.subscribe(state => state.selected_thread, markThreadRows);
 
 function renderDocuments() {
-  const state = store.getState();
+  const { filter } = store.getState();
   const shown = docTypes.shown();
   // the filter's entities, counted by type; those of a type shown are listed,
   // the others found while the words filter
@@ -383,11 +383,11 @@ function renderDocuments() {
   const listed = [];
   const found = [];
   for (const doc of entities.values()) {
-    if (!matchesFilter(doc, state)) continue;
+    if (!matchesFilter(doc, filter)) continue;
     const type = typeOf(doc);
     counts.set(type, (counts.get(type) ?? 0) + 1);
     if (shown.has(type)) listed.push(doc);
-    else if (state.word_filter) found.push(doc);
+    else if (filter.words) found.push(doc);
   }
   const memberTotals = new Map(); // thread id -> its members in the vault
   for (const doc of entities.values()) {
@@ -395,7 +395,7 @@ function renderDocuments() {
   }
 
   pruneRows();
-  const groups = groupsOf(listed, state.selected_topic);
+  const groups = groupsOf(listed, filter.topics);
   const revealKey = revealId ? unfoldFor(groups, revealId) : null;
   revealId = null;
 
@@ -410,19 +410,19 @@ function renderDocuments() {
     }
     for (const item of itemsOf(group.docs)) {
       if (!item.members) {
-        into.push(docRow(group.key, null, item, depth, state.word_filter));
+        into.push(docRow(group.key, null, item, depth, filter.words));
         continue;
       }
-      into.push(threadRow(group.key, item, depth, memberTotals.get(item.thread_id), state.word_filter));
+      into.push(threadRow(group.key, item, depth, memberTotals.get(item.thread_id), filter.words));
       if (!unfoldedThreads.has(item.thread_id)) continue;
       for (const doc of item.members) {
-        into.push(docRow(group.key, item.thread_id, doc, depth + 1, state.word_filter));
+        into.push(docRow(group.key, item.thread_id, doc, depth + 1, filter.words));
       }
     }
   }
   if (found.length) {
     foundTextEl.textContent = t('docs.in_hidden', { list: hiddenText(shown, counts) });
-    nodes.push(foundEl, ...sortItems(found).map(doc => docRow(FOUND, null, doc, 0, state.word_filter)));
+    nodes.push(foundEl, ...sortItems(found).map(doc => docRow(FOUND, null, doc, 0, filter.words)));
   }
   placeChildren(topicsEl, topicNodes);
   placeChildren(rowsEl, topicNodes.length ? [topicsEl, ...nodes] : nodes);
@@ -446,7 +446,7 @@ rowsEl.addEventListener('click', ev => {
   const row = ev.target.closest('.list-row');
   if (!row) return;
   if (row.dataset.group !== undefined) {
-    if (ev.target.closest('.group-row__open')) selectFilter({ selected_topic: row.dataset.group });
+    if (ev.target.closest('.group-row__open')) selectFilter({ topics: [row.dataset.group] });
     else toggleGroup(row.dataset.group);
   } else if (ev.target.closest('.docs__fold')) {
     toggleThread(row.dataset.thread);
@@ -573,7 +573,7 @@ registerAction({ id: 'documents.show_made', run: showMade });
 // A filter that would hide every one of `members` cleared.
 function showingAny(members) {
   if (members.some(doc => matchesFilter(doc))) return;
-  store.setState({ selected_topic: null, selected_source: null, selected_labels: [], ...NO_WORDS });
+  store.setState({ filter: NO_FILTER, words: '' });
 }
 
 // The lens `lens` shown; `behind`: under the open vault page (a restore in

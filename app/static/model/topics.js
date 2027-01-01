@@ -3,10 +3,10 @@
 // (`moneyOf`).
 
 import { addDays, dayStart, parseDate } from '../core/format.js';
-import { cents, expectedIn, recurringPaymentInTopic, recurringPaymentsIn, topicTransactions } from './bank.js';
+import { cents, expectedIn, recurringPaymentsIn, topicTransactions } from './bank.js';
 import { kindOf, membersOf } from './blueprint.js';
 import { eventsBetween } from './calendar.js';
-import { entityById, me, parseContact, topicsInOrder } from './entities.js';
+import { entityById, me, parseContact, topicsInOrder, topicsOf } from './entities.js';
 import { circleOf } from './people.js';
 
 const PROJECTS = new Set(['project', 'travel']);
@@ -56,7 +56,7 @@ export function nextOf(id, checks, now = new Date()) {
 
   const until = addDays(today, AHEAD_DAYS);
   for (const recurring of recurringPaymentsIn()) {
-    if (!recurringPaymentInTopic(recurring, id)) continue;
+    if (!topicsOf(recurring).includes(id)) continue;
     const next = expectedIn([recurring], until).find(entry => entry.day >= today);
     if (next) items.push({ recurring, amount: next.amount, day: next.day });
   }

@@ -24,12 +24,12 @@ import {
 import { savePrefs, store } from '../../model/state.js';
 import { editEntity } from '../../model/structure.js';
 import {
-  entities, isAiConversation, matchesFilter, topicNames,
+  entities, inTopics, isAiConversation, matchesFilter, topicNames, topicsOf,
 } from '../../model/entities.js';
 import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue, takesStatus } from '../../model/calendar.js';
 import {
-  amountOn, bankScope, transactionInTopic, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
-  recurringPaymentsIn, recurringPaymentInTopic, recurringPaymentOf,
+  amountOn, bankScope, transactionInTopics, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
+  recurringPaymentsIn, recurringPaymentOf,
 } from '../../model/bank.js';
 import { KIND_ICONS, transactionIcon, docIcon, iconEl } from '../../ui/icons.js';
 import { clearDropMark, dropTarget } from '../../ui/dropzone.js';
@@ -319,7 +319,7 @@ function renderUpcoming({ today, shown }) {
 // ----------------------------------------------------------------------------
 // Payments: what the recurring payments (vault.md#recurring) of the bank
 // accounts in the filter (`bankScope`; under a topic, the recurring
-// payments in it, `recurringPaymentInTopic`) are due to pay or bring -- the
+// payments in it, by their own topics) are due to pay or bring -- the
 // running ones' missed occurrences first, Overdue, then those no transaction
 // pays yet to the end of next month (`expectedOf`, `horizonOf`), soonest
 // first -- over the newest transactions in the filter, transfers between the
@@ -329,11 +329,11 @@ const DUE_SHOWN = 5;
 const POSTED_SHOWN = 4;
 
 function renderPayments({ today }) {
-  const state = store.getState();
-  const scope = bankScope(state);
+  const { filter } = store.getState();
+  const scope = bankScope(filter);
   const horizon = horizonOf(scope.accounts, today);
   const recurringPayments = recurringPaymentsIn(new Set(scope.accounts.map(doc => doc.id)))
-    .filter(doc => recurringPaymentInTopic(doc, state.selected_topic));
+    .filter(doc => inTopics(topicsOf(doc), filter.topics));
   const missed = recurringPayments.filter(doc => !recurringPaymentEnded(doc, today))
     .flatMap(doc => occurrences(doc).filter(entry => entry.state === 'missed')
       .map(entry => ({ recurringPayment: doc, day: entry.day, amount: amountOn(doc, entry.day) ?? 0 })))
@@ -343,7 +343,7 @@ function renderPayments({ today }) {
   for (const statement of scope.statements) {
     for (const transaction of statement.statement.transactions ?? []) {
       const date = parseDate(transaction.date);
-      if (date && !pairOf(transaction) && transactionInTopic(transaction, state.selected_topic)) {
+      if (date && !pairOf(transaction) && transactionInTopics(transaction, filter.topics)) {
         posted.push({ statement, transaction, date });
       }
     }

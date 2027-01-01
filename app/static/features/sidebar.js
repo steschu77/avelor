@@ -18,7 +18,7 @@ import { IMPORT_ICON, KIND_ICONS, iconEl } from '../ui/icons.js';
 import { onEditEnd, penButton } from '../ui/field.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { dropTarget } from '../ui/dropzone.js';
-import { selectFilter } from './selection.js';
+import { onlyOrNone, selectFilter } from './selection.js';
 import { openNewTopic } from './header.js';
 import { toggleStar, topicMenu } from './topics.js';
 import { accountSources, addSourceItems, lensOf, syncCalendar, syncTaskList, vaultSources } from './sources.js';
@@ -202,10 +202,10 @@ function sidebarCounts() {
 
 // Starred topics first; otherwise in the order they arrived, a new one
 // last. The archived ones follow, folded under an "Archived" row (`archivedUnfolded`).
-function renderTopicRows(byTopic, selected) {
+function renderTopicRows(byTopic, picked) {
   const inOrder = topicsInOrder();
   const rows = topicRow(inOrder.map(({ id, name, topic, starred, archived }) =>
-    ({ id, name, icon: kindIcon(topic), starred, archived, count: byTopic.get(id) ?? 0, current: id === selected })));
+    ({ id, name, icon: kindIcon(topic), starred, archived, count: byTopic.get(id) ?? 0, current: picked.includes(id) })));
   const topicRows = rows.filter((_, i) => !inOrder[i].archived);
   const archivedRows = rows.filter((_, i) => inOrder[i].archived);
   if (archivedRows.length) {
@@ -221,15 +221,15 @@ function renderTopicRows(byTopic, selected) {
 function renderSidebar() {
   if (sidebarEditing) return;
   const { byTopic, bySource, noTopic } = sidebarCounts();
-  const { selected_topic, selected_source } = store.getState();
-  renderTopicRows(byTopic, selected_topic);
+  const { filter } = store.getState();
+  renderTopicRows(byTopic, filter.topics);
   placeChildren(sourcesContainer, sourceRow(vaultSources().map(source =>
-    ({ source, count: bySource.get(source.key) ?? 0, current: source.key === selected_source }))));
+    ({ source, count: bySource.get(source.key) ?? 0, current: filter.sources.includes(source.key) }))));
 
   // a row is marked while it narrows the list; All Topics and All Sources,
   // the default, never are
   updateNavItem(allTopicsEl, entities.size, false);
-  updateNavItem(noTopicEl, noTopic, selected_topic === NO_TOPIC);
+  updateNavItem(noTopicEl, noTopic, filter.topics.includes(NO_TOPIC));
   updateNavItem(allSourcesEl, entities.size, false);
 }
 
@@ -239,18 +239,18 @@ function renderSidebar() {
 // (`selectFilter`, features/selection.js), even if the filter stays the
 // same.
 function selectTopic(topic_id) {
-  const current = store.getState().selected_topic;
-  selectFilter({ selected_topic: topic_id === current ? null : topic_id });
+  selectFilter({ topics: onlyOrNone(store.getState().filter.topics, topic_id) });
 }
 
 function selectSource(key) {
-  const current = store.getState().selected_source;
-  selectFilter(key === current ? { selected_source: null } : sourceFilter(key));
+  const sources = onlyOrNone(store.getState().filter.sources, key);
+  if (sources.length) onlySource(key);
+  else selectFilter({ sources });
 }
 
-// The filter by the source `key`; an account's contacts show in People.
-function sourceFilter(key) {
-  return lensOf(key) === 'people' ? { selected_source: key, selected_lens: 'people' } : { selected_source: key };
+// The filter by the source `key` alone; an account's contacts show in People.
+function onlySource(key) {
+  selectFilter({ sources: [key] }, lensOf(key) === 'people' ? { selected_lens: 'people' } : {});
 }
 
 // Rename a topic in place; the host writes the new title (an empty one
@@ -268,7 +268,7 @@ function addTopic(blueprint) {
   const topic = newTopicBlock(blueprint);
   structureCall('create_topic', { title, topic }, topic_id => {
     if (topic_id) {
-      selectFilter({ selected_topic: topic_id });
+      selectFilter({ topics: [topic_id] });
       openNewTopic();
     }
     return store.getState();
@@ -320,9 +320,9 @@ dropTarget(topicsContainer, {
   },
 });
 
-allTopicsEl.addEventListener('click', () => selectFilter({ selected_topic: null }));
+allTopicsEl.addEventListener('click', () => selectFilter({ topics: [] }));
 noTopicEl.addEventListener('click', () => selectTopic(NO_TOPIC));
-allSourcesEl.addEventListener('click', () => selectFilter({ selected_source: null }));
+allSourcesEl.addEventListener('click', () => selectFilter({ sources: [] }));
 
 // The "Archived" row folds and unfolds the archived topics; not kept
 // across restarts.
@@ -404,19 +404,19 @@ function topicPlace({ id, name, topic, starred, archived }) {
     id: `place.${id}`, place: 'topic', archived, title: name || t('untitled'),
     icon: starred ? '#i-star-filled' : kindIcon(topic),
     end: () => (archived ? t('palette.archived_n', { n: n() }) : t('palette.topic_n', { n: n() })),
-    run: () => selectFilter({ selected_topic: id }),
+    run: () => selectFilter({ topics: [id] }),
   };
 }
 
 registerActions(() => [
-  { id: 'place.all_topics', place: 'topic', title: t('sidebar.all_topics'), icon: '#i-layer', run: () => selectFilter({ selected_topic: null }) },
-  { id: 'place.no_topic', place: 'topic', title: t('sidebar.no_topic'), icon: KIND_ICONS.topic.icon, run: () => selectFilter({ selected_topic: NO_TOPIC }) },
+  { id: 'place.all_topics', place: 'topic', title: t('sidebar.all_topics'), icon: '#i-layer', run: () => selectFilter({ topics: [] }) },
+  { id: 'place.no_topic', place: 'topic', title: t('sidebar.no_topic'), icon: KIND_ICONS.topic.icon, run: () => selectFilter({ topics: [NO_TOPIC] }) },
   ...topicsInOrder().map(topicPlace),
-  { id: 'place.all_sources', place: 'source', title: t('sidebar.all_sources'), icon: '#i-plug-connected', run: () => selectFilter({ selected_source: null }) },
+  { id: 'place.all_sources', place: 'source', title: t('sidebar.all_sources'), icon: '#i-plug-connected', run: () => selectFilter({ sources: [] }) },
   ...vaultSources().map(({ key, name, icon, also }) => ({
     id: `place.source.${key}`, place: 'source', title: name, icon, also,
     end: () => t('palette.source_n', { n: [...entities.values()].filter(doc => sourceKeyOf(doc) === key).length }),
-    run: () => selectFilter(sourceFilter(key)),
+    run: () => onlySource(key),
   })),
 ].map(place => ({ ...place, when: vaultOpen })));
 

@@ -3,7 +3,7 @@ import { put, remove, vault } from './vault.js';
 import { canGo, go, shownBefore } from '../../static/model/history.js';
 import { topics } from '../../static/model/entities.js';
 import { setSelection } from '../../static/model/selection.js';
-import { store } from '../../static/model/state.js';
+import { NO_FILTER, store } from '../../static/model/state.js';
 
 const NOTHING = { selected_entity: null, selected_thread: null, selected_new: null };
 const DAY = new Date(2026, 11, 24);
@@ -185,12 +185,13 @@ test('a Workspace page is a place, a task over it none', async () => {
 
 test('the filter and the panel stay, a new card is left', async () => {
   await opened();
+  const filter = { ...NO_FILTER, topics: ['p'], labels: ['x'] };
   await select({ selected_entity: 'a' });
-  await select({ selected_entity: 'b' }, { selected_topic: 'p', selected_labels: ['x'], panel_size: 'closed' });
+  await select({ selected_entity: 'b' }, { filter, panel_size: 'closed' });
   await select({ selected_new: 'c' });
   await step(-1);
-  const { selected_topic, selected_labels, panel_size, selected_new } = store.getState();
-  equal([shown(), selected_topic, selected_labels, panel_size, selected_new], ['a', 'p', ['x'], 'closed', null]);
+  const { panel_size, selected_new } = store.getState();
+  equal([shown(), store.getState().filter, panel_size, selected_new], ['a', filter, 'closed', null]);
   store.setState({ panel_size: 'normal' });
 });
 

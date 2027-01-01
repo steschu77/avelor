@@ -101,13 +101,10 @@ store.subscribe(state => state.dirty_docs, dirty_docs => {
 
 // The filter changed: re-render the filtered lenses and the sidebar's
 // highlights.
-store.subscribe(
-  [state => state.selected_topic, state => state.selected_source, state => state.selected_labels,
-    state => state.word_filter],
-  () => {
-    invalidateLenses();
-    scheduleRenderSidebar();
-  });
+store.subscribe(state => state.filter, () => {
+  invalidateLenses();
+  scheduleRenderSidebar();
+});
 
 // Another vault opens (`forgetVault`, model/events.js): the page shown
 // closes, unless it isn't about a vault (`ofVault: false`: Accounts, the

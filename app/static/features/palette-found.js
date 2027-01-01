@@ -6,7 +6,7 @@ import { keyedActions, listedActions, runAction, shortcutKeys } from '../core/ac
 import { DATE_FORMAT, parseDate } from '../core/format.js';
 import { fit, foundBy, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
-import { store } from '../model/state.js';
+import { narrows, store } from '../model/state.js';
 import { NO_TOPIC, entities, matchesFilter, threadTopics, threads, topics, topicsOf } from '../model/entities.js';
 import { shownBefore } from '../model/history.js';
 import { KIND_ICONS, docIcon, kindName } from '../ui/icons.js';
@@ -46,13 +46,13 @@ const MORE = 50;
 // vault panel's filter, if there is one; the places and the commands, the
 // actions with one (core/actions.js); the keys, in their groups.
 export function collect() {
-  const state = store.getState();
-  const filtered = Boolean(state.selected_topic || state.selected_source || state.selected_labels.length || state.word_filter);
+  const { filter } = store.getState();
+  const filtered = narrows(filter);
   const threadsHere = new Set();
   const entries = [];
   for (const doc of entities.values()) {
     if (doc.kind === 'calendar' || doc.kind === 'task-list') continue;
-    const here = !filtered || matchesFilter(doc, state);
+    const here = !filtered || matchesFilter(doc, filter);
     if (here) for (const id of doc.threads ?? []) threadsHere.add(id);
     entries.push({ ...prepare(doc.title || t('untitled'), doc.labels), id: doc.id, here, time: doc.date?.getTime() || 0 });
   }
@@ -71,7 +71,7 @@ export function collect() {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   return {
     before: shownBefore().map(id => byId.get(id)).filter(Boolean).slice(0, BEFORE),
-    filter: filtered ? filterName(state) : null,
+    filter: filtered ? filterName(filter) : null,
     entries,
     places: actions.filter(action => action.place),
     commands: actions.filter(action => action.group),
@@ -81,9 +81,9 @@ export function collect() {
 }
 
 // The vault panel's filter as a head says it: the topic's name, alone.
-function filterName({ selected_topic, selected_source, selected_labels, word_filter }) {
-  const alone = !selected_source && !selected_labels.length && !word_filter;
-  const name = selected_topic === NO_TOPIC ? t('sidebar.no_topic') : topics.get(selected_topic)?.name;
+function filterName({ topics: picked, sources, labels, words }) {
+  const alone = picked.length === 1 && !sources.length && !labels.length && !words;
+  const name = picked[0] === NO_TOPIC ? t('sidebar.no_topic') : topics.get(picked[0])?.name;
   return (alone && name) || '';
 }
 

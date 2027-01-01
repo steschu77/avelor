@@ -16,7 +16,7 @@ import { $, newEl, placeChildren, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, dayStart, everyMidnight, localDay, shortDate } from '../../core/format.js';
 import { store } from '../../model/state.js';
-import { entities, matchesFilter, parseContact, topicNames, topics } from '../../model/entities.js';
+import { entities, matchesFilter, parseContact, topicNames, topicScope, topics } from '../../model/entities.js';
 import { TASK_STATUSES } from '../../model/calendar.js';
 import { entryText } from '../../model/people.js';
 import { leaveThread } from '../../model/structure.js';
@@ -155,7 +155,7 @@ function renderTrack(entries, today, title) {
 const monthEls = new Map(); // year * 12 + month -> its heading
 const dayEls = new Map(); // `YYYY-MM-DD` -> its block
 const rowEls = new Map(); // doc id -> its row
-const rowFills = new WeakMap(); // a row -> { doc, fill, word_filter } it was filled from
+const rowFills = new WeakMap(); // a row -> { doc, fill, words } it was filled from
 const todayEl = newEl('div', 'label tl__today');
 const emptyEl = newEl('p', 'note tl__empty');
 
@@ -186,7 +186,7 @@ function dayEl(day) {
 // the words' answer is another: its title and labels with the words
 // marked, and as its meta where they are if the title lacks some
 // (ui.md#words).
-function rowEl(doc, fill, word_filter) {
+function rowEl(doc, fill, words) {
   let el = rowEls.get(doc.doc_id);
   if (!el) {
     el = pressable(newEl('div', 'tl__row'));
@@ -200,10 +200,10 @@ function rowEl(doc, fill, word_filter) {
   const filled = rowFills.get(el);
   // an event's calendar names whether Google keeps it as it is
   const calendar = entities.get(doc.event?.calendar);
-  if (filled?.doc !== doc || filled.fill !== fill || filled.word_filter !== word_filter || filled.calendar !== calendar) {
+  if (filled?.doc !== doc || filled.fill !== fill || filled.words !== words || filled.calendar !== calendar) {
     const [icon, text, labels] = el.children;
-    const terms = word_filter?.terms;
-    const hit = word_filter?.hits.get(doc.doc_id);
+    const terms = words?.terms;
+    const hit = words?.hits.get(doc.doc_id);
     icon.firstChild.setAttribute('href', docIcon(doc));
     text.firstChild.replaceChildren(...markedNodes(doc.title, terms));
     text.children[2].replaceChildren(...readOnlyTag(doc));
@@ -212,7 +212,7 @@ function rowEl(doc, fill, word_filter) {
     else text.lastChild.textContent = summaryOf(doc);
     labels.replaceChildren(...markedNodes((doc.labels ?? []).join(' \u00b7 '), terms));
     el.classList.toggle('tl__row--planned', isPlanned(doc.event));
-    rowFills.set(el, { doc, fill, word_filter, calendar });
+    rowFills.set(el, { doc, fill, words, calendar });
   }
   showFiles(el.children[1].children[1], [doc], doc.document?.original);
   return el;
@@ -245,7 +245,7 @@ function tripGapItems(id) {
 // The entries, newest first, as day blocks under their months' headings;
 // the Today line before the first day that isn't to come, while today is
 // in the range. An entry is an entity or a trip's gap (`tripGapItems`).
-function renderFeed(listed, today, fill, word_filter) {
+function renderFeed(listed, today, fill, words) {
   const days = [];
   for (const doc of listed) {
     const day = dayStart(doc.date);
@@ -268,7 +268,7 @@ function renderFeed(listed, today, fill, word_filter) {
     }
     const block = dayEl(day);
     block.classList.toggle('tl__day--future', future);
-    placeChildren(block.lastChild, docs.map(item => (item.gap ? gapRowEl(item) : rowEl(item, fill, word_filter))));
+    placeChildren(block.lastChild, docs.map(item => (item.gap ? gapRowEl(item) : rowEl(item, fill, words))));
     nodes.push(block);
   }
   if (!todayPlaced) nodes.push(todayEl);
@@ -292,7 +292,7 @@ function renderTimeline() {
   const counts = new Map();
   const listed = [];
   for (const doc of entities.values()) {
-    if (!isEntry(doc) || !matchesFilter(doc, state)) continue;
+    if (!isEntry(doc) || !matchesFilter(doc, state.filter)) continue;
     const type = typeOf(doc);
     if (shown.has(type)) onTrack.push(doc);
     if (!scrub.holds(doc.date)) continue;
@@ -300,12 +300,12 @@ function renderTimeline() {
     if (shown.has(type)) listed.push(doc);
   }
   listed.sort((a, b) => b.date - a.date);
-  const gaps = shown.has('events') ? tripGapItems(state.selected_topic).filter(item => scrub.holds(item.date)) : [];
+  const gaps = shown.has('events') ? tripGapItems(topicScope(state)).filter(item => scrub.holds(item.date)) : [];
   const feed = [...listed, ...gaps].sort((a, b) => b.date - a.date);
 
   for (const id of rowEls.keys()) if (!entities.has(id)) rowEls.delete(id);
   renderTrack(onTrack, today, t('timeline.time', { entries: t('count.entries', { n: listed.length }) }));
-  renderFeed(feed, today, `${state.topics_rev}\n${state.selected_topic}`, state.word_filter);
+  renderFeed(feed, today, `${state.topics_rev}\n${state.filter.topics}`, state.filter.words);
   markRows();
   if (scrollToToday && listed.length) {
     feedEl.scrollTop = todayEl.isConnected ? todayEl.offsetTop : 0;

@@ -129,8 +129,10 @@ topic in the vault header, where the host can write it (`rename`,
 
 The vault panel defines the view on the vault: words, a topic and a
 source filter what the lens shows, and so do the labels picked in the lens
-head. Filtering is on the page, where all metadata arrives with the indexing
-(`renderSidebar`, `features/sidebar.js`; `matchesFilter`,
+head. It is one filter (`filter`, `model/state.js`): what shows is in any of
+its topics, from any of its sources, carries all of its labels and holds all
+of its words. Filtering is on the page, where all metadata arrives with the
+indexing (`renderSidebar`, `features/sidebar.js`; `matchesFilter`,
 `model/entities.js`); only the words are found by the host
 (`ui.md#words`). The counts per topic and source are derived on the
 page, once per frame (`panel.md#host-pushes`), and follow no filter:
@@ -171,8 +173,8 @@ the Vault page alone.
 - **Topics**: "All Topics" clears the topic, and its "+", always shown,
   opens New topic's menu; a topic's pill shows its kind's icon after the
   star; "No topic" shows the
-  entities in no topic of the vault (`NO_TOPIC` as
-  `selected_topic`); starred topics come first; archived topics are
+  entities in no topic of the vault (`NO_TOPIC` among the filter's
+  topics); starred topics come first; archived topics are
   folded under an "Archived" row at the end, still selectable
   (`topicsInOrder`). Creating and editing topics, and dropping rows on
   them, is `panel.md#topics`.
@@ -235,7 +237,7 @@ switched off at its rows' end (`ui.md#documents`).
   `vault.md#search`). The box asks at most every 120 ms with the words as
   they are then, a newer question superseding the one before (the channel
   `search`); until the answer comes, the lenses keep the last one
-  (`word_filter`). It asks again while the entities change, and when an
+  (`filter.words`). It asks again while the entities change, and when an
   editor saves a body (`saved_rev`), so an edit's new words count.
 - **The box** is marked while it filters, with a × that empties it; Esc
   empties it, a second Esc leaves it; Ctrl+F goes to it, unless an editor
@@ -680,7 +682,7 @@ narrowing it, every contact shows.
   a mail the address decides: a name from another address isn't the
   contact's. An address, an IBAN or a title two contacts share names
   neither. An entry counts once; a transaction is one, in a topic
-  through its links (`transactionInTopic`), its statement isn't. A
+  through its links (`transactionInTopics`), its statement isn't. A
   ContactRef finds its contact by the same rule (`contactOf`), a trip's
   traveler too, and a contact's card lists its entries by it
   (`panel.md#contact-parts`).
@@ -1240,13 +1242,13 @@ the days as they were.
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
 | A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | A16 | Size | Settings → −, the percentage, + → the actions `window.zoom_…`; or the keys, Ctrl+wheel | `window {step}`; the web view's change (`Shell::on_zoom`) → `config.yaml` `zoom`, `zoom` | the page zoomed, the percentage in the row |
-| B1 | Filter by topic | pill or No topic → `selectTopic` → `selected_topic` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
-| B2 | Filter by source | source row → `selectSource(key)` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
+| B1 | Filter by topic | pill or No topic → `selectTopic` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
+| B2 | Filter by source | source row → `selectSource(key)` → `selectFilter({sources})` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+8 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B7 | Back and forward | a button, Alt+Left or Alt+Right, the mouse's buttons, Go to → `go` (`model/history.js`) → `setSelection`, `openVaultOp` or `closeVaultArea` | — | the lens or page and the selection of the place; the buttons say whether there is a way |
-| B6 | Filter by words | typing in the box (`features/words.js`) → `selectFilter({words})`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `NO_WORDS` | `search {text, by}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
+| B6 | Filter by words | typing in the box (`features/words.js`) → `words`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `clearWords` | `search {text, by}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |
 | D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, topics}` per row ticked → `entity`; then `set_topic {id, topic}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
 | F1 | Sort / drag in Documents | header click (`onSortClick`, `features/lenses/documents.js`); row drag | — | multi-key sort in `sort_state`; drag preview chip |
@@ -1258,4 +1260,4 @@ the days as they were.
 | F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`); Clear; Today; a type toggle, Show all types, Types; a row → `selectDocument`; a card's head dropped on the lens → `leaveThread` | `set_prefs {prefs}` (`tl_hidden`, `tl_types_bar`); `leave_thread` | the feed kept to the weeks picked, or to all; scrolled to today; the types and the bar kept across restarts; the entity in the panel; the card out of its thread |
 | F2 | Calendar month and day | prev/next/today (`features/lenses/calendar.js`); day click → `selectDay`; event or task click → `selectDay(day, id)`; today's overdue count → `selectDay(today)`, `scrollToOverdue` | — | the day's events as cards, then its tasks due (today: also the overdue ones) as rows; the clicked one focused, a task opened into its card |
 | F10 | Import contacts | the People lens's Import (`pickContactsImport`), an account's Import contacts… or Go to → `openContactsImport` (`features/import/contacts.js`, op `contacts`); a label's circle, a row's tick, All, None, Vault \| Google, a new row's circle; Import or Ctrl+Enter → `importContacts` | `contacts_read {account}` → `ok {read, labels, people, circles, no_label}` → `reviewOf`; `contacts_import {account, circles, no_label, create, merge}` (one step) → `entity` per contact → `ok {created, merged, failed}` | the contacts in `Contacts/`, the page closed, the status bar with Undo |
-| F9 | Bank | the Bank tab; an account's tile → `selectFilter({selected_source})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`); Clear; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or the + beside the accounts' count → `addBankAccount` | — | the transactions in the scope and the cut, a topic's through their links, kept to the weeks picked, or to all; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |
+| F9 | Bank | the Bank tab; an account's tile → `selectFilter({sources})` (again: every source; without a watch: `selectDocument`); In, Out, Transfers, All, Linked, Not linked, Transactions, Recurring (`features/lenses/bank.js`); a drag or click across the cash flow's track (`features/lenses/scrub.js`); Clear; Today; a transaction → `selectTransaction(statement, transaction)`; its Linked to chip → `selectById`, a transfer's ⇄ chip → `selectTransaction` (the other half); a recurring payment's row in Recurring → `selectDocument`; the empty state's Add a bank account, or the + beside the accounts' count → `addBankAccount` | — | the transactions in the scope and the cut, a topic's through their links, kept to the weeks picked, or to all; the fixed costs (`features/lenses/recurring.js`); the transaction's or the recurring payment's card; the Folders page with a new bank account's pane |

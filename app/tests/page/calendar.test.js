@@ -6,7 +6,7 @@ import {
   googleType, isOverdue, newEventCalendar, pickNewEventCalendar, writableCalendar,
 } from '../../static/model/calendar.js';
 import { entities } from '../../static/model/entities.js';
-import { store } from '../../static/model/state.js';
+import { NO_FILTER, store } from '../../static/model/state.js';
 
 // An event on its days, `end` the morning after the last; or at its times.
 const event = (id, date, end, more = {}) => ({ id, kind: 'event', title: id, date, event: { end, ...more } });
@@ -50,7 +50,7 @@ test('a cancelled event, one without a date and one outside the filter are not s
     { id: 'letter', kind: 'document', title: '', date: '2027-07-08' },
   );
   equal(ids(getEvents()), ['shown', 'other']);
-  store.setState({ selected_topic: 'p' });
+  store.setState({ filter: { ...NO_FILTER, topics: ['p'] } });
   equal(ids(getEvents()), ['other']);
 });
 

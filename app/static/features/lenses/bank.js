@@ -9,7 +9,7 @@
 // (`ledger`, model/bank.js). The scope is the vault panel's filter on the
 // statements (`bankScope`): with nothing narrowing it, every bank account
 // shows, one without statements too. Under a topic, a transaction is in it
-// through what it is linked to (`transactionInTopic`), and the topic's
+// through what it is linked to (`transactionInTopics`), and the topic's
 // In, Out and Net take the accounts' place, with what its recurring payments
 // are expected to pay or bring a month. What is pending and the payments
 // expected to the end of next month (`expectedOf`, `horizonOf`) are faint on
@@ -28,17 +28,17 @@ import {
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { NO_TOPIC, accountWatch, entities, watchSourceKey } from '../../model/entities.js';
+import { accountWatch, entities, inTopics, topicScope, topicsOf, watchSourceKey } from '../../model/entities.js';
 import {
-  ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionInTopic, transactionName, cents, expectedIn, horizonOf,
-  ledger, pairOf, recurringPaymentsIn, recurringPaymentInTopic, recurringPaymentOf, statementsEnd,
+  ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionInTopics, transactionName, cents, expectedIn, horizonOf,
+  ledger, pairOf, recurringPaymentsIn, recurringPaymentOf, statementsEnd,
 } from '../../model/bank.js';
 import { linkedIds } from '../../model/links.js';
 import { IMPORT_ICON, KIND_ICONS, transactionIcon, iconEl } from '../../ui/icons.js';
 import { stat, stats } from '../../ui/page.js';
 import { accSeg } from '../../ui/segmented.js';
 import { linkChip, linkTarget, pairChip } from '../chips.js';
-import { selectTransaction, selectDocument, selectFilter } from '../selection.js';
+import { onlyOrNone, selectTransaction, selectDocument, selectFilter } from '../selection.js';
 import { addBankAccount, importLabel, importWaits, importWatch } from '../workspace/folders.js';
 import { recurringOf, renderRecurring } from './recurring.js';
 import { invalidateLenses, registerLens } from './registry.js';
@@ -111,15 +111,16 @@ function renderBankLens() {
     lensEl.replaceChildren(renderEmpty());
     return;
   }
-  const topic = state.selected_topic && state.selected_topic !== NO_TOPIC ? state.selected_topic : null;
-  const scope = bankScope(state);
+  const { filter } = state;
+  const topic = topicScope(state);
+  const scope = bankScope(filter);
   const ledgers = new Map(scope.accounts.map(doc => [doc.id, ledger(doc)]));
-  const recurring = recurringOf(scope.accounts, state.selected_topic);
+  const recurring = recurringOf(scope.accounts, filter.topics);
   // What the accounts' recurring payments are expected to pay or bring to the
   // horizon, which continues the tiles' balances.
   const horizon = horizonOf(scope.accounts);
   const expected = expectedIn(recurringPaymentsIn(new Set(scope.accounts.map(doc => doc.id))), horizon);
-  const tiles = { ledgers, state, expected, horizon };
+  const tiles = { ledgers, filter, expected, horizon };
   if (cut.view === 'recurring') {
     renderRecurringView(recurring, scope.accounts, tiles, topic);
     return;
@@ -131,7 +132,7 @@ function renderBankLens() {
   for (const account of scope.accounts) {
     const { entries, pending } = ledgers.get(account.id);
     const take = (entry, seq, isPending) => {
-      if (scope.statements.has(entry.statement) && transactionInTopic(entry.transaction, state.selected_topic)) {
+      if (scope.statements.has(entry.statement) && transactionInTopics(entry.transaction, filter.topics)) {
         transactions.push({ ...entry, account, seq, pending: isPending, pair: pairOf(entry.transaction) });
       }
     };
@@ -151,7 +152,7 @@ function renderBankLens() {
 
   // The cash flow takes the payments expected of the recurring payments in
   // the topic, money in or out as the cut shows it.
-  const expectedHere = expected.filter(entry => recurringPaymentInTopic(entry.recurringPayment, state.selected_topic));
+  const expectedHere = expected.filter(entry => inTopics(topicsOf(entry.recurringPayment), filter.topics));
   const ahead = expectedHere.filter(entry => cut[entry.amount > 0 ? 'in' : 'out']);
   const aheadPicked = flow.range() ? ahead.filter(entry => flow.holds(entry.day)).length : 0;
   const aheadNote = aheadPicked ? t('bank.payments_expected', { n: aheadPicked }) : null;
@@ -211,12 +212,12 @@ function renderRecurringView(recurring, accounts, tiles, topic) {
 // The accounts as tiles, then their count with the + that adds one and, while
 // there are several, their total; each with its balance on `horizon` while
 // payments are `expected` (`tiles`: also the accounts' `ledgers` and the
-// `state`).
-function renderAccounts(accounts, { ledgers, state, expected, horizon }) {
+// `filter`).
+function renderAccounts(accounts, { ledgers, filter, expected, horizon }) {
   const strip = newEl('div', 'bank-accounts');
   for (const account of accounts) {
     const mine = expected.filter(entry => entry.recurringPayment['recurring-payment'].account === account.id);
-    strip.append(renderAccount(account, ledgers.get(account.id), state, mine, horizon));
+    strip.append(renderAccount(account, ledgers.get(account.id), filter, mine, horizon));
   }
   const total = newEl('div', 'bank-total');
   const head = newEl('div', 'bank-total__head');
@@ -254,7 +255,7 @@ function renderAccounts(accounts, { ledgers, state, expected, horizon }) {
 // statements go. A click makes its watch's source the filter, or the whole
 // vault again; an account without a watch shows its card. Beside it, over its
 // corner, the watch's Import.
-function renderAccount(account, book, state, expected, horizon) {
+function renderAccount(account, book, filter, expected, horizon) {
   const fields = account['bank-account'] ?? {};
   const name = account.title || t('untitled');
   const watch = accountWatch(account.id);
@@ -262,12 +263,13 @@ function renderAccount(account, book, state, expected, horizon) {
   const tile = newEl('button', 'tile bank-account');
   tile.type = 'button';
   tile.dataset.focusKey = `account:${account.id}`;
-  if (key && state.selected_source === key) tile.setAttribute('aria-current', 'true');
+  const current = key && filter.sources.includes(key);
+  if (current) tile.setAttribute('aria-current', 'true');
   tile.title = !key ? t('open.named', { name })
-    : state.selected_source === key ? t('bank.show_every_source') : t('bank.show_only', { name });
+    : current ? t('bank.show_every_source') : t('bank.show_only', { name });
   tile.addEventListener('click', () => {
     if (!key) selectDocument(account.id);
-    else selectFilter({ selected_source: store.getState().selected_source === key ? null : key });
+    else selectFilter({ sources: onlyOrNone(store.getState().filter.sources, key) });
   });
   const type = newEl('span', 'label bank-account__type');
   type.append(iconEl(KIND_ICONS['bank-account'].icon),

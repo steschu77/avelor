@@ -102,7 +102,7 @@ store.subscribe(state => state.selected_entity, markSelected);
 
 // ----------------------------------------------------------------------------
 function renderPeopleLens() {
-  const state = store.getState();
+  const { filter } = store.getState();
   const all = [...entities.values()].filter(doc => doc.kind === 'contact');
   anyContact = all.length > 0;
   showHead();
@@ -113,11 +113,12 @@ function renderPeopleLens() {
     return;
   }
   const words = wordsOf(box.value);
-  const inScope = all.filter(doc => contactInScope(doc, state));
+  const inScope = all.filter(doc => contactInScope(doc, filter));
   const shown = inScope.filter(doc => contactFits(words, doc));
-  const entries = entriesOfContacts(state);
-  const topic = state.selected_topic === NO_TOPIC ? t('people.without_topic')
-    : state.selected_topic ? t('people.in_topic', { name: topics.get(state.selected_topic)?.name || t('untitled') }) : null;
+  const entries = entriesOfContacts(filter);
+  const [picked] = filter.topics;
+  const topic = picked === NO_TOPIC ? t('people.without_topic')
+    : picked ? t('people.in_topic', { name: topics.get(picked)?.name || t('untitled') }) : null;
   const count = words.length ? t('people.count_of', { at: shown.length, n: inScope.length })
     : t('people.count', { n: shown.length });
   countEl.textContent = [count, topic].filter(Boolean).join(' \u00b7 ');

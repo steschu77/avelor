@@ -11,7 +11,7 @@ import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { linkFrom } from '../editor/links.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
-import { store } from '../model/state.js';
+import { NO_FILTER, store } from '../model/state.js';
 import {
   entities, likelyFirst, matchesFilter, threadMatchesFilter, threads, topicsInOrder,
 } from '../model/entities.js';
@@ -27,7 +27,6 @@ import {
 import { linkTarget } from './chips.js';
 
 const LINKED_RESULTS = 20; // the search shows at most this many
-const NO_FILTER = { selected_topic: null, selected_source: null, selected_labels: [], word_filter: null };
 
 const linkedTabEl = $('context-linked');
 let linkedShown = null; // { target, query, els } of the target shown
@@ -44,8 +43,7 @@ const scheduleLinkedLists = oncePerFrame(() => {
   if (shownContextTab() === 'linked') renderLinkedLists();
 });
 store.subscribe([
-  state => state.entities_rev, state => state.cards_rev, state => state.selected_topic,
-  state => state.selected_source, state => state.selected_labels, state => state.word_filter,
+  state => state.entities_rev, state => state.cards_rev, state => state.filter,
 ], scheduleLinkedLists);
 
 // Whether the entity or thread `id` can be written: its links changed.
@@ -145,12 +143,12 @@ function renderLinkedResults() {
 // `query` (any case), the likeliest for `target` first (`likelyFirst`), at
 // most LINKED_RESULTS -- but a file not imported yet, `target` and `skip`'s;
 // `which`: 'entities' or 'threads' only.
-function linkedResults(target, query, { scope = state => state, which = null, skip = [] } = {}) {
+function linkedResults(target, query, { scope = filter => filter, which = null, skip = [] } = {}) {
   const q = query.trim().toLowerCase();
-  const state = scope(store.getState());
+  const filter = scope(store.getState().filter);
   const found = [
-    ...(which === 'threads' ? [] : [...entities.values()].filter(doc => doc.imported !== false && matchesFilter(doc, state))),
-    ...(which === 'entities' ? [] : [...threads.values()].filter(thread => threadMatchesFilter(thread.id, state))),
+    ...(which === 'threads' ? [] : [...entities.values()].filter(doc => doc.imported !== false && matchesFilter(doc, filter))),
+    ...(which === 'entities' ? [] : [...threads.values()].filter(thread => threadMatchesFilter(thread.id, filter))),
   ]
     .map(doc => doc.id)
     .filter(id => id !== target && !skip.includes(id))
