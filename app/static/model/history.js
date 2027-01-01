@@ -1,11 +1,11 @@
 // Back and forward (ui.md#back-and-forward): the places shown since the vault
-// opened, and which of them is shown now. A place is a lens, or a Workspace
-// page over it (with the source or provider it shows), with the panel's
-// selection; every change of the store to another place is a step, whatever
+// opened, and which of them is shown now. A place is a lens, a topic's page in
+// it, or a Workspace page over it (with the source or provider it shows), with
+// the panel's selection; every change of the store to another place is a step, whatever
 // made it. The page's side of it, the buttons and the keys, is
 // features/history.js.
 
-import { accounts, entities, entityById, isOwnChat, threadOf, threads, topics, watches } from './entities.js';
+import { accounts, entities, entityById, isOwnChat, pageTopic, threadOf, threads, topics, watches } from './entities.js';
 import { setSelection } from './selection.js';
 import { store } from './state.js';
 
@@ -40,6 +40,7 @@ function placeOf(state) {
     selected_leg: state.selected_leg,
     selected_chat: state.selected_chat,
     selected_day: selected_lens === 'calendar' ? selected_day : null,
+    shown_topic: pageTopic(state),
   };
 }
 
@@ -50,6 +51,7 @@ function placeNow(place) {
   const { selected_entity: id, selected_thread: thread, selected_transaction, selected_chat, shown } = place;
   if (shown && !accounts.has(shown) && !watches.has(shown)) return null;
   if (selected_chat && !topics.has(selected_chat)) return null;
+  if (place.shown_topic && !topics.has(place.shown_topic)) return null;
   if (!id) return !thread || threads.has(thread) ? place : null;
   const doc = entityById(id);
   if (!doc) return null;
@@ -91,11 +93,11 @@ export const canGo = step => target(step) >= 0;
 export function go(step) {
   const i = target(step);
   if (i < 0) return undefined;
-  const { page, shown, selected_lens, selected_day, ...selection } = placeNow(places[i]);
+  const { page, shown, selected_lens, selected_day, shown_topic, ...selection } = placeNow(places[i]);
   at = i;
   moving = true;
   setSelection({ ...selection, selected_new: null, ...(selected_day && { selected_day }) },
-    { selected_lens, ...(SHOWN[page] && { [SHOWN[page]]: shown }) });
+    { selected_lens, ...(selected_lens === 'topics' && { shown_topic }), ...(SHOWN[page] && { [SHOWN[page]]: shown }) });
   recordSoon();
   return page;
 }
@@ -154,5 +156,5 @@ store.subscribe([
   state => state.vault_state, state => state.vault_op, state => state.vault_expanded, state => state.selected_lens,
   state => state.selected_entity, state => state.selected_thread, state => state.selected_transaction,
   state => state.selected_leg, state => state.selected_day, state => state.selected_chat, state => state.shown_source,
-  state => state.shown_provider,
+  state => state.shown_provider, pageTopic,
 ], recordSoon);

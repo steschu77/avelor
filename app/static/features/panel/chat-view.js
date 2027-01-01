@@ -6,7 +6,7 @@
 
 import { runAction } from '../../core/actions.js';
 import { $ } from '../../core/dom.js';
-import { assistantConversations, entities, isOwnChat, topicScope } from '../../model/entities.js';
+import { assistantConversations, entities, isOwnChat, topicHere } from '../../model/entities.js';
 import { setSelection } from '../../model/selection.js';
 import { store } from '../../model/state.js';
 import { createChat } from '../assistant/chat.js';
@@ -23,11 +23,11 @@ const chat = createChat($('panel-chat'), {
 });
 let about = null; // the topic the chat shown is about, or null
 
-// The topic the conversation `doc` is shown with: the one picked if it is
-// about that, else the first it is about, or none (null).
+// The topic the conversation `doc` is shown with: the one shown or picked if it
+// is about that, else the first it is about, or none (null).
 function itsTopic(doc) {
   const linked = doc.linked_to ?? [];
-  return linked.includes(topicScope()) ? topicScope() : linked[0] ?? null;
+  return linked.includes(topicHere()) ? topicHere() : linked[0] ?? null;
 }
 
 // Show the conversation `id`, or a new one (null) about `topic` or nothing
@@ -62,10 +62,10 @@ export function askAbout(topic) {
   chat.focus({ preventScroll: true });
 }
 
-// + New conversation: about the topic picked, else about nothing, in the
+// + New conversation: about the topic shown or picked, else about nothing, in the
 // Assistant lens.
 export function newConversation() {
-  const topic = topicScope();
+  const topic = topicHere();
   if (topic) newAbout(topic);
   else runAction('chat.in_lens');
 }

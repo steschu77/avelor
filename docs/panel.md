@@ -418,7 +418,7 @@ which covers it, closes.
   vault's calendars but those read-only in Google, and none, where a card
   otherwise has Move: until the card is left, Google hasn't heard of the
   event (`calendar.md#sync-points`).
-- **It starts** untitled in the topic selected in the sidebar; a document
+- **It starts** untitled in the topic whose page shows, else the one picked; a document
   as a note; a contact as the person or the organization picked, which it
   stays; an event today from 9:00 to 10:00 in this PC's zone, in that
   topic's calendar (its `calendar` fact) if that is still in the vault and
@@ -739,7 +739,7 @@ Google like any other edit of it.
 ## Topics <a id="topics"></a>
 
 Topics are entities with the `topic` role (`vault.md#topic`); the
-vault panel lists them and filters by them (`ui.md#vault-panel`).
+vault panel lists them, each leading to its page (`ui.md#vault-panel`).
 
 - **Create**: the "+" on All Topics opens the New topic menu: the kinds
   of topics, the shipped blueprints (project, trip, home, car, pet, thing;
@@ -748,8 +748,8 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   (`addTopic`, `features/sidebar.js`) creates a topic in `Topics/`,
   named after its kind ("New trip"), with the block it starts with
   (`newTopicBlock`: its name,
-  checks and labels, `vault.md#topic`); the topic becomes the filter,
-  its page shows and its name opens there (`openNewTopic`,
+  checks and labels, `vault.md#topic`); its page shows and its name opens
+  there (`openNewTopic`,
   `features/lenses/topic-page.js`).
 - **Rename**: the pen right after a topic pill's name (`editTopic`), or
   the one right after its name on its page (`#topic-rename-btn`,
@@ -764,9 +764,9 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
 - **Star**: the star at the start of a topic's pill, or Star in its
   menu (`toggleStar`, `features/topics.js`), sends `{starred}`;
   starred topics are listed first.
-- **New here**: the first entry of a topic's menu, New's types
+- **New here**, in a topic's menu: New's types
   (`newTypeItems`, `features/new.js`), each made in that topic rather
-  than the selected one (`makeNew`'s `topic`, `#new-entries`).
+  than the one shown or picked (`makeNew`'s `topic`, `#new-entries`).
 - **Members**: an entity's row dropped on a topic pill or on the
   topic's row in the Documents lens (`ui.md#documents`), or a topic
   picked in a card's "+" menu (`panel.md#labels`), joins the topic
@@ -801,17 +801,17 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   once done, as a card's delete (`#structural-edits`). The host takes the
   topic out of every member (all writable and unchanged, or nothing is
   written) and moves its file to `.trash`, pushing the members as `entity`
-  and the topic as `entity_deleted`; `onEntityDeleted` drops it and, if
-  it was the filter, shows all documents.
+  and the topic as `entity_deleted`; `onEntityDeleted` drops it, takes it out
+  of the filter and closes its page.
 
 ### A topic's page <a id="topic-page"></a>
 
-The Topics lens while a topic is picked (`ui.md#topics-lens`,
+The Topics lens while it shows one topic (`ui.md#topics-lens`,
 `features/lenses/topic-page.js`), from top to bottom; a part without content
 isn't there:
 
-- **Its name** with its pen beside its kind's icon, Ask and its menu at the
-  line's end (`#topics`).
+- **Its name** with its pen beside its kind's icon; at the line's end Ask, Show
+  in Documents, where the topic is the filter, and its menu (`#topics`).
 - **The description**, the topic file's body, edited
   with the pen at the end of its first line (`#topic-desc` via
   `bindDocContent`). It is loaded like a document while the page shows, and
@@ -840,7 +840,7 @@ isn't there:
   vault's accounts left out. Its head says how much of the budget is spent,
   over a bar, else the sum of the year of the newest transaction ("2026:
   −545.00"); under it the four newest, each opening its card, and Show in Bank,
-  where the topic is the filter.
+  where the topic is the filter too.
 - **Conversations**: those with the assistant linked to the topic, the newest
   first, each opening in the panel, or beside the entry it is about too.
 
@@ -1504,14 +1504,14 @@ and save their bodies at once.
 | E3 | Create a thread | New thread with… in a card's menu, an entity picked; drop a row on a standalone card → `createThread` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
 | E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThread` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
-| C1 | Create a topic | "+" on All Topics → the New topic menu → a kind → `addTopic` → `structureCall('create_topic', {title, topic})` | `Index::create_topic` in `Topics/` → `entity`, `ok {id}` | the topic the filter, its page shown, its name in rename mode |
+| C1 | Create a topic | "+" on All Topics → the New topic menu → a kind → `addTopic` → `structureCall('create_topic', {title, topic})` | `Index::create_topic` in `Topics/` → `entity`, `ok {id}` | its page shown, its name in rename mode |
 | C2 | Rename a topic | pill pen or its page's pen → inline input, Enter/blur | `edit_entities {title}` → `entity` | page and chips follow (`topics_rev`) |
 | C3 | Star | star icon, or Star in the pill's menu → `toggleStar` | `edit_entities {starred}` → `entity` | starred first |
 | C4 | Add to a topic | drag an entity's row onto a pill or a topic's row in Documents, or a topic in a card's "+" menu → `joinTopic` | `edit_entities {topic: {join}}` → `entity` | the card's chips and the counts update |
 | C5 | Remove from a topic | × on a topic chip → `leaveTopic` | `edit_entities {topic: {leave}}` → `entity` | chip gone, counts update |
 | C6 | Description | the topic's page → the pen or "+ Description" → `#topic-desc` editor via `bindDocContent` | `load_doc_content` / `save_doc_content` as D2/D4 (`saving.md#flows`) | topic file body edited in place |
 | C7 | End a topic | Done…, Sold…, Gone… or Died… in the pill's or the page's menu → the day → `writeEnd`; Unarchive | `edit_entities {ended}`, null for Unarchive → `entity` | pill moves under the folded "Archived" row, or back; its facts say how and when |
-| C8 | Delete a topic | Delete in the pill's or the page's menu, two presses within 3 s (the page's saves the description first) → `deleteTopic` → `structureCall('delete_entity')` | `Index::delete`: members leave the topic, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | filter back to all documents |
+| C8 | Delete a topic | Delete in the pill's or the page's menu, two presses within 3 s (the page's saves the description first) → `deleteTopic` → `structureCall('delete_entity')` | `Index::delete`: members leave the topic, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | out of the filter, its page closed |
 | C9 | A trip's route | a stop of a dated route → `selectDocument` (its first stay) and `showWeeks`; a leg → `selectLeg` (its parts), one of one part `selectDocument`; a gap → `fillGap` (C11) | — | the card and its Meets; the Timeline kept to the stop's weeks; the gap's menu |
 | C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setTopic(id, {…, sketch})` | `set_topic {id, topic}` → `entity` | the route follows |
 | C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinTopic`, `editEntity(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `edit_entities {ids, change}`, twice → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |

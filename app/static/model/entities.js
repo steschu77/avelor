@@ -95,11 +95,19 @@ export function topicNames(doc, filter = store.getState().filter) {
   return topicsOf(doc).map(id => topics.get(id).name).filter(Boolean).join(' \u00b7 ');
 }
 
-// The topic something new starts in, and whose page shows: the one the filter
-// names, null for none, several and No topic.
+// The topic the filter names, null for none, several and No topic.
 export function topicScope({ filter: { topics: picked } } = store.getState()) {
   return picked.length === 1 && picked[0] !== NO_TOPIC ? picked[0] : null;
 }
+
+// The topic whose page shows, null in another lens and for the tiles.
+export function pageTopic({ selected_lens, shown_topic } = store.getState()) {
+  return selected_lens === 'topics' ? shown_topic : null;
+}
+
+// The topic something new starts in: the one whose page shows, else the
+// filter's.
+export const topicHere = () => pageTopic() ?? topicScope();
 
 // ----------------------------------------------------------------------------
 // Whether what is in the topics `ids` is in any of the filter's, `picked`: in
@@ -165,14 +173,14 @@ export function likelyFirst(target, ids, now = new Date()) {
 
 // ----------------------------------------------------------------------------
 // The topics something new for `target` (an entity or thread id, or none)
-// starts in: its own (a thread's, its members'), else the one selected in the
-// sidebar (`topicScope`).
+// starts in: its own (a thread's, its members'), else the one shown or picked
+// (`topicHere`).
 export function topicsFor(target) {
   const doc = target ? getMeta(target) : null;
   const own = doc ? doc.topics ?? [] : threads.has(target) ? threadTopics(target) : [];
   if (own.length) return own;
-  const scope = topicScope();
-  return scope ? [scope] : [];
+  const here = topicHere();
+  return here ? [here] : [];
 }
 
 // ----------------------------------------------------------------------------

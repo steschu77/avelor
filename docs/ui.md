@@ -126,9 +126,10 @@ topic whose page shows, where the host can write it (`rename`,
 ## Vault panel <a id="vault-panel"></a>
 
 The vault panel lists the topics and the sources (`renderSidebar`,
-`features/sidebar.js`), each a filter: a click on a row picks that one alone,
-a second click none (`onlyOrNone`); the filter bar picks several
-(`#filter-bar`). The counts per topic and source are derived on the
+`features/sidebar.js`). A topic's row opens its page (`openTopic`,
+`#topics-lens`), and the filter stays; a source's is a filter: a click picks
+that one alone, a second click none (`onlyOrNone`). The filter bar picks
+several of both (`#filter-bar`). The counts per topic and source are derived on the
 page, once per frame (`panel.md#host-pushes`), and follow no filter:
 each the vault's entries of its topic or source, All Topics and All
 Sources every entry, as the lenses count them; the files are counted on
@@ -142,15 +143,18 @@ the Vault page alone.
 - **Go to**: under Import, places, entries, commands and keys by name
   (`ui.md#go-to`).
 
-- **Marked** is every row that narrows the list (`aria-current`): a
-  topic, No topic, a source. "All Topics" and "All Sources", the
-  default, never are, so a filter stands out.
+- **Marked** (`aria-current`) are the topic whose page shows, and No topic
+  and the sources while they narrow the list. "All Topics" and "All
+  Sources", the default, never are, so a filter stands out.
 - **A pill's menu**: hovered or focused, a topic's or a source's pill
   shows ⋯ in its count's place (`.nav-item__more`), and a right-click on
-  it, the Menu key or Shift+F10 opens the same menu at its point. Its
-  first entry gets something new from it: a topic's New here ▸ (New's
-  types, made in that topic), then Star, its end (Done…, Sold…) and Delete
-  (`features/topics.js`, `panel.md#topics`); a folder watch's Import
+  it, the Menu key or Shift+F10 opens the same menu at its point. A
+  topic's starts with Filter by this, checked while it alone is the filter's
+  topic, and then takes it out; from Topics and the Assistant, which aren't
+  filtered, it shows Documents. New here ▸ (New's
+  types, made in that topic), Star, its end (Done…, Sold…) and Delete
+  follow (`features/topics.js`, `panel.md#topics`). A source's first entry
+  gets something new from it: a folder watch's Import
   scans… or Import PDFs…, a bank account's Import new statements (dim
   until its folder is chosen), then Settings…, its pane under Sources;
   Email's Fetch email…, a calendar's or a task list's Sync now, Contacts'
@@ -169,7 +173,7 @@ the Vault page alone.
   star; "No topic" shows the
   entities in no topic of the vault (`NO_TOPIC` among the filter's
   topics); starred topics come first; archived topics are
-  folded under an "Archived" row at the end, still selectable
+  folded under an "Archived" row at the end, each with its page too
   (`topicsInOrder`). Creating and editing topics, and dropping rows on
   them, is `panel.md#topics`.
 - **Sources**: "Created Here" (what was made in the app, but an event in a
@@ -260,8 +264,8 @@ Filtering is on the page, where all metadata arrives with the indexing
   and whose × takes out all it stands for, the words staying;
   then the box's key and the lens's count go (`fit`).
 - **What needs one topic**, where something new is filed
-  (`panel.md#new-entries`), a topic's page (`#topics-lens`), a conversation
-  about it, takes it while exactly one is picked (`topicScope`).
+  (`panel.md#new-entries`) or what a new conversation is about, takes the one
+  whose page shows, else the one picked while it is exactly one (`topicHere`).
 
 ### Filter by words <a id="words"></a>
 
@@ -403,11 +407,11 @@ particular, over the whole vault, with all a card's chat has
 
 ### Topics <a id="topics-lens"></a>
 
-`features/lenses/topics.js`: all topics as tiles, or the page of the one
-picked. Of the filter it follows only the topics.
+`features/lenses/topics.js`: the topics as tiles, or the page of one of them
+(`shown_topic`). Of the filter the tiles follow only the topics, a page nothing:
+every chip is faint above it.
 
-- **The tiles** show while no topic is picked, or several, then theirs
-  alone, in groups
+- **The tiles**, of the topics picked in the filter bar or of all, are in groups
   (`topicGroups`, `model/topics.js`), each in the vault panel's order:
   **Projects**, with the trips; of the homes, cars, pets and things **Ours**,
   without an owner or with one who is the user or of the household, and
@@ -415,12 +419,14 @@ picked. Of the filter it follows only the topics.
 - **A tile** has the kind's icon, the name, the kind, what comes next with its
   day and how much is missing (`panel.md#blueprint`); a trip whose days are
   open, with nothing next, what its sketch says (`tripLine`); an archived topic
-  how and when it ended. A click picks the topic, which is then the filter in
-  every lens, and opens no card.
-- **A topic's page** (`features/lenses/topic-page.js`) shows while one is
-  picked, by its tile, in the vault panel, in the filter bar or through a
-  link. All Topics, at its top, and the × of its chip lead back to the tiles. What is on it is `panel.md#topic-page`. An item picked on
-  it opens its card in the panel, and the page stays.
+  how and when it ended. A click opens the topic's page, and no card.
+- **A topic's page** (`features/lenses/topic-page.js`) opens by its tile, its
+  row in the vault panel, a link or Go to (`openTopic`); the filter stays. All
+  Topics, at its top, and the Topics tab lead back to the tiles, and Back to
+  what was shown before (`#back-and-forward`). Another lens leaves it open:
+  Topics shows it again, until the app closes or the topic is deleted. What is
+  on it is `panel.md#topic-page`. An item picked on it opens its card in the
+  panel, and the page stays.
 - Without a topic in the vault, the lens offers New topic.
 
 ### Documents <a id="documents"></a>
@@ -999,11 +1005,11 @@ buttons at the start of the top bar, Alt+Left and Alt+Right, the mouse's back an
 forward buttons, and Go to. The places are kept in `model/history.js`, at most
 100, from the opening of a vault until the next one opens; none over a restart.
 
-- **A place** is the lens, or the Workspace page over it, each tab of Settings
+- **A place** is the lens, in Topics with the page it shows, or the Workspace page over it, each tab of Settings
   and About among them, with the panel's selection (`panel.md#panel-state`); on
   Sources and AI models also the source or the provider shown, in the Calendar
   the day. The filter and the panel's width aren't part of it and stay as they
-  are: a click on a topic has no way back.
+  are.
 - **A step** is every change to another place, whatever made it: a click, a
   link, an undo. What changes together, as a lens with an entity, is one.
   A page that is a task (an import, a merge) is none, and while one is open
@@ -1011,7 +1017,7 @@ forward buttons, and Go to. The places are kept in `model/history.js`, at most
   to what was shown before it. A conversation just begun takes the step of the
   new one it was begun in.
 - **Going back**, then elsewhere, ends the way forward.
-- **What is gone**, a removed account too, is passed over, and is there again
+- **What is gone**, a removed account and a deleted topic's page too, is passed over, and is there again
   once it is restored; a merged contact leads to the one kept. What shows in
   place of an entity just deleted takes its step.
 - A closed panel stays closed, except for an AI conversation about an entity or
@@ -1054,8 +1060,8 @@ a checked calendar or task list its sync.
   - **Go to**: the places: the lenses, the Workspace pages, the tabs of Settings each,
     All Topics, No topic, each topic (an archived one after the
     others), All Sources and each source, with its entries counted. A
-    topic or a source is the filter then, as a press on its row in the
-    vault panel, and the lens stays.
+    topic shows its page, a source is the filter then, as a press on its
+    row in the vault panel.
   - **Entries**: every entity but a calendar or a task list, and the threads. With a filter
     in the vault panel those in it come first, then, a step back and with
     their topic, those elsewhere. A row at the end shows more of them.
@@ -1265,7 +1271,8 @@ the days as they were.
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
 | A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | A16 | Size | Settings → −, the percentage, + → the actions `window.zoom_…`; or the keys, Ctrl+wheel | `window {step}`; the web view's change (`Shell::on_zoom`) → `config.yaml` `zoom`, `zoom` | the page zoomed, the percentage in the row |
-| B1 | Filter by topic | pill or No topic → `selectTopic`, or "+" in the filter bar or a × there → `toggle` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
+| B1 | Filter by topic | Filter by this in a pill's menu, No topic, Show in Documents or Show in Bank on a topic's page, or "+" in the filter bar or a × there → `toggle` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
+| B8 | A topic's page | pill, tile, link or Go to → `openTopic`; All Topics or the Topics tab → the tiles | — | the page in the Topics lens, its pill marked; the filter stays |
 | B2 | Filter by source | source row → `selectSource(key)`, or "+" or a × in the filter bar → `toggle` → `selectFilter({sources})` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | "+" or a × in the filter bar → `toggle` → `selectFilter({labels})` | — | entities carrying all selected labels; Clear filters from two criteria on |
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+8 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |

@@ -2280,6 +2280,7 @@
   "topic.ended.gone": "Gone",
   "topic.ended.sold": "Sold",
   "topic.ended_on": "{how} on {day}",
+  "topic.filter_by": "Filter by this",
   "topic.kind": "Kind",
   "topic.link_to": "Link to…",
   "topic.new_here": "New here",
@@ -2290,6 +2291,7 @@
   "topics.gone": "Done and gone",
   "topics.in_bank": "Show in Bank",
   "topics.in_bank_title": "All of its transactions, in the Bank lens",
+  "topics.in_documents": "Show in Documents",
   "topics.missing": {
     "one": "{n} missing",
     "other": "{n} missing"

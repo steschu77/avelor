@@ -2,7 +2,7 @@ import { equal, test } from './harness.js';
 import { entity, vault } from './vault.js';
 import {
   NO_TOPIC, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isLensChat, isOwnChat, knownThreads, likelyFirst, me, parseContact,
-  sourceKeyOf, threadMembers, threadOf, threadTopics, topicNames, topicScope, topics, topicsFor,
+  pageTopic, sourceKeyOf, threadMembers, threadOf, threadTopics, topicHere, topicNames, topicScope, topics, topicsFor,
   topicsInOrder, topicsOf, watches,
 } from '../../static/model/entities.js';
 import { NO_FILTER, store } from '../../static/model/state.js';
@@ -62,6 +62,19 @@ test('something new starts in the topics of what it is for, else in the one sele
     store.setState({ filter: { ...NO_FILTER, topics: picked } });
     equal([topicsFor('b'), topicScope()], [[], null]);
   }
+});
+
+test('something new starts in the topic whose page shows, before the one picked', () => {
+  vault(topic('p'), topic('q'), doc('b'));
+  const at = (selected_lens, shown_topic, picked) => {
+    store.setState({ selected_lens, shown_topic, filter: { ...NO_FILTER, topics: picked } });
+    return [pageTopic(), topicHere(), topicsFor('b')];
+  };
+  equal(at('topics', 'p', ['q']), ['p', 'p', ['p']]);
+  equal(at('topics', null, ['q']), [null, 'q', ['q']]);
+  equal(at('documents', 'p', ['q']), [null, 'q', ['q']]);
+  equal(at('documents', 'p', []), [null, null, []]);
+  store.setState({ selected_lens: 'dashboard', shown_topic: null, filter: NO_FILTER });
 });
 
 test("the names of an entity's topics, but under a single one", () => {

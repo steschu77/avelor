@@ -11,7 +11,7 @@ import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { linkFrom } from '../editor/links.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
-import { linkFilter, matchesFilter, threadMatchesFilter } from '../model/filter.js';
+import { lensFilter, linkFilter, matchesFilter, threadMatchesFilter } from '../model/filter.js';
 import { NO_FILTER, store } from '../model/state.js';
 import {
   entities, likelyFirst, threads, topicsInOrder,
@@ -44,7 +44,7 @@ const scheduleLinkedLists = oncePerFrame(() => {
   if (shownContextTab() === 'linked') renderLinkedLists();
 });
 store.subscribe([
-  state => state.entities_rev, state => state.cards_rev, state => state.filter, state => state.selected_lens,
+  state => state.entities_rev, state => state.cards_rev, lensFilter,
 ], scheduleLinkedLists);
 
 // Whether the entity or thread `id` can be written: its links changed.

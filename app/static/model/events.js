@@ -103,18 +103,19 @@ function onDocMeta(doc_id, meta, paced) {
 // An edit moved `id` to `.trash` (panel.md#structural-edits), or its file is
 // gone: forget it everywhere. Its card goes with the panel rebuild the
 // edit's answer triggers (`structureCall`); a deleted topic or
-// contact leaves the filter.
+// contact leaves the filter, and a topic's page closes.
 function onEntityDeleted(id) {
   keepAliases(id, null);
   entities.delete(id);
   threads.delete(id);
   const topic = topics.delete(id);
   forgetDocument(id);
-  const { entities_rev, files_total, topics_rev } = store.getState();
+  const { entities_rev, files_total, shown_topic, topics_rev } = store.getState();
   store.setState({
     entities_rev: entities_rev + 1,
     files_total: Math.max(0, files_total - 1),
     ...(topic && { topics_rev: topics_rev + 1 }),
+    ...(shown_topic === id && { shown_topic: null }),
     ...filterWithout(topic ? 'topics' : 'people', one => one === id),
   });
   forgetNew(id);
@@ -189,7 +190,7 @@ function forgetVault() {
 
   const { topics_rev, cards_rev, entities_rev } = store.getState();
   setSelection({ selected_entity: null, selected_thread: null }, {
-    filter: NO_FILTER, words: '',
+    filter: NO_FILTER, words: '', shown_topic: null,
     topics_rev: topics_rev + 1, cards_rev: cards_rev + 1, entities_rev: entities_rev + 1,
   });
 }

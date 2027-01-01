@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { later } from './clock.js';
 import { entities } from '../../static/model/entities.js';
-import { store } from '../../static/model/state.js';
+import { NO_FILTER, store } from '../../static/model/state.js';
 import '../../static/model/events.js';
 
 // A frame runs at once; a timeout when `pass` reaches its time.
@@ -36,6 +36,15 @@ const rev = () => store.getState().entities_rev;
 // What the lenses render takes: the clock moves on while they do.
 let rendering = 0;
 store.subscribe(state => state.entities_rev, () => later(rendering));
+
+test('a deleted topic closes its page and leaves the filter', () => {
+  for (const id of ['p', 'q']) receive('entity', { ...doc(id), kind: 'topic', topic: {} });
+  store.setState({ shown_topic: 'p', filter: { ...NO_FILTER, topics: ['p', 'q'] } });
+  receive('entity_deleted', { id: 'q' });
+  equal([store.getState().shown_topic, store.getState().filter.topics], ['p', ['p']]);
+  receive('entity_deleted', { id: 'p' });
+  equal([store.getState().shown_topic, store.getState().filter.topics], [null, []]);
+});
 
 test('the files an indexing brings are shown paced, and all of them once the vault is open', () => {
   receive('vault', { state: 'indexing', name: 'Test', path: '/v', total: 4 });

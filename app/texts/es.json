@@ -2356,6 +2356,7 @@
   "topic.ended.gone": "Dado de baja",
   "topic.ended.sold": "Vendido",
   "topic.ended_on": "{how} el {day}",
+  "topic.filter_by": "Filtrar por esto",
   "topic.kind": "Tipo",
   "topic.link_to": "Enlazar con…",
   "topic.new_here": "Nuevo en este tema",
@@ -2366,6 +2367,7 @@
   "topics.gone": "Terminados y dados de baja",
   "topics.in_bank": "Mostrar en Banco",
   "topics.in_bank_title": "Todos sus movimientos, en la vista Banco",
+  "topics.in_documents": "Mostrar en Documentos",
   "topics.missing": {
     "one": "Falta {n}",
     "other": "Faltan {n}"

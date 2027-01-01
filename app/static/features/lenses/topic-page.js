@@ -1,5 +1,5 @@
-// A topic's page (ui.md#topics-lens), the Topics lens while a topic is picked:
-// its icon, its name with its pen, Ask and its menu (the pill's,
+// A topic's page (ui.md#topics-lens), the Topics lens while it shows a topic:
+// its icon, its name with its pen, Ask, Show in Documents and its menu (the pill's,
 // features/topics.js, with Kind and Link to); its description, an editor bound
 // like any document's (saving.md) while the page shows, with its pen; its facts, its own labels
 // and links; a trip's route (features/route.js) and, while its days are open,
@@ -19,7 +19,7 @@ import { BLUEPRINTS, checksOf, kindIcon, kindOf, withBlueprint } from '../../mod
 import {
   beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
 } from '../../model/documents.js';
-import { assistantConversations, topicScope, topics } from '../../model/entities.js';
+import { assistantConversations, pageTopic, topics } from '../../model/entities.js';
 import { linksOf } from '../../model/links.js';
 import { store, vaultOpen } from '../../model/state.js';
 import { addLink, removeLink, setLabels, setTitle, setTopic } from '../../model/structure.js';
@@ -35,7 +35,7 @@ import { linkMenuChip, showLinkMenu, showTextLinkMenu } from '../linked.js';
 import { askAbout } from '../panel/chat-view.js';
 import { leaveCardEditMode, renameSelected } from '../panel/panel.js';
 import { routeEls } from '../route.js';
-import { openLink, selectDocument, selectFilter, selectLens, selectTransaction } from '../selection.js';
+import { openLink, openTopic, selectDocument, selectFilter, selectTransaction } from '../selection.js';
 import { topicMenu } from '../topics.js';
 import { whenEls } from '../when.js';
 import { invalidateLenses } from './registry.js';
@@ -45,6 +45,7 @@ const faceEl = $('topic-face');
 const nameEl = $('topic-name');
 const renameBtn = $('topic-rename-btn');
 const askBtn = $('topic-ask-btn');
+const documentsBtn = $('topic-documents-btn');
 const moreBtn = $('topic-more-btn');
 const descEl = $('topic-desc');
 const descBtn = $('topic-desc-btn');
@@ -67,12 +68,12 @@ function editName() {
   editTextInPlace(nameEl, () => topics.get(id)?.name ?? '', title => setTitle(id, title));
 }
 
-// The topic `id`, just made by New topic (features/sidebar.js), is the filter,
-// its page shows and its name opens to be edited.
+// The page of the topic `id`, just made by New topic (features/sidebar.js),
+// shows, and its name opens to be edited.
 let toName = null;
 export function openNewTopic(id) {
   toName = id;
-  selectFilter({ topics: [id] }, { selected_lens: 'topics' });
+  openTopic(id);
   render();
 }
 
@@ -94,6 +95,10 @@ registerAction({
 
 // Ask: the topic's newest conversation in the panel, or a new one about it.
 askBtn.addEventListener('click', () => askAbout(drawnId));
+
+// Show in Documents, Show in Bank: the lens, the topic its filter.
+const showIn = lens => selectFilter({ topics: [drawnId] }, { selected_lens: lens });
+documentsBtn.addEventListener('click', () => showIn('documents'));
 
 // Its menu, a right-click on the name's line too. The description is saved
 // before a delete.
@@ -158,7 +163,7 @@ function bindDescription(id) {
   }
   renderDescription();
 }
-store.subscribe(state => (state.selected_lens === 'topics' ? topicScope(state) : null), bindDescription);
+store.subscribe(pageTopic, bindDescription);
 
 function renderDescription() {
   const writable = Boolean(topics.get(boundId)?.writable);
@@ -320,7 +325,7 @@ function moneyEl({ budget, spent, year, sum, newest }) {
   }
   if (newest.length) {
     const foot = newEl('div', 'topic__foot');
-    foot.append(toolButton(t('topics.in_bank'), t('topics.in_bank_title'), () => selectLens('bank'), '', 'in-bank'));
+    foot.append(toolButton(t('topics.in_bank'), t('topics.in_bank_title'), () => showIn('bank'), '', 'in-bank'));
     rows.push(foot);
   }
   const note = budget ? t('count.of_total', { at: amountText(spent), n: amountText(budget) })

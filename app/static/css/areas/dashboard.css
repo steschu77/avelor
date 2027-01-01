@@ -109,9 +109,11 @@
 }
 
 /* the lenses' own menus in the filter bar, the dashboard's Cards, with the
-   count of the closed ones; and the Ask of a topic's page */
+   count of the closed ones; Ask and Show in Documents on a
+   topic's page */
 .dash__cards,
-.topic__ask {
+.topic__ask,
+.topic__show {
   gap: 6px;
   font: 400 var(--fs-ui)/1 var(--f-chrome);
 }

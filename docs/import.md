@@ -58,7 +58,7 @@ attached is saved as Fetch email saves them (`email.md#attachments`), of any
 type and size; they are read first, then the email analysed with their text. A
 file with none of the headers From, Subject, Date and Message-ID is refused.
 
-What comes in goes into the topic selected in the vault panel, as New's
+What comes in goes into the topic shown or picked, as New's
 entries do (an email's attachments don't), and stands under the
 source Files: `via` is a `scan` without a `watch` (`vault.md#scan`), an email's
 a `remote` without an `account` (`vault.md#remote`).

@@ -11,7 +11,7 @@ import { DAY_MONTH_YEAR, addDays, compareText, localDay, parseDate } from '../co
 import { t } from '../core/text.js';
 import { kindIcon } from '../model/blueprint.js';
 import { datesKey, datesText, inDates, namedDates } from '../model/dates.js';
-import { NO_TOPIC, entities, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
+import { NO_TOPIC, entities, pageTopic, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
 import { failedBy, lensFilter, lensFollows } from '../model/filter.js';
 import { HAS } from '../model/has.js';
 import { namedIn } from '../model/named.js';
@@ -246,6 +246,6 @@ for (const el of [barEl, ...barEl.children]) resized.observe(el);
 const contactNames = ({ filter }) => filter.people.map(id => entities.get(id)?.title).join('\n');
 
 store.subscribe([
-  state => state.filter, state => state.words, state => state.selected_lens,
+  state => state.filter, state => state.words, state => state.selected_lens, pageTopic,
   state => state.topics_rev, contactNames, state => state.watches_rev, state => state.accounts_rev,
 ], render);

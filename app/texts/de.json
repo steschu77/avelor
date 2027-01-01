@@ -2275,6 +2275,7 @@
   "topic.ended.gone": "Weg",
   "topic.ended.sold": "Verkauft",
   "topic.ended_on": "{how} am {day}",
+  "topic.filter_by": "Danach filtern",
   "topic.kind": "Art",
   "topic.link_to": "Verknüpfen mit …",
   "topic.new_here": "Neu in diesem Thema",
@@ -2285,6 +2286,7 @@
   "topics.gone": "Erledigt und weg",
   "topics.in_bank": "In Bank zeigen",
   "topics.in_bank_title": "Alle seine Buchungen, in der Ansicht Bank",
+  "topics.in_documents": "In Dokumenten zeigen",
   "topics.missing": {
     "one": "{n} fehlt",
     "other": "{n} fehlen"

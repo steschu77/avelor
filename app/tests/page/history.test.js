@@ -51,6 +51,34 @@ test('back and forward go through what was shown', async () => {
   equal([shown(), canGo(-1), go(-1)], [null, false, undefined]);
 });
 
+test("a topic's page is a place of its own, the filter stays", async () => {
+  const topic = id => ({ id, kind: 'topic', title: id, topic: {} });
+  await opened(topic('p'), topic('q'), topic('r'));
+  const show = async (selected_lens, shown_topic) => {
+    store.setState({ selected_lens, shown_topic });
+    await shownNow();
+  };
+  const at = () => {
+    const { selected_lens, shown_topic } = store.getState();
+    return [selected_lens, shown_topic];
+  };
+  store.setState({ shown_topic: null });
+  await show('topics', null);
+  for (const id of ['p', 'q', 'r']) await show('topics', id);
+  await show('documents', 'r');
+  store.setState({ filter: { ...NO_FILTER, topics: ['q'] } });
+  await step(-1);
+  equal(at(), ['topics', 'r']);
+  topics.delete('q');
+  await step(-1);
+  equal([at(), store.getState().filter.topics], [['topics', 'p'], ['q']]);
+  await step(-1);
+  equal(at(), ['topics', null]);
+  await step(-1);
+  equal(at(), ['documents', null]);
+  store.setState({ filter: NO_FILTER });
+});
+
 test('a thread, a transaction and a leg come back as they were', async () => {
   await opened();
   const { selected_thread, selected_transaction, selected_leg } = store.getState();

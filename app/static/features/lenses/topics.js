@@ -1,22 +1,21 @@
 // The Topics lens (ui.md#topics-lens): the topics as tiles by group
 // (`topicGroups`, model/topics.js) -- Projects, Ours, Others' and, folded,
 // Done and gone -- each with its kind, what comes next and how much is
-// missing, an ended one how and when; a tile picks its topic, which is the
-// filter in every lens. While one is picked, its page
-// (features/lenses/topic-page.js); All Topics leads back. Of the filter the
-// lens follows only the topics: several show their tiles alone.
+// missing, an ended one how and when; a tile opens its topic's page
+// (`shown_topic`, features/lenses/topic-page.js), All Topics leads back. Of the
+// filter the tiles follow only the topics.
 
 import { $, newEl } from '../../core/dom.js';
 import { DATE_FORMAT, everyMidnight, parseDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { ENDS, checksOf, kindIcon, kindOf } from '../../model/blueprint.js';
-import { topicScope, topics } from '../../model/entities.js';
+import { pageTopic, topics } from '../../model/entities.js';
 import { store } from '../../model/state.js';
 import { nextOf, topicGroups } from '../../model/topics.js';
 import { tripLine } from '../../model/trip.js';
 import { iconEl } from '../../ui/icons.js';
 import { nextText } from '../blueprint.js';
-import { selectFilter } from '../selection.js';
+import { openTopic } from '../selection.js';
 import { pickNewTopic } from '../sidebar.js';
 import { invalidateLenses, registerLens } from './registry.js';
 import { renderTopicPage } from './topic-page.js';
@@ -35,25 +34,26 @@ let goneShown = false; // Done and gone unfolded, for the session
 // topic's tile after that.
 let focusOn = null;
 backBtn.addEventListener('click', () => {
-  const id = topicScope();
+  const id = pageTopic();
   focusOn = () => tilesEl.querySelector(`[data-topic="${id}"]`);
-  selectFilter({ topics: [] });
+  store.setState({ shown_topic: null });
 });
 tilesEl.addEventListener('click', e => {
   const tile = e.target.closest('[data-topic]');
   if (!tile) return;
   focusOn = () => backBtn;
-  selectFilter({ topics: [tile.dataset.topic] });
+  openTopic(tile.dataset.topic);
 });
 
 store.subscribe([state => state.selected_entity, state => state.me], () => invalidateLenses('topics'));
-store.subscribe([state => state.selected_lens, topicScope], ([lens, topic]) => {
+store.subscribe([state => state.selected_lens, pageTopic], ([lens, topic]) => {
   countEl.hidden = lens !== 'topics' || Boolean(topic);
+  invalidateLenses('topics');
 });
 everyMidnight(() => invalidateLenses('topics'));
 
 function renderTopicsLens() {
-  const topic = topics.get(topicScope());
+  const topic = topics.get(pageTopic());
   tilesEl.hidden = Boolean(topic);
   pageEl.hidden = !topic;
   if (topic) renderTopicPage(topic);

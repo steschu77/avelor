@@ -29,7 +29,7 @@ async function asked(kind, prefill) {
   return args;
 }
 
-test('a new entity starts untitled in the selected topic, or in the one New here names', async () => {
+test('a new entity starts untitled in the topic picked or shown, or in the one New here names', async () => {
   vault(topic('p'), topic('q'));
   store.setState({ filter: { ...NO_FILTER, topics: ['q'] } });
   equal(await asked('task'), { roles: { task: { status: 'todo' } }, title: '', topics: ['q'], labels: [] });
@@ -39,6 +39,9 @@ test('a new entity starts untitled in the selected topic, or in the one New here
     store.setState({ filter: { ...NO_FILTER, topics: picked } });
     equal((await asked('document')).topics, []);
   }
+  store.setState({ selected_lens: 'topics', shown_topic: 'p' });
+  equal((await asked('document')).topics, ['p']);
+  store.setState({ selected_lens: 'documents', shown_topic: null });
 });
 
 test('a new event has its day, or what a gap lacks', async () => {

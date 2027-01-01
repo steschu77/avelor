@@ -1,6 +1,6 @@
 // The vault panel (ui.md#vault-panel): the topics (starred first, the
-// archived folded) after No topic, and the sources, with their counts,
-// each a filter; renaming, adding, starring and dropping onto topics;
+// archived folded), each leading to its page, after No topic, and the
+// sources, each a filter, with their counts; renaming, adding, starring and dropping onto topics;
 // each pill's menu (a topic's, features/topics.js; a source's import,
 // sync and settings); the vault's name and menu. It renders at most
 // once per frame (`scheduleRenderSidebar`), following the model (app.js).
@@ -11,14 +11,14 @@ import { rpcCall } from '../core/rpc.js';
 import { registerAction, registerActions, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { canRun, showError, store, vaultOpen } from '../model/state.js';
-import { NO_TOPIC, accounts, entities, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
+import { NO_TOPIC, accounts, entities, pageTopic, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
 import { joinTopic, setTitle, structureCall } from '../model/structure.js';
 import { BLUEPRINTS, kindIcon, newTopicBlock } from '../model/blueprint.js';
 import { IMPORT_ICON, KIND_ICONS, iconEl } from '../ui/icons.js';
 import { onEditEnd, penButton } from '../ui/field.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { dropTarget } from '../ui/dropzone.js';
-import { onlyOrNone, selectFilter } from './selection.js';
+import { onlyOrNone, openTopic, selectFilter } from './selection.js';
 import { toggleStar, topicMenu } from './topics.js';
 import { openNewTopic } from './lenses/topic-page.js';
 import { accountSources, addSourceItems, lensOf, syncCalendar, syncTaskList, vaultSources } from './sources.js';
@@ -90,7 +90,7 @@ function nameNavItem(row, name) {
   if (more) titled(more, t('menu.actions', { name }));
 }
 
-// `current`: the row is the selected topic or source; `starred`: a
+// `current`: the row's topic has its page shown, or its source is picked; `starred`: a
 // topic is starred.
 function updateNavItem(row, count, current, starred) {
   const countEl = row.querySelector('.nav-item__count');
@@ -135,8 +135,8 @@ const sourceRow = keyedList(({ source }) => `${source.key}\n${!!sourcePen(source
 let archivedRow = null; // the "Archived" row, once there is an archived topic
 
 function buildTopicRow({ id, name }) {
-  const el = sidebarNavItem('nav-item nav-item--topic', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => selectTopic(id),
-    { pen: { title: t('header.rename'), onClick: row => editTopic(id, row) }, menu: btn => topicMenu(id, btn) });
+  const el = sidebarNavItem('nav-item nav-item--topic', name, 'nav-item__icon nav-item__icon--star', '#i-star', () => openTopic(id),
+    { pen: { title: t('header.rename'), onClick: row => editTopic(id, row) }, menu: btn => [filterByTopic(id), ...topicMenu(id, btn)] });
   el.dataset.id = id; // the drop target of `joinTopic`, see below
   const kind = iconEl('', 'nav-item__icon');
   el.querySelector('.nav-item__name').before(kind);
@@ -202,10 +202,11 @@ function sidebarCounts() {
 
 // Starred topics first; otherwise in the order they arrived, a new one
 // last. The archived ones follow, folded under an "Archived" row (`archivedUnfolded`).
-function renderTopicRows(byTopic, picked) {
+function renderTopicRows(byTopic) {
   const inOrder = topicsInOrder();
+  const shown = pageTopic();
   const rows = topicRow(inOrder.map(({ id, name, topic, starred, archived }) =>
-    ({ id, name, icon: kindIcon(topic), starred, archived, count: byTopic.get(id) ?? 0, current: picked.includes(id) })));
+    ({ id, name, icon: kindIcon(topic), starred, archived, count: byTopic.get(id) ?? 0, current: id === shown })));
   const topicRows = rows.filter((_, i) => !inOrder[i].archived);
   const archivedRows = rows.filter((_, i) => inOrder[i].archived);
   if (archivedRows.length) {
@@ -222,7 +223,7 @@ function renderSidebar() {
   if (sidebarEditing) return;
   const { byTopic, bySource, noTopic } = sidebarCounts();
   const { filter } = store.getState();
-  renderTopicRows(byTopic, filter.topics);
+  renderTopicRows(byTopic);
   placeChildren(sourcesContainer, sourceRow(vaultSources().map(source =>
     ({ source, count: bySource.get(source.key) ?? 0, current: filter.sources.includes(source.key) }))));
 
@@ -233,14 +234,22 @@ function renderSidebar() {
   updateNavItem(allSourcesEl, entities.size, false);
 }
 
-// Filter actions: one topic, No topic or all, one source or all
-// (clicking the selected one again, or its "All" row, selects all). Every
-// filter row is a non-page item: a click on it closes the open vault page
-// (`selectFilter`, features/selection.js), even if the filter stays the
-// same.
-function selectTopic(topic_id) {
-  selectFilter({ topics: onlyOrNone(store.getState().filter.topics, topic_id) });
+// Filter by this, in a topic's menu: the topic alone, or none if it was. Picked
+// where nothing is filtered by it, it shows Documents.
+function filterByTopic(id) {
+  const { filter, selected_lens } = store.getState();
+  const picked = onlyOrNone(filter.topics, id);
+  const away = picked.length && ['topics', 'assistant'].includes(selected_lens);
+  return {
+    label: t('topic.filter_by'), checked: !picked.length,
+    run: () => selectFilter({ topics: picked }, away ? { selected_lens: 'documents' } : {}),
+  };
 }
+
+// Filter rows: No topic or all topics, one source or all
+// (clicking the selected one again, or its "All" row, selects all). A
+// click closes the open vault page (`selectFilter`, features/selection.js),
+// even if the filter stays the same.
 
 function selectSource(key) {
   const sources = onlyOrNone(store.getState().filter.sources, key);
@@ -261,8 +270,8 @@ function editTopic(topic_id, row) {
 }
 
 // A new topic of the kind `blueprint`: the host writes it with the
-// blueprint's block (`newTopicBlock`); it becomes the filter, its page shows
-// and its name opens there (`openNewTopic`).
+// blueprint's block (`newTopicBlock`); its page shows and its name opens
+// there (`openNewTopic`).
 function addTopic(blueprint) {
   const title = blueprint.untitled;
   const topic = newTopicBlock(blueprint);
@@ -318,7 +327,7 @@ dropTarget(topicsContainer, {
 });
 
 allTopicsEl.addEventListener('click', () => selectFilter({ topics: [] }));
-noTopicEl.addEventListener('click', () => selectTopic(NO_TOPIC));
+noTopicEl.addEventListener('click', () => selectFilter({ topics: onlyOrNone(store.getState().filter.topics, NO_TOPIC) }));
 allSourcesEl.addEventListener('click', () => selectFilter({ sources: [] }));
 
 // The "Archived" row folds and unfolds the archived topics; not kept
@@ -393,15 +402,15 @@ function setAutoSync(source, enabled) {
   });
 }
 
-// The vault panel's rows as places Go to finds: each filters by its topic
-// or its source, the lens shown stays.
+// The vault panel's rows as places Go to finds: a topic's page, the filter
+// by a source.
 function topicPlace({ id, name, topic, starred, archived }) {
   const n = () => [...entities.values()].filter(doc => doc.topics?.includes(id)).length;
   return {
     id: `place.${id}`, place: 'topic', archived, title: name || t('untitled'),
     icon: starred ? '#i-star-filled' : kindIcon(topic),
     end: () => (archived ? t('palette.archived_n', { n: n() }) : t('palette.topic_n', { n: n() })),
-    run: () => selectFilter({ topics: [id] }),
+    run: () => openTopic(id),
   };
 }
 
@@ -435,6 +444,7 @@ registerActions(() => [...accounts.values()].flatMap(accountSources).filter(sour
 })));
 
 // ----------------------------------------------------------------------------
+store.subscribe(pageTopic, scheduleRenderSidebar);
 store.subscribe(state => state.vault_name,
   vault_name => { $('vault-name').textContent = vault_name || t('sidebar.no_vault'); });
 

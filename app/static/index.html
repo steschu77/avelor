@@ -228,7 +228,7 @@
       <!-- Assistant (features/lenses/assistant.js) -->
       <div class="chat chat--lens" id="lens-assistant" hidden></div>
 
-      <!-- Topics (features/lenses/topics.js): the tiles, or the picked topic's page (features/lenses/topic-page.js) -->
+      <!-- Topics (features/lenses/topics.js): the tiles, or a topic's page (features/lenses/topic-page.js) -->
       <div class="topics" id="lens-topics" hidden>
         <div class="topics__body" id="topic-tiles"></div>
         <div class="topics__body" id="topic-page" hidden>
@@ -242,6 +242,9 @@
                 data-t-title="header.rename" data-t-aria-label="header.rename" hidden><svg class="icon"><use href="#i-edit" /></svg></button>
               <button type="button" class="tool topic__ask" id="topic-ask-btn"><svg class="icon"><use href="#i-chat" /></svg><span
                   data-t="card.ask"></span></button>
+              <button type="button" class="tool topic__show" id="topic-documents-btn"
+                data-t-title="topics.in_documents" data-t-aria-label="topics.in_documents"><svg class="icon"><use href="#i-note" /></svg><span
+                  data-t="topics.in_documents"></span></button>
               <button type="button" class="tool topic__more" id="topic-more-btn" aria-haspopup="menu">&#x22ef;</button>
             </div>
             <div class="topic__text">

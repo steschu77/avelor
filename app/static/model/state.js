@@ -92,6 +92,7 @@ export const store = createStore({
   selected_chat: null,
   selected_day: dayStart(new Date()), // the day the calendar's panel shows (features/lenses/calendar.js)
   selected_lens: 'dashboard', // the lens shown; the one shown last comes back on start (`restoreLens`)
+  shown_topic: null, // the topic whose page the Topics lens shows, null for the tiles
   files_total: 0,
   // the Documents lens's order; `kind` is the last tiebreak, no column sorts
   // by it

@@ -112,10 +112,19 @@ export function documentsIfCalendar() {
 }
 
 // A lens picked (its tab, Ctrl+1 to Ctrl+8, Go to): the vault page that
-// covers the lenses closes.
+// covers the lenses closes. Topics picked again leads from a topic's page back
+// to the tiles.
 export function selectLens(selected_lens) {
+  const { selected_lens: before, vault_expanded } = store.getState();
+  const again = selected_lens === 'topics' && before === 'topics' && !vault_expanded;
   closeVaultArea();
-  store.setState({ selected_lens });
+  store.setState({ selected_lens, ...(again && { shown_topic: null }) });
+}
+
+// Show the topic `id`'s page (features/lenses/topic-page.js); the filter stays.
+export function openTopic(id) {
+  closeVaultArea();
+  store.setState({ selected_lens: 'topics', shown_topic: id });
 }
 
 // Open a link clicked in a preview (an editor's `onLinkClick`, a reply of
@@ -146,7 +155,7 @@ export function openOriginal(id) {
 
 // Select whatever `id` names: an entity in the panel, a thread in the
 // panel's thread view (the Documents lens's, from the calendar), a topic
-// as the filter, a transaction in the panel. A link's click (`openLink`, the
+// on its page, a transaction in the panel. A link's click (`openLink`, the
 // link chips, a reply's citations), a thread's row.
 export function selectById(id) {
   const transaction = !entities.has(id) && !threads.has(id) && !topics.has(id) && transactionById(id);
@@ -156,7 +165,7 @@ export function selectById(id) {
     openPanel();
     setSelection({ selected_entity: null, selected_thread: id }, documentsIfCalendar());
   } else if (topics.has(id)) {
-    selectFilter({ topics: [id] });
+    openTopic(id);
   } else if (transaction) {
     selectTransaction(transaction.statement.id, id);
   } else {

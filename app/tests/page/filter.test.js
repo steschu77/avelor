@@ -119,6 +119,11 @@ test("what the lens shown doesn't follow holds nothing back", () => {
   };
   equal(at('documents'), [true, true, true, ['b']]);
   equal(at('topics'), [true, false, true, ['a', 'b']]);
+  store.setState({ shown_topic: 'p' });
+  equal(at('topics'), [false, false, false, ['a', 'b', 'c']]);
+  equal(at('documents'), [true, true, true, ['b']]);
+  store.setState({ shown_topic: null });
+  equal(at('topics'), [true, false, true, ['a', 'b']]);
   equal(at('assistant'), [false, false, false, ['a', 'b', 'c']]);
   store.setState({ selected_lens: 'dashboard' });
 });

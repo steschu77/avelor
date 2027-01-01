@@ -3,7 +3,7 @@
 // links (`transactionMatches`, model/bank.js).
 
 import { inDates } from './dates.js';
-import { inTopics, sourceKeyOf, threadMembers, topicsOf } from './entities.js';
+import { inTopics, pageTopic, sourceKeyOf, threadMembers, topicsOf } from './entities.js';
 import { HAS } from './has.js';
 import { namedIn } from './named.js';
 import { NO_FILTER, store } from './state.js';
@@ -32,12 +32,13 @@ const holdsBack = value => (Array.isArray(value) ? value.length > 0 : value !== 
 export const narrows = filter => KEYS.some(key => holdsBack(filter[key]));
 
 // ----------------------------------------------------------------------------
-// What a lens follows of the filter, where that isn't everything.
+// What a lens follows of the filter, where that isn't everything; a topic's
+// page follows nothing.
 const PLACES = ['words', 'topics', 'sources', 'labels'];
 const WITH_PEOPLE = [...PLACES, 'people'];
 const FOLLOWS = { topics: ['topics'], assistant: [], people: PLACES, dashboard: WITH_PEOPLE, calendar: WITH_PEOPLE, bank: [...WITH_PEOPLE, 'dates'] };
 
-const followed = () => FOLLOWS[store.getState().selected_lens] ?? KEYS;
+const followed = () => (pageTopic() ? [] : FOLLOWS[store.getState().selected_lens] ?? KEYS);
 
 // Whether the lens shown follows the criterion `key`.
 export const lensFollows = key => followed().includes(key);
@@ -48,8 +49,9 @@ const only = (filter, keys) => ({ ...NO_FILTER, ...Object.fromEntries(keys.map(k
 // The filter as the lens shown follows it: the rest holds nothing back.
 export function lensFilter() {
   const { filter, selected_lens } = store.getState();
-  if (last.filter !== filter || last.selected_lens !== selected_lens) {
-    last = { filter, selected_lens, followed: only(filter, followed()) };
+  const page = pageTopic();
+  if (last.filter !== filter || last.selected_lens !== selected_lens || last.page !== page) {
+    last = { filter, selected_lens, page, followed: only(filter, followed()) };
   }
   return last.followed;
 }
