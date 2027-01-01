@@ -93,6 +93,13 @@
   transform: rotate(-90deg);
 }
 
+/* the "+" at the Topics heading, over the pills' dots; the heading stays as
+   high as the others */
+.nav-section__add {
+  flex: none;
+  margin: -8px calc((var(--h-nav-row) - var(--h-control-sm)) / 2) -8px auto;
+}
+
 /* "+ Source", the last row of Sources */
 .nav-item--add {
   color: var(--c-ink-mute);
@@ -199,12 +206,6 @@
   margin-right: calc((var(--h-nav-row) - 2px - var(--h-control-sm)) / 2 - var(--nav-pad));
   font-size: var(--fs-ui);
   line-height: 1;
-}
-
-/* All Topics' "+", after its count, always shown; placed as the dots are */
-.nav-item__add {
-  flex: none;
-  margin-right: calc((var(--h-nav-row) - 2px - var(--h-control-sm)) / 2 - var(--nav-pad));
 }
 
 /* the pen right after a name that can be changed, shown with the dots */

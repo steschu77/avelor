@@ -134,8 +134,7 @@ Calendar for a calendar's, the Dashboard for a task list's, People for an
 account's contacts, Documents for any other's. The filter bar picks
 several of both (`#filter-bar`). The counts per topic and source are derived on the
 page, once per frame (`panel.md#host-pushes`), and follow no filter:
-each the vault's entries of its topic or source, All Topics and All
-Sources every entry, as the lenses count them; the files are counted on
+each the vault's entries of its topic or source, as the lenses count them; the files are counted on
 the Vault page alone.
 
 
@@ -146,9 +145,8 @@ the Vault page alone.
 - **Go to**: under Import, places, entries, commands and keys by name
   (`ui.md#go-to`).
 
-- **Marked** (`aria-current`) are the topic whose page shows, and No topic
-  and the sources while they narrow the list. "All Topics" and "All
-  Sources", the default, never are, so a filter stands out.
+- **Marked** (`aria-current`) are the topic whose page shows, and the
+  sources picked.
 - **A pill's menu**: hovered or focused, a topic's or a source's pill
   shows ⋯ in its count's place (`.nav-item__more`), and a right-click on
   it, the Menu key or Shift+F10 opens the same menu at its point. A
@@ -165,22 +163,18 @@ the Vault page alone.
   and Settings…, the account's pane under Sources, which has Fetch
   email… and each calendar's and task list's Sync now beside their Auto-sync, as a watch's
   pane has its Import. A refused auto-sync
-  is said in the status bar. Created Here, Files, All Topics, No topic and
-  All Sources have none and keep their count. A topic's pen stands right
+  is said in the status bar. Files has none and keeps its count. A topic's pen stands right
   after its name, shown with ⋯, and renames it in place; so does a
   watch's (`set_watch`, empty its folder's name) and a bank account's, its
   account's title (`edit_entities`, never empty). An email's and a
   calendar's names are Google's and have none.
-- **Topics**: "All Topics" clears the topics, and its "+", always shown,
-  opens New topic's menu; a topic's pill shows its kind's icon after the
-  star; "No topic" shows the
-  entities in no topic of the vault (`NO_TOPIC` among the filter's
-  topics); starred topics come first; archived topics are
+- **Topics**: the "+" at the heading, always shown, opens New topic's menu
+  and doesn't fold the section; a topic's pill shows its kind's icon after the
+  star; starred topics come first; archived topics are
   folded under an "Archived" row at the end, each with its page too
   (`topicsInOrder`). Creating and editing topics, and dropping rows on
   them, is `panel.md#topics`.
-- **Sources**: "Created Here" (what was made in the app, but an event in a
-  Google calendar, which is under that calendar at once); "Files" (what
+- **Sources**: "Files" (what
   Import brought in without a watch, `import.md#files`); each enabled
   folder watch under its name, a statements watch under its account's
   (its account's statements, whichever watch imported them), with its
@@ -224,7 +218,8 @@ Filtering is on the page, where all metadata arrives with the indexing
 - **The topics** picked are one chip, "or" between their names, and so are
   the sources, the types and the people; each label, and each thing an entry
   has, is a chip of its own. Every name has a
-  × that takes it out. No topic is one of the topics, and can stand beside
+  × that takes it out. No topic, what is in no topic of the vault (`NO_TOPIC`),
+  is one of the topics, and can stand beside
   others.
 - **The dates** (`filter.dates`, `model/dates.js`) are one range of days,
   either end open: "June 2026", "2026", "since Jun 1, 2026", "until …", else
@@ -246,7 +241,9 @@ Filtering is on the page, where all metadata arrives with the indexing
 - **With…** (`model/has.js`) is what an entry has: a file, attachments (an
   email's), links to or from anything, a payment's too, or none.
 - **"+"** (`#filter-add-btn`) lists the kinds, each opening its list beside it:
-  Topics (with No topic), Sources, Labels (those in use), Dates (this and last
+  Topics (with No topic), Sources (with Created Here: what was made in the
+  app, but an event in a Google calendar, which is under that calendar at once),
+  Labels (those in use), Dates (this and last
   month, this and last year; From… and Until… ask for a day and keep the other
   end), Types, then People, Documents (their own types) and Tasks (their
   states), then With…. What is picked is checked; a click takes an entry in, or out again, dates in place
@@ -1057,8 +1054,8 @@ a checked calendar or task list its sync.
   of two alike in this order; within a block the best fit first, of entries
   alike the newest (`foundBlocks`):
   - **Go to**: the places: the lenses, the Workspace pages, the tabs of Settings each,
-    All Topics, No topic, each topic (an archived one after the
-    others), All Sources and each source, with its entries counted. A
+    each topic (an archived one after the
+    others) and each source, with its entries counted. A
     topic shows its page, a source its entries, as a press on its
     row in the vault panel.
   - **Entries**: every entity but a calendar or a task list, and the threads. With a filter
@@ -1270,7 +1267,7 @@ the days as they were.
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
 | A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | A16 | Size | Settings → −, the percentage, + → the actions `window.zoom_…`; or the keys, Ctrl+wheel | `window {step}`; the web view's change (`Shell::on_zoom`) → `config.yaml` `zoom`, `zoom` | the page zoomed, the percentage in the row |
-| B1 | Filter by topic | Filter by this in a pill's menu, No topic, Show in Documents or Show in Bank on a topic's page, or "+" in the filter bar or a × there → `toggle` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
+| B1 | Filter by topic | Filter by this in a pill's menu, Show in Documents or Show in Bank on a topic's page, or "+" in the filter bar or a × there → `toggle` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
 | B8 | A topic's page | pill, tile, link or Go to → `openTopic`; All Topics or the Topics tab → the tiles | — | the page in the Topics lens, its pill marked; the filter stays |
 | B2 | Filter by source | source row → `showSource(key)`, its entries' lens too, or "+" or a × in the filter bar → `toggle` → `selectFilter({sources})` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | "+" or a × in the filter bar → `toggle` → `selectFilter({labels})` | — | entities carrying all selected labels; Clear filters from two criteria on |

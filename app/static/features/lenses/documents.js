@@ -1,5 +1,5 @@
 // The Documents lens (ui.md#documents): the entities in the vault panel's
-// filter as rows -- under All Topics in a group per topic, then those in
+// filter as rows -- without a topic picked in a group per topic, then those in
 // no topic; a thread's members under the thread's row -- each group and
 // thread folding (the topics folded kept in the `doc_folded` preference),
 // an entity dropped on either joining it; what it leaves out while no type is

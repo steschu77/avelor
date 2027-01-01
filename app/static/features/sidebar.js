@@ -1,5 +1,5 @@
 // The vault panel (ui.md#vault-panel): the topics (starred first, the
-// archived folded), each leading to its page, after No topic, and the
+// archived folded), each leading to its page, and the
 // sources, each showing its entries, with their counts; renaming, adding, starring and dropping onto topics;
 // each pill's menu (a topic's, features/topics.js; a source's import,
 // sync and settings); the vault's name and menu. It renders at most
@@ -11,7 +11,7 @@ import { rpcCall } from '../core/rpc.js';
 import { registerAction, registerActions, runAction } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { canRun, showError, store, vaultOpen } from '../model/state.js';
-import { NO_TOPIC, accounts, entities, pageTopic, sourceKeyOf, topics, topicsInOrder, topicsOf } from '../model/entities.js';
+import { accounts, entities, pageTopic, sourceKeyOf, topics, topicsInOrder } from '../model/entities.js';
 import { joinTopic, setTitle, structureCall } from '../model/structure.js';
 import { BLUEPRINTS, kindIcon, newTopicBlock } from '../model/blueprint.js';
 import { IMPORT_ICON, KIND_ICONS, iconEl } from '../ui/icons.js';
@@ -30,16 +30,11 @@ import { revealVault, switchVault } from './workspace/vault.js';
 
 const topicsContainer = $('topics');
 const sourcesContainer = $('sources');
-const allTopicsEl = $('all-topics');
-const noTopicEl = $('no-topic');
-const allSourcesEl = $('all-sources');
 
 // ----------------------------------------------------------------------------
 // The sidebar's per-topic counts are derived, never sent
 // (panel.md#host-pushes): the entities whose `topics` list the
-// topic, those in none for No topic, and every one for All Topics
-// and All Sources -- the entries, as the lenses count them; the files only
-// on the Vault page. Re-rendered at most once per frame, since every
+// topic, as the lenses count them; the files only on the Vault page. Re-rendered at most once per frame, since every
 // `entity` event of a scan may change it.
 export const scheduleRenderSidebar = oncePerFrame(renderSidebar);
 onWaiting(scheduleRenderSidebar);
@@ -186,18 +181,16 @@ function buildSourceRow({ source }) {
   return { el, fill };
 }
 
-// How many entities each topic and each source has, and how many no topic.
+// How many entities each topic and each source has.
 function sidebarCounts() {
   const byTopic = new Map();
   const bySource = new Map();
-  let noTopic = 0;
   for (const doc of entities.values()) {
     for (const id of doc.topics ?? []) byTopic.set(id, (byTopic.get(id) ?? 0) + 1);
-    if (!topicsOf(doc).length) noTopic++;
     const key = sourceKeyOf(doc);
     if (key) bySource.set(key, (bySource.get(key) ?? 0) + 1);
   }
-  return { byTopic, bySource, noTopic };
+  return { byTopic, bySource };
 }
 
 // Starred topics first; otherwise in the order they arrived, a new one
@@ -221,18 +214,15 @@ function renderTopicRows(byTopic) {
 
 function renderSidebar() {
   if (sidebarEditing) return;
-  const { byTopic, bySource, noTopic } = sidebarCounts();
+  const { byTopic, bySource } = sidebarCounts();
   const { filter } = store.getState();
   renderTopicRows(byTopic);
-  placeChildren(sourcesContainer, sourceRow(vaultSources().map(source =>
+  placeChildren(sourcesContainer, sourceRow(sourcesListed().map(source =>
     ({ source, count: bySource.get(source.key) ?? 0, current: filter.sources.includes(source.key) }))));
-
-  // a row is marked while it narrows the list; All Topics and All Sources,
-  // the default, never are
-  updateNavItem(allTopicsEl, entities.size, false);
-  updateNavItem(noTopicEl, noTopic, filter.topics.includes(NO_TOPIC));
-  updateNavItem(allSourcesEl, entities.size, false);
 }
+
+// The sources with a row: what was made in the app is in the filter bar alone.
+const sourcesListed = () => vaultSources().filter(({ key }) => key !== 'created');
 
 // Filter by this, in a topic's menu: the topic alone, or none if it was. Picked
 // where nothing is filtered by it, it shows Documents.
@@ -270,7 +260,7 @@ function addTopic(blueprint) {
 const addSourceEl = $('add-source');
 addSourceEl.addEventListener('click', () => showMenu(addSourceEl, addSourceItems()));
 
-// The New topic menu at `anchor`, the "+" of All Topics or the empty Topics
+// The New topic menu at `anchor`, the "+" at the Topics heading or the empty Topics
 // lens's button: the kinds of topics, each with what it has.
 export function pickNewTopic(anchor) {
   showMenu(anchor, BLUEPRINTS.map(blueprint => ({
@@ -281,7 +271,7 @@ export function pickNewTopic(anchor) {
 const addTopicBtn = $('add-topic-btn');
 titled(addTopicBtn, t('sidebar.new_topic'));
 addTopicBtn.addEventListener('click', e => {
-  e.stopPropagation();
+  e.stopPropagation(); // the heading would fold
   pickNewTopic(addTopicBtn);
 });
 
@@ -309,10 +299,6 @@ dropTarget(topicsContainer, {
     if (doc_id) joinTopic(doc_id, row.dataset.id);
   },
 });
-
-allTopicsEl.addEventListener('click', () => selectFilter({ topics: [] }));
-noTopicEl.addEventListener('click', () => selectFilter({ topics: onlyOrNone(store.getState().filter.topics, NO_TOPIC) }));
-allSourcesEl.addEventListener('click', () => selectFilter({ sources: [] }));
 
 // The "Archived" row folds and unfolds the archived topics; not kept
 // across restarts.
@@ -399,11 +385,8 @@ function topicPlace({ id, name, topic, starred, archived }) {
 }
 
 registerActions(() => [
-  { id: 'place.all_topics', place: 'topic', title: t('sidebar.all_topics'), icon: '#i-layer', run: () => selectFilter({ topics: [] }) },
-  { id: 'place.no_topic', place: 'topic', title: t('sidebar.no_topic'), icon: KIND_ICONS.topic.icon, run: () => selectFilter({ topics: [NO_TOPIC] }) },
   ...topicsInOrder().map(topicPlace),
-  { id: 'place.all_sources', place: 'source', title: t('sidebar.all_sources'), icon: '#i-plug-connected', run: () => selectFilter({ sources: [] }) },
-  ...vaultSources().map(({ key, name, icon, also }) => ({
+  ...sourcesListed().map(({ key, name, icon, also }) => ({
     id: `place.source.${key}`, place: 'source', title: name, icon, also,
     end: () => t('palette.source_n', { n: [...entities.values()].filter(doc => sourceKeyOf(doc) === key).length }),
     run: () => showSource(key),

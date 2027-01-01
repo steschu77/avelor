@@ -13,7 +13,7 @@ import { finishNewCard } from './panel/panel.js';
 import { selectFilter } from './selection.js';
 import { watchName, watchType } from './workspace/folders.js';
 
-// The sources as the vault panel lists them: what was made in the app; the
+// The sources: what was made in the app, which has no row in the vault panel; the
 // files imported without a watch (features/import/files.js); each
 // enabled folder watch's, under its name (a statements watch's is its bank
 // account's), what it imported; each connected account's.

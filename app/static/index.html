@@ -141,27 +141,11 @@
             <span data-t="palette.name"></span><kbd data-shortcut="palette"></kbd>
           </a>
 
-          <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.topics"></span></div>
-          <a class="nav-item nav-item--compact" id="all-topics" tabindex="0" role="button" data-needs-vault>
-            <svg class="icon nav-item__icon"><use href="#i-layer" /></svg>
-            <span data-t="sidebar.all_topics"></span>
-            <span class="meta nav-item__count"></span>
-            <button type="button" class="icon-btn icon-btn--quiet nav-item__add" id="add-topic-btn"
-              aria-haspopup="menu"><svg class="icon"><use href="#i-add" /></svg></button>
-          </a>
-          <a class="nav-item nav-item--compact" id="no-topic" tabindex="0" role="button" data-t-title="sidebar.no_topic_title" data-needs-vault>
-            <svg class="icon nav-item__icon"><use href="#i-folder" /></svg>
-            <span class="nav-item__name" data-t="sidebar.no_topic"></span>
-            <span class="meta nav-item__count"></span>
-          </a>
+          <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.topics"></span><button
+              type="button" class="icon-btn icon-btn--quiet nav-section__add" id="add-topic-btn" aria-haspopup="menu" data-needs-vault><svg class="icon"><use href="#i-add" /></svg></button></div>
           <div id="topics"></div>
 
           <div class="nav-section label" tabindex="0" role="button"><svg class="icon disclosure"><use href="#i-chevron-down" /></svg><span data-t="sidebar.sources"></span></div>
-          <a class="nav-item nav-item--compact" id="all-sources" tabindex="0" role="button" data-needs-vault>
-            <svg class="icon nav-item__icon"><use href="#i-plug-connected" /></svg>
-            <span data-t="sidebar.all_sources"></span>
-            <span class="meta nav-item__count"></span>
-          </a>
           <div id="sources"></div>
           <a class="nav-item nav-item--compact nav-item--add" id="add-source" tabindex="0" role="button" aria-haspopup="menu"
             data-needs-vault data-t="sidebar.add_source"></a>

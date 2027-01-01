@@ -741,7 +741,7 @@ Google like any other edit of it.
 Topics are entities with the `topic` role (`vault.md#topic`); the
 vault panel lists them, each leading to its page (`ui.md#vault-panel`).
 
-- **Create**: the "+" on All Topics opens the New topic menu: the kinds
+- **Create**: the "+" at the Topics heading opens the New topic menu: the kinds
   of topics, the shipped blueprints (project, trip, home, car, pet, thing;
   `model/blueprint.js`, from the page's blueprints block, `page.rs`),
   each with its icon and what it has; Go to has each too. A pick
@@ -1504,7 +1504,7 @@ and save their bodies at once.
 | E3 | Create a thread | New thread with… in a card's menu, an entity picked; drop a row on a standalone card → `createThread` | `create_thread` → `Index::create_thread` writes a `thd` beside the target → `entity` ×3 (the thread, its two members) | target selected in the new thread |
 | E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThread` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
-| C1 | Create a topic | "+" on All Topics → the New topic menu → a kind → `addTopic` → `structureCall('create_topic', {title, topic})` | `Index::create_topic` in `Topics/` → `entity`, `ok {id}` | its page shown, its name in rename mode |
+| C1 | Create a topic | "+" at Topics → the New topic menu → a kind → `addTopic` → `structureCall('create_topic', {title, topic})` | `Index::create_topic` in `Topics/` → `entity`, `ok {id}` | its page shown, its name in rename mode |
 | C2 | Rename a topic | pill pen or its page's pen → inline input, Enter/blur | `edit_entities {title}` → `entity` | page and chips follow (`topics_rev`) |
 | C3 | Star | star icon, or Star in the pill's menu → `toggleStar` | `edit_entities {starred}` → `entity` | starred first |
 | C4 | Add to a topic | drag an entity's row onto a pill or a topic's row in Documents, or a topic in a card's "+" menu → `joinTopic` | `edit_entities {topic: {join}}` → `entity` | the card's chips and the counts update |
