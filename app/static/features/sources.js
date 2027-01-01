@@ -1,6 +1,6 @@
 // The sources (ui.md#vault-panel): what was made in the app, each enabled
-// folder watch's, each connected account's. A job's result shows their
-// entries (`sources.show`), "+ Source" sets up another (`addSourceItems`). An
+// folder watch's, each connected account's. A source's row and a job's result
+// show its entries (`showSource`), "+ Source" sets up another (`addSourceItems`). An
 // account's without a row filters no more.
 
 import { registerAction, runAction } from '../core/actions.js';
@@ -113,17 +113,17 @@ function syncNow(cmd, args, name) {
   });
 }
 
-// The entries of the source `key` (a job's result, through the `sources.show`
-// action): the vault panel filtered to it, in the lens they live in -- a bank
+// The entries of the source `key` (its row; a job's result, through the
+// `sources.show` action): the filter's source, in the lens they live in -- a bank
 // account's in Bank, a calendar's in the Calendar, a task list's on the
 // Dashboard (its Tasks card), an account's contacts in People, any other's in
 // Documents.
-function showSource(key) {
+export function showSource(key) {
   selectFilter({ sources: [key] }, { selected_lens: lensOf(key) });
 }
 registerAction({ id: 'sources.show', run: showSource });
 
-export function lensOf(key) {
+function lensOf(key) {
   const watch = watches.get(key.replace(/^watch:/, ''));
   if (watch?.type === 'statements') return 'bank';
   if (key.includes('\ncalendar\n')) return 'calendar';

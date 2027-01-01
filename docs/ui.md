@@ -127,8 +127,11 @@ topic whose page shows, where the host can write it (`rename`,
 
 The vault panel lists the topics and the sources (`renderSidebar`,
 `features/sidebar.js`). A topic's row opens its page (`openTopic`,
-`#topics-lens`), and the filter stays; a source's is a filter: a click picks
-that one alone, a second click none (`onlyOrNone`). The filter bar picks
+`#topics-lens`), and the filter stays. A source's shows its
+entries (`showSource`, `features/sources.js`): the filter's source is that one
+alone, and the lens the one they live in: Bank for a bank account's, the
+Calendar for a calendar's, the Dashboard for a task list's, People for an
+account's contacts, Documents for any other's. The filter bar picks
 several of both (`#filter-bar`). The counts per topic and source are derived on the
 page, once per frame (`panel.md#host-pushes`), and follow no filter:
 each the vault's entries of its topic or source, All Topics and All
@@ -193,8 +196,7 @@ the Vault page alone.
   (`#contacts-import`). While auto-sync
   is on, "auto" follows its name (`.nav-item__auto`); after it, Contacts
   shows how many of Google's contacts wait to be reviewed, hidden at none
-  (`model/contacts-sync.js`, `accounts.md#contacts-sync`). Contacts
-  filters in People. The last row, "+
+  (`model/contacts-sync.js`, `accounts.md#contacts-sync`). The last row, "+
   Source", sets up another place things come from, a menu
   (`addSourceItems`): Email and calendar…, Scans and photos…, PDFs… and Bank
   statements…. Each opens Sources (`#sources`) with a new one's pane:
@@ -444,7 +446,7 @@ so is the Timeline's.
 
 - **Groups**: without a topic picked, a group row per topic in the vault
   panel's order (`topicsInOrder`), with several one per topic picked: its fold, name, count of entities
-  and, on hover, Open, which makes its topic the filter. An entity
+  and, on hover, Filter by this, its topic alone. An entity
   shows under each of its topics; empty groups aren't shown; a group
   row stays under the head while its rows scroll (the groups sit in
   `.docs__topics`). After the last topic, a gap and a rule, then the
@@ -896,10 +898,7 @@ of the others.
   transactions", "Fetched from jan@gmail.com · 3 new", "Synced Family · 2
   new", "Imported from Shoebox · 4 documents" (the scans page's, which is
   no job; `informResult`). Its Show shows the one entry where it lives, or
-  more as their source's: the vault panel filtered to it, in the lens they
-  live in, a bank account's in Bank, a calendar's in the Calendar, a task
-  list's on the Dashboard, any
-  other's in Documents (`sources.show`, `features/sources.js`). One that
+  more as their source's row does (`sources.show`, `#vault-panel`). One that
   wrote nothing, "Imported into Checking account · No new statements",
   goes on its own; one that failed is an error, under the job's label.
 - What acts at once and Ctrl+Z takes back goes on its own as an undo's
@@ -1060,7 +1059,7 @@ a checked calendar or task list its sync.
   - **Go to**: the places: the lenses, the Workspace pages, the tabs of Settings each,
     All Topics, No topic, each topic (an archived one after the
     others), All Sources and each source, with its entries counted. A
-    topic shows its page, a source is the filter then, as a press on its
+    topic shows its page, a source its entries, as a press on its
     row in the vault panel.
   - **Entries**: every entity but a calendar or a task list, and the threads. With a filter
     in the vault panel those in it come first, then, a step back and with
@@ -1273,7 +1272,7 @@ the days as they were.
 | A16 | Size | Settings → −, the percentage, + → the actions `window.zoom_…`; or the keys, Ctrl+wheel | `window {step}`; the web view's change (`Shell::on_zoom`) → `config.yaml` `zoom`, `zoom` | the page zoomed, the percentage in the row |
 | B1 | Filter by topic | Filter by this in a pill's menu, No topic, Show in Documents or Show in Bank on a topic's page, or "+" in the filter bar or a × there → `toggle` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
 | B8 | A topic's page | pill, tile, link or Go to → `openTopic`; All Topics or the Topics tab → the tiles | — | the page in the Topics lens, its pill marked; the filter stays |
-| B2 | Filter by source | source row → `selectSource(key)`, or "+" or a × in the filter bar → `toggle` → `selectFilter({sources})` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
+| B2 | Filter by source | source row → `showSource(key)`, its entries' lens too, or "+" or a × in the filter bar → `toggle` → `selectFilter({sources})` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
 | B3 | Filter by labels | "+" or a × in the filter bar → `toggle` → `selectFilter({labels})` | — | entities carrying all selected labels; Clear filters from two criteria on |
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+8 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
@@ -1285,7 +1284,7 @@ the days as they were.
 | F3 | Dashboard item | a Week event or task, a task card, a row of Upcoming, Payments, Recent or Recent conversations → `selectDocument`; a transaction of Payments → `selectTransaction` | — | the entity (or the transaction) in the panel, its rows marked on the dashboard; a conversation in the assistant, beside what it is about, one about topics or nothing in the panel |
 | F4 | Dashboard layout | a card's ×, the Cards menu, Show all cards, a card's head dropped on another, Reset layout; the Week card's gear | `set_prefs {prefs}` (`dashboard_cards`, `dashboard_closed`, `week_start`) | the cards in their order, the closed ones hidden and counted on the Cards button; kept across restarts |
 | F5 | Task dropped on a column | a task card of the Tasks card dragged onto another column (`dragTask`, `dropColumn`, `features/dashboard/cards.js`; not into Done or out of it while Google keeps the task, `takesStatus`) → `editEntity(id, {task: {status}})` | `edit_entities` → `entity` (with `task.done` for Done), `ok {changed, skipped}` | the task in its new column, Done first; the panel's card follows |
-| F6 | Fold, select, Show in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Open → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; Show or Hide | `set_prefs {prefs}` (`doc_folded`, `doc_all`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the topics' folds and what Show brought in kept across restarts |
+| F6 | Fold, select, Show in Documents | a group row or a thread's fold (`toggleGroup`, `toggleThread`); Filter by this → `selectFilter`; an entity's row → `selectDocument(id, thread)`, a thread's row → `selectById`; Show or Hide | `set_prefs {prefs}` (`doc_folded`, `doc_all`) | rows folded or shown; the entity in its thread, or the thread, in the panel; the topics' folds and what Show brought in kept across restarts |
 | F7 | Drop on a row in Documents | an entity's row or a card's head dropped on a topic's row → `joinTopic`, on a thread's row → `joinThread` | `edit_entities` / `join_thread` → `entity` | its rows under the topic or the thread; joined to a thread, it is shown there |
 | F8 | Timeline | a drag or click across the scrubber's track (`pointerdown` … `pointerup`, `features/lenses/scrub.js`); a trip's stop (`showWeeks`, `panel.md#route`): each → `selectFilter({dates})`; Today; a row → `selectDocument`; a card's head dropped on the lens → `leaveThread` | `leave_thread` | the filter's dates, which the feed keeps to; scrolled to today; the entity in the panel; the card out of its thread |
 | F2 | Calendar month and day | prev/next/today (`features/lenses/calendar.js`); day click → `selectDay`; event or task click → `selectDay(day, id)`; today's overdue count → `selectDay(today)`, `scrollToOverdue` | — | the day's events as cards, then its tasks due (today: also the overdue ones) as rows; the clicked one focused, a task opened into its card |

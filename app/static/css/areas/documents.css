@@ -218,11 +218,11 @@
   color: var(--c-ink);
 }
 
-.group-row__open {
+.group-row__filter {
   display: none;
 }
 
-.group-row:hover .group-row__open,
-.group-row:focus-within .group-row__open {
+.group-row:hover .group-row__filter,
+.group-row:focus-within .group-row__filter {
   display: inline-flex;
 }

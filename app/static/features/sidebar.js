@@ -1,6 +1,6 @@
 // The vault panel (ui.md#vault-panel): the topics (starred first, the
 // archived folded), each leading to its page, after No topic, and the
-// sources, each a filter, with their counts; renaming, adding, starring and dropping onto topics;
+// sources, each showing its entries, with their counts; renaming, adding, starring and dropping onto topics;
 // each pill's menu (a topic's, features/topics.js; a source's import,
 // sync and settings); the vault's name and menu. It renders at most
 // once per frame (`scheduleRenderSidebar`), following the model (app.js).
@@ -21,7 +21,7 @@ import { dropTarget } from '../ui/dropzone.js';
 import { onlyOrNone, openTopic, selectFilter } from './selection.js';
 import { toggleStar, topicMenu } from './topics.js';
 import { openNewTopic } from './lenses/topic-page.js';
-import { accountSources, addSourceItems, lensOf, syncCalendar, syncTaskList, vaultSources } from './sources.js';
+import { accountSources, addSourceItems, showSource, syncCalendar, syncTaskList, vaultSources } from './sources.js';
 import { onWaiting, waitingOf } from '../model/contacts-sync.js';
 import { openContactsImport } from './import/contacts.js';
 import { canImport, importLabel, importWatch, openWatch, renameWatch } from './workspace/folders.js';
@@ -158,14 +158,14 @@ function buildTopicRow({ id, name }) {
   return { el, fill };
 }
 
-// A row click filters by the source; its menu gets new things from it
+// A row click shows the source's entries; its menu gets new things from it
 // (`sourceMenu`). A source that syncs on its own says "auto" after its
 // name; an account's contacts, how many wait to be reviewed.
 function buildSourceRow({ source }) {
   const { key, name, icon, kind, watch, account } = source;
   let shown = source; // as it was last filled, for its pen
   const pen = sourcePen(source);
-  const el = sidebarNavItem('nav-item nav-item--compact', name, 'nav-item__icon', icon, () => selectSource(key),
+  const el = sidebarNavItem('nav-item nav-item--compact', name, 'nav-item__icon', icon, () => showSource(key),
     watch || account ? { pen: pen && { title: pen.title, onClick: row => sourcePen(shown)?.onClick(row) }, menu: () => sourceMenu(key) } : {});
   const auto = newEl('span', 'meta nav-item__auto', t('sidebar.auto'));
   auto.title = t('sidebar.auto_title');
@@ -244,22 +244,6 @@ function filterByTopic(id) {
     label: t('topic.filter_by'), checked: !picked.length,
     run: () => selectFilter({ topics: picked }, away ? { selected_lens: 'documents' } : {}),
   };
-}
-
-// Filter rows: No topic or all topics, one source or all
-// (clicking the selected one again, or its "All" row, selects all). A
-// click closes the open vault page (`selectFilter`, features/selection.js),
-// even if the filter stays the same.
-
-function selectSource(key) {
-  const sources = onlyOrNone(store.getState().filter.sources, key);
-  if (sources.length) onlySource(key);
-  else selectFilter({ sources });
-}
-
-// The filter by the source `key` alone; an account's contacts show in People.
-function onlySource(key) {
-  selectFilter({ sources: [key] }, lensOf(key) === 'people' ? { selected_lens: 'people' } : {});
 }
 
 // Rename a topic in place; the host writes the new title (an empty one
@@ -402,8 +386,8 @@ function setAutoSync(source, enabled) {
   });
 }
 
-// The vault panel's rows as places Go to finds: a topic's page, the filter
-// by a source.
+// The vault panel's rows as places Go to finds: a topic's page, a
+// source's entries.
 function topicPlace({ id, name, topic, starred, archived }) {
   const n = () => [...entities.values()].filter(doc => doc.topics?.includes(id)).length;
   return {
@@ -422,7 +406,7 @@ registerActions(() => [
   ...vaultSources().map(({ key, name, icon, also }) => ({
     id: `place.source.${key}`, place: 'source', title: name, icon, also,
     end: () => t('palette.source_n', { n: [...entities.values()].filter(doc => sourceKeyOf(doc) === key).length }),
-    run: () => onlySource(key),
+    run: () => showSource(key),
   })),
 ].map(place => ({ ...place, when: vaultOpen })));
 

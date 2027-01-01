@@ -220,8 +220,7 @@ function foldEl(tag) {
   return fold;
 }
 
-// A topic's group: its fold, icon, name, count and Open (the topic as
-// the filter). A click anywhere else folds it.
+// A topic's group: its fold, icon, name, count and Filter by this. A click anywhere else folds it.
 function groupRow(group) {
   const el = cachedRow(groupKey(group.key), { group: group.key }, () => {
     const row = pressable(newEl('div', 'list-row group-row'));
@@ -230,20 +229,19 @@ function groupRow(group) {
     const icon = iconEl('', 'group-row__icon');
     const name = newEl('span', 'group-row__name');
     const count = newEl('span', 'meta');
-    const open = newEl('button', 'tool label group-row__open', t('context.open'));
-    open.type = 'button';
-    cell.append(foldEl('span'), icon, name, count, open);
+    const only = newEl('button', 'tool label group-row__filter', t('topic.filter_by'));
+    only.type = 'button';
+    cell.append(foldEl('span'), icon, name, count, only);
     row.append(cell, newEl('span'));
     return row;
   });
-  const [fold, icon, name, count, open] = el.firstChild.children;
+  const [fold, icon, name, count] = el.firstChild.children;
   const folded = groupFolded(group.key);
   icon.querySelector('use').setAttribute('href', kindIcon(topics.get(group.key)?.topic));
   fold.setAttribute('aria-expanded', String(!folded));
   el.setAttribute('aria-expanded', String(!folded));
   name.textContent = group.name;
   count.textContent = group.docs.length;
-  open.title = t('open.named', { name: group.name });
   return el;
 }
 
@@ -441,14 +439,14 @@ function renderDocuments() {
 }
 
 // ----------------------------------------------------------------------------
-// A click: a fold folds, Open makes the group's topic the filter, a group
+// A click: a fold folds, Filter by this picks the group's topic, a group
 // row folds, a thread's row shows the thread in the panel, an entity's row
 // the entity, in the thread it is shown under.
 rowsEl.addEventListener('click', ev => {
   const row = ev.target.closest('.list-row');
   if (!row) return;
   if (row.dataset.group !== undefined) {
-    if (ev.target.closest('.group-row__open')) selectFilter({ topics: [row.dataset.group] });
+    if (ev.target.closest('.group-row__filter')) selectFilter({ topics: [row.dataset.group] });
     else toggleGroup(row.dataset.group);
   } else if (ev.target.closest('.docs__fold')) {
     toggleThread(row.dataset.thread);
