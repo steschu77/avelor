@@ -3,7 +3,7 @@
 // done (`look`), in their order. Which lessons are done is kept (the
 // `lessons_done` preference); a step done is for this run only.
 
-import { entities, topics, topicsOf } from './entities.js';
+import { entities, ownTitleOf, sourceKeyOf, topics, topicsOf } from './entities.js';
 import { savePrefs, store } from './state.js';
 
 // A lesson's steps, each with `done(state, seen)`. `seen` is what the step
@@ -27,6 +27,15 @@ export const LESSONS = [
   },
   { id: 'lenses', steps: [{ done: ({ selected_lens }) => selected_lens === 'timeline' }] },
   { id: 'find', steps: [{ done: ({ filter }) => filter.words !== null }, { done: ({ words }) => !words }] },
+  {
+    id: 'write',
+    steps: [
+      { done: ({ selected_new }) => selected_new !== null },
+      // the entry made last: one left untouched is gone, and another counts
+      { seen: ({ selected_new }, before) => selected_new ?? before, done: (state, id) => ownTitleOf(entities.get(id)) !== '' },
+    ],
+  },
+  { id: 'import', steps: [oneMore(() => [...entities.values()].filter(doc => sourceKeyOf(doc) === 'files').length)] },
 ];
 
 // A step done once there is one more of what `count()` counts than when it

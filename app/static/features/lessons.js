@@ -30,6 +30,9 @@ function inVaultPanel(el) {
   return part;
 }
 
+// The title of the new entry whose card shows, else New.
+const newTitle = ({ selected_new }) => (selected_new && document.querySelector('#panel-new-view .doc-title')) || $('new-item');
+
 function topicRow() {
   const first = topicsInOrder().find(({ archived }) => !archived);
   return inVaultPanel([...document.querySelectorAll('#topics .nav-item--topic')].find(el => el.dataset.id === first?.id));
@@ -66,6 +69,19 @@ const TEXTS = {
       { text: t('lessons.find.clear'), at: () => $('words-clear') },
     ],
     after: t('lessons.find.after', { key: shortcutHint('words.focus') }),
+  },
+  write: {
+    name: t('lessons.write'), title: t('lessons.write.title'), text: t('lessons.write.text', { button: t('sidebar.new') }),
+    steps: [
+      { text: t('lessons.write.make', { button: t('sidebar.new'), one: t('kind.document'), other: t('kind.task') }), at: () => $('new-item') },
+      { text: t('lessons.write.title_it'), at: newTitle },
+    ],
+    after: t('lessons.write.after'),
+  },
+  import: {
+    name: t('sidebar.import'), title: t('lessons.import.title'), text: t('lessons.import.text', { button: t('sidebar.import') }),
+    steps: [{ text: t('lessons.import.pick', { button: t('sidebar.import'), file: t('import.file') }), at: () => $('import-item') }],
+    after: t('lessons.import.after', { source: t('sidebar.add_source') }),
   },
 };
 

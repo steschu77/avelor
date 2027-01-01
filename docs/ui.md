@@ -905,6 +905,8 @@ in its place, behind the card.
 | Topics | make a topic with + at Topics; in Documents, drag an entry onto it | there is a topic that isn't archived; an entry has joined a topic since |
 | Lenses | click Timeline | the Timeline is shown |
 | Find | type a word into Filter by words; clear it | the words have their answer; the box is empty |
+| Write | pick Document or Task under New; give it a title | a new entry's card shows; it has a title of its own, or the next one made if it was left untouched |
+| Import | pick scans with File… under Import | a file has come in since (the source Files) |
 
 A lesson points only at what stays where it is, and takes a control's name from
 the control's own text.

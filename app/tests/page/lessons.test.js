@@ -112,3 +112,36 @@ test('Find: the words answered, then the box empty', () => {
   now({ words: '', filter: NO_FILTER });
   equal([stepsDone('find'), lessonsDone()], [2, ['find']]);
 });
+
+test('Write: a new entry, then its title; one left untouched is gone, and the next counts', () => {
+  const made = (id, title = '') => ({ ...doc(id), title, titled: Boolean(title) });
+  begin([doc('a')]);
+  show('write');
+  equal(stepsDone('write'), 0);
+  put(made('n1'));
+  now({ selected_new: 'n1' });
+  equal(stepsDone('write'), 1);
+  remove('n1');
+  now({ selected_new: null });
+  equal(stepsDone('write'), 1);
+  put(made('n2'));
+  now({ selected_new: 'n2' });
+  equal(stepsDone('write'), 1);
+  // the title is saved as the card is left
+  now({ selected_new: null });
+  put(made('n2', 'A list for Saturday'));
+  look();
+  equal([stepsDone('write'), lessonsDone()], [2, ['write']]);
+});
+
+test('Import: a file that came in since, not one that was there or was written', () => {
+  const scan = id => doc(id, { source: { scan: {} } });
+  begin([scan('old')]);
+  show('import');
+  put(doc('own', { source: { created: {} } }));
+  look();
+  equal(stepsDone('import'), 0);
+  put(scan('new'));
+  look();
+  equal([stepsDone('import'), lessonsDone()], [1, ['import']]);
+});
