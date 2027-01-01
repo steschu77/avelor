@@ -1197,6 +1197,7 @@
   "files.pick": "Dateien importieren",
   "files.problem": "{file}: {problem}",
   "filter.add": "Filter hinzufügen",
+  "filter.add_also": "Thema, Label, Quelle, Zeitraum, Typ, Person",
   "filter.clear": "Alle Filter leeren",
   "filter.dates": "Zeitraum",
   "filter.find": "Filtern nach…",

@@ -6,6 +6,7 @@
 // chips collapse into "3 filters", whose menu takes them out again, one by one,
 // and its x all of them.
 
+import { registerAction, shortcutText } from '../core/actions.js';
 import { $, newEl, oncePerFrame } from '../core/dom.js';
 import { DAY_MONTH_YEAR, addDays, compareText, localDay, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -15,13 +16,13 @@ import { NO_TOPIC, entities, pageTopic, sourceKeyOf, topics, topicsInOrder, topi
 import { failedBy, lensFilter, lensFollows } from '../model/filter.js';
 import { HAS } from '../model/has.js';
 import { namedIn } from '../model/named.js';
-import { NO_FILTER, store } from '../model/state.js';
+import { NO_FILTER, store, vaultOpen } from '../model/state.js';
 import { TASK_STATES, TYPES, ownTypes, typeName, typesOf } from '../model/types.js';
 import { drawRows } from '../ui/field.js';
 import { KIND_ICONS, iconEl, typeIcon } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { chipRemove, labelChips } from './chips.js';
-import { selectFilter } from './selection.js';
+import { selectFilter, uncoverLens } from './selection.js';
 import { vaultSources } from './sources.js';
 
 const barEl = $('filter-bar');
@@ -49,10 +50,13 @@ function render() {
   drawRows(chipsEl, rows, render);
   chipsEl.hidden = !rows.length;
   foldedBtn.textContent = t('filter.folded', { n: rows.length });
-  addBtn.hidden = !KINDS.some(kind => lensFollows(kind));
+  addBtn.hidden = !offersAny();
   clearBtn.hidden = rows.length + (words.trim() ? 1 : 0) < 2;
   fit();
 }
+
+// Whether the lens follows anything "+" could offer.
+const offersAny = () => KINDS.some(kind => lensFollows(kind));
 
 const stopTitle = name => t('filter.stop', { name });
 
@@ -130,6 +134,22 @@ $('filter-folded-remove').addEventListener('click', () => selectFilter({ ...NO_F
 // what is picked, followed or not, and ends with Clear filters.
 addBtn.addEventListener('click', () => openMenu(addBtn, false));
 foldedBtn.addEventListener('click', () => openMenu(foldedBtn, true));
+
+const ADD_KEY = 'Ctrl+Shift+F';
+addBtn.title = `${t('filter.add')} (${shortcutText(ADD_KEY)})`;
+registerAction({
+  id: 'filter.add', group: 'filter', title: t('filter.add'), icon: '#i-add', also: t('filter.add_also'),
+  shortcut: ADD_KEY,
+  when: () => vaultOpen() && offersAny(),
+  run: async () => {
+    uncoverLens();
+    // the menu opens at its button's place, which an uncovered lens eases into
+    await Promise.allSettled([$('main').parentElement, $('main')].flatMap(el => el.getAnimations()).map(({ finished }) => finished));
+    fit();
+    const folded = barEl.hasAttribute('data-folded');
+    openMenu(folded ? foldedBtn : addBtn, folded);
+  },
+});
 
 // The lists of the menu, in groups; those with entries.
 function listsOf(labels) {

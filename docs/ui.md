@@ -251,6 +251,7 @@ Filtering is on the page, where all metadata arrives with the indexing
   of all lists, each under its list's name. An entry's count is what would
   show: a topic's, a source's, dates', a type's or a person's alone in place of
   those picked, a label's or With…'s besides them, dim without any.
+  Ctrl+Shift+F opens it, or that of "3 filters".
 - **What a lens follows** is listed in `model/filter.js` (`lensFollows`):
   the Topics lens the topics, the Assistant nothing, Documents and the Timeline
   everything; Bank all but the types and With…; the Dashboard and the Calendar
@@ -947,6 +948,8 @@ What a key, a menu, a button or Go to starts is a registered action
   that).
 - **Ctrl+F** goes to the words box in a lens that follows it, unless an
   editor or a field has the focus; in the box, Esc empties it, then leaves it (`ui.md#words`).
+- **Ctrl+Shift+F** opens the menu of "+" in the filter bar (`#filter-bar`), from a field and an
+  editor too, in a lens that follows more than the words.
 - **F2** renames what has the focus or is selected (`#the-pen`).
 - **F3** and **Shift+F3** step through the words marked in the panel
   (`panel.md#find`).

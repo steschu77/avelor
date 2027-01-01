@@ -121,6 +121,12 @@ export function selectLens(selected_lens) {
   store.setState({ selected_lens, ...(again && { shown_topic: null }) });
 }
 
+// What covers the lens, a vault page or the panel at full width, gives way.
+export function uncoverLens() {
+  closeVaultArea();
+  if (store.getState().panel_size === 'expanded') store.setState({ panel_size: 'normal' });
+}
+
 // Show the topic `id`'s page (features/lenses/topic-page.js); the filter stays.
 export function openTopic(id) {
   closeVaultArea();

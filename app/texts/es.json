@@ -1263,6 +1263,7 @@
   "files.pick": "Importar archivos",
   "files.problem": "{file}: {problem}",
   "filter.add": "Añadir un filtro",
+  "filter.add_also": "tema, etiqueta, fuente, fecha, tipo, persona",
   "filter.clear": "Borrar los filtros",
   "filter.dates": "Fechas",
   "filter.find": "Filtrar por…",

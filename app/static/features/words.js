@@ -11,8 +11,7 @@ import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { lensFollows } from '../model/filter.js';
 import { canRun, showError, store, vaultOpen } from '../model/state.js';
-import { closeVaultArea } from '../ui/page.js';
-import { selectFilter } from './selection.js';
+import { selectFilter, uncoverLens } from './selection.js';
 
 // At most one search this often, with the words as they are then.
 const SEARCH_EVERY_MS = 120;
@@ -47,16 +46,14 @@ function clearWords() {
 }
 
 // Ctrl+F goes to the box, but not from an editor or a field, where it is
-// to find within what is typed. What covers the lens, a vault page or the
-// panel at full width, gives way first.
+// to find within what is typed.
 registerAction({
   id: 'words.focus', group: 'filter', title: t('words.placeholder'), icon: '#i-search',
   also: t('words.also'),
   shortcut: 'Ctrl+F', outsideFields: true,
   when: () => vaultOpen() && lensFollows('words'),
   run: () => {
-    closeVaultArea();
-    if (store.getState().panel_size === 'expanded') store.setState({ panel_size: 'normal' });
+    uncoverLens();
     inputEl.focus();
     inputEl.select();
   },
