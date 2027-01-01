@@ -9,7 +9,7 @@ import { registerAction, runAction, shortcutHint } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { topicsInOrder } from '../model/entities.js';
 import { lensFollows } from '../model/filter.js';
-import { END, LESSONS, START, lessonAfter, lessonsDone, look, openLessons, showLesson, stepsDone } from '../model/lessons.js';
+import { END, LESSONS, START, TOUR, lessonAfter, lessonBefore, lessonsDone, look, openLessons, showLesson, stepsDone } from '../model/lessons.js';
 import { canRun, store, vaultOpen } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
 import { closeVaultArea } from '../ui/page.js';
@@ -86,6 +86,82 @@ const TEXTS = {
 };
 
 // ----------------------------------------------------------------------------
+// The pages before the lessons: the window's parts, then each of them closer.
+// `areas` are framed in the window and named by a pill, numbered in their
+// order: what Avelor calls it, what it is for, where it is now (`box`), and
+// where the pill goes (`pill`: in the middle of the frame, else below or
+// beside it).
+const boxOf = el => el.getBoundingClientRect();
+
+// What is between the vault panel and the side panel, from `top` down.
+function mainBox(top) {
+  const { left, right, bottom } = boxOf($('main'));
+  return { left, top, right: Math.min(right, boxOf($('panel')).left), bottom };
+}
+
+// The elements from `first` to `last` of the vault panel's list, as far as
+// they aren't scrolled away.
+function listBox(first, last) {
+  const list = boxOf(first.parentElement);
+  let [top, bottom] = [boxOf(first).top, 0];
+  for (let el = first; el; el = el === last ? null : el.nextElementSibling) bottom = Math.max(bottom, boxOf(el).bottom);
+  top = Math.max(top, list.top);
+  bottom = Math.min(bottom, list.bottom);
+  return { left: list.left, top, right: list.right, bottom };
+}
+
+// The section of the vault panel that `el` is in, with its name.
+function sectionBox(el) {
+  let first = el;
+  while (!first.matches('.nav-section')) first = first.previousElementSibling;
+  let last = first;
+  while (last.nextElementSibling && !last.nextElementSibling.matches('.nav-section')) last = last.nextElementSibling;
+  return listBox(first, last);
+}
+
+// The side panel, or what opens it.
+const panelClosed = () => store.getState().panel_size === 'closed';
+const detailsArea = {
+  name: t('lessons.details'), text: t('lessons.details_text'),
+  box: () => boxOf(panelClosed() ? $('panel-open-btn') : $('panel')), pill: () => (panelClosed() ? 'end' : 'middle'),
+};
+
+const PARTS = {
+  [START]: {
+    title: t('lessons.start'), text: t('lessons.start_text', { n: LESSONS.length }),
+    areas: [
+      { name: t('shell.vault_panel'), text: t('lessons.vault_panel_text'), box: () => boxOf($('sidebar')) },
+      { name: t('shell.lenses'), text: t('lessons.lenses_text'), box: () => mainBox(0) },
+      detailsArea,
+    ],
+  },
+  vault_panel: {
+    title: t('shell.vault_panel'), text: t('lessons.vault_panel.text', { topics: t('sidebar.topics') }),
+    areas: [
+      { name: [t('sidebar.new'), t('sidebar.import')].join(', '), text: t('lessons.vault_panel.add'), box: () => listBox($('new-item'), $('import-item')), pill: () => 'beside' },
+      { name: t('sidebar.topics'), text: t('lessons.vault_panel.topics'), box: () => sectionBox($('topics')), pill: () => 'beside' },
+      { name: t('sidebar.sources'), text: t('lessons.vault_panel.sources'), box: () => sectionBox($('sources')), pill: () => 'beside' },
+      { name: t('sidebar.workspace'), text: t('lessons.vault_panel.workspace'), box: () => sectionBox($('settings-item')), pill: () => 'beside' },
+    ],
+  },
+  main_view: {
+    title: t('lessons.main_view'), text: t('lessons.main_view.text'),
+    areas: [
+      { name: t('shell.lenses'), text: t('lessons.main_view.lenses'), box: () => ({ ...mainBox(0), bottom: boxOf($('main')).top }), pill: () => 'end' },
+      { name: t('lessons.filter_bar'), text: t('lessons.filter_bar_text'), box: () => boxOf($('filter-bar')), pill: () => 'below' },
+      { name: t('lessons.lens_area'), text: t('lessons.lens_area_text'), box: () => mainBox(boxOf($('filter-bar')).bottom) },
+    ],
+  },
+  side_panel: {
+    title: t('shell.panel'), text: t('lessons.side_panel.text'),
+    areas: [
+      detailsArea,
+      { name: t('lessons.side_panel.wide'), text: t('lessons.side_panel.wide_text'), box: () => boxOf($('doc-expand-btn')), pill: () => 'beside', hidden: panelClosed },
+    ],
+  },
+};
+
+// ----------------------------------------------------------------------------
 // The card, built once and filled: a button that stays keeps the focus.
 const cardEl = $('lesson');
 const overEl = newEl('span');
@@ -126,17 +202,70 @@ const footEl = newEl('div', 'lesson__foot');
 footEl.append(asideBtn, dotsEl, nextBtn);
 cardEl.append(topEl, bodyEl, footEl);
 
-// The window's three parts, named on the first page.
-const regions = [['left', t('lessons.part.left')], ['middle', t('lessons.part.middle')], ['right', t('lessons.part.right')]].map(([place, text], i) => {
-  const el = newEl('div', 'region');
-  el.dataset.place = place;
-  el.hidden = true;
-  const label = newEl('span', 'region__text');
-  label.append(newEl('span', 'region__n', String(i + 1)), text);
-  el.append(label);
+// A frame with its pill for every area of a page, made when it is first shown.
+const areasEl = newEl('div', 'areas');
+areasEl.hidden = true;
+cardEl.closest('.shell').append(areasEl);
+const frames = {}; // page -> its areas' frames
+
+function areaEl({ name, text }, i) {
+  const el = newEl('div', 'area');
+  const pill = newEl('div', 'area__pill');
+  const words = newEl('div');
+  words.append(newEl('div', 'area__name label', name), newEl('div', 'area__text', text));
+  pill.append(newEl('span', 'area__n', String(i + 1)), words);
+  el.append(pill);
   return el;
-});
-cardEl.closest('.shell').append(...regions);
+}
+
+// Frame the areas of `page`, none: null. Then their layer goes too: an empty
+// one can keep its last picture on the screen (WebKitGTK).
+function frame(page) {
+  areasEl.hidden = !page;
+  if (!page) {
+    areasEl.replaceChildren();
+    return;
+  }
+  const { areas } = PARTS[page];
+  frames[page] ??= areas.map(areaEl);
+  placeChildren(areasEl, frames[page]);
+  areas.forEach(({ box, pill, hidden }, i) => {
+    const el = frames[page][i];
+    const { left, top, right, bottom } = box();
+    el.hidden = Boolean(hidden?.()) || bottom <= top;
+    el.dataset.pill = pill?.() ?? 'middle';
+    Object.assign(el.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+  });
+  const shown = frames[page].filter(el => !el.hidden);
+  placeBeside(shown.filter(el => el.dataset.pill === 'beside'));
+  placeBelow(shown.filter(el => !['middle', 'beside'].includes(el.dataset.pill)));
+}
+
+// The pills below their frames: one that would cover another goes below it.
+function placeBelow(els) {
+  const placed = [];
+  for (const el of els) {
+    const pill = el.firstChild;
+    pill.style.top = '';
+    const { left, right, top, bottom } = boxOf(pill);
+    const under = placed.filter(box => box.left < right && left < box.right && box.top < bottom && top < box.bottom);
+    if (under.length) pill.style.top = `${Math.max(...under.map(box => box.bottom)) + 6 - boxOf(el).top - el.clientTop}px`;
+    placed.push(boxOf(pill));
+  }
+}
+
+// The pills beside their frames: as high as these, but above the card and
+// clear of each other.
+function placeBeside(els) {
+  let end = boxOf(cardEl).top;
+  for (const el of [...els].reverse()) {
+    const { top, height } = boxOf(el);
+    const pill = el.firstChild;
+    const at = Math.max(4, Math.min(top + (height - pill.offsetHeight) / 2, end - 6 - pill.offsetHeight));
+    pill.style.top = `${at - top - el.clientTop}px`;
+    end = at;
+  }
+}
 
 // ----------------------------------------------------------------------------
 // The card as the page is now, after the frame's renders: a mark goes on what
@@ -147,11 +276,9 @@ const draw = oncePerFrame(() => setTimeout(() => {
   const open = lesson !== null && vaultOpen();
   const empty = vault_state === 'open' && !holdsSomething();
   cardEl.hidden = !open;
-  if (open) fill(empty ? emptyPage() : lesson === START ? startPage() : lesson === END ? endPage() : lessonPage(lesson));
+  if (open) fill(empty ? emptyPage() : PARTS[lesson] ? partPage(lesson) : lesson === END ? endPage() : lessonPage(lesson));
   const covered = vault_expanded || panel_size === 'expanded';
-  for (const el of regions) {
-    el.hidden = !open || empty || covered || lesson !== START || (el.dataset.place === 'right' && panel_size === 'closed');
-  }
+  frame(open && !empty && !covered && PARTS[lesson] ? lesson : null);
   mark(open && !empty && lesson_marked ? placeOf(lesson) : null);
 }));
 
@@ -181,9 +308,10 @@ const emptyPage = () => ({
   title: t('lessons.empty'), text: t('lessons.empty_text'), aside: notNow,
   next: { label: t('import.files'), run: () => canRun('import_files') && runAction('import.files') },
 });
-const startPage = () => ({
-  title: t('lessons.start'), text: t('lessons.start_text', { n: LESSONS.length }), aside: notNow,
-  next: { label: t('lessons.begin'), run: () => showLesson(LESSONS[0].id) },
+const partPage = page => ({
+  over: t('lessons.part', { n: TOUR.indexOf(page) + 1, total: TOUR.length }), title: PARTS[page].title, text: PARTS[page].text,
+  aside: page === START ? notNow : { label: t('history.back'), quiet: true, run: () => showLesson(lessonBefore(page)) },
+  next: { label: page === START ? t('lessons.begin') : t('lessons.next'), run: () => showLesson(lessonAfter(page)) },
 });
 const endPage = () => ({
   title: t('lessons.end'), text: t('lessons.end_text', { help: t('settings.help') }),
@@ -250,6 +378,9 @@ function mark(el) {
 store.subscribe(state => state, draw);
 // what folds a part of the page away, or has no room for it
 for (const event of ['click', 'resize']) window.addEventListener(event, draw);
+// what moves an area
+$('new-item').parentElement.addEventListener('scroll', draw);
+new ResizeObserver(draw).observe($('filter-bar'));
 
 // What covers the card, a vault page or the panel at full width, gives way.
 registerAction({

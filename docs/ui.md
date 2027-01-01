@@ -882,8 +882,13 @@ lies over the lens, whose end gets room, so its last rows can be scrolled clear
 of it, and under the vault's pages and the panel at full width; a notice stays
 in its place, behind the card.
 
-- The first page says what the window's three parts are, and names them in
-  place. Then comes a page per lesson: what it is about, its steps, what one
+- **The introduction**, four pages: the window as a whole, then the vault panel,
+  the main view and the side panel each. What a page is about is framed in
+  place and named by a pill: a number, what Avelor calls it, what it is for.
+  The frames follow what they frame; what is scrolled out of the vault panel has
+  none, and with the side panel closed its frame is around Open. Back goes to
+  the page before.
+- Then comes a page per lesson: what it is about, its steps, what one
   sees once they are done. A dot per lesson goes to any of them, Skip and Next to
   the one after, and the last page says where the lessons are.
 - **A step is done by doing it**: the page's state says so (`look`,

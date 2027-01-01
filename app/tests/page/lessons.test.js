@@ -1,6 +1,6 @@
 import { equal, test } from './harness.js';
 import { put, remove, vault } from './vault.js';
-import { END, LESSONS, START, lessonAfter, lessonsDone, look, openLessons, showLesson, startLessons, stepsDone } from '../../static/model/lessons.js';
+import { END, LESSONS, START, TOUR, lessonAfter, lessonBefore, lessonsDone, look, openLessons, showLesson, startLessons, stepsDone } from '../../static/model/lessons.js';
 import { NO_FILTER, store } from '../../static/model/state.js';
 
 const IDS = LESSONS.map(({ id }) => id);
@@ -35,8 +35,10 @@ test('the lessons open at the first page, then at the first one left, and start 
   equal([store.getState().lesson, lessonsDone()], [START, []]);
 });
 
-test('after each lesson the next, after the last the end', () => {
-  equal(IDS.map(lessonAfter), [...IDS.slice(1), END]);
+test('the window\'s parts, then each lesson, then the end; back through the parts', () => {
+  const pages = [START, ...TOUR.slice(1), ...IDS, END];
+  equal(pages.slice(0, -1).map(lessonAfter), pages.slice(1));
+  equal(TOUR.slice(1).map(lessonBefore), TOUR.slice(0, -1));
 });
 
 test('Lenses: the Timeline shown', () => {

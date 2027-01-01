@@ -44,9 +44,12 @@ function oneMore(count) {
   return { seen: (state, before) => Math.min(before ?? Infinity, count()), done: (state, seen) => count() > seen };
 }
 
-// The pages before the first lesson and after the last (`lesson`).
+// The pages before the first lesson, the window as a whole and then each of
+// its parts, and the one after the last (`lesson`).
 export const START = 'start';
+export const TOUR = [START, 'vault_panel', 'main_view', 'side_panel'];
 export const END = 'end';
+const PAGES = [...TOUR, ...LESSONS.map(({ id }) => id), END];
 
 const lessonOf = id => LESSONS.find(lesson => lesson.id === id);
 
@@ -68,11 +71,9 @@ export function showLesson(lesson) {
   store.setState({ lesson, lesson_marked: false });
 }
 
-// The page after `lesson`.
-export function lessonAfter(lesson) {
-  const next = LESSONS[LESSONS.findIndex(({ id }) => id === lesson) + 1];
-  return next ? next.id : END;
-}
+// The pages after and before `lesson`.
+export const lessonAfter = lesson => PAGES[PAGES.indexOf(lesson) + 1];
+export const lessonBefore = lesson => PAGES[PAGES.indexOf(lesson) - 1];
 
 // Open the lessons: the first page while none is done, then the first one
 // left; once all are done they start over.
