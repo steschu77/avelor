@@ -90,6 +90,16 @@
   "google.page.outdated_line": "Hay uno más reciente esperando: termínelo en su propia pestaña o empiece de nuevo en Avelor.",
   "language.form": "usted",
   "language.form_says": "«Elija un modelo.»",
+  "lessons.empty": "Su bóveda todavía está vacía",
+  "lessons.empty_text": "Las lecciones muestran cómo funciona Avelor con sus propios papeles. Importe primero algunos.",
+  "lessons.lenses.pick": "Haga clic en «{lens}»",
+  "lessons.part.middle": "Cómo lo ve",
+  "lessons.part.right": "Lo que ha elegido",
+  "lessons.show": "Muéstremelo",
+  "lessons.start_text": {
+    "one": "A la izquierda está de dónde vienen las cosas y de qué tratan. En el centro las ve, con el filtro encima. A la derecha está lo que ha elegido. {n} lección corta lo muestra con sus propios papeles.",
+    "other": "A la izquierda está de dónde vienen las cosas y de qué tratan. En el centro las ve, con el filtro encima. A la derecha está lo que ha elegido. {n} lecciones cortas lo muestran con sus propios papeles."
+  },
   "linked.select_hint": "Seleccione algo para ver sus enlaces.",
   "models.none_yet": "Aún no hay ningún proveedor de IA. Añada uno con su clave, u Ollama en este PC.",
   "palette.type_words": "Escriba palabras que estén en el texto.",

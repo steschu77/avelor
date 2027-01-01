@@ -80,6 +80,16 @@
   "google.page.outdated_line": "Eine neuere wartet: Schließen Sie sie in ihrem eigenen Tab ab oder beginnen Sie in Avelor neu.",
   "language.form": "Sie",
   "language.form_says": "„Wählen Sie ein Modell.“",
+  "lessons.empty": "Ihr Tresor ist noch leer",
+  "lessons.empty_text": "Die Lektionen zeigen an Ihren eigenen Unterlagen, wie Avelor funktioniert. Importieren Sie zuerst ein paar.",
+  "lessons.lenses.pick": "Klicken Sie auf „{lens}“",
+  "lessons.part.middle": "Wie Sie es sehen",
+  "lessons.part.right": "Was Sie ausgewählt haben",
+  "lessons.show": "Zeigen Sie es mir",
+  "lessons.start_text": {
+    "one": "Links steht, woher etwas kommt und worum es geht. In der Mitte sehen Sie es, darüber der Filter. Rechts ist, was Sie ausgewählt haben. {n} kurze Lektion zeigt es an Ihren eigenen Unterlagen.",
+    "other": "Links steht, woher etwas kommt und worum es geht. In der Mitte sehen Sie es, darüber der Filter. Rechts ist, was Sie ausgewählt haben. {n} kurze Lektionen zeigen es an Ihren eigenen Unterlagen."
+  },
   "linked.select_hint": "Wählen Sie etwas aus, um seine Verknüpfungen zu sehen.",
   "models.none_yet": "Noch kein KI-Anbieter. Fügen Sie einen mit Ihrem Schlüssel hinzu, oder Ollama auf diesem PC.",
   "panel.select_hint": "Wählen Sie etwas aus oder legen Sie es mit Neu an.",

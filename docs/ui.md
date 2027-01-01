@@ -198,7 +198,7 @@ the Vault page alone.
   until it is finished there, and an entry's source stays the one it came in by.
 - **Workspace**: Settings (`ui.md#settings`), Vault, Trash.
 - **Help**: at the foot, under what scrolls, a menu: Getting
-  started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`),
+  started (`ui.md#dashboard`), Lessons (`#lessons`), the keyboard shortcuts (`ui.md#go-to`),
   Settings (`ui.md#settings`) and About (`ui.md#about`).
 
 ## Filter bar <a id="filter-bar"></a>
@@ -873,6 +873,37 @@ card is shown.
   without the one that stays the page closes, without the other it asks
   again.
 
+## Lessons <a id="lessons"></a>
+
+Short lessons show how Avelor works, on the user's own papers: a card at the
+bottom left of the main view (`features/lessons.js`), opened by Lessons (Help,
+Go to) and closed by its ×, Not now or Done; after a restart it is closed. It
+lies over the lens, whose end gets room, so its last rows can be scrolled clear
+of it, and under the vault's pages and the panel at full width; a notice stays
+in its place, behind the card.
+
+- The first page says what the window's three parts are, and names them in
+  place. Then comes a page per lesson: what it is about, its steps, what one
+  sees once they are done. A dot per lesson goes to any of them, Skip and Next to
+  the one after, and the last page says where the lessons are.
+- **A step is done by doing it**: the page's state says so (`look`,
+  `model/lessons.js`), never a press on the card. Steps are ticked in their
+  order; one that is already true is ticked at once.
+- **Show me** marks the place of the next step until it is done. It presses
+  nothing.
+- Which lessons are done is kept (`#preferences`). Lessons opens the first page
+  while none is, then the first one left, and starts over once all are done.
+- A vault that holds nothing but contacts and bank accounts has nothing to show
+  them on: the card offers Import files… (`import.md#files`) instead. Without a vault there is
+  no card.
+
+| Lesson | Steps | Done when |
+|---|---|---|
+| Lenses | click Timeline | the Timeline is shown |
+
+A lesson points only at what stays where it is, and takes a control's name from
+the control's own text.
+
 ## Status bar <a id="status-bar"></a>
 
 The status bar is a snackbar (`ui/statusbar.js`): it floats over the
@@ -1222,7 +1253,8 @@ vault at most); the selection
 (`entity`, `thread`: ids, empty for none), saved once the vault's indexing
 has ended and selected again after the next one (`restoreSelection`,
 `features/selection.js`), if it is still in the vault and nothing else
-was selected meanwhile; a vault switch clears it. The host stores them as given
+was selected meanwhile; a vault switch clears it; the lessons done
+(`lessons_done`, `#lessons`, their ids joined by commas). The host stores them as given
 (`config.yaml` `prefs`) and never reads them; it fills them into the page
 it loads on the next start, as JSON in
 `<script type="application/json" id="prefs">` (`page::html`), which

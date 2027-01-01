@@ -19,7 +19,7 @@ import { aiFix, aiModelOf, aiProvider } from '../workspace/models.js';
 
 // Whether the vault holds anything but contacts and bank accounts: what
 // came in or was written.
-function holdsSomething() {
+export function holdsSomething() {
   for (const doc of entities.values()) {
     if (doc.kind !== 'contact' && doc.kind !== 'bank-account') return true;
   }

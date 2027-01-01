@@ -385,6 +385,7 @@ const helpItem = $('help-item');
 helpItem.addEventListener('click', () => {
   showMenu(helpItem, [
     { label: t('dash.card.setup'), run: () => runAction('help.getting_started') },
+    { label: t('lessons.name'), dim: !vaultOpen(), run: () => runAction('help.lessons') },
     { label: t('palette.shortcuts'), run: () => runAction('keys') },
     { label: t('about.name'), separator: true, run: () => runAction('about') },
   ], { matchWidth: true });

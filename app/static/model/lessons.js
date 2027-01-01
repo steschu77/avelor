@@ -1,0 +1,80 @@
+// The lessons (ui.md#lessons): what each asks for, step by step, and how far
+// the user is. No step is ticked by hand: the page's state says that one is
+// done (`look`), in their order. Which lessons are done is kept (the
+// `lessons_done` preference); a step done is for this run only.
+
+import { savePrefs, store } from './state.js';
+
+// A lesson's steps, each with `done(state, seen)`. `seen` is what the step
+// remembers from before it was done: `seen(state, before)` makes it at every
+// look, `before` the one of the last, null when the step begins.
+export const LESSONS = [
+  { id: 'lenses', steps: [{ done: ({ selected_lens }) => selected_lens === 'timeline' }] },
+];
+
+// The pages before the first lesson and after the last (`lesson`).
+export const START = 'start';
+export const END = 'end';
+
+const lessonOf = id => LESSONS.find(lesson => lesson.id === id);
+
+// The ids of the lessons done, in their order.
+export function lessonsDone() {
+  const ids = (store.getState().prefs.lessons_done ?? '').split(',');
+  return LESSONS.map(({ id }) => id).filter(id => ids.includes(id));
+}
+
+// How many steps of the lesson `id` are done.
+export const stepsDone = id => (lessonsDone().includes(id) ? lessonOf(id).steps.length : store.getState().lesson_steps[id] ?? 0);
+
+// ----------------------------------------------------------------------------
+let seen = null; // what the step to do remembers
+
+// Show the page `lesson`, or close the card: null.
+export function showLesson(lesson) {
+  seen = null;
+  store.setState({ lesson, lesson_marked: false });
+}
+
+// The page after `lesson`.
+export function lessonAfter(lesson) {
+  const next = LESSONS[LESSONS.findIndex(({ id }) => id === lesson) + 1];
+  return next ? next.id : END;
+}
+
+// Open the lessons: the first page while none is done, then the first one
+// left; once all are done they start over.
+export function openLessons() {
+  const done = lessonsDone();
+  const left = LESSONS.find(({ id }) => !done.includes(id));
+  if (!left) startLessons();
+  else showLesson(done.length ? left.id : START);
+}
+
+// Start over at the first page, whatever was done before.
+function startLessons() {
+  if (lessonsDone().length) savePrefs({ lessons_done: '' });
+  store.setState({ lesson_steps: {} });
+  showLesson(START);
+}
+
+// ----------------------------------------------------------------------------
+// Tick what is done by now of the lesson shown, a step that was already
+// true too. Nothing counts while the vault is read.
+export function look() {
+  const state = store.getState();
+  const lesson = lessonOf(state.lesson);
+  if (state.vault_state !== 'open') seen = null;
+  if (state.vault_state !== 'open' || !lesson) return;
+  const before = stepsDone(lesson.id);
+  let n = before;
+  for (; n < lesson.steps.length; n++) {
+    const step = lesson.steps[n];
+    seen = step.seen?.(state, seen) ?? null;
+    if (!step.done(state, seen)) break;
+    seen = null;
+  }
+  if (n === before) return;
+  store.setState({ lesson_steps: { ...state.lesson_steps, [lesson.id]: n }, lesson_marked: false });
+  if (n === lesson.steps.length) savePrefs({ lessons_done: [...lessonsDone(), lesson.id].join(',') });
+}

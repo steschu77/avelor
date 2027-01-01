@@ -1,0 +1,225 @@
+/* The lessons' card (features/lessons.js), over the lens at its bottom left
+   and every lesson of one size; what Show me marks; the window's three parts
+   while the first page names them. */
+
+.lesson {
+  position: absolute;
+  z-index: var(--z-tab);
+  left: 16px;
+  bottom: 16px;
+  width: min(var(--w-lesson), 100% - var(--w-panel) - 32px);
+  height: var(--h-lesson);
+  padding: 12px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid var(--c-line);
+  border-top: 2px solid var(--c-accent-line);
+  background: var(--c-card);
+  box-shadow: var(--shadow-dialog);
+}
+
+/* before and after the lessons */
+.lesson--short {
+  height: auto;
+}
+
+.lesson--short>.lesson__foot {
+  padding-top: 10px;
+}
+
+/* the lens gets room at its end, so its last rows can be scrolled clear of
+   the card */
+.main:has(>.lesson:not([hidden])) :is(.dash, .topics__body, .table, .tl, .people, .chat--lens) {
+  padding-bottom: calc(var(--h-lesson) + 32px);
+  scroll-padding-bottom: calc(var(--h-lesson) + 24px);
+}
+
+/* a notice stays where it always is, behind the card; but the panel at full
+   width and with its chat lies over the card */
+.shell:not(:has(>.panel:is(.is-expanded, .is-chat)))>.main:not([inert])>.lesson {
+  z-index: calc(var(--z-snackbar) + 1);
+}
+
+.lesson__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: -6px;
+}
+
+/* a narrow main view scrolls it, the buttons stay */
+.lesson__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lesson__text,
+.lesson__steps,
+.lesson__after {
+  margin: 0;
+  font: 400 var(--fs-body)/1.4 var(--f-serif);
+}
+
+.lesson__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson__steps>li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 9px;
+}
+
+.lesson__steps>[data-done] {
+  color: var(--c-label);
+}
+
+.lesson__tick {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--c-ink-mute);
+  border-radius: var(--r-pill);
+}
+
+[data-done]>.lesson__tick {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+}
+
+.lesson__tick>.icon {
+  width: 8px;
+  height: 8px;
+}
+
+.lesson__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lesson__foot>.btn {
+  min-width: 84px;
+  justify-content: center;
+}
+
+.lesson__foot>.btn:last-child {
+  margin-left: auto;
+}
+
+.lesson__foot>.btn[aria-disabled="true"] {
+  color: var(--c-ink-faint);
+  cursor: default;
+}
+
+.lesson__foot>.btn[aria-pressed="true"] {
+  background: var(--c-accent-soft);
+}
+
+.lesson__dots {
+  display: flex;
+}
+
+.lesson__dot {
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.lesson__dot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--c-ink-mute);
+  border-radius: var(--r-pill);
+}
+
+.lesson__dot[data-done]::before {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-line);
+}
+
+.lesson__dot[aria-current="step"]::before {
+  outline: 1px solid var(--c-ink);
+  outline-offset: 2px;
+}
+
+/* ----- what Show me marks: inward, as a row, a tab and the filter bar cut off
+   what stands out ----- */
+.is-marked {
+  outline: 2px solid var(--c-accent-line);
+  outline-offset: -2px;
+  background: var(--c-accent-soft);
+  animation: marked 700ms ease 2;
+}
+
+@keyframes marked {
+  50% {
+    background: var(--c-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-marked {
+    animation: none;
+  }
+}
+
+/* ----- the window's three parts: the vault panel, the main view with its
+   tabs, the side panel ----- */
+.region {
+  position: absolute;
+  z-index: var(--z-panel);
+  inset: 0 auto 0 0;
+  width: var(--w-sidebar);
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--c-accent-line);
+  pointer-events: none;
+}
+
+.region[data-place="middle"] {
+  inset: 0 var(--w-panel) 0 var(--w-sidebar);
+  width: auto;
+}
+
+.region[data-place="right"] {
+  inset: 0 0 0 auto;
+  width: var(--w-panel);
+}
+
+.region__text {
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--c-accent-line);
+  background: var(--c-card);
+  box-shadow: var(--shadow-pop);
+  font: 500 var(--fs-body)/1.3 var(--f-chrome);
+}
+
+.region__n {
+  color: var(--c-label);
+}
