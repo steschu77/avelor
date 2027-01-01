@@ -1,4 +1,4 @@
-// The words of the vault panel's filter, marked (ui.md#words): the terms as
+// The words of the filter, marked (ui.md#words): the terms as
 // the host searched them (`search`), in any case, also inside a longer word;
 // the lenses' rows mark them with <mark>, the panel's card with highlights.
 

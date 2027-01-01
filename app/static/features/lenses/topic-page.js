@@ -1,42 +1,51 @@
 // A topic's page (ui.md#topics-lens), the Topics lens while a topic is picked:
-// its icon and its description, an editor bound like any document's
-// (saving.md) while the page shows, with its pen; its facts, its own labels
+// its icon, its name with its pen, Ask and its menu (the pill's,
+// features/topics.js, with Kind and Link to); its description, an editor bound
+// like any document's (saving.md) while the page shows, with its pen; its facts, its own labels
 // and links; a trip's route (features/route.js) and, while its days are open,
 // its When (features/when.js); how far it is; then Missing, Next, Documents,
 // Money and its conversations. A part without content isn't there. Also
 // `leaveEditModes`, which takes every editor out of edit mode, the cards' and
 // the description (closing the app, switching the vault).
 
-import { $, newEl } from '../../core/dom.js';
+import { registerAction } from '../../core/actions.js';
+import { $, newEl, titled } from '../../core/dom.js';
 import { amountText, shortDate, signedAmount } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { createEditor } from '../../editor/editor.js';
 import { serializeMarkdown } from '../../editor/markdown.js';
 import { recurringPaymentOf, transactionName } from '../../model/bank.js';
-import { checksOf, kindIcon, kindOf } from '../../model/blueprint.js';
+import { BLUEPRINTS, checksOf, kindIcon, kindOf, withBlueprint } from '../../model/blueprint.js';
 import {
   beginEditSession, bindDocContent, editorRoots, endEditSession, onEdited, onTicked, reportEditing, trySave,
 } from '../../model/documents.js';
 import { assistantConversations, topicScope, topics } from '../../model/entities.js';
 import { linksOf } from '../../model/links.js';
-import { store } from '../../model/state.js';
-import { addLink, removeLink, setLabels } from '../../model/structure.js';
+import { store, vaultOpen } from '../../model/state.js';
+import { addLink, removeLink, setLabels, setTitle, setTopic } from '../../model/structure.js';
 import { moneyOf, nextOf } from '../../model/topics.js';
 import { whenOf } from '../../model/when.js';
-import { drawRows } from '../../ui/field.js';
+import { drawRows, editTextInPlace } from '../../ui/field.js';
 import { KIND_ICONS, iconEl, transactionIcon } from '../../ui/icons.js';
+import { menuOnRightClick, showMenu } from '../../ui/menu.js';
 import { createEditorToolbar, toolButton } from '../../ui/toolbar.js';
 import { documentRows, factRows, gapRow, itemEl, nextRow, progressText } from '../blueprint.js';
 import { addChip, labelChips, linkChip } from '../chips.js';
-import { linkMenuChip, showTextLinkMenu } from '../linked.js';
-import { leaveCardEditMode } from '../panel/panel.js';
+import { linkMenuChip, showLinkMenu, showTextLinkMenu } from '../linked.js';
+import { askAbout } from '../panel/chat-view.js';
+import { leaveCardEditMode, renameSelected } from '../panel/panel.js';
 import { routeEls } from '../route.js';
-import { openLink, selectDocument, selectLens, selectTransaction } from '../selection.js';
+import { openLink, selectDocument, selectFilter, selectLens, selectTransaction } from '../selection.js';
+import { topicMenu } from '../topics.js';
 import { whenEls } from '../when.js';
 import { invalidateLenses } from './registry.js';
 
 const pageEl = $('topic-page');
 const faceEl = $('topic-face');
+const nameEl = $('topic-name');
+const renameBtn = $('topic-rename-btn');
+const askBtn = $('topic-ask-btn');
+const moreBtn = $('topic-more-btn');
 const descEl = $('topic-desc');
 const descBtn = $('topic-desc-btn');
 const descAddBtn = $('topic-desc-add');
@@ -48,13 +57,66 @@ const partsEl = $('topic-parts');
 
 const render = () => invalidateLenses('topics');
 
-// Show the page of the topic picked; `part`, the one to scroll to
-// (`missing`, `next`).
-let toPart = null;
-export function showTopicPage(part = null) {
-  toPart = part;
-  selectLens('topics');
+// ----------------------------------------------------------------------------
+// The name: its pen or F2 edits it in place (ui.md#the-pen), and the host
+// pushes the topic back as `entity`, which renames it here.
+renameBtn.addEventListener('click', editName);
+
+function editName() {
+  const id = drawnId;
+  editTextInPlace(nameEl, () => topics.get(id)?.name ?? '', title => setTitle(id, title));
+}
+
+// The topic `id`, just made by New topic (features/sidebar.js), is the filter,
+// its page shows and its name opens to be edited.
+let toName = null;
+export function openNewTopic(id) {
+  toName = id;
+  selectFilter({ topics: [id] }, { selected_lens: 'topics' });
   render();
+}
+
+// F2 renames what has the focus or is selected (ui.md#the-pen): a focused
+// pill, by its pen; else the card or the thread in the panel
+// (`renameSelected`); else the topic whose page shows. Nothing while none
+// can be written.
+registerAction({
+  id: 'rename', group: 'edit', title: t('panel.rename'), icon: '#i-edit', shortcut: 'F2', outsideFields: true,
+  when: vaultOpen,
+  run: () => {
+    const pen = document.activeElement?.closest?.('.nav-item')?.querySelector('.nav-item__pen');
+    const { selected_lens, vault_expanded } = store.getState();
+    const shown = selected_lens === 'topics' && !vault_expanded && !pageEl.hidden;
+    if (pen) pen.click();
+    else if (!renameSelected() && shown && !renameBtn.hidden) editName();
+  },
+});
+
+// Ask: the topic's newest conversation in the panel, or a new one about it.
+askBtn.addEventListener('click', () => askAbout(drawnId));
+
+// Its menu, a right-click on the name's line too. The description is saved
+// before a delete.
+moreBtn.addEventListener('click', () => showMenu(moreBtn, pageMenu()));
+menuOnRightClick(moreBtn.parentElement, moreBtn, pageMenu);
+
+function pageMenu() {
+  const topic = topics.get(drawnId);
+  if (!topic) return [];
+  const { id, writable } = topic;
+  const more = [];
+  const kind = kindOf(topic.topic);
+  if (writable && kind?.name === 'project') {
+    more.push({
+      label: t('topic.kind'),
+      items: BLUEPRINTS.map(blueprint => ({
+        label: blueprint.title, icon: blueprint.icon, desc: blueprint.note, checked: blueprint === kind,
+        run: () => blueprint.name !== topic.topic.blueprint && setTopic(id, withBlueprint(topic.topic, blueprint)),
+      })),
+    });
+  }
+  if (writable) more.push({ label: t('topic.link_to'), run: () => showLinkMenu(moreBtn, linkPick(id)) });
+  return topicMenu(id, moreBtn, { more, beforeDelete: leaveEditModes });
 }
 
 // ----------------------------------------------------------------------------
@@ -162,6 +224,7 @@ export function renderTopicPage(topic) {
   const checks = checksOf(id, block);
   faceEl.replaceChildren(iconEl(kindIcon(block)));
   faceEl.title = kindOf(block)?.title ?? '';
+  renderTitle(topic);
   renderDescription();
   drawRows(factsEl, factRows(ctx, checks.progress), render);
   drawRows(propsEl, propRows(topic), render);
@@ -183,19 +246,27 @@ export function renderTopicPage(topic) {
     documents: [t('types.documents'), block?.documents?.length ? documentRows(ctx, checks.missing) : []],
   };
   const money = moneyOf(id, block);
-  const conversations = assistantConversations(id).map(conversationRow);
+  const conversations = assistantConversations(id);
+  askBtn.toggleAttribute('data-conversations', conversations.length > 0);
+  askBtn.title = conversations.length ? t('panel.chat_count', { n: conversations.length }) : '';
   const part = (name, title, rows) => (rows.length ? [[`${id}:${name}`, partEl(name, title, rows.length, rows)]] : []);
   drawRows(partsEl, [
     ...Object.entries(parts).flatMap(([name, [title, rows]]) => part(name, title, rows)),
     ...(money ? [[`${id}:money`, moneyEl(money)]] : []),
-    ...part('conversations', t('types.conversations'), conversations),
+    ...part('conversations', t('types.conversations'), conversations.map(conversationRow)),
   ], render);
 
   if (id !== drawnId) pageEl.scrollTop = 0;
   drawnId = id;
-  const partTop = toPart && partsEl.querySelector(`[data-part="${toPart}"]`)?.getBoundingClientRect().top;
-  if (partTop) pageEl.scrollTop += partTop - pageEl.getBoundingClientRect().top;
-  toPart = null;
+  if (toName === id) editName();
+  toName = null;
+}
+
+// The name's line; a name being edited in place is left alone.
+function renderTitle({ name, writable }) {
+  if (!nameEl.hasAttribute('contenteditable')) nameEl.textContent = name || t('untitled');
+  renameBtn.hidden = !writable;
+  titled(moreBtn, t('menu.actions', { name: name || t('untitled') }));
 }
 
 // A part under its head, `note` at the head's end.
@@ -212,8 +283,8 @@ function partEl(part, name, count, rows, note = null) {
 // Its own labels and links (vault.md#metadata): its labels as a card's chips
 // with an x and "+" (labels only, `addChip`), its links as chips with an x and
 // "+" that adds one (`linkMenuChip`, offering entities beyond the topic
-// itself), while the host can write the topic. The label chips in the head are
-// the filter's.
+// itself), while the host can write the topic. The label chips in the filter bar
+// are the filter's.
 function propRows({ id, labels, writable }) {
   const rows = labelChips(labels, writable ? next => setLabels(id, next) : null)
     .map((chip, i) => [`${id}:label:${labels[i]}`, chip]);
@@ -226,7 +297,7 @@ function propRows({ id, labels, writable }) {
 }
 
 // What a topic may link to: the entities beyond the topic itself.
-export function linkPick(id) {
+function linkPick(id) {
   return {
     target: id, scope: filter => ({ ...filter, topics: [] }), skip: linksOf(id).to, onPick: other => addLink(id, other),
   };

@@ -1,6 +1,6 @@
 // The selection (panel.md#selection): what the panel shows -- an entity, a
 // thread, a transaction of a statement, a trip's leg, the calendar's day -- and
-// the vault panel's filter, all in the store; every feature selects
+// the filter, all in the store; every feature selects
 // through it.
 
 import { setAria } from '../core/dom.js';

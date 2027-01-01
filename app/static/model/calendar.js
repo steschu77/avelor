@@ -5,7 +5,8 @@
 
 import { addDays, compareText, dayStart, parseDate, sameDay } from '../core/format.js';
 import { t } from '../core/text.js';
-import { entities, matchesFilter, remoteProperty } from './entities.js';
+import { entities, remoteProperty } from './entities.js';
+import { matchesFilter } from './filter.js';
 import { dayKey, scheduleStarts } from './schedule.js';
 import { savePrefs, store } from './state.js';
 
@@ -82,7 +83,7 @@ function compareEventsByDate(a, b) {
 }
 
 // ----------------------------------------------------------------------------
-// An entity the calendar shows: a dated event in the vault panel's filter;
+// An entity the calendar shows: a dated event in the filter;
 // events deleted in Google (status `cancelled`) aren't.
 function shownInCalendar(doc) {
     return doc?.kind === 'event' && !!doc.date && doc.event?.status !== 'cancelled' && matchesFilter(doc);
@@ -98,7 +99,7 @@ export function getEvents() {
 
 // ----------------------------------------------------------------------------
 // An entity the calendar shows as a task on its due day: an open task (a
-// task role with a due date, not done) in the vault panel's filter, of any
+// task role with a due date, not done) in the filter, of any
 // kind but an event, which its start places.
 function dueInCalendar(doc) {
     return doc?.kind !== 'event' && !isNaN(doc?.due) && doc.task?.status !== 'done' && matchesFilter(doc);

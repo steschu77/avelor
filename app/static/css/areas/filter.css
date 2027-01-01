@@ -1,0 +1,166 @@
+/* The filter bar (features/filter-bar.js), one line above every lens: the words
+   box (features/words.js), a chip per criterion, "+", Clear filters, and at its
+   end what is the lens's own. Where that doesn't fit, the chips collapse
+   into "3 filters" (data-folded), then the box's key and the lens's count go
+   (data-tight). */
+.fbar {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.fbar>* {
+  flex: none;
+}
+
+/* the words box: an input, marked like the topic picked while it
+   filters; its x while it does, its key while it doesn't. It gives way
+   before the chips collapse */
+.search {
+  flex: 0 1 190px;
+  min-width: 96px;
+  margin-right: 6px;
+  padding: 0 8px;
+  height: var(--h-control);
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-label);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: text;
+}
+
+.search>.icon {
+  width: 12px;
+  height: 12px;
+  color: var(--c-ink-mute);
+}
+
+.search:focus-within {
+  border-color: var(--c-ink);
+}
+
+.search.is-on {
+  border-color: var(--c-ink);
+  box-shadow: inset 2px 0 0 var(--c-accent-line);
+}
+
+.search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  font: 400 var(--fs-small)/1 var(--f-chrome);
+  color: var(--c-ink);
+  text-overflow: ellipsis;
+}
+
+.search__input::placeholder {
+  color: var(--c-label);
+}
+
+.search>kbd {
+  font: 400 var(--fs-label)/1 var(--f-chrome);
+}
+
+.search.is-on kbd,
+.search.is-unused kbd,
+.search:not(.is-on) .search__clear {
+  display: none;
+}
+
+.search__clear {
+  display: flex;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--c-ink-mute);
+  cursor: pointer;
+}
+
+.search__clear>.icon {
+  width: 10px;
+  height: 10px;
+}
+
+/* what the lens doesn't follow: still there, its x still works */
+.chip.is-unused,
+.search.is-unused {
+  border: 1px dashed var(--c-line);
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-ink-faint);
+}
+
+.search.is-unused,
+.search.is-unused>.search__input {
+  cursor: default;
+}
+
+.search.is-unused>.icon,
+.search.is-unused>.search__input,
+.search.is-unused>.search__input::placeholder,
+.is-unused .chip__one>.icon,
+.is-unused .chip__or {
+  color: var(--c-ink-faint);
+}
+
+.fbar__chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fbar__chips[hidden],
+.fbar:not([data-folded])>.fbar__folded,
+.fbar[data-folded]>:is(.fbar__chips, .fbar__add, .fbar__clear),
+.fbar[data-tight] :is(kbd, .docs-count) {
+  display: none;
+}
+
+/* one of the topics, or sources, in a chip: a long name is cut, its tooltip
+   has it */
+.chip__one {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chip__one>.icon {
+  width: 10px;
+  height: 10px;
+  color: var(--c-ink-mute);
+}
+
+.chip__one>span {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip__or {
+  color: var(--c-label);
+}
+
+.fbar__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* a lens's buttons (People's New contact and Import), set apart from the
+   count before them */
+.fbar__end>.btn {
+  flex: none;
+  padding: 4px 8px;
+}
+
+.fbar__end>.docs-count+.btn {
+  margin-left: 8px;
+}

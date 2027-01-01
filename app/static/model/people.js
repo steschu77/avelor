@@ -8,10 +8,11 @@
 import { compareText, parseDate } from '../core/format.js';
 import { fit, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
-import { transactionInTopics } from './bank.js';
-import { addedBy, aliases, entities, inTopics, matchesFilter, topicsOf } from './entities.js';
+import { statementFilter, transactionMatches } from './bank.js';
+import { addedBy, aliases, entities, inTopics, topicsOf } from './entities.js';
+import { lensFilter, matchesFilter } from './filter.js';
 import { linkedIds } from './links.js';
-import { NO_FILTER, store } from './state.js';
+import { NO_FILTER } from './state.js';
 
 // The circles, closest to the household first, in words and what each
 // holds; a contact without one is known.
@@ -126,16 +127,16 @@ function namedBy(index, refs, iban, links) {
 // Each entry of `filter` with the contacts it names:
 // `visit(named, { doc, transaction, date })`. A transaction is an entry
 // (`doc` its statement), in a topic through its links
-// (`transactionInTopics`); its statement isn't. A contact is no entry of
+// (`transactionMatches`); its statement isn't. A contact is no entry of
 // its own.
 function eachEntry(filter, visit) {
   const index = contactIndex();
-  const ofStatements = { ...filter, topics: [] };
+  const ofStatements = statementFilter(filter);
   for (const doc of entities.values()) {
     if (doc.statement) {
       if (!matchesFilter(doc, ofStatements)) continue;
       for (const transaction of doc.statement.transactions ?? []) {
-        if (!transactionInTopics(transaction, filter.topics)) continue;
+        if (!transactionMatches(transaction, filter)) continue;
         const named = namedBy(index, [transaction.sender, transaction.receiver], transaction.iban, linkedIds(transaction));
         visit(named, { doc, transaction, date: dated(parseDate(transaction.date)) });
       }
@@ -152,7 +153,7 @@ const dated = date => (date && !isNaN(date) ? date : null);
 // The entries of `filter` that name each contact:
 // `Map(id -> { n, latest })`, `latest` the date of the newest, null while
 // none has one.
-export function entriesOfContacts(filter = store.getState().filter) {
+export function entriesOfContacts(filter = lensFilter()) {
   const found = new Map();
   eachEntry(filter, (named, { date }) => {
     for (const doc of named) {
@@ -188,7 +189,7 @@ export function peopleOf(id) {
 // always, one with topics where it is in any picked; one without labels
 // always, one with labels where it carries every label picked; the sources
 // and the words as for any entity.
-export function contactInScope(doc, filter = store.getState().filter) {
+export function contactInScope(doc, filter = lensFilter()) {
   const own = topicsOf(doc);
   if (own.length && !inTopics(own, filter.topics)) return false;
   const labels = doc.labels ?? [];

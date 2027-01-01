@@ -2,7 +2,7 @@
 // the dirty state, the saves and autosave, the conflicts the conflict
 // dialog asks about (features/conflict.js), and the documents in edit
 // mode. The editors are the panel's cards (features/panel/panel.js) and
-// the topic description (features/header.js); they register their
+// the topic description (features/lenses/topic-page.js); they register their
 // roots in `editorRoots`.
 
 

@@ -1,6 +1,6 @@
 // A topic's actions (panel.md#topics), the menu of its pill and of its
-// header: New here, Star, how it ended (Done, Sold, ...), or Unarchive, and
-// Delete, last; the header adds its own between them.
+// page: New here, Star, how it ended (Done, Sold, ...), or Unarchive, and
+// Delete, last; the page adds its own between them.
 
 import { DATE_FORMAT, localDay, parseDate } from '../core/format.js';
 import { newGroup } from '../core/rpc.js';
@@ -14,8 +14,8 @@ import { informUndoable } from '../ui/statusbar.js';
 import { newTypeItems } from './new.js';
 
 // The menu of the topic `id`, whose button is `anchor`: `more`, the
-// header's entries before its end; `beforeDelete`, what goes first (the
-// header saves the description). What the host may not do with its file is
+// page's entries before its end; `beforeDelete`, what goes first (the
+// page saves the description). What the host may not do with its file is
 // dim.
 export function topicMenu(id, anchor, { more = [], beforeDelete = null } = {}) {
   const topic = topics.get(id);

@@ -4,7 +4,7 @@
 // each pill's menu (a topic's, features/topics.js; a source's import,
 // sync and settings); the vault's name and menu. It renders at most
 // once per frame (`scheduleRenderSidebar`), following the model (app.js).
-// The labels filter from the lens head (features/header.js).
+// The filter bar (features/filter-bar.js) filters by several, and by labels.
 
 import { $, keyedList, newEl, oncePerFrame, placeChildren, pressable, setAria, titled } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
@@ -19,8 +19,8 @@ import { onEditEnd, penButton } from '../ui/field.js';
 import { menuOnRightClick, showMenu } from '../ui/menu.js';
 import { dropTarget } from '../ui/dropzone.js';
 import { onlyOrNone, selectFilter } from './selection.js';
-import { openNewTopic } from './header.js';
 import { toggleStar, topicMenu } from './topics.js';
+import { openNewTopic } from './lenses/topic-page.js';
 import { accountSources, addSourceItems, lensOf, syncCalendar, syncTaskList, vaultSources } from './sources.js';
 import { onWaiting, waitingOf } from '../model/contacts-sync.js';
 import { openContactsImport } from './import/contacts.js';
@@ -262,15 +262,12 @@ function editTopic(topic_id, row) {
 
 // A new topic of the kind `blueprint`: the host writes it with the
 // blueprint's block (`newTopicBlock`); it becomes the filter, its page shows
-// and its name opens in the header (`openNewTopic`).
+// and its name opens there (`openNewTopic`).
 function addTopic(blueprint) {
   const title = blueprint.untitled;
   const topic = newTopicBlock(blueprint);
   structureCall('create_topic', { title, topic }, topic_id => {
-    if (topic_id) {
-      selectFilter({ topics: [topic_id] });
-      openNewTopic();
-    }
+    if (topic_id) openNewTopic(topic_id);
     return store.getState();
   });
 }

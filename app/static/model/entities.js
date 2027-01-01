@@ -95,7 +95,7 @@ export function topicNames(doc, filter = store.getState().filter) {
   return topicsOf(doc).map(id => topics.get(id).name).filter(Boolean).join(' \u00b7 ');
 }
 
-// The topic something new starts in, and the header shows: the one the filter
+// The topic something new starts in, and whose page shows: the one the filter
 // names, null for none, several and No topic.
 export function topicScope({ filter: { topics: picked } } = store.getState()) {
   return picked.length === 1 && picked[0] !== NO_TOPIC ? picked[0] : null;
@@ -108,22 +108,6 @@ export function inTopics(ids, picked) {
   return !picked.length || picked.some(id => (id === NO_TOPIC ? !ids.length : ids.includes(id)));
 }
 
-// The filter: `doc` is in any of its topics (`inTopics`), came from any of its
-// sources, holds its words and carries every one of its labels. The lenses
-// show only matching entities; thread membership is never filtered.
-export function matchesFilter(doc, { topics: picked, sources, labels, words } = store.getState().filter) {
-  if (!inTopics(topicsOf(doc), picked)) return false;
-  if (sources.length && !sources.includes(sourceKeyOf(doc))) return false;
-  if (words && !words.hits.has(doc.doc_id)) return false;
-  return labels.every(label => doc.labels?.includes(label));
-}
-
-// A thread is in the filter while one of its members is.
-export function threadMatchesFilter(thread_id, filter = store.getState().filter) {
-  return threadMembers(thread_id).some(doc => matchesFilter(doc, filter));
-}
-
-// ----------------------------------------------------------------------------
 // Thread order (vault.md#thread): by date, ties broken by id --
 // UUIDv7, so string order is creation order. Members without a date first.
 function compareMembers(a, b) {

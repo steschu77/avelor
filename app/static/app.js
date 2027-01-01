@@ -24,7 +24,7 @@ import { shownCards } from './features/panel/panel.js';
 import './features/dashboard/dashboard.js';
 import './features/close.js';
 import './features/jobs.js';
-import './features/header.js';
+import './features/filter-bar.js';
 import './features/words.js';
 import './features/panel/find.js';
 import './features/conflict.js';

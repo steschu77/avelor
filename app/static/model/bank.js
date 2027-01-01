@@ -3,7 +3,7 @@
 // transactions with the balance after each (`ledger`); a transaction's party
 // (`partyOf`), the other half of a transfer (`pairOf`), its name
 // (`transactionName`) and its topics through its links (`linkTopics`); the
-// accounts and statements in the vault panel's filter (`bankScope`); the
+// accounts and statements in the filter (`bankScope`); the
 // recurring payments (vault.md#recurring), their transactions and
 // occurrences, the account's transactions in none of them that may join one,
 // and what they are expected to pay or bring (`expectedOf`) by the end of
@@ -13,11 +13,12 @@ import { addDays, dayStart, daysBetween, localDay, parseDate } from '../core/for
 import { t } from '../core/text.js';
 import { periodOf, scheduleStarts, timesAYear } from './schedule.js';
 import {
-  entities, inTopics, matchesFilter, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
+  entities, inTopics, parseContact, threadTopics, threads, topics, topicsOf, watchSourceKey,
   watches,
 } from './entities.js';
+import { matchesFilter, narrows } from './filter.js';
 import { linkedIds } from './links.js';
-import { narrows } from './state.js';
+import { NO_FILTER } from './state.js';
 
 // The statements of the bank account `id`: the statement entities
 // naming it.
@@ -132,9 +133,13 @@ export function topicsThrough(to) {
   return doc ? topicsOf(doc) : [];
 }
 
-// Whether `transaction` is in any of the filter's topics `picked`, through its
-// links (`linkTopics`, `inTopics`).
-export function transactionInTopics(transaction, picked) {
+// A statement is filtered without the topics: its transactions are in them
+// through their links (`transactionMatches`).
+export const statementFilter = filter => ({ ...filter, topics: [] });
+
+// Whether `transaction`, of a statement in `statementFilter(filter)`, is in
+// `filter`: in any of its topics through its links (`linkTopics`).
+export function transactionMatches(transaction, { topics: picked }) {
   return !picked.length || inTopics(linkTopics(transaction), picked);
 }
 
@@ -143,18 +148,17 @@ export function transactionInTopics(transaction, picked) {
 // count for nothing.
 export function topicTransactions(id) {
   return [...entities.values()].flatMap(statement => (statement.statement?.transactions ?? [])
-    .filter(transaction => transactionInTopics(transaction, [id]) && !pairOf(transaction))
+    .filter(transaction => transactionMatches(transaction, { ...NO_FILTER, topics: [id] }) && !pairOf(transaction))
     .map(transaction => ({ statement, transaction })));
 }
 
 // The bank accounts and statements in `filter`:
-// `{ accounts, statements }`, the statements a Set. Under a topic, or No
-// topic, the statements are filtered without it: their transactions are in it
-// through their links (`transactionInTopics`). With nothing narrowing the
-// scope, every bank account; else the accounts of the statements in it,
-// and the account of each statements watch picked as a source.
+// `{ accounts, statements }`, the statements a Set, those in
+// `statementFilter(filter)`. With nothing narrowing the scope, every bank
+// account; else the accounts of the statements in it, and the account of each
+// statements watch picked as a source.
 export function bankScope(filter) {
-  const ofStatements = { ...filter, topics: [] };
+  const ofStatements = statementFilter(filter);
   const statements = new Set();
   const all = [];
   for (const doc of entities.values()) {

@@ -181,7 +181,7 @@ function renderDashboard() {
 const markSelected = markSelection(lensEl);
 
 // ----------------------------------------------------------------------------
-// The lens header: the date and the Cards menu, while the dashboard is
+// The filter bar's end: the date and the Cards menu, while the dashboard is
 // shown; the menu's button counts the closed cards.
 function showHeader(selected_lens) {
   const shown = selected_lens === 'dashboard';

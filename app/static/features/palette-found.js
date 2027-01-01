@@ -6,8 +6,9 @@ import { keyedActions, listedActions, runAction, shortcutKeys } from '../core/ac
 import { DATE_FORMAT, parseDate } from '../core/format.js';
 import { fit, foundBy, prepare } from '../core/match.js';
 import { t } from '../core/text.js';
-import { narrows, store } from '../model/state.js';
-import { NO_TOPIC, entities, matchesFilter, threadTopics, threads, topics, topicsOf } from '../model/entities.js';
+import { store } from '../model/state.js';
+import { NO_TOPIC, entities, threadTopics, threads, topics, topicsOf } from '../model/entities.js';
+import { lensFilter, matchesFilter, narrows } from '../model/filter.js';
 import { shownBefore } from '../model/history.js';
 import { KIND_ICONS, docIcon, kindName } from '../ui/icons.js';
 import { closeVaultArea } from '../ui/page.js';
@@ -46,7 +47,7 @@ const MORE = 50;
 // vault panel's filter, if there is one; the places and the commands, the
 // actions with one (core/actions.js); the keys, in their groups.
 export function collect() {
-  const { filter } = store.getState();
+  const filter = lensFilter();
   const filtered = narrows(filter);
   const threadsHere = new Set();
   const entries = [];

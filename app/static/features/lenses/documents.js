@@ -15,10 +15,11 @@ import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
+import { matchesFilter } from '../../model/filter.js';
 import { NO_FILTER, savePrefs, showError, store } from '../../model/state.js';
 import { isDirty } from '../../model/documents.js';
 import {
-  entities, knownThreads, matchesFilter, threadMembers, threads, topics, topicsInOrder, topicsOf,
+  entities, knownThreads, threadMembers, threads, topics, topicsInOrder, topicsOf,
 } from '../../model/entities.js';
 import { kindIcon } from '../../model/blueprint.js';
 import { calendarDayOf } from '../../model/calendar.js';
@@ -59,7 +60,7 @@ const docTypes = typeBar({
 
 $('doc-show-all').addEventListener('click', docTypes.showAll);
 
-// The lens head's count, while the lens is shown.
+// The filter bar's count, while the lens is shown.
 function showHeader(selected_lens) {
   countEl.hidden = selected_lens !== 'documents';
 }
@@ -89,20 +90,20 @@ function sortItems(items) {
   });
 }
 
-// The groups the rows fall into: under All Topics, every topic in the
-// vault panel's order, each with its entities (one in several topics is
+// The groups the rows fall into: every topic in the vault panel's order, or
+// those of several `picked`, each with its entities (one in several topics is
 // in each), and then the entities in no topic of the vault, a group
-// without a row (`key` ''); with a topic or No topic selected, that
+// without a row (`key` ''); with a topic or No topic alone picked, that
 // group alone.
 function groupsOf(docs, picked) {
-  if (picked.length) return [{ key: '', docs }];
-  const order = topicsInOrder();
+  if (picked.length === 1) return [{ key: '', docs }];
+  const order = topicsInOrder().filter(({ id }) => !picked.length || picked.includes(id));
   const byTopic = new Map(order.map(topic => [topic.id, []]));
   const none = [];
   for (const doc of docs) {
     const ids = topicsOf(doc);
     if (!ids.length) none.push(doc);
-    for (const id of new Set(ids)) byTopic.get(id).push(doc);
+    for (const id of new Set(ids)) byTopic.get(id)?.push(doc);
   }
   return [
     ...order.map(topic => ({ key: topic.id, name: topic.name, topic, docs: byTopic.get(topic.id) })),
@@ -540,7 +541,7 @@ function showInDocuments(id, { behind = false } = {}) {
   const members = thread ? threadMembers(id) : [entities.get(id)].filter(Boolean);
   if (!members.length) return showError(t('docs.gone'));
   showingAny(members);
-  docTypes.show(typeOf(members.find(doc => matchesFilter(doc))));
+  docTypes.show(typeOf(members.find(doc => matchesFilter(doc, store.getState().filter))));
   showLens('documents', behind);
   if (thread) selectById(id);
   else selectDocument(id);
@@ -572,7 +573,7 @@ registerAction({ id: 'documents.show_made', run: showMade });
 
 // A filter that would hide every one of `members` cleared.
 function showingAny(members) {
-  if (members.some(doc => matchesFilter(doc))) return;
+  if (members.some(doc => matchesFilter(doc, store.getState().filter))) return;
   store.setState({ filter: NO_FILTER, words: '' });
 }
 

@@ -6,10 +6,10 @@
 // (features/lenses/scrub.js) whose range of weeks the transactions keep to;
 // then the transactions by month, newest first, each with what it is linked
 // to (a transfer: its other half) and its account's balance after it
-// (`ledger`, model/bank.js). The scope is the vault panel's filter on the
+// (`ledger`, model/bank.js). The scope is the filter on the
 // statements (`bankScope`): with nothing narrowing it, every bank account
-// shows, one without statements too. Under a topic, a transaction is in it
-// through what it is linked to (`transactionInTopics`), and the topic's
+// shows, one without statements too. Under topics, a transaction is in one
+// through what it is linked to (`transactionMatches`), and their
 // In, Out and Net take the accounts' place, with what its recurring payments
 // are expected to pay or bring a month. What is pending and the payments
 // expected to the end of next month (`expectedOf`, `horizonOf`) are faint on
@@ -27,10 +27,11 @@ import {
 } from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
+import { lensFilter } from '../../model/filter.js';
 import { store, vaultOpen } from '../../model/state.js';
-import { accountWatch, entities, inTopics, topicScope, topicsOf, watchSourceKey } from '../../model/entities.js';
+import { NO_TOPIC, accountWatch, entities, inTopics, topicScope, topicsOf, watchSourceKey } from '../../model/entities.js';
 import {
-  ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionInTopics, transactionName, cents, expectedIn, horizonOf,
+  ACCOUNT_TYPES, TRANSACTION_TYPES, balanceOn, bankScope, transactionMatches, transactionName, cents, expectedIn, horizonOf,
   ledger, pairOf, recurringPaymentsIn, recurringPaymentOf, statementsEnd,
 } from '../../model/bank.js';
 import { linkedIds } from '../../model/links.js';
@@ -111,8 +112,8 @@ function renderBankLens() {
     lensEl.replaceChildren(renderEmpty());
     return;
   }
-  const { filter } = state;
-  const topic = topicScope(state);
+  const filter = lensFilter();
+  const topic = filter.topics.some(id => id !== NO_TOPIC);
   const scope = bankScope(filter);
   const ledgers = new Map(scope.accounts.map(doc => [doc.id, ledger(doc)]));
   const recurring = recurringOf(scope.accounts, filter.topics);
@@ -132,7 +133,7 @@ function renderBankLens() {
   for (const account of scope.accounts) {
     const { entries, pending } = ledgers.get(account.id);
     const take = (entry, seq, isPending) => {
-      if (scope.statements.has(entry.statement) && transactionInTopics(entry.transaction, filter.topics)) {
+      if (scope.statements.has(entry.statement) && transactionMatches(entry.transaction, filter)) {
         transactions.push({ ...entry, account, seq, pending: isPending, pair: pairOf(entry.transaction) });
       }
     };
@@ -151,7 +152,7 @@ function renderBankLens() {
   const shown = cutIn.filter(linkCut);
 
   // The cash flow takes the payments expected of the recurring payments in
-  // the topic, money in or out as the cut shows it.
+  // the topics, money in or out as the cut shows it.
   const expectedHere = expected.filter(entry => inTopics(topicsOf(entry.recurringPayment), filter.topics));
   const ahead = expectedHere.filter(entry => cut[entry.amount > 0 ? 'in' : 'out']);
   const aheadPicked = flow.range() ? ahead.filter(entry => flow.holds(entry.day)).length : 0;
@@ -171,7 +172,7 @@ function renderBankLens() {
     parts.push(renderTransactions(shown, accounts, ledgers, topic, aheadNote));
   } else {
     const text = !transactions.length
-      ? (topic ? t('bank.none_topic')
+      ? (topicScope(state) ? t('bank.none_topic')
         : accounts.length ? t('bank.none_here') : t('bank.no_account'))
       : picked.length ? t('bank.none_here')
         : aheadPicked ? t('bank.none_weeks_expected', { n: aheadPicked }) : t('bank.none_weeks');

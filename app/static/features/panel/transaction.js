@@ -197,7 +197,7 @@ function renderPair(statement, transaction, pair) {
 
 // The "+" after the links: a menu with a filter of what the transaction can be
 // linked to -- the active topics, then the likeliest entities and
-// threads in the vault panel's filter (`linkedResults`), the search finding
+// threads in the filter (`linkedResults`), the search finding
 // the others -- but its statement and what it links to.
 function addLinkChip(statement, transaction) {
   const linked = linkedIds(transaction);

@@ -21,14 +21,15 @@ import {
   DAY_LONG_MONTH, DAY_MONTH, DAY_MONTH_YEAR, DAY_SHORT_MONTH, MONTH, TIME_FORMAT, WEEKDAY, addDays, compareText,
   dayStart, parseDate, sameDay, shortDate, signedAmount, weekStartOf,
 } from '../../core/format.js';
+import { lensFilter, matchesFilter } from '../../model/filter.js';
 import { savePrefs, store } from '../../model/state.js';
 import { editEntity } from '../../model/structure.js';
 import {
-  entities, inTopics, isAiConversation, matchesFilter, topicNames, topicsOf,
+  entities, inTopics, isAiConversation, topicNames, topicsOf,
 } from '../../model/entities.js';
 import { TASK_STATUSES, eventsBetween, eventsOnDay, getDueTasks, getEvents, isOverdue, takesStatus } from '../../model/calendar.js';
 import {
-  amountOn, bankScope, transactionInTopics, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
+  amountOn, bankScope, transactionMatches, transactionName, expectedIn, horizonOf, occurrences, pairOf, recurringPaymentEnded,
   recurringPaymentsIn, recurringPaymentOf,
 } from '../../model/bank.js';
 import { KIND_ICONS, transactionIcon, docIcon, iconEl } from '../../ui/icons.js';
@@ -329,7 +330,7 @@ const DUE_SHOWN = 5;
 const POSTED_SHOWN = 4;
 
 function renderPayments({ today }) {
-  const { filter } = store.getState();
+  const filter = lensFilter();
   const scope = bankScope(filter);
   const horizon = horizonOf(scope.accounts, today);
   const recurringPayments = recurringPaymentsIn(new Set(scope.accounts.map(doc => doc.id)))
@@ -343,7 +344,7 @@ function renderPayments({ today }) {
   for (const statement of scope.statements) {
     for (const transaction of statement.statement.transactions ?? []) {
       const date = parseDate(transaction.date);
-      if (date && !pairOf(transaction) && transactionInTopics(transaction, filter.topics)) {
+      if (date && !pairOf(transaction) && transactionMatches(transaction, filter)) {
         posted.push({ statement, transaction, date });
       }
     }

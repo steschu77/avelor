@@ -110,7 +110,7 @@
 }
 
 /* a card's Ask while conversations are linked to the card (features/panel/panel.js),
-   a topic's while some are to it (features/header.js): a dot in its corner */
+   a topic's while some are to it (features/lenses/topic-page.js): a dot in its corner */
 .tool[data-conversations] {
   position: relative;
 }
@@ -232,7 +232,7 @@
   padding: 4px 8px;
 }
 
-/* The words of the vault panel's filter (ui/marks.js): marked in the
+/* The words of the filter (ui/marks.js): marked in the
    lenses' rows, and highlighted over a card's text, which stays the
    file's (features/panel/find.js), only in the cards: WebKitGTK draws a
    highlight on some text outside its ranges too, a dialog's buttons; the
@@ -945,7 +945,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   margin: 0 8px 0 0;
 }
 
-/* The strip atop a pane: the vault header, the vault area's title, the
+/* The strip atop a pane: the filter bar, the vault area's title, the
    topic name over the lenses. */
 .pane-head {
   width: 100%;
@@ -1443,4 +1443,26 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   letter-spacing: 0;
   text-transform: none;
   color: var(--c-ink);
+}
+
+/* a topic's name and description, a card's or the thread's title, while
+   edited in place: underlined without a border, so the line keeps its height;
+   an empty title still has room for the caret */
+.doc-title[contenteditable],
+.topic-desc[contenteditable="true"] {
+  background: var(--c-card);
+}
+
+.doc-title[contenteditable] {
+  min-width: 8em;
+  box-shadow: 0 1px 0 var(--c-ink);
+}
+
+/* on a card, the title sits on paper instead */
+.msg .doc-title[contenteditable] {
+  background: var(--c-paper);
+}
+
+.doc-title:focus {
+  outline: none;
 }

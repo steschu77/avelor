@@ -108,16 +108,12 @@
   bottom: calc(var(--p-dash-gap) / -2 - 2px);
 }
 
-/* the lens header's Cards menu, with the count of the closed cards */
-.dash__cards {
-  margin-left: auto;
-}
-
-/* the lens head's menus, the dashboard's Cards, the Types of the Documents
-   and Timeline lenses, and the topic's Ask */
+/* the lenses' own menus in the filter bar, the dashboard's Cards, with the
+   count of the closed ones, and the Types of the Documents and Timeline
+   lenses; and the Ask of a topic's page */
 .dash__cards,
 .lens-types,
-.topic-ask {
+.topic__ask {
   gap: 6px;
   font: 400 var(--fs-ui)/1 var(--f-chrome);
 }

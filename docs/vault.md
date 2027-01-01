@@ -1522,7 +1522,7 @@ know, of any entity, dates too (`Envelope::text`); of the fields it knows,
 no ids, dates, states or sources, and nothing under a key it doesn't know
 inside a role block. The catalog keeps every file's words
 (`vault.md#catalog`). The command `search` finds the entities holding
-every word of a text (`search.rs`), for the vault panel's words box
+every word of a text (`search.rs`), for the filter bar's words box
 (`ui.md#words`) and Go to (`ui.md#go-to`):
 
 - **The rule**: every word is in the title, a label or the text, in any

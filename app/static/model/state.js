@@ -111,11 +111,6 @@ export function canRun(cmd) {
   return !needs.vault.includes(cmd) || vaultOpen();
 }
 
-// Whether `filter` holds anything back.
-export function narrows({ topics, sources, labels, words }) {
-  return Boolean(topics.length || sources.length || labels.length || words);
-}
-
 // A patch of the store that takes the topics, or sources (`key`), that are
 // `gone` out of the filter; an empty one if it has none of them.
 export function filterWithout(key, gone) {

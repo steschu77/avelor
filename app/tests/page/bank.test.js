@@ -2,7 +2,7 @@ import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import { addDays, dayStart, localDay, parseDate } from '../../static/core/format.js';
 import {
-  amountOn, amountsOf, balanceOn, bankScope, transactionInTopics, transactionName, transactionOf, expectedIn, horizonOf, howOften, ledger,
+  amountOn, amountsOf, balanceOn, bankScope, transactionMatches, transactionName, transactionOf, expectedIn, horizonOf, howOften, ledger,
   linkTopics, nextOccurrence, occurrences, pairCandidates, pairOf, partyNames, partyRef, perYear, recurringPaymentEnded,
   recurringPaymentOf, recurringPaymentsIn, similarNames, statementsEnd, statementsOf, withAmount,
 } from '../../static/model/bank.js';
@@ -130,7 +130,7 @@ test('the topics of a transaction are those of what it is linked to', () => {
 test('a transaction with several links is in the topics of all', () => {
   linked();
   equal(linkTopics({ 'linked-to': ['bill', 'gone', 't', 'p'] }), ['p', 'q']);
-  equal(['p', 'q', NO_TOPIC].map(id => transactionInTopics({ 'linked-to': ['bill', 't'] }, [id])), [true, true, false]);
+  equal(['p', 'q', NO_TOPIC].map(id => transactionMatches({ 'linked-to': ['bill', 't'] }, { topics: [id] })), [true, true, false]);
 });
 
 test("a transaction without a link is in its recurring payment's topics", () => {
@@ -140,8 +140,8 @@ test("a transaction without a link is in its recurring payment's topics", () => 
 
 test('a transaction is in a topic through its link', () => {
   linked();
-  equal([['p'], ['q'], [], [NO_TOPIC], ['q', 'p']].map(picked => transactionInTopics({ 'linked-to': 'bill' }, picked)), [true, false, true, false, true]);
-  equal(transactionInTopics({}, [NO_TOPIC]), true);
+  equal([['p'], ['q'], [], [NO_TOPIC], ['q', 'p']].map(picked => transactionMatches({ 'linked-to': 'bill' }, { topics: picked })), [true, false, true, false, true]);
+  equal(transactionMatches({}, { topics: [NO_TOPIC] }), true);
 });
 
 test('a recurring payment is in its own topics', () => {

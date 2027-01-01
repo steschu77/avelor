@@ -111,7 +111,7 @@ threadTitleEl.addEventListener('click', () => {
   }
 });
 
-// F2's in the panel (features/header.js): rename the card that has the
+// F2's in the panel (features/lenses/topic-page.js): rename the card that has the
 // focus, else the selected one, else the thread shown, where the host can
 // write it; false if there is none or the panel is closed.
 export function renameSelected() {
@@ -1061,7 +1061,8 @@ function destroyCard(doc_id) {
 
 // ----------------------------------------------------------------------------
 // The card in edit mode, if any, leaves it, saving as it does (closing the
-// app, switching the vault: `leaveEditModes`, features/header.js).
+// app, switching the vault: `leaveEditModes`,
+// features/lenses/topic-page.js).
 export function leaveCardEditMode() {
   if (activeEditId) setCardEditMode(activeEditId, false);
 }

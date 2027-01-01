@@ -327,7 +327,7 @@ body, and exempting more than buttons would leave most of it unclickable.
 
 ## Finding the words <a id="find"></a>
 
-While the vault panel's words filter (`ui.md#words`), or once Go to opened an
+While the filter's words filter (`ui.md#words`), or once Go to opened an
 entry by the words in its text (`ui.md#go-to`), the cards shown mark them, and the find strip over the panel's views steps through them
 (`features/panel/find.js`).
 
@@ -434,7 +434,7 @@ which covers it, closes.
   leave it.
 - **Untouched, it goes** with `entity_deleted`, and the selection is what it
   was before New (`forgetNew`). Else it stays, its card from then on like
-  any other's. If the vault panel's filter hides it, the status bar says
+  any other's. If the filter hides it, the status bar says
   "Created “Dentist”", whose Show clears the filter (`tellIfHidden`,
   `features/new.js`).
 - **A copy** (Duplicate, `#card-actions`) opens the same card. It has a
@@ -565,8 +565,7 @@ other side is derived (`linksOf`, `model/links.js`).
   the card, expands the panel and opens the Linked tab with its search
   focused:
   "Links to", "Linked from" (conversations and transactions included), and,
-  under "Link to…", a search over the titles of the entities and threads in the vault panel's
-  filter (words, topic, source, labels; `matchesFilter`), so narrowing the
+  under "Link to…", a search over the titles of the entities and threads in the filter (words, topic, source, labels; `matchesFilter`), so narrowing the
   filter narrows what is offered. Picking a result (a click or Enter)
   links the card to it as well; what it links to already isn't offered.
   With only a thread shown, the tab is about the thread.
@@ -625,7 +624,7 @@ renamed or deleted.
   (`linkTopics`), without ×, and "through" what it links to.
 - The links: a chip each, with × while the statement can be written, then "+",
   a menu with a filter of the active topics and the likeliest entities
-  and threads in the vault panel's filter (`linkedResults`,
+  and threads in the filter (`linkedResults`,
   `features/linked.js`, `#links`), the search finding the others, but the
   statement and what it links to. A pick or × sends `set_transaction_link`
   (`setTransactionLink`, `model/structure.js`), and the statement's
@@ -724,7 +723,7 @@ Google like any other edit of it.
 - The pen right after a card's title and the thread header's
   (`#thread-rename-btn`, `ui.md#the-pen`), a click on the thread's title
   and F2 make the title editable in place (`renameEntity`
-  → `editTextInPlace`, `ui/field.js`, which the topic header uses
+  → `editTextInPlace`, `ui/field.js`, which a topic's page uses
   too). It starts with what names the entity, a title of its own or not
   (`vault.md#titles`), all selected. Enter or leaving it sends it if the
   text changed (whitespace runs, such as pasted line breaks, become one
@@ -734,7 +733,7 @@ Google like any other edit of it.
   (`renderCardHead`, `renderThread`), and on a day card whose occurrence
   has its own title from Google, which isn't the recurring event's to rename.
 - While a title is edited, nothing overwrites it (`renderCardHead`,
-  `renderThread`, the topic header), and a thread card's head doesn't
+  `renderThread`, a topic's page), and a thread card's head doesn't
   drag, so the mouse selects text.
 
 ## Topics <a id="topics"></a>
@@ -750,17 +749,17 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   named after its kind ("New trip"), with the block it starts with
   (`newTopicBlock`: its name,
   checks and labels, `vault.md#topic`); the topic becomes the filter,
-  its page shows and its name opens in the header (`openNewTopic`,
-  `features/header.js`).
+  its page shows and its name opens there (`openNewTopic`,
+  `features/lenses/topic-page.js`).
 - **Rename**: the pen right after a topic pill's name (`editTopic`), or
-  the one right after its name in the vault header (`#topic-rename-btn`,
-  `editTopicName`, which edits `#topic-name` in place,
+  the one right after its name on its page (`#topic-rename-btn`,
+  `editName`, which edits `#topic-name` in place,
   `panel.md#titles`), or F2 (`ui.md#the-pen`), each
   while the host can write the topic: the name
   becomes an input; Enter
   or leaving it sends the title if the text changed, Esc cancels. The
-  pushed `entity` bumps `topics_rev`, so the header and the panel's
-  topic chips follow (`renameTopicChips`, without rebuilding the
+  pushed `entity` bumps `topics_rev`, so the page, the filter bar and the
+  panel's topic chips follow (`renameTopicChips`, without rebuilding the
   cards).
 - **Star**: the star at the start of a topic's pill, or Star in its
   menu (`toggleStar`, `features/topics.js`), sends `{starred}`;
@@ -776,27 +775,19 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   `{topic: {leave}}`). Only a pill is a valid target (`features/sidebar.js`),
   highlighted (`.is-drop-target`) while dragged over. A card's head dragged
   out of a thread joins a topic the same way.
-- **Ask**: before the header's menu (`#topic-ask-btn`), in every lens: the
+- **Ask**: on its page, beside its name (`#topic-ask-btn`): the
   newest conversation about the topic and no entry, in the panel, or an empty
-  chat about it (`askAbout`, `features/panel/chat-view.js`, `#the-chat-view`), the lens
+  chat about it (`askAbout`, `features/panel/chat-view.js`, `#the-chat-view`), the page
   staying; with a card's dot, titled with how many, while there are
   conversations about it.
-- **The header's menu**: at the head's end, the pill's menu
+- **Its page's menu**: after Ask, the pill's menu
   (`topicMenu`, `features/topics.js`), with Kind ▸ while the
   topic is a general project (`#blueprint`) and Link to…,
   which picks one as the "+" on its page does (`showLinkMenu`,
-  `features/linked.js`), before its end. A right-click on the head opens
+  `features/linked.js`), before its end. A right-click on the name's line opens
   it too (`menuOnRightClick`, `ui/menu.js`).
-- **In the head**, in every lens, on one line: the name, a click on which opens
-  the topic's page (`#topic-page`); Missing and Next with their counts
-  (`#topic-checks`), each while it has any, which open it at that part; and
-  before Ask what the topic is (`#topic-summary`), cut off first where there is
-  little room: a trip's days, nights and route's places, at most four, while
-  its days are open what its sketch says of them (`tripLine`,
-  `model/trip.js`), another's first two facts with a value as their rows say
-  them (`factText`, `features/facts.js`). All Topics and No topic have none.
 - **Its end**: Done…, Sold…, Gone… or Died… in the topic's menu, its
-  pill's or its header's, by its kind (`ends` of its blueprint), asks for
+  pill's or its page's, by its kind (`ends` of its blueprint), asks for
   the day, today at first (`askEnd`, `features/topics.js`), and sends
   `{ended: {on, as}}`, which archives the topic too; it keeps its items.
   Unarchive, in their place while it is archived, sends `{ended: null}`
@@ -805,7 +796,7 @@ vault panel lists them and filters by them (`ui.md#vault-panel`).
   the sidebar folds archived topics under an "Archived" row
   (`toggleArchived`, not kept across restarts).
 - **Delete**: the last entry of the topic's menu, two presses (the
-  first says "Delete topic?"); the header's saves the description first:
+  first says "Delete topic?"); the page's saves the description first:
   `delete_entity` (`deleteTopic`, `features/topics.js`), said with Undo
   once done, as a card's delete (`#structural-edits`). The host takes the
   topic out of every member (all writable and unchanged, or nothing is
@@ -819,7 +810,9 @@ The Topics lens while a topic is picked (`ui.md#topics-lens`,
 `features/lenses/topic-page.js`), from top to bottom; a part without content
 isn't there:
 
-- **The description**, the topic file's body, beside its kind's icon, edited
+- **Its name** with its pen beside its kind's icon, Ask and its menu at the
+  line's end (`#topics`).
+- **The description**, the topic file's body, edited
   with the pen at the end of its first line (`#topic-desc` via
   `bindDocContent`). It is loaded like a document while the page shows, and
   saved (`saving.md`) when the topic or the lens is left. A long one shows its
@@ -831,9 +824,9 @@ isn't there:
   labels as a card's chips with × and "+", which offers labels only
   (`addChip`, `#labels`), and its links as chips with × and "+" that adds
   one as a transaction's does (`linkMenuChip`, `features/linked.js`), from
-  the vault panel's filter without the topic itself,
+  the filter without the topic itself,
   while the host can write the topic (`{labels}`, `{link}`). The
-  label chips after the header's name are the filter's.
+  label chips in the filter bar are the filter's.
 - **A trip's route** (`#route`), and while its days are open its **When**
   (`#when`).
 - **How far it is**, a line: "documents 1 of 3 · steps 2 of 5", a trip's nights
@@ -856,9 +849,8 @@ isn't there:
 A topic's blueprint is its kind (`kindOf`, `model/blueprint.js`); without
 one, or with one the app doesn't know, it is a general project
 (`vault.md#topic`). What it asks for stands on the topic's page
-(`#topic-page`; `features/blueprint.js`), and how much is missing and next
-beside its name in the head (`#topics`). A general project gets another
-kind from Kind ▸ in its header's menu, while the host can write it: the
+(`#topic-page`; `features/blueprint.js`). A general project gets another
+kind from Kind ▸ in its page's menu, while the host can write it: the
 shipped blueprints as New topic offers them (`#topics`), its own checked; a
 pick puts its name, and the checks and labels it brings that the block lacks, into
 the block (`withBlueprint`, `model/blueprint.js`, `set_topic`), keeping
@@ -1256,8 +1248,8 @@ one shows them as text:
   period a segmented button; each writes the whole role through
   `set_recurring_payment` (`setRecurringPayment`), an empty Until, Varies by or
   category removing its key.
-- **A topic's facts** (`#blueprint`): edited in place under the lens
-  header, each writing the whole block through `set_topic`.
+- **A topic's facts** (`#blueprint`): edited in place on its page,
+  each writing the whole block through `set_topic`.
 - **A trip event's fields** (`#trip-fields`): each written by itself as
   an `{event: {…}}` change.
 
@@ -1359,7 +1351,7 @@ the item itself to remove it, the whole list for the first one.
 A contact's card has these parts before its editing toolbar, after its ID
 documents, each while it has something
 (`features/panel/contact-parts.js`). They read the whole vault, whatever
-the vault panel's filter shows, by the rule the People lens counts with
+the filter shows, by the rule the People lens counts with
 (`ui.md#people`; `entriesOf`, `model/people.js`):
 
 - **People**, of an organization: the persons whose `org` names it
@@ -1513,16 +1505,16 @@ and save their bodies at once.
 | E4 | Leave | Remove from thread in the card's menu, or the card's head dropped on the Documents or Timeline lens → `leaveThread` | `leave_thread`; below two members the thread file goes to `.trash/` | selection per `selectionWithout` |
 | E5 | Switch thread | a chip in the threads line of a card in several threads → `switchThread` | — | that thread shown, the entity still selected and focused |
 | C1 | Create a topic | "+" on All Topics → the New topic menu → a kind → `addTopic` → `structureCall('create_topic', {title, topic})` | `Index::create_topic` in `Topics/` → `entity`, `ok {id}` | the topic the filter, its page shown, its name in rename mode |
-| C2 | Rename a topic | pill pen or the header's pen → inline input, Enter/blur | `edit_entities {title}` → `entity` | header and chips follow (`topics_rev`) |
+| C2 | Rename a topic | pill pen or its page's pen → inline input, Enter/blur | `edit_entities {title}` → `entity` | page and chips follow (`topics_rev`) |
 | C3 | Star | star icon, or Star in the pill's menu → `toggleStar` | `edit_entities {starred}` → `entity` | starred first |
 | C4 | Add to a topic | drag an entity's row onto a pill or a topic's row in Documents, or a topic in a card's "+" menu → `joinTopic` | `edit_entities {topic: {join}}` → `entity` | the card's chips and the counts update |
 | C5 | Remove from a topic | × on a topic chip → `leaveTopic` | `edit_entities {topic: {leave}}` → `entity` | chip gone, counts update |
 | C6 | Description | the topic's page → the pen or "+ Description" → `#topic-desc` editor via `bindDocContent` | `load_doc_content` / `save_doc_content` as D2/D4 (`saving.md#flows`) | topic file body edited in place |
-| C7 | End a topic | Done…, Sold…, Gone… or Died… in the pill's or the header's menu → the day → `writeEnd`; Unarchive | `edit_entities {ended}`, null for Unarchive → `entity` | pill moves under the folded "Archived" row, or back; its facts say how and when |
-| C8 | Delete a topic | Delete in the pill's or the header's menu, two presses within 3 s (the header's saves the description first) → `deleteTopic` → `structureCall('delete_entity')` | `Index::delete`: members leave the topic, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | filter back to all documents |
+| C7 | End a topic | Done…, Sold…, Gone… or Died… in the pill's or the page's menu → the day → `writeEnd`; Unarchive | `edit_entities {ended}`, null for Unarchive → `entity` | pill moves under the folded "Archived" row, or back; its facts say how and when |
+| C8 | Delete a topic | Delete in the pill's or the page's menu, two presses within 3 s (the page's saves the description first) → `deleteTopic` → `structureCall('delete_entity')` | `Index::delete`: members leave the topic, file to `.trash/` → `entity` per member, `entity_deleted`, the answer | filter back to all documents |
 | C9 | A trip's route | a stop of a dated route → `selectDocument` (its first stay) and `showWeeks`; a leg → `selectLeg` (its parts), one of one part `selectDocument`; a gap → `fillGap` (C11) | — | the card and its Meets; the Timeline kept to the stop's weeks; the gap's menu |
 | C10 | A trip's sketch | a sketched stop or leg picked; a place, nights or note typed in, Enter or blur; a means picked, Via, Over night; Add a stop, Remove → `setTopic(id, {…, sketch})` | `set_topic {id, topic}` → `entity` | the route follows |
 | C11 | A trip's gap filled | Add (a gap of the route, a Missing row, a gap's row on the Timeline) → `fillGap` (`features/gaps.js`); New stay… / New journey… → `makeNew('event', {…})`; an event picked → `joinTopic`, `editEntity(id, {event: {type, place}})` (a journey's `from` and `to`), `selectDocument` | `edit_entities {ids, change}`, twice → `entity` | a new event filled in; or the event in the trip, its card shown, the route and Missing following |
 | C12 | A trip's When | a fit or its radio chosen; a lane's name → its menu, Open → `selectDocument` (its calendar or event); an event's span → `selectDocument`; Set the dates A → `openSetDates(id, {from, to})` (D22) | — | the window chosen, its band and its foot; the source's card; Set the dates with its days |
 | C13 | When's lanes edited | Change…: the window's days or the length typed in, Enter or blur → `writeSketch`; + Lane: a calendar or an event picked, a lane named and its days added; a lane's or a span's menu: how it counts, Rename, Add days, Edit, Remove, Leave out → `setTopic(id, {…, lanes})` | `set_topic {id, topic}` → `entity` | the lanes, the fits and their costs follow |
-| C14 | A project becomes another kind | Kind ▸ (the header's menu, a general project) → a shipped blueprint → `setTopic(id, withBlueprint(…))` | `set_topic {id, topic}` → `entity` | the blueprint's block on its page, its facts and checks |
+| C14 | A project becomes another kind | Kind ▸ (the page's menu, a general project) → a shipped blueprint → `setTopic(id, withBlueprint(…))` | `set_topic {id, topic}` → `entity` | the blueprint's block on its page, its facts and checks |

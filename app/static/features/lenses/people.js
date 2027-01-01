@@ -2,7 +2,7 @@
 // closest first (model/people.js) -- the household as tiles, each with its
 // next ID document to run out; the others as rows, the organizations after
 // the persons of their circle, each with how to reach them, its entries in
-// the scope and the newest's date. The scope is the vault panel's filter, as
+// the scope and the newest's date. The scope is the filter, as
 // `contactInScope` takes it for a contact; the box filters by name, what they
 // are called, an email or a phone (`contactFits`), and a circle is in the
 // order picked: by name, the newest entry first, or the most entries first. A
@@ -16,10 +16,11 @@ import { $, newEl, placeChildren, pressable, setAria } from '../../core/dom.js';
 import { DATE_FORMAT, compareText, shortDate } from '../../core/format.js';
 import { wordsOf } from '../../core/match.js';
 import { t } from '../../core/text.js';
-import { NO_TOPIC, accounts, entities, me, topics } from '../../model/entities.js';
+import { accounts, entities, me } from '../../model/entities.js';
 import { idDocumentIcon, idDocumentType, nextExpiry } from '../../model/id-documents.js';
 import { CIRCLES, circleOf, contactFits, contactInScope, entriesOfContacts, entryText } from '../../model/people.js';
 import { onWaiting, waitingOf } from '../../model/contacts-sync.js';
+import { lensFilter } from '../../model/filter.js';
 import { store } from '../../model/state.js';
 import { faceEl } from '../../ui/face.js';
 import { pickContactsImport } from '../import/contacts.js';
@@ -102,7 +103,7 @@ store.subscribe(state => state.selected_entity, markSelected);
 
 // ----------------------------------------------------------------------------
 function renderPeopleLens() {
-  const { filter } = store.getState();
+  const filter = lensFilter();
   const all = [...entities.values()].filter(doc => doc.kind === 'contact');
   anyContact = all.length > 0;
   showHead();
@@ -116,12 +117,8 @@ function renderPeopleLens() {
   const inScope = all.filter(doc => contactInScope(doc, filter));
   const shown = inScope.filter(doc => contactFits(words, doc));
   const entries = entriesOfContacts(filter);
-  const [picked] = filter.topics;
-  const topic = picked === NO_TOPIC ? t('people.without_topic')
-    : picked ? t('people.in_topic', { name: topics.get(picked)?.name || t('untitled') }) : null;
-  const count = words.length ? t('people.count_of', { at: shown.length, n: inScope.length })
+  countEl.textContent = words.length ? t('people.count_of', { at: shown.length, n: inScope.length })
     : t('people.count', { n: shown.length });
-  countEl.textContent = [count, topic].filter(Boolean).join(' \u00b7 ');
 
   // Taken out of the page, if only for a moment, the box loses its focus.
   placeChildren(bar, [box, orderSeg()]);

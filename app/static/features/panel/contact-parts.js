@@ -2,7 +2,7 @@
 // (panel.md#contact-parts): People, the persons whose organization it is;
 // Next, the coming events that name it; In the vault, every entry that does,
 // counted by kind, and the newest few. Each is there while it has something,
-// whatever the vault panel's filter shows (`entriesOf`, model/people.js).
+// whatever the filter shows (`entriesOf`, model/people.js).
 
 import { newEl } from '../../core/dom.js';
 import { TIME_FORMAT, WEEKDAY, addDays, dayStart, shortDate } from '../../core/format.js';

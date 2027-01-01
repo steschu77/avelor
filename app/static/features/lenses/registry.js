@@ -1,7 +1,7 @@
 // The lenses (ui.md#lenses): the main view's tabs, one lens shown at a
 // time (`selected_lens`, `selectLens`), the one shown last again on start
-// (`restoreLens`). A lens registers its element and, if it shows entities,
-// its render (`registerLens`).
+// (`restoreLens`). A lens registers its element and, if it shows entities, its
+// render (`registerLens`); what of the filter it follows, model/filter.js says.
 
 import { $, oncePerFrame } from '../../core/dom.js';
 import { registerAction } from '../../core/actions.js';

@@ -97,19 +97,53 @@
   margin: 8px 0 0 -4px;
 }
 
-/* the icon, and the description beside it, its pen at the end of its first
-   line */
+/* the icon; beside it the name with its pen, Ask and the menu at the line's
+   end, and under it the description, its pen at the end of its first line */
 .topic__head {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  gap: 0 14px;
+  gap: 4px 14px;
   padding-top: 8px;
+}
+
+.topic__head>.topic-face {
+  grid-row: 1 / span 2;
+}
+
+.topic__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--h-control);
+}
+
+.topic__title>.doc-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topic__title>.doc-title[contenteditable] {
+  max-width: 60%;
+  text-overflow: clip;
+}
+
+.topic__title>button {
+  flex: none;
+}
+
+.topic__ask {
+  margin-left: auto;
+}
+
+.topic__more {
+  font-size: var(--fs-ui);
 }
 
 .topic__text {
   position: relative;
   max-width: 72ch;
-  min-height: 40px;
 }
 
 .topic__text>.topic-desc {

@@ -1,4 +1,4 @@
-// The panel's find strip (panel.md#find): while the vault panel's words
+// The panel's find strip (panel.md#find): while the filter's words
 // filter (ui.md#words), or an entry was opened by the words in its text
 // (Go to, ui.md#go-to), the cards shown mark them -- CSS highlights over
 // their text, so the editor's DOM stays the file's -- and the strip counts

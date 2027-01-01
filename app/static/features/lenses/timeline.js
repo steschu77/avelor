@@ -15,8 +15,9 @@
 import { $, newEl, placeChildren, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, dayStart, everyMidnight, localDay, shortDate } from '../../core/format.js';
+import { matchesFilter } from '../../model/filter.js';
 import { store } from '../../model/state.js';
-import { entities, matchesFilter, parseContact, topicNames, topicScope, topics } from '../../model/entities.js';
+import { entities, parseContact, topicNames, topicScope, topics } from '../../model/entities.js';
 import { TASK_STATUSES } from '../../model/calendar.js';
 import { entryText } from '../../model/people.js';
 import { leaveThread } from '../../model/structure.js';

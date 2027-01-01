@@ -120,12 +120,7 @@ export function newFactEl({ id, topic }) {
 
 // ----------------------------------------------------------------------------
 // What a fact's value shows: a dash while it has none, but for open days what
-// the topic's sketch says of them. A fact's value as its row says it, as
-// text: a chip's words, a trip's days with their nights.
-export function factText(fact, topic) {
-  return valueParts(fact, topic).map(part => (typeof part === 'string' ? part : part.textContent)).join(fact.type === 'contacts' ? ', ' : ' ');
-}
-
+// the topic's sketch says of them.
 function valueParts(fact, topic) {
   const { type, value } = fact;
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) {

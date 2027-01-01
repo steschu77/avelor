@@ -4,7 +4,7 @@
 // missing, an ended one how and when; a tile picks its topic, which is the
 // filter in every lens. While one is picked, its page
 // (features/lenses/topic-page.js); All Topics leads back. Of the filter the
-// lens follows only the topic.
+// lens follows only the topics: several show their tiles alone.
 
 import { $, newEl } from '../../core/dom.js';
 import { DATE_FORMAT, everyMidnight, parseDate } from '../../core/format.js';
@@ -66,8 +66,11 @@ function renderTopicsLens() {
 function renderTiles() {
   const active = tilesEl.contains(document.activeElement) ? document.activeElement.dataset.topic : null;
   if (active) focusOn ??= () => tilesEl.querySelector(`[data-topic="${active}"]`);
-  const groups = Object.entries(topicGroups()).filter(([, list]) => list.length);
-  countEl.textContent = t('topics.count', { n: topics.size });
+  const picked = store.getState().filter.topics.filter(id => topics.has(id));
+  const groups = Object.entries(topicGroups())
+    .map(([group, list]) => [group, picked.length ? list.filter(({ id }) => picked.includes(id)) : list])
+    .filter(([, list]) => list.length);
+  countEl.textContent = t('topics.count', { n: picked.length || topics.size });
   tilesEl.replaceChildren(...(groups.length ? groups.map(renderGroup) : [renderEmpty()]));
 }
 

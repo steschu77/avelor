@@ -9,12 +9,11 @@
 
 Three panels:
 
-- the **vault panel** on the left, for filtering
+- the **vault panel** on the left, the topics and the sources
   (`ui.md#vault-panel`); its lower area holds the jobs panel
   (`ui.md#jobs-panel`);
-- the **main view** with the lenses (`ui.md#lenses`), and above them the vault
-  header (the selected topic's name with its pen, what is missing and next,
-  its menu at the end, `panel.md#topics`);
+- the **main view** with the lenses (`ui.md#lenses`), and above them the
+  filter bar (`ui.md#filter-bar`);
 - the **side panel** on the right, for the selected entity, thread or day
   (`panel.md`).
 
@@ -41,8 +40,8 @@ kinds), open a submenu beside it, marked with a triangle (a
 topic's New here), or ask once more before it runs: its first press
 says what it would do ("Delete topic?") and keeps the menu open, its
 second runs it, and moving off it or 3 s take it back. ⋯ stands at the
-right end of what its menu is for: a pill (`#vault-panel`), the topic's
-header (`panel.md#topics`) and a card's head (`panel.md#card-actions`);
+right end of what its menu is for: a pill (`#vault-panel`), the name on a topic's
+page (`panel.md#topics`) and a card's head (`panel.md#card-actions`);
 a right-click on it opens the same menu.
 
 The **top bar** is one for the lenses and the pages, and stays where it is
@@ -55,7 +54,7 @@ width covers it.
 ## The welcome <a id="the-welcome"></a>
 
 While no vault is open, the main view is the welcome (`features/welcome.js`):
-the lenses, the vault header and the side panel are hidden
+the lenses, the filter bar and the side panel are hidden
 (`body[data-vault="none"]`). The page knows it once `ready` has answered
 that the host opens no vault; a vault it opens says so only once its
 files are listed. "Welcome to Avelor", what the vault is ("Everything is
@@ -84,7 +83,7 @@ vault is, and a first tile, **Open Large again** (its path; last opened),
 opens it as Open a vault… would, without asking about the folder again.
 
 Meanwhile what needs a vault (marked `data-needs-vault` in `index.html`:
-the lens tabs, Filter by words, New, the Topics and Sources rows,
+the lens tabs, New, the Topics and Sources rows,
 + Source and the Workspace pages) is greyed and titled "Open a vault
 first"; a press on it, and Ctrl+N, says so in the status bar instead ("This
 needs a vault. Make or open one first.") with New vault… and Open a
@@ -103,7 +102,7 @@ The pen edits the text next to it, a name or a content, and nothing else
 the size of small text wherever it stands (`.pen`), named after what it
 changes. It stands right after a name: a topic's, a watch's and a bank
 account's on its pill (while the pill is hovered or has the focus,
-`#vault-panel`), a topic's in the vault header, a card's and the
+`#vault-panel`), a topic's on its page, a card's and the
 thread's title, a fact's text or amount (`panel.md#blueprint`), a
 Workspace page's field (`penField`), a title before an import
 (`import.md#import-scans`); and at the end of a content's first line: the
@@ -116,31 +115,26 @@ value is clicked, a fact's contacts, calendar, choice, date and days
 A click on a name renames it too, where the click means nothing else: the
 thread's title, a watch's name and
 a bank account's under Sources (`.renamable`, a faint dotted line
-under it on hover; a link's is solid). A card's title, a pill's name and the
-topic's in the vault header don't: a click on a card selects it, one on a pill
-filters, one in the header opens the topic's page (`#topics-lens`). A card's field
+under it on hover; a link's is solid). A card's title and a pill's name don't: a click on a card
+selects it, one on a pill filters. A card's field
 that can be typed into shows a faint line under it on hover. **F2**
 renames what has the focus or is selected: a focused pill, else the card
 that has the focus or the selected one, else the thread shown, else the
-topic in the vault header, where the host can write it (`rename`,
-`features/header.js`).
+topic whose page shows, where the host can write it (`rename`,
+`features/lenses/topic-page.js`).
 
 ## Vault panel <a id="vault-panel"></a>
 
-The vault panel defines the view on the vault: words, a topic and a
-source filter what the lens shows, and so do the labels picked in the lens
-head. It is one filter (`filter`, `model/state.js`): what shows is in any of
-its topics, from any of its sources, carries all of its labels and holds all
-of its words. Filtering is on the page, where all metadata arrives with the
-indexing (`renderSidebar`, `features/sidebar.js`; `matchesFilter`,
-`model/entities.js`); only the words are found by the host
-(`ui.md#words`). The counts per topic and source are derived on the
+The vault panel lists the topics and the sources (`renderSidebar`,
+`features/sidebar.js`), each a filter: a click on a row picks that one alone,
+a second click none (`onlyOrNone`); the filter bar picks several
+(`#filter-bar`). The counts per topic and source are derived on the
 page, once per frame (`panel.md#host-pushes`), and follow no filter:
 each the vault's entries of its topic or source, All Topics and All
 Sources every entry, as the lenses count them; the files are counted on
 the Vault page alone.
 
-- **Filter by words**: the box at the top (`ui.md#words`).
+
 
 - **Import**: under New, a menu of what brings files in without a folder
   watch (`import.md#files`).
@@ -148,7 +142,7 @@ the Vault page alone.
 - **Go to**: under Import, places, entries, commands and keys by name
   (`ui.md#go-to`).
 
-- **Marked** is a row while it narrows the list (`aria-current`): a
+- **Marked** is every row that narrows the list (`aria-current`): a
   topic, No topic, a source. "All Topics" and "All Sources", the
   default, never are, so a filter stands out.
 - **A pill's menu**: hovered or focused, a topic's or a source's pill
@@ -170,7 +164,7 @@ the Vault page alone.
   watch's (`set_watch`, empty its folder's name) and a bank account's, its
   account's title (`edit_entities`, never empty). An email's and a
   calendar's names are Google's and have none.
-- **Topics**: "All Topics" clears the topic, and its "+", always shown,
+- **Topics**: "All Topics" clears the topics, and its "+", always shown,
   opens New topic's menu; a topic's pill shows its kind's icon after the
   star; "No topic" shows the
   entities in no topic of the vault (`NO_TOPIC` among the filter's
@@ -207,23 +201,42 @@ the Vault page alone.
   started (`ui.md#dashboard`), the keyboard shortcuts (`ui.md#go-to`),
   Settings (`ui.md#settings`) and About (`ui.md#about`).
 
-**Labels** filter from the lens head, for every lens but the Assistant and Topics: after
-the topic's name the active labels, each a label chip whose × takes it out of
-the filter (`labelChips`, `features/chips.js`), then a "+" while any label is
-in use (`#label-add-btn`, `features/header.js`). Its menu lists the labels in
-use but the active ones, with a filter box, each with the entities in the
-filter carrying it; one with none is dim. Selecting several shows the entities
-carrying all of them. The words filtering come first, as a chip with the words
-and a × that empties the box, then the source filtering, as a chip with its
-icon and name and a × that ends it. After more than one chip, Clear filters
-(`#clear-filters-btn`) ends the words, the source and the labels; the topic,
-the head's name, stays. In the Assistant and the Topics lens, which follow none
-of these three (`#assistant-lens`, `#topics-lens`), the chips, the "+" and Clear filters are hidden; the
-filter stays for the next lens.
+## Filter bar <a id="filter-bar"></a>
+
+The line above every lens (`features/filter-bar.js`) holds the filter, one for
+all of them (`filter`, `model/state.js`): what shows is in any of its topics,
+from any of its sources, carries all of its labels and holds all of its words.
+Filtering is on the page, where all metadata arrives with the indexing
+(`matchesFilter`, `model/filter.js`); only the words are found by the host
+(`#words`).
+
+- **In the line**, from the left: the words box; a chip per criterion, "and"
+  between them; "+"; Clear filters, from two criteria on, which ends them all;
+  at the end what is the lens's own (its count, Types, Cards, New contact).
+- **The topics** picked are one chip, "or" between their names, and so are
+  the sources; each label is a chip of its own. Every name has a × that takes
+  it out. No topic is one of the topics, and can stand beside others.
+- **"+"** (`#filter-add-btn`) lists the topics, No topic, the sources and the
+  labels in use, with a box to type in, what is picked checked; a click takes
+  an entry in, or out again. Its count is what would show: a topic's or a
+  source's alone in place of those picked, a label's besides them, a label
+  without any dim.
+- **What a lens follows** is listed in `model/filter.js` (`lensFollows`):
+  the Topics lens the topics, the Assistant nothing, the others everything.
+  The rest stays in the bar for the next lens, faint, "Not used here"; its ×
+  works, "+" doesn't offer it, and the box takes no typing.
+- **On a short line** the box shrinks first; then the chips, "+" and Clear
+  filters collapse into "3 filters" (`#filter-folded-btn`), whose menu is that
+  of "+" with what is picked and not followed, and Clear filters at its end,
+  and whose × takes out all it stands for, the words staying;
+  then the box's key and the lens's count go (`fit`).
+- **What needs one topic**, where something new is filed
+  (`panel.md#new-entries`), a topic's page (`#topics-lens`), a conversation
+  about it, takes it while exactly one is picked (`topicScope`).
 
 ### Filter by words <a id="words"></a>
 
-`features/words.js`: the box at the top of the vault panel, "Filter by
+`features/words.js`: the box at the left of the filter bar, "Filter by
 words", is a filter like a topic or a source, which every lens with entries
 follows.
 It filters, it doesn't search: what holds every word stays in the lens,
@@ -240,13 +253,12 @@ switched off at its rows' end (`ui.md#documents`).
   (`filter.words`). It asks again while the entities change, and when an
   editor saves a body (`saved_rev`), so an edit's new words count.
 - **The box** is marked while it filters, with a × that empties it; Esc
-  empties it, a second Esc leaves it; Ctrl+F goes to it, unless an editor
-  or a field has the focus.
+  empties it, a second Esc leaves it; Ctrl+F goes to it in a lens that follows it, unless an editor
+  or a field has the focus; an open page or the panel at full width gives way.
 - **The rows** mark the words (`<mark>`, `ui/marks.js`); a row whose title
   lacks some says where they are: the line of the text or the label
   (`ui.md#documents`, `ui.md#timeline`).
-- **The lens head** names them as a chip before the labels, its × empties
-  the box (`features/header.js`).
+
 - **The panel** marks them in its cards, and its find strip steps through
   them (`panel.md#find`).
 - A vault switch empties the box; showing an entity in Documents
@@ -265,7 +277,7 @@ card is one.
 ### Dashboard <a id="dashboard"></a>
 
 `features/dashboard/`: cards over the data the page has, each following
-the vault panel's filter (`matchesFilter`), in a grid of six columns that
+the filter (`matchesFilter`), in a grid of six columns that
 stacks as the lens narrows (container queries): paper lifted off the
 shaded canvas, their days and tasks on card. A row, an event or a task
 selects its entity (`selectDocument`), by click or Enter, and the
@@ -322,7 +334,7 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 - **Recent**: the six newest dated entities that aren't events,
   tasks, calendars, task lists or conversations with an AI.
 - **Recent conversations**: the four newest conversations with an AI, with their
-  topics; + New conversation in the head starts one about the topic picked, in
+  topics; + New conversation in the head starts one about the one topic picked, in
   the panel (`panel.md#the-chat-view`), else one about nothing, in the Assistant
   lens (`#assistant-lens`; `newConversation`, `features/panel/chat-view.js`).
 
@@ -330,7 +342,7 @@ The cards (`features/dashboard/cards.js`) are drawn by the lens
 (`features/dashboard/dashboard.js`), again when what they show changes,
 the day too (`everyMidnight`). A
 card's head drags it before or after another (its own drag type, which
-nothing else takes); its × closes it. The lens header shows the date and
+nothing else takes); its × closes it. The filter bar shows the date and
 the Cards menu: each card, checked while shown, and Reset layout; the
 button counts the closed cards. With every card closed, the lens says so
 and offers Show all cards. An empty card says what fills it ("Nothing
@@ -365,9 +377,10 @@ particular, over the whole vault, with all a card's chat has
 ### Topics <a id="topics-lens"></a>
 
 `features/lenses/topics.js`: all topics as tiles, or the page of the one
-picked. Of the vault panel's filter it follows only the topic.
+picked. Of the filter it follows only the topics.
 
-- **The tiles** show while All Topics or No topic is picked, in groups
+- **The tiles** show while no topic is picked, or several, then theirs
+  alone, in groups
   (`topicGroups`, `model/topics.js`), each in the vault panel's order:
   **Projects**, with the trips; of the homes, cars, pets and things **Ours**,
   without an owner or with one who is the user or of the household, and
@@ -378,17 +391,15 @@ picked. Of the vault panel's filter it follows only the topic.
   how and when it ended. A click picks the topic, which is then the filter in
   every lens, and opens no card.
 - **A topic's page** (`features/lenses/topic-page.js`) shows while one is
-  picked, by its tile, in the vault panel or through a link; its name,
-  Missing and Next in the lens head open it from any lens
-  (`showTopicPage`), the last two at that part. All Topics, at its top, leads
-  back to the tiles. What is on it is `panel.md#topic-page`. An item picked on
+  picked, by its tile, in the vault panel, in the filter bar or through a
+  link. All Topics, at its top, and the × of its chip lead back to the tiles. What is on it is `panel.md#topic-page`. An item picked on
   it opens its card in the panel, and the page stays.
 - Without a topic in the vault, the lens offers New topic.
 
 ### Documents <a id="documents"></a>
 
 `features/lenses/documents.js`: the entities in
-the vault panel's filter as rows, in columns Name (the fold, the type
+the filter as rows, in columns Name (the fold, the type
 icon, the title) and Date, with a multi-key sort (`onSortClick`, kept in
 `sort_state`; `kind` is its last tiebreak, no column sorts by it). A
 title is tagged read-only for a file not imported yet (`vault.md#files`),
@@ -398,14 +409,14 @@ for an event of a calendar, or a task of a list, read-only in Google
 its tooltip saying which (`readOnlyTag`, `features/lenses/read-only.js`);
 so is the Timeline's.
 
-- **Groups**: under All Topics, a group row per topic in the vault
-  panel's order (`topicsInOrder`): its fold, name, count of entities
+- **Groups**: without a topic picked, a group row per topic in the vault
+  panel's order (`topicsInOrder`), with several one per topic picked: its fold, name, count of entities
   and, on hover, Open, which makes its topic the filter. An entity
   shows under each of its topics; empty groups aren't shown; a group
   row stays under the head while its rows scroll (the groups sit in
   `.docs__topics`). After the last topic, a gap and a rule, then the
   entities in no topic of the vault, without a group row. With a
-  topic or No topic selected, the list is flat.
+  topic or No topic alone picked, the list is flat.
 - **Threads**: within a group, a thread's members fold under the
   thread's row: its title, "5 of 6 · 14/08 – 23/09" (its members shown
   here of all of them, their days; "2 · …" when all are here), dated and
@@ -417,7 +428,7 @@ so is the Timeline's.
   (below) opens a folded group for the session only. Threads fold while
   the app runs: folded at first, a thread unfolded shows unfolded in every
   group.
-- **The words**: while the vault panel's words filter (`ui.md#words`),
+- **The words**: while the filter's words filter (`ui.md#words`),
   the titles mark them, and an entity's row whose title lacks some shows
   where they are after the title (`.docs__hit`): the line of its text, or
   the label marked "Label". The hits of the types switched off stand at
@@ -441,15 +452,15 @@ so is the Timeline's.
   conversation with an AI selected opens in the assistant, beside what
   it is about (`assistant.md#conversations`), or in the panel
   (`panel.md#the-chat-view`).
-- **Types**: the bar under the lens head (`#doc-types`; its code shared
+- **Types**: the bar under the filter bar (`#doc-types`; its code shared
   with the Timeline lens, `typeBar`, `features/lenses/types.js`), the
   lens's own filter — the vault panel's counts and the other lenses don't
   follow it: Documents (a `document` but a note, a `message`),
   Email, Notes (the type `note`), Conversations, Bank (bank accounts,
   statements and recurring payments), Lists, Records, Contacts, Tasks
-  (with task lists) and Events (with calendars), each a toggle with its count in the vault panel's filter,
+  (with task lists) and Events (with calendars), each a toggle with its count in the filter,
   faint at none. Every type but Events and Bank, which have lenses of
-  their own, is shown at first. The lens head says how many entities are
+  their own, is shown at first. The filter bar says how many entities are
   shown and hidden ("62 entries · 34 hidden"), and its Types button
   folds the bar, which shows whatever its fold while the words filter,
   Types gone meanwhile; the rows end with what is hidden and Show all
@@ -477,14 +488,14 @@ so is the Timeline's.
 ### Timeline <a id="timeline"></a>
 
 `features/lenses/timeline.js`:
-the entities in the vault panel's filter with a date, each once on its
+the entities in the filter with a date, each once on its
 day — a recurring event on its first start, a task on its own date — but calendars
 and task lists (dated when they were connected) and cancelled events.
 
 - **Types**: the Documents lens's bar (`#tl-types`, `typeBar`), with the
   lens's own selection, every type shown at first; each toggle counts its
   entries in the range. The feed ends with what the types hide and Show
-  all types; the lens head's Types button folds this lens's bar.
+  all types; the filter bar's Types button folds this lens's.
 - **The scrubber** (`scrubber`, `features/lenses/scrub.js`, shared with
   the Bank lens): "Time · 12 entries" (the feed's), a bar per week from
   Monday over last year and this one, on to the latest entry's week past
@@ -557,7 +568,7 @@ in either place; cancelled events hidden.
 
 `features/lenses/bank.js`: the transactions of the bank accounts
 (`vault.md`, Bank Account and Statement), as statements watches bring
-them (`import.md#statements`). The scope is the vault panel's filter on
+them (`import.md#statements`). The scope is the filter on
 the statements (`matchesFilter`); with nothing narrowing it, every bank
 account shows, one without statements too, else the accounts of the
 statements in it and the account of a statements watch picked as the
@@ -582,7 +593,7 @@ link, else its recurring payment (`linkTopics`, `model/bank.js`;
   Add a bank account does; with several accounts, their total under it,
   with what is pending and on the horizon, while they share a currency.
   A redraw gives the focus back to the button that had it (`showParts`).
-- **Under a topic** the topic's sums take the accounts' place: In and
+- **Under a topic**, or several, their sums take the accounts' place: In and
   Out (with what is pending, else their count), Net (with what is
   pending), transfers in none of them; Expected, what the topic's
   running recurring payments (by their own topics) pay or bring a month,
@@ -664,7 +675,7 @@ link, else its recurring payment (`linkTopics`, `model/bank.js`;
 ### People <a id="people"></a>
 
 `features/lenses/people.js`: the contacts (`vault.md#contact`) by circle,
-closest first (`model/people.js`). The scope is the vault panel's filter
+closest first (`model/people.js`). The scope is the filter
 as a contact takes it (`contactInScope`): under a topic, the contacts
 without a topic and those in it; under No topic, those without one;
 a contact without labels always, one with labels where it carries every
@@ -682,13 +693,12 @@ narrowing it, every contact shows.
   a mail the address decides: a name from another address isn't the
   contact's. An address, an IBAN or a title two contacts share names
   neither. An entry counts once; a transaction is one, in a topic
-  through its links (`transactionInTopics`), its statement isn't. A
+  through its links (`transactionMatches`), its statement isn't. A
   ContactRef finds its contact by the same rule (`contactOf`), a trip's
   traveler too, and a contact's card lists its entries by it
   (`panel.md#contact-parts`).
 - **The head** counts the contacts shown, while the box filters of how
-  many in the scope ("2 of 14 contacts"), and names the topic ("14
-  contacts · in The Money Pit"); New contact makes a person or
+  many in the scope ("2 of 14 contacts"); New contact makes a person or
   an organization, picked from its menu (`panel.md#new-entries`); Import
   opens Import contacts (`#contacts-import`), with how many of
   Google's contacts wait to be reviewed, all accounts' together.
@@ -917,8 +927,8 @@ What a key, a menu, a button or Go to starts is a registered action
   again, outside a field or an editor (`saving.md#undo`); in one, they undo
   and redo its typing (`features/undo.js`, as WebKitGTK binds no key to
   that).
-- **Ctrl+F** goes to the words box, unless an editor or a field has the
-  focus; in the box, Esc empties it, then leaves it (`ui.md#words`).
+- **Ctrl+F** goes to the words box in a lens that follows it, unless an
+  editor or a field has the focus; in the box, Esc empties it, then leaves it (`ui.md#words`).
 - **F2** renames what has the focus or is selected (`#the-pen`).
 - **F3** and **Shift+F3** step through the words marked in the panel
   (`panel.md#find`).
@@ -946,7 +956,7 @@ Settings' and the context column's are one stop for Tab each (`ui/tab-strip.js`)
 **End** to the first and the last. An arrow shows the context column's tab
 at once; of the others it only moves the focus, and Enter or Space shows
 the tab's page or lens, as the Assistant lens takes the focus once it is shown. A pill's
-menu, a card's and the topic header's open by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
+menu, a card's and a topic page's open by a right-click too, the **Menu** key and **Shift+F10**. In an editor Tab indents where it can, in a list, a quote, a
 table or code, and goes on elsewhere (`editor.md#keys`); Esc leaves edit
 mode, back on its pen. Left to the mouse: the Dashboard's cards reordered, a scan's pages in any
 order (a first or last page still moves to the next document by its
@@ -1076,7 +1086,7 @@ a checked calendar or task list its sync.
 
 ## New <a id="new"></a>
 
-The New item under the words box and Ctrl+N open a menu of types
+The New item at the top and Ctrl+N open a menu of types
 (`showNewMenu`, `features/new.js`): a document, task, event, person,
 organization, list or record. The choice makes it at once in its type's
 folder and opens its card in the side panel, the title being typed
@@ -1242,13 +1252,13 @@ the days as they were.
 | A13 | Who you are | Settings → a contact, Nobody, or New contact (`create_entity` first) → `setMe` | `set_me {contact}` → `config.yaml` `me` | the box and the list name the contact |
 | A14 | Panel widths | drag a grip → `saveWidth` → `savePrefs` | `set_prefs {prefs}` → `config.yaml` `prefs` | the width comes back on the next start, inside the page (`#prefs`), without easing |
 | A16 | Size | Settings → −, the percentage, + → the actions `window.zoom_…`; or the keys, Ctrl+wheel | `window {step}`; the web view's change (`Shell::on_zoom`) → `config.yaml` `zoom`, `zoom` | the page zoomed, the percentage in the row |
-| B1 | Filter by topic | pill or No topic → `selectTopic` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
-| B2 | Filter by source | source row → `selectSource(key)` → `selectFilter({sources})` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
-| B3 | Filter by labels | the lens head's "+" → its menu, a label picked; the × of a label in the lens head → `selectFilter` | — | entities carrying all selected labels; the head names them, and the words and the source too, Clear filters after more than one |
+| B1 | Filter by topic | pill or No topic → `selectTopic`, or "+" in the filter bar or a × there → `toggle` → `selectFilter({topics})` (`NO_TOPIC` for No topic) | — | lens, header, counts re-render |
+| B2 | Filter by source | source row → `selectSource(key)`, or "+" or a × in the filter bar → `toggle` → `selectFilter({sources})` | — | keys: `created`, `watch:<id>`, `<account>\nemail`, `<account>\ncalendar\n<id>` |
+| B3 | Filter by labels | "+" or a × in the filter bar → `toggle` → `selectFilter({labels})` | — | entities carrying all selected labels; Clear filters from two criteria on |
 | B4 | Switch lens | topbar tab, Ctrl+1 to Ctrl+8 or Go to → `selectLens` (`features/selection.js`), which closes the open vault page | `set_prefs {prefs}` (`lens`) | visible lens rendered if stale; the calendar lens shows the day view in the panel; the next start shows it again (`restoreLens`) |
 | B5 | The selection on start | `vault` (open) → `restoreSelection` → `selectDocument` or `selectById`, `revealInDocuments`; a selection changed → `savePrefs` | `set_prefs {prefs}` (`entity`, `thread`) | the entity or thread shown last selected again, its row unfolded |
 | B7 | Back and forward | a button, Alt+Left or Alt+Right, the mouse's buttons, Go to → `go` (`model/history.js`) → `setSelection`, `openVaultOp` or `closeVaultArea` | — | the lens or page and the selection of the place; the buttons say whether there is a way |
-| B6 | Filter by words | typing in the box (`features/words.js`) → `words`, at most every 120 ms `search` on the channel `search`; the chip's ×, the box's × or Esc → `clearWords` | `search {text, by}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the chip in the lens head; the find strip in the panel |
+| B6 | Filter by words | typing in the box (`features/words.js`) → `words`, at most every 120 ms `search` on the channel `search`; the box's × or Esc → `clearWords` | `search {text, by}` → `ok {terms, hits}` | the lenses keep what holds every word, its words marked, an excerpt where the title lacks some; the find strip in the panel |
 | D7 | New | New item or Ctrl+N → `showNewMenu` → `makeNew` (`panel.md#new-entries`) | `create_entity {roles, title: '', …}` → `Index::create_new` (type, folder, format, `created: {}`) → `entity`, `ok {id}`; `set_editing` with its id, and without it once its card is left → `new_entries::left` | its card, the title being typed; left untouched it is gone (`entity_deleted`), else its file has its name |
 | D22 | Set the dates | the Days fact of a trip with a sketch typed in, Enter or blur (`features/facts.js`) → `openSetDates` (op `set-dates`); a row ticked, All, None; Apply or Ctrl+Enter → `apply` | `create_entity {roles, title, topics}` per row ticked → `entity`; then `set_topic {id, topic}` (the days, no sketch) → `entity` | the route from the planned events; a failure stays on the page |
 | F1 | Sort / drag in Documents | header click (`onSortClick`, `features/lenses/documents.js`); row drag | — | multi-key sort in `sort_state`; drag preview chip |

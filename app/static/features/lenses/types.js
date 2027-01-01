@@ -57,7 +57,7 @@ export function hiddenText(shown, counts) {
 }
 
 // ----------------------------------------------------------------------------
-// The lens head's Types button, shown under a lens with a bar while the
+// The filter bar's Types button, shown under a lens with a bar while the
 // words don't filter (then the bar shows, see `typeBar`).
 const typesBtn = $('types-btn');
 const bars = new Map(); // lens id -> { el, barPref }

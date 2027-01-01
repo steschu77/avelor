@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="css/areas/assistant.css">
   <link rel="stylesheet" href="css/areas/workspace.css">
   <link rel="stylesheet" href="css/areas/import.css">
-  <link rel="stylesheet" href="css/areas/header.css">
+  <link rel="stylesheet" href="css/areas/filter.css">
   <link rel="stylesheet" href="css/areas/palette.css">
   <link rel="stylesheet" href="css/areas/welcome.css">
 </head>
@@ -126,14 +126,6 @@
           <span id="vault-name"></span>
         </div>
         <div class="sidebar__scroll">
-          <!-- Filter by words (features/words.js) -->
-          <label class="search" id="words-box" data-needs-vault>
-            <svg class="icon"><use href="#i-search" /></svg>
-            <input class="search__input" id="words-input" data-t-placeholder="words.placeholder" data-t-aria-label="words.placeholder"
-              autocomplete="off" spellcheck="false">
-            <button type="button" class="search__clear" id="words-clear" data-t-title="words.clear"><svg class="icon"><use href="#i-dismiss" /></svg></button>
-            <kbd data-shortcut="words.focus"></kbd>
-          </label>
           <a class="nav-item nav-item--compact" id="new-item" tabindex="0" role="button" aria-haspopup="menu" data-needs-vault>
             <svg class="icon"><use href="#i-add" /></svg>
             <span data-t="sidebar.new"></span><kbd data-shortcut="new"></kbd>
@@ -193,33 +185,38 @@
     <main class="main" id="main">
       <!-- the welcome, while no vault is open (features/welcome.js) -->
       <div class="welcome" id="welcome" hidden></div>
-      <div class="pane-head">
-        <span class="topic-name" id="topic-name" data-t="sidebar.all_topics"></span>
-        <button type="button" class="icon-btn icon-btn--quiet pen" id="topic-rename-btn"
-          data-t-title="header.rename" data-t-aria-label="header.rename" hidden><svg class="icon"><use href="#i-edit" /></svg></button>
-        <span class="topic-checks" id="topic-checks" hidden></span>
-        <span class="label-filter" id="label-filter"></span>
-        <button type="button" class="chip chip--action" id="label-add-btn" data-t-title="header.filter_label" data-t-aria-label="header.filter_label"
-          aria-haspopup="menu" hidden>+</button>
-        <button type="button" class="tool label" id="clear-filters-btn" hidden data-t="header.clear_filters"></button>
-        <span class="meta" id="topic-summary"></span>
-        <span class="meta docs-count" id="topics-count" hidden></span>
-        <span class="meta docs-count" id="doc-count" hidden></span>
-        <span class="meta docs-count" id="bank-count" hidden></span>
-        <span class="meta docs-count" id="people-count" hidden></span>
-        <button type="button" class="btn" id="people-new" aria-haspopup="menu" hidden><svg class="icon"><use href="#i-add" /></svg><span
-            data-t="new.contact"></span></button>
-        <button type="button" class="btn" id="people-import" aria-haspopup="menu" hidden><svg class="icon"><use href="#i-arrow-import" /></svg><span
-            data-t="contacts_import.button"></span></button>
-        <button type="button" class="tool lens-types" id="types-btn" data-t-title="header.types_title"
-          hidden><span data-t="header.types"></span><svg class="icon disclosure"><use href="#i-chevron-down" /></svg></button>
-        <span class="meta" id="dash-today" hidden></span>
-        <button type="button" class="tool dash__cards" id="dash-cards-btn" data-t-title="header.cards_title"
-          aria-haspopup="menu" hidden><span data-t="header.cards"></span><span class="meta" id="dash-cards-closed"
-            hidden></span><svg class="icon"><use href="#i-chevron-down" /></svg></button>
-        <button type="button" class="tool topic-ask" id="topic-ask-btn" hidden><svg class="icon"><use href="#i-chat" /></svg><span
-            data-t="card.ask"></span></button>
-        <button type="button" class="tool topic-more" id="topic-more-btn" aria-haspopup="menu" hidden>&#x22ef;</button>
+      <!-- the filter bar (features/filter-bar.js), after the words box (features/words.js); at its end what is the lens's own -->
+      <div class="pane-head fbar" id="filter-bar">
+        <label class="search" id="words-box">
+          <svg class="icon"><use href="#i-search" /></svg>
+          <input class="search__input" id="words-input" data-t-placeholder="words.placeholder" data-t-aria-label="words.placeholder"
+            autocomplete="off" spellcheck="false">
+          <button type="button" class="search__clear" id="words-clear" data-t-title="words.clear"><svg class="icon"><use href="#i-dismiss" /></svg></button>
+          <kbd data-shortcut="words.focus"></kbd>
+        </label>
+        <span class="fbar__chips" id="filter-chips" hidden></span>
+        <button type="button" class="chip chip--action fbar__add" id="filter-add-btn" data-t-title="filter.add" data-t-aria-label="filter.add" aria-haspopup="menu">+</button>
+        <span class="chip fbar__folded">
+          <button type="button" class="chip__name" id="filter-folded-btn" aria-haspopup="menu"></button>
+          <button type="button" class="chip__remove" id="filter-folded-remove" data-t-title="filter.remove_folded" data-t-aria-label="filter.remove_folded">&times;</button>
+        </span>
+        <button type="button" class="tool label fbar__clear" id="filter-clear-btn" hidden data-t="filter.clear"></button>
+        <div class="fbar__end">
+          <span class="meta docs-count" id="topics-count" hidden></span>
+          <span class="meta docs-count" id="doc-count" hidden></span>
+          <span class="meta docs-count" id="bank-count" hidden></span>
+          <span class="meta docs-count" id="people-count" hidden></span>
+          <button type="button" class="btn" id="people-new" aria-haspopup="menu" hidden><svg class="icon"><use href="#i-add" /></svg><span
+              data-t="new.contact"></span></button>
+          <button type="button" class="btn" id="people-import" aria-haspopup="menu" hidden><svg class="icon"><use href="#i-arrow-import" /></svg><span
+              data-t="contacts_import.button"></span></button>
+          <button type="button" class="tool lens-types" id="types-btn" data-t-title="header.types_title"
+            hidden><span data-t="header.types"></span><svg class="icon disclosure"><use href="#i-chevron-down" /></svg></button>
+          <span class="meta" id="dash-today" hidden></span>
+          <button type="button" class="tool dash__cards" id="dash-cards-btn" data-t-title="header.cards_title"
+            aria-haspopup="menu" hidden><span data-t="header.cards"></span><span class="meta" id="dash-cards-closed"
+              hidden></span><svg class="icon"><use href="#i-chevron-down" /></svg></button>
+        </div>
       </div>
       <!-- Dashboard (features/dashboard/dashboard.js) -->
       <div class="dash" id="lens-dashboard">
@@ -241,6 +238,14 @@
               data-t="sidebar.all_topics"></span></button>
           <div class="topic__head">
             <span class="topic-face" id="topic-face"></span>
+            <div class="topic__title">
+              <span class="doc-title" id="topic-name"></span>
+              <button type="button" class="icon-btn icon-btn--quiet pen" id="topic-rename-btn"
+                data-t-title="header.rename" data-t-aria-label="header.rename" hidden><svg class="icon"><use href="#i-edit" /></svg></button>
+              <button type="button" class="tool topic__ask" id="topic-ask-btn"><svg class="icon"><use href="#i-chat" /></svg><span
+                  data-t="card.ask"></span></button>
+              <button type="button" class="tool topic__more" id="topic-more-btn" aria-haspopup="menu">&#x22ef;</button>
+            </div>
             <div class="topic__text">
               <button type="button" class="icon-btn icon-btn--quiet pen" id="topic-desc-btn"
                 data-t-title="header.edit_description" data-t-aria-label="header.edit_description"><svg class="icon"><use href="#i-edit" /></svg></button>

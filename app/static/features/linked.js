@@ -1,7 +1,7 @@
 // The Linked tab of the panel's context column (panel.md#links):
 // the links of what the panel shows (`contextTarget`) -- those it
 // links to and those that link to it -- and a search over the titles in
-// the vault panel's filter to link it to another. The card's Link button
+// the filter to link it to another. The card's Link button
 // opens it (`openLinkedTab`). A target's part is built once, so the search
 // keeps its focus and its text; the lists are drawn anew as the entities
 // or the filter change (`drawRows`). Links are written with `addLink`.
@@ -11,9 +11,10 @@ import { $, newEl, oncePerFrame, titled } from '../core/dom.js';
 import { linkFrom } from '../editor/links.js';
 import { DATE_FORMAT } from '../core/format.js';
 import { t } from '../core/text.js';
+import { lensFilter, matchesFilter, threadMatchesFilter } from '../model/filter.js';
 import { NO_FILTER, store } from '../model/state.js';
 import {
-  entities, likelyFirst, matchesFilter, threadMatchesFilter, threads, topicsInOrder,
+  entities, likelyFirst, threads, topicsInOrder,
 } from '../model/entities.js';
 import { linksOf } from '../model/links.js';
 import { addLink, removeLink } from '../model/structure.js';
@@ -43,7 +44,7 @@ const scheduleLinkedLists = oncePerFrame(() => {
   if (shownContextTab() === 'linked') renderLinkedLists();
 });
 store.subscribe([
-  state => state.entities_rev, state => state.cards_rev, state => state.filter,
+  state => state.entities_rev, state => state.cards_rev, state => state.filter, state => state.selected_lens,
 ], scheduleLinkedLists);
 
 // Whether the entity or thread `id` can be written: its links changed.
@@ -137,7 +138,7 @@ function renderLinkedResults() {
   drawRows(els.results, rows.length ? rows : [['', newEl('div', 'meta linked__none', t('linked.no_match'))]], renderLinkedResults);
 }
 
-// The entities and threads in the vault panel's filter (topic, source,
+// The entities and threads in the filter (topic, source,
 // labels: `matchesFilter`; a thread while one of its members is; `scope`
 // makes it another, a topic's link's without the topic) whose title holds
 // `query` (any case), the likeliest for `target` first (`likelyFirst`), at
@@ -145,7 +146,7 @@ function renderLinkedResults() {
 // `which`: 'entities' or 'threads' only.
 function linkedResults(target, query, { scope = filter => filter, which = null, skip = [] } = {}) {
   const q = query.trim().toLowerCase();
-  const filter = scope(store.getState().filter);
+  const filter = scope(lensFilter());
   const found = [
     ...(which === 'threads' ? [] : [...entities.values()].filter(doc => doc.imported !== false && matchesFilter(doc, filter))),
     ...(which === 'entities' ? [] : [...threads.values()].filter(thread => threadMatchesFilter(thread.id, filter))),
@@ -168,7 +169,7 @@ export function linkMenuChip(title, pick) {
 }
 
 // The menu at `anchor` that offers what to link to: `before()`'s items, then
-// the likeliest entities and threads in the vault panel's filter (made
+// the likeliest entities and threads in the filter (made
 // another by `scope`; `which`: entities or threads only), the search finding
 // the others (`linkedResults`, but `target` and `skip`'s). A pick
 // calls `onPick(id)`.
