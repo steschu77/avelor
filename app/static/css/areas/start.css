@@ -251,7 +251,7 @@ body[data-start] .statusbar {
 }
 
 .folder__row {
-  --cols: 16px minmax(0, 220px) minmax(0, 1fr);
+  --cols: 12px 16px minmax(0, 220px) minmax(0, 1fr);
   gap: 0 14px;
   min-height: 42px;
   padding: 5px 4px;
@@ -268,6 +268,14 @@ body[data-start] .statusbar {
   color: var(--c-danger-ink);
 }
 
+.folder__row.is-out :is(.icon, .row-title, .meta, .note) {
+  color: var(--c-ink-faint);
+}
+
+label.folder__what {
+  cursor: pointer;
+}
+
 .folder__what {
   min-width: 0;
   display: flex;
@@ -281,7 +289,7 @@ body[data-start] .statusbar {
 }
 
 .folder__which {
-  grid-column: 2 / -1;
+  grid-column: 3 / -1;
   max-height: 180px;
   overflow: auto;
   padding: 6px 0 4px;
@@ -402,13 +410,13 @@ body[data-start] .statusbar {
   }
 
   .folder__row {
-    --cols: 16px minmax(0, 1fr);
+    --cols: 12px 16px minmax(0, 1fr);
     padding-block: 8px;
   }
 
   .folder__row>.note,
   .folder__which {
-    grid-column: 2;
+    grid-column: 3;
   }
 
   .folder__ways {

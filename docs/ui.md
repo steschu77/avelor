@@ -113,8 +113,15 @@ area. Back, Esc or another folder ends the look (`survey_folder`).
 - **Found**: a row only for what there is. The notes; those with lines on top, with the
   keys that stay; the keys the import drops and in how many notes (red); notes that were
   Avelor's and lost their block; the `[[links]]`, which stay as they are; the notes that
-  can't be imported (red), listed with why by Which ones?; entries that are Avelor's
-  already; YAML files; other files, with their endings; folders that can't be read.
+  can't be imported (red); entries that are Avelor's already; YAML files; other files,
+  with their endings; folders that can't be read.
+- **Which ones?** on each row lists its files, one row's at a time, the first 200 and
+  how many more there are; beside a note its keys, those it loses, its links or why it
+  can't be imported.
+- **A tick at the start of a row** says whether its notes are imported, on the rows for
+  lines on top, dropped keys, lost blocks and `[[links]]`. All are on at first. A note in
+  several rows is left out if one of them isn't ticked; it stays as it is, and out of the
+  backup. With none left to import, the main button is Open.
 - **Import the notes**, picked first: opens the folder, then imports them as Import all
   does (`import.md#notes`), with its tick Create a backup first.
 - **Only open the folder**: no note is changed; the status bar says that they aren't

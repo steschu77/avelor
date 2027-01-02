@@ -6,23 +6,26 @@
 
 import { registerAction, runAction } from '../core/actions.js';
 import { newEl } from '../core/dom.js';
+import { compareText } from '../core/format.js';
 import { rpcCall, rpcOn } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { showError, store } from '../model/state.js';
+import { checkButton, setCheck } from '../ui/check.js';
 import { iconEl } from '../ui/icons.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
 import { informActions } from '../ui/statusbar.js';
-import { backupTick, importReady } from './import/all-notes.js';
+import { backupTick, importNotes } from './import/all-notes.js';
 import { whenOpened } from './whose.js';
 import { sendEdits } from './workspace/vault.js';
 
 const SHOWN_KEYS = 4; // the keys and endings a row names
+const LISTED = 200; // the notes a row lists; of other files the host sends as many
 
 // The folder asked about: { path, new, start }, the host's words for it
 // (`switch_vault`) and whether the first screen shows it. null: none.
 let folder = null;
-// What is chosen on the page: what to do with the notes, whether a backup is
-// made first, and whether the notes that can't be imported are listed.
+// What is chosen on the page: what to do with the notes, the rows that aren't
+// ticked, whether a backup is made first, and the row whose files are listed.
 let chosen = null;
 let page = null; // its element, while there is a folder
 let fill = () => {}; // shows what is chosen on it
@@ -40,7 +43,7 @@ registerAction({
       replaceVaultPage(page);
     }
     folder = { ...picked, start };
-    chosen = { importing: true, backup: true, which: false };
+    chosen = { importing: true, without: new Set(), backup: true, which: null };
     store.setState({ folder: picked.path });
     if (folder.new === 'folder') look();
     else show(against([folder.new === 'home' ? t('folder.home') : t('folder.root'), t('folder.pick')], t('folder.look_anyway'), look));
@@ -126,85 +129,145 @@ rpcOn('survey', ({ path, ...at }) => {
 });
 
 function showFound(found) {
-  const files = found.others + found.yaml;
-  if (!found.notes && !found.own) {
+  const files = found.others.n + found.yaml.n;
+  if (!found.notes.length && !found.refused.length && !found.own.n) {
     const lines = [files ? t('folder.none', { n: files }) : t('folder.empty')];
     if (files && folder.start) lines.push(t('folder.none_papers'));
-    return show(against(lines, t('vault.open_anyway'), () => open(false, 0)));
+    return show(against(lines, t('vault.open_anyway'), () => open([])));
   }
   const title = head(t('folder.looked'));
   title.append(another());
-  const importable = found.ready > 0;
+  const importable = found.notes.length > 0;
   chosen.importing = importable;
   const main = newEl('div', 'folder__main');
-  const go = button('', () => open(chosen.importing, found.ready), 'btn--primary');
+  const go = button('', () => open(taken(found)), 'btn--primary');
+  const table = rows(found);
   const choices = importable ? choose(found) : { parts: [], fill() {} };
-  main.append(title, newEl('div', 'section-head', t('folder.found')), rows(found), ...choices.parts);
+  main.append(title, newEl('div', 'section-head', t('folder.found')), table.el, ...choices.parts);
   fill = () => {
-    go.textContent = chosen.importing ? t('folder.go_import', { n: found.ready }) : t('folder.go_open');
+    const n = taken(found).length;
+    go.textContent = n ? t('folder.go_import', { n }) : t('folder.go_open');
+    table.fill();
     choices.fill();
   };
   fill();
   show([main, foot(t('folder.settings_note'), go)]);
 }
 
-// What was found, a row for each that there is: what it is, and what becomes
-// of it.
-function rows(found) {
-  const el = newEl('div', 'folder__rows');
-  const row = (icon, what, meta, does, warns = false) => {
-    const line = newEl('div', 'list-row folder__row');
-    const words = newEl('span', 'folder__what');
-    words.append(newEl('span', 'row-title', what), ...(meta ? [newEl('span', 'meta', meta)] : []));
-    line.append(iconEl(icon), words, newEl('span', 'note', does));
-    line.classList.toggle('is-warning', warns);
-    el.append(line);
-    return line;
-  };
-  const some = names => names.slice(0, SHOWN_KEYS).join(' \u00B7 ');
-  if (found.notes) row('#i-note', t('folder.notes', { n: found.notes }), found.folders ? t('folder.in_folders', { n: found.folders }) : '', t('folder.notes_does', { n: found.notes }));
-  if (found.headed) row('#i-text-bullet-list-ltr', t('folder.headed', { n: found.headed }), some(found.keys), t('folder.headed_does'));
-  if (found.dropped) row('#i-warning', found.drops.join(', '), t('folder.in_notes', { n: found.dropped }), t('folder.drops_does'), true);
-  if (found.lost) row('#i-library', t('folder.lost', { n: found.lost }), '', t('folder.lost_does', { n: found.lost }));
-  if (found.links) row('#i-link', t('folder.links', { n: found.links }), t('folder.in_text'), t('folder.links_does', { n: found.links }));
-  if (found.refused.length) refused(row, found.refused);
-  if (found.own) row('#i-library', t('folder.own', { n: found.own }), '', t('folder.own_does', { n: found.own }));
-  if (found.yaml) row('#i-document', t('folder.yaml', { n: found.yaml }), '', t('folder.yaml_does', { n: found.yaml }));
-  if (found.others) row('#i-document-pdf', t('folder.others', { n: found.others }), some(found.kinds), t('folder.others_does', { n: found.others }));
-  if (found.unread) row('#i-folder', t('folder.unread', { n: found.unread }), '', t('folder.unread_does'), true);
-  return el;
+// The rows with a tick, and which of the notes that can be imported are in
+// each. A note may be in several: it is left out if one of them isn't ticked.
+const TICKED = {
+  headed: note => note.keys || note.drops,
+  dropped: note => note.drops,
+  lost: note => note.own,
+  links: note => note.links,
+};
+
+// The notes the main button imports.
+function taken({ notes }) {
+  if (!chosen.importing) return [];
+  const without = [...chosen.without].map(row => TICKED[row]);
+  return notes.filter(note => !without.some(isIn => isIn(note)));
 }
 
-// The notes that can't be imported, listed with why at a press.
-function refused(row, notes) {
-  const line = row('#i-warning', t('folder.refused', { n: notes.length }), '', `${t('folder.refused_does', { n: notes.length })} `, true);
-  const list = newEl('div', 'folder__which');
-  list.id = 'folder-refused';
-  list.append(...notes.map(({ path, why }) => {
-    const one = newEl('div');
-    one.append(newEl('span', 'mono', path), ' ', newEl('span', 'meta', why ?? t('notes.read_only')));
-    return one;
-  }));
-  const which = newEl('button', 'folder__which-btn');
-  which.type = 'button';
-  which.setAttribute('aria-controls', list.id);
-  const draw = () => {
-    which.textContent = chosen.which ? t('folder.hide_them') : t('folder.which');
-    which.setAttribute('aria-expanded', String(chosen.which));
-    list.hidden = !chosen.which;
+// The keys `notes` have in `field`, the most frequent first.
+function keysOf(notes, field) {
+  const often = new Map();
+  for (const note of notes) for (const key of note[field] ?? []) often.set(key, (often.get(key) ?? 0) + 1);
+  return [...often].sort(([a, n], [b, m]) => m - n || compareText(a, b)).map(([key]) => key);
+}
+
+// What was found, a row for each that there is: what it is, and what becomes
+// of it. Which files they are is listed at a press, one list at a time.
+function rows(found) {
+  const el = newEl('div', 'folder__rows');
+  const fills = [];
+  // `files`: { n, first }, of `first` what is said of one and its path.
+  const row = (name, icon, what, meta, does, files, warns = false) => {
+    const line = newEl('div', 'list-row folder__row');
+    const ticks = Object.hasOwn(TICKED, name);
+    const words = newEl(ticks ? 'label' : 'span', 'folder__what');
+    words.append(newEl('span', 'row-title', what), ...(meta ? [newEl('span', 'meta', meta)] : []));
+    const note = newEl('span', 'note', `${does} `);
+    line.append(ticks ? tick(name, words, line) : newEl('span'), iconEl(icon), words, note);
+    line.classList.toggle('is-warning', warns);
+    which(name, files, note, line);
+    el.append(line);
   };
-  which.addEventListener('click', () => {
-    chosen.which = !chosen.which;
-    draw();
+  const tick = (name, words, line) => {
+    const check = checkButton(() => {
+      if (!chosen.without.delete(name)) chosen.without.add(name);
+      fill();
+    });
+    check.id = `folder-${name}`;
+    words.htmlFor = check.id;
+    fills.push(() => {
+      const on = chosen.importing && !chosen.without.has(name);
+      setCheck(check, on, t('notes.take'));
+      check.disabled = !chosen.importing;
+      line.classList.toggle('is-out', !on);
+    });
+    return check;
+  };
+  const which = (name, { n, first }, note, line) => {
+    const list = newEl('div', 'folder__which');
+    list.id = `folder-which-${name}`;
+    const press = newEl('button', 'folder__which-btn');
+    press.type = 'button';
+    press.setAttribute('aria-controls', list.id);
+    press.addEventListener('click', () => {
+      chosen.which = chosen.which === name ? null : name;
+      fill();
+    });
+    fills.push(() => {
+      const on = chosen.which === name;
+      if (on && !list.hasChildNodes()) list.append(...listed(n, first()));
+      press.textContent = on ? t('folder.hide_them') : t('folder.which');
+      press.setAttribute('aria-expanded', String(on));
+      list.hidden = !on;
+    });
+    note.append(press);
+    line.append(list);
+  };
+  const some = names => names.slice(0, SHOWN_KEYS).join(' \u00B7 ');
+  const of = (notes, say = () => '') => ({ n: notes.length, first: () => notes.slice(0, LISTED).map(note => [note.path, say(note)]) });
+  const plain = ({ n, first }) => ({ n, first: () => first.map(path => [path, '']) });
+
+  const { notes, refused, folders, own, yaml, others, kinds, unread } = found;
+  const all = [...notes, ...refused];
+  const isIn = Object.fromEntries(Object.entries(TICKED).map(([name, test]) => [name, notes.filter(test)]));
+  const { headed, dropped, lost, links } = isIn;
+  if (all.length) row('notes', '#i-note', t('folder.notes', { n: all.length }), folders ? t('folder.in_folders', { n: folders }) : '', t('folder.notes_does', { n: all.length }), of(all));
+  if (headed.length) row('headed', '#i-text-bullet-list-ltr', t('folder.headed', { n: headed.length }), some(keysOf(headed, 'keys')), t('folder.headed_does'), of(headed, note => [...(note.keys ?? []), ...(note.drops ?? [])].join(', ')));
+  if (dropped.length) row('dropped', '#i-warning', keysOf(dropped, 'drops').join(', '), t('folder.in_notes', { n: dropped.length }), t('folder.drops_does'), of(dropped, note => note.drops.join(', ')), true);
+  if (lost.length) row('lost', '#i-library', t('folder.lost', { n: lost.length }), '', t('folder.lost_does', { n: lost.length }), of(lost));
+  if (links.length) {
+    const n = links.reduce((sum, note) => sum + note.links, 0);
+    row('links', '#i-link', t('folder.links', { n }), t('folder.in_notes', { n: links.length }), t('folder.links_does', { n }), of(links, note => t('folder.links', { n: note.links })));
+  }
+  if (refused.length) row('refused', '#i-warning', t('folder.refused', { n: refused.length }), '', t('folder.refused_does', { n: refused.length }), of(refused, ({ why }) => why ?? t('notes.read_only')), true);
+  if (own.n) row('own', '#i-library', t('folder.own', { n: own.n }), '', t('folder.own_does', { n: own.n }), plain(own));
+  if (yaml.n) row('yaml', '#i-document', t('folder.yaml', { n: yaml.n }), '', t('folder.yaml_does', { n: yaml.n }), plain(yaml));
+  if (others.n) row('others', '#i-document-pdf', t('folder.others', { n: others.n }), some(kinds), t('folder.others_does', { n: others.n }), plain(others));
+  if (unread.n) row('unread', '#i-folder', t('folder.unread', { n: unread.n }), '', t('folder.unread_does'), plain(unread), true);
+  return { el, fill: () => fills.forEach(one => one()) };
+}
+
+// The `files`, [path, what is said of it], and how many of the `n` aren't
+// among them.
+function listed(n, files) {
+  const lines = files.map(([path, say]) => {
+    const one = newEl('div');
+    one.append(newEl('span', 'mono', path), ' ', newEl('span', 'meta', say));
+    return one;
   });
-  draw();
-  line.lastChild.append(which);
-  line.append(list);
+  if (n > files.length) lines.push(newEl('div', 'meta', t('folder.more', { n: n - files.length })));
+  return lines;
 }
 
 // What to do with the notes, and the import's tick, off while none is
 // imported: choosing moves nothing.
-function choose() {
+function choose(found) {
   const ways = newEl('div', 'folder__ways');
   ways.setAttribute('role', 'group');
   ways.setAttribute('aria-label', t('folder.ways'));
@@ -228,15 +291,16 @@ function choose() {
     parts: [ways, options],
     fill() {
       const { importing, backup } = chosen;
+      const copies = taken(found).length > 0;
       tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', String(importing === (i === 0))));
       if (folder.new !== 'folder') return; // nothing lies beside the home folder or a drive
       const focused = options.contains(document.activeElement);
-      const tick = backupTick(folder.path, backup && importing, () => {
+      const tick = backupTick(folder.path, backup && copies, () => {
         chosen.backup = !chosen.backup;
         fill();
       });
-      tick.classList.toggle('is-off', !importing);
-      tick.querySelector('.check').disabled = !importing;
+      tick.classList.toggle('is-off', !copies);
+      tick.querySelector('.check').disabled = !copies;
       options.replaceChildren(tick);
       if (focused) tick.querySelector('.check').focus({ preventScroll: true });
     },
@@ -244,18 +308,19 @@ function choose() {
 }
 
 // ----------------------------------------------------------------------------
-// Open the folder, which makes it a vault; once it is open and read, its notes
-// are imported (`importing`), or the status bar says that they aren't.
-function open(importing, ready) {
+// Open the folder, which makes it a vault; once it is open and read, `notes` of
+// it are imported, or the status bar says that none are.
+function open(notes) {
   const { path } = folder;
   const backup = chosen.backup && folder.new === 'folder';
+  const waiting = !!page.querySelector('.folder__way'); // there are notes to import
   const controls = [...page.querySelectorAll('button')].filter(el => !el.disabled);
   controls.forEach(el => { el.disabled = true; });
   sendEdits();
   rpcCall('switch_vault', { path, sure: true }).then(({ path: opening }) => {
     whenOpened(() => {
-      if (importing) return importReady(backup);
-      if (ready) informActions(t('folder.opened', { folder: store.getState().vault_name }), [{ label: t('notes.all'), run: () => runAction('notes.import_all') }]);
+      if (notes.length) return importNotes(new Set(notes.map(note => note.path)), backup);
+      if (waiting) informActions(t('folder.opened', { folder: store.getState().vault_name }), [{ label: t('notes.all'), run: () => runAction('notes.import_all') }]);
     }, opening);
   }).catch(e => {
     controls.forEach(el => { el.disabled = false; });

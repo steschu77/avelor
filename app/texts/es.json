@@ -1394,7 +1394,6 @@
     "one": "en {n} nota",
     "other": "en {n} notas"
   },
-  "folder.in_text": "en el texto",
   "folder.links": {
     "one": "{n} [[enlace]]",
     "other": "{n} [[enlaces]]"
@@ -1417,6 +1416,7 @@
     "one": "Otro programa quitó sus líneas «avelor», y con ellas su propia clasificación, su estrella y su lugar en el archivo.",
     "other": "Otro programa quitó sus líneas «avelor», y con ellas su propia clasificación, su estrella y su lugar en el archivo."
   },
+  "folder.more": "y {n} más",
   "folder.none": {
     "one": "No contiene notas: su único archivo no es Markdown.",
     "other": "No contiene notas: ninguno de sus {n} archivos es Markdown."
@@ -1902,6 +1902,7 @@
   },
   "notes.read_only": "El archivo es de solo lectura",
   "notes.refused": "Estos no se pueden importar:",
+  "notes.take": "Importar",
   "notes.yaml": {
     "one": "{n} archivo YAML queda fuera, porque puede ser de otro programa. Se importa en su tarjeta.",
     "other": "{n} archivos YAML quedan fuera, porque pueden ser de otros programas. Se importan en sus tarjetas."

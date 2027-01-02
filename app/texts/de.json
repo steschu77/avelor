@@ -1328,7 +1328,6 @@
     "one": "in {n} Notiz",
     "other": "in {n} Notizen"
   },
-  "folder.in_text": "im Text",
   "folder.links": {
     "one": "{n} [[Link]]",
     "other": "{n} [[Links]]"
@@ -1351,6 +1350,7 @@
     "one": "Ein anderes Programm hat ihre „avelor“-Zeilen entfernt, und mit ihnen die eigene Klassifizierung, den Stern und den Platz im Archiv.",
     "other": "Ein anderes Programm hat ihre „avelor“-Zeilen entfernt, und mit ihnen die eigene Klassifizierung, den Stern und den Platz im Archiv."
   },
+  "folder.more": "und {n} weitere",
   "folder.none": {
     "one": "Es sind keine Notizen darin: Die einzige Datei ist kein Markdown.",
     "other": "Es sind keine Notizen darin: Keine der {n} Dateien ist Markdown."
@@ -1836,6 +1836,7 @@
   },
   "notes.read_only": "Die Datei ist schreibgeschützt",
   "notes.refused": "Diese lassen sich nicht importieren:",
+  "notes.take": "Diese importieren",
   "notes.yaml": {
     "one": "{n} YAML-Datei bleibt aus, weil sie zu einem anderen Programm gehören kann. Sie lässt sich auf ihrer Karte importieren.",
     "other": "{n} YAML-Dateien bleiben aus, weil sie zu einem anderen Programm gehören können. Sie lassen sich auf ihren Karten importieren."

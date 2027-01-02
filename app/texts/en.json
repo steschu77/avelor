@@ -1328,7 +1328,6 @@
     "one": "in {n} note",
     "other": "in {n} notes"
   },
-  "folder.in_text": "in the text",
   "folder.links": {
     "one": "{n} [[link]]",
     "other": "{n} [[links]]"
@@ -1351,6 +1350,7 @@
     "one": "Another program took its “avelor” lines, and with them its own classification, star and place in the archive.",
     "other": "Another program took their “avelor” lines, and with them their own classification, star and place in the archive."
   },
+  "folder.more": "and {n} more",
   "folder.none": {
     "one": "There are no notes in it: its one file isn’t markdown.",
     "other": "There are no notes in it: none of its {n} files is markdown."
@@ -1836,6 +1836,7 @@
   },
   "notes.read_only": "The file is read-only",
   "notes.refused": "These can’t be imported:",
+  "notes.take": "Import them",
   "notes.yaml": {
     "one": "{n} YAML file is left out, as it may belong to another program. Import it on its card.",
     "other": "{n} YAML files are left out, as they may belong to another program. Import them on their cards."

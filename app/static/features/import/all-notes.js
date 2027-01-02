@@ -19,6 +19,7 @@ import { informUndoable } from '../../ui/statusbar.js';
 let open = false; // whether what it does is shown
 let importing = false;
 let backup = true; // whether the files are copied first
+let without = new Set(); // the lines that aren't ticked: 'own', 'drops'
 let redraw = () => {};
 
 // The files not imported yet: the markdown ones that can be, those that
@@ -55,6 +56,7 @@ export function fillNotes(part, render) {
 function show(on) {
   open = on;
   backup = true;
+  without = new Set();
   redraw();
 }
 
@@ -70,14 +72,16 @@ function summary(ready, refused, yaml) {
   const drops = new Map(); // key -> how many files
   for (const { import: { drops: keys } } of ready) for (const key of keys) drops.set(key, (drops.get(key) ?? 0) + 1);
   const own = ready.filter(doc => doc.import.own).length;
+  // A file is left out if a line it is in isn't ticked.
+  const taken = ready.filter(doc => !(without.has('own') && doc.import.own) && !(without.has('drops') && doc.import.drops.length));
   const line = text => newEl('div', 'meta', text);
   const actions = newEl('div', 'vault__actions');
-  if (ready.length) actions.append(button(t('notes.go', { n: ready.length }), () => importAll(ready.map(doc => doc.doc_id), backup), importing));
+  if (ready.length) actions.append(button(t('notes.go', { n: taken.length }), () => importAll(taken.map(doc => doc.doc_id), backup), importing || !taken.length));
   actions.append(button(t('field.cancel'), () => show(false)));
   return [
     line(ready.length ? t('notes.intro') : t('notes.none')),
-    ...(own ? [line(t('notes.own', { n: own }))] : []),
-    ...(drops.size ? [line(t('notes.dropped')), rows([...drops].sort(([a], [b]) => compareText(a, b)).map(([key, n]) => [key, t('count.files', { n })]))] : []),
+    ...(own ? [tickLine('own', t('notes.own', { n: own }))] : []),
+    ...(drops.size ? [tickLine('drops', t('notes.dropped')), rows([...drops].sort(([a], [b]) => compareText(a, b)).map(([key, n]) => [key, t('count.files', { n })]))] : []),
     ...(yaml.length ? [line(t('notes.yaml', { n: yaml.length }))] : []),
     ...(refused.length ? [line(t('notes.refused')), rows(refused)] : []),
     ...(ready.length ? [backupTick(store.getState().vault_path, backup, () => {
@@ -86,6 +90,18 @@ function summary(ready, refused, yaml) {
     })] : []),
     actions,
   ];
+}
+
+// A line with the tick that has its files imported.
+function tickLine(name, text) {
+  const el = newEl('label', 'check-label');
+  const check = checkButton(() => {
+    if (!without.delete(name)) without.add(name);
+    redraw();
+  });
+  setCheck(check, !without.has(name), t('notes.take'));
+  el.append(check, newEl('span', 'meta', text));
+  return el;
 }
 
 // The tick Create a backup first, `on` or not, for the notes of the folder at
@@ -115,9 +131,9 @@ function rows(items) {
   return list;
 }
 
-// Import the markdown files that can be, `copyFirst` after a backup.
-export function importReady(copyFirst) {
-  importAll(waitingFiles().ready.map(doc => doc.doc_id), copyFirst);
+// Import the files at `paths`, a Set, that can be, `copyFirst` after a backup.
+export function importNotes(paths, copyFirst) {
+  importAll(waitingFiles().ready.filter(doc => paths.has(doc.path)).map(doc => doc.doc_id), copyFirst);
 }
 
 function importAll(ids, copyFirst) {

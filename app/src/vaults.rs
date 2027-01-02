@@ -553,7 +553,7 @@ mod tests {
         fs::write(folder.join("a.md"), "x").unwrap();
         let args = json!({ "path": folder });
         let sent = h.call_waiting("survey_folder", args.clone());
-        assert_eq!(reply(&sent)["ok"]["ready"], 1);
+        assert_eq!(reply(&sent)["ok"]["notes"], json!([{ "path": "a.md" }]));
         assert!(h.app.vaults.survey.is_none());
 
         // The second ends the first, and one without a folder the second.

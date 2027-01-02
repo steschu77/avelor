@@ -121,7 +121,8 @@ model.
   imported yet" and in Go to, takes every markdown file (`import_notes`). It
   says first what it does: how many files, which keys are dropped and in how many
   files, and which files can't be imported and why. YAML files are left out, as
-  they may belong to another program, which may refuse the block. It is a job,
+  they may belong to another program, which may refuse the block. Files that lose a
+  key or lost their block have a tick there, which leaves them out. It is a job,
   "Importing notes", writing for 40 ms at a time so the window stays usable;
   stopped, it keeps what it imported. All of it is one step to undo.
 - **With a folder just picked**, the page Your notes says the same before the folder is

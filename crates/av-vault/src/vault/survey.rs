@@ -3,6 +3,7 @@
 //! notes. It is read as the indexing reads it, and nothing is written.
 
 use std::collections::{HashMap, HashSet};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
 use av_utils::error::{Error, Result};
@@ -13,50 +14,77 @@ use super::{parse_file, read_file};
 use crate::document::{Document, FileFormat};
 
 // ----------------------------------------------------------------------------
-/// What a folder holds. A file is in one of `notes`, `own`, `yaml` and
-/// `others`.
+/// What a folder holds. A file is in one of `notes`, `refused`, `own`, `yaml`
+/// and `others`.
 #[derive(Debug, Default, Serialize)]
 pub struct Survey {
-    /// The markdown files that aren't Avelor's, those `refused` among them.
-    notes: usize,
-    /// How many folders they are in, the surveyed one not counted.
-    folders: usize,
-    /// The notes the import takes.
-    ready: usize,
-    /// Of those, the ones with lines on top, and the keys there that stay,
-    /// the most frequent first.
-    headed: usize,
-    keys: Vec<String>,
-    /// The notes that lose a key with the import, and those keys, the most
-    /// frequent first.
-    dropped: usize,
-    drops: Vec<String>,
-    /// The notes that were Avelor's before, and lost their block.
-    lost: usize,
-    /// The `[[links]]` in the notes.
-    links: usize,
+    /// The markdown files the import takes.
+    notes: Vec<Note>,
+    /// Those it can't.
     refused: Vec<Refused>,
+    /// How many folders both are in, the surveyed one not counted.
+    folders: usize,
     /// The files that are Avelor's.
-    own: usize,
+    own: Listed,
     /// The YAML files that aren't.
-    yaml: usize,
+    yaml: Listed,
     /// The files Avelor doesn't read, and their endings, the most frequent
     /// first.
-    others: usize,
+    others: Listed,
     kinds: Vec<String>,
     /// The folders that can't be read.
-    unread: usize,
+    unread: Listed,
+}
+
+// ----------------------------------------------------------------------------
+/// A note the import takes, all of them named: the page leaves out those the
+/// user doesn't want.
+#[derive(Debug, Serialize)]
+pub struct Note {
+    /// Its path in the folder, as its entity has it once the folder is open.
+    path: String,
+    /// The keys on top that stay, and those the import drops.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    keys: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    drops: Vec<String>,
+    /// Whether it was Avelor's before, and lost its block.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    own: bool,
+    /// The `[[links]]` in it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    links: Option<NonZeroUsize>,
 }
 
 // ----------------------------------------------------------------------------
 /// A note the import can't take.
 #[derive(Debug, Serialize)]
 pub struct Refused {
-    /// Its path in the folder.
     path: String,
     /// What is wrong with it; none for a read-only file.
     #[serde(skip_serializing_if = "Option::is_none")]
     why: Option<String>,
+}
+
+// ----------------------------------------------------------------------------
+/// How many files there are, and the first of them: a home folder holds
+/// hundreds of thousands.
+#[derive(Debug, Default, Serialize)]
+pub struct Listed {
+    n: usize,
+    first: Vec<String>,
+}
+
+impl Listed {
+    const FIRST: usize = 200;
+
+    // ------------------------------------------------------------------------
+    fn add(&mut self, path: &Path) {
+        self.n += 1;
+        if self.first.len() < Self::FIRST {
+            self.first.push(path.to_string_lossy().into_owned());
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -76,12 +104,16 @@ pub fn survey(
     mut on_progress: impl FnMut(Surveyed) -> IndexControl,
 ) -> Result<Survey> {
     let mut at = Surveyed { found: 0, read: 0 };
-    let mut others = Tally::default();
+    let mut others = Listed::default();
+    let mut kinds = Tally::default();
     let walked = walk_until(root, &mut |met| {
         match met {
             Met::File(FileFormat::Markdown) => at.found += 1,
             Met::File(FileFormat::YAML) | Met::Folder => {}
-            Met::Other(path) => others.add(&ending(path)),
+            Met::Other(path) => {
+                others.add(path);
+                kinds.add(&ending(path));
+            }
         }
         on_progress(at)
     });
@@ -94,14 +126,11 @@ pub fn survey(
         });
     }
 
-    let mut count = Count {
-        survey: Survey {
-            others: others.total(),
-            unread: failed.len(),
-            ..Survey::default()
-        },
-        ..Count::default()
-    };
+    let mut unread = Listed::default();
+    for (path, _) in &failed {
+        unread.add(path.strip_prefix(root).unwrap_or(path));
+    }
+    let mut count = Count::default();
     for file in files {
         let markdown = file.format == FileFormat::Markdown;
         count.add(file);
@@ -112,9 +141,9 @@ pub fn survey(
     }
     Ok(Survey {
         folders: count.folders.len(),
-        keys: count.keys.most_first(),
-        drops: count.drops.most_first(),
-        kinds: others.most_first(),
+        others,
+        kinds: kinds.most_first(),
+        unread,
         ..count.survey
     })
 }
@@ -143,11 +172,6 @@ impl Tally {
     }
 
     // ------------------------------------------------------------------------
-    fn total(&self) -> usize {
-        self.0.values().sum()
-    }
-
-    // ------------------------------------------------------------------------
     /// The names, the most frequent first, without the empty one.
     fn most_first(self) -> Vec<String> {
         let mut names: Vec<_> = self.0.into_iter().collect();
@@ -163,8 +187,6 @@ impl Tally {
 struct Count {
     survey: Survey,
     folders: HashSet<PathBuf>,
-    keys: Tally,
-    drops: Tally,
 }
 
 impl Count {
@@ -178,14 +200,12 @@ impl Count {
             format,
             ..
         } = found;
-        let note = format == FileFormat::Markdown;
-        let folder = local.parent().unwrap_or(Path::new("")).to_path_buf();
-        let name = local.to_string_lossy().to_string();
+        let name = local.to_string_lossy().into_owned();
         let doc = if local.to_str().is_none() {
             Err("its name isn't valid Unicode".to_string())
         } else {
             read_file(&path)
-                .map(|file| parse_file(path, local, readonly, format, file).doc)
+                .map(|file| parse_file(path, local.clone(), readonly, format, file).doc)
                 .map_err(|e| e.to_string())
         };
         // Avelor's own, unless its block can't be read.
@@ -193,47 +213,43 @@ impl Count {
             && !doc.is_foreign()
             && doc.error().is_none()
         {
-            self.survey.own += 1;
-            return;
+            return self.survey.own.add(&local);
         }
-        if !note {
-            self.survey.yaml += 1;
-            return;
+        if format != FileFormat::Markdown {
+            return self.survey.yaml.add(&local);
         }
-        self.survey.notes += 1;
-        if !folder.as_os_str().is_empty() {
-            self.folders.insert(folder);
+        if let Some(folder) = local.parent().filter(|it| !it.as_os_str().is_empty()) {
+            self.folders.insert(folder.to_path_buf());
         }
-        let why = match doc {
-            Ok(doc) => self.note(&doc, readonly).err(),
-            Err(why) => Some(Some(why)),
+        let taken = match doc {
+            Ok(doc) => taken(&doc, readonly),
+            Err(why) => Err(Some(why)),
         };
-        if let Some(why) = why {
-            self.survey.refused.push(Refused { path: name, why });
+        match taken {
+            Ok(note) => self.survey.notes.push(Note { path: name, ..note }),
+            Err(why) => self.survey.refused.push(Refused { path: name, why }),
         }
     }
+}
 
-    // ------------------------------------------------------------------------
-    /// Count what the import makes of the note `doc`, or why it can't take
-    /// it, as `Refused` has it.
-    fn note(&mut self, doc: &Document, readonly: bool) -> std::result::Result<(), Option<String>> {
-        self.survey.links += wiki_links(doc.content());
-        let adoption = doc
-            .adoption()
-            .ok_or_else(|| doc.error().map(|e| e.to_string()))?
-            .map_err(Some)?;
-        if readonly {
-            return Err(None);
-        }
-        let survey = &mut self.survey;
-        survey.ready += 1;
-        survey.headed += usize::from(!(adoption.keeps.is_empty() && adoption.drops.is_empty()));
-        survey.dropped += usize::from(!adoption.drops.is_empty());
-        survey.lost += usize::from(adoption.own);
-        adoption.keeps.iter().for_each(|key| self.keys.add(key));
-        adoption.drops.iter().for_each(|key| self.drops.add(key));
-        Ok(())
+// ----------------------------------------------------------------------------
+/// What the import makes of the note `doc`, its path left empty, or why it
+/// can't take it, as `Refused` has it.
+fn taken(doc: &Document, readonly: bool) -> std::result::Result<Note, Option<String>> {
+    let adoption = doc
+        .adoption()
+        .ok_or_else(|| doc.error().map(|e| e.to_string()))?
+        .map_err(Some)?;
+    if readonly {
+        return Err(None);
     }
+    Ok(Note {
+        path: String::new(),
+        keys: adoption.keeps,
+        drops: adoption.drops,
+        own: adoption.own,
+        links: NonZeroUsize::new(wiki_links(doc.content())),
+    })
 }
 
 // ----------------------------------------------------------------------------
@@ -331,11 +347,17 @@ mod tests {
         };
         assert!(path == "Bad.md" && why.is_some());
         let want = "\
-notes: 6\nfolders: 1\nready: 5
-headed: 4\nkeys:\n- tags\n- created\n- title\n- via
-dropped: 2\ndrops:\n- email\n- date\n- task
-lost: 1\nlinks: 3\nrefused: []\nown: 1\nyaml: 1
-others: 3\nkinds:\n- pdf\nunread: 0\n";
+notes:
+- path: Home/Internet.md\n  keys:\n  - tags\n  drops:\n  - email\n  links: 2
+- path: Home/Lease.md\n  keys:\n  - tags\n  - created\n  links: 1
+- path: Lost.md\n  keys:\n  - title\n  - via\n  own: true
+- path: Plain.md
+- path: Soup.md\n  drops:\n  - email\n  - task\n  - date
+refused: []\nfolders: 1
+own:\n  n: 1\n  first:\n  - Own.md
+yaml:\n  n: 1\n  first:\n  - data.yaml
+others:\n  n: 3\n  first:\n  - Home/plan.PDF\n  - LICENSE\n  - scan.pdf
+kinds:\n- pdf\nunread:\n  n: 0\n  first: []\n";
         let found = serde_yaml_ng::to_string(&found).unwrap();
         assert_eq!(found.replace('\\', "/"), want);
         // Found first, then read.
@@ -346,22 +368,38 @@ others: 3\nkinds:\n- pdf\nunread: 0\n";
     }
 
     // ------------------------------------------------------------------------
-    /// What is said before is what the import then does.
+    /// What is said before is what the import then does, to the notes of the
+    /// same paths.
     #[test]
-    fn the_import_takes_the_notes_counted_as_ready() {
+    fn the_import_takes_the_notes_named() {
         let root = folder(&FILES);
         let found = survey(&root, |_| IndexControl::Continue).unwrap();
         let mut index = Index::build(&root);
         let foreign = index.all().iter().filter(|entry| {
             entry.doc().is_foreign() && entry.doc().format() == FileFormat::Markdown
         });
-        let ids: Vec<Id> = foreign.map(|entry| entry.doc().id()).collect();
-        assert_eq!(ids.len(), found.notes);
+        let all: Vec<(Id, String)> = foreign
+            .map(|entry| (entry.doc().id(), entry.local().display().to_string()))
+            .collect();
+        assert_eq!(all.len(), found.notes.len() + found.refused.len());
         let mut changes = Changes::default();
-        let outcomes = ids.iter().map(|id| index.import_note(id, &mut changes));
-        let imported = outcomes.filter(|made| matches!(made, Ok(SaveOutcome::Saved)));
-        assert_eq!(imported.count(), found.ready);
+        let imported = all.iter().filter(|(id, _)| {
+            let made = index.import_note(id, &mut changes);
+            matches!(made, Ok(SaveOutcome::Saved))
+        });
+        let mut imported: Vec<&str> = imported.map(|(_, path)| &path[..]).collect();
+        imported.sort_unstable();
+        let named: Vec<&str> = found.notes.iter().map(|note| &note.path[..]).collect();
+        assert_eq!(imported, named);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_long_list_ends() {
+        let mut files = Listed::default();
+        (0..=Listed::FIRST).for_each(|i| files.add(Path::new(&i.to_string())));
+        assert_eq!((files.n, files.first.len()), (201, 200));
     }
 
     // ------------------------------------------------------------------------
