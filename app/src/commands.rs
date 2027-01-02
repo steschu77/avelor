@@ -369,6 +369,7 @@ const COMMANDS: &[Command] = &[
         c.with(|app, req, a: OfAccount| accounts::remove_account(app, req, a.account))
     }),
     // AI accounts (`ai`).
+    command("check_ai", |c| c.with(ai::check_ai)),
     in_vault("connect_ai", |c| {
         c.with(|app, req, a: ConnectAi| {
             let target = match (a.account, a.provider) {

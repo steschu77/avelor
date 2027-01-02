@@ -490,6 +490,8 @@ pub struct ModelInfo {
     pub context_window: Option<u64>,
     /// Output limit in tokens, where the provider tells.
     pub max_output: Option<u64>,
+    /// Whether it reads images, where the provider tells.
+    pub images: Option<bool>,
 }
 
 #[cfg(test)]

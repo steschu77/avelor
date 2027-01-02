@@ -187,7 +187,7 @@ flowchart LR
 
 Three variants: plain (`run`), with ordered progress callbacks
 (`run_with_progress`), and superseding per channel (`run_superseding`;
-channels `connect_ai`, `google_client`, `email_preview`, `search`,
+channels `check_ai`, `connect_ai`, `google_client`, `email_preview`, `search`,
 `search_go_to`); continuations are
 `FnOnce(&mut App, T)`. `run_on_catalog` and `run_superseding_on_catalog`
 run the work on the catalog's thread instead, after the changes queued
@@ -731,6 +731,7 @@ nothing imports `app.js`.
 | `features/workspace/models.js` | the models features pick: the AI providers, `aiModelOf`, the picker (`aiModelPicker`), `aiMissingHint`; its way to the AI models page is the `models.open` action |
 | `features/workspace/sources-page.js`, `features/workspace/source-shown.js`, `features/workspace/folders.js` | the Sources page (`ui.md#sources`) and what it has selected; the cards and panes of the folder watches, with their types |
 | `features/workspace/trash.js` | the Trash page |
+| `features/workspace/ai-offer.js` | the AI offer (`accounts.md#ai-offer`): the example, the answer, and what it sets up |
 | `features/workspace/accounts.js`, `features/workspace/google-accounts.js`, `features/workspace/ai-accounts.js`, `features/workspace/client.js` | the accounts: what both kinds share (the last failed call, Disconnect); Google's cards and panes, on the Sources page (a calendar's Work of); the AI models page, with the providers' cards and panes; the user's own Google client |
 | `features/import/files.js`, `features/import/scans.js`, `features/import/email.js` | Import's menu; Import scans; Fetch email, also on a folder of emails, and an account's email auto-sync |
 | `features/import/notes.js`, `features/import/all-notes.js` | Import on the card of a file not imported yet, and Import all on the Vault page (`import.md#notes`) |

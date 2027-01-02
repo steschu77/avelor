@@ -1,5 +1,5 @@
-//! AI accounts' commands (api.md#ai): check and store a key or an
-//! address, list the models, keep the offered models and settings; and what
+//! AI accounts' commands (api.md#ai): check a key or an address, and store
+//! it, list the models, keep the offered models and settings; and what
 //! using an account cost (`account_used`). The accounts themselves:
 //! `ai::accounts`.
 
@@ -39,7 +39,8 @@ pub fn post(app: &App, id: Id) {
 }
 
 // ----------------------------------------------------------------------------
-/// One model of the answers to `connect_ai` and `list_ai_models`.
+/// One model of the answers to `check_ai`, `connect_ai` and
+/// `list_ai_models`.
 #[derive(Serialize)]
 struct ModelEntry {
     id: String,
@@ -47,6 +48,9 @@ struct ModelEntry {
     context_window: Option<u64>,
     /// USD per million tokens; `None` if unknown.
     price: Option<PriceEntry>,
+    /// Whether it reads images, scans among them; `None` if the provider
+    /// doesn't tell.
+    images: Option<bool>,
 }
 
 // ----------------------------------------------------------------------------
@@ -58,7 +62,7 @@ struct Connected {
 }
 
 // ----------------------------------------------------------------------------
-/// `list_ai_models`' answer.
+/// The answer to `check_ai` and `list_ai_models`.
 #[derive(Serialize)]
 struct Models {
     models: Vec<ModelEntry>,
@@ -75,6 +79,7 @@ fn list_models_of(client: &Client, cancel: &Cancel) -> Result<Vec<ModelEntry>> {
             id: model.id,
             name: model.name,
             context_window: model.context_window,
+            images: model.images,
         })
         .collect())
 }
@@ -149,6 +154,78 @@ fn error_text(provider: Provider, address: &str, err: &Error) -> Option<Text> {
 }
 
 // ----------------------------------------------------------------------------
+/// The key a new account of `provider` starts with: the one `typed`, else
+/// the environment's (accounts.md#env-keys).
+fn first_key(app: &App, provider: Provider, typed: Option<String>) -> Option<Key> {
+    let typed = typed.map(|key| key.trim().to_string());
+    match typed.filter(|key| !key.is_empty()) {
+        Some(key) => Some(Key::Stored(key)),
+        None => app.env_keys.key(provider),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The `address` given, as it is stored; `None` for a blank one.
+fn given_address(address: Option<String>) -> Option<String> {
+    let address = address.filter(|address| !address.trim().is_empty())?;
+    Some(av_llm::base_url(&address))
+}
+
+// ----------------------------------------------------------------------------
+/// Answer that the provider's key is missing.
+fn ask_for_key(req: Req) {
+    let arg = "key".to_string();
+    req.fail(Error::InvalidArgument { arg }, Text::new("ai.enter_key"));
+}
+
+// ----------------------------------------------------------------------------
+/// `check_ai`'s arguments.
+#[derive(Deserialize)]
+pub struct Check {
+    provider: Provider,
+    #[serde(default)]
+    key: Option<String>,
+    #[serde(default)]
+    address: Option<String>,
+}
+
+// ----------------------------------------------------------------------------
+/// `check_ai {provider, key?, address?}`: the models a new account of
+/// `provider` would have, listed as `connect_ai` lists them, with nothing
+/// stored: the AI offer asks before there is an account
+/// (accounts.md#ai-offer). A newer one supersedes a running one.
+pub fn check_ai(app: &mut App, req: Req, check: Check) {
+    let provider = check.provider;
+    let key = first_key(app, provider, check.key);
+    if provider.spec().needs_key && key.is_none() {
+        return ask_for_key(req);
+    }
+    let address = given_address(check.address);
+    let address = address.unwrap_or_else(|| provider.spec().default_url.to_string());
+    let client = accounts::candidate(provider, key.map(|k| k.text().to_string()), &address);
+
+    let op = Id::generate();
+    log::info!("Check AI {op}: {provider} at {address}");
+    let work = move |cancel: &Cancel| list_models_of(&client, cancel);
+    app.run_superseding(
+        "check_ai",
+        &op.to_string(),
+        work,
+        move |_, result| match result {
+            Ok(models) => {
+                log::info!("Check AI {op}: {} models", models.len());
+                req.ok(Models { models });
+            }
+            Err(e) => {
+                let message = check_error(provider, &address, &e);
+                log::info!("Check AI {op}: {message}");
+                req.fail(e, message);
+            }
+        },
+    );
+}
+
+// ----------------------------------------------------------------------------
 /// `connect_ai {account?, provider?, key?, address?}`: check a key or an
 /// address by listing the models with it, and only then store it for `target`,
 /// `account` or else a new one of `provider`; what is left out stays as it is. Without a key on either, the environment's is taken
@@ -173,14 +250,13 @@ pub fn connect_ai(
         ConnectTo::New(provider) => (None, provider),
     };
     let has_key = account.is_some_and(|account| account.has_key());
-    let key = match key.map(|key| key.trim().to_string()) {
-        Some(key) if !key.is_empty() => Some(Key::Stored(key)),
-        _ if has_key => None,
-        _ => app.env_keys.key(provider),
+    let typed = key.filter(|key| !key.trim().is_empty());
+    let key = if has_key && typed.is_none() {
+        None
+    } else {
+        first_key(app, provider, typed)
     };
-    let address = address
-        .filter(|address| !address.trim().is_empty())
-        .map(|address| av_llm::base_url(&address));
+    let address = given_address(address);
 
     // Checked with what is new, and the account's own for the rest.
     let check_address = match (&address, account) {
@@ -196,8 +272,7 @@ pub fn connect_ai(
         }
     };
     if provider.spec().needs_key && !has_key && key.is_none() {
-        let arg = "key".to_string();
-        return req.fail(Error::InvalidArgument { arg }, Text::new("ai.enter_key"));
+        return ask_for_key(req);
     }
 
     let op = Id::generate();
@@ -435,6 +510,37 @@ mod tests {
         let sent = h.call_waiting("list_ai_models", json!({ "account": id }));
         assert_eq!(shape(&sent), ["account", "reply"]);
         assert_eq!(sent[1]["ok"]["models"].as_array().unwrap().len(), 2);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_check_lists_the_models_without_a_vault_and_stores_nothing() {
+        let mut h = Harness::new("ai-check");
+        let address = FakeOllama::new(&["gemma3:4b", "nomic-embed-text", "old", "qwen3:1.7b"])
+            .telling("gemma3:4b", &["completion", "vision"])
+            .telling("nomic-embed-text", &["embedding"])
+            .telling("qwen3:1.7b", &["completion", "tools"])
+            .start();
+        let args = json!({ "provider": "ollama", "address": address });
+        let sent = h.call_waiting("check_ai", args);
+
+        assert_eq!(shape(&sent), ["reply"]);
+        let models = sent[0]["ok"]["models"].as_array().unwrap();
+        let images: Vec<_> = (models.iter())
+            .map(|m| (m["id"].as_str().unwrap(), m["images"].as_bool()))
+            .collect();
+        assert_eq!(
+            images,
+            [
+                ("gemma3:4b", Some(true)),
+                ("old", None),
+                ("qwen3:1.7b", Some(false))
+            ]
+        );
+        assert!(h.app.ai.iter().next().is_none());
+
+        let sent = h.call("check_ai", json!({ "provider": "openai" }));
+        assert_eq!(shown(&sent[0]["err"]["text"]), "Enter the API key.");
     }
 
     // ------------------------------------------------------------------------

@@ -27,13 +27,15 @@ const UNLOAD_CHECKS: u32 = 50;
 const UNLOAD_WAIT: Duration = Duration::from_millis(100);
 
 // ----------------------------------------------------------------------------
-/// The pulled models, by name.
+/// The pulled models, by name, without those that say they can't chat
+/// (embedding models).
 pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>> {
     let tags: Value = send_json(client.request(cancel, Method::Get, "/api/tags"))?;
     let mut models: Vec<ModelInfo> = tags["models"]
         .as_array()
         .into_iter()
         .flatten()
+        .filter(|model| can(model, "completion") != Some(false))
         .map(|model| {
             let id = string(&model["name"]);
             let details = [
@@ -54,6 +56,7 @@ pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>>
                 name,
                 context_window: None,
                 max_output: None,
+                images: can(model, "vision"),
             }
         })
         .collect();
@@ -62,13 +65,20 @@ pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>>
 }
 
 // ----------------------------------------------------------------------------
-/// Whether `model` lists `tools` among its capabilities (`/api/show`; seen
-/// there, not documented).
+/// Whether `told`, a model as `/api/tags` or `/api/show` has it, lists
+/// `capability`; `None` from an Ollama that doesn't tell (seen in both, not
+/// documented in the first).
+fn can(told: &Value, capability: &str) -> Option<bool> {
+    let all = told["capabilities"].as_array()?;
+    Some(all.iter().any(|c| c == capability))
+}
+
+// ----------------------------------------------------------------------------
+/// Whether `model` takes tools (`/api/show`).
 pub(crate) fn takes_tools(client: &Client, cancel: &Cancel, model: &str) -> Result<bool> {
     let request = client.request(cancel, Method::Post, "/api/show");
     let shown: Value = send_json(request.json(&json!({ "model": model }))?)?;
-    let mut capabilities = shown["capabilities"].as_array().into_iter().flatten();
-    Ok(capabilities.any(|c| c == "tools"))
+    Ok(can(&shown, "tools") == Some(true))
 }
 
 // ----------------------------------------------------------------------------

@@ -28,6 +28,7 @@ import {
   AI_PROVIDERS, CLASSIFICATIONS, aiHost, aiModelOf, aiPickerWithHint, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
 } from './models.js';
 import { accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
+import { aiOffer } from './ai-offer.js';
 
 const AI_STATUS_LABELS = {
   connected: t('accounts.status.connected'),
@@ -291,6 +292,8 @@ function fillList() {
 }
 
 function fillDetail() {
+  // The offer's account is there before its picks are.
+  if (els.detail?.sending?.()) return;
   const selected = shownProvider();
   const key = selected ?? 'none';
   if (els.detail?.key !== key) {
@@ -301,10 +304,18 @@ function fillDetail() {
   els.detail.fill();
 }
 
+// Without a provider: the offer, then its account's pane.
 function noProvider() {
   const el = detailPane();
-  el.append(newEl('div', 'page-text', t('models.none_yet')));
-  return { el, fill: () => {} };
+  const offer = aiOffer({
+    done: (account, message) => {
+      setAccountError(message ? { account, message } : null);
+      showProvider(account);
+      render();
+    },
+  });
+  el.append(offer.el, newEl('div', 'page-text', t('models.none_yet')));
+  return { el, fill: () => {}, sending: offer.sending };
 }
 
 function aiCard({ id }) {

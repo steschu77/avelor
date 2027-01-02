@@ -357,6 +357,247 @@
   grid-template-columns: 1fr 1fr;
 }
 
+/* ===== the AI offer (features/workspace/ai-offer.js) ===== */
+.ai-offer {
+  container-type: inline-size;
+}
+
+.ai-offer__body {
+  max-width: 980px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ai-offer__example {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.ai-offer__letter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* the example on paper, its upper right corner folded over: the sheet is
+   drawn behind the text, cut off along the fold, and ::after is the flap */
+.mailed {
+  --fold: 24px;
+  position: relative;
+  isolation: isolate;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-card);
+  color: var(--c-ink);
+  font: 400 var(--fs-small)/1.4 var(--f-serif);
+}
+
+.mailed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+}
+
+.mailed::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--fold);
+  height: var(--fold);
+  background: linear-gradient(45deg, var(--c-card), color-mix(in srgb, var(--c-card) 82%, var(--c-ink-faint)) 49%, var(--c-ink-faint) 49% 51%, transparent 51%);
+  box-shadow: -1px 1px 3px var(--c-scrim);
+  clip-path: polygon(-6px -1px, 0 0, 100% 100%, calc(100% + 1px) calc(100% + 6px), -6px calc(100% + 6px));
+}
+
+.mailed__from {
+  padding-bottom: 7px;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-ink-mute);
+  font: 400 var(--fs-meta)/1.5 var(--f-chrome);
+}
+
+.mailed__from>b {
+  color: var(--c-ink);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.mailed__to {
+  margin: 9px 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  white-space: nowrap;
+}
+
+.mailed__about {
+  font-weight: 700;
+}
+
+.mailed__sums {
+  margin: 4px 0 9px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the sum to pay, under a rule */
+.mailed__sums> :nth-last-child(-n + 2) {
+  padding-top: 2px;
+  border-top: 1px solid var(--c-line);
+}
+
+.mailed__sums> :nth-child(even) {
+  text-align: right;
+}
+
+.ai-offer__table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 var(--fs-body)/1.4 var(--f-serif);
+}
+
+.ai-offer__table th {
+  padding: 0 16px 6px 0;
+  text-align: left;
+}
+
+.ai-offer__table td {
+  padding: 7px 12px 7px 0;
+  vertical-align: baseline;
+}
+
+.ai-offer__table tr+tr>td {
+  border-top: 1px solid var(--c-line);
+}
+
+.ai-offer__table td:first-child {
+  width: 60px;
+  white-space: nowrap;
+}
+
+.ai-offer__table td:nth-child(2) {
+  width: 34%;
+  color: var(--c-ink-mute);
+  white-space: nowrap;
+}
+
+.ai-offer__table td:last-child {
+  padding-right: 0;
+}
+
+/* how a result comes about, apart from the result itself */
+.ai-offer__why {
+  margin-left: 4px;
+  font-style: italic;
+}
+
+.ai-offer__table .chip {
+  margin-left: 4px;
+  padding-block: 0;
+  vertical-align: middle;
+}
+
+.ai-offer__table .chip+.chip {
+  margin-left: 0;
+}
+
+.ai-offer__table .chip>.icon {
+  width: 11px;
+  height: 11px;
+}
+
+.ai-offer__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ai-offer__choice {
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.ai-offer__choice>.icon {
+  width: 14px;
+  height: 14px;
+  color: var(--c-ink-mute);
+}
+
+.ai-offer__choice>.note {
+  grid-column: 2;
+}
+
+.ai-offer__choice[aria-pressed="true"] {
+  border-color: var(--c-ink);
+  box-shadow: inset 0 2px 0 var(--c-accent-line);
+}
+
+/* its room is kept, so choosing moves nothing */
+.ai-offer__part {
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ai-offer__way {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-offer__way .form-grid {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.ai-offer__way .form-field {
+  font: 400 var(--fs-small)/1.3 var(--f-chrome);
+}
+
+.ai-offer__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* the table says it too, and the answers come sooner */
+@container (max-width: 760px) {
+  .ai-offer__example {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ai-offer__letter {
+    display: none;
+  }
+}
+
+@container (max-width: 480px) {
+  .ai-offer__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ai-offer__table td:nth-child(2) {
+    white-space: normal;
+  }
+}
+
 /* the contacts merged into others, and Tidy up */
 .vault__merged,
 .vault__notes {

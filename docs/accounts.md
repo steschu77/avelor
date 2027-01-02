@@ -357,9 +357,9 @@ their tokens were issued to the one before: each signs in again.
 The open vault's Google accounts are on the Sources page (`ui.md#sources`;
 `features/workspace/google-accounts.js`), its AI providers on the next tab
 of Settings, AI models (`features/workspace/ai-accounts.js`): a list with a
-detail pane, which without a provider says what to add. Under the list, Which
-model does what has the vault's picks, its analysis's level and what runs by
-itself (`#model-choice`), and What AI may read sets the classification of what
+detail pane, which without a provider has the AI offer (`#ai-offer`). Under the
+list, Which model does what has the vault's picks, its analysis's level and
+what runs by itself (`#model-choice`), and What AI may read sets the classification of what
 has none of its own (`set_vault_settings`, `vault.md#vault-config`). A model picker opens the page
 (the action `models.open`). What both share is `features/workspace/accounts.js`.
 
@@ -428,6 +428,33 @@ has none of its own (`set_vault_settings`, `vault.md#vault-config`). A model pic
   and Esc cancels, but for one the host checks first: a key, an address,
   a watch's folder (`import.md#watch-panes`), which waits for its
   Save.
+
+## The AI offer <a id="ai-offer"></a>
+
+"Let AI help with your papers?": one answer that sets up the account, the
+three picks and the two switches (`#model-choice`). It stands on AI models as
+long as the vault has no AI provider (`features/workspace/ai-offer.js`,
+`aiOffer({ done })`, which doesn't know where it stands).
+
+- **The example**: one letter on paper, and what becomes of its title, its
+  date, its filing, a task, a scan and a question without and with AI, each
+  result with how it comes about. In a narrow pane the letter goes.
+- **On this PC**: asks the Ollama at its usual address for its models
+  (`check_ai`), and offers those that run here, no cloud tags
+  (`aiModelIsLocal`). One is picked for the analysis and the questions, one
+  for scans, out of those that don't say they can't read images; where only
+  one fits, it is picked. Scans can stay without text, and do where no model
+  reads them. Without Ollama or a model it says what to do, with Get Ollama…
+  and Look again.
+- **Read and analyse what comes in by itself**, ticked: Auto-read, if scans
+  are read, and Auto-analysis.
+
+Use AI sends `connect_ai`, `set_ai_settings` with the models offered, then
+`set_vault_settings` with the picks, the analysis at Medium. The offer stays
+until the last has answered, then the account's pane shows. If the first
+fails, nothing is stored and the offer says why; if a later one does, the
+account is there, its pane says why, and Which model does what shows what is
+missing.
 
 ## Model choice and the spend limit <a id="model-choice"></a>
 
@@ -500,6 +527,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 | H7 | A work calendar | a checked calendar's Work of → a contact, or Nobody → `editEntity(id, {calendar: {"work-of": …}})` | `edit_entities` → `Index::edit_entities` → `entity` | the row names the owner; the calendar's events show Work on their cards |
 | H8 | Your own client | the client on the connect pane or an account's → Save, or Load Google's file… → `set_google_client` / `load_google_client` | the file picked in a dialog (`sys::pick_file`) and read → `auth::check_client` on a worker → `google.client` written, the accounts' `OAuth` set → `google_client`, `ok` | Sign in with Google |
 | I1 | Add an AI provider | "AI provider" menu → draft pane → key or address → Save → `aiConnect` | `connect_ai {provider, key \| address}` (channel `connect_ai`) → models listed with the new values on a worker → only then stored in `.avelor/accounts/` (the key as `<id>.key`) → `account`, `ok {id, models}` | card with models |
+| I11 | The AI offer | AI models without a provider → On this PC → the models → Use AI | `check_ai {provider}` → `ok {models}`; `connect_ai {provider}`, `set_ai_settings {account, offered}`, `set_vault_settings {chat_model, reading, analysis}`, one after the other | the account's pane, the picks made |
 | I2 | Models, refresh, test | pane renders, Refresh, Test | `list_ai_models {account}` → `account` (Ollama: running?), `ok {models}` | — |
 | I3 | Offer a model | tick | `set_ai_settings {account, offered}` → `account`, `ok` | pickers offer it |
 | I8 | Pick a model | a feature's picker → `aiShowModels` → a model | `set_vault_settings {chat_model \| reading \| analysis}` → `vault_settings`, `ok` | the feature uses it; "Used by" names the feature |

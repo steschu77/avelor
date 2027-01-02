@@ -538,6 +538,9 @@ pub struct FakeOllama {
     turns: Vec<Value>,
     /// Its models take tools (`/api/show`).
     tools: bool,
+    /// What its list tells of a model's capabilities; of any other, as an
+    /// older Ollama, nothing.
+    told: Vec<(String, Vec<String>)>,
     /// The chat requests answered so far.
     served: AtomicUsize,
     hold: bool,
@@ -578,6 +581,14 @@ impl FakeOllama {
     pub fn with_tools(mut self, messages: &[Value]) -> Self {
         self.tools = true;
         self.turns = messages.to_vec();
+        self
+    }
+
+    // ------------------------------------------------------------------------
+    /// List `model` with `capabilities`.
+    pub fn telling(mut self, model: &str, capabilities: &[&str]) -> Self {
+        let capabilities = capabilities.iter().map(|c| c.to_string()).collect();
+        self.told.push((model.to_string(), capabilities));
         self
     }
 
@@ -663,7 +674,13 @@ impl FakeOllama {
             let models: Vec<Value> = self
                 .models
                 .iter()
-                .map(|name| json!({ "name": name, "details": {} }))
+                .map(|name| {
+                    let mut model = json!({ "name": name, "details": {} });
+                    if let Some((_, told)) = self.told.iter().find(|(told, _)| told == name) {
+                        model["capabilities"] = json!(told);
+                    }
+                    model
+                })
                 .collect();
             return write_json(&mut stream, &json!({ "models": models }));
         }

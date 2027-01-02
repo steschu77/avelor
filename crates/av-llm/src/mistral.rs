@@ -34,6 +34,7 @@ pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>>
                 id,
                 context_window: limit(&model["max_context_length"]),
                 max_output: None,
+                images: None,
             };
             (count(&model["created"]), info)
         })

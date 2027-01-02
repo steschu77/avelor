@@ -210,7 +210,7 @@ function aiIsLoopback(address) {
 // Whether `model` of `account` runs on this PC, as the host decides what
 // reaches it (`ai::policy::is_local`): an Ollama at a loopback address, not
 // one of its cloud tags.
-function aiModelIsLocal(account, model) {
+export function aiModelIsLocal(account, model) {
   const tag = model.includes(':') ? model.slice(model.lastIndexOf(':') + 1) : model;
   return !!aiProvider(account?.kind)?.local && aiIsLoopback(account.address)
     && tag !== 'cloud' && !tag.endsWith('-cloud');

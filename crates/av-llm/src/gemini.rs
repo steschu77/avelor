@@ -42,6 +42,7 @@ pub(crate) fn models(client: &Client, cancel: &Cancel) -> Result<Vec<ModelInfo>>
                 name: model["displayName"].as_str().unwrap_or(&id).to_string(),
                 context_window: limit(&model["inputTokenLimit"]),
                 max_output: limit(&model["outputTokenLimit"]),
+                images: None,
                 id,
             });
         }

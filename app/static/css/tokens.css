@@ -60,7 +60,7 @@
   --c-face-5: light-dark(oklch(0.9 0.04 245), oklch(0.38 0.04 245));
   --c-face-6: light-dark(oklch(0.9 0.04 290), oklch(0.38 0.04 290));
   --c-face-7: light-dark(oklch(0.9 0.04 335), oklch(0.38 0.04 335));
-  /* the shade over the app behind a dialog */
+  /* the shade over the app behind a dialog, and under a folded corner */
   --c-scrim: light-dark(rgba(22, 22, 26, 0.22), rgba(0, 0, 0, 0.5));
   --shadow-pop: inset 0 1px 0 light-dark(transparent, oklch(1 0 0 / 0.05)),
     0 10px 28px light-dark(rgba(0, 0, 0, .14), rgba(0, 0, 0, 0.5));
