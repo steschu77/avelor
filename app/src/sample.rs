@@ -22,6 +22,8 @@ use crate::texts::Text;
 use crate::vaults::{self, switch_vault_when_stopped};
 use crate::{clock, embedded, me, outside, vault_settings};
 
+pub(crate) mod ai;
+
 /// The day its story ends on, 2027-01-02, as days since 1970.
 const DAY: Date = Date::new(20_820);
 

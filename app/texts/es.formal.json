@@ -40,6 +40,7 @@
   "ai.offer.no_ollama": "Hace falta Ollama, que no está en marcha aquí. Instálelo o inícielo y vuelva a buscar.",
   "ai.offer.not_listed": "{model} no está entre los modelos de esta clave. Elija otro con «Cambiar…».",
   "ai.offer.note": "Una respuesta lo configura todo. Puede cambiarlo después en Modelos de IA.",
+  "ai.offer.sample_text": "Las cuentas, los modelos y el límite de gasto se copian de los papeles de Alex. Lo que gastó allí no cuenta aquí.",
   "ai.offer.title": "¿Quiere que la IA ayude con sus papeles?",
   "ai.pick_model": "Para {feature}, elija un modelo.",
   "ai.picked_account_gone": "Para {feature}, la cuenta del modelo elegido ya no existe; elija otro modelo.",

@@ -456,6 +456,9 @@ is no vault yet, for `setUpAi` to store.
   A proposed model reads images and PDFs and has a known price, which a limit
   needs (`#model-choice`). Use AI lists the key's models first (`check_ai`):
   with a key refused, or a model the key doesn't have, nothing is stored.
+- **As in Alex's papers**, first, if AI is set up in the sample
+  (`ui.md#the-sample`): its providers and models named, and no key to type
+  (`#sample-ai`).
 - **Read and analyse what comes in by itself**, ticked: Auto-read, if scans
   are read, and Auto-analysis.
 
@@ -465,6 +468,17 @@ limit is set before anything can use the account. The offer stays until the
 last has answered, then, on AI models, the account's pane shows. If the first fails, nothing
 is stored and the offer says why; if a later one does, the account is there,
 its pane says why, and Which model does what shows what is missing.
+
+### The sample's AI <a id="sample-ai"></a>
+
+AI set up in the sample can be taken along into the user's own vault
+(`sample/ai.rs`). `sample_ai` tells the page, which asks before that vault is made,
+the providers and models of the sample's picks that work; an account that is disconnected or has no key is left
+out, as are its picks. `take_sample_ai` copies the accounts they use, under new
+ids, the key and the spend limit with them, then sets the picks, the level and
+the two switches as the sample has them. What was spent in the sample stays
+there, as each vault counts for itself (`#spend-file`). If something can't be
+written, nothing is kept. The sample keeps its own accounts.
 
 ## Model choice and the spend limit <a id="model-choice"></a>
 

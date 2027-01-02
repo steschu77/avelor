@@ -839,6 +839,61 @@ impl AiAccounts {
     }
 
     // ------------------------------------------------------------------------
+    /// Add a copy of each of the accounts `ids` of `other`, with its settings
+    /// and its key but nothing spent; the copies' ids, by the account's. All of
+    /// them or none.
+    pub fn adopt(
+        &mut self,
+        other: &Self,
+        ids: impl Iterator<Item = Id>,
+    ) -> Result<BTreeMap<Id, Id>> {
+        let mut copies = BTreeMap::new();
+        for id in ids {
+            if copies.contains_key(&id) {
+                continue;
+            }
+            match other.get(id).and_then(|account| self.add_copy(account)) {
+                Ok(copy) => copies.insert(id, copy),
+                Err(e) => {
+                    self.forget(copies.values());
+                    return Err(e);
+                }
+            };
+        }
+        Ok(copies)
+    }
+
+    // ------------------------------------------------------------------------
+    fn add_copy(&mut self, account: &AiAccount) -> Result<Id> {
+        let mut copy = AiAccount::new(&self.folder, account.provider);
+        copy.settings = AiSettings {
+            connected: copy.settings.connected,
+            ..account.settings.clone()
+        };
+        copy.key = account.key.clone();
+        let saved = copy.save(&self.secrets);
+        let id = copy.id();
+        self.list.push(copy);
+        if let Err(e) = saved {
+            self.forget([id].iter());
+            return Err(e);
+        }
+        Ok(id)
+    }
+
+    // ------------------------------------------------------------------------
+    /// Take the accounts `ids` back, with their files and keys; what can't be
+    /// deleted is logged.
+    pub fn forget<'a>(&mut self, ids: impl Iterator<Item = &'a Id>) {
+        for id in ids {
+            let Ok(index) = self.index(*id) else { continue };
+            if let Err(e) = self.list.remove(index).remove(&self.secrets) {
+                log::warn!("Could not remove the AI account {id}: {e}");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// Change the settings of the account `id` with `f`, and save them; a
     /// failed save leaves them as they were.
     pub fn update(&mut self, id: Id, f: impl FnOnce(&mut AiSettings)) -> Result<()> {

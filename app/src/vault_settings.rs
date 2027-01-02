@@ -60,6 +60,42 @@ pub struct VaultSettings {
 }
 
 // ----------------------------------------------------------------------------
+/// Which model does what (accounts.md#model-choice), and what runs by itself.
+pub struct Picks {
+    chat_model: Option<ModelChoice>,
+    reading: Reading,
+    analysis: Analysis,
+}
+
+impl Picks {
+    // ------------------------------------------------------------------------
+    /// The models picked, the assistant's first.
+    pub fn models(&self) -> impl Iterator<Item = &ModelChoice> {
+        let [reading, analysis] = [&self.reading.model, &self.analysis.model];
+        [&self.chat_model, reading, analysis].into_iter().flatten()
+    }
+
+    // ------------------------------------------------------------------------
+    /// Each pick as `f` has it. What loses its model doesn't run by itself.
+    pub fn map(self, f: impl Fn(ModelChoice) -> Option<ModelChoice>) -> Self {
+        let (reading, analysis) = (self.reading, self.analysis);
+        let [reads, analyses] = [reading.model, analysis.model].map(|pick| pick.and_then(&f));
+        Self {
+            chat_model: self.chat_model.and_then(&f),
+            reading: Reading {
+                auto: reading.auto && reads.is_some(),
+                model: reads,
+            },
+            analysis: Analysis {
+                level: analysis.level,
+                auto: analysis.auto && analyses.is_some(),
+                model: analyses,
+            },
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// What the page gets (the `vault_settings` event).
 #[derive(Serialize)]
 struct SettingsMeta<'a> {
@@ -73,7 +109,7 @@ impl VaultSettings {
     // ------------------------------------------------------------------------
     /// The settings in `path`. A missing file is the defaults; so is one
     /// that doesn't read (logged), which stays as it is until the next save.
-    fn load(path: PathBuf) -> Self {
+    pub(crate) fn load(path: PathBuf) -> Self {
         let file = match fs::read_to_string(&path) {
             Ok(text) => serde_yaml_ng::from_str::<Option<SettingsFile>>(&text)
                 .unwrap_or_else(|e| {
@@ -103,6 +139,25 @@ impl VaultSettings {
     // ------------------------------------------------------------------------
     pub fn analysis(&self) -> &Analysis {
         &self.file.analysis
+    }
+
+    // ------------------------------------------------------------------------
+    pub fn picks(&self) -> Picks {
+        Picks {
+            chat_model: self.file.chat_model.clone(),
+            reading: self.file.reading.clone(),
+            analysis: self.file.analysis.clone(),
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    /// Put `picks` in place of the vault's, and save them.
+    pub fn set_picks(&mut self, picks: Picks) -> Result<()> {
+        self.update(|file| {
+            file.chat_model = picks.chat_model;
+            file.reading = picks.reading;
+            file.analysis = picks.analysis;
+        })
     }
 
     // ------------------------------------------------------------------------
@@ -191,7 +246,7 @@ pub(crate) fn open(app: &mut App, root: &Path) {
 
 // ----------------------------------------------------------------------------
 /// The `vault_settings` event.
-fn post(app: &App) {
+pub(crate) fn post(app: &App) {
     app.post_event("vault_settings", app.settings.meta());
 }
 

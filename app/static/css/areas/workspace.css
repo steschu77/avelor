@@ -531,6 +531,7 @@
   grid-template-columns: 16px minmax(0, 1fr);
   gap: 4px 10px;
   align-items: center;
+  align-content: start;
 }
 
 .ai-offer__choice>.icon {

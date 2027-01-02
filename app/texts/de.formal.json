@@ -38,6 +38,7 @@
   "ai.offer.no_ollama": "Dafür braucht es Ollama, das hier nicht läuft. Installieren oder starten Sie es und suchen Sie noch einmal.",
   "ai.offer.not_listed": "{model} ist nicht unter den Modellen dieses Schlüssels. Wählen Sie mit „Ändern…“ ein anderes.",
   "ai.offer.note": "Eine Antwort richtet alles ein. Ändern können Sie es später unter KI-Modelle.",
+  "ai.offer.sample_text": "Konten, Modelle und Ausgabenlimit werden aus Alex’ Unterlagen kopiert. Was Sie dort ausgegeben haben, zählt hier nicht.",
   "ai.offer.title": "Soll KI bei Ihren Unterlagen helfen?",
   "ai.pick_model": "Für {feature} wählen Sie ein Modell.",
   "ai.picked_account_gone": "Für {feature} gibt es das Konto des gewählten Modells nicht mehr; wählen Sie ein anderes Modell.",

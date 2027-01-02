@@ -376,6 +376,10 @@ const COMMANDS: &[Command] = &[
     }),
     // AI accounts (`ai`).
     command("check_ai", |c| c.with(ai::check_ai)),
+    command("sample_ai", |c| sample::ai::sample_ai(c.app, c.req)),
+    in_vault("take_sample_ai", |c| {
+        sample::ai::take_sample_ai(c.app, c.req)
+    }),
     in_vault("connect_ai", |c| {
         c.with(|app, req, a: ConnectAi| {
             let target = match (a.account, a.provider) {

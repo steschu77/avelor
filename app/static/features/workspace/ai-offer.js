@@ -125,8 +125,9 @@ function failure(e) {
 // questions, one for scans. Each way is `{ el, open, fill, usable, missing,
 // reads, answer, leaves }`: what shows once it is chosen, `usable()` whether
 // there is anything to use, `missing()` what is still to do before Use AI, or
-// null, `reads()` whether scans are read, `answer()` what Use AI sets up, for
-// `setUpAi`, and `leaves()` what leaves this PC. `changed` is called after each change.
+// null, `reads()` whether scans are read (none: nothing is asked about what
+// runs by itself), `answer()` what Use AI sets up, for `setUpAi`, and
+// `leaves()` what leaves this PC. `changed` is called after each change.
 
 function localWay(changed) {
   const ollama = aiProvider('ollama');
@@ -332,6 +333,27 @@ function keyWay(changed) {
 }
 
 // ----------------------------------------------------------------------------
+// As in Alex's papers: what the sample uses, `uses`, one { provider, models,
+// local } per account (`sample_ai`), copied by the host with its key and limit.
+
+const usesText = uses => uses.map(({ provider, models }) => `${aiProvider(provider).name}: ${models.join(', ')}`).join(' \u00B7 ');
+
+function sampleWay(uses) {
+  const el = newEl('div', 'ai-offer__way');
+  el.append(newEl('div', 'page-text', t('ai.offer.sample_text')));
+  const away = uses.filter(({ local }) => !local).map(({ provider }) => aiProvider(provider).name);
+  return {
+    el,
+    fill: () => {},
+    open: () => {},
+    usable: () => true,
+    missing: () => null,
+    answer: () => ({ sample: true }),
+    leaves: () => (away.length ? t('ai.offer.key_leaves', { name: away.join(', '), sealed: t('class.name.sealed') }) : t('ai.offer.local_leaves')),
+  };
+}
+
+// ----------------------------------------------------------------------------
 // Not now: what that means, and on. There is nothing to use.
 
 function laterWay(later) {
@@ -344,21 +366,25 @@ function laterWay(later) {
 }
 
 // ----------------------------------------------------------------------------
-// Store an answer, `{ connect, limit, chat, scans, auto }`, in the open vault.
-// The account comes first, so that nothing is picked of one that isn't there,
-// and its limit before anything can use it. Resolves to `{ account, error }`,
-// an account there may be with an error from after it.
-export async function setUpAi({ connect, limit, chat, scans, auto }) {
+// Store an answer in the open vault: `{ sample }`, the sample's AI taken along,
+// or `{ connect, limit, chat, scans, auto }`. The account comes first, so that
+// nothing is picked of one that isn't there, and its limit before anything can
+// use it. Resolves to `{ account, error }`, an account there may be with an
+// error from after it.
+export async function setUpAi({ sample, connect, limit, chat, scans, auto }) {
   let account = null;
   try {
-    ({ id: account } = await rpcCall('connect_ai', connect, { channel: 'connect_ai' }));
-    const offered = [...new Set([chat, scans].filter(Boolean))];
-    await rpcCall('set_ai_settings', { account, offered, spend_limit: limit });
-    await rpcCall('set_vault_settings', {
-      chat_model: { account, model: chat },
-      reading: scans ? { auto, model: { account, model: scans } } : { auto: false },
-      analysis: { level: 'medium', auto, model: { account, model: chat } },
-    });
+    if (sample) ({ id: account } = await rpcCall('take_sample_ai'));
+    else {
+      ({ id: account } = await rpcCall('connect_ai', connect, { channel: 'connect_ai' }));
+      const offered = [...new Set([chat, scans].filter(Boolean))];
+      await rpcCall('set_ai_settings', { account, offered, spend_limit: limit });
+      await rpcCall('set_vault_settings', {
+        chat_model: { account, model: chat },
+        reading: scans ? { auto, model: { account, model: scans } } : { auto: false },
+        analysis: { level: 'medium', auto, model: { account, model: chat } },
+      });
+    }
     return { account, error: null };
   } catch (e) {
     return { account, error: failure(e) };
@@ -371,6 +397,8 @@ export async function setUpAi({ connect, limit, chat, scans, auto }) {
 // there, or with what went wrong after the account. With `onTheWay` in place of
 // `done` it is a page of its own before there is a vault: Not now is offered
 // too, nothing is stored, and `onTheWay(answer)` is called, null for Not now.
+// The answers show once the host has said whether the sample's AI can be taken
+// along.
 export function aiOffer({ done, onTheWay = null }) {
   const el = newEl('div', 'ai-offer');
   let chosen = null;
@@ -398,7 +426,14 @@ export function aiOffer({ done, onTheWay = null }) {
     ...(onTheWay ? [choice('later', '#i-edit', t('ai.offer.later'), t('ai.offer.later_note'), t('ai.offer.later_cost'))] : []),
   ];
   const choices = newEl('div', 'ai-offer__choices');
-  choices.append(...tiles.map(([, tile]) => tile));
+  rpcCall('sample_ai').catch(() => null).then(uses => {
+    if (uses?.length) {
+      ways.sample = sampleWay(uses);
+      tiles.unshift(choice('sample', '#i-library', t('ai.offer.sample'), usesText(uses), t('ai.offer.sample_note')));
+    }
+    choices.append(...tiles.map(([, tile]) => tile));
+    fill();
+  });
 
   const part = newEl('div', 'ai-offer__part');
   const byItself = noteCheck(() => {
@@ -441,13 +476,15 @@ export function aiOffer({ done, onTheWay = null }) {
     way.fill();
     if (!way.usable()) return placeChildren(part, [way.el]);
     const missing = way.missing();
-    const text = way.reads() ? t('ai.offer.by_itself') : t('ai.offer.by_itself_no_scans');
-    byItself.fill(auto, text, text);
+    if (way.reads) {
+      const text = way.reads() ? t('ai.offer.by_itself') : t('ai.offer.by_itself_no_scans');
+      byItself.fill(auto, text, text);
+    }
     leaves.textContent = way.leaves();
     error.textContent = failed ?? '';
     use.disabled = sending || Boolean(missing);
     use.title = missing ?? '';
-    placeChildren(part, [way.el, byItself.el, leaves, ...(failed ? [error] : []), buttons]);
+    placeChildren(part, [way.el, ...(way.reads ? [byItself.el] : []), leaves, ...(failed ? [error] : []), buttons]);
   }
 
   const body = newEl('div', 'ai-offer__body');

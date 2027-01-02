@@ -204,6 +204,8 @@ screen's Just looking open it, also while no vault is open.
 - **Start over**, in the vault menu and Go to, takes out what was changed; the status
   bar offers Undo until its ×.
 - **Puzzles** (`#puzzles`) open at the first visit.
+- **AI set up here** can be taken along into the user's own vault, where the AI offer
+  has it as its first answer (`accounts.md#sample-ai`). Nothing else comes along.
 
 ### Are these your own? <a id="whose"></a>
 
