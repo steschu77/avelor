@@ -280,6 +280,8 @@ whatever Auto-read and Auto-analysis say (`attachments::on_request`):
   conversation each time and leaves an older one.
 - **Refused**, with nothing changed: without a model it takes, or with
   nothing to read or to analyse, in the host's words in the status bar.
+  Without any AI provider they have a button to AI models, where the AI
+  offer stands (`accounts.md#ai-offer`).
 
 ## Flows
 

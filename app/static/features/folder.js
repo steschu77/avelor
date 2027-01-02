@@ -14,7 +14,9 @@ import { checkButton, setCheck } from '../ui/check.js';
 import { iconEl } from '../ui/icons.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
 import { informActions } from '../ui/statusbar.js';
+import { askAi, endAsking } from './ask-ai.js';
 import { backupTick, importNotes } from './import/all-notes.js';
+import { selectLens } from './selection.js';
 import { whenOpened } from './whose.js';
 import { sendEdits } from './workspace/vault.js';
 
@@ -64,7 +66,7 @@ function forget() {
 
 const back = () => (folder?.start ? forget() : closeVaultArea());
 registerVaultPage('folder', { close: closeVaultArea });
-registerAction({ id: 'folder.back', shortcut: 'Escape', when: () => !!folder?.start && onStart(), run: back });
+registerAction({ id: 'folder.back', shortcut: 'Escape', when: () => !!folder?.start && onStart() && !store.getState().asking, run: back });
 
 // It goes with its page in the vault area, and as a vault opens.
 store.subscribe([state => state.vault_op, state => state.vault_expanded], ([op, expanded]) => {
@@ -309,21 +311,30 @@ function choose(found) {
 
 // ----------------------------------------------------------------------------
 // Open the folder, which makes it a vault; once it is open and read, `notes` of
-// it are imported, or the status bar says that none are.
+// it are imported, or the status bar says that none are. From the first screen,
+// whether AI may help is asked before (features/ask-ai.js), and the notes show
+// in Documents as they come in.
 function open(notes) {
-  const { path } = folder;
+  const { path, start } = folder;
   const backup = chosen.backup && folder.new === 'folder';
   const waiting = !!page.querySelector('.folder__way'); // there are notes to import
+  const step = () => {
+    if (start && notes.length) selectLens('documents');
+    if (notes.length) importNotes(new Set(notes.map(note => note.path)), backup);
+    else if (waiting) informActions(t('folder.opened', { folder: store.getState().vault_name }), [{ label: t('notes.all'), run: () => runAction('notes.import_all') }]);
+  };
+  if (start) return askAi(enter => openFolder(path, () => enter(step), endAsking));
   const controls = [...page.querySelectorAll('button')].filter(el => !el.disabled);
-  controls.forEach(el => { el.disabled = true; });
+  const sending = on => controls.forEach(el => { el.disabled = on; });
+  sending(true);
+  openFolder(path, step, () => sending(false));
+}
+
+// `run` once the folder at `path` is open, `failed` if it isn't.
+function openFolder(path, run, failed) {
   sendEdits();
-  rpcCall('switch_vault', { path, sure: true }).then(({ path: opening }) => {
-    whenOpened(() => {
-      if (notes.length) return importNotes(new Set(notes.map(note => note.path)), backup);
-      if (waiting) informActions(t('folder.opened', { folder: store.getState().vault_name }), [{ label: t('notes.all'), run: () => runAction('notes.import_all') }]);
-    }, opening);
-  }).catch(e => {
-    controls.forEach(el => { el.disabled = false; });
+  rpcCall('switch_vault', { path, sure: true }).then(({ path: opening }) => whenOpened(run, opening, failed)).catch(e => {
+    failed();
     showError(e.message);
   });
 }

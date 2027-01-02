@@ -16,8 +16,10 @@ import { createThread, joinThread, leaveThread } from '../../model/structure.js'
 import { armedButton } from '../../ui/confirm.js';
 import { iconEl } from '../../ui/icons.js';
 import { menuOnRightClick, showMenu } from '../../ui/menu.js';
+import { informActions } from '../../ui/statusbar.js';
 import { toolButton } from '../../ui/toolbar.js';
 import { openLinkedTab, openTaskTab, toggleCardChat } from '../context.js';
+import { aiFix, aiModelOf } from '../workspace/models.js';
 import { classificationOf } from './classification.js';
 
 // The row of the card `doc_id`'s actions, under its head `head`: Ask (the
@@ -131,7 +133,8 @@ registerAction({
 // Read text, on what has a file and no text, and Analyse, on a document or an
 // email (email.md#on-request), by command: jobs of the host, whatever the
 // vault does by itself. What is typed in the card is saved first. A refusal
-// shows in the status bar. Dim while the host can't write the entity; in Go
+// shows in the status bar, for want of an AI provider with the way to set one
+// up. Dim while the host can't write the entity; in Go
 // to for the card shown.
 const REQUESTS = {
   read_text: {
@@ -147,7 +150,10 @@ const REQUESTS = {
 function request(cmd, id) {
   trySave(id);
   rpcCall(cmd, { id }).catch(e => {
-    if (e.code !== 'cancelled') showError(e.message);
+    if (e.code === 'cancelled') return;
+    const ai = aiModelOf(null);
+    if (e.code === 'not_connected' && ai.problem === 'provider') informActions(e.message, [aiFix(ai)], true);
+    else showError(e.message);
   });
 }
 

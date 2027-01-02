@@ -107,14 +107,19 @@ Between the first screen and the app stands whether AI may help
 (`features/ask-ai.js`): the AI offer (`accounts.md#ai-offer`) in the cards' place, with
 a third answer, **Not now**: Avelor works without AI, and where to set it up later;
 its **Go on** goes on. After My papers the line above it says how many files wait. Just
-looking and Open a vault… don't ask.
+looking and Open a vault… don't ask. Your notes (`#your-notes`) asks as well, but only
+from the first screen.
 
-- **There is no vault yet.** Back and Esc lead back to the cards, as they were left,
-  and nothing has been made; so does closing Avelor here.
+After Not now it comes up again only where AI would help: at a first question
+(`assistant.md`), and at Read text and Analyse on a card (`email.md#on-request`).
+
+- **There is no vault yet.** Back and Esc lead back to the cards, or to Your notes, as
+  they were left, and nothing has been made; so does closing Avelor here.
 - **The answer is stored once the vault is open**, before the card's step, so that what
   comes in is read by it. A provider's key is checked when Use AI is pressed: refused,
   the question stays and says why. Until the app shows, the question stays, its buttons
-  off (the store's `asking`). If the vault can't be made, the cards are back, with why.
+  off (the store's `asking`). If the vault can't be made, what was there before the
+  question is back, with why.
 - **If storing it fails**, the way goes on, and AI models opens with why.
 - **Settings or another page** opened meanwhile shows in its place, and closing it leads
   back. The question goes if another vault opens.
@@ -142,7 +147,8 @@ area. Back, Esc or another folder ends the look (`survey_folder`).
   several rows is left out if one of them isn't ticked; it stays as it is, and out of the
   backup. With none left to import, the main button is Open.
 - **Import the notes**, picked first: opens the folder, then imports them as Import all
-  does (`import.md#notes`), with its tick Create a backup first.
+  does (`import.md#notes`), with its tick Create a backup first. From the first screen
+  the Documents lens shows them.
 - **Only open the folder**: no note is changed; the status bar says that they aren't
   imported yet, with Import all….
 - **The home folder and a whole drive** are asked about before they are read, as both
