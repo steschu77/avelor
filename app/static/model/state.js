@@ -1,5 +1,6 @@
 // The page's store (architecture.md#page-state).
 
+import { timeNow } from '../core/clock.js';
 import { $ } from '../core/dom.js';
 import { createStore } from '../core/store.js';
 import { rpcCall } from '../core/rpc.js';
@@ -96,7 +97,7 @@ export const store = createStore({
   // a new conversation with the assistant the panel shows: the topic it is
   // about, '' for none, or null (features/panel/chat-view.js)
   selected_chat: null,
-  selected_day: dayStart(new Date()), // the day the calendar's panel shows (features/lenses/calendar.js)
+  selected_day: dayStart(timeNow()), // the day the calendar's panel shows (features/lenses/calendar.js)
   selected_lens: 'dashboard', // the lens shown; the one shown last comes back on start (`restoreLens`)
   shown_topic: null, // the topic whose page the Topics lens shows, null for the tiles
   // the lessons' card (model/lessons.js): the page shown, 'start', a lesson's

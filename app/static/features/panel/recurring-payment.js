@@ -11,6 +11,7 @@
 // features/panel/details.js). New recurring payment makes one from a
 // transaction (`newRecurringPayment`).
 
+import { timeNow } from '../../core/clock.js';
 import { newEl, titled } from '../../core/dom.js';
 import { DAY_MONTH, DAY_SHORT_MONTH, MONTH_YEAR, dayStart, localDay, parseDate, signedAmount, signedMoney } from '../../core/format.js';
 import { newGroup, rpcCall } from '../../core/rpc.js';
@@ -40,7 +41,7 @@ const STATE_COUNTS = {
 function recurringPaymentSum(doc) {
   if (!doc?.['recurring-payment']) return null;
   const currency = entities.get(doc['recurring-payment'].account)?.['bank-account']?.currency;
-  const amount = amountOn(doc, new Date()) ?? 0;
+  const amount = amountOn(doc, timeNow()) ?? 0;
   const times = perYear(doc);
   const facts = [howOften(doc), times != null ? t('recurring.a_year', { amount: signedAmount(amount * times) }) : null, doc['recurring-payment'].category];
   return [newEl('span', 'figure figure--lg', signedMoney(amount, currency)),
@@ -166,7 +167,7 @@ function looseRow(entry, onAdd) {
 // monthly on its day, from that day, its amount -- and with the transaction
 // in it, one step; its card shows as a new one (`openNew`).
 export function newRecurringPayment(statement, transaction) {
-  const day = transactionDay(transaction) ?? dayStart(new Date());
+  const day = transactionDay(transaction) ?? dayStart(timeNow());
   const from = localDay(day);
   const party = partyName(transaction).trim();
   const recurring = {

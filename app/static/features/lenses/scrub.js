@@ -5,6 +5,7 @@
 // click alone the week under it. A lens makes its scrubber once with
 // `scrubber` and draws each week's bar.
 
+import { timeNow } from '../../core/clock.js';
 import { newEl, placeChildren } from '../../core/dom.js';
 import { t } from '../../core/text.js';
 import {
@@ -143,7 +144,7 @@ export function scrubber({ lens, meta = null, track = null, onToday = null }) {
   });
 
   todayBtn.addEventListener('click', () => {
-    leaveDatesWithout(dayStart(new Date()));
+    leaveDatesWithout(dayStart(timeNow()));
     onToday?.();
     invalidateLenses(lens);
   });

@@ -2,6 +2,7 @@
 // panel.md#transaction-card. Its topics have no x: they come from what it
 // links to, or from its recurring payment.
 
+import { timeNow } from '../../core/clock.js';
 import { $, newEl, titled } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_MONTH_YEAR, amountText, parseDate, signedAmount, signedMoney } from '../../core/format.js';
 import { t } from '../../core/text.js';
@@ -136,7 +137,7 @@ function addRecurringPaymentChip(statement, transaction, current, set) {
   titled(add, current ? t('transaction.move_recurring') : t('transaction.add_recurring'));
   add.addEventListener('click', () => {
     const account = statement.statement.account;
-    const day = transactionDay(transaction) ?? new Date();
+    const day = transactionDay(transaction) ?? timeNow();
     const name = partyName(transaction);
     const party = name.trim().toLowerCase();
     const running = recurringPaymentsIn(new Set([account])).filter(recurringPayment => recurringPayment.id !== current && !recurringPaymentEnded(recurringPayment, day));

@@ -7,6 +7,7 @@
 // covers every editor in edit mode.
 
 import { registerAction, runAction } from '../../core/actions.js';
+import { timeNow } from '../../core/clock.js';
 import { newGroup } from '../../core/rpc.js';
 import { $, newEl, oncePerFrame, placeChildren, pressable } from '../../core/dom.js';
 import { DAY_LONG_MONTH_YEAR, WEEKDAY_LONG, dayStart, fileSize, relativeDay } from '../../core/format.js';
@@ -433,7 +434,7 @@ function renderPanel(selected) {
     }
     showPanelChat(id, state.selected_chat || null);
   } else if (mode === 'day') {
-    const day = state.selected_day ?? dayStart(new Date());
+    const day = state.selected_day ?? dayStart(timeNow());
     if (renderedDay?.getTime() !== day.getTime()) {
       renderedRev = state.cards_rev;
       renderDay(day);

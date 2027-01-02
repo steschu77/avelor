@@ -5,8 +5,9 @@
 // (`shown_topic`, features/lenses/topic-page.js), All Topics leads back. Of the
 // filter the tiles follow only the topics.
 
+import { everyNewDay } from '../../core/clock.js';
 import { $, newEl } from '../../core/dom.js';
-import { DATE_FORMAT, everyMidnight, parseDate } from '../../core/format.js';
+import { DATE_FORMAT, parseDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { ENDS, checksOf, kindIcon, kindOf } from '../../model/blueprint.js';
 import { pageTopic, topics } from '../../model/entities.js';
@@ -50,7 +51,7 @@ store.subscribe([state => state.selected_lens, pageTopic], ([lens, topic]) => {
   countEl.hidden = lens !== 'topics' || Boolean(topic);
   invalidateLenses('topics');
 });
-everyMidnight(() => invalidateLenses('topics'));
+everyNewDay(() => invalidateLenses('topics'));
 
 function renderTopicsLens() {
   const topic = topics.get(pageTopic());

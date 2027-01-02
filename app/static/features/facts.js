@@ -9,6 +9,7 @@
 // them opens Set the dates (features/set-dates.js) instead. The menus of
 // calendars and contacts serve New and Sources too.
 
+import { timeNow } from '../core/clock.js';
 import { newEl, pressable } from '../core/dom.js';
 import {
   DATE_FORMAT, amountText, compareText, dayStart, daysBetween, parseAmount,
@@ -165,7 +166,7 @@ function daysParts(days) {
   const from = parseDate(days?.from);
   const to = parseDate(days?.to);
   if (!from || !to) return [String(days?.from ?? days)];
-  const ahead = daysBetween(dayStart(new Date()), from);
+  const ahead = daysBetween(dayStart(timeNow()), from);
   const meta = [t('trip.nights', { n: daysBetween(from, to) }), ahead > 0 ? t('facts.in_days', { n: ahead }) : null];
   return [daysText(days), newEl('span', 'meta', meta.filter(Boolean).join(' \u00b7 '))];
 }

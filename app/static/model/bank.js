@@ -9,6 +9,7 @@
 // and what they are expected to pay or bring (`expectedOf`) by the end of
 // next month (`horizonOf`).
 
+import { timeNow } from '../core/clock.js';
 import { addDays, dayStart, daysBetween, localDay, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { inDates } from './dates.js';
@@ -422,7 +423,7 @@ export function occurrences(recurringPayment, joining = []) {
 // (`similarNames`), newest first; `{ statement, transaction, day, name, same }`
 // each.
 export function looseTransactions(recurringPayment) {
-  const out = (amountOn(recurringPayment, dayStart(new Date())) ?? 0) < 0;
+  const out = (amountOn(recurringPayment, dayStart(timeNow())) ?? 0) < 0;
   const names = partyNames(recurringPayment);
   const found = [];
   for (const statement of statementsOf(recurringPayment['recurring-payment']?.account)) {
@@ -456,7 +457,7 @@ export function fittingTransactions(recurringPayment, loose) {
 function expectedOf(recurringPayment, until) {
   const end = statementsEnd(recurringPayment['recurring-payment']?.account);
   const paid = new Set(occurrences(recurringPayment).filter(o => o.state !== 'extra').map(o => o.day.getTime()));
-  const from = end ? addDays(dayStart(end), 1 - PAY_DAYS) : dayStart(new Date());
+  const from = end ? addDays(dayStart(end), 1 - PAY_DAYS) : dayStart(timeNow());
   return occurrenceDays(recurringPayment, addDays(dayStart(until), 1))
     .filter(day => day >= from && !paid.has(day.getTime()))
     .map(day => ({ recurringPayment, day, amount: amountOn(recurringPayment, day) ?? 0 }));
@@ -472,7 +473,7 @@ export function expectedIn(list, until) {
 // (after today without any) that no transaction pays yet; null when it has
 // ended.
 export function nextOccurrence(recurringPayment) {
-  const after = statementsEnd(recurringPayment['recurring-payment']?.account) ?? dayStart(new Date());
+  const after = statementsEnd(recurringPayment['recurring-payment']?.account) ?? dayStart(timeNow());
   const until = new Date(after.getFullYear() + 2, after.getMonth(), after.getDate());
   return expectedOf(recurringPayment, until).find(entry => entry.day > after)?.day ?? null;
 }
@@ -480,7 +481,7 @@ export function nextOccurrence(recurringPayment) {
 // The day the payments expected are counted to: the end of the month after
 // the one holding the later of `today` and the day after the newest
 // statement of the bank accounts `accounts` (entities).
-export function horizonOf(accounts, today = dayStart(new Date())) {
+export function horizonOf(accounts, today = dayStart(timeNow())) {
   let from = today;
   for (const account of accounts) {
     const end = statementsEnd(account.id);
@@ -499,7 +500,7 @@ export function balanceOn(book, expected) {
 }
 
 // Whether the recurring payment has ended: its `until` before `today`.
-export function recurringPaymentEnded(recurringPayment, today = dayStart(new Date())) {
+export function recurringPaymentEnded(recurringPayment, today = dayStart(timeNow())) {
   const until = parseDate(recurringPayment['recurring-payment']?.until);
   return !!until && until < today;
 }

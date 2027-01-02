@@ -5,6 +5,7 @@
 // (`factsOf`), and what its checks find (`checksOf`): the gaps, the next
 // steps and how far it is.
 
+import { timeNow } from '../core/clock.js';
 import { $ } from '../core/dom.js';
 import { addDays, addMonths, dayStart, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -153,7 +154,7 @@ const byDay = day => item => day(item)?.getTime() ?? Infinity;
 //   `journeys` booked and travelers whose `id-documents` hold, `documents` and `payments` as `[met, all]`, `budget` as
 //   `{ spent, budget }`, `steps` as `[done, all]`;
 // - `later`: while a trip's days are open, what its sketch will need.
-export function checksOf(id, topic, today = dayStart(new Date())) {
+export function checksOf(id, topic, today = dayStart(timeNow())) {
   const checks = new Set(topic?.checks ?? []);
   const missing = [];
   const progress = {};

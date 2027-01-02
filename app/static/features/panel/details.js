@@ -7,6 +7,7 @@
 // them (`edit_entities`), a recurring payment's too
 // (`set_recurring_payment`).
 
+import { timeNow } from '../../core/clock.js';
 import { newEl } from '../../core/dom.js';
 import {
   DATE_FORMAT, TIME_FORMAT, addDays, amountText, fileSize, isoInstant, localDay, money, parseAmount,
@@ -707,7 +708,7 @@ function recurringPaymentFields(doc, add) {
     add(t('props.party'), contactField('party', recurring.party, t('recurring.party_placeholder'), party => write({ party })));
 
     if (schedule) {
-      const from = parseDate(recurring.from) ?? new Date();
+      const from = parseDate(recurring.from) ?? timeNow();
       const given = givenRules.get(id);
       add(t('props.schedule'), scheduleField(given && scheduleLine(given, from) === recurring.schedule[0] ? given : schedule, {
         periods: PERIODS, from, key: 'schedule', bind: editField,

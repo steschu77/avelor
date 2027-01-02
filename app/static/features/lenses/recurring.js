@@ -8,6 +8,7 @@
 // or off as far as the statements go. The ended recurring payments are apart,
 // in no sum. A row selects its recurring payment, its card in the panel.
 
+import { timeNow } from '../../core/clock.js';
 import { newEl, pressable } from '../../core/dom.js';
 import { DATE_FORMAT, DAY_SHORT_MONTH, parseDate, signedAmount } from '../../core/format.js';
 import { t } from '../../core/text.js';
@@ -21,7 +22,7 @@ import { scheduleText } from '../panel/schedule-field.js';
 // occurrences }` -- the amount as of today and its sums, null for a schedule
 // the page doesn't read; a running one's occurrences (`occurrences`).
 export function recurringOf(accounts, filter) {
-  const today = new Date();
+  const today = timeNow();
   const ids = new Set(accounts.map(doc => doc.id));
   const current = [];
   const ended = [];
@@ -139,7 +140,7 @@ function recurringPaymentRow({ recurringPayment, amount, month, year, occurrence
   const from = parseDate(recurring.from);
   const until = parseDate(recurring.until);
   const when = ended && until ? t('recurring.ended_on', { day: DATE_FORMAT.format(until) })
-    : from > new Date() ? t('recurring.from', { day: DATE_FORMAT.format(from) }) : '';
+    : from > timeNow() ? t('recurring.from', { day: DATE_FORMAT.format(from) }) : '';
   const schedule = newEl('span', 'recurring-payments__schedule', scheduleText(recurring.schedule ?? []));
   if (when) schedule.append(' ', newEl('span', 'meta', `\u00b7 ${when}`));
   const sumEl = value => newEl('span', `bank__amount${amount > 0 ? ' bank__amount--in' : ''}`, value);

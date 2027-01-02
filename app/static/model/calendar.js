@@ -3,6 +3,7 @@
 // 5545 lines Google keeps, with their exceptions), and the open tasks on
 // their due day.
 
+import { timeNow } from '../core/clock.js';
 import { addDays, compareText, dayStart, parseDate, sameDay } from '../core/format.js';
 import { t } from '../core/text.js';
 import { entities, remoteProperty } from './entities.js';
@@ -125,7 +126,7 @@ export const TASK_STATUSES = [
 // also those due before it, still open.
 export function dayTasks(day) {
     const tasks = getDueTasks();
-    const today = dayStart(new Date());
+    const today = dayStart(timeNow());
     return {
         due: tasks.filter(task => sameDay(task.due, day)),
         overdue: sameDay(day, today) ? tasks.filter(task => task.due < today) : [],

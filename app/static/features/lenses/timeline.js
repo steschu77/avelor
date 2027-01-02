@@ -9,9 +9,10 @@
 // nights and journeys missing show as rows of their own on their days, with
 // Add (features/gaps.js).
 
+import { everyNewDay, timeNow } from '../../core/clock.js';
 import { $, newEl, placeChildren, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
-import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, everyMidnight, localDay, shortDate, weekStartOf } from '../../core/format.js';
+import { DAY_MONTH_YEAR, LONG_DAY, MONTH_YEAR, SHORT_MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, localDay, shortDate, weekStartOf } from '../../core/format.js';
 import { inDates } from '../../model/dates.js';
 import { matchesFilter } from '../../model/filter.js';
 import { store } from '../../model/state.js';
@@ -272,7 +273,7 @@ const markRows = markSelection(feedEl);
 
 function renderTimeline() {
   const state = store.getState();
-  const today = dayStart(new Date());
+  const today = dayStart(timeNow());
   // the filter's entries: those of every day on the track, those in its dates
   // listed, the newest first
   const onTrack = [...entities.values()].filter(doc => isEntry(doc) && matchesFilter(doc, { ...state.filter, dates: null }));
@@ -325,6 +326,6 @@ store.subscribe(state => state.vault_state, vault_state => {
   scrollToToday = true;
   invalidateLenses('timeline');
 });
-everyMidnight(() => invalidateLenses('timeline'));
+everyNewDay(() => invalidateLenses('timeline'));
 
 registerLens('timeline', lensEl, renderTimeline);

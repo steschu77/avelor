@@ -21,10 +21,11 @@
 // under Sources, `addBankAccount`); with accounts, the + beside their count
 // does the same.
 
+import { everyNewDay, timeNow } from '../../core/clock.js';
 import { $, newEl, pressable, setAria } from '../../core/dom.js';
 import {
   DAY_MONTH, DAY_MONTH_YEAR, DAY_SHORT_MONTH, MONTH_YEAR, SHORT_MONTH_YEAR, amountText, dayStart,
-  everyMidnight, money, signedAmount,
+  money, signedAmount,
 } from '../../core/format.js';
 import { registerAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
@@ -418,7 +419,7 @@ const flow = scrubber({
 });
 
 function renderFlow(transactions, inCut, ahead, reach) {
-  const today = dayStart(new Date());
+  const today = dayStart(timeNow());
   const times = transactions.map(entry => entry.time);
   const first = times.length ? Math.min(...times) : today.getTime();
   const last = Math.max(today.getTime(), ...times, ...(reach ? [reach.getTime()] : []));
@@ -622,6 +623,6 @@ function renderEmpty() {
 }
 
 // At midnight, today moves on along the cash flow.
-everyMidnight(() => invalidateLenses('bank'));
+everyNewDay(() => invalidateLenses('bank'));
 
 registerLens('bank', lensEl, renderBankLens);

@@ -4,6 +4,7 @@
 // (panel.md#route): its nights, the stops and the legs between them, and
 // what it lacks (`tripGaps`).
 
+import { timeNow } from '../core/clock.js';
 import {
   DATE_FORMAT, DAY_MONTH, SHORT_MONTH_YEAR, WEEKDAY, addDays, dayStart, daysBetween, localDay, parseDate, timeFormatIn,
   zonedTime,
@@ -594,7 +595,7 @@ function idDocumentGaps(topic, until) {
 // documents check finds one of its ID documents running out before they end:
 // by the item's id, `[{ trip, end, task }]` (`trip` of `topics`), the
 // soonest end first.
-export function tripsShortOf(id, today = dayStart(new Date())) {
+export function tripsShortOf(id, today = dayStart(timeNow())) {
   const short = new Map();
   for (const trip of topics.values()) {
     if (trip.archived || !(trip.topic?.checks ?? []).includes('id-documents')) continue;

@@ -6,6 +6,7 @@
 // makes one more. "+ Task from this" of an assistant reply runs the
 // `task.with` action (`newTaskWith`).
 
+import { timeNow } from '../core/clock.js';
 import { $, newEl, oncePerFrame } from '../core/dom.js';
 import { dayStart, localDay } from '../core/format.js';
 import { registerAction } from '../core/actions.js';
@@ -157,7 +158,7 @@ function renderTaskList() {
     const tasks = ids.map(id => entities.get(id)).filter(doc => doc?.task);
     return [...tasks.filter(doc => !done(doc)).sort(byDue), ...tasks.filter(done).sort(byDoneDesc)];
   };
-  const today = dayStart(new Date());
+  const today = dayStart(timeNow());
   const rows = [...ordered(subtasks), ...ordered(from.filter(id => !subtasks.includes(id)))].map(doc => {
     const row = linkedRow(doc.doc_id, { key: doc.doc_id, meta: taskWhen(doc, done(doc), today) ?? newEl('span', 'meta') });
     row.classList.toggle('linked__row--done', done(doc));

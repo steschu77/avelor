@@ -78,6 +78,43 @@ fn a_file_that_fails_is_told() {
 }
 
 // ----------------------------------------------------------------------------
+// What means today asks the vault's clock (`timeNow`), which may be set to a
+// day; only the times of what is outside the vault are this PC's.
+#[test]
+fn today_is_asked_of_the_clock() {
+    const OWN: [&str; 3] = [
+        "static/core/clock.js",
+        "static/features/conflict.js",
+        "static/features/import/email.js",
+    ];
+    let mut files = Vec::new();
+    for layer in LAYERS.iter().filter(|layer| layer.starts_with("static/")) {
+        sources(layer.trim_end_matches('/'), &mut files);
+    }
+    let asks = |file: &String| {
+        let text = fs::read_to_string(app().join(file)).unwrap();
+        text.contains("new Date()")
+    };
+    let mut found: Vec<String> = files.into_iter().filter(asks).collect();
+    found.sort();
+    assert_eq!(found, OWN, "`new Date()` in place of `timeNow()`");
+}
+
+// ----------------------------------------------------------------------------
+// The modules below `dir`, by their paths from the app's folder.
+fn sources(dir: &str, files: &mut Vec<String>) {
+    for entry in fs::read_dir(app().join(dir)).unwrap() {
+        let entry = entry.unwrap();
+        let path = format!("{dir}/{}", entry.file_name().to_string_lossy());
+        if entry.file_type().unwrap().is_dir() {
+            sources(&path, files);
+        } else if path.ends_with(".js") {
+            files.push(path);
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
 // Whether node is there; CI has it.
 fn has_node() -> bool {
     let found = Command::new("node").arg("--version").output().is_ok();

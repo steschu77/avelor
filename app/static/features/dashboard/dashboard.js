@@ -10,8 +10,9 @@
 // settings, who the user is, the layout or the day change; the selected
 // entity is marked on its rows.
 
+import { everyNewDay, timeNow } from '../../core/clock.js';
 import { $, newEl, placeChildren } from '../../core/dom.js';
-import { LONG_DATE, dayStart, everyMidnight } from '../../core/format.js';
+import { LONG_DATE, dayStart } from '../../core/format.js';
 import { t } from '../../core/text.js';
 import { registerAction, runAction } from '../../core/actions.js';
 import { savePrefs, store, vaultOpen } from '../../model/state.js';
@@ -152,7 +153,7 @@ const refresh = () => invalidateLenses('dashboard');
 // Draw the shown cards in their order, a card that is done closed first;
 // with every card closed, the lens says so.
 function renderDashboard() {
-  const today = dayStart(new Date());
+  const today = dayStart(timeNow());
   const { order, closed } = layout();
   const finished = CARDS.filter(card => !closed.has(card.id) && !settled.has(card.id) && card.done?.());
   if (finished.length) {
@@ -236,7 +237,7 @@ store.subscribe([
   state => state.accounts_rev, state => state.watches_rev, state => state.settings_rev,
   state => state.me, state => state.vault_state,
 ], refresh);
-everyMidnight(refresh);
+everyNewDay(refresh);
 
 showHeader(store.getState().selected_lens);
 countClosed();

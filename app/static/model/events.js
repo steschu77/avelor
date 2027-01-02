@@ -1,6 +1,7 @@
 // The host's events into the model (api.md#events), the only writer of the
 // Maps (model/entities.js): architecture.md#page-state.
 
+import { setClockDay } from '../core/clock.js';
 import { rpcOn } from '../core/rpc.js';
 import { NO_FILTER, filterWithout, store } from './state.js';
 import {
@@ -198,11 +199,12 @@ function forgetVault() {
 // The vault being opened: its indexing starts (the vault's name, path and file
 // count) and ends, and the files it couldn't read are listed on the Vault
 // page. What an indexing before left waiting is dropped: forgetting the
-// vault raises every revision.
-rpcOn('vault', ({ state, name, path, total }) => {
+// vault raises every revision. Its clock is set before its first entry.
+rpcOn('vault', ({ state, name, path, total, today }) => {
   if (state !== 'indexing') return store.setState({ vault_state: state, ...takeWaiting() });
   takeWaiting();
   forgetVault();
+  setClockDay(today);
   raiseDue = Date.now() + RAISE_PAUSE_MS;
   store.setState({
     vault_name: name, vault_path: path, files_total: total,

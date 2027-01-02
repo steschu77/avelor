@@ -20,6 +20,7 @@
 // the vault shows its step line while it is written, then what it read and
 // searched; the items it cites are chips (assistant.md#tools).
 
+import { timeNow } from '../../core/clock.js';
 import { $, newEl, oncePerFrame, titled } from '../../core/dom.js';
 import { DAY_SHORT_MONTH, TIME_FORMAT } from '../../core/format.js';
 import { rpcCall, rpcOn } from '../../core/rpc.js';
@@ -103,7 +104,7 @@ function assistantTime(iso, withDay) {
   const date = new Date(iso);
   const time = TIME_FORMAT.format(date);
   if (!withDay) return time;
-  if (date.toDateString() === new Date().toDateString()) return t('chat.today_at', { time });
+  if (date.toDateString() === timeNow().toDateString()) return t('chat.today_at', { time });
   return `${DAY_SHORT_MONTH.format(date)} ${time}`;
 }
 

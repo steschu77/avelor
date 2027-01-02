@@ -4,6 +4,7 @@
 // counted by kind, and the newest few. Each is there while it has something,
 // whatever the filter shows (`entriesOf`, model/people.js).
 
+import { timeNow } from '../../core/clock.js';
 import { newEl } from '../../core/dom.js';
 import { TIME_FORMAT, WEEKDAY, addDays, dayStart, shortDate } from '../../core/format.js';
 import { t } from '../../core/text.js';
@@ -78,7 +79,7 @@ function personRow(person) {
 // The events of `entries` that are on or come within a year, a recurring one
 // by its next occurrence.
 function nextPart(entries) {
-  const now = new Date();
+  const now = timeNow();
   const events = entries.map(({ doc }) => doc).filter(doc => doc.event && doc.date && doc.event.status !== 'cancelled');
   const seen = new Set();
   const coming = eventsBetween(now, addDays(dayStart(now), DAYS_AHEAD), events)
@@ -109,7 +110,7 @@ function vaultPart(entries) {
   }
   const others = [...left.values()].reduce((sum, n) => sum + n, 0);
   if (others) add(null, t('count.others', { n: others }));
-  const now = new Date();
+  const now = timeNow();
   const newest = entries.filter(({ date }) => date && date <= now).slice(0, SHOWN);
   return partEl(t('contact_parts.in_the_vault'), t('count.entries', { n: entries.length }), kinds, ...newest.map(entryRow));
 }

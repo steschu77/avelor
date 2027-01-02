@@ -5,6 +5,7 @@
 // (a thread's members in thread order, the conversations with an AI).
 
 import { showError, store } from './state.js';
+import { timeNow } from '../core/clock.js';
 import { rpcCall } from '../core/rpc.js';
 import { parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -146,7 +147,7 @@ export function threadTopics(thread_id) {
 // each the nearest in time to the target's date first (to `now` without one),
 // the undated last; events after all the others, the calendars bring them in
 // numbers. Else as they come.
-export function likelyFirst(target, ids, now = new Date()) {
+export function likelyFirst(target, ids, now = timeNow()) {
   const threadsOf = id => (threads.has(id) ? [id] : knownThreads(entities.get(id)));
   const topicsAt = id => (topics.has(id) ? [id]
     : threads.has(id) ? threadTopics(id) : topicsOf(entities.get(id) ?? {}));

@@ -2,6 +2,7 @@
 // (`topicGroups`), what comes next for a topic (`nextOf`) and its money
 // (`moneyOf`).
 
+import { timeNow } from '../core/clock.js';
 import { addDays, dayStart, parseDate } from '../core/format.js';
 import { cents, expectedIn, recurringPaymentsIn, topicTransactions } from './bank.js';
 import { kindOf, membersOf } from './blueprint.js';
@@ -47,7 +48,7 @@ const AHEAD_DAYS = 2 * 366;
 // before one that is all day, a trip's flight before its hotel. What stands
 // under Missing isn't here; a flight without its ticket is, as only the ticket
 // is missing.
-export function nextOf(id, checks, now = new Date()) {
+export function nextOf(id, checks, now = timeNow()) {
   const today = dayStart(now);
   const missing = new Set(checks.missing.flatMap(gap => [gap.task, gap.payment, gap.kind === 'ticket' ? null : gap.doc]));
   const dayOf = date => (date && !isNaN(date) ? dayStart(date) : null);

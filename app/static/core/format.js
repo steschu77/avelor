@@ -1,5 +1,6 @@
 // Dates and counts as the page shows them.
 
+import { timeNow } from './clock.js';
 import { locale, t } from './text.js';
 
 // ----------------------------------------------------------------------------
@@ -36,18 +37,6 @@ export const addMonths = (d, n) => {
   return new Date(end.getFullYear(), end.getMonth(), Math.min(d.getDate(), end.getDate()));
 };
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-
-// ----------------------------------------------------------------------------
-// Run `fn` just after every local midnight, from now on: what shows today
-// moves on (the calendar's grid, the dashboard).
-export function everyMidnight(fn) {
-  const now = new Date();
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  setTimeout(() => {
-    fn();
-    everyMidnight(fn);
-  }, tomorrow - now + 1000);
-}
 
 // ----------------------------------------------------------------------------
 const pad = n => String(n).padStart(2, '0');
@@ -126,7 +115,7 @@ export function isoInstant(date) {
 const RELATIVE_DAY = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 export function relativeDay(date) {
   if (!date || isNaN(date)) return '';
-  return RELATIVE_DAY.format(daysBetween(new Date(), date), 'day');
+  return RELATIVE_DAY.format(daysBetween(timeNow(), date), 'day');
 }
 
 // ----------------------------------------------------------------------------
@@ -174,13 +163,13 @@ const DAY2_SHORT_MONTH_YEAR = format({ day: '2-digit', month: 'short', year: 'nu
 // A date in a list: day and month, with the year if it isn't this one (the
 // dashboard's cards, a thread's days in the Documents lens).
 export function shortDate(date) {
-  return date.getFullYear() === new Date().getFullYear() ? DAY_MONTH.format(date) : DATE_FORMAT.format(date);
+  return date.getFullYear() === timeNow().getFullYear() ? DAY_MONTH.format(date) : DATE_FORMAT.format(date);
 }
 
 // A date in a column of emails, "Oct 05": the year only when it isn't this
 // one, and with the time if `withTime`.
 export function shortMonthDate(date, withTime) {
-  const thisYear = date.getFullYear() === new Date().getFullYear();
+  const thisYear = date.getFullYear() === timeNow().getFullYear();
   const day = (thisYear ? DAY2_SHORT_MONTH : DAY2_SHORT_MONTH_YEAR).format(date);
   return withTime ? `${day}, ${TIME_FORMAT.format(date)}` : day;
 }

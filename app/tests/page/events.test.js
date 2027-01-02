@@ -1,5 +1,7 @@
 import { equal, test } from './harness.js';
 import { later } from './clock.js';
+import { timeNow } from '../../static/core/clock.js';
+import { localDay } from '../../static/core/format.js';
 import { entities } from '../../static/model/entities.js';
 import { NO_FILTER, store } from '../../static/model/state.js';
 import '../../static/model/events.js';
@@ -36,6 +38,16 @@ const rev = () => store.getState().entities_rev;
 // What the lenses render takes: the clock moves on while they do.
 let rendering = 0;
 store.subscribe(state => state.entities_rev, () => later(rendering));
+
+test("the vault's clock is set as its indexing starts, and back by another vault", () => {
+  const vault = today => ({ state: 'indexing', name: 'v', path: '/v', total: 0, today });
+  receive('vault', vault('2024-02-29'));
+  equal(localDay(timeNow()), '2024-02-29');
+  receive('vault', { ...vault('2024-02-29'), state: 'open' });
+  equal(localDay(timeNow()), '2024-02-29');
+  receive('vault', vault(null));
+  equal(localDay(timeNow()), localDay(new Date()));
+});
 
 test('a deleted topic closes its page and leaves the filter', () => {
   for (const id of ['p', 'q']) receive('entity', { ...doc(id), kind: 'topic', topic: {} });

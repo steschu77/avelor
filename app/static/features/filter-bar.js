@@ -8,6 +8,7 @@
 // and its x all of them.
 
 import { registerAction, shortcutText } from '../core/actions.js';
+import { timeNow } from '../core/clock.js';
 import { $, newEl, oncePerFrame } from '../core/dom.js';
 import { DAY_MONTH_YEAR, addDays, compareText, localDay, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
@@ -182,7 +183,7 @@ function listsOf(labels) {
     { kind: 'topics', name: t('sidebar.topics'), entries: [...topicsInOrder().map(({ id }) => topicEntry(id)), topicEntry(NO_TOPIC)], group: 1 },
     { kind: 'sources', name: t('sidebar.sources'), entries: vaultSources().map(sourceEntry), group: 1 },
     { kind: 'labels', name: t('panel.labels'), entries: labels.map(labelEntry), group: 1 },
-    { kind: 'dates', name: t('filter.dates'), entries: namedDates(new Date()).map(dateEntry), group: 1 },
+    { kind: 'dates', name: t('filter.dates'), entries: namedDates(timeNow()).map(dateEntry), group: 1 },
     { kind: 'types', name: t('filter.types'), entries: [...TYPES.keys()].map(typeEntry), group: 1 },
     { kind: 'people', name: t('filter.people'), entries: contactsByName().map(({ doc_id }) => personEntry(doc_id)), group: 2 },
     { kind: 'types', name: t('types.documents'), entries: ownTypes().map(typeEntry), group: 2 },
@@ -250,7 +251,7 @@ function askDay({ label, dayLabel, shown, datesOf }, anchor) {
     const day = parseDate(text);
     return [{ label: dayLabel(DAY_MONTH_YEAR.format(day)), run: () => selectFilter({ dates: datesOf(day, dates) }) }];
   };
-  showMenu(anchor, [], { head: label, filter: { type: 'date', placeholder: t('props.date'), value: localDay(shown(dates) ?? new Date()), rows } });
+  showMenu(anchor, [], { head: label, filter: { type: 'date', placeholder: t('props.date'), value: localDay(shown(dates) ?? timeNow()), rows } });
 }
 
 // How many entities each entry of the menu would show: a topic, a source,
@@ -259,7 +260,7 @@ function askDay({ label, dayLabel, shown, datesOf }, anchor) {
 function countsIn() {
   const filter = lensFilter();
   const counts = Object.fromEntries(KINDS.map(kind => [kind, new Map()]));
-  const ranges = new Map([...namedDates(new Date()), ...(filter.dates ? [filter] : [])].map(({ dates }) => [datesKey(dates), dates]));
+  const ranges = new Map([...namedDates(timeNow()), ...(filter.dates ? [filter] : [])].map(({ dates }) => [datesKey(dates), dates]));
   const peopleIn = doc => [...(doc.kind === 'contact' ? [doc] : []), ...namedIn(doc)].map(({ doc_id }) => doc_id);
   const count = (kind, id, n = 1) => counts[kind].set(id, (counts[kind].get(id) ?? 0) + n);
   for (const doc of entities.values()) {

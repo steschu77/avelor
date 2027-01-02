@@ -377,7 +377,7 @@ selected one is marked, every occurrence of a recurring event (`markSelection`).
 
 The cards (`features/dashboard/cards.js`) are drawn by the lens
 (`features/dashboard/dashboard.js`), again when what they show changes,
-the day too (`everyMidnight`). A
+the day too (`everyNewDay`). A
 card's head drags it before or after another (its own drag type, which
 nothing else takes); its × closes it. The filter bar shows the date and
 the Cards menu: each card, checked while shown, and Reset layout; the

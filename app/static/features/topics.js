@@ -2,6 +2,7 @@
 // page: New here, Star, how it ended (Done, Sold, ...), or Unarchive, and
 // Delete, last; the page adds its own between them.
 
+import { timeNow } from '../core/clock.js';
 import { DATE_FORMAT, localDay, parseDate } from '../core/format.js';
 import { newGroup } from '../core/rpc.js';
 import { t } from '../core/text.js';
@@ -55,7 +56,7 @@ function askEnd(id, end, anchor) {
     label: t('topic.ended_on', { how: label, day: DATE_FORMAT.format(parseDate(day)) }),
     run: () => writeEnd(id, { on: day, as: end }),
   }];
-  showMenu(anchor, [], { head: label, filter: { type: 'date', placeholder: t('props.date'), value: localDay(new Date()), rows } });
+  showMenu(anchor, [], { head: label, filter: { type: 'date', placeholder: t('props.date'), value: localDay(timeNow()), rows } });
 }
 
 // The end of a topic: the host writes `ended` and `archived` (Unarchive

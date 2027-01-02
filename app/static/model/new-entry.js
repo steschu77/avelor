@@ -3,6 +3,7 @@
 // it as one in edit mode until then (`reportEditing`, model/documents.js)
 // and takes one left untouched back.
 
+import { timeNow } from '../core/clock.js';
 import { isoInstant, localDay, zonedInstant } from '../core/format.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
@@ -50,7 +51,7 @@ function rolesOf(kind, scope, { day, event, subtask_of, type = 'person' }) {
   if (kind === 'contact') return { contact: { type } };
   if (kind === 'list') return { list: { items: [] } };
   if (kind === 'record') return { record: {} };
-  const start = zonedInstant(day ?? localDay(new Date()), '09:00', LOCAL_ZONE);
+  const start = zonedInstant(day ?? localDay(timeNow()), '09:00', LOCAL_ZONE);
   const calendar = (scope && writableCalendar(topicCalendar(scope))) || newEventCalendar();
   const block = {
     start: isoInstant(start), end: isoInstant(new Date(start.getTime() + 3600e3)), tz: LOCAL_ZONE,

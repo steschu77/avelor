@@ -190,10 +190,11 @@ desktop session; WSLg has none.
 - `--lessons` starts the lessons (`ui.md#lessons`) over at their first page, once a
   vault is open, whatever was done before: to try them, on a forged vault say.
 - `--today 2027-01-02` sets the vault's clock (`clock.rs`) to that day, with this
-  PC's time of day, past midnight too: new entries and the assistant's messages are
-  dated by it, and the assistant is told it is today. A forged vault is as it was
-  forged on any day. The auto-syncs, the spend limits, the accounts, the trash and the
-  log go by the system's clock.
+  PC's time of day, past midnight too: what is overdue, the calendar's and the
+  Dashboard's today go by it, new entries and the assistant's messages are dated by
+  it, and the assistant is told it is today. A forged vault is as it was forged on
+  any day. The auto-syncs, the spend limits, the accounts, the trash and the log go by
+  the system's clock.
 
 An unknown switch, a second folder and a `--today` without a day are logged and
 left out.

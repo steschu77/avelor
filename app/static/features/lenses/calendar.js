@@ -8,9 +8,10 @@
 // (features/lenses/registry.js). A planned event (tentative) is hatched, and
 // a trip's part has its own icon (`docIcon`).
 
+import { everyNewDay, timeNow } from '../../core/clock.js';
 import { $, newEl, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
-import { MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, everyMidnight, monthEndOf, monthStartOf, sameDay, weekStartOf } from '../../core/format.js';
+import { MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, monthEndOf, monthStartOf, sameDay, weekStartOf } from '../../core/format.js';
 import { store } from '../../model/state.js';
 import { isPlanned } from '../../model/trip.js';
 import { eventsBetween, eventsOnDay, getDueTasks, getEvents } from '../../model/calendar.js';
@@ -27,7 +28,8 @@ const calHeadRowEl = $('calendar-headrow');
 const calWeeksContainerEl = $('calendar-weeks');
 const calTitleEl = $('cal-title');
 
-let calFocus = new Date(); // the day the current view centers on
+let calFocus = timeNow(); // the day the current view centers on
+let shownToday = dayStart(timeNow()); // the grid's today
 let calSelectedDay = null; // the day clicked in the grid, if any
 // the chips of the selected entity, each occurrence of a recurring event, are
 // marked
@@ -55,16 +57,17 @@ export function initCalendarLens() {
     });
 
   renderCalendar();
-  everyMidnight(onMidnight);
+  everyNewDay(onNewDay);
 }
 
 // ----------------------------------------------------------------------------
-// At midnight the grid's today moves on, and so does a selected day that
-// was today (yesterday now).
-function onMidnight() {
+// On a new day the grid's today moves on, and so does a selected day that
+// was today.
+function onNewDay() {
   const { selected_day } = store.getState();
-  const today = dayStart(new Date());
-  if (selected_day && sameDay(selected_day, addDays(today, -1))) setSelection({ selected_day: today });
+  const wasToday = selected_day && sameDay(selected_day, shownToday);
+  shownToday = dayStart(timeNow());
+  if (wasToday) setSelection({ selected_day: shownToday });
   invalidateLenses('calendar');
 }
 
@@ -102,7 +105,7 @@ function renderCalendar() {
   const allTasks = getDueTasks();
   const tasks = allTasks.filter(task => task.due >= start && task.due < end);
 
-  const today = dayStart(new Date());
+  const today = dayStart(timeNow());
   const overdue = allTasks.filter(task => task.due < today).length;
   for (let weekStart = start; weekStart < end; weekStart = addDays(weekStart, 7)) {
     const row = newEl('div', 'cal__week');
@@ -213,7 +216,7 @@ function calNav(delta) {
 
 // ----------------------------------------------------------------------------
 function calToday() {
-  calFocus = new Date();
+  calFocus = timeNow();
   renderCalendar();
 }
 

@@ -2,6 +2,7 @@
 // their contact, each item's type in words and its icon, its type's own
 // fields, and how its expiry stands.
 
+import { timeNow } from '../core/clock.js';
 import { dayStart, daysBetween, parseDate } from '../core/format.js';
 import { t } from '../core/text.js';
 import { contactOf } from './named.js';
@@ -64,7 +65,7 @@ export function idDocumentsOf(ref) {
 // How the document `item` stands: its expiry (a Date, null without one),
 // whether it has run out by `today`, runs out within `SOON_DAYS`, and
 // runs out before `until` (a trip's last day; none, no such question).
-export function idDocumentState(item, until = null, today = new Date()) {
+export function idDocumentState(item, until = null, today = timeNow()) {
   const expiry = parseDate(item?.expiry ? String(item.expiry).slice(0, 10) : null) ?? null;
   if (!expiry || isNaN(expiry)) return { expiry: null, expired: false, soon: false, short: false };
   const left = daysBetween(dayStart(today), expiry);
@@ -78,7 +79,7 @@ export function idDocumentState(item, until = null, today = new Date()) {
 
 // The ID document of the contact `doc` that runs out first, and how it
 // stands (`idDocumentState`): `{ item, state }`, null without an expiry.
-export function nextExpiry(doc, today = new Date()) {
+export function nextExpiry(doc, today = timeNow()) {
   const dated = (doc['id-documents'] ?? []).map(item => ({ item, state: idDocumentState(item, null, today) }))
     .filter(({ state }) => state.expiry);
   return dated.sort((a, b) => a.state.expiry - b.state.expiry)[0] ?? null;

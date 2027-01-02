@@ -2,6 +2,7 @@
 // of ten by an entity's kind (`email`), a document's or a mail's own type
 // (`type:bill`), a task's state (`task:open`).
 
+import { timeNow } from '../core/clock.js';
 import { compareText, dayStart } from '../core/format.js';
 import { t } from '../core/text.js';
 import { entities } from './entities.js';
@@ -34,7 +35,7 @@ export const takesType = doc => doc?.kind === 'document' || doc?.kind === 'email
 
 // Whether the task `doc` is overdue: open, and due on a day before today (a
 // task due today isn't, whatever its time).
-export function isOverdue(doc, today = dayStart(new Date())) {
+export function isOverdue(doc, today = dayStart(timeNow())) {
   return doc.task?.status !== 'done' && doc.due < today;
 }
 
