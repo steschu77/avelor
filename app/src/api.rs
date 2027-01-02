@@ -12,32 +12,37 @@ use crate::protocol::Req;
 use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::vaults::{open_vault, vaults_in};
-use crate::{ai, commands, settings};
+use crate::{ai, commands, settings, vault_settings};
 
 // ----------------------------------------------------------------------------
 /// `ready` (`api.md#vault-cmds`). The config set aside at start is
 /// `config::load_config`'s, which logs why. At the start, a vault whose
 /// opening the page didn't show, as the app was closed or the page hung, is
-/// left to the user (`unfinished`); a reload opens the vault again.
+/// left to the user (`closed`); a reload opens the vault again. So is one of
+/// a newer format, which isn't opened at all.
 pub fn ready(app: &mut App, req: Req) {
     if app.config.take_error().is_some() {
         app.notice(Text::new("config.unread"));
     }
     let root = app.config.vault().map(Path::to_path_buf);
     let starting = app.vault.root().is_none();
-    let unfinished = root
-        .clone()
-        .filter(|root| starting && app.config.opening() == Some(root.as_path()));
-    if let Some(root) = root.filter(|_| unfinished.is_none()) {
+    let closed = root.as_deref().and_then(|root| {
+        let why = if vault_settings::refused(root).is_some() {
+            "newer"
+        } else if starting && app.config.opening() == Some(root) {
+            "unfinished"
+        } else {
+            return None;
+        };
+        let name = root.file_name().unwrap_or_default().to_string_lossy();
+        Some(json!({ "path": root, "name": name, "why": why }))
+    });
+    if let Some(root) = root.filter(|_| closed.is_none()) {
         open_vault(app, &root, Rows::Keep);
     }
-    let unfinished = unfinished.map(|root| {
-        let name = root.file_name().unwrap_or_default().to_string_lossy();
-        json!({ "path": root, "name": name })
-    });
     req.ok(json!({
         "vault": app.vault.root(),
-        "unfinished": unfinished,
+        "closed": closed,
         "google_client": oauth::meta(app),
         "language": settings::language(app),
         "zoom": app.config.zoom(),
@@ -154,12 +159,9 @@ mod tests {
         let ready = |h: &mut Harness| {
             let sent = h.call("ready", json!({}));
             let reply = sent.iter().find(|m| m["re"].is_number()).unwrap();
-            (
-                reply["ok"]["vault"].clone(),
-                reply["ok"]["unfinished"].clone(),
-            )
+            (reply["ok"]["vault"].clone(), reply["ok"]["closed"].clone())
         };
-        let asked = json!({ "path": path, "name": "vault" });
+        let asked = json!({ "path": path, "name": "vault", "why": "unfinished" });
         assert_eq!(ready(&mut h), (json!(null), asked));
         assert!(h.app.vault.root().is_none(), "not opened");
 
@@ -174,6 +176,24 @@ mod tests {
         assert_eq!(ready(&mut h), (json!(path), json!(null)));
         assert_eq!(h.app.config.opening(), Some(&*root));
         h.wait_indexed();
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_vault_of_a_newer_format_is_answered_as_closed_at_every_load() {
+        let mut h = Harness::new("ready-newer");
+        let root = h.vault();
+        std::fs::create_dir_all(root.join(".avelor")).unwrap();
+        std::fs::write(root.join(".avelor/vault.yaml"), "format: 2\n").unwrap();
+        h.app.config.set_vault(root.clone()).unwrap();
+        for _ in 0..2 {
+            let sent = h.call("ready", json!({}));
+            assert_eq!(sent.len(), 1, "no notice beside it: {sent:?}");
+            let closed = json!({ "path": root, "name": "vault", "why": "newer" });
+            assert_eq!(sent[0]["ok"]["closed"], closed);
+            assert_eq!(sent[0]["ok"]["vault"], json!(null));
+            assert_eq!(h.app.config.opening(), None, "not marked as being opened");
+        }
     }
 
     // ------------------------------------------------------------------------

@@ -753,7 +753,7 @@ nothing imports `app.js`.
 | `features/workspace/vault.js` | the Vault page; `switchVault`, `revealVault`, Rebuild index, Tidy up for merged contacts |
 | `features/sample.js` | the sample vault's ways in, the line under its name with the way out, and Start over (`ui.md#the-sample`) |
 | `features/whose.js` | Are these your own?, asked in the sample before something of the user's own comes in (`bringIn`), and what then goes on in the user's vault (`whenOpened`; `ui.md#whose`) |
-| `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
+| `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open, or why the last session's wasn't opened; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
 | `features/lessons.js` | the lessons' card: its pages and texts, where Show me marks the next step; the puzzles on it |
 | `features/puzzles.js` | the puzzles' texts, answers and places (`ui.md#puzzles`) |
 | `features/places.js` | places Show me marks, for both: a lens's tab, a row of the vault panel |

@@ -76,12 +76,16 @@ kept as plain files in a folder of yours, the vault."), and three tiles:
 Its foot: "Nothing leaves this PC until you connect an account." Once a
 vault opens, the welcome goes and never comes back in that run.
 
-A vault whose opening the page didn't show last time, as the app was
-closed while it read the vault or the page hung, isn't opened at the start
-(`ready`'s `unfinished`, `api.md#vault-cmds`). The welcome then says
-"Avelor was closed before Large finished opening." in place of what the
-vault is, and a first tile, **Open Large again** (its path; last opened),
-opens it as Open a vault… would, without asking about the folder again.
+The last session's vault may not be opened at the start (`ready`'s `closed`,
+`api.md#vault-cmds`). The main view then says so in place of the welcome,
+"“Large” wasn't opened", with its path and why:
+
+- The page didn't show its last opening, as the app was closed while it read
+  the vault or the page hung: "Avelor was closed before Large finished
+  opening." **Open Large again** opens it as Open a vault… would, without
+  asking about the folder again; beside it Open another vault….
+- A newer Avelor wrote it (`vault.md#vault-config`): "A newer Avelor wrote
+  this vault, and only that one can open it.", with **Open another vault…**.
 
 Meanwhile what needs a vault (marked `data-needs-vault` in `index.html`:
 the lens tabs, New, the Topics and Sources rows,

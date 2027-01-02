@@ -52,8 +52,8 @@ body[data-vault="none"] [data-needs-vault]:hover {
   border-color: var(--c-ink);
 }
 
-/* a vault's path as the note */
-.welcome__tile--path>.note {
+/* where the vault that isn't open is */
+.welcome__path {
   overflow-wrap: anywhere;
 }
 

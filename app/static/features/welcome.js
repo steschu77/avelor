@@ -4,10 +4,9 @@
 // says it is shown (css/areas/welcome.css). New vault... makes a vault in a
 // folder of its own (`new_vault`, its sheet `newVaultSheet`); Open a
 // vault... picks one on the host (`vault.switch`); Alex's papers opens the
-// sample (features/sample.js). A vault the host didn't
-// open, as its opening last time wasn't shown (`unfinished`), comes first:
-// Open again. Meanwhile what needs a vault is greyed and says so
-// (`askForVault`).
+// sample (features/sample.js). Where the host didn't open the last session's
+// vault (`closed`), the main view says why instead (`closedView`). Meanwhile
+// what needs a vault is greyed and says so (`askForVault`).
 
 import { registerAction, runAction } from '../core/actions.js';
 import { $, newEl } from '../core/dom.js';
@@ -22,7 +21,7 @@ const welcomeEl = $('welcome');
 let making = false; // New vault's sheet is open on the welcome
 
 function renderWelcome() {
-  const { welcome, vault_state, unfinished } = store.getState();
+  const { welcome, vault_state, closed } = store.getState();
   const shown = welcome && vault_state === 'none';
   if (shown) document.body.dataset.vault = 'none';
   else delete document.body.dataset.vault;
@@ -34,34 +33,49 @@ function renderWelcome() {
     return;
   }
   const col = newEl('div', 'welcome__col');
-  const text = unfinished ? t('welcome.unfinished', { name: unfinished.name }) : t('welcome.text');
-  col.append(newEl('h1', 'page-title', t('welcome.title')), newEl('p', 'page-text', text));
-  const tiles = newEl('div', 'welcome__tiles');
-  const make = welcomeTile(t('vault.new_dots'), t('welcome.new_note'), t('welcome.new_tag'), () => {
-    making = !making;
-    renderWelcome();
-  });
-  make.setAttribute('aria-expanded', String(making));
-  if (unfinished) {
-    const { path, name } = unfinished;
-    const again = welcomeTile(t('welcome.again', { name }), path, t('welcome.again_tag'), () => openAgain(path));
-    again.classList.add('welcome__tile--main', 'welcome__tile--path');
-    tiles.append(again);
-  } else {
-    make.classList.add('welcome__tile--main');
-  }
-  tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), openVault),
-    welcomeTile(t('sample.name'), t('sample.tile'), t('sample.tile_tag'), () => runAction('sample.open')));
-  col.append(tiles);
+  col.append(...closed ? closedView(closed) : newcomerView());
   if (making) {
     col.append(newVaultSheet(() => {
       making = false;
       renderWelcome();
     }));
   }
-  col.append(newEl('p', 'note', t('welcome.foot')));
+  if (!closed) col.append(newEl('p', 'note', t('welcome.foot')));
   welcomeEl.replaceChildren(col);
   if (making) welcomeEl.querySelector('input')?.focus();
+}
+
+// Why the last session's vault isn't open: its opening wasn't shown, so it
+// can be tried again, or a newer Avelor wrote it.
+function closedView({ path, name, why }) {
+  const where = newEl('div', 'note mono welcome__path', path);
+  const row = newEl('div', 'welcome__actions');
+  const another = button(t('welcome.another'), openVault);
+  if (why === 'unfinished') row.append(button(t('welcome.again', { name }), () => openAgain(path)));
+  row.append(another);
+  row.firstChild.classList.add('btn--primary');
+  const text = why === 'newer' ? t('welcome.newer') : t('welcome.unfinished', { name });
+  return [newEl('h1', 'page-title', t('welcome.closed', { name })), where, newEl('div', 'page-text', text), row];
+}
+
+function button(label, run) {
+  const el = newEl('button', 'btn', label);
+  el.type = 'button';
+  el.addEventListener('click', run);
+  return el;
+}
+
+function newcomerView() {
+  const tiles = newEl('div', 'welcome__tiles');
+  const make = welcomeTile(t('vault.new_dots'), t('welcome.new_note'), t('welcome.new_tag'), () => {
+    making = !making;
+    renderWelcome();
+  });
+  make.setAttribute('aria-expanded', String(making));
+  make.classList.add('welcome__tile--main');
+  tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), openVault),
+    welcomeTile(t('sample.name'), t('sample.tile'), t('sample.tile_tag'), () => runAction('sample.open')));
+  return [newEl('h1', 'page-title', t('welcome.title')), newEl('p', 'page-text', t('welcome.text')), tiles];
 }
 
 function welcomeTile(name, note, tag, run) {
@@ -100,13 +114,9 @@ registerAction({ id: 'vault.new', group: 'vault', title: t('vault.new_dots'), ic
 // New vault... and Open a vault..., where a page says it needs a vault.
 export function vaultButtons() {
   const row = newEl('div', 'welcome__actions');
-  const make = newEl('button', 'btn btn--primary', t('vault.new_dots'));
-  make.type = 'button';
-  make.addEventListener('click', () => newVault());
-  const open = newEl('button', 'btn', t('vault.open_dots'));
-  open.type = 'button';
-  open.addEventListener('click', openVault);
-  row.append(make, open);
+  const make = button(t('vault.new_dots'), () => newVault());
+  make.classList.add('btn--primary');
+  row.append(make, button(t('vault.open_dots'), openVault));
   return row;
 }
 

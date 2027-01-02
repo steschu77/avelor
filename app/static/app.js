@@ -125,11 +125,11 @@ store.subscribe(state => state.vault_state, vault_state => {
 });
 
 // The page listens: the host opens the vault of the last session, and
-// says which (none: the welcome, which offers one it didn't open as its
-// opening wasn't shown), Google's client, the language, the zoom, who the
-// user is, where a new vault goes, what the commands need, and whether the
+// says which (none: the welcome, which says why it didn't open the last
+// one, `closed`), Google's client, the language, the zoom, who the user is,
+// where a new vault goes, what the commands need, and whether the
 // lessons start (`--lessons`).
-rpcCall('ready').then(({ vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, proposed_models, needs, lessons }) => {
-  store.setState({ welcome: !vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, proposed_models, needs });
+rpcCall('ready').then(({ vault, closed, google_client, language, zoom, me, vaults_in, env_keys, proposed_models, needs, lessons }) => {
+  store.setState({ welcome: !vault, closed, google_client, language, zoom, me, vaults_in, env_keys, proposed_models, needs });
   if (lessons) startLessons();
 });
