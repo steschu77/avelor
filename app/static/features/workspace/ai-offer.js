@@ -84,9 +84,9 @@ function resultCell({ is, label, topic, why }) {
 
 function exampleEl() {
   const letter = newEl('div', 'ai-offer__letter');
-  letter.append(newEl('span', 'label', t('ai.offer.example')), letterEl(LETTER));
+  letter.append(newEl('span', 'heading', t('ai.offer.example')), letterEl(LETTER));
   const head = newEl('tr');
-  head.append(newEl('td'), newEl('th', 'label', t('ai.offer.without')), newEl('th', 'label', t('ai.offer.with')));
+  head.append(newEl('td'), newEl('th', 'heading', t('ai.offer.without')), newEl('th', 'heading', t('ai.offer.with')));
   const table = newEl('table', 'ai-offer__table');
   table.append(head, ...ROWS.map(([name, without, by]) => {
     const row = newEl('tr');

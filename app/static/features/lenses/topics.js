@@ -79,11 +79,11 @@ function renderTiles() {
 
 function renderGroup([group, list]) {
   const el = newEl('section', 'topics__group');
-  const head = newEl('div', 'section-head label');
+  const head = newEl('div', 'section-head');
   el.append(head);
   const folds = group === 'gone';
   if (folds) {
-    const fold = newEl('button', 'tool label topics__fold');
+    const fold = newEl('button', 'tool topics__fold');
     fold.type = 'button';
     fold.setAttribute('aria-expanded', String(goneShown));
     fold.append(iconEl('#i-chevron-down', 'disclosure'), GROUPS[group]);

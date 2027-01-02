@@ -151,7 +151,7 @@ const emptyEl = newEl('p', 'note tl__empty');
 const monthKey = day => day.getFullYear() * 12 + day.getMonth();
 
 function monthEl(day) {
-  if (!monthEls.has(monthKey(day))) monthEls.set(monthKey(day), newEl('div', 'tl__month', MONTH_YEAR.format(day)));
+  if (!monthEls.has(monthKey(day))) monthEls.set(monthKey(day), newEl('div', 'section-head tl__month', MONTH_YEAR.format(day)));
   return monthEls.get(monthKey(day));
 }
 

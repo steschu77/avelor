@@ -861,7 +861,7 @@ order into the page's one `<style>`. The order stands in one place, as
 |---|---|
 | `css/tokens.css` | the colors, each light and dark, the fonts, sizes, insets, heights, radii, shadows and layers |
 | `css/base.css` | the box model, the page's ground, links, the global states (`[hidden]`, `.is-resizing`), controls |
-| `css/type.css` | the type roles (`label`, `meta`, `row-title`, `page-title`, …) and the utilities (`mono`, `icon`, `truncate-start`, `push`, `stack`) |
+| `css/type.css` | the type roles (`label`, `heading`, `meta`, `row-title`, `page-title`, …) and the utilities (`mono`, `icon`, `truncate-start`, `push`, `stack`) |
 | `css/components.css` | what several areas share: `btn`, `tool`, `seg`, `chip`, `check`, `input`, `menu`, `tile`, a contact's `face`, `list-row`, `section-head`, the lenses' scrubber (`scrub`), the words marked (`mark`, `::highlight`), the forms, `pane-head`, the dialogs, the vault area's `page`, the list + detail page (`ui/page.js`), a proposal's rows to tick (`proposal`, Set the dates), … |
 | `css/areas/*.css` | one file per area, in this order: shell, sidebar (with the jobs), dashboard, topics (with the facts, the route and When), documents, timeline, calendar, bank, people, panel, editor, assistant (with the context column), workspace (the vault area's pages, the form of Set the dates), import (Import scans, Fetch email), filter (the filter bar), lessons, palette (Go to), welcome, start (the first screen) |
 
@@ -871,8 +871,8 @@ Conventions the page keeps:
   shared components (`btn`, `tool`, `icon-btn` and its `pen`, `seg`, `chip`, `input`,
   `list-row`, `pane-section`, `page`, the list + detail page's
   `list-detail`, `item-card`, `add-tile`, `detail-head`, `stats`,
-  `notice`, `detail-footer`, `edit-field`, …) and type roles (`label`, `meta`,
-  `row-title`, `page-title`, …) come before the areas' files, so a block
+  `notice`, `detail-footer`, `edit-field`, …) and type roles (`label`,
+  `heading`, `meta`, `row-title`, `page-title`, …) come before the areas' files, so a block
   rule can override a component; values that must change together live in
   one token or class; BEM without prefix; states as ARIA attributes where
   one fits, `is-*` otherwise; every class defined is used, and one used

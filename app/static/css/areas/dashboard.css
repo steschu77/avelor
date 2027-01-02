@@ -52,11 +52,6 @@
   user-select: none;
 }
 
-.dash__head>.meta {
-  text-transform: none;
-  letter-spacing: normal;
-}
-
 .dash__head>.toolbar {
   margin: -4px 0 -4px auto;
 }

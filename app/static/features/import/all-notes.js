@@ -47,7 +47,7 @@ export function fillNotes(part, render) {
     open = false;
     return null;
   }
-  const head = newEl('div', 'label section-head', t('import.note_yet'));
+  const head = newEl('div', 'section-head', t('import.note_yet'));
   head.append(newEl('span', 'section-head__note', String(total)));
   part.replaceChildren(head, ...(open ? summary(ready, refused, yaml) : [button(t('notes.all'), () => show(true), importing)]));
   return part;

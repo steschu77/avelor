@@ -104,7 +104,7 @@ function vaultActions() {
 function mergedPart() {
   const part = newEl('div', 'vault__merged');
   els.mergedCount = newEl('span', 'section-head__note');
-  const head = newEl('div', 'label section-head', t('vault.merged'));
+  const head = newEl('div', 'section-head', t('vault.merged'));
   head.append(els.mergedCount);
   els.named = newEl('div', 'meta');
   els.tidy = newEl('button', 'btn', t('vault.tidy'));
@@ -146,7 +146,7 @@ function namedText({ rewritten, kept }) {
 // each list of them.
 function fillErrors(errors) {
   els.errorsOf = errors;
-  const head = newEl('div', 'label section-head', t('vault.unreadable_files'));
+  const head = newEl('div', 'section-head', t('vault.unreadable_files'));
   head.append(newEl('span', 'section-head__note', String(errors.length)));
   els.errors.replaceChildren(head, ...errors.map(({ path, error }) => {
     const row = newEl('div', 'list-row vault__file');

@@ -769,8 +769,14 @@ mark {
   align-items: center;
   gap: 12px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--c-line);
-  color: var(--c-ink);
+  border-bottom: 1px solid var(--c-ink-mute);
+}
+
+/* a count or a note in a head is small print */
+.section-head>.meta,
+.section-head__note {
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* a segmented control sits on the rule */
@@ -780,7 +786,6 @@ mark {
 
 .section-head__note {
   margin-left: auto;
-  color: var(--c-label);
 }
 
 .section-body {

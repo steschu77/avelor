@@ -156,7 +156,7 @@ function sorted(contacts, entries) {
 function renderCircle(circle, word, note, contacts, entries) {
   if (!contacts.length) return null;
   const group = newEl('section', 'people__circle');
-  const head = newEl('div', 'section-head label people__head', word);
+  const head = newEl('div', 'section-head people__head', word);
   head.append(newEl('span', 'meta', String(contacts.length)), newEl('span', 'section-head__note', note));
   group.append(head);
   const inOrder = sorted(contacts, entries);

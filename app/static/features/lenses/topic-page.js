@@ -278,7 +278,7 @@ function renderTitle({ name, writable }) {
 function partEl(part, name, count, rows, note = null) {
   const el = newEl('section', 'topic__part');
   el.dataset.part = part;
-  const head = newEl('div', 'section-head label', name);
+  const head = newEl('div', 'section-head', name);
   if (count !== null) head.append(newEl('span', 'meta', String(count)));
   if (note) head.append(newEl('span', 'section-head__note', note));
   el.append(head, ...rows);

@@ -81,7 +81,7 @@ function weekBase(today) {
 
 let weekRefresh = () => {};
 const weekRangeEl = newEl('span', 'meta');
-const weekTodayBtn = toolButton('tool', t('cal.today'), '', () => moveWeek(-weekOffset));
+const weekTodayBtn = toolButton('tool label', t('cal.today'), '', () => moveWeek(-weekOffset));
 const weekGearBtn = toolIcon('#i-settings', t('dash.week_settings'), showWeekMenu);
 weekGearBtn.setAttribute('aria-haspopup', 'menu');
 const weekTools = newEl('span', 'toolbar');
@@ -428,7 +428,7 @@ function renderFiles() {
 // else about nothing, in the Assistant lens (`newConversation`,
 // features/panel/chat-view.js).
 const CHATS_SHOWN = 4;
-const newChatBtn = toolButton('tool', t('dash.new_conversation'), '', newConversation);
+const newChatBtn = toolButton('tool label', t('dash.new_conversation'), '', newConversation);
 
 function renderConversations() {
   const conversations = [...entities.values()]

@@ -364,7 +364,7 @@ function pagePart(id) {
   el.id = `part-${id}`;
   const name = document.createTextNode('');
   const scopeEl = newEl('span', 'section-head__note');
-  const head = newEl('div', 'label section-head');
+  const head = newEl('div', 'section-head');
   head.append(name, scopeEl);
   el.append(head);
   const fill = ({ title, scope, now: nowText, rows }) => {

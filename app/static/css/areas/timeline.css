@@ -39,10 +39,7 @@
 }
 
 .tl__month {
-  padding: 22px 0 8px;
-  border-bottom: 1px solid var(--c-ink);
-  font: 500 var(--fs-sub)/1.2 var(--f-serif);
-  color: var(--c-ink);
+  padding-top: 22px;
 }
 
 /* a day: its date, which stays while its entries scroll, beside them */

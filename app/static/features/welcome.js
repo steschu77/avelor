@@ -212,7 +212,7 @@ function newVaultSheet(cancel) {
   });
   const actions = newEl('div', 'welcome__actions');
   actions.append(create, cancelBtn);
-  sheet.append(newEl('div', 'label', t('vault.new_head')), form, note, error, actions);
+  sheet.append(newEl('div', 'heading', t('vault.new_head')), form, note, error, actions);
   return sheet;
 }
 

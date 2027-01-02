@@ -483,6 +483,11 @@
   border-top: 1px solid var(--c-line);
 }
 
+/* under the titles, as under a section's head */
+.ai-offer__table tr:nth-child(2)>td {
+  border-color: var(--c-ink-mute);
+}
+
 .ai-offer__table td:first-child {
   width: 60px;
   white-space: nowrap;
