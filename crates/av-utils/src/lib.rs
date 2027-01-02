@@ -16,6 +16,7 @@ pub mod secret;
 pub mod sha256;
 pub mod text;
 pub mod url;
+pub mod zip;
 
 // ----------------------------------------------------------------------------
 /// The serde skip of a flag written only when it is set

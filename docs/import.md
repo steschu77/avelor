@@ -124,6 +124,13 @@ model.
   they may belong to another program, which may refuse the block. It is a job,
   "Importing notes", writing for 40 ms at a time so the window stays usable;
   stopped, it keeps what it imported. All of it is one step to undo.
+- **Create a backup first**, a tick of Import all's that is on, copies the
+  files it will write into one ZIP file beside the vault's folder, never in it,
+  where every note would be there twice: `Notes backup 2027-01-02.zip`, or
+  ` 2` after it if that is taken. It holds the files as they are, uncompressed
+  (av-utils' `zip`), before the first is written. If it can't be made, nothing
+  is imported, and the status bar says so; stopped meanwhile, the import
+  removes it. Undo takes the import back too, but only until Avelor is closed.
 - **Not imported**: a frontmatter that doesn't parse, a YAML file that isn't a map
   of keys (the card says why), a read-only file. One that changed on disk since
   it was read is read again instead, and its card says anew what is dropped.

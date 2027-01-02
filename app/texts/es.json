@@ -1759,9 +1759,19 @@
   "notes.action": "Importar los archivos aún sin importar…",
   "notes.action_also": "notas, markdown, carpeta, adoptar",
   "notes.all": "Importar todo…",
+  "notes.backing_up": "creando la copia de seguridad…",
+  "notes.backup": "Crear antes una copia de seguridad",
+  "notes.backup_failed": "No se pudo crear la copia de seguridad, así que no se importó nada.",
+  "notes.backup_file": "{folder} copia de seguridad {date}",
+  "notes.backup_note": "de las notas, en {file}",
+  "notes.backup_undo": "Deshacer también revierte la importación, hasta que se cierre Avelor.",
   "notes.done": {
     "one": "{n} archivo importado",
     "other": "{n} archivos importados"
+  },
+  "notes.done_backup": {
+    "one": "{n} archivo importado, copia de seguridad en {file}",
+    "other": "{n} archivos importados, copia de seguridad en {file}"
   },
   "notes.dropped": "La importación omite lo que no encaja en Avelor:",
   "notes.failed": {
@@ -1774,6 +1784,7 @@
   },
   "notes.importing": "Importando notas",
   "notes.intro": "Los archivos Markdown pasan a ser elementos donde están y conservan su nombre. Las líneas del principio se escriben de nuevo, sin sus comentarios; el texto queda como está.",
+  "notes.no_backup": "sin copia de seguridad, nada importado",
   "notes.none": "Ningún archivo Markdown se puede importar.",
   "notes.own": {
     "one": "{n} archivo perdió su bloque «avelor», y con él su propia clasificación, su estrella y su lugar en el archivo.",

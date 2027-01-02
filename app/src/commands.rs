@@ -287,7 +287,7 @@ const COMMANDS: &[Command] = &[
         c.with(|app, req, a: Target| notes::import_note(app, req, a.id))
     }),
     once_read("import_notes", |c| {
-        c.with(|app, req, a: Ids| notes::import_notes(app, req, a.ids))
+        c.with(|app, req, a: ImportNotes| notes::import_notes(app, req, a.ids, a.backup))
     }),
     command("reload_entity", |c| {
         c.with(|app, req, a: Target| structure::reload_entity(app, req, a.id))
@@ -550,6 +550,15 @@ struct Save {
 #[derive(Deserialize)]
 struct Ids {
     ids: Vec<Id>,
+}
+
+// ----------------------------------------------------------------------------
+/// `{ids, backup?}`
+#[derive(Deserialize)]
+struct ImportNotes {
+    ids: Vec<Id>,
+    #[serde(default)]
+    backup: bool,
 }
 
 // ----------------------------------------------------------------------------

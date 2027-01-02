@@ -1693,9 +1693,19 @@
   "notes.action": "Import files not imported yet…",
   "notes.action_also": "notes, markdown, folder, adopt",
   "notes.all": "Import all…",
+  "notes.backing_up": "making the backup…",
+  "notes.backup": "Create a backup first",
+  "notes.backup_failed": "The backup couldn’t be made, so nothing was imported.",
+  "notes.backup_file": "{folder} backup {date}",
+  "notes.backup_note": "of the notes, in {file}",
+  "notes.backup_undo": "Undo takes the import back as well, until Avelor is closed.",
   "notes.done": {
     "one": "Imported {n} file",
     "other": "Imported {n} files"
+  },
+  "notes.done_backup": {
+    "one": "Imported {n} file, backup in {file}",
+    "other": "Imported {n} files, backup in {file}"
   },
   "notes.dropped": "The import drops what doesn’t fit Avelor:",
   "notes.failed": {
@@ -1708,6 +1718,7 @@
   },
   "notes.importing": "Importing notes",
   "notes.intro": "Markdown files become entries where they are and keep their names. The lines on top of each are written anew, without their comments; the text stays as it is.",
+  "notes.no_backup": "no backup, nothing imported",
   "notes.none": "No markdown file can be imported.",
   "notes.own": {
     "one": "{n} file lost its “avelor” block, and with it its own classification, its star and its place in the archive.",

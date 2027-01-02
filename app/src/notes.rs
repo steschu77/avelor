@@ -1,9 +1,17 @@
 //! Importing the vault's files that aren't Avelor's yet (`import.md#notes`):
-//! what the page is told about one, and `import_note` and `import_notes`.
+//! what the page is told about one, `import_note` and `import_notes`, and the
+//! backup it can make first.
 
+use std::fs::{self, File};
+use std::io::{BufWriter, ErrorKind};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use av_utils::cancel::Cancel;
+use av_utils::datetime::DateTime;
+use av_utils::error::{Error, Result};
 use av_utils::id::Id;
+use av_utils::zip;
 use av_vault::document::Document;
 use av_vault::vault::{FileStep, SaveOutcome};
 use serde::Serialize;
@@ -13,6 +21,7 @@ use crate::app::App;
 use crate::edits::{answer, named};
 use crate::jobs::JobKind;
 use crate::protocol::Req;
+use crate::sys;
 use crate::texts::Text;
 
 // ----------------------------------------------------------------------------
@@ -77,13 +86,22 @@ struct NoteImport {
     failed: usize,
     /// What it wrote, one step once it ends.
     steps: Vec<FileStep>,
+    /// The name of the backup made first.
+    backup: Option<String>,
 }
 
 // ----------------------------------------------------------------------------
-/// `import_notes {ids}`: import each file where it is, as a job and one step
-/// to undo. Answers `{imported, failed}`, how many, once it ends; a stopped
-/// one keeps what it imported.
-pub fn import_notes(app: &mut App, req: Req, ids: Vec<Id>) {
+/// `import_notes {ids, backup?}`: import each file where it is, as a job and
+/// one step to undo; with `backup` they are first copied into a ZIP file
+/// beside the vault, and none is imported if that fails. Answers `{imported,
+/// failed, backup?}`, how many and the ZIP file's name, once it ends; a
+/// stopped one keeps what it imported.
+pub fn import_notes(app: &mut App, req: Req, ids: Vec<Id>, backup: bool) {
+    let copied = if backup {
+        to_copy(app, &ids)
+    } else {
+        Vec::new()
+    };
     let total = ids.len();
     let job = app.start_job(&IMPORT, Text::new("notes.importing"), total);
     let import = NoteImport {
@@ -93,8 +111,125 @@ pub fn import_notes(app: &mut App, req: Req, ids: Vec<Id>) {
         imported: 0,
         failed: 0,
         steps: Vec::new(),
+        backup: None,
     };
-    go_on(app, job, import);
+    if copied.is_empty() {
+        return go_on(app, job, import);
+    }
+    app.set_job_waiting(job, Some(Text::new("notes.backing_up")));
+    let root = app.vault.root().unwrap_or(Path::new("")).to_path_buf();
+    let day = app.today().date;
+    app.run_job(
+        job,
+        move |cancel| back_up(&root, &day.as_iso8601(), &copied, cancel),
+        move |app, made| backed_up(app, job, import, made),
+    );
+}
+
+// ----------------------------------------------------------------------------
+/// Import the files once their backup is `made`, or end the job `job`.
+fn backed_up(app: &mut App, job: Id, mut import: NoteImport, made: Result<PathBuf>) {
+    match made {
+        // Stopped as the last file was copied.
+        Ok(path) if app.job_stopping(job) => {
+            let _ = fs::remove_file(path); // best effort
+            finish(app, job, import);
+        }
+        Ok(path) => {
+            import.backup = path.file_name().map(|name| name.to_string_lossy().into());
+            app.set_job_waiting(job, None);
+            go_on(app, job, import);
+        }
+        Err(Error::Cancelled) => finish(app, job, import),
+        Err(e) => {
+            app.end_job(job, vec![Text::new("notes.no_backup")]);
+            import.req.save_failed(e, Text::new("notes.backup_failed"));
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// The files of `ids` the import writes: where each is, and its name in the
+/// backup.
+fn to_copy(app: &App, ids: &[Id]) -> Vec<(PathBuf, String)> {
+    let index = app.vault.index();
+    let entries = ids.iter().filter_map(|id| index.exact(id));
+    entries
+        .filter(|entry| entry.doc().adoption().is_some_and(|made| made.is_ok()))
+        .map(|entry| {
+            let parts = entry.local().iter().map(|part| part.to_string_lossy());
+            let name = parts.collect::<Vec<_>>().join("/");
+            (entry.path().to_path_buf(), name)
+        })
+        .collect()
+}
+
+// ----------------------------------------------------------------------------
+/// Copy `files` into a new ZIP file beside the folder `root`, never in it,
+/// where every note would be there twice; answers where it is. One that can't
+/// be finished is removed.
+fn back_up(
+    root: &Path,
+    day: &str,
+    files: &[(PathBuf, String)],
+    cancel: &Cancel,
+) -> Result<PathBuf> {
+    let (Some(beside), Some(folder)) = (root.parent(), root.file_name()) else {
+        return Err(Error::InvalidPath {
+            path: root.to_path_buf(),
+        });
+    };
+    let name = Text::new("notes.backup_file")
+        .arg("folder", folder.to_string_lossy())
+        .arg("date", day)
+        .render();
+    let (path, file) = new_file(beside, &name)?;
+    let copied = copy_into(file, files, cancel);
+    if copied.is_err() {
+        let _ = fs::remove_file(&path); // best effort
+    }
+    copied.map(|()| path)
+}
+
+// ----------------------------------------------------------------------------
+/// A new file `{name}.zip` in `folder`, or `{name} 2.zip` and so on if that
+/// is taken.
+fn new_file(folder: &Path, name: &str) -> Result<(PathBuf, File)> {
+    let mut n = 1;
+    loop {
+        let path = folder.join(match n {
+            1 => format!("{name}.zip"),
+            _ => format!("{name} {n}.zip"),
+        });
+        match File::create_new(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => n += 1,
+            Err(err) => return Err(Error::FileWrite { path, err }),
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// Write `files` into the ZIP file `file` and flush it to disk. One that is
+/// gone is left out, as the import leaves it out too.
+fn copy_into(file: File, files: &[(PathBuf, String)], cancel: &Cancel) -> Result<()> {
+    let mut zip = zip::Writer::new(BufWriter::new(file));
+    for (path, name) in files {
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let bytes = match fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.into()),
+        };
+        let modified = fs::metadata(path)?.modified()?;
+        let modified = DateTime::from_system_time(modified);
+        let local = modified.plus_seconds(sys::utc_offset(modified.as_unix()));
+        zip.add(name, local, &bytes)?;
+    }
+    let file = zip.finish()?.into_inner().map_err(|e| e.into_error())?;
+    Ok(file.sync_all()?)
 }
 
 // ----------------------------------------------------------------------------
@@ -134,6 +269,7 @@ fn finish(app: &mut App, job: Id, import: NoteImport) {
         imported,
         failed,
         steps,
+        backup,
         ..
     } = import;
     app.keep_step(
@@ -146,14 +282,18 @@ fn finish(app: &mut App, job: Id, import: NoteImport) {
         summary.push(Text::new("notes.failed").arg("n", failed));
     }
     app.end_job_with(job, summary, None);
-    req.ok(json!({ "imported": imported, "failed": failed }));
+    let mut answer = json!({ "imported": imported, "failed": failed });
+    if let Some(backup) = backup {
+        answer["backup"] = backup.into();
+    }
+    req.ok(answer);
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
 
-    use crate::testing::{Harness, parse};
+    use crate::testing::{Harness, parse, reply, shown};
 
     // ------------------------------------------------------------------------
     /// The last `entity` event of `sent`.
@@ -275,5 +415,97 @@ mod tests {
         assert_eq!(foreign(&h).len(), 2);
         h.call("undo", json!({}));
         assert_eq!(foreign(&h).len(), 3);
+    }
+
+    // ------------------------------------------------------------------------
+    /// The ZIP files beside the vault, by their names.
+    fn backups(h: &Harness) -> Vec<String> {
+        let beside = std::fs::read_dir(h.vault().parent().unwrap()).unwrap();
+        let names = beside.map(|file| file.unwrap().file_name().to_string_lossy().to_string());
+        let mut names: Vec<_> = names.filter(|name| name.ends_with(".zip")).collect();
+        names.sort();
+        names
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_backup_holds_the_files_as_they_were() {
+        let texts = [
+            "---\nn: 1 # mine\n---\nOne\n",
+            "\u{feff}Two\r\n",
+            "---\na: b: c\n---\n",
+        ];
+        let names = ["Old/1.md", "T\u{fc}r.md", "bad.md"];
+        let files: Vec<_> = names.into_iter().zip(texts).collect();
+        let mut h = Harness::with_vault("notes-backup", &files);
+        h.reopen();
+        let before = h.files();
+        let ids = foreign(&h);
+        let folder = h.vault().file_name().unwrap().to_string_lossy().to_string();
+        let name = format!("{folder} backup {}", h.app.today().date.as_iso8601());
+
+        let sent = h.call_waiting("import_notes", json!({ "ids": ids, "backup": true }));
+        let backup = format!("{name}.zip");
+        assert_eq!(
+            reply(&sent)["ok"],
+            json!({ "imported": 2, "failed": 1, "backup": backup })
+        );
+        assert_eq!(backups(&h), [backup.as_str()]);
+        let zip = std::fs::read(h.vault().with_file_name(&backup)).unwrap();
+        let holds = |i: usize| {
+            let stored = format!("{}{}", names[i], texts[i]);
+            zip.windows(stored.len()).any(|at| at == stored.as_bytes())
+        };
+        assert_eq!([0, 1, 2].map(holds), [true, true, false]);
+
+        // The next one takes the next name.
+        h.call("undo", json!({}));
+        assert_eq!(h.files(), before);
+        let sent = h.call_waiting("import_notes", json!({ "ids": ids, "backup": true }));
+        assert_eq!(reply(&sent)["ok"]["backup"], format!("{name} 2.zip"));
+        assert_eq!(backups(&h).len(), 2);
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn without_its_backup_nothing_is_imported() {
+        let files = [("1.md", "One\n"), ("2.md", "Two\n")];
+        let mut h = Harness::with_vault("notes-no-backup", &files);
+        h.reopen();
+        let ids = foreign(&h);
+        // Nothing that could be copied.
+        std::fs::remove_file(h.vault().join("2.md")).unwrap();
+        std::fs::create_dir(h.vault().join("2.md")).unwrap();
+        let before = h.files();
+
+        let sent = h.call_waiting("import_notes", json!({ "ids": ids, "backup": true }));
+        let text = &reply(&sent)["err"]["text"];
+        assert!(shown(text).starts_with("The backup couldn"), "{sent:?}");
+        assert_eq!(h.files(), before);
+        assert_eq!((backups(&h).len(), foreign(&h).len()), (0, 2));
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn stopped_in_its_backup_an_import_leaves_nothing() {
+        let files: Vec<_> = (0..50).map(|i| (format!("{i}.md"), "Text\n")).collect();
+        let mut h = Harness::with_vault("notes-backup-stopped", &files);
+        h.reopen();
+        let before = h.files();
+        let ids = foreign(&h);
+        h.take();
+        let args = json!({ "ids": ids, "backup": true });
+        let request = json!({ "id": 1, "cmd": "import_notes", "args": args });
+        h.app.on_web_message(request.to_string());
+        let sent = parse(&h.take());
+        let job = &sent.iter().find(|m| m["ev"] == "job").unwrap()["data"]["id"];
+        let request = json!({ "id": 2, "cmd": "cancel_job", "args": { "id": job } });
+        h.app.on_web_message(request.to_string());
+        let sent = h.wait_for(|sent| parse(sent).iter().any(|m| m["re"] == 1));
+        let sent = parse(&sent);
+        let reply = sent.iter().find(|m| m["re"] == 1).unwrap();
+        assert_eq!(reply["ok"], json!({ "imported": 0, "failed": 0 }));
+        assert_eq!(h.files(), before);
+        assert!(backups(&h).is_empty());
     }
 }

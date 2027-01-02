@@ -1693,9 +1693,19 @@
   "notes.action": "Noch nicht importierte Dateien importieren…",
   "notes.action_also": "Notizen, Markdown, Ordner, übernehmen",
   "notes.all": "Alle importieren…",
+  "notes.backing_up": "Sicherung wird erstellt…",
+  "notes.backup": "Zuerst eine Sicherung erstellen",
+  "notes.backup_failed": "Die Sicherung ließ sich nicht erstellen, daher wurde nichts importiert.",
+  "notes.backup_file": "{folder} Sicherung {date}",
+  "notes.backup_note": "der Notizen, in {file}",
+  "notes.backup_undo": "Auch Rückgängig nimmt den Import zurück, bis Avelor geschlossen wird.",
   "notes.done": {
     "one": "{n} Datei importiert",
     "other": "{n} Dateien importiert"
+  },
+  "notes.done_backup": {
+    "one": "{n} Datei importiert, Sicherung in {file}",
+    "other": "{n} Dateien importiert, Sicherung in {file}"
   },
   "notes.dropped": "Der Import lässt weg, was nicht zu Avelor passt:",
   "notes.failed": {
@@ -1708,6 +1718,7 @@
   },
   "notes.importing": "Notizen werden importiert",
   "notes.intro": "Markdown-Dateien werden dort, wo sie liegen, zu Einträgen und behalten ihren Namen. Die Zeilen am Anfang werden neu geschrieben, ohne ihre Kommentare; der Text bleibt, wie er ist.",
+  "notes.no_backup": "keine Sicherung, nichts importiert",
   "notes.none": "Keine Markdown-Datei lässt sich importieren.",
   "notes.own": {
     "one": "{n} Datei hat den Block „avelor“ verloren, und mit ihm die eigene Klassifizierung, den Stern und den Platz im Archiv.",

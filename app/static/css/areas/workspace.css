@@ -630,6 +630,16 @@
   align-self: stretch;
 }
 
+/* Create a backup first, its second line under the words */
+.backup {
+  flex-wrap: wrap;
+}
+
+.backup__undo {
+  flex-basis: 100%;
+  margin-left: 20px;
+}
+
 .vault__file {
   --cols: minmax(0, 2fr) minmax(0, 3fr);
   min-height: var(--h-row);
