@@ -134,6 +134,9 @@ const COMMANDS: &[Command] = &[
     command("switch_vault", |c| {
         c.with(|app, req, a: SwitchTo| vaults::switch_vault(app, req, a.path, a.sure))
     }),
+    command("survey_folder", |c| {
+        c.with(|app, req, a: Folder| vaults::survey_folder(app, req, a.path))
+    }),
     command("check_new_vault", |c| {
         c.with(|_, req, a: NewVault| vaults::check_new_vault(req, &a.name, a.parent))
     }),
@@ -468,14 +471,22 @@ const COMMANDS: &[Command] = &[
 ];
 
 // ----------------------------------------------------------------------------
-/// `{path?, sure?}`: no `path` shows the folder picker; `sure`: opened
-/// without asking first.
+/// `{path?, sure?}`: no `path` shows the folder picker; `sure`: opened even
+/// if it isn't a vault yet.
 #[derive(Deserialize)]
 struct SwitchTo {
     #[serde(default)]
     path: Option<PathBuf>,
     #[serde(default)]
     sure: bool,
+}
+
+// ----------------------------------------------------------------------------
+/// `{path?}`: a folder, or none.
+#[derive(Deserialize)]
+struct Folder {
+    #[serde(default)]
+    path: Option<PathBuf>,
 }
 
 // ----------------------------------------------------------------------------

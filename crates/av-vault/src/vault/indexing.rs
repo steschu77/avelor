@@ -232,12 +232,7 @@ pub(super) struct Found {
 }
 
 // ----------------------------------------------------------------------------
-fn visit(root: &Path, local: &Path, file: &DirEntry, files: &mut Vec<Found>) {
-    let path = root.join(local);
-    let Some(format) = FileFormat::of_path(&path) else {
-        return;
-    };
-
+fn visit(path: PathBuf, local: PathBuf, format: FileFormat, file: &DirEntry) -> Found {
     // On Windows from the directory listing, without opening the file.
     let metadata = file.metadata().ok();
     let readonly = metadata
@@ -245,13 +240,13 @@ fn visit(root: &Path, local: &Path, file: &DirEntry, files: &mut Vec<Found>) {
         .is_some_and(|m| m.permissions().readonly());
     let stamp = metadata.as_ref().map(FileStamp::of);
 
-    files.push(Found {
+    Found {
         path,
-        local: local.to_path_buf(),
+        local,
         readonly,
         format,
         stamp,
-    });
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -266,20 +261,48 @@ pub(super) struct Walk {
 }
 
 // ----------------------------------------------------------------------------
+/// What a walk comes by: a folder, a file it finds, or another one, which it
+/// leaves out.
+pub(super) enum Met<'a> {
+    Folder,
+    File(FileFormat),
+    Other(&'a Path),
+}
+
+// ----------------------------------------------------------------------------
 /// Walk `root`, skipping every name that starts with a dot, files and
 /// folders (`.obsidian`, `.trash`, …).
 pub(super) fn walk(root: &Path) -> Walk {
     let mut found = Walk::default();
-    walk_folder(root, Path::new(""), &mut found);
+    walk_folder(root, Path::new(""), &mut found, &mut |_| {
+        IndexControl::Continue
+    });
     found
 }
 
 // ----------------------------------------------------------------------------
-fn walk_folder(root: &Path, folder: &Path, found: &mut Walk) {
+/// `walk`, telling `on_met` what it comes by, which answers `Stop` to end it:
+/// `None`.
+pub(super) fn walk_until(root: &Path, on_met: &mut dyn FnMut(Met) -> IndexControl) -> Option<Walk> {
+    let mut found = Walk::default();
+    let ended = walk_folder(root, Path::new(""), &mut found, on_met);
+    matches!(ended, IndexControl::Continue).then_some(found)
+}
+
+// ----------------------------------------------------------------------------
+fn walk_folder(
+    root: &Path,
+    folder: &Path,
+    found: &mut Walk,
+    on_met: &mut dyn FnMut(Met) -> IndexControl,
+) -> IndexControl {
     let path = root.join(folder);
     let listed = match fs::read_dir(&path) {
         Ok(listed) => listed,
-        Err(e) => return found.failed.push((path, e.to_string())),
+        Err(e) => {
+            found.failed.push((path, e.to_string()));
+            return IndexControl::Continue;
+        }
     };
     found.folders.push(path.clone());
     let mut entries = Vec::new();
@@ -298,13 +321,32 @@ fn walk_folder(root: &Path, folder: &Path, found: &mut Walk) {
         }
 
         let local = folder.join(entry.file_name());
+        let path = root.join(&local);
 
-        match entry.file_type() {
-            Ok(t) if t.is_dir() => walk_folder(root, &local, found),
-            Ok(t) if t.is_file() => visit(root, &local, &entry, &mut found.files),
+        let met = match entry.file_type() {
+            Ok(t) if t.is_dir() => {
+                if let IndexControl::Stop = walk_folder(root, &local, found, on_met) {
+                    return IndexControl::Stop;
+                }
+                Met::Folder
+            }
+            Ok(t) if t.is_file() => match FileFormat::of_path(&path) {
+                Some(format) => {
+                    found.files.push(visit(path, local, format, &entry));
+                    Met::File(format)
+                }
+                None => Met::Other(&local),
+            },
             // A symbolic link, which isn't followed.
-            Ok(_) => {}
-            Err(e) => found.failed.push((root.join(&local), e.to_string())),
+            Ok(_) => continue,
+            Err(e) => {
+                found.failed.push((path, e.to_string()));
+                continue;
+            }
+        };
+        if let IndexControl::Stop = on_met(met) {
+            return IndexControl::Stop;
         }
     }
+    IndexControl::Continue
 }

@@ -1,17 +1,19 @@
 //! The vault's lifecycle (`api.md#vault-cmds`): switching to another, making a
-//! new one, opening it with its accounts, watches and settings (`open_vault`)
+//! new one, looking through a folder that isn't one yet, opening it with its accounts, watches and settings (`open_vault`)
 //! once the work bound to the one before has stopped, and rebuilding its
 //! index.
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use av_store::catalog::Rows;
 use av_utils::error::Error;
 use av_vault::schema::layout;
+use av_vault::vault::{IndexControl, Surveyed, survey};
 use serde_json::json;
 
-use crate::app::App;
+use crate::app::{App, Task};
 use crate::open::reveal;
 use crate::protocol::Req;
 use crate::texts::{self, Text};
@@ -27,6 +29,8 @@ pub struct VaultsState {
     /// The vault to open once the jobs of the open one have ended
     /// (`switch_to`).
     pending: Option<Pending>,
+    /// The folder being looked through (`survey_folder`).
+    survey: Option<Task>,
 }
 
 // ----------------------------------------------------------------------------
@@ -43,13 +47,7 @@ struct Pending {
 pub(crate) type First = Box<dyn FnOnce(&mut App) -> Result<(), Text>>;
 
 // ----------------------------------------------------------------------------
-/// How many files a folder that isn't a vault yet may hold before opening
-/// it is asked about first (`asking`).
-const FOLDER_ASK_FILES: usize = 10_000;
-
-// ----------------------------------------------------------------------------
-/// `switch_vault {path?, sure?}` (`api.md#vault-cmds`); the folders asked
-/// about first are `asking`'s.
+/// `switch_vault {path?, sure?}` (`api.md#vault-cmds`).
 pub fn switch_vault(app: &mut App, req: Req, path: Option<PathBuf>, sure: bool) {
     match path {
         Some(path) => switch_answering(app, req, Some(path), sure),
@@ -64,16 +62,23 @@ pub fn switch_vault(app: &mut App, req: Req, path: Option<PathBuf>, sure: bool) 
 /// Switch to `path` (none: the dialog was cancelled) and answer `{path}`; a
 /// vault of a newer format is `unsupported`, in words
 /// (`vault_settings::refused`), and the open vault stays; so it does for a
-/// folder to ask about first, unless `sure`.
+/// folder that isn't a vault yet, `{path, new}`, unless `sure`: then it is
+/// made one, or opened all the same if it can't be written.
 fn switch_answering(app: &mut App, req: Req, path: Option<PathBuf>, sure: bool) {
     if let Some(path) = &path {
         if let Some(why) = vault_settings::refused(path) {
             let what = "a vault of a newer format".to_string();
             return req.fail(Error::Unsupported { what }, why);
         }
-        let ask = || asking(path, &sys::home_dir(), FOLDER_ASK_FILES);
-        if let Some(ask) = (!sure).then(ask).flatten() {
-            return req.ok(json!({ "path": path, "ask": ask }));
+        if let Some(new) = new_to_avelor(path, &sys::home_dir()) {
+            if !sure {
+                return req.ok(json!({ "path": path, "new": new }));
+            }
+            if path.is_dir()
+                && let Err(e) = vault_settings::create(path)
+            {
+                log::warn!("{} stays without settings: {e}", path.display());
+            }
         }
         switch_to(app, path.clone());
     }
@@ -81,52 +86,63 @@ fn switch_answering(app: &mut App, req: Req, path: Option<PathBuf>, sure: bool) 
 }
 
 // ----------------------------------------------------------------------------
-/// Why opening `path` is asked about first, `{why, files}`: a folder that
-/// isn't a vault yet (no `.avelor/`) and is the user's home folder `home`
-/// (`home`), a drive's root (`root`), or holds `limit` files or more
-/// (`many`); `files`, how many it holds, counted up to `limit` as the
-/// indexing walks it, without dot-folders.
-fn asking(path: &Path, home: &Path, limit: usize) -> Option<serde_json::Value> {
+/// What a folder that isn't a vault yet (no `.avelor/`) is: the user's home
+/// folder `home` (`home`), a drive's root (`root`) or any other (`folder`).
+fn new_to_avelor(path: &Path, home: &Path) -> Option<&'static str> {
     if path.join(layout::VAULT_SETTINGS).parent()?.is_dir() {
         return None;
     }
-    let files = count_files(path, limit);
-    let why = if path == home {
+    Some(if path == home {
         "home"
     } else if path.parent().is_none() {
         "root"
-    } else if files >= limit {
-        "many"
     } else {
-        return None;
-    };
-    Some(json!({ "why": why, "files": files }))
+        "folder"
+    })
 }
 
 // ----------------------------------------------------------------------------
-/// The files in `root` and its folders but dot-folders, up to `limit`.
-fn count_files(root: &Path, limit: usize) -> usize {
-    let mut files = 0;
-    let mut folders = vec![root.to_path_buf()];
-    while let Some(folder) = folders.pop() {
-        let Ok(entries) = fs::read_dir(&folder) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            if entry.file_name().to_string_lossy().starts_with('.') {
-                continue;
-            }
-            match entry.file_type() {
-                Ok(t) if t.is_dir() => folders.push(entry.path()),
-                Ok(t) if t.is_file() => files += 1,
-                _ => {}
-            }
-            if files >= limit {
-                return files;
-            }
-        }
+/// How often a survey tells how far it is.
+const SURVEY_PAUSE: Duration = Duration::from_millis(100);
+
+// ----------------------------------------------------------------------------
+/// `survey_folder {path?}` (`api.md#vault-cmds`): look through the folder
+/// `path` on a worker, its progress the event `survey`; the survey under way
+/// ends, `cancelled`, and without `path` none begins.
+pub fn survey_folder(app: &mut App, req: Req, path: Option<PathBuf>) {
+    if let Some(survey) = app.vaults.survey.take() {
+        survey.abort();
     }
-    files
+    let Some(path) = path else {
+        return req.ok(());
+    };
+    let folder = path.clone();
+    let task = app.run_with_progress(
+        move |progress, cancel| {
+            let mut told = Instant::now();
+            survey(&path, |at| {
+                if told.elapsed() >= SURVEY_PAUSE {
+                    told = Instant::now();
+                    progress.send_latest(at);
+                }
+                if cancel.is_cancelled() {
+                    IndexControl::Stop
+                } else {
+                    IndexControl::Continue
+                }
+            })
+        },
+        move |app, at: Surveyed| {
+            let (found, read) = (at.found, at.read);
+            let data = json!({ "path": folder, "found": found, "read": read });
+            app.post_event("survey", data);
+        },
+        move |app, found| {
+            app.vaults.survey = None;
+            req.answer(found);
+        },
+    );
+    app.vaults.survey = Some(task);
 }
 
 // ----------------------------------------------------------------------------
@@ -304,7 +320,7 @@ mod tests {
     use serde_json::Value;
 
     use super::*;
-    use crate::testing::{Harness, parse, shown};
+    use crate::testing::{Harness, parse, reply, shown};
     use crate::{calendar, scans};
 
     // ------------------------------------------------------------------------
@@ -351,7 +367,7 @@ mod tests {
         fs::write(root.join("Notes/a.md"), note).unwrap();
         fs::write(root.join("Notes/b.md"), b"---\ntitle: \xff\n---\n").unwrap();
 
-        let mut sent = h.call("switch_vault", json!({ "path": root }));
+        let mut sent = h.call("switch_vault", json!({ "path": root, "sure": true }));
         h.wait_indexed();
         sent.extend(parse(&h.take()));
         let path = root.to_str().unwrap();
@@ -487,29 +503,84 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
-    fn a_folder_that_isnt_a_vault_yet_is_asked_about_first() {
-        let h = Harness::new("ask-first");
+    fn a_folder_that_isnt_a_vault_yet_is_made_one_when_sure() {
+        let mut h = Harness::new("new-folder");
         let folder = h.dir().join("Notes");
-        for file in ["a.md", "b.md", "Sub/c.md", ".git/d", ".git/e"] {
-            fs::create_dir_all(folder.join(file).parent().unwrap()).unwrap();
-            fs::write(folder.join(file), "x").unwrap();
-        }
-        let elsewhere = h.dir().join("home");
-        let ask = |path: &Path, home: &Path, limit| asking(path, home, limit);
-        let many = json!({ "why": "many", "files": 3 });
-        assert_eq!(
-            ask(&folder, &elsewhere, 3),
-            Some(many),
-            "dot-folders aren't counted"
-        );
-        assert_eq!(ask(&folder, &elsewhere, 4), None);
-        let home = json!({ "why": "home", "files": 3 });
-        assert_eq!(ask(&folder, &folder, 100), Some(home));
-        let root = Path::new(if cfg!(windows) { "C:\\" } else { "/" });
-        assert_eq!(ask(root, &elsewhere, 1).unwrap()["why"], "root");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("a.md"), "x").unwrap();
+        let sent = h.call("switch_vault", json!({ "path": folder }));
+        let answer = json!({ "path": folder, "new": "folder" });
+        assert_eq!(sent, [json!({ "re": 1, "ok": answer })]);
+        assert!(h.app.config.vault().is_none() && !folder.join(".avelor").exists());
 
+        let args = json!({ "path": folder, "sure": true });
+        let sent = h.call("switch_vault", args);
+        assert_eq!(reply(&sent)["ok"], json!({ "path": folder }));
+        h.wait_indexed();
+        assert_eq!(h.app.vault.root(), Some(&*folder));
+        let settings = fs::read_to_string(folder.join(".avelor/vault.yaml")).unwrap();
+        assert_eq!(settings, "format: 1\n");
+
+        // A vault now, which opens at once; one that is gone isn't made.
+        let sent = h.call("switch_vault", json!({ "path": folder }));
+        assert_eq!(reply(&sent)["ok"], json!({ "path": folder }));
+        let gone = h.dir().join("gone");
+        h.call("switch_vault", json!({ "path": gone, "sure": true }));
+        assert!(!gone.exists());
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn the_home_folder_and_a_drive_are_told_apart() {
+        let h = Harness::new("new-home");
+        let folder = h.dir().join("Notes");
+        fs::create_dir_all(&folder).unwrap();
+        let elsewhere = h.dir().join("home");
+        assert_eq!(new_to_avelor(&folder, &elsewhere), Some("folder"));
+        assert_eq!(new_to_avelor(&folder, &folder), Some("home"));
+        let root = Path::new(if cfg!(windows) { "C:\\" } else { "/" });
+        assert_eq!(new_to_avelor(root, &elsewhere), Some("root"));
         fs::create_dir_all(folder.join(".avelor")).unwrap();
-        assert_eq!(ask(&folder, &folder, 1), None, "a vault already");
+        assert_eq!(new_to_avelor(&folder, &folder), None, "a vault already");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_folder_is_looked_through_until_another_is() {
+        let mut h = Harness::new("survey");
+        let folder = h.dir().join("Notes");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("a.md"), "x").unwrap();
+        let args = json!({ "path": folder });
+        let sent = h.call_waiting("survey_folder", args.clone());
+        assert_eq!(reply(&sent)["ok"]["ready"], 1);
+        assert!(h.app.vaults.survey.is_none());
+
+        // The second ends the first, and one without a folder the second.
+        for (id, args) in [(2, args.clone()), (3, args), (4, json!({}))] {
+            let request = json!({ "id": id, "cmd": "survey_folder", "args": args });
+            h.app.on_web_message(request.to_string());
+        }
+        let replies = |sent: &[String]| {
+            let sent = parse(sent);
+            let codes = sent.iter().filter(|m| m["re"].is_number());
+            let mut codes: Vec<_> = codes
+                .map(|m| (m["re"].as_u64(), m["err"]["code"].clone()))
+                .collect();
+            codes.sort_by_key(|(id, _)| *id);
+            codes
+        };
+        let sent = h.wait_for(|sent| replies(sent).len() == 3);
+        let cancelled = json!("cancelled");
+        let want = [
+            (Some(2), cancelled.clone()),
+            (Some(3), cancelled),
+            (Some(4), json!(null)),
+        ];
+        assert_eq!(replies(&sent), want);
+
+        let sent = h.call_waiting("survey_folder", json!({ "path": h.dir().join("gone") }));
+        assert_eq!(reply(&sent)["err"]["code"], "file_read");
     }
 
     // ------------------------------------------------------------------------

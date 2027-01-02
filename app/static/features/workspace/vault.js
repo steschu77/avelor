@@ -6,7 +6,7 @@
 // offers too.
 
 import { newEl, placeChildren } from '../../core/dom.js';
-import { registerAction } from '../../core/actions.js';
+import { registerAction, runAction } from '../../core/actions.js';
 
 import { newGroup, rpcCall } from '../../core/rpc.js';
 import { t } from '../../core/text.js';
@@ -15,7 +15,7 @@ import { canRun, showError, store, vaultOpen } from '../../model/state.js';
 import { trySave } from '../../model/documents.js';
 import { structureCall } from '../../model/structure.js';
 import { registerView } from '../../ui/page.js';
-import { informActions, informUndoable } from '../../ui/statusbar.js';
+import { informUndoable } from '../../ui/statusbar.js';
 import { leaveEditModes } from '../lenses/topic-page.js';
 import { fillNotes } from '../import/all-notes.js';
 import { vaultButtons } from '../welcome.js';
@@ -166,30 +166,14 @@ export function sendEdits() {
   for (const doc_id of store.getState().dirty_docs) trySave(doc_id);
 }
 
-// Open another vault, picked on the host; a cancelled picker loses nothing.
+// Open another vault, picked on the host; a cancelled picker loses nothing. A
+// folder that isn't a vault yet (`new`) isn't opened: the page Your notes looks
+// through it first (features/folder.js).
 export function switchVault() {
-  openVault();
-}
-
-// Open the vault at `path`, or the one picked; `sure`: without asking. A
-// folder the host asks about first (`ask`: the home folder, a drive, one of
-// very many files, none a vault yet) is said in the status bar, until its
-// x, with Open anyway and Choose another....
-function openVault(path = null, sure = false) {
   sendEdits();
-  rpcCall('switch_vault', path ? { path, sure } : {}).then(({ path: picked, ask }) => {
-    if (ask) askBeforeOpening(picked, ask);
+  rpcCall('switch_vault').then(({ path, new: isNew }) => {
+    if (isNew) runAction('folder.ask', { path, new: isNew });
   });
-}
-
-function askBeforeOpening(folder, { why, files }) {
-  const text = why === 'home' ? t('vault.ask_home', { folder })
-    : why === 'root' ? t('vault.ask_root', { folder })
-      : t('vault.ask_many', { folder, files: t('count.files', { n: files }) });
-  informActions(text, [
-    { label: t('vault.open_anyway'), run: () => openVault(folder, true) },
-    { label: t('vault.choose_another'), run: () => openVault() },
-  ], true);
 }
 
 // Read every file of the open vault again: its catalog starts over

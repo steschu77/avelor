@@ -1302,6 +1302,116 @@
   "find.none": "nicht in dieser Karte",
   "find.prev": "Vorheriger Treffer (Umschalt+F3)",
   "find.previous_match": "Vorheriger Treffer",
+  "folder.back": "Zurück",
+  "folder.drops_does": "Der Import lässt diese Zeilen weg: Sie passen nicht zu dem, wofür Avelor die Wörter verwendet.",
+  "folder.empty": "Der Ordner ist leer.",
+  "folder.found": "Gefunden",
+  "folder.go_import": {
+    "one": "{n} Notiz importieren",
+    "other": "{n} Notizen importieren"
+  },
+  "folder.go_open": "Öffnen",
+  "folder.headed": {
+    "one": "{n} mit Zeilen am Anfang",
+    "other": "{n} mit Zeilen am Anfang"
+  },
+  "folder.headed_does": "Aus Tags werden Labels; Titel und Datum werden gelesen. Zeilen, die Avelor nicht kennt, bleiben.",
+  "folder.hide_them": "Ausblenden",
+  "folder.home": "Das ist dein Benutzerordner. Avelor würde jede Markdown- und YAML-Datei darin lesen, auch die der anderen Programme.",
+  "folder.import": "Die Notizen importieren",
+  "folder.import_note": "Die Zeilen am Anfang werden neu geschrieben, ohne ihre Kommentare; der Text bleibt, wie er ist. Danach kannst du sie bearbeiten, verknüpfen und Themen zuordnen.",
+  "folder.in_folders": {
+    "one": "in {n} Ordner",
+    "other": "in {n} Ordnern"
+  },
+  "folder.in_notes": {
+    "one": "in {n} Notiz",
+    "other": "in {n} Notizen"
+  },
+  "folder.in_text": "im Text",
+  "folder.links": {
+    "one": "{n} [[Link]]",
+    "other": "{n} [[Links]]"
+  },
+  "folder.links_does": {
+    "one": "Er bleibt, wie er ist. Avelor kann ihm noch nicht folgen.",
+    "other": "Sie bleiben, wie sie sind. Avelor kann ihnen noch nicht folgen."
+  },
+  "folder.look_anyway": "Trotzdem durchsehen",
+  "folder.looked": "Durchgesehen, und noch ist nichts geschrieben. Der Ordner bleibt, wo er ist, und Avelor arbeitet darin.",
+  "folder.looking": {
+    "one": "Wird durchgesehen: bisher {n} Notiz.",
+    "other": "Wird durchgesehen: bisher {n} Notizen."
+  },
+  "folder.lost": {
+    "one": "{n} war schon bei Avelor",
+    "other": "{n} waren schon bei Avelor"
+  },
+  "folder.lost_does": {
+    "one": "Ein anderes Programm hat ihre „avelor“-Zeilen entfernt, und mit ihnen die eigene Klassifizierung, den Stern und den Platz im Archiv.",
+    "other": "Ein anderes Programm hat ihre „avelor“-Zeilen entfernt, und mit ihnen die eigene Klassifizierung, den Stern und den Platz im Archiv."
+  },
+  "folder.none": {
+    "one": "Es sind keine Notizen darin: Die einzige Datei ist kein Markdown.",
+    "other": "Es sind keine Notizen darin: Keine der {n} Dateien ist Markdown."
+  },
+  "folder.none_papers": "Für Briefe, Rechnungen und Scans geh zurück zu „Meine Unterlagen“. Avelor legt eine Kopie davon in einen eigenen Ordner.",
+  "folder.notes": {
+    "one": "{n} Notiz",
+    "other": "{n} Notizen"
+  },
+  "folder.notes_does": {
+    "one": "Sie bleibt, wo sie ist, und behält ihren Namen.",
+    "other": "Sie bleiben, wo sie sind, und behalten ihren Namen."
+  },
+  "folder.open": "Den Ordner nur öffnen",
+  "folder.open_note": "Keine Notiz wird geändert. Du kannst sie lesen und durchsuchen und später importieren, einzeln oder alle.",
+  "folder.opened": "{folder} geöffnet. Die Notizen sind noch nicht importiert.",
+  "folder.others": {
+    "one": "{n} andere Datei",
+    "other": "{n} andere Dateien"
+  },
+  "folder.others_does": {
+    "one": "Sie bleibt, wo sie ist. Avelor zeigt sie nicht.",
+    "other": "Sie bleiben, wo sie sind. Avelor zeigt sie nicht."
+  },
+  "folder.own": {
+    "one": "{n} Eintrag von Avelor",
+    "other": "{n} Einträge von Avelor"
+  },
+  "folder.own_does": {
+    "one": "Er ist schon importiert und öffnet sich, wie er ist.",
+    "other": "Sie sind schon importiert und öffnen sich, wie sie sind."
+  },
+  "folder.pick": "Wähle den Ordner, in dem deine Notizen liegen.",
+  "folder.reading": "Die Notizen werden gelesen: {n} von {total}.",
+  "folder.refused": {
+    "one": "{n} lässt sich nicht importieren",
+    "other": "{n} lassen sich nicht importieren"
+  },
+  "folder.refused_does": {
+    "one": "Sie bleibt, wie sie ist.",
+    "other": "Sie bleiben, wie sie sind."
+  },
+  "folder.root": "Das ist ein ganzes Laufwerk. Avelor würde jede Markdown- und YAML-Datei darauf lesen, auch die der anderen Programme.",
+  "folder.settings_note": "Avelors eigene Einstellungen kommen in .avelor, einen Ordner in deinem.",
+  "folder.title": "Deine Notizen",
+  "folder.unread": {
+    "one": "{n} Ordner lässt sich nicht lesen",
+    "other": "{n} Ordner lassen sich nicht lesen"
+  },
+  "folder.unread_does": "Was darin liegt, ist nicht mitgezählt.",
+  "folder.unreadable": "Dieser Ordner lässt sich nicht lesen.",
+  "folder.ways": "Was mit den Notizen geschieht",
+  "folder.which": "Welche?",
+  "folder.yaml": {
+    "one": "{n} YAML-Datei",
+    "other": "{n} YAML-Dateien"
+  },
+  "folder.yaml_does": {
+    "one": "Sie wird auf ihrer Karte importiert, weil sie zu einem anderen Programm gehören kann.",
+    "other": "Sie werden einzeln auf ihren Karten importiert, weil sie zu einem anderen Programm gehören können."
+  },
   "gaps.at_that_time": "Zu der Zeit",
   "gaps.filter_events": "Termine filtern",
   "gaps.layover_in": "Zwischenstopp in {place}",
@@ -2742,9 +2852,6 @@
   "undo.undone": "Rückgängig gemacht: {step}",
   "undo.unpair_transfer": "Umbuchung von {title} aufgelöst",
   "untitled": "Ohne Titel",
-  "vault.ask_home": "{folder} ist dein Benutzerordner und noch kein Tresor. Avelor würde jede Markdown- und YAML-Datei darin lesen.",
-  "vault.ask_many": "{folder} ist noch kein Tresor und enthält {files} oder mehr. Avelor würde jede Markdown- und YAML-Datei darin lesen.",
-  "vault.ask_root": "{folder} ist ein ganzes Laufwerk und noch kein Tresor. Avelor würde jede Markdown- und YAML-Datei darauf lesen.",
   "vault.bad_name": "„{name}“ kann kein Ordnername sein.",
   "vault.being_read": "Der Tresor wird noch gelesen; versuche es gleich noch einmal.",
   "vault.choose_another": "Einen anderen wählen …",

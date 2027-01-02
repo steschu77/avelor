@@ -15,6 +15,8 @@ use crate::vault::{Changes, Index, Refresh, SaveOutcome};
 #[derive(Debug)]
 pub struct Adoption {
     envelope: Envelope,
+    /// The keys that stay, or whose values do.
+    pub keeps: Vec<String>,
     /// The keys it drops: Avelor uses them, and their values don't fit or
     /// may mean something else.
     pub drops: Vec<String>,
@@ -82,27 +84,34 @@ impl Document {
         let own = via.is_some_and(|envelope| envelope.source.is_some());
 
         let mut kept = Mapping::new();
-        let mut drops = Vec::new();
+        let (mut keeps, mut drops) = (Vec::new(), Vec::new());
         for (key, value) in &map {
             let key = key_text(key).ok_or("a key that is a list or a map")?;
             let read = read_alone(&key, value);
             let unknown = |envelope: &Envelope| envelope.extra.contains_key(&key);
-            let keeps = match key.as_str() {
+            let stays = match key.as_str() {
                 // As the file is shown already.
-                "title" if fits.title.is_some() => continue,
+                "title" if fits.title.is_some() => {
+                    keeps.push(key);
+                    continue;
+                }
                 "tags" if !fits.labels.is_empty() => {
                     let all = value.as_sequence().map_or(1, Vec::len);
-                    if fits.labels.len() < all {
-                        drops.push(key);
-                    }
+                    let list = if fits.labels.len() < all {
+                        &mut drops
+                    } else {
+                        &mut keeps
+                    };
+                    list.push(key);
                     continue;
                 }
                 "title" | "tags" | "avelor" => false,
                 "date" => read.is_some(),
                 _ => read.is_some_and(|envelope| own || unknown(&envelope)),
             };
-            if keeps {
-                kept.insert(key.into(), value.clone());
+            if stays {
+                kept.insert(key.as_str().into(), value.clone());
+                keeps.push(key);
             } else if !is_empty(value) {
                 drops.push(key);
             }
@@ -119,6 +128,7 @@ impl Document {
         }
         Ok(Adoption {
             envelope,
+            keeps,
             drops,
             own,
         })

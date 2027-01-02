@@ -1368,6 +1368,116 @@
   "find.none": "no está en esta tarjeta",
   "find.prev": "Anterior (Mayús+F3)",
   "find.previous_match": "Coincidencia anterior",
+  "folder.back": "Atrás",
+  "folder.drops_does": "La importación omite estas líneas: no encajan en lo que Avelor entiende por esas palabras.",
+  "folder.empty": "La carpeta está vacía.",
+  "folder.found": "Encontrado",
+  "folder.go_import": {
+    "one": "Importar {n} nota",
+    "other": "Importar {n} notas"
+  },
+  "folder.go_open": "Abrir",
+  "folder.headed": {
+    "one": "{n} con líneas al principio",
+    "other": "{n} con líneas al principio"
+  },
+  "folder.headed_does": "Las etiquetas pasan a Avelor; se leen el título y la fecha. Las líneas que Avelor no conoce se quedan.",
+  "folder.hide_them": "Ocultar",
+  "folder.home": "Esta es tu carpeta personal. Avelor leería todos los archivos Markdown y YAML que contiene, también los de otros programas.",
+  "folder.import": "Importar las notas",
+  "folder.import_note": "Las líneas del principio se escriben de nuevo, sin sus comentarios; el texto queda como está. Después puedes editarlas, enlazarlas y ponerlas en temas.",
+  "folder.in_folders": {
+    "one": "en {n} carpeta",
+    "other": "en {n} carpetas"
+  },
+  "folder.in_notes": {
+    "one": "en {n} nota",
+    "other": "en {n} notas"
+  },
+  "folder.in_text": "en el texto",
+  "folder.links": {
+    "one": "{n} [[enlace]]",
+    "other": "{n} [[enlaces]]"
+  },
+  "folder.links_does": {
+    "one": "Queda como está. Avelor aún no puede seguirlo.",
+    "other": "Quedan como están. Avelor aún no puede seguirlos."
+  },
+  "folder.look_anyway": "Revisarla de todos modos",
+  "folder.looked": "Revisada, y aún no se ha escrito nada. La carpeta se queda donde está, y Avelor trabaja en ella.",
+  "folder.looking": {
+    "one": "Revisándola: {n} nota hasta ahora.",
+    "other": "Revisándola: {n} notas hasta ahora."
+  },
+  "folder.lost": {
+    "one": "{n} ya fue de Avelor",
+    "other": "{n} ya fueron de Avelor"
+  },
+  "folder.lost_does": {
+    "one": "Otro programa quitó sus líneas «avelor», y con ellas su propia clasificación, su estrella y su lugar en el archivo.",
+    "other": "Otro programa quitó sus líneas «avelor», y con ellas su propia clasificación, su estrella y su lugar en el archivo."
+  },
+  "folder.none": {
+    "one": "No contiene notas: su único archivo no es Markdown.",
+    "other": "No contiene notas: ninguno de sus {n} archivos es Markdown."
+  },
+  "folder.none_papers": "Para cartas, facturas y escaneos vuelve a «Mis papeles». Avelor guarda una copia en una carpeta propia.",
+  "folder.notes": {
+    "one": "{n} nota",
+    "other": "{n} notas"
+  },
+  "folder.notes_does": {
+    "one": "Se queda donde está y conserva su nombre.",
+    "other": "Se quedan donde están y conservan su nombre."
+  },
+  "folder.open": "Solo abrir la carpeta",
+  "folder.open_note": "No se cambia ninguna nota. Puedes leerlas y buscar en ellas, e importarlas más tarde, una o todas.",
+  "folder.opened": "{folder} está abierta. Sus notas aún no están importadas.",
+  "folder.others": {
+    "one": "{n} archivo más",
+    "other": "{n} archivos más"
+  },
+  "folder.others_does": {
+    "one": "Se queda donde está. Avelor no lo muestra.",
+    "other": "Se quedan donde están. Avelor no los muestra."
+  },
+  "folder.own": {
+    "one": "{n} elemento de Avelor",
+    "other": "{n} elementos de Avelor"
+  },
+  "folder.own_does": {
+    "one": "Ya está importado y se abre como está.",
+    "other": "Ya están importados y se abren como están."
+  },
+  "folder.pick": "Elige la carpeta donde están tus notas.",
+  "folder.reading": "Leyendo las notas: {n} de {total}.",
+  "folder.refused": {
+    "one": "{n} no se puede importar",
+    "other": "{n} no se pueden importar"
+  },
+  "folder.refused_does": {
+    "one": "Queda como está.",
+    "other": "Quedan como están."
+  },
+  "folder.root": "Esta es una unidad entera. Avelor leería todos los archivos Markdown y YAML que contiene, también los de otros programas.",
+  "folder.settings_note": "Los ajustes de Avelor van en .avelor, una carpeta dentro de la tuya.",
+  "folder.title": "Tus notas",
+  "folder.unread": {
+    "one": "{n} carpeta no se puede leer",
+    "other": "{n} carpetas no se pueden leer"
+  },
+  "folder.unread_does": "Lo que contienen no está contado.",
+  "folder.unreadable": "Esta carpeta no se puede leer.",
+  "folder.ways": "Qué hacer con las notas",
+  "folder.which": "¿Cuáles?",
+  "folder.yaml": {
+    "one": "{n} archivo YAML",
+    "other": "{n} archivos YAML"
+  },
+  "folder.yaml_does": {
+    "one": "Se importa en su tarjeta, porque puede ser de otro programa.",
+    "other": "Se importan uno a uno en sus tarjetas, porque pueden ser de otro programa."
+  },
   "gaps.at_that_time": "En esas fechas",
   "gaps.filter_events": "Filtrar eventos",
   "gaps.layover_in": "Escala en {place}",
@@ -2823,9 +2933,6 @@
   "undo.undone": "Deshecho: {step}",
   "undo.unpair_transfer": "Transferencia de {title} separada",
   "untitled": "Sin título",
-  "vault.ask_home": "{folder} es tu carpeta personal y aún no es una bóveda. Avelor leería todos los archivos Markdown y YAML que contiene.",
-  "vault.ask_many": "{folder} aún no es una bóveda y contiene {files} o más. Avelor leería todos los archivos Markdown y YAML que contiene.",
-  "vault.ask_root": "{folder} es una unidad entera y aún no es una bóveda. Avelor leería todos los archivos Markdown y YAML que contiene.",
   "vault.bad_name": "«{name}» no puede ser el nombre de una carpeta.",
   "vault.being_read": "La bóveda aún se está leyendo; inténtalo de nuevo en un momento.",
   "vault.choose_another": "Elegir otra…",

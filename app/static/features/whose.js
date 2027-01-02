@@ -45,20 +45,24 @@ function way(icon, name, note, label, run) {
 }
 
 // ----------------------------------------------------------------------------
-let waiting = null; // what runs once the user's own vault is open
+let waiting = null; // { run, path }: what runs once the user's own vault is open
 
 // Run `run` once a vault that isn't the sample is open and read, which may
-// be so already.
-export function whenOpened(run) {
-  waiting = run;
+// be so already; with `path`, once that very one is, as the one before stays
+// open while its jobs end, and not if another opens instead.
+export function whenOpened(run, path = null) {
+  waiting = { run, path };
   runWaiting();
 }
 
 function runWaiting() {
-  const { sample, vault_state } = store.getState();
-  if (!waiting || sample || vault_state !== 'open') return;
-  const run = waiting;
+  const { sample, vault_state, vault_path } = store.getState();
+  if (!waiting || sample || vault_state !== 'open' || (waiting.path ?? vault_path) !== vault_path) return;
+  const { run } = waiting;
   waiting = null;
   run();
 }
 store.subscribe([state => state.sample, state => state.vault_state], runWaiting);
+store.subscribe(state => state.vault_path, path => {
+  if (waiting?.path && waiting.path !== path) waiting = null;
+});

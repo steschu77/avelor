@@ -1,6 +1,7 @@
 // Import all, on the Vault page (import.md#notes): how many files of the vault
 // aren't imported yet, and what importing all its markdown files does, shown
-// before the button that does it, with the tick of a backup.
+// before the button that does it, with the tick of a backup. The page Your
+// notes (features/folder.js) imports with them too.
 
 import { registerAction } from '../../core/actions.js';
 import { timeNow } from '../../core/clock.js';
@@ -89,7 +90,7 @@ function summary(ready, refused, yaml) {
 
 // The tick Create a backup first, `on` or not, for the notes of the folder at
 // `path`, whose backup is named after it. `onToggle` switches it.
-function backupTick(path, on, onToggle) {
+export function backupTick(path, on, onToggle) {
   const folder = path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
   const file = `${t('notes.backup_file', { folder, date: localDay(timeNow()) })}.zip`;
   const el = newEl('label', 'check-label backup');
@@ -112,6 +113,11 @@ function rows(items) {
     return row;
   }));
   return list;
+}
+
+// Import the markdown files that can be, `copyFirst` after a backup.
+export function importReady(copyFirst) {
+  importAll(waitingFiles().ready.map(doc => doc.doc_id), copyFirst);
 }
 
 function importAll(ids, copyFirst) {

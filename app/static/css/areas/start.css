@@ -194,6 +194,159 @@ body[data-start] .statusbar {
   color: var(--c-ink-mute);
 }
 
+/* A folder that isn't a vault yet (features/folder.js), here or in the vault
+   area; from the top, so that it stays where it is as more is found */
+.start__body:has(.folder) {
+  align-items: flex-start;
+}
+
+.folder {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.start .folder {
+  width: min(1000px, 100%);
+}
+
+.folder__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.folder__head>div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.folder__head>.btn {
+  flex: none;
+}
+
+.folder__head :is(.page-title, .page-text) {
+  margin: 0;
+}
+
+.folder__path {
+  margin: 0;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+
+.folder__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* what was found: what it is, and what becomes of it */
+.folder__rows {
+  margin-top: -16px;
+}
+
+.folder__row {
+  --cols: 16px minmax(0, 220px) minmax(0, 1fr);
+  gap: 0 14px;
+  min-height: 42px;
+  padding: 5px 4px;
+}
+
+.folder__row>.icon {
+  width: 16px;
+  height: 16px;
+  color: var(--c-ink-mute);
+}
+
+.folder__row.is-warning>.icon,
+.folder__row.is-warning .row-title {
+  color: var(--c-danger-ink);
+}
+
+.folder__what {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.folder__what>* {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.folder__which {
+  grid-column: 2 / -1;
+  max-height: 180px;
+  overflow: auto;
+  padding: 6px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.folder__which-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--c-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* what to do with the notes */
+.folder__ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.folder__way {
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+  align-content: start;
+}
+
+.folder__way>.icon {
+  width: 14px;
+  height: 14px;
+  color: var(--c-ink-mute);
+}
+
+.folder__way>.note {
+  grid-column: 2;
+}
+
+.folder__way[aria-pressed="true"] {
+  border-color: var(--c-ink);
+  box-shadow: inset 0 2px 0 var(--c-accent-line);
+}
+
+/* its room is kept while nothing is imported, so choosing moves nothing */
+.folder__options>.is-off {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.folder__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-line);
+}
+
+.folder__foot>.note {
+  margin: 0 auto;
+}
+
 /* by the window, which it fills: WebKitGTK's container queries leave out the
    page's zoom */
 @media (max-width: 1000px) {
@@ -246,5 +399,32 @@ body[data-start] .statusbar {
   .start__way>.btn {
     grid-area: 1 / 3 / span 2;
     margin-top: 0;
+  }
+
+  .folder__row {
+    --cols: 16px minmax(0, 1fr);
+    padding-block: 8px;
+  }
+
+  .folder__row>.note,
+  .folder__which {
+    grid-column: 2;
+  }
+
+  .folder__ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .folder__foot {
+    flex-wrap: wrap;
+  }
+
+  .folder__foot>.note {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .folder__foot>.btn--ghost:first-child {
+    margin-right: auto;
   }
 }

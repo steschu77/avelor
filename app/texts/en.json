@@ -1302,6 +1302,116 @@
   "find.none": "not in this card",
   "find.prev": "Previous (Shift+F3)",
   "find.previous_match": "Previous match",
+  "folder.back": "Back",
+  "folder.drops_does": "The import drops these lines: they don’t fit what Avelor uses the words for.",
+  "folder.empty": "The folder is empty.",
+  "folder.found": "Found",
+  "folder.go_import": {
+    "one": "Import {n} note",
+    "other": "Import {n} notes"
+  },
+  "folder.go_open": "Open",
+  "folder.headed": {
+    "one": "{n} with lines on top",
+    "other": "{n} with lines on top"
+  },
+  "folder.headed_does": "Tags become labels; the title and the date are read. Lines Avelor doesn’t know stay.",
+  "folder.hide_them": "Hide them",
+  "folder.home": "This is your home folder. Avelor would read every markdown and YAML file in it, the other programs’ too.",
+  "folder.import": "Import the notes",
+  "folder.import_note": "The lines on top of each are written anew, without their comments; the text stays as it is. Then you can edit them, link them and put them into topics.",
+  "folder.in_folders": {
+    "one": "in {n} folder",
+    "other": "in {n} folders"
+  },
+  "folder.in_notes": {
+    "one": "in {n} note",
+    "other": "in {n} notes"
+  },
+  "folder.in_text": "in the text",
+  "folder.links": {
+    "one": "{n} [[link]]",
+    "other": "{n} [[links]]"
+  },
+  "folder.links_does": {
+    "one": "It stays as it is. Avelor can’t follow it yet.",
+    "other": "They stay as they are. Avelor can’t follow them yet."
+  },
+  "folder.look_anyway": "Look through it anyway",
+  "folder.looked": "Looked through, and nothing is written yet. The folder stays where it is, and Avelor works in it.",
+  "folder.looking": {
+    "one": "Looking through it: {n} note so far.",
+    "other": "Looking through it: {n} notes so far."
+  },
+  "folder.lost": {
+    "one": "{n} was Avelor’s before",
+    "other": "{n} were Avelor’s before"
+  },
+  "folder.lost_does": {
+    "one": "Another program took its “avelor” lines, and with them its own classification, star and place in the archive.",
+    "other": "Another program took their “avelor” lines, and with them their own classification, star and place in the archive."
+  },
+  "folder.none": {
+    "one": "There are no notes in it: its one file isn’t markdown.",
+    "other": "There are no notes in it: none of its {n} files is markdown."
+  },
+  "folder.none_papers": "For letters, bills and scans go back to My papers. Avelor keeps a copy of them in a folder of its own.",
+  "folder.notes": {
+    "one": "{n} note",
+    "other": "{n} notes"
+  },
+  "folder.notes_does": {
+    "one": "It stays where it is and keeps its name.",
+    "other": "They stay where they are and keep their names."
+  },
+  "folder.open": "Only open the folder",
+  "folder.open_note": "No note is changed. You can read and search them, and import them later, one or all.",
+  "folder.opened": "Opened {folder}. Its notes aren’t imported yet.",
+  "folder.others": {
+    "one": "{n} other file",
+    "other": "{n} other files"
+  },
+  "folder.others_does": {
+    "one": "It stays where it is. Avelor doesn’t show it.",
+    "other": "They stay where they are. Avelor doesn’t show them."
+  },
+  "folder.own": {
+    "one": "{n} entry of Avelor’s",
+    "other": "{n} entries of Avelor’s"
+  },
+  "folder.own_does": {
+    "one": "It is imported already and opens as it is.",
+    "other": "They are imported already and open as they are."
+  },
+  "folder.pick": "Pick the folder your notes are in.",
+  "folder.reading": "Reading the notes: {n} of {total}.",
+  "folder.refused": {
+    "one": "{n} can’t be imported",
+    "other": "{n} can’t be imported"
+  },
+  "folder.refused_does": {
+    "one": "It stays as it is.",
+    "other": "They stay as they are."
+  },
+  "folder.root": "This is a whole drive. Avelor would read every markdown and YAML file on it, the other programs’ too.",
+  "folder.settings_note": "Avelor’s own settings go into .avelor, a folder in yours.",
+  "folder.title": "Your notes",
+  "folder.unread": {
+    "one": "{n} folder can’t be read",
+    "other": "{n} folders can’t be read"
+  },
+  "folder.unread_does": "What is in there isn’t counted.",
+  "folder.unreadable": "This folder can’t be read.",
+  "folder.ways": "What to do with the notes",
+  "folder.which": "Which ones?",
+  "folder.yaml": {
+    "one": "{n} YAML file",
+    "other": "{n} YAML files"
+  },
+  "folder.yaml_does": {
+    "one": "Imported on its card, as it may be another program’s.",
+    "other": "Imported one by one on their cards, as they may be another program’s."
+  },
   "gaps.at_that_time": "At that time",
   "gaps.filter_events": "Filter events",
   "gaps.layover_in": "Layover in {place}",
@@ -2747,9 +2857,6 @@
   "undo.undone": "Undone: {step}",
   "undo.unpair_transfer": "Unpaired a transfer of {title}",
   "untitled": "Untitled",
-  "vault.ask_home": "{folder} is your home folder, and not a vault yet. Avelor would read every markdown and YAML file in it.",
-  "vault.ask_many": "{folder} isn’t a vault yet and holds {files} or more. Avelor would read every markdown and YAML file in it.",
-  "vault.ask_root": "{folder} is a whole drive, and not a vault yet. Avelor would read every markdown and YAML file on it.",
   "vault.bad_name": "“{name}” can’t be a folder’s name.",
   "vault.being_read": "The vault is still being read; try again in a moment.",
   "vault.choose_another": "Choose another…",

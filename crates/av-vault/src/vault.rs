@@ -29,6 +29,7 @@ mod photos;
 mod properties;
 mod steps;
 mod structure;
+mod survey;
 mod trash;
 
 pub use self::create::{Copy, NewEntity};
@@ -37,6 +38,7 @@ pub use self::look::{KnownFiles, Seen, Taken, look};
 pub use self::properties::TransactionRef;
 pub use self::steps::{Changes, FileStep, Op};
 use self::steps::{FileState, InTrash};
+pub use self::survey::{Refused, Survey, Surveyed, survey};
 pub use self::trash::Trashed;
 
 // ----------------------------------------------------------------------------

@@ -91,17 +91,43 @@ empty, is said in its row as soon as it is named there (`check_new_vault`); a ca
 button pressed all the same opens its name to change.
 
 For who has something already: **Open a vault…** and **Open a folder…** both show the
-picker, as the vault menu's Switch vault… (`switch_vault`); a folder's notes stay as
-they are until they are imported (`vault.md#files`). A folder that isn't a vault yet
-and is the home folder, a drive, or holds 10,000 files or more is asked about first,
-in the status bar until its ×: "D:\ is a whole drive, and not a vault yet. Avelor
-would read every markdown and YAML file on it." with Open anyway and Choose another….
+picker, as the vault menu's Switch vault… (`switch_vault`). A folder that isn't a vault
+yet is looked through first (`#your-notes`), in the cards' place.
 
 Its foot: "Nothing leaves this PC until you connect an account."
 
 From the sample, New vault… shows it too, over the sample, for who has no vault of
 their own (`starting`): Just looking is **Back to Alex's papers** there, and Esc goes
 back as well.
+
+### Your notes <a id="your-notes"></a>
+
+A folder picked that isn't a vault yet (no `.avelor/`) isn't opened at once, from
+whichever button: the page **Your notes** (`features/folder.js`) looks through it, says
+what is in it and what the import would do, and writes nothing until its main button is
+pressed. From the first screen it takes the cards' place, else it is a page of the vault
+area. Back, Esc or another folder ends the look (`survey_folder`).
+
+- **While it is read**: its path and "Looking through it: 412 notes so far.", then how
+  many of the notes are read.
+- **Found**: a row only for what there is. The notes; those with lines on top, with the
+  keys that stay; the keys the import drops and in how many notes (red); notes that were
+  Avelor's and lost their block; the `[[links]]`, which stay as they are; the notes that
+  can't be imported (red), listed with why by Which ones?; entries that are Avelor's
+  already; YAML files; other files, with their endings; folders that can't be read.
+- **Import the notes**, picked first: opens the folder, then imports them as Import all
+  does (`import.md#notes`), with its tick Create a backup first.
+- **Only open the folder**: no note is changed; the status bar says that they aren't
+  imported yet, with Import all….
+- **The home folder and a whole drive** are asked about before they are read, as both
+  take long and hold other programs' files: Look through it anyway, and **Choose
+  another…** as the main button. They get no backup, as nothing lies beside them.
+- **Without notes**, the page says so: Open it anyway, and **Choose another…**.
+
+Either answer makes the folder a vault (`.avelor/vault.yaml`, `vault.md#vault-config`), so
+the page comes once; one that can't be written is opened all the same. The name typed on
+the first screen isn't used. The import waits until that very folder is open
+(`whenOpened`), as the vault before stays open while its jobs end.
 
 ### A vault that wasn't opened <a id="closed-vault"></a>
 

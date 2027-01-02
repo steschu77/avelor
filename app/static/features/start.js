@@ -2,10 +2,11 @@
 // open, it fills the window but for the status bar and asks what the user
 // brings. A card's button makes the vault, in a folder named after the user
 // (`new_vault`), and goes on in it with what the card says; Just looking opens
-// the sample, Open a vault... and Open a folder... pick one on the host. An
-// opened page (Settings, About) shows in its place until it is closed. Who
-// has no vault of their own comes here from the sample too (`starting`), and
-// back with Just looking or Esc.
+// the sample, Open a vault... and Open a folder... pick one on the host; a folder
+// that isn't a vault yet is looked through in the cards' place
+// (features/folder.js). An opened page (Settings, About) shows in its place
+// until it is closed. Who has no vault of their own comes here from the sample
+// too (`starting`), and back with Just looking or Esc.
 // `body[data-start]` says it is shown (css/areas/start.css).
 
 import { registerAction, runAction } from '../core/actions.js';
@@ -18,6 +19,7 @@ import { store } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { closeVaultArea } from '../ui/page.js';
+import { folderPage } from './folder.js';
 import { addTopic } from './sidebar.js';
 import { whenOpened } from './whose.js';
 import { hasGoogleClient } from './workspace/client.js';
@@ -48,7 +50,7 @@ registerAction({
 
 const toSample = () => store.setState({ starting: false });
 registerAction({
-  id: 'start.close', shortcut: 'Escape', when: () => store.getState().starting && !startEl.hidden, run: toSample,
+  id: 'start.close', shortcut: 'Escape', when: () => store.getState().starting && !startEl.hidden && !folderPage(), run: toSample,
 });
 
 // It goes as another vault opens, the sample from its start too, and as
@@ -59,14 +61,27 @@ store.subscribe([
   state => state.shown_topic, state => state.filter,
 ], toSample);
 
+const cards = 'cards';
+let drawn = null; // what is shown: `cards`, a folder's page, or nothing
+
 function render() {
   const { welcome, closed, vault_state, vault_expanded, starting } = store.getState();
   if (vault_state !== 'none' && !starting) typed = { ...NOTHING };
   const shown = !vault_expanded && (starting || (welcome && !closed && vault_state === 'none'));
-  if (shown === !startEl.hidden) return;
+  const page = shown ? folderPage() ?? cards : null;
+  if (page === drawn) return;
+  const back = drawn && page === cards;
+  drawn = page;
   startEl.hidden = !shown;
   document.body.toggleAttribute('data-start', shown);
-  startEl.replaceChildren(...(shown ? [head(), body()] : []));
+  startEl.replaceChildren(...(shown ? [head(), page === cards ? body() : around(page)] : []));
+  if (back) startEl.querySelector('.btn--primary').focus({ preventScroll: true });
+}
+
+function around(page) {
+  const el = newEl('div', 'start__body');
+  el.append(page);
+  return el;
 }
 
 function button(label, run, kind = '') {
@@ -93,7 +108,6 @@ function head() {
 function body() {
   const { starting } = store.getState();
   const then = bringing;
-  const el = newEl('div', 'start__body');
   const page = newEl('div', 'start__page');
   const ways = newEl('div', 'start__ways');
   ways.append(
@@ -115,8 +129,7 @@ function body() {
   );
   page.append(newEl('span', 'label', t('welcome.title')), newEl('h1', 'page-title', t('start.title')), ways,
     keptRow(), haves, newEl('div', 'note', t('welcome.foot')));
-  el.append(page);
-  return el;
+  return around(page);
 }
 
 // What is going on, as a topic in the new vault: a trip, or a project for all
@@ -287,4 +300,4 @@ function makeVault(step) {
 }
 
 store.subscribe([state => state.welcome, state => state.closed, state => state.vault_state, state => state.vault_expanded,
-  state => state.starting], render);
+  state => state.starting, state => state.folder], render);

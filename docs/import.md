@@ -124,7 +124,9 @@ model.
   they may belong to another program, which may refuse the block. It is a job,
   "Importing notes", writing for 40 ms at a time so the window stays usable;
   stopped, it keeps what it imported. All of it is one step to undo.
-- **Create a backup first**, a tick of Import all's that is on, copies the
+- **With a folder just picked**, the page Your notes says the same before the folder is
+  opened, and imports its notes then (`ui.md#your-notes`).
+- **Create a backup first**, a tick of both that is on, copies the
   files it will write into one ZIP file beside the vault's folder, never in it,
   where every note would be there twice: `Notes backup 2027-01-02.zip`, or
   ` 2` after it if that is taken. It holds the files as they are, uncompressed
