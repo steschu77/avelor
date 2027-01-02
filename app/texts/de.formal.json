@@ -118,13 +118,12 @@
   "lessons.sources.all": "Klicken Sie auf ihr ×, um wieder alles zu sehen",
   "lessons.sources.pick": "Klicken Sie auf + neben dem Filterfeld und wählen Sie eine unter „{sources}“",
   "lessons.sources.text": "Alles in Ihrem Tresor hat eine Quelle: die Dateien, die Sie importieren, ein E-Mail-Konto, ein Kalender. Sie können sich eine allein ansehen.",
-  "lessons.start_text": {
-    "one": "Alles in Ihrem Tresor ist ein Eintrag: ein Dokument, eine E-Mail, eine Aufgabe, ein Termin. Das Fenster hat dafür drei Teile. Wir sehen uns jeden an, dann können Sie es in {n} kurzer Lektion an Ihren eigenen Unterlagen ausprobieren.",
-    "other": "Alles in Ihrem Tresor ist ein Eintrag: ein Dokument, eine E-Mail, eine Aufgabe, ein Termin. Das Fenster hat dafür drei Teile. Wir sehen uns jeden an, dann können Sie sie in {n} kurzen Lektionen an Ihren eigenen Unterlagen ausprobieren."
-  },
+  "lessons.start_text": "Alles in Ihrem Tresor ist ein Eintrag: ein Dokument, eine E-Mail, eine Aufgabe, ein Termin. Das Fenster hat dafür drei Teile. Wir sehen uns jeden an.",
   "lessons.topics.after": "Mit + in der Filterleiste sehen Sie nur, was in einem Thema ist.",
   "lessons.topics.drag": "Ziehen Sie in „{lens}“ einen Eintrag darauf",
   "lessons.topics.make": "Klicken Sie links bei „{topics}“ auf + und legen Sie eines an",
+  "lessons.try": "Jetzt Sie",
+  "lessons.try_text": "{n} kurze Lektionen, jede an den Unterlagen in diesem Tresor. Ein Schritt wird abgehakt, sobald Sie ihn gemacht haben.",
   "lessons.vault_panel.text": "Hier steht, was in Ihrem Tresor ist, nach Themen und nach Quellen. Ein Klick auf eine Überschrift wie „{topics}“ klappt ihre Liste zu.",
   "lessons.vault_panel_text": "Was Sie haben",
   "lessons.write.after": "Es ist schon gespeichert, als einfache Datei in Ihrem Tresor.",

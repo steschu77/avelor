@@ -1,8 +1,8 @@
 import { equal, test } from './harness.js';
 import { vault } from './vault.js';
 import {
-  PUZZLES_END, PUZZLES_START, answerPuzzle, forgetPuzzles, isPuzzle, lessonAfter, lessonsDone, look, openPuzzles, puzzlesDone,
-  showLesson, stepSeen, stepsDone,
+  LESSONS_START, PUZZLES_END, PUZZLES_START, START, TOUR, answerPuzzle, forgetPuzzles, isPuzzle, leadsToPuzzles, lessonAfter,
+  lessonBefore, lessonsDone, look, openLessons, openPuzzles, puzzlesDone, showLesson, stepSeen, stepsDone,
 } from '../../static/model/lessons.js';
 import { ELEANOR, FAMILY, MONEY_PIT, MOVERS, PUZZLES, TITLE, canSolve } from '../../static/model/puzzles.js';
 import { NO_FILTER, store } from '../../static/model/state.js';
@@ -15,7 +15,7 @@ function begin(metas = [], done = []) {
   vault(...metas);
   store.setState({
     vault_state: 'open', selected_lens: 'dashboard', lesson: null, lesson_steps: {}, lesson_marked: false, calendar_month: '2027-01',
-    prefs: { puzzles_done: done.join(',') },
+    prefs: { puzzles_done: done.join(','), intro_seen: 'yes' },
   });
 }
 const show = id => { showLesson(id); look(); };
@@ -34,6 +34,18 @@ test('the puzzles open at their first page, then at the first one left, and stay
   forgetPuzzles();
   equal([store.getState().lesson, puzzlesDone()], [PUZZLES_START, []]);
   equal([isPuzzle('title'), isPuzzle('sources')], [true, false]);
+});
+
+test('the introduction leads to what was opened', () => {
+  begin();
+  store.setState({ prefs: {} });
+  openPuzzles();
+  equal([store.getState().lesson, lessonAfter(TOUR.at(-1)), leadsToPuzzles(START)], [START, PUZZLES_START, true]);
+  openLessons();
+  equal([store.getState().lesson, lessonAfter(TOUR.at(-1)), leadsToPuzzles(START)], [START, LESSONS_START, false]);
+  showLesson(PUZZLES_START);
+  showLesson(lessonBefore(PUZZLES_START));
+  equal([store.getState().lesson, lessonAfter(TOUR.at(-1))], [TOUR.at(-1), PUZZLES_START]);
 });
 
 test('a puzzle starts with nothing filtered or selected; a solved one leaves it', () => {

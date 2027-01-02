@@ -1,16 +1,19 @@
 import { equal, test } from './harness.js';
 import { put, remove, vault } from './vault.js';
-import { END, LESSONS, START, TOUR, lessonAfter, lessonBefore, lessonsDone, look, openLessons, showLesson, startLessons, stepsDone } from '../../static/model/lessons.js';
+import {
+  END, LESSONS, LESSONS_START, START, TOUR, lessonAfter, lessonBefore, lessonsDone, look, openLessons, showLesson, startLessons, stepsDone,
+} from '../../static/model/lessons.js';
 import { NO_FILTER, store } from '../../static/model/state.js';
 
 const IDS = LESSONS.map(({ id }) => id);
 
-// A vault of `metas` open in the Dashboard, no lesson begun, `done` done.
+// A vault of `metas` open in the Dashboard, no lesson begun, `done` done, the
+// introduction seen.
 function begin(metas = [], done = []) {
   vault(...metas);
   store.setState({
     vault_state: 'open', selected_lens: 'dashboard', lesson: null, lesson_steps: {}, lesson_marked: false,
-    prefs: { lessons_done: done.join(',') },
+    prefs: { lessons_done: done.join(','), intro_seen: 'yes' },
   });
 }
 
@@ -21,7 +24,7 @@ const now = state => { store.setState(state); look(); };
 test('the lessons open at the first page, then at the first one left, and start over', () => {
   begin();
   openLessons();
-  equal(store.getState().lesson, START);
+  equal(store.getState().lesson, LESSONS_START);
   for (let i = 1; i < IDS.length; i++) {
     begin([], IDS.slice(0, i));
     openLessons();
@@ -29,16 +32,28 @@ test('the lessons open at the first page, then at the first one left, and start 
   }
   begin([], IDS);
   openLessons();
-  equal([store.getState().lesson, lessonsDone()], [START, []]);
+  equal([store.getState().lesson, lessonsDone()], [LESSONS_START, []]);
   begin([], IDS.slice(0, 1));
   startLessons();
   equal([store.getState().lesson, lessonsDone()], [START, []]);
 });
 
-test('the window\'s parts, then each lesson, then the end; back through the parts', () => {
-  const pages = [START, ...TOUR.slice(1), ...IDS, END];
+test('the introduction comes first until it was seen or a lesson is done', () => {
+  begin();
+  store.setState({ prefs: {} });
+  openLessons();
+  equal(store.getState().lesson, START);
+  store.setState({ prefs: { lessons_done: IDS[0] } });
+  openLessons();
+  equal(store.getState().lesson, IDS[1]);
+});
+
+test('the introduction, then each lesson, then the end; back into the introduction and through it', () => {
+  begin();
+  startLessons();
+  const pages = [...TOUR, LESSONS_START, ...IDS, END];
   equal(pages.slice(0, -1).map(lessonAfter), pages.slice(1));
-  equal(TOUR.slice(1).map(lessonBefore), TOUR.slice(0, -1));
+  equal([...TOUR.slice(1), LESSONS_START].map(lessonBefore), TOUR);
 });
 
 test('Lenses: the Timeline shown', () => {

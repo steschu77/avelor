@@ -188,7 +188,7 @@ desktop session; WSLg has none.
 
 - `<folder>` is the vault to open, in place of the last session's, which stays
   the one remembered.
-- `--lessons` starts the lessons (`ui.md#lessons`) over at their first page, once a
+- `--lessons` starts the lessons (`ui.md#lessons`) over with the introduction, once a
   vault is open, whatever was done before: to try them, on a forged vault say.
 - `--today 2027-01-02` sets the vault's clock (`clock.rs`) to that day, with this
   PC's time of day, past midnight too: what is overdue, the calendar's and the

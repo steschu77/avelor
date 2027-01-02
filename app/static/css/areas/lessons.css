@@ -117,11 +117,12 @@
   background: var(--c-accent-soft);
 }
 
+/* a narrow card takes a second row for its buttons */
 .lesson__foot {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
@@ -133,6 +134,10 @@
 
 .lesson__foot>.btn:last-child {
   margin-left: auto;
+}
+
+.lesson__foot>.lesson__back {
+  min-width: 0;
 }
 
 .lesson__foot>.btn[aria-disabled="true"] {

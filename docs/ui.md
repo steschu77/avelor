@@ -205,7 +205,7 @@ screen's Just looking open it, also while no vault is open.
   one remembered; without one, **Start with my own papers…**, the first screen.
 - **Start over**, in the vault menu and Go to, takes out what was changed; the status
   bar offers Undo until its ×.
-- **Puzzles** (`#puzzles`) open at the first visit.
+- **Puzzles** (`#puzzles`) open at the first visit, after the introduction to the window.
 - **AI set up here** can be taken along into the user's own vault, where the AI offer
   has it as its first answer (`accounts.md#sample-ai`). Nothing else comes along.
 
@@ -231,7 +231,8 @@ nothing is picked twice, and what was pressed goes on with the answer (`bringIn`
 Four small puzzles show what Avelor can do, on the sample's own entries. They are on
 the lessons' card (`#lessons`; `model/puzzles.js`, `features/puzzles.js`), which opens
 them by itself at the first visit (`puzzles_seen`), and after that by Puzzles in Help
-and Go to. They go with the sample.
+and Go to. Who hasn't seen the introduction to the window gets it first
+(`#lessons`). They go with the sample, and so does the introduction to them.
 
 - A puzzle starts with nothing filtered or selected, so its steps lead there. They
   show only after **Show me**, those done and the next one, whose place is marked
@@ -1040,13 +1041,16 @@ of it, and under the vault's pages and the panel at full width; a notice stays
 in its place, behind the card.
 
 - **The introduction**, four pages: the window as a whole, then the vault panel,
-  the main view and the side panel each. What a page is about is framed in
+  the main view and the side panel each. It comes before the lessons, and before
+  the puzzles in Alex's papers (`#puzzles`): once, wherever one is first
+  (`intro_seen`, `#preferences`), and after that with Back on the first page of
+  either, whose Next leads back there. What a page is about is framed in
   place and named by a pill: a number, what Avelor calls it, what it is for.
   The frames follow what they frame; what is scrolled out of the vault panel has
   none, and with the side panel closed its frame is around Open. Back goes to
   the page before.
-- Then comes a page per lesson: what it is about, its steps, what one
-  sees once they are done. A dot per lesson goes to any of them, Skip and Next to
+- Then comes the lessons' first page, and a page per lesson: what it is about, its
+  steps, what one sees once they are done. A dot per lesson goes to any of them, Skip and Next to
   the one after, and the last page says where the lessons are.
 - **A step is done by doing it**: the page's state says so (`look`,
   `model/lessons.js`), never a press on the card. Steps are ticked in their
@@ -1423,7 +1427,8 @@ vault at most); the selection
 has ended and selected again after the next one (`restoreSelection`,
 `features/selection.js`), if it is still in the vault and nothing else
 was selected meanwhile; a vault switch clears it; the lessons done
-(`lessons_done`, `#lessons`, their ids joined by commas); whether the
+(`lessons_done`, `#lessons`, their ids joined by commas) and that the
+introduction was shown (`intro_seen`, `yes`); whether the
 sample takes the user's own papers without asking (`sample_trying`, `yes`,
 `#whose`), which of its puzzles are solved (`puzzles_done`, their ids joined by
 commas) and that they opened once (`puzzles_seen`, `yes`, `#puzzles`). The host stores them as given

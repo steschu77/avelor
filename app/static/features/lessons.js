@@ -4,6 +4,7 @@
 // is done, and presses nothing. What a control is called comes from its own
 // text, so a lesson can't name it wrongly. In the sample vault it has the
 // puzzles (ui.md#puzzles, puzzles.js), whose steps show only after Show me.
+// The introduction to the window comes before both.
 
 import { $, newEl, oncePerFrame, placeChildren, setAria, titled } from '../core/dom.js';
 import { registerAction, runAction, shortcutHint } from '../core/actions.js';
@@ -11,8 +12,8 @@ import { t } from '../core/text.js';
 import { topicsInOrder } from '../model/entities.js';
 import { lensFollows } from '../model/filter.js';
 import {
-  END, LESSONS, PUZZLES_END, PUZZLES_START, START, TOUR, answerPuzzle, isPuzzle, lessonAfter, lessonBefore, lessonsDone, look, openLessons,
-  openPuzzles, puzzlesDone, showLesson, stepsDone,
+  END, LESSONS, LESSONS_START, PUZZLES_END, PUZZLES_START, START, TOUR, answerPuzzle, isPuzzle, leadsToPuzzles, lessonAfter, lessonBefore,
+  lessonsDone, look, openLessons, openPuzzles, puzzlesDone, showLesson, stepsDone,
 } from '../model/lessons.js';
 import { PUZZLES, canSolve } from '../model/puzzles.js';
 import { canRun, savePrefs, store, vaultOpen } from '../model/state.js';
@@ -84,7 +85,7 @@ const TEXTS = {
 };
 
 // ----------------------------------------------------------------------------
-// The pages before the lessons: the window's parts, then each of them closer.
+// The introduction's pages: the window's parts, then each of them closer.
 // `areas` are framed in the window and named by a pill, numbered in their
 // order: what Avelor calls it, what it is for, where it is now (`box`), and
 // where the pill goes (`pill`: in the middle of the frame, else below or
@@ -126,7 +127,7 @@ const detailsArea = {
 
 const PARTS = {
   [START]: {
-    title: t('lessons.start'), text: t('lessons.start_text', { n: LESSONS.length }),
+    title: t('lessons.start'), text: t('lessons.start_text'),
     areas: [
       { name: t('shell.vault_panel'), text: t('lessons.vault_panel_text'), box: () => boxOf($('sidebar')) },
       { name: t('shell.lenses'), text: t('lessons.lenses_text'), box: () => mainBox(0) },
@@ -171,7 +172,9 @@ const afterEl = newEl('p', 'lesson__after');
 afterEl.setAttribute('aria-live', 'polite');
 const dotsEl = newEl('div', 'lesson__dots');
 
-let pressed = {}; // what the two buttons do on the page shown
+let pressed = {}; // what the buttons do on the page shown
+const backBtn = button('btn btn--ghost lesson__back', () => pressed.back());
+backBtn.textContent = t('history.back');
 const asideBtn = button('btn', () => pressed.aside());
 const nextBtn = button('btn', () => pressed.next());
 
@@ -208,7 +211,7 @@ topEl.append(overEl, closeBtn);
 const bodyEl = newEl('div', 'lesson__body');
 bodyEl.append(titleEl, textEl, stepsEl, afterEl, answersEl);
 const footEl = newEl('div', 'lesson__foot');
-footEl.append(asideBtn, dotsEl, nextBtn);
+footEl.append(backBtn, asideBtn, dotsEl, nextBtn);
 cardEl.append(topEl, bodyEl, footEl);
 
 // A frame with its pill for every area of a page, made when it is first shown.
@@ -287,19 +290,22 @@ const draw = oncePerFrame(() => setTimeout(() => {
   cardEl.hidden = !open;
   if (open) fill(empty ? emptyPage() : pageOf(lesson));
   const covered = vault_expanded || panel_size === 'expanded';
-  frame(open && !empty && !covered && PARTS[lesson] ? lesson : null);
+  const toured = open && !empty && !covered && PARTS[lesson] ? lesson : null;
+  frame(toured);
+  if (toured && store.getState().prefs.intro_seen !== 'yes') savePrefs({ intro_seen: 'yes' });
   mark(open && !empty && lesson_marked ? uncovered(placesOf(lesson)) : []);
 }));
 
 function pageOf(lesson) {
   if (PARTS[lesson]) return partPage(lesson);
+  if (lesson === LESSONS_START) return lessonsStart();
   if (lesson === END) return endPage();
   if (lesson === PUZZLES_START) return puzzlesStart();
   if (lesson === PUZZLES_END) return puzzlesEnd();
   return isPuzzle(lesson) ? puzzlePage(lesson) : lessonPage(lesson);
 }
 
-function fill({ over = t('lessons.name'), title, text, steps = [], after = '', answers = [], aside, next, dots = null }) {
+function fill({ over = t('lessons.name'), title, text, steps = [], after = '', answers = [], back, aside, next, dots = null }) {
   cardEl.classList.toggle('lesson--short', !dots);
   overEl.textContent = over;
   titleEl.textContent = title;
@@ -312,7 +318,9 @@ function fill({ over = t('lessons.name'), title, text, steps = [], after = '', a
   answersEl.hidden = !answers.length;
   dotsEl.hidden = !dots;
   if (dots) placeChildren(dotsEl, dots);
-  pressed = { aside: aside?.run, next: next.run };
+  pressed = { back, aside: aside?.run, next: next.run };
+  const leaving = !back && backBtn === document.activeElement;
+  backBtn.hidden = !back;
   asideBtn.hidden = !aside;
   asideBtn.textContent = aside?.label ?? '';
   asideBtn.className = aside?.quiet ? 'btn btn--ghost' : 'btn';
@@ -320,10 +328,12 @@ function fill({ over = t('lessons.name'), title, text, steps = [], after = '', a
   setAria(asideBtn, 'aria-pressed', aside?.on);
   nextBtn.textContent = next.label;
   nextBtn.className = next.quiet ? 'btn btn--ghost' : 'btn btn--primary';
+  if (leaving) nextBtn.focus({ preventScroll: true });
 }
 
 const close = () => showLesson(null);
 const notNow = { label: t('lessons.not_now'), quiet: true, run: close };
+const backFrom = page => () => showLesson(lessonBefore(page));
 
 const emptyPage = () => ({
   title: t('lessons.empty'), text: t('lessons.empty_text'), aside: { label: t('sample.name'), run: () => runAction('sample.open') },
@@ -331,8 +341,12 @@ const emptyPage = () => ({
 });
 const partPage = page => ({
   over: t('lessons.part', { n: TOUR.indexOf(page) + 1, total: TOUR.length }), title: PARTS[page].title, text: PARTS[page].text,
-  aside: page === START ? notNow : { label: t('history.back'), quiet: true, run: () => showLesson(lessonBefore(page)) },
+  ...(page === START ? { aside: notNow } : { back: backFrom(page) }),
   next: { label: page === START ? t('lessons.begin') : t('lessons.next'), run: () => showLesson(lessonAfter(page)) },
+});
+const lessonsStart = () => ({
+  title: t('lessons.try'), text: t('lessons.try_text', { n: LESSONS.length }), back: backFrom(LESSONS_START), aside: notNow,
+  next: { label: t('lessons.first'), run: () => showLesson(LESSONS[0].id) },
 });
 const endPage = () => ({
   title: t('lessons.end'), text: t('lessons.end_text', { help: t('settings.help') }),
@@ -366,7 +380,8 @@ function lessonPage(id) {
 const lookAround = { label: t('puzzles.look'), quiet: true, run: close };
 
 const puzzlesStart = () => ({
-  over: t('sample.name'), title: t('puzzles.start'), text: t('puzzles.start_text', { n: PUZZLES.length }), aside: lookAround,
+  over: t('sample.name'), title: t('puzzles.start'), text: t('puzzles.start_text', { n: PUZZLES.length }), back: backFrom(PUZZLES_START),
+  aside: lookAround,
   next: { label: t('puzzles.first'), run: () => showLesson(PUZZLES[0].id) },
 });
 
@@ -469,10 +484,11 @@ for (const event of ['click', 'resize']) window.addEventListener(event, draw);
 $('new-item').parentElement.addEventListener('scroll', draw);
 new ResizeObserver(draw).observe($('filter-bar'));
 
-// The sample's puzzles open by themselves at the first visit, and go with it.
+// The sample's puzzles open by themselves at the first visit, and go with it,
+// the introduction to them too.
 store.subscribe([state => state.sample !== null, state => state.vault_state], ([inSample, vault_state]) => {
   const { lesson, prefs } = store.getState();
-  if (!inSample && isPuzzle(lesson)) showLesson(null);
+  if (!inSample && leadsToPuzzles(lesson)) showLesson(null);
   if (!inSample || vault_state !== 'open' || prefs.puzzles_seen === 'yes') return;
   savePrefs({ puzzles_seen: 'yes' });
   openPuzzles();

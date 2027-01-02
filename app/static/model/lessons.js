@@ -47,28 +47,36 @@ function oneMore(count) {
   return { seen: (state, before) => Math.min(before ?? Infinity, count()), done: (state, seen) => count() > seen };
 }
 
-// The pages before the first lesson, the window as a whole and then each of
-// its parts, and the one after the last (`lesson`).
+// The introduction's pages (`lesson`): the window as a whole, then each of
+// its parts.
 export const START = 'start';
 export const TOUR = [START, 'vault_panel', 'main_view', 'side_panel'];
-export const END = 'end';
 
-// The puzzles' first and last page.
+// The lessons' first and last page, and the puzzles'.
+export const LESSONS_START = 'lessons';
+export const END = 'end';
 export const PUZZLES_START = 'puzzles';
 export const PUZZLES_END = 'puzzles_end';
 
-// The two series the card shows, each with its pages in their order and the
-// preference that keeps which of its `items` are done.
+// The series the card shows, each with its pages in their order and the
+// preference that keeps which of its `items` are done. The introduction comes
+// before either of the others.
 const SERIES = [
-  { items: LESSONS, kept: 'lessons_done', pages: [...TOUR, ...LESSONS.map(({ id }) => id), END] },
+  { items: [], pages: TOUR },
+  { items: LESSONS, kept: 'lessons_done', pages: [LESSONS_START, ...LESSONS.map(({ id }) => id), END] },
   { items: PUZZLES, kept: 'puzzles_done', pages: [PUZZLES_START, ...PUZZLES.map(({ id }) => id), PUZZLES_END] },
 ];
-const [OF_LESSONS, OF_PUZZLES] = SERIES;
+const [INTRO, OF_LESSONS, OF_PUZZLES] = SERIES;
 const seriesOf = page => SERIES.find(({ pages }) => pages.includes(page));
 const itemOf = id => seriesOf(id)?.items.find(item => item.id === id);
 
 // Whether the page `lesson` is one of the puzzles'.
 export const isPuzzle = lesson => OF_PUZZLES.pages.includes(lesson);
+
+let introduced = OF_LESSONS; // the series the introduction leads to
+
+// The same, or the introduction to them.
+export const leadsToPuzzles = lesson => isPuzzle(lesson) || (TOUR.includes(lesson) && introduced === OF_PUZZLES);
 
 // The ids of the items done of a series, in their order.
 function doneOf({ items, kept }) {
@@ -98,6 +106,8 @@ export const stepSeen = () => seen;
 // with nothing filtered or selected, so that its steps lead there.
 export function showLesson(lesson) {
   seen = null;
+  const series = seriesOf(lesson);
+  if (series && series !== INTRO) introduced = series;
   const page = { lesson, lesson_marked: false, lesson_answer: null };
   const puzzle = PUZZLES.some(({ id }) => id === lesson) && !puzzlesDone().includes(lesson);
   if (!puzzle) return store.setState(page);
@@ -113,35 +123,50 @@ export function answerPuzzle(n, right) {
   if (right) finish(store.getState().lesson);
 }
 
-// The pages after and before `lesson`.
+// The pages after and before `lesson`: after the introduction the series it
+// leads to, before a series the introduction.
 const beside = (lesson, by) => {
   const { pages } = seriesOf(lesson);
   return pages[pages.indexOf(lesson) + by];
 };
-export const lessonAfter = lesson => beside(lesson, 1);
-export const lessonBefore = lesson => beside(lesson, -1);
+export const lessonAfter = lesson => beside(lesson, 1) ?? introduced.pages[0];
+export const lessonBefore = lesson => beside(lesson, -1) ?? TOUR.at(-1);
 
-// Open the lessons: the first page while none is done, then the first one
-// left; once all are done they start over.
-export function openLessons() {
-  const done = lessonsDone();
-  const left = LESSONS.find(({ id }) => !done.includes(id));
-  if (!left) startLessons();
-  else showLesson(done.length ? left.id : START);
+// Open `series` at the first of its items left; while none is done at its
+// first page, which the introduction comes before until it was seen once.
+function openSeries(series) {
+  const done = doneOf(series);
+  if (done.length) showLesson(series.items.find(({ id }) => !done.includes(id)).id);
+  else if (store.getState().prefs.intro_seen === 'yes') showLesson(series.pages[0]);
+  else introduce(series);
 }
 
-// Start over at the first page, whatever was done before.
-export function startLessons() {
-  if (lessonsDone().length) savePrefs({ lessons_done: '' });
-  store.setState({ lesson_steps: {} });
+function introduce(series) {
+  introduced = series;
   showLesson(START);
 }
 
-// Open the puzzles as the lessons are, but solved they stay: their last page.
+// Open the lessons; once all are done they start over.
+export function openLessons() {
+  if (lessonsDone().length === LESSONS.length) forgetLessons();
+  openSeries(OF_LESSONS);
+}
+
+// Start over with the introduction, whatever was done before.
+export function startLessons() {
+  forgetLessons();
+  introduce(OF_LESSONS);
+}
+
+function forgetLessons() {
+  if (lessonsDone().length) savePrefs({ lessons_done: '' });
+  store.setState({ lesson_steps: {} });
+}
+
+// Open the puzzles; once all are solved they stay so, at their last page.
 export function openPuzzles() {
-  const done = puzzlesDone();
-  const left = PUZZLES.find(({ id }) => !done.includes(id));
-  showLesson(!left ? PUZZLES_END : done.length ? left.id : PUZZLES_START);
+  if (puzzlesDone().length === PUZZLES.length) showLesson(PUZZLES_END);
+  else openSeries(OF_PUZZLES);
 }
 
 // None is solved any more, as the sample starts over.
