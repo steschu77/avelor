@@ -13,7 +13,6 @@ import { t } from '../core/text.js';
 import { showError, store } from '../model/state.js';
 import { closeVaultArea, openVaultOp, registerVaultPage, replaceVaultPage } from '../ui/page.js';
 import { informActions } from '../ui/statusbar.js';
-import { whenOpened } from './whose.js';
 
 const welcomeEl = $('welcome');
 let making = false; // New vault's sheet is open in the main view
@@ -70,20 +69,22 @@ function openAgain(path) {
   rpcCall('switch_vault', { path, sure: true }).catch(e => showError(e.message));
 }
 
-// New vault...: the first screen for who has none, its sheet in the main view
-// that says why theirs isn't open; with a vault open a page of its own, which
-// closes once the new vault opens (app.js); then `then` runs, what was pressed
-// in the sample to bring something in (`bringIn`).
+// New vault...: the first screen for who has none, in the sample with `then`,
+// what was pressed there to bring something in (`bringIn`); its sheet in the
+// main view that says why theirs isn't open; else a page of its own, which
+// closes once the new vault opens (app.js).
 function newVault(then = null) {
+  const { closed, sample } = store.getState();
+  if (sample && !sample.back) return runAction('start.open', then);
   if (document.body.dataset.vault === 'none') {
-    if (!store.getState().closed) return runAction('start.open');
+    if (!closed) return runAction('start.open');
     closeVaultArea();
     making = true;
     return renderWelcome();
   }
   openVaultOp('new-vault', t('vault.new_head'));
   const page = newEl('div', 'page');
-  page.append(newVaultSheet(closeVaultArea, then));
+  page.append(newVaultSheet(closeVaultArea));
   replaceVaultPage(page);
   page.querySelector('input').focus();
 }
@@ -144,8 +145,8 @@ document.addEventListener('click', e => {
 // (`new_vault`), and the `vault` event that follows closes what shows it.
 // A refusal (a name that is no folder's, a folder that isn't empty) is said
 // as the name is typed (`check_new_vault`), in the note's place. `cancel()`
-// closes it; `then` runs in the new vault.
-function newVaultSheet(cancel, then = null) {
+// closes it.
+function newVaultSheet(cancel) {
   let parent = store.getState().vaults_in;
   const sheet = newEl('div', 'welcome__sheet');
   const form = newEl('div', 'form-grid');
@@ -196,9 +197,7 @@ function newVaultSheet(cancel, then = null) {
   const send = () => {
     if (create.disabled) return;
     create.disabled = true;
-    rpcCall('new_vault', { name: name.value, parent }).then(() => {
-      if (then) whenOpened(then);
-    }).catch(e => {
+    rpcCall('new_vault', { name: name.value, parent }).catch(e => {
       say(e.message);
       create.disabled = false;
     });

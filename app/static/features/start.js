@@ -3,7 +3,9 @@
 // brings. A card's button makes the vault, in a folder named after the user
 // (`new_vault`), and goes on in it with what the card says; Just looking opens
 // the sample, Open a vault... and Open a folder... pick one on the host. An
-// opened page (Settings, About) shows in its place until it is closed.
+// opened page (Settings, About) shows in its place until it is closed. Who
+// has no vault of their own comes here from the sample too (`starting`), and
+// back with Just looking or Esc.
 // `body[data-start]` says it is shown (css/areas/start.css).
 
 import { registerAction, runAction } from '../core/actions.js';
@@ -20,6 +22,7 @@ import { addTopic } from './sidebar.js';
 import { whenOpened } from './whose.js';
 import { hasGoogleClient } from './workspace/client.js';
 import { showHelpMenu } from './workspace/settings.js';
+import { sendEdits } from './workspace/vault.js';
 
 const startEl = $('start');
 
@@ -28,21 +31,38 @@ const startEl = $('start');
 // `vaults_in`), and whether the folder's name is a field.
 const NOTHING = { name: '', folder: '', parent: null, naming: false };
 let typed = { ...NOTHING };
+let bringing = null; // what was pressed in the sample to bring something in (`bringIn`): My papers goes on with it
 
 // The first screen, in place of an opened page: New vault..., for who has none
-// (`newVault`, features/welcome.js).
+// (`newVault`, features/welcome.js), from the sample with `then`, what runs in
+// the new vault.
 registerAction({
   id: 'start.open',
-  run() {
+  run(then = null) {
+    bringing = then;
+    store.setState({ starting: store.getState().sample !== null });
     closeVaultArea();
     startEl.querySelector('.btn--primary').focus({ preventScroll: true });
   },
 });
 
+const toSample = () => store.setState({ starting: false });
+registerAction({
+  id: 'start.close', shortcut: 'Escape', when: () => store.getState().starting && !startEl.hidden, run: toSample,
+});
+
+// It goes as another vault opens, the sample from its start too, and as
+// something in the sample is shown, from a page opened here.
+store.subscribe([
+  state => state.sample, state => state.selected_lens, state => state.selected_rev, state => state.selected_new,
+  state => state.selected_thread, state => state.selected_chat, state => state.selected_day,
+  state => state.shown_topic, state => state.filter,
+], toSample);
+
 function render() {
-  const { welcome, closed, vault_state, vault_expanded } = store.getState();
-  if (vault_state !== 'none') typed = { ...NOTHING };
-  const shown = welcome && !closed && vault_state === 'none' && !vault_expanded;
+  const { welcome, closed, vault_state, vault_expanded, starting } = store.getState();
+  if (vault_state !== 'none' && !starting) typed = { ...NOTHING };
+  const shown = !vault_expanded && (starting || (welcome && !closed && vault_state === 'none'));
   if (shown === !startEl.hidden) return;
   startEl.hidden = !shown;
   document.body.toggleAttribute('data-start', shown);
@@ -71,17 +91,22 @@ function head() {
 }
 
 function body() {
+  const { starting } = store.getState();
+  const then = bringing;
   const el = newEl('div', 'start__body');
   const page = newEl('div', 'start__page');
   const ways = newEl('div', 'start__ways');
   ways.append(
-    way('#i-document', t('start.papers'), t('start.papers_note'),
-      button(t('start.papers_go'), () => makeVault(() => runAction('import.files')), 'btn--primary')),
+    then
+      ? way('#i-document', t('start.papers'), t('start.papers_on_note'),
+        button(t('start.papers_on'), () => makeVault(then), 'btn--primary'))
+      : way('#i-document', t('start.papers'), t('start.papers_note'),
+        button(t('start.papers_go'), () => makeVault(() => runAction('import.files')), 'btn--primary')),
     way('#i-mail', t('start.email'), hasGoogleClient() ? t('start.email_note') : t('start.email_note_client'),
       button(t('start.email_go'), () => makeVault(() => runAction('sources.add', 'google')))),
     way('#i-clipboard-task', t('start.going'), t('start.going_note'), goingButton()),
     way('#i-search', t('start.looking'), t('start.looking_note'),
-      button(t('start.looking_go'), () => runAction('sample.open'))),
+      starting ? button(t('start.looking_back'), toSample) : button(t('start.looking_go'), () => runAction('sample.open'))),
   );
   const haves = newEl('div', 'start__haves');
   haves.append(
@@ -249,6 +274,7 @@ function makeVault(step) {
   const controls = [...startEl.querySelectorAll('.start__body :is(button, input)')];
   const sending = on => controls.forEach(el => { el.disabled = on; });
   sending(true);
+  sendEdits();
   rpcCall('new_vault', { name: folderName(), parent: typed.parent ?? store.getState().vaults_in }).then(() => {
     whenOpened(() => {
       if (name) makeMe(name);
@@ -260,5 +286,5 @@ function makeVault(step) {
   });
 }
 
-store.subscribe([state => state.welcome, state => state.closed, state => state.vault_state, state => state.vault_expanded],
-  render);
+store.subscribe([state => state.welcome, state => state.closed, state => state.vault_state, state => state.vault_expanded,
+  state => state.starting], render);

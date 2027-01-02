@@ -184,6 +184,7 @@
   "start.looking_note": "Alex’ Unterlagen sind alle erfunden: die Leute, die Briefe, die Rechnungen. Sehen Sie sich in Ruhe um; vier kleine Rätsel zeigen Ihnen, wie es geht.",
   "start.name_note": "Sie werden Ihr erster Kontakt.",
   "start.notes_note": "Markdown-Dateien bleiben, wie sie sind, bis Sie sie importieren.",
+  "start.papers_on_note": "Ihr eigener Tresor wird angelegt, und was Sie gerade hereinholen wollten, kommt dorthin.",
   "start.title": "Was möchten Sie in den Griff bekommen?",
   "start.vault_note": "Ihr Tresor öffnet sich so, wie Sie ihn verlassen haben.",
   "task.select_hint": "Wählen Sie etwas aus, um seine Aufgaben zu sehen.",

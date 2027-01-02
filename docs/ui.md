@@ -99,6 +99,10 @@ would read every markdown and YAML file on it." with Open anyway and Choose anot
 
 Its foot: "Nothing leaves this PC until you connect an account."
 
+From the sample, New vault… shows it too, over the sample, for who has no vault of
+their own (`starting`): Just looking is **Back to Alex's papers** there, and Esc goes
+back as well.
+
 ### A vault that wasn't opened <a id="closed-vault"></a>
 
 The last session's vault may not be opened at the start (`ready`'s `closed`,
@@ -114,8 +118,8 @@ path and why:
 
 ### New vault <a id="new-vault"></a>
 
-New vault… (the vault button's menu, Go to) is the first screen for who has none.
-Else it is a sheet, in the main view that says why a vault isn't open, or a page of
+New vault… (the vault button's menu, Go to) is the first screen for who has none of
+their own. Else it is a sheet, in the main view that says why a vault isn't open, or a page of
 the expanded vault area, closed once the new vault opens: the vault's name and the
 folder it goes into, `Avelor` in the user's Documents unless Browse… picks another;
 Create vault makes it a vault and opens it (`new_vault`). A refusal is said on the
@@ -138,7 +142,7 @@ screen's Just looking open it, also while no vault is open.
 
 - **Under its name** in the vault panel: "All of it is made up. Here it is January 2,
   2027.", and the way out: **Back to my papers** to the vault one came from, or the
-  one remembered; without one, **Start with my own papers…**, which is New vault….
+  one remembered; without one, **Start with my own papers…**, the first screen.
 - **Start over**, in the vault menu and Go to, takes out what was changed; the status
   bar offers Undo until its ×.
 - **Puzzles** (`#puzzles`) open at the first visit.
@@ -153,9 +157,10 @@ nothing is picked twice, and what was pressed goes on with the answer (`bringIn`
 - Asked by Import's four entries, + Source, and a new source on the Sources page, a
   Google account and a bank account among them. Not by what is written here, a note or
   a task, nor by a picture pasted or an AI account.
-- **Make my own vault…** opens New vault…; once the new vault is open, what was
-  pressed goes on there. Who has a vault to go back to is offered **Back to my papers**
-  instead, and it goes on there. Cancel on New vault drops it.
+- **Make my own vault…** opens the first screen; its My papers, **Go on** then, makes
+  the vault, and what was pressed goes on there. Any other card drops it, and so does
+  going back. Who has a vault to go back to is offered **Back to my papers** instead,
+  and it goes on there.
 - **Just trying** brings it in here, and isn't asked again until Start over
   (`sample_trying`, `#preferences`).
 
