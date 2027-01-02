@@ -1,6 +1,6 @@
 // The sample vault, "Alex's papers" (ui.md#the-sample): a made-up vault to
 // look around in, a copy the user may change. The ways in (Help, Go to, the
-// welcome's tile), the line under the vault's name that says what it is and
+// first screen's Just looking), the line under the vault's name that says what it is and
 // leads out, and Start over, with its undo.
 
 import { registerAction, runAction } from '../core/actions.js';

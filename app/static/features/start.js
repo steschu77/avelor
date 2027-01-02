@@ -1,0 +1,243 @@
+// The first screen (ui.md#the-first-screen): while the host has no vault to
+// open, it fills the window but for the status bar and asks what the user
+// brings. A card's button makes the vault, in a folder named after the user
+// (`new_vault`), and goes on in it with what the card says; Just looking opens
+// the sample, Open a vault... and Open a folder... pick one on the host. An
+// opened page (Settings, About) shows in its place until it is closed.
+// `body[data-start]` says it is shown (css/areas/start.css).
+
+import { registerAction, runAction } from '../core/actions.js';
+import { $, newEl } from '../core/dom.js';
+import { rpcCall } from '../core/rpc.js';
+import { t } from '../core/text.js';
+import { makeMe } from '../model/entities.js';
+import { store } from '../model/state.js';
+import { iconEl } from '../ui/icons.js';
+import { closeVaultArea } from '../ui/page.js';
+import { whenOpened } from './whose.js';
+import { showHelpMenu } from './workspace/settings.js';
+
+const startEl = $('start');
+
+// What was typed, kept while a page is shown in its place: the user's name,
+// the folder's (empty: it follows the user's), where it goes (null:
+// `vaults_in`), and whether the folder's name is a field.
+const NOTHING = { name: '', folder: '', parent: null, naming: false };
+let typed = { ...NOTHING };
+
+// The first screen, in place of an opened page: New vault..., for who has none
+// (`newVault`, features/welcome.js).
+registerAction({
+  id: 'start.open',
+  run() {
+    closeVaultArea();
+    startEl.querySelector('.btn--primary').focus({ preventScroll: true });
+  },
+});
+
+function render() {
+  const { welcome, closed, vault_state, vault_expanded } = store.getState();
+  if (vault_state !== 'none') typed = { ...NOTHING };
+  const shown = welcome && !closed && vault_state === 'none' && !vault_expanded;
+  if (shown === !startEl.hidden) return;
+  startEl.hidden = !shown;
+  document.body.toggleAttribute('data-start', shown);
+  startEl.replaceChildren(...(shown ? [head(), body()] : []));
+}
+
+function button(label, run, kind = '') {
+  const el = newEl('button', `btn ${kind}`.trim(), label);
+  el.type = 'button';
+  el.addEventListener('click', run);
+  return el;
+}
+
+function head() {
+  const el = newEl('header', 'start__head');
+  const tool = (icon, label, run) => {
+    const one = button('', run, 'btn--ghost');
+    one.append(iconEl(icon), label);
+    return one;
+  };
+  const help = tool('#i-info', t('settings.help'), () => showHelpMenu(help));
+  help.setAttribute('aria-haspopup', 'menu');
+  el.append(newEl('span', 'start__app', 'Avelor'),
+    tool('#i-settings', t('settings.name'), () => runAction('settings')), help);
+  return el;
+}
+
+function body() {
+  const el = newEl('div', 'start__body');
+  const page = newEl('div', 'start__page');
+  const ways = newEl('div', 'start__ways');
+  ways.append(
+    way('#i-document', t('start.papers'), t('start.papers_note'),
+      button(t('start.papers_go'), () => makeVault(() => runAction('import.files')), 'btn--primary')),
+    way('#i-search', t('start.looking'), t('start.looking_note'),
+      button(t('start.looking_go'), () => runAction('sample.open'))),
+  );
+  const haves = newEl('div', 'start__haves');
+  haves.append(
+    have('#i-library', t('start.vault'), t('start.vault_note'), t('vault.open_dots')),
+    have('#i-note', t('start.notes'), t('start.notes_note'), t('start.notes_go')),
+  );
+  page.append(newEl('span', 'label', t('welcome.title')), newEl('h1', 'page-title', t('start.title')), ways,
+    keptRow(), haves, newEl('div', 'note', t('welcome.foot')));
+  el.append(page);
+  return el;
+}
+
+// One thing the user may bring; its button takes presses on all of the card.
+function way(icon, name, note, go) {
+  const el = newEl('div', 'start__way');
+  el.append(iconEl(icon), newEl('span', 'subtitle', name), newEl('span', 'note', note), go);
+  return el;
+}
+
+// Something the user has already: a folder, picked on the host.
+function have(icon, name, note, label) {
+  const el = newEl('div', 'start__have');
+  const words = newEl('span', 'start__where');
+  words.append(newEl('span', 'row-title', name), newEl('span', 'note', note));
+  el.append(iconEl(icon), words, button(label, () => runAction('vault.switch')));
+  return el;
+}
+
+// ----------------------------------------------------------------------------
+// A folder's name out of a text: without what Windows allows in none.
+const asFolder = text => text.replace(/[\\/:*?"<>|]/g, '').replace(/[. ]+$/, '').trim();
+
+// The folder named after its owner; after an s German adds none.
+function folderOf(name) {
+  const owner = asFolder(name);
+  if (!owner) return t('start.folder_plain');
+  return /[s\xdfxz]$/i.test(owner) ? t('start.folder_of_s', { name: owner }) : t('start.folder_of', { name: owner });
+}
+
+const folderName = () => asFolder(typed.folder) || folderOf(typed.name);
+
+let refused = { folder: '', why: '' }; // the last folder the host was asked about, and why no vault can be made there
+let showRefusal = () => {}; // the folder's row says why the host made none, its name open to change
+
+// The user's name, and beside it the folder it names, which follows as one
+// types; Change... makes the folder's name a field of its own, and Browse...
+// picks where it goes. The host is asked about each folder named, so that one
+// that is taken is said before a card is pressed.
+function keptRow() {
+  const row = newEl('div', 'start__kept');
+  const who = newEl('label', 'start__where start__who');
+  const name = newEl('input', 'input');
+  name.id = 'start-name';
+  name.autocomplete = 'off';
+  name.spellcheck = false;
+  name.maxLength = 60;
+  name.placeholder = t('start.optional');
+  name.value = typed.name;
+  who.append(newEl('span', 'label', t('setup.your_name')), name, newEl('span', 'note', t('start.name_note')));
+
+  const folder = newEl('div', 'start__folder');
+  const where = newEl('div', 'start__where');
+  const line = newEl('div', 'start__path');
+  const path = newEl('span', 'mono truncate-start');
+  const pathText = newEl('bdi'); // else the cut's direction moves a leading slash to the end
+  path.append(pathText);
+  const field = newEl('input', 'input input--mono');
+  field.id = 'start-folder';
+  field.autocomplete = 'off';
+  field.spellcheck = false;
+  field.setAttribute('aria-label', t('start.folder_name'));
+  const note = newEl('span', 'note', t('start.folder_note'));
+  const error = newEl('span', 'error-note');
+  error.setAttribute('role', 'alert');
+  line.append(path, field);
+  where.append(newEl('span', 'label', t('start.folder')), line, note, error);
+  const browse = button(t('watch.browse'), () => {
+    rpcCall('pick_folder', { title: t('vault.new_pick'), full: true }).then(({ path: picked }) => {
+      if (!picked) return;
+      typed.parent = picked;
+      moved();
+    });
+  });
+  const change = button('', () => (typed.naming ? keep() : edit()));
+  const acts = newEl('div', 'start__acts');
+  acts.append(browse, change);
+  folder.append(iconEl('#i-folder'), where, acts);
+  row.append(who, folder);
+
+  const parentOf = () => typed.parent ?? store.getState().vaults_in;
+  const draw = () => {
+    const parent = parentOf();
+    const slash = parent.includes('\\') ? '\\' : '/';
+    const before = parent.endsWith(slash) ? parent : parent + slash;
+    const whole = before + folderName();
+    pathText.textContent = typed.naming ? before : whole;
+    path.title = whole;
+    field.hidden = browse.hidden = !typed.naming;
+    change.textContent = typed.naming ? t('start.done') : t('start.change');
+    const why = refused.folder === whole ? refused.why : '';
+    error.textContent = why;
+    error.hidden = !why;
+    note.hidden = Boolean(why);
+  };
+  const refuse = why => {
+    refused = { folder: path.title, why };
+    draw();
+  };
+  const moved = () => {
+    draw();
+    rpcCall('check_new_vault', { name: folderName(), parent: parentOf() }, { channel: 'check_new_vault' })
+      .then(() => refuse(''), e => e.code !== 'superseded' && refuse(e.message));
+  };
+  const edit = () => {
+    typed.folder = field.value = folderName();
+    typed.naming = true;
+    draw();
+    field.focus({ preventScroll: true });
+  };
+  const keep = () => {
+    const given = asFolder(typed.folder);
+    typed.folder = given === folderOf(typed.name) ? '' : given;
+    typed.naming = false;
+    draw();
+  };
+  name.addEventListener('input', () => {
+    typed.name = name.value;
+    moved();
+  });
+  field.addEventListener('input', () => {
+    typed.folder = field.value;
+    moved();
+  });
+  field.addEventListener('keydown', e => {
+    if (e.key === 'Enter') keep();
+  });
+  showRefusal = why => {
+    refuse(why);
+    edit();
+  };
+  field.value = typed.folder;
+  moved();
+  return row;
+}
+
+// ----------------------------------------------------------------------------
+// Make the vault; once it is open, the user becomes its first contact, if
+// named, and `step` runs in it.
+function makeVault(step) {
+  const name = typed.name.trim();
+  const controls = [...startEl.querySelectorAll('.start__body :is(button, input)')];
+  const sending = on => controls.forEach(el => { el.disabled = on; });
+  sending(true);
+  rpcCall('new_vault', { name: folderName(), parent: typed.parent ?? store.getState().vaults_in }).then(() => {
+    whenOpened(() => {
+      if (name) makeMe(name);
+      step();
+    });
+  }).catch(e => {
+    sending(false);
+    showRefusal(e.message);
+  });
+}
+
+store.subscribe([state => state.welcome, state => state.closed, state => state.vault_state, state => state.vault_expanded],
+  render);

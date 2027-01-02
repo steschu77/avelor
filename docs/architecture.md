@@ -53,7 +53,7 @@ events from Google Calendar, scanned pictures read by OCR.
 | `development.md` | checks, CI and releases, third-party notices, the bundled page, testing session end, diagnosis, measuring size, line endings |
 | `vault.md` | the file format: identity, topics, roles, types, sources, metadata, file names, the vault's settings and layout, the forged vault; opening and indexing a vault, the catalog, the search, the trash, the Vault page |
 | `api.md` | the protocol: transport, rules, the page's side, every command and event |
-| `ui.md` | the main window: layout, the welcome, the pen, vault panel and filters, lenses, status bar, jobs panel, keys, Go to, New, Settings, About, preferences, Set the dates |
+| `ui.md` | the main window: layout, the first screen, the pen, vault panel and filters, lenses, status bar, jobs panel, keys, Go to, New, Settings, About, preferences, Set the dates |
 | `panel.md` | the side panel: cards, threads, finding the words, new entities, the day view, the context column, links, the transaction and recurring payment cards, labels, titles, topics and their blueprints (a trip's route, gaps and When), a card's fields with ID documents and a trip's event, structural edits and how they are saved |
 | `editor.md` | the WYSIWYG editor |
 | `markdown.md` | markdown ⟷ editor DOM: the contract, both converters, their tests |
@@ -535,7 +535,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `jobs.rs` | the jobs helper: a job's kind (`JobKind`); start, update, stop and end a job (the `job` event), `run_job`, `cancel_job`, what waits for the end of the vault's jobs (`stop_vault_jobs`); their journals (`journal_job`, `hand_over`, `close_journals`); Pause and Resume (`pause_job`, `resume_job`, `job_rests`, `hold_job`); a job's summary (`count_summary`); its tests |
 | `journal.rs` | a job's journal on this PC (`Journal`, `Work`, its lines) and what a vault's journals say is left (`left`): the chain, what ended the app twice; its tests |
 | `api.rs` | the app's own commands: `ready`, `set_prefs`, `window`, `page_error` |
-| `vaults.rs` | the vault's lifecycle: `switch_vault`, once the old vault's jobs have ended (`switch_to`), `new_vault`, a vault opened with its accounts, watches and settings (`open_vault`), `vault_shown`, `rebuild_index`, `reveal_vault` |
+| `vaults.rs` | the vault's lifecycle: `switch_vault`, once the old vault's jobs have ended (`switch_to`), `new_vault` and its check ahead (`check_new_vault`), a vault opened with its accounts, watches and settings (`open_vault`), `vault_shown`, `rebuild_index`, `reveal_vault` |
 | `open.rs` | what Avelor opens outside: `open_url`, `open_file` and the types it opens (`may_open`), `show_file`, a folder shown (`reveal`), a navigation the web view refused (`open_refused`) |
 | `outside.rs` | files changed outside the app: a look at all the vault's files on a worker (`look`, `saving.md#look-at-all`), what it found taken in, the event `files_changed`; the watch that asks for one (`watch`, `rung`); its tests |
 | `documents.rs` | a document's content in the editors: `load_doc_content`, `save_doc_content`, `check_files`, taking in files changed outside the app; `set_editing`; `DocumentState`, the documents in edit mode and the app's version of each one in conflict; the versions held, kept when nobody answers (`keep_held`); their dispatch tests |
@@ -753,7 +753,8 @@ nothing imports `app.js`.
 | `features/workspace/vault.js` | the Vault page; `switchVault`, `revealVault`, Rebuild index, Tidy up for merged contacts |
 | `features/sample.js` | the sample vault's ways in, the line under its name with the way out, and Start over (`ui.md#the-sample`) |
 | `features/whose.js` | Are these your own?, asked in the sample before something of the user's own comes in (`bringIn`), and what then goes on in the user's vault (`whenOpened`; `ui.md#whose`) |
-| `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open, or why the last session's wasn't opened; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
+| `features/start.js` | the first screen (`ui.md#the-first-screen`), while there is no vault: what the user brings, their name and the folder named after it; its cards make the vault and go on in it |
+| `features/welcome.js` | why the last session's vault isn't open (`ui.md#closed-vault`); New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
 | `features/lessons.js` | the lessons' card: its pages and texts, where Show me marks the next step; the puzzles on it |
 | `features/puzzles.js` | the puzzles' texts, answers and places (`ui.md#puzzles`) |
 | `features/places.js` | places Show me marks, for both: a lens's tab, a row of the vault panel |
@@ -859,7 +860,7 @@ order into the page's one `<style>`. The order stands in one place, as
 | `css/base.css` | the box model, the page's ground, links, the global states (`[hidden]`, `.is-resizing`), controls |
 | `css/type.css` | the type roles (`label`, `meta`, `row-title`, `page-title`, …) and the utilities (`mono`, `icon`, `truncate-start`, `push`, `stack`) |
 | `css/components.css` | what several areas share: `btn`, `tool`, `seg`, `chip`, `check`, `input`, `menu`, `tile`, a contact's `face`, `list-row`, `section-head`, the lenses' scrubber (`scrub`), the words marked (`mark`, `::highlight`), the forms, `pane-head`, the dialogs, the vault area's `page`, the list + detail page (`ui/page.js`), a proposal's rows to tick (`proposal`, Set the dates), … |
-| `css/areas/*.css` | one file per area, in this order: shell, sidebar (with the jobs), dashboard, topics (with the facts, the route and When), documents, timeline, calendar, bank, people, panel, editor, assistant (with the context column), workspace (the vault area's pages, the form of Set the dates), import (Import scans, Fetch email), filter (the filter bar), lessons, palette (Go to), welcome |
+| `css/areas/*.css` | one file per area, in this order: shell, sidebar (with the jobs), dashboard, topics (with the facts, the route and When), documents, timeline, calendar, bank, people, panel, editor, assistant (with the context column), workspace (the vault area's pages, the form of Set the dates), import (Import scans, Fetch email), filter (the filter bar), lessons, palette (Go to), welcome, start (the first screen) |
 
 Conventions the page keeps:
 

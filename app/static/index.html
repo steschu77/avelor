@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="css/areas/lessons.css">
   <link rel="stylesheet" href="css/areas/palette.css">
   <link rel="stylesheet" href="css/areas/welcome.css">
+  <link rel="stylesheet" href="css/areas/start.css">
 </head>
 
 <body>
@@ -170,7 +171,7 @@
     </aside>
 
     <main class="main" id="main">
-      <!-- the welcome, while no vault is open (features/welcome.js) -->
+      <!-- why the last session's vault isn't open (features/welcome.js) -->
       <div class="welcome" id="welcome" hidden></div>
       <!-- the filter bar (features/filter-bar.js), after the words box (features/words.js); at its end what is the lens's own -->
       <div class="pane-head fbar" id="filter-bar">
@@ -385,6 +386,9 @@
     <footer class="statusbar"></footer>
     <div class="visually-hidden" id="statusbar-said" role="status"></div>
   </div>
+
+  <!-- the first screen, while there is no vault (features/start.js) -->
+  <div class="start" id="start" hidden></div>
 
   <!-- Go to: places, entries, commands and keys by name (features/palette.js). -->
   <dialog id="palette" class="dialog palette" data-t-aria-label="palette.name">

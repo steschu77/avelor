@@ -25,7 +25,7 @@ moves the main view's layout. The expanded vault area hosts the
 Workspace pages (Settings with its tabs, `ui.md#settings`; Vault;
 Trash), About (`#about`), Fetch email, Import emails, Import scans, Import
 contacts (`#contacts-import`), Set the dates
-(`#set-the-dates`) and New vault (`#the-welcome`). It is
+(`#set-the-dates`) and New vault (`#new-vault`). It is
 expanded only while one of them is shown: a page opens it (`openVaultOp`,
 `ui/page.js`); its ×, Esc on a page that registers it (`registerVaultPage`,
 every one of them), a click on a filter or a lens picked (its tab, Ctrl+1
@@ -53,58 +53,83 @@ width covers it.
 
 ## The welcome <a id="the-welcome"></a>
 
-While no vault is open, the main view is the welcome (`features/welcome.js`):
-the lenses, the filter bar and the side panel are hidden
-(`body[data-vault="none"]`). The page knows it once `ready` has answered
-that the host opens no vault; a vault it opens says so only once its
-files are listed. "Welcome to Avelor", what the vault is ("Everything is
-kept as plain files in a folder of yours, the vault."), and three tiles:
+While no vault is open, the lenses, the filter bar and the side panel are hidden
+(`body[data-vault="none"]`). The page knows it once `ready` has answered that the
+host opens no vault; a vault it opens says so only once its files are listed. Who
+has no vault gets the first screen; who has one that wasn't opened, the normal
+window with why (`features/welcome.js`). Once a vault opens, neither comes back in
+that run.
 
-- **New vault…** (Start here): its sheet, the vault's name and the folder
-  it goes into, `Avelor` in the user's Documents unless Browse… picks
-  another; Create vault makes it a vault and opens it (`new_vault`). A
-  name that is no folder's, or a folder of that name that isn't empty,
-  is said on the sheet.
-- **Open a vault…** (a folder you already use): the picker, as the vault
-  menu's Switch vault… (`switch_vault`). A folder that isn't a vault yet
-  and is the home folder, a drive, or holds 10,000 files or more is asked
-  about first, in the status bar until its ×: "D:\ is a whole drive, and
-  not a vault yet. Avelor would read every markdown and YAML file on it."
-  with Open anyway and Choose another….
-- **Alex's papers** (just looking): the sample (`#the-sample`).
+### The first screen <a id="the-first-screen"></a>
 
-Its foot: "Nothing leaves this PC until you connect an account." Once a
-vault opens, the welcome goes and never comes back in that run.
+It fills the window but for the status bar (`features/start.js`,
+`body[data-start]`), with Settings and Help at its head, and asks "What would you
+like to get under control?". A page opened from it (Settings, About) shows in the
+normal window, and closing it leads back. Each card says what the user brings:
+
+- **My papers**, Pick files…: makes the vault, then imports the files picked
+  (`import.md#files`).
+- **Just looking**, Open made-up papers: the sample (`#the-sample`).
+
+Below them is where it is all kept:
+
+- **Your name**, optional, becomes the vault's first contact, and who the user is in
+  it (`set_me`).
+- **Your folder**, in `Avelor` in the user's Documents, is named after the name as it
+  is typed, "Robin's papers", or "Papers" without one. Characters a folder's name
+  can't have on Windows are left out. Change… makes the folder's name a field and
+  shows Browse…, which picks another place.
+
+The vault is made when a card's button is pressed (`new_vault`), and the card's own
+step runs once it is open. A folder that can't be taken, as one of that name that isn't
+empty, is said in its row as soon as it is named there (`check_new_vault`); a card's
+button pressed all the same opens its name to change.
+
+For who has something already: **Open a vault…** and **Open a folder…** both show the
+picker, as the vault menu's Switch vault… (`switch_vault`); a folder's notes stay as
+they are until they are imported (`vault.md#files`). A folder that isn't a vault yet
+and is the home folder, a drive, or holds 10,000 files or more is asked about first,
+in the status bar until its ×: "D:\ is a whole drive, and not a vault yet. Avelor
+would read every markdown and YAML file on it." with Open anyway and Choose another….
+
+Its foot: "Nothing leaves this PC until you connect an account."
+
+### A vault that wasn't opened <a id="closed-vault"></a>
 
 The last session's vault may not be opened at the start (`ready`'s `closed`,
-`api.md#vault-cmds`). The main view then says so in place of the welcome,
-"“Large” wasn't opened", with its path and why:
+`api.md#vault-cmds`). The main view then says so, "“Large” wasn't opened", with its
+path and why:
 
-- The page didn't show its last opening, as the app was closed while it read
-  the vault or the page hung: "Avelor was closed before Large finished
-  opening." **Open Large again** opens it as Open a vault… would, without
-  asking about the folder again; beside it Open another vault….
-- A newer Avelor wrote it (`vault.md#vault-config`): "A newer Avelor wrote
-  this vault, and only that one can open it.", with **Open another vault…**.
+- The page didn't show its last opening, as the app was closed while it read the
+  vault or the page hung: "Avelor was closed before Large finished opening." **Open
+  Large again** opens it without asking about the folder again; beside it Open
+  another vault….
+- A newer Avelor wrote it (`vault.md#vault-config`): "A newer Avelor wrote this
+  vault, and only that one can open it.", with **Open another vault…**.
 
-Meanwhile what needs a vault (marked `data-needs-vault` in `index.html`:
-the lens tabs, New, the Topics and Sources rows,
-+ Source and the Workspace pages) is greyed and titled "Open a vault
-first"; a press on it, and Ctrl+N, says so in the status bar instead ("This
-needs a vault. Make or open one first.") with New vault… and Open a
-vault… (`askForVault`). Settings, Help and Go to stay. The pages that
-say they need a vault (Sources, AI models, Vault, Settings' "You in a
-vault") carry the same two buttons (`vaultButtons`). The vault button's
-menu has New vault… and Open a vault… without a vault; with one, Switch
-vault…, Show in folder and New vault…, whose sheet is then a page of the
-expanded vault area, closed once the new vault opens. Go to has New vault…
-too (`vault.new`).
+### New vault <a id="new-vault"></a>
+
+New vault… (the vault button's menu, Go to) is the first screen for who has none.
+Else it is a sheet, in the main view that says why a vault isn't open, or a page of
+the expanded vault area, closed once the new vault opens: the vault's name and the
+folder it goes into, `Avelor` in the user's Documents unless Browse… picks another;
+Create vault makes it a vault and opens it (`new_vault`). A refusal is said on the
+sheet, as the name is typed (`check_new_vault`). The vault button's menu has Open a vault… beside it, or, with a vault open,
+Switch vault… and Show in folder.
+
+What needs a vault (marked `data-needs-vault` in `index.html`: the lens tabs, New,
+the Topics and Sources rows, + Source and the Workspace pages) is greyed while none
+is open and titled "Open a vault first"; a press on it, and Ctrl+N, says so in the
+status bar instead ("This needs a vault. Make or open one first.") with New vault…
+and Open a vault… (`askForVault`). Settings, Help and Go to stay. The pages that say
+they need a vault (Sources, AI models, Vault, Settings' "You in a vault") carry the
+same two buttons (`vaultButtons`).
 
 ## The sample <a id="the-sample"></a>
 
 "Alex's papers" (`features/sample.js`) is a made-up vault to look around in
-(`vault.md#sample`), and to change as one likes. Help, Go to and the welcome's third
-tile open it, also while no vault is open.
+(`vault.md#sample`), and to change as one likes. Help, Go to and the first
+screen's Just looking open it, also while no vault is open.
 
 - **Under its name** in the vault panel: "All of it is made up. Here it is January 2,
   2027.", and the way out: **Back to my papers** to the vault one came from, or the

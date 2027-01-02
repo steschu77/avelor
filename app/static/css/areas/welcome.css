@@ -1,5 +1,5 @@
-/* The welcome (features/welcome.js): the main view while no vault is open.
-   body[data-vault="none"] hides the rest of the main view and the panel. */
+/* While no vault is open (features/welcome.js): the main view says why the
+   last one isn't. body[data-vault="none"] hides the rest of it and the panel. */
 
 body[data-vault="none"] .main> :not(.welcome),
 body[data-vault="none"] .panel,
@@ -36,22 +36,6 @@ body[data-vault="none"] [data-needs-vault]:hover {
   gap: 16px;
 }
 
-.welcome__tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-}
-
-.welcome__tile {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.welcome__tile--main {
-  border-color: var(--c-ink);
-}
-
 /* where the vault that isn't open is */
 .welcome__path {
   overflow-wrap: anywhere;
@@ -84,7 +68,7 @@ body[data-vault="none"] [data-needs-vault]:hover {
   align-self: flex-start;
 }
 
-/* New vault's sheet, on the welcome or as a page of its own */
+/* New vault's sheet, in the main view or as a page of its own */
 .welcome__sheet {
   padding: 14px 16px;
   display: flex;

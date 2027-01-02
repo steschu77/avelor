@@ -134,6 +134,9 @@ const COMMANDS: &[Command] = &[
     command("switch_vault", |c| {
         c.with(|app, req, a: SwitchTo| vaults::switch_vault(app, req, a.path, a.sure))
     }),
+    command("check_new_vault", |c| {
+        c.with(|_, req, a: NewVault| vaults::check_new_vault(req, &a.name, a.parent))
+    }),
     command("new_vault", |c| {
         c.with(|app, req, a: NewVault| vaults::new_vault(app, req, &a.name, a.parent))
     }),

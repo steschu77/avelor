@@ -21,7 +21,7 @@ export const store = createStore({
   sample: null, // while the sample vault is open, { back }: whether there is a vault to go back to (the `vault` event)
   vault_state: 'none', // 'none' | 'indexing' | 'open' (the `vault` event)
   vault_errors: [], // [{ path, error }] the indexing couldn't read (`vault_error`); always replaced, never mutated
-  welcome: false, // the host opens no vault at start (`ready`): the welcome shows while none is open
+  welcome: false, // the host opens no vault at start (`ready`): the first screen shows while none is open, or why `closed` isn't
   closed: null, // { path, name, why: 'unfinished' | 'newer' } of the last session's vault, which the host didn't open (`ready`)
   vaults_in: '', // the folder a new vault goes into unless another is picked (`ready`)
   google_client: 'built-in', // its client: 'built-in', the user's own, or null (`ready`, features/workspace/client.js)

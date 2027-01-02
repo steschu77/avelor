@@ -137,9 +137,8 @@ pub fn vaults_in() -> PathBuf {
 }
 
 // ----------------------------------------------------------------------------
-/// `new_vault {name, parent?}` (`api.md#vault-cmds`): a vault from the start
-/// (`vault_settings::create`).
-pub fn new_vault(app: &mut App, req: Req, name: &str, parent: Option<PathBuf>) {
+/// Where a new vault called `name` goes, or why it can't be made there.
+fn new_vault_path(name: &str, parent: Option<PathBuf>) -> Result<PathBuf, (Error, Text)> {
     let name = name.trim();
     let mut parts = Path::new(name).components();
     if !matches!(
@@ -149,13 +148,34 @@ pub fn new_vault(app: &mut App, req: Req, name: &str, parent: Option<PathBuf>) {
         let error = Error::InvalidArgument {
             arg: "name".to_string(),
         };
-        return req.fail(error, Text::new("vault.bad_name").arg("name", name));
+        return Err((error, Text::new("vault.bad_name").arg("name", name)));
     }
     let path = parent.unwrap_or_else(vaults_in).join(name);
     if fs::read_dir(&path).is_ok_and(|mut entries| entries.next().is_some()) {
         let text = Text::new("vault.not_empty").arg("folder", path.display().to_string());
-        return req.fail(Error::FileExists { path }, text);
+        return Err((Error::FileExists { path }, text));
     }
+    Ok(path)
+}
+
+// ----------------------------------------------------------------------------
+/// `check_new_vault {name, parent?}` (`api.md#vault-cmds`): `new_vault`'s
+/// refusal ahead of it, as the name is typed; nothing is made.
+pub fn check_new_vault(req: Req, name: &str, parent: Option<PathBuf>) {
+    match new_vault_path(name, parent) {
+        Ok(path) => req.ok(json!({ "path": path })),
+        Err((error, text)) => req.fail(error, text),
+    }
+}
+
+// ----------------------------------------------------------------------------
+/// `new_vault {name, parent?}` (`api.md#vault-cmds`): a vault from the start
+/// (`vault_settings::create`).
+pub fn new_vault(app: &mut App, req: Req, name: &str, parent: Option<PathBuf>) {
+    let path = match new_vault_path(name, parent) {
+        Ok(path) => path,
+        Err((error, text)) => return req.fail(error, text),
+    };
     let made = fs::create_dir_all(&path)
         .map_err(Error::from)
         .and_then(|()| vault_settings::create(&path));
@@ -435,17 +455,27 @@ mod tests {
             "indexing, then open: {sent:?}"
         );
 
-        // Its folder isn't empty now, and a name must be one folder's.
+        // Its folder isn't empty now, and a name must be one folder's; the
+        // check ahead of it says the same.
         let code = |h: &mut Harness, name: &str| {
-            let sent = h.call("new_vault", json!({ "name": name, "parent": parent }));
-            sent[0]["err"]["code"].clone()
+            let args = json!({ "name": name, "parent": parent });
+            let checked = h.call("check_new_vault", args.clone())[0]["err"].clone();
+            let refused = h.call("new_vault", args)[0]["err"].clone();
+            assert_eq!(checked, refused, "{name:?}");
+            refused["code"].clone()
         };
         assert_eq!(code(&mut h, "papers"), "file_exists");
         for name in ["", " ", "..", "a/b"] {
             assert_eq!(code(&mut h, name), "invalid_argument", "{name:?}");
         }
         let empty = parent.join("empty");
+        let args = json!({ "name": "empty", "parent": parent });
+        let sent = h.call("check_new_vault", args.clone());
+        assert_eq!(sent[0]["ok"], json!({ "path": empty }));
+        assert!(!empty.exists(), "the check makes nothing");
         fs::create_dir_all(&empty).unwrap();
+        let sent = h.call("check_new_vault", args);
+        assert_eq!(sent[0]["ok"], json!({ "path": empty }));
         let sent = h.call("new_vault", json!({ "name": "empty", "parent": parent }));
         let reply = sent.iter().find(|m| m.get("re").is_some()).unwrap();
         assert_eq!(

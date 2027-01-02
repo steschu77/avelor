@@ -1,12 +1,10 @@
-// The welcome (ui.md#the-welcome): the main view while no vault is open, once
-// the host has answered `ready` with none to open (`welcome`; a vault it
-// opens says so only once its files are listed). `body[data-vault="none"]`
-// says it is shown (css/areas/welcome.css). New vault... makes a vault in a
-// folder of its own (`new_vault`, its sheet `newVaultSheet`); Open a
-// vault... picks one on the host (`vault.switch`); Alex's papers opens the
-// sample (features/sample.js). Where the host didn't open the last session's
-// vault (`closed`), the main view says why instead (`closedView`). Meanwhile
-// what needs a vault is greyed and says so (`askForVault`).
+// While no vault is open (ui.md#the-welcome), once the host has answered
+// `ready` with none to open (`welcome`; a vault it opens says so only once its
+// files are listed): where it didn't open the last session's vault (`closed`),
+// the main view says why; else the first screen shows (features/start.js).
+// Meanwhile what needs a vault is greyed and says so (`askForVault`);
+// `body[data-vault="none"]` says so to the CSS (css/areas/welcome.css).
+// New vault..., with its sheet (`newVaultSheet`).
 
 import { registerAction, runAction } from '../core/actions.js';
 import { $, newEl } from '../core/dom.js';
@@ -18,29 +16,28 @@ import { informActions } from '../ui/statusbar.js';
 import { whenOpened } from './whose.js';
 
 const welcomeEl = $('welcome');
-let making = false; // New vault's sheet is open on the welcome
+let making = false; // New vault's sheet is open in the main view
 
 function renderWelcome() {
   const { welcome, vault_state, closed } = store.getState();
-  const shown = welcome && vault_state === 'none';
-  if (shown) document.body.dataset.vault = 'none';
+  const none = welcome && vault_state === 'none';
+  if (none) document.body.dataset.vault = 'none';
   else delete document.body.dataset.vault;
-  markNeedsVault(shown);
-  welcomeEl.hidden = !shown;
-  if (!shown) {
+  markNeedsVault(none);
+  welcomeEl.hidden = !none || !closed;
+  if (welcomeEl.hidden) {
     making = false;
     welcomeEl.replaceChildren();
     return;
   }
   const col = newEl('div', 'welcome__col');
-  col.append(...closed ? closedView(closed) : newcomerView());
+  col.append(...closedView(closed));
   if (making) {
     col.append(newVaultSheet(() => {
       making = false;
       renderWelcome();
     }));
   }
-  if (!closed) col.append(newEl('p', 'note', t('welcome.foot')));
   welcomeEl.replaceChildren(col);
   if (making) welcomeEl.querySelector('input')?.focus();
 }
@@ -65,27 +62,6 @@ function button(label, run) {
   return el;
 }
 
-function newcomerView() {
-  const tiles = newEl('div', 'welcome__tiles');
-  const make = welcomeTile(t('vault.new_dots'), t('welcome.new_note'), t('welcome.new_tag'), () => {
-    making = !making;
-    renderWelcome();
-  });
-  make.setAttribute('aria-expanded', String(making));
-  make.classList.add('welcome__tile--main');
-  tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), openVault),
-    welcomeTile(t('sample.name'), t('sample.tile'), t('sample.tile_tag'), () => runAction('sample.open')));
-  return [newEl('h1', 'page-title', t('welcome.title')), newEl('p', 'page-text', t('welcome.text')), tiles];
-}
-
-function welcomeTile(name, note, tag, run) {
-  const tile = newEl('button', 'tile welcome__tile');
-  tile.type = 'button';
-  tile.append(newEl('span', 'subtitle', name), newEl('span', 'note', note), newEl('span', 'label', tag));
-  tile.addEventListener('click', run);
-  return tile;
-}
-
 const openVault = () => runAction('vault.switch');
 
 // It was opened before, so a folder the host would ask about first was
@@ -94,11 +70,14 @@ function openAgain(path) {
   rpcCall('switch_vault', { path, sure: true }).catch(e => showError(e.message));
 }
 
-// New vault...: on the welcome its sheet; with a vault open a page of its
-// own, which closes once the new vault opens (app.js); then `then` runs,
-// what was pressed in the sample to bring something in (`bringIn`).
+// New vault...: the first screen for who has none, its sheet in the main view
+// that says why theirs isn't open; with a vault open a page of its own, which
+// closes once the new vault opens (app.js); then `then` runs, what was pressed
+// in the sample to bring something in (`bringIn`).
 function newVault(then = null) {
   if (document.body.dataset.vault === 'none') {
+    if (!store.getState().closed) return runAction('start.open');
+    closeVaultArea();
     making = true;
     return renderWelcome();
   }
@@ -163,8 +142,9 @@ document.addEventListener('click', e => {
 // New vault's sheet: its name and the folder it goes into, `vaults_in` (the
 // user's Documents\Avelor) until another is picked; Create vault makes it
 // (`new_vault`), and the `vault` event that follows closes what shows it.
-// A refusal (a name that is no folder's, a folder that isn't empty) stays
-// on the sheet. `cancel()` closes it; `then` runs in the new vault.
+// A refusal (a name that is no folder's, a folder that isn't empty) is said
+// as the name is typed (`check_new_vault`), in the note's place. `cancel()`
+// closes it; `then` runs in the new vault.
 function newVaultSheet(cancel, then = null) {
   let parent = store.getState().vaults_in;
   const sheet = newEl('div', 'welcome__sheet');
@@ -186,14 +166,27 @@ function newVaultSheet(cancel, then = null) {
       if (!path) return;
       parent = path;
       folder.textContent = folder.title = path;
+      check();
     });
   });
   const folderField = newEl('div', 'form-field');
   folderField.append(folder, browse);
   form.append(nameLabel, nameField, newEl('span', 'label', t('vault.new_folder')), folderField);
 
+  const note = newEl('p', 'note', t('vault.new_note'));
   const error = newEl('p', 'error-note');
-  error.hidden = true;
+  error.setAttribute('role', 'alert');
+  const say = why => {
+    error.textContent = why;
+    error.hidden = !why;
+    note.hidden = Boolean(why);
+  };
+  say('');
+  const check = () => {
+    if (!name.value.trim()) return say('');
+    rpcCall('check_new_vault', { name: name.value, parent }, { channel: 'check_new_vault' })
+      .then(() => say(''), e => e.code !== 'superseded' && say(e.message));
+  };
   const create = newEl('button', 'btn btn--primary', t('vault.new_create'));
   create.type = 'button';
   create.disabled = true;
@@ -206,22 +199,21 @@ function newVaultSheet(cancel, then = null) {
     rpcCall('new_vault', { name: name.value, parent }).then(() => {
       if (then) whenOpened(then);
     }).catch(e => {
-      error.textContent = e.message;
-      error.hidden = false;
+      say(e.message);
       create.disabled = false;
     });
   };
   create.addEventListener('click', send);
   name.addEventListener('input', () => {
     create.disabled = !name.value.trim();
-    error.hidden = true;
+    check();
   });
   name.addEventListener('keydown', e => {
     if (e.key === 'Enter') send();
   });
   const actions = newEl('div', 'welcome__actions');
   actions.append(create, cancelBtn);
-  sheet.append(newEl('div', 'label', t('vault.new_head')), form, newEl('p', 'note', t('vault.new_note')), error, actions);
+  sheet.append(newEl('div', 'label', t('vault.new_head')), form, note, error, actions);
   return sheet;
 }
 

@@ -382,18 +382,20 @@ for (const [id, title, also, control, when] of [
   });
 }
 
-const helpItem = $('help-item');
-helpItem.addEventListener('click', () => {
-  showMenu(helpItem, [
-    { label: t('dash.card.setup'), run: () => runAction('help.getting_started') },
+// Help's menu, at the foot of the vault panel and on the first screen.
+export function showHelpMenu(anchor, options) {
+  showMenu(anchor, [
+    { label: t('dash.card.setup'), dim: !vaultOpen(), run: () => runAction('help.getting_started') },
     { label: t('lessons.name'), dim: !vaultOpen(), run: () => runAction('help.lessons') },
     store.getState().sample
       ? { label: t('puzzles.name'), run: () => runAction('help.puzzles') }
       : { label: t('sample.name'), run: () => runAction('sample.open') },
     { label: t('palette.shortcuts'), run: () => runAction('keys') },
     { label: t('about.name'), separator: true, run: () => runAction('about') },
-  ], { matchWidth: true });
-});
+  ], options);
+}
+const helpItem = $('help-item');
+helpItem.addEventListener('click', () => showHelpMenu(helpItem, { matchWidth: true }));
 store.subscribe([state => state.vault_op, state => state.vault_expanded], ([vault_op, vault_expanded]) => {
   setAria(helpItem, 'aria-current', vault_expanded && vault_op === 'about');
 });

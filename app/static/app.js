@@ -46,6 +46,7 @@ import './features/undo.js';
 import './features/layout.js';
 import './features/window.js';
 import './features/welcome.js';
+import './features/start.js';
 import './features/sample.js';
 import { scheduleRenderSidebar } from './features/sidebar.js';
 import { getDocRows, initDocumentsLens, revealInDocuments } from './features/lenses/documents.js';
@@ -125,8 +126,8 @@ store.subscribe(state => state.vault_state, vault_state => {
 });
 
 // The page listens: the host opens the vault of the last session, and
-// says which (none: the welcome, which says why it didn't open the last
-// one, `closed`), Google's client, the language, the zoom, who the user is,
+// says which (none: the first screen, or why it didn't open the
+// last one, `closed`), Google's client, the language, the zoom, who the user is,
 // where a new vault goes, what the commands need, and whether the
 // lessons start (`--lessons`).
 rpcCall('ready').then(({ vault, closed, google_client, language, zoom, me, vaults_in, env_keys, proposed_models, needs, lessons }) => {
