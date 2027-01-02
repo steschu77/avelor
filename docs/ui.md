@@ -69,6 +69,11 @@ normal window, and closing it leads back. Each card says what the user brings:
 
 - **My papers**, Pick files…: makes the vault, then imports the files picked
   (`import.md#files`).
+- **My email and calendar**, Connect Google…: makes the vault and opens Sources where
+  a Google account is connected (`accounts.md`). In a build without a Google client
+  (`accounts.md#own-client`) the card says that one of the user's own is needed.
+- **Something going on**, Pick what it is…: A trip, or Something else…, a project;
+  makes the vault and the topic in it, whose page opens with its name to type.
 - **Just looking**, Open made-up papers: the sample (`#the-sample`).
 
 Below them is where it is all kept:

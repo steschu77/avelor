@@ -10,11 +10,15 @@ import { registerAction, runAction } from '../core/actions.js';
 import { $, newEl } from '../core/dom.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
+import { BLUEPRINTS } from '../model/blueprint.js';
 import { makeMe } from '../model/entities.js';
 import { store } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
+import { showMenu } from '../ui/menu.js';
 import { closeVaultArea } from '../ui/page.js';
+import { addTopic } from './sidebar.js';
 import { whenOpened } from './whose.js';
+import { hasGoogleClient } from './workspace/client.js';
 import { showHelpMenu } from './workspace/settings.js';
 
 const startEl = $('start');
@@ -73,6 +77,9 @@ function body() {
   ways.append(
     way('#i-document', t('start.papers'), t('start.papers_note'),
       button(t('start.papers_go'), () => makeVault(() => runAction('import.files')), 'btn--primary')),
+    way('#i-mail', t('start.email'), hasGoogleClient() ? t('start.email_note') : t('start.email_note_client'),
+      button(t('start.email_go'), () => makeVault(() => runAction('sources.add', 'google')))),
+    way('#i-clipboard-task', t('start.going'), t('start.going_note'), goingButton()),
     way('#i-search', t('start.looking'), t('start.looking_note'),
       button(t('start.looking_go'), () => runAction('sample.open'))),
   );
@@ -84,6 +91,20 @@ function body() {
   page.append(newEl('span', 'label', t('welcome.title')), newEl('h1', 'page-title', t('start.title')), ways,
     keptRow(), haves, newEl('div', 'note', t('welcome.foot')));
   el.append(page);
+  return el;
+}
+
+// What is going on, as a topic in the new vault: a trip, or a project for all
+// else, its page open with the name to type.
+function goingButton() {
+  const topic = (name, label) => {
+    const blueprint = BLUEPRINTS.find(one => one.name === name);
+    return { label, icon: blueprint.icon, desc: blueprint.note, run: () => makeVault(() => addTopic(blueprint)) };
+  };
+  const el = button(t('start.going_go'), () => showMenu(el, [
+    topic('travel', t('start.trip')), topic('project', t('start.other')),
+  ]));
+  el.setAttribute('aria-haspopup', 'menu');
   return el;
 }
 

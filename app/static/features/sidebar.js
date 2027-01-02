@@ -246,7 +246,7 @@ function editTopic(topic_id, row) {
 // A new topic of the kind `blueprint`: the host writes it with the
 // blueprint's block (`newTopicBlock`); its page shows and its name opens
 // there (`openNewTopic`).
-function addTopic(blueprint) {
+export function addTopic(blueprint) {
   const title = blueprint.untitled;
   const topic = newTopicBlock(blueprint);
   structureCall('create_topic', { title, topic }, topic_id => {
