@@ -1657,6 +1657,11 @@
   "lessons.find.text": "“{box}” looks inside your papers, not only at their titles.",
   "lessons.find.title": "Find something again",
   "lessons.find.type": "Type a word into “{box}”",
+  "lessons.find.unread": {
+    "one": "{n} of your papers is a scan not read yet, so only its title is found.",
+    "other": "{n} of your papers are scans not read yet, so only their titles are found."
+  },
+  "lessons.find.unread_ai": "{button} on a scan’s card changes that.",
   "lessons.finish": "Finish",
   "lessons.first": "First lesson",
   "lessons.import.after": "If you scan often, add your scanner’s folder with {source}, and import new scans from there.",

@@ -1068,6 +1068,9 @@ in its place, behind the card.
   nothing. In a lens that doesn't follow what the step filters by, the place is
   the Documents tab first; what is folded away, a section of the vault panel
   or the filter bar's chips, is marked by what unfolds it.
+- Find says how many papers are scans whose text nobody has read (`unread`), as only
+  their titles are found; with a model that can read them (`email.md#on-request`) also
+  that Read text on the card changes it.
 - Which lessons are done is kept (`#preferences`). Lessons opens the first page
   while none is, then the first one left, and starts over once all are done.
 - A vault that holds nothing but contacts and bank accounts has nothing to show

@@ -1657,6 +1657,11 @@
   "lessons.find.text": "„{box}“ sucht auch im Text deiner Unterlagen, nicht nur in ihren Titeln.",
   "lessons.find.title": "Etwas wiederfinden",
   "lessons.find.type": "Tippe ein Wort in „{box}“",
+  "lessons.find.unread": {
+    "one": "{n} deiner Unterlagen ist ein noch ungelesener Scan, also findet man nur seinen Titel.",
+    "other": "{n} deiner Unterlagen sind noch ungelesene Scans, also findet man nur ihre Titel."
+  },
+  "lessons.find.unread_ai": "„{button}“ auf der Karte eines Scans ändert das.",
   "lessons.finish": "Abschließen",
   "lessons.first": "Erste Lektion",
   "lessons.import.after": "Wenn du oft scannst, füge den Ordner deines Scanners mit „{source}“ hinzu und importiere neue Scans von dort.",

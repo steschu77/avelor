@@ -9,7 +9,7 @@
 import { $, newEl, oncePerFrame, placeChildren, setAria, titled } from '../core/dom.js';
 import { registerAction, runAction, shortcutHint } from '../core/actions.js';
 import { t } from '../core/text.js';
-import { cameIn, topicsInOrder } from '../model/entities.js';
+import { cameIn, entities, topicsInOrder, vaultSettings } from '../model/entities.js';
 import { lensFollows } from '../model/filter.js';
 import {
   END, LESSONS, LESSONS_START, PUZZLES_END, PUZZLES_START, START, TOUR, answerPuzzle, isPuzzle, leadsToPuzzles, lessonAfter, lessonBefore,
@@ -23,6 +23,7 @@ import { informActions } from '../ui/statusbar.js';
 import { holdsSomething } from './dashboard/setup.js';
 import { inVaultPanel, lensTab } from './places.js';
 import { PUZZLE_TEXTS } from './puzzles.js';
+import { aiModelOf } from './workspace/models.js';
 
 const inDocuments = (shown, el) => (shown ? el() : lensTab('documents'));
 
@@ -38,8 +39,19 @@ function topicRow() {
   return inVaultPanel([...document.querySelectorAll('#topics .nav-item--topic')].find(el => el.dataset.id === first?.id));
 }
 
+// The scans whose text nobody has read, which the words can't find: none, or
+// how many, and with a model to read them also what changes it.
+function unreadScans() {
+  let n = 0;
+  for (const { unread } of entities.values()) if (unread) n++;
+  if (!n) return [];
+  const readable = !aiModelOf(vaultSettings().reading.model ?? null).problem;
+  return [t('lessons.find.unread', { n }), ...(readable ? [t('lessons.find.unread_ai', { button: t('card.read_text') })] : [])];
+}
+
 // A lesson's texts; of each step what to do, and where (`at`), for Show me;
-// `after`: what one sees then.
+// `after`: what one sees then. A `text` that changes with the vault is a
+// function.
 const TEXTS = {
   sources: {
     name: t('sidebar.sources'), title: t('lessons.sources.title'), text: t('lessons.sources.text'),
@@ -63,7 +75,7 @@ const TEXTS = {
     after: t('lessons.lenses.after'),
   },
   find: {
-    name: t('lessons.find'), title: t('lessons.find.title'), text: t('lessons.find.text', { box: t('words.placeholder') }),
+    name: t('lessons.find'), title: t('lessons.find.title'), text: () => [t('lessons.find.text', { box: t('words.placeholder') }), ...unreadScans()].join(' '),
     steps: [
       { text: t('lessons.find.type', { box: t('words.placeholder') }), at: () => inDocuments(lensFollows('words'), () => $('words-box')) },
       { text: t('lessons.find.clear'), at: () => $('words-clear') },
@@ -393,7 +405,7 @@ function lessonPage(id) {
   stepEls[id] ??= steps.map(stepEl);
   stepEls[id].forEach((step, at) => fillStep(step, at < n));
   return {
-    over: t('lessons.over', { n: i + 1, total: LESSONS.length, name }), title, text,
+    over: t('lessons.over', { n: i + 1, total: LESSONS.length, name }), title, text: typeof text === 'function' ? text() : text,
     steps: stepEls[id].map(({ el }) => el), after: all ? after : '', dots,
     aside: { label: t('lessons.show'), off: all, on: store.getState().lesson_marked, run: () => !all && store.setState({ lesson_marked: true }) },
     next: {

@@ -107,6 +107,10 @@
   "lessons.find.clear": "Klicken Sie auf ×, um es zu löschen",
   "lessons.find.text": "„{box}“ sucht auch im Text Ihrer Unterlagen, nicht nur in ihren Titeln.",
   "lessons.find.type": "Tippen Sie ein Wort in „{box}“",
+  "lessons.find.unread": {
+    "one": "{n} Ihrer Unterlagen ist ein noch ungelesener Scan, also findet man nur seinen Titel.",
+    "other": "{n} Ihrer Unterlagen sind noch ungelesene Scans, also findet man nur ihre Titel."
+  },
   "lessons.import.after": "Wenn Sie oft scannen, fügen Sie den Ordner Ihres Scanners mit „{source}“ hinzu und importieren Sie neue Scans von dort.",
   "lessons.import.pick": "Klicken Sie auf „{button}“, wählen Sie „{file}“ und dann Ihre Scans",
   "lessons.import.text": "„{button}“ nimmt, was Sie schon haben: einen Scan, ein PDF, ein Foto, eine gespeicherte E-Mail. Einzurichten ist nichts.",

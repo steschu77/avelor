@@ -117,6 +117,10 @@
   "lessons.find.clear": "Pulse × para borrarla",
   "lessons.find.text": "«{box}» busca dentro de sus papeles, no solo en sus títulos.",
   "lessons.find.type": "Escriba una palabra en «{box}»",
+  "lessons.find.unread": {
+    "one": "{n} de sus papeles es un escaneo sin leer, así que solo se encuentra su título.",
+    "other": "{n} de sus papeles son escaneos sin leer, así que solo se encuentran sus títulos."
+  },
   "lessons.import.after": "Si escanea a menudo, añada la carpeta de su escáner con «{source}» e importe desde allí los escaneos nuevos.",
   "lessons.import.pick": "Pulse «{button}», elija «{file}» y luego sus escaneos",
   "lessons.import.text": "«{button}» acepta lo que ya tiene: un escaneo, un PDF, una foto, un correo guardado. No hay nada que configurar.",

@@ -1723,6 +1723,11 @@
   "lessons.find.text": "«{box}» busca dentro de tus papeles, no solo en sus títulos.",
   "lessons.find.title": "Volver a encontrar algo",
   "lessons.find.type": "Escribe una palabra en «{box}»",
+  "lessons.find.unread": {
+    "one": "{n} de tus papeles es un escaneo sin leer, así que solo se encuentra su título.",
+    "other": "{n} de tus papeles son escaneos sin leer, así que solo se encuentran sus títulos."
+  },
+  "lessons.find.unread_ai": "«{button}» en la tarjeta de un escaneo lo cambia.",
   "lessons.finish": "Terminar",
   "lessons.first": "Primera lección",
   "lessons.import.after": "Si escaneas a menudo, añade la carpeta de tu escáner con «{source}» e importa desde allí los escaneos nuevos.",
