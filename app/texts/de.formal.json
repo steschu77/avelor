@@ -110,6 +110,7 @@
   "lessons.import.after": "Wenn Sie oft scannen, fügen Sie den Ordner Ihres Scanners mit „{source}“ hinzu und importieren Sie neue Scans von dort.",
   "lessons.import.pick": "Klicken Sie auf „{button}“, wählen Sie „{file}“ und dann Ihre Scans",
   "lessons.import.text": "„{button}“ nimmt, was Sie schon haben: einen Scan, ein PDF, ein Foto, eine gespeicherte E-Mail. Einzurichten ist nichts.",
+  "lessons.later": "Die Lektionen finden Sie jederzeit unter „{help}“.",
   "lessons.lenses.pick": "Klicken Sie auf „{lens}“",
   "lessons.lenses_text": "Wie Sie es sehen",
   "lessons.main_view.lenses": "Verschiedene Blicke auf Ihre Daten",

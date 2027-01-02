@@ -1729,6 +1729,7 @@
   "lessons.import.pick": "Pulsa «{button}», elige «{file}» y luego tus escaneos",
   "lessons.import.text": "«{button}» acepta lo que ya tienes: un escaneo, un PDF, una foto, un correo guardado. No hay nada que configurar.",
   "lessons.import.title": "Traer escaneos y papeles",
+  "lessons.later": "Las lecciones están en «{help}» cuando quieras.",
   "lessons.lens_area": "Área principal",
   "lessons.lens_area_text": "La vista elegida",
   "lessons.lenses.after": "Las mismas entradas, ahora por su fecha. El filtro sigue como estaba.",

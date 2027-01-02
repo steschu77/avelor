@@ -1,7 +1,7 @@
 import { equal, test } from './harness.js';
 import { entity, vault } from './vault.js';
 import {
-  NO_TOPIC, addedBy, assistantConversations, calendarEntityOf, entities, entityOf, isLensChat, isOwnChat, knownThreads, likelyFirst, me, parseContact,
+  NO_TOPIC, addedBy, assistantConversations, calendarEntityOf, cameIn, entities, entityOf, isLensChat, isOwnChat, knownThreads, likelyFirst, me, parseContact,
   pageTopic, sourceKeyOf, threadMembers, threadOf, threadTopics, topicHere, topicNames, topicScope, topics, topicsFor,
   topicsInOrder, topicsOf, watches,
 } from '../../static/model/entities.js';
@@ -181,6 +181,16 @@ test('the likely links first: a shared thread, then a shared topic, the nearest 
     { id: 'event', kind: 'event', title: 'event', event: {}, topics: ['p'], threads: ['t'], date: '2027-01-10' });
   equal(likelyFirst('target', ['other', 'undated', 'event', 'far', 'near', 'mate', 't']),
     ['t', 'mate', 'near', 'far', 'other', 'undated', 'event']);
+});
+
+test('what came into the vault, not what was made in it', () => {
+  const comes = metas => { vault(...metas); return cameIn(); };
+  const google = { remote: { account: 'g' } };
+  equal([{ scan: {} }, { import: {} }, { file: {} }, { web: {} }, google, null].map(source => comes([doc('a', { source })])), Array(6).fill(true));
+  equal(['email', 'statement'].map(kind => comes([{ id: 'a', kind, title: 'a', source: google }])), [true, true]);
+  equal([{ created: {} }, 'created', { ai: {} }].map(source => comes([doc('a', { source })])), [false, false, false]);
+  equal(comes(['contact', 'calendar', 'event', 'task', 'conversation'].map(kind => ({ id: kind, kind, title: kind, source: google }))), false);
+  equal(comes([topic('p')]), false);
 });
 
 test('without a target the nearest to now first', () => {

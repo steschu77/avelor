@@ -1663,6 +1663,7 @@
   "lessons.import.pick": "Klicke auf „{button}“, wähle „{file}“ und dann deine Scans",
   "lessons.import.text": "„{button}“ nimmt, was du schon hast: einen Scan, ein PDF, ein Foto, eine gespeicherte E-Mail. Einzurichten ist nichts.",
   "lessons.import.title": "Scans und Unterlagen hereinholen",
+  "lessons.later": "Die Lektionen findest du jederzeit unter „{help}“.",
   "lessons.lens_area": "Hauptbereich",
   "lessons.lens_area_text": "Die gewählte Ansicht",
   "lessons.lenses.after": "Dieselben Einträge, jetzt nach ihrem Datum. Der Filter bleibt, wie er war.",

@@ -1034,12 +1034,21 @@ card is shown.
 ## Lessons <a id="lessons"></a>
 
 Short lessons show how Avelor works, on the user's own papers: a card at the
-bottom left of the main view (`features/lessons.js`), opened by Lessons (Help,
-Go to) and closed by its ×, Not now or Done; after a restart it is closed. It
+bottom left of the main view (`features/lessons.js`), which opens by itself once and
+after that by Lessons (Help, Go to), and is closed by its ×, Not now or Done; after a
+restart it is closed. It
 lies over the lens, whose end gets room, so its last rows can be scrolled clear
 of it, and under the vault's pages and the panel at full width; a notice stays
 in its place, behind the card.
 
+- **It opens by itself** with the first papers that came into the user's own vault
+  (`cameIn`, `model/entities.js`): a document, an email or a statement, whether
+  imported, fetched, or there in a folder or vault that was opened. What is made in
+  Avelor doesn't count, nor do contacts, calendars and events. It waits until the
+  vault is read, and lies behind a vault's page that is open. Once shown there it
+  doesn't open again (`lessons_seen`, `#preferences`), in no other vault either, nor
+  for who has done a lesson. Closed before they are done, the status bar says where
+  the lessons are.
 - **The introduction**, four pages: the window as a whole, then the vault panel,
   the main view and the side panel each. It comes before the lessons, and before
   the puzzles in Alex's papers (`#puzzles`): once, wherever one is first
@@ -1427,8 +1436,8 @@ vault at most); the selection
 has ended and selected again after the next one (`restoreSelection`,
 `features/selection.js`), if it is still in the vault and nothing else
 was selected meanwhile; a vault switch clears it; the lessons done
-(`lessons_done`, `#lessons`, their ids joined by commas) and that the
-introduction was shown (`intro_seen`, `yes`); whether the
+(`lessons_done`, `#lessons`, their ids joined by commas), and that the
+introduction and the lessons were shown (`intro_seen`, `lessons_seen`, `yes`); whether the
 sample takes the user's own papers without asking (`sample_trying`, `yes`,
 `#whose`), which of its puzzles are solved (`puzzles_done`, their ids joined by
 commas) and that they opened once (`puzzles_seen`, `yes`, `#puzzles`). The host stores them as given

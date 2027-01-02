@@ -225,6 +225,16 @@ export function sourceKeyOf(doc) {
   return null;
 }
 
+// Whether a paper, an email or a statement came into the vault, one not made
+// in the app nor by its AI. A note of a folder opened as a vault has no source
+// before it is imported.
+export function cameIn() {
+  for (const { kind, source } of entities.values()) {
+    if (['document', 'email', 'statement'].includes(kind) && !['created', 'ai'].includes(sourceKind(source))) return true;
+  }
+  return false;
+}
+
 // The key of the Google calendar a calendar entity syncs with; null for one
 // that doesn't.
 function calendarSourceKey(calendar) {

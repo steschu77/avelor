@@ -1663,6 +1663,7 @@
   "lessons.import.pick": "Press {button}, pick {file}, then your scans",
   "lessons.import.text": "{button} takes what you already have: a scan, a PDF, a photo, a saved email. There is nothing to set up.",
   "lessons.import.title": "Bring in scans and papers",
+  "lessons.later": "The lessons are under {help} whenever you want them.",
   "lessons.lens_area": "Main view",
   "lessons.lens_area_text": "The lens you picked",
   "lessons.lenses.after": "The same entries, now by their dates. The filter stays as it was.",

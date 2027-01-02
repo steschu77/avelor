@@ -120,6 +120,7 @@
   "lessons.import.after": "Si escanea a menudo, añada la carpeta de su escáner con «{source}» e importe desde allí los escaneos nuevos.",
   "lessons.import.pick": "Pulse «{button}», elija «{file}» y luego sus escaneos",
   "lessons.import.text": "«{button}» acepta lo que ya tiene: un escaneo, un PDF, una foto, un correo guardado. No hay nada que configurar.",
+  "lessons.later": "Las lecciones están en «{help}» cuando quiera.",
   "lessons.lenses.pick": "Haga clic en «{lens}»",
   "lessons.lenses_text": "Cómo lo ve",
   "lessons.main_view.lenses": "Distintas formas de ver sus datos",

@@ -9,7 +9,7 @@
 import { $, newEl, oncePerFrame, placeChildren, setAria, titled } from '../core/dom.js';
 import { registerAction, runAction, shortcutHint } from '../core/actions.js';
 import { t } from '../core/text.js';
-import { topicsInOrder } from '../model/entities.js';
+import { cameIn, topicsInOrder } from '../model/entities.js';
 import { lensFollows } from '../model/filter.js';
 import {
   END, LESSONS, LESSONS_START, PUZZLES_END, PUZZLES_START, START, TOUR, answerPuzzle, isPuzzle, leadsToPuzzles, lessonAfter, lessonBefore,
@@ -19,6 +19,7 @@ import { PUZZLES, canSolve } from '../model/puzzles.js';
 import { canRun, savePrefs, store, vaultOpen } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
 import { closeVaultArea } from '../ui/page.js';
+import { informActions } from '../ui/statusbar.js';
 import { holdsSomething } from './dashboard/setup.js';
 import { inVaultPanel, lensTab } from './places.js';
 import { PUZZLE_TEXTS } from './puzzles.js';
@@ -203,7 +204,7 @@ function button(className, run) {
   return el;
 }
 
-const closeBtn = button('tool', () => showLesson(null));
+const closeBtn = button('tool', () => close());
 titled(closeBtn, t('lessons.close', { help: t('settings.help') }));
 closeBtn.append(iconEl('#i-dismiss'));
 const topEl = newEl('div', 'lesson__top label');
@@ -280,9 +281,22 @@ function placeBeside(els) {
 }
 
 // ----------------------------------------------------------------------------
+let byItself = false; // the lessons opened by themselves
+
+// The lessons open by themselves once, with the first papers that came into
+// the user's own vault.
+function openFirst() {
+  const { prefs, vault_state, sample, lesson, asking, starting } = store.getState();
+  if (prefs.lessons_seen === 'yes' || vault_state !== 'open' || sample || lesson !== null || asking || starting) return;
+  if (lessonsDone().length || !cameIn()) return;
+  byItself = true;
+  openLessons();
+}
+
 // The card as the page is now, after the frame's renders: a mark goes on what
 // they drew.
 const draw = oncePerFrame(() => setTimeout(() => {
+  openFirst();
   look();
   const { lesson, lesson_marked, vault_state, vault_expanded, panel_size } = store.getState();
   const open = lesson !== null && vaultOpen();
@@ -290,11 +304,19 @@ const draw = oncePerFrame(() => setTimeout(() => {
   cardEl.hidden = !open;
   if (open) fill(empty ? emptyPage() : pageOf(lesson));
   const covered = vault_expanded || panel_size === 'expanded';
-  const toured = open && !empty && !covered && PARTS[lesson] ? lesson : null;
-  frame(toured);
-  if (toured && store.getState().prefs.intro_seen !== 'yes') savePrefs({ intro_seen: 'yes' });
+  const seen = open && !empty && !covered;
+  frame(seen && PARTS[lesson] ? lesson : null);
+  if (seen) keepSeen(lesson);
   mark(open && !empty && lesson_marked ? uncovered(placesOf(lesson)) : []);
 }));
+
+// The introduction was seen; and the lessons, by any page of theirs in the
+// user's own vault or the introduction to them.
+function keepSeen(lesson) {
+  const { prefs, sample } = store.getState();
+  if (PARTS[lesson] && prefs.intro_seen !== 'yes') savePrefs({ intro_seen: 'yes' });
+  if (!sample && prefs.lessons_seen !== 'yes') savePrefs({ lessons_seen: 'yes' });
+}
 
 function pageOf(lesson) {
   if (PARTS[lesson]) return partPage(lesson);
@@ -331,7 +353,13 @@ function fill({ over = t('lessons.name'), title, text, steps = [], after = '', a
   if (leaving) nextBtn.focus({ preventScroll: true });
 }
 
-const close = () => showLesson(null);
+// Who didn't open the lessons is told where they are, unless all are done.
+function close() {
+  const tell = byItself && store.getState().lesson !== END && lessonsDone().length < LESSONS.length;
+  byItself = false;
+  showLesson(null);
+  if (tell) informActions(t('lessons.later', { help: t('settings.help') }), []);
+}
 const notNow = { label: t('lessons.not_now'), quiet: true, run: close };
 const backFrom = page => () => showLesson(lessonBefore(page));
 
@@ -491,11 +519,13 @@ store.subscribe([state => state.sample !== null, state => state.vault_state], ([
   if (!inSample && leadsToPuzzles(lesson)) showLesson(null);
   if (!inSample || vault_state !== 'open' || prefs.puzzles_seen === 'yes') return;
   savePrefs({ puzzles_seen: 'yes' });
+  byItself = false;
   openPuzzles();
 });
 
 // What covers the card, a vault page or the panel at full width, gives way.
 function openCard(open) {
+  byItself = false;
   closeVaultArea();
   if (store.getState().panel_size === 'expanded') store.setState({ panel_size: 'normal' });
   open();
