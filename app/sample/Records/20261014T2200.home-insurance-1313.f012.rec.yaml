@@ -1,0 +1,19 @@
+title: Home insurance — 1313 Mockingbird Lane
+date: 2026-10-14T17:00:00
+topics:
+- 01a0029c-68c0-78e7-b78c-f9fbd8ef7947
+- 01a0448a-27e0-7ea3-ad3f-05167c7cde98
+- 01a14081-a280-76e6-93ad-580e822b6146
+record: {}
+holders:
+- '@01a07772-b000-713b-8a40-dae23a1e74cd'
+- '@01a07772-b000-7d57-b88f-02fb1ddef317'
+insured: '@01a14081-a280-76e6-93ad-580e822b6146'
+insurer: Steady Hands Insurance
+note: 'raccoons: not covered; candles on trees: not covered'
+policy: SH-1313-0031
+premium: 1236
+start: 2026-10-15
+via: created
+avelor:
+  id: 01a13c6d-ef00-7fd4-8e1f-c2ce7420f012

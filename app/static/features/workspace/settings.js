@@ -273,7 +273,7 @@ function countKept() {
 
 // What is kept is drawn from each answer.
 function pcPart() {
-  const size = kept ? fileSize(kept.settings + kept.secrets + kept.catalog + kept.journal + kept.web + kept.log) : '';
+  const size = kept ? fileSize(kept.settings + kept.secrets + kept.catalog + kept.journal + kept.web + kept.log + kept.sample) : '';
   if (kept && els.keptOf !== kept) {
     els.kept = keptEl();
     els.keptOf = kept;
@@ -299,6 +299,7 @@ function keptEl() {
     [t('settings.kept.journal'), t('settings.kept.journal_note'), kept.journal],
     [t('settings.kept.window'), t('settings.kept.window_note'), kept.web],
     [t('settings.kept.log'), t('settings.kept.log_note'), kept.log],
+    ...(kept.sample ? [[t('sample.name'), t('settings.kept.sample_note'), kept.sample]] : []),
   ]) {
     const row = newEl('div', 'list-row kept__row');
     row.append(newEl('span', 'row-title', name), newEl('span', 'note', note), newEl('span', 'meta', fileSize(bytes)));
@@ -386,6 +387,7 @@ helpItem.addEventListener('click', () => {
   showMenu(helpItem, [
     { label: t('dash.card.setup'), run: () => runAction('help.getting_started') },
     { label: t('lessons.name'), dim: !vaultOpen(), run: () => runAction('help.lessons') },
+    { label: t('sample.name'), dim: store.getState().sample !== null, run: () => runAction('sample.open') },
     { label: t('palette.shortcuts'), run: () => runAction('keys') },
     { label: t('about.name'), separator: true, run: () => runAction('about') },
   ], { matchWidth: true });

@@ -305,7 +305,7 @@ def build(f):
     f.ent('cal:personal', 'Calendar', 'Personal', f.t('2026-01-05 08:00'),
           f.remote('acc:alex', ('calendar-id', 'alex@example.com'),
                    ('sync-token', sync_token('personal')), ('time-min', f.t('2025-08-10 00:00'))),
-          {'calendar': {'color': '#3B82F6', 'tz': 'America/Chicago'}}, fmt='yaml',
+          {'calendar': {'color': '#3B82F6', 'tz': f.zone}}, fmt='yaml',
           id='019b8d2b-8c00-727b-a796-76832265bdf8')
     f.ent('cal:family', 'Calendar', 'Family', f.t('2026-08-10 21:00'),
           f.remote('acc:alex', ('calendar-id', FAMILY_CAL),
@@ -321,7 +321,7 @@ def build(f):
           {'calendar': {'color': '#8B5CF6', 'work-of': ContactLink('cnt:alex')}}, fmt='yaml')
     f.ent('cal:bins', 'Calendar', 'Bin Day', f.t('2026-11-03 20:30'),
           f.imported('bins_2026-2027.ics'),
-          {'calendar': {'color': '#6B7280', 'tz': 'America/Chicago'}}, fmt='yaml')
+          {'calendar': {'color': '#6B7280', 'tz': f.zone}}, fmt='yaml')
 
 
 FLOORPLAN = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" font-family="Segoe UI, sans-serif" font-size="13">

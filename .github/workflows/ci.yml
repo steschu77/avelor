@@ -161,6 +161,13 @@ jobs:
           sudo apt-get install -y python3-yaml
           python3 tools/forge/forge.py
 
+      # The sample the app carries (vault.md#sample) is what the forge writes.
+      - name: Compare the app's sample vault
+        run: |
+          python3 tools/forge/forge.py --sample app/sample
+          git status --porcelain app/sample
+          test -z "$(git status --porcelain app/sample)"
+
       - name: Load the forged vault
         run: cargo test -p av-vault --verbose -- --ignored the_forged_vault_loads
 

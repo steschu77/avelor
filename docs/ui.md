@@ -58,7 +58,7 @@ the lenses, the filter bar and the side panel are hidden
 (`body[data-vault="none"]`). The page knows it once `ready` has answered
 that the host opens no vault; a vault it opens says so only once its
 files are listed. "Welcome to Avelor", what the vault is ("Everything is
-kept as plain files in a folder of yours, the vault."), and two tiles:
+kept as plain files in a folder of yours, the vault."), and three tiles:
 
 - **New vault…** (Start here): its sheet, the vault's name and the folder
   it goes into, `Avelor` in the user's Documents unless Browse… picks
@@ -71,6 +71,7 @@ kept as plain files in a folder of yours, the vault."), and two tiles:
   about first, in the status bar until its ×: "D:\ is a whole drive, and
   not a vault yet. Avelor would read every markdown and YAML file on it."
   with Open anyway and Choose another….
+- **Alex's papers** (just looking): the sample (`#the-sample`).
 
 Its foot: "Nothing leaves this PC until you connect an account." Once a
 vault opens, the welcome goes and never comes back in that run.
@@ -94,6 +95,18 @@ menu has New vault… and Open a vault… without a vault; with one, Switch
 vault…, Show in folder and New vault…, whose sheet is then a page of the
 expanded vault area, closed once the new vault opens. Go to has New vault…
 too (`vault.new`).
+
+## The sample <a id="the-sample"></a>
+
+"Alex's papers" (`features/sample.js`) is a made-up vault to look around in
+(`vault.md#sample`), and to change as one likes. Help, Go to and the welcome's third
+tile open it, also while no vault is open.
+
+- **Under its name** in the vault panel: "All of it is made up. Here it is January 2,
+  2027.", and the way out: **Back to my papers** to the vault one came from, or the
+  one remembered; without one, **Start with my own papers…**, which is New vault….
+- **Start over**, in the vault menu and Go to, takes out what was changed; the status
+  bar offers Undo until its ×.
 
 ## The pen <a id="the-pen"></a>
 

@@ -73,7 +73,7 @@ compile_error!("Windows and Linux only.");
 // ----------------------------------------------------------------------------
 /// The app's folders: `config` for its settings, sign-ins and keys, `catalog`
 /// for the vaults' catalogs, `journal` for those of unfinished jobs, `log`
-/// for one file a run; the web view's are its own as a whole, its cache apart
+/// for one file a run, `sample` for the sample vault; the web view's are its own as a whole, its cache apart
 /// where the platform keeps caches apart.
 #[derive(Clone)]
 pub struct Folders {
@@ -83,6 +83,9 @@ pub struct Folders {
     pub log: PathBuf,
     pub web_data: PathBuf,
     pub web_cache: Option<PathBuf>,
+    /// The sample vault's copy, and what it held before it was started over
+    /// (`sample.rs`).
+    pub sample: PathBuf,
 }
 
 impl Folders {
@@ -103,6 +106,7 @@ impl Folders {
             log: dir.join("log"),
             web_data: dir.join("web"),
             web_cache: None,
+            sample: dir.join("sample"),
         }
     }
 }

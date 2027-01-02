@@ -509,7 +509,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `main.rs` | logger, panic hook, the config (`load_config`), the run's language (`texts::init`, given the system's languages), a failed start's box with the log's folder |
 | `shell.rs` | what the main window decides on every platform: its state, the UI task loop (`run_tasks`) and the re-entrancy net, Close to `App` (`architecture.md#platforms`) |
 | `page.rs` | the page (`app/static/index.html`), the same on every platform, with its preferences, the shipped blueprints, the texts in the run's language, its own filled in (`worded`), the platform's `BRIDGE_JS`, and its content security policy (`with_policy`) |
-| `embedded.rs` | a text the build compressed into the exe, inflated (`text`): the page and the catalogs |
+| `embedded.rs` | what the build compressed into the exe, inflated (`text`, `bytes`): the page, the catalogs and the sample vault |
 | `texts.rs` | the catalogs the build wrote, the run's language (`init`, `locale`: its catalog and its tag), the texts the host shows or writes itself (`text`, `filled`, `of`, `Text::render`), a text the page shows (`Text`: a key and its arguments, a date or money among them); its tests |
 | `blueprints.rs` | the shipped blueprints (`app/blueprints/*.yaml`, `vault.md#topic`), the kinds of topics: their facts with their types and which identify, how they end, checks and labels, read with `shipped`, as the page's data block (`json`), their words keys of the catalogs worded in the run's language; their tests |
 | `window.rs` | the main window with the page: what each platform's backend provides (`run`, `UiSignal`, `BRIDGE_JS`; `architecture.md#platforms`) |
@@ -546,7 +546,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `new_entries.rs` | the new entities whose card is open (`saving.md#new-entries`): left untouched, one is taken back; its dispatch tests |
 | `undo.rs` | undo and redo (`saving.md#undo`): `History`, `App::step`, the commands `undo` and `redo`; their dispatch tests |
 | `args.rs` | the command line: the vault to open, whether the lessons start, the day it is (`development.md#command-line`) |
-| `clock.rs` | the vault's clock: `App::now`, which dates every new entry, and `App::today`; the system's, or a day the command line sets |
+| `clock.rs` | the vault's clock: `App::now`, which dates every new entry, and `App::today`; the system's, or a day the command line or the sample sets |
 | `config.rs` | `config.yaml` (`ConfigStore`: read through its getters, each setter writes the file) |
 | `contacts.rs`, `contacts/` | two contacts made one (`contacts_merge`): the other's topics, labels, text and Google links joined, its id an alias (`contact.merged`) that `Index::entry` follows, until `contacts_tidy` names the kept contact wherever the alias was (`Document::rename_refs`, on the frontmatter as YAML) and drops it; the entries and fields a contact takes, shared with the contacts import; contacts' photos (`photos.rs`): chosen, dropped, pasted or Google's, made JPEGs of at most 512 x 512 (`sys::preview`, `preview_bytes`), set and removed as steps (`Index::set_photo`), sent as `data:` URLs; the tests in `contacts/tests.rs` |
 | `accounts.rs` | both kinds of account: the one pass over `.avelor/accounts/` on vault open, the events `accounts` / `account_removed`, `disconnect_account`, `remove_account`; their dispatch tests |
@@ -556,6 +556,7 @@ knows neither: `app` turns the indexing's texts into its rows.
 | `config/files.rs` | the config-file helpers (`accounts.md#design`): `SecretFile`, `ConnectionStatus`, `write_yaml`, `load_config_files`, `free_stem` |
 | `settings.rs` | what the Settings page sets: the language as `ready` tells it (`language`), `set_language`, `set_theme`; its dispatch tests |
 | `me.rs` | who the user is in the open vault (`config.yaml` `me`): `set_me`, `by`, which `App::edit` has a new entity's source name (`vault.md#sources`); its dispatch tests |
+| `sample.rs` | the sample vault (`vault.md#sample`): its copy written, opened and left (`open_sample`, `leave_sample`), started over and that undone (`restart_sample`, `undo_restart_sample`); its dispatch tests |
 | `kept.rs` | what Avelor keeps on this PC outside the vaults, in the app's folders (`sys::Folders`), the journals among it: `kept`, `reveal_data`, `remove_data`, and the removal once the window is gone (`remove`); its dispatch tests |
 | `about.rs` | About (`ui.md#about`): `about`, the version, the license and the log's folder, and `reveal_log`; its dispatch tests |
 | `vault_settings.rs` | the vault's own settings (`.avelor/vault.yaml`): the `VaultSettings` sub-state, loaded on vault open, `set_vault_settings`, the event `vault_settings`; its dispatch tests |
@@ -748,6 +749,7 @@ nothing imports `app.js`.
 | `features/chips.js` | the chips: a topic, a label, a link, a contact, an entity by its name, selecting it, with its x (`chipRemove`); the "+" that adds a label or a topic (`addChip`); a task's tags |
 | `features/new.js`, `features/linked.js` | New: the menu of types, each made at once (`panel.md#new-entries`); the Tasks tab: the tasks linked to what is shown, + Task one linked to it; the Linked tab: links to, linked from, a search to link to |
 | `features/workspace/vault.js` | the Vault page; `switchVault`, `revealVault`, Rebuild index, Tidy up for merged contacts |
+| `features/sample.js` | the sample vault's ways in, the line under its name with the way out, and Start over (`ui.md#the-sample`) |
 | `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
 | `features/lessons.js` | the lessons' card: its pages and texts, where Show me marks the next step |
 | `features/workspace/settings.js` | the Settings page (`ui.md#settings`), its tabs, the rows of General as commands, Help |
@@ -944,11 +946,13 @@ The app's configuration lives in `%LOCALAPPDATA%\Avelor\` (`config.rs`,
 - the vaults' catalogs in `…\Avelor\catalog` (`vault.md#catalog`),
   written through SQLite's transactions;
 - the journals of unfinished jobs in `…\Avelor\journal`
-  (`#journal`).
+  (`#journal`);
+- the sample vault's copy in `…\Avelor\sample` (`vault.md#sample`), on Linux in the
+  XDG data folder.
 
 Settings shows what is kept there and can remove it (`ui.md#settings`):
 once the window is gone, the app's files by their names (`kept::remove`),
-so a file of another name stays; what can't be removed is named in a box.
+the web view's and the sample vault's as a whole, so another file of a name of its own stays; what can't be removed is named in a box.
 
 A broken `config.yaml` is set aside at start as `config.yaml.broken`,
 without a question (`config::set_aside`). A key `config.yaml` doesn't

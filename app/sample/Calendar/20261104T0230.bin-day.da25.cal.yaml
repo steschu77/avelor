@@ -1,0 +1,10 @@
+title: Bin Day
+date: 2026-11-03T20:30:00
+calendar:
+  color: '#6B7280'
+  tz: local
+via:
+  import:
+    origin: bins_2026-2027.ics
+avelor:
+  id: 01a1a464-5040-738a-b1fb-65efe0f2da25

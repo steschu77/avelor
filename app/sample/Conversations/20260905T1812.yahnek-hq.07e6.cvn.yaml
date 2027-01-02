@@ -1,0 +1,359 @@
+title: Yahnek HQ 🏠
+date: 2026-09-05T13:12:00
+conversation:
+  messages:
+  - id: 01a072c5-2d80-7d51-88d5-37f556923871
+    sender: Alex
+    date: 2026-09-05T13:12:00
+    content: FOUND THE TITLE
+  - id: 01a072c5-a2b0-74c3-9a35-8dcfa0405628
+    parent: 01a072c5-2d80-7d51-88d5-37f556923871
+    sender: Alex
+    date: 2026-09-05T13:12:30
+    content: it was stuck to a pizza coupon from 2009
+  - id: 01a072c6-17e0-7be5-8c70-80c4f4dde19f
+    parent: 01a072c5-a2b0-74c3-9a35-8dcfa0405628
+    sender: Maya
+    date: 2026-09-05T13:13:00
+    content: Of course it was.
+  - id: 01a072c7-0240-70d8-8ab7-c4ff6eaeb581
+    parent: 01a072c6-17e0-7be5-8c70-80c4f4dde19f
+    sender: Lisa
+    date: 2026-09-05T13:14:00
+    content: can we get pizza with the coupon
+  - id: 01a072c7-5060-72f1-bd4d-12da64dcef4c
+    parent: 01a072c7-0240-70d8-8ab7-c4ff6eaeb581
+    sender: Alex
+    date: 2026-09-05T13:14:20
+    content: It expired in 2010.
+  - id: 01a072c7-9e80-74f4-b3eb-4e860580a3d5
+    parent: 01a072c7-5060-72f1-bd4d-12da64dcef4c
+    sender: Lisa
+    date: 2026-09-05T13:14:40
+    content: so no
+  - id: 01a1276f-c9c0-70ec-9ef6-69db3d13cdea
+    parent: 01a072c7-9e80-74f4-b3eb-4e860580a3d5
+    sender: Alex
+    date: 2026-10-10T15:10:00
+    content: She's sold.
+  - id: 01a12770-b420-7db1-af1f-ec4e114f36c5
+    parent: 01a1276f-c9c0-70ec-9ef6-69db3d13cdea
+    sender: Maya
+    date: 2026-10-10T15:11:00
+    content: ❤️ I know. I saw the transfer. Perfect timing.
+  - id: 01a12771-9e80-7569-85c2-1569e903e523
+    parent: 01a12770-b420-7db1-af1f-ec4e114f36c5
+    sender: Oma
+    date: 2026-10-10T15:12:00
+    content: Hoffentlich an keinen Spinner!!
+  - id: 01a15e8a-3bc0-7d94-98e9-cfc31494292e
+    parent: 01a12771-9e80-7569-85c2-1569e903e523
+    sender: Lisa
+    date: 2026-10-21T07:58:00
+    content: DAD.
+  - id: 01a15e8a-62d0-7e2f-b9b0-3d1e9947abb4
+    parent: 01a15e8a-3bc0-7d94-98e9-cfc31494292e
+    sender: Lisa
+    date: 2026-10-21T07:58:10
+    content: THE SLIP WAS DUE YESTERDAY
+  - id: 01a15e8e-cfa0-7b39-914b-99be256c6c50
+    parent: 01a15e8a-62d0-7e2f-b9b0-3d1e9947abb4
+    sender: Alex
+    date: 2026-10-21T08:03:00
+    content: Signed. Photographed. In the vault.
+  - id: 01a15e8f-44d0-7af7-bde8-b6403c264cc6
+    parent: 01a15e8e-cfa0-7b39-914b-99be256c6c50
+    sender: Lisa
+    date: 2026-10-21T08:03:30
+    content: the vault is not the school
+  - id: 01a191d6-8ec0-7d6a-ae94-60ac12b9c14b
+    parent: 01a15e8f-44d0-7af7-bde8-b6403c264cc6
+    sender: Maya
+    date: 2026-10-31T07:02:00
+    content: Movers are here. Where are the donuts?
+  - id: 01a191d7-7920-7c78-bc14-837dfe7371bb
+    parent: 01a191d6-8ec0-7d6a-ae94-60ac12b9c14b
+    sender: Alex
+    date: 2026-10-31T07:03:00
+    content: The donuts are at 8. It's in the calendar.
+  - id: 01a191d7-c740-79b3-a1d8-4f178abac7ac
+    parent: 01a191d7-7920-7c78-bc14-837dfe7371bb
+    sender: Maya
+    date: 2026-10-31T07:03:20
+    content: The movers are at 7. It's in the calendar.
+  - id: 01a191d8-6380-7cf7-af0c-7ccfcaf6f371
+    parent: 01a191d7-c740-79b3-a1d8-4f178abac7ac
+    sender: Alex
+    date: 2026-10-31T07:04:00
+    content: Which calendar
+  - id: 01a19268-2060-7c46-bfd8-248679a484e8
+    parent: 01a191d8-6380-7cf7-af0c-7ccfcaf6f371
+    sender: Lisa
+    date: 2026-10-31T09:41:00
+    content: the couch is stuck on the stairs
+  - id: 01a19268-4770-7f5a-9e3c-c205299fe4f0
+    parent: 01a19268-2060-7c46-bfd8-248679a484e8
+    sender: Lisa
+    date: 2026-10-31T09:41:10
+    content: they keep yelling PIVOT
+  - id: 01a19269-0ac0-7d21-b5e3-1a843a416378
+    parent: 01a19268-4770-7f5a-9e3c-c205299fe4f0
+    sender: Alex
+    date: 2026-10-31T09:42:00
+    content: This is fine 🔥
+  - id: 01a19287-4120-7344-8ce5-ea604c0450bc
+    parent: 01a19269-0ac0-7d21-b5e3-1a843a416378
+    sender: Oma
+    date: 2026-10-31T10:15:00
+    content: <Media omitted>
+  - id: 01a19287-6830-78d5-b73d-d10978174a57
+    parent: 01a19287-4120-7344-8ce5-ea604c0450bc
+    sender: Oma
+    date: 2026-10-31T10:15:10
+    content: Guten Morgen!!! Happy Moving 🎃🏠
+  - id: 01a19288-2b80-729c-abb9-a24537a6a5c9
+    parent: 01a19287-6830-78d5-b73d-d10978174a57
+    sender: Lisa
+    date: 2026-10-31T10:16:00
+    content: oma it's 4pm where you are
+  - id: 01a19288-a0b0-7b45-b400-39ada628e396
+    parent: 01a19288-2b80-729c-abb9-a24537a6a5c9
+    sender: Oma
+    date: 2026-10-31T10:16:30
+    content: Guten Abend!!!
+  - id: 01a19ffc-6240-70ed-8fa6-4390a53f0dec
+    parent: 01a19288-a0b0-7b45-b400-39ada628e396
+    sender: Lisa
+    date: 2026-11-02T23:58:00
+    content: the house is haunted
+  - id: 01a19ffc-b060-79f2-a6eb-73ea2733626d
+    parent: 01a19ffc-6240-70ed-8fa6-4390a53f0dec
+    sender: Lisa
+    date: 2026-11-02T23:58:20
+    content: something is walking in the attic
+  - id: 01a19ffd-4ca0-7e6a-a58a-264b93028b33
+    parent: 01a19ffc-b060-79f2-a6eb-73ea2733626d
+    sender: Alex
+    date: 2026-11-02T23:59:00
+    content: Who you gonna call?
+  - id: 01a19ffd-c1d0-77e4-bcc7-e9494cf3b9c3
+    parent: 01a19ffd-4ca0-7e6a-a58a-264b93028b33
+    sender: Maya
+    date: 2026-11-02T23:59:30
+    content: Go to sleep. Both of you.
+  - id: 01a1b72b-bf60-709d-a1fe-875b9bdc3d21
+    parent: 01a19ffd-c1d0-77e4-bcc7-e9494cf3b9c3
+    sender: Oma
+    date: 2026-11-07T12:01:00
+    content: Alles Liebe zum Geburtstag, mein Schatz!!! 🎂🎂🎂
+  - id: 01a1b72c-3490-70aa-9cda-63a43c8811a3
+    parent: 01a1b72b-bf60-709d-a1fe-875b9bdc3d21
+    sender: Lisa
+    date: 2026-11-07T12:01:30
+    content: danke oma ❤️
+  - id: 01a1d058-2500-715c-b2c2-44570724dc19
+    parent: 01a1b72c-3490-70aa-9cda-63a43c8811a3
+    sender: Alex
+    date: 2026-11-12T09:20:00
+    content: 'Critter Busters: 2 raccoons. 0 ghosts.'
+  - id: 01a1d058-c140-79f1-9963-331a449f990d
+    parent: 01a1d058-2500-715c-b2c2-44570724dc19
+    sender: Lisa
+    date: 2026-11-12T09:20:40
+    content: that is exactly what a ghost would want you to think
+  - id: 01a1e019-0ae0-776a-8d1e-ad910f5d0509
+    parent: 01a1d058-c140-79f1-9963-331a449f990d
+    sender: Alex
+    date: 2026-11-15T10:45:00
+    content: Fixed the air pump at Speedy Mart. Free coffee for life.
+  - id: 01a1e019-f540-7c9a-a81f-e76da55a2b6f
+    parent: 01a1e019-0ae0-776a-8d1e-ad910f5d0509
+    sender: Maya
+    date: 2026-11-15T10:46:00
+    content: You have a job. Two, actually.
+  - id: 01a20fcb-6e40-790c-b72b-17d2a635aba2
+    parent: 01a1e019-f540-7c9a-a81f-e76da55a2b6f
+    sender: Oma
+    date: 2026-11-24T17:02:00
+    content: Das Auto ist kaputt, es macht kein Geräusch!!!
+  - id: 01a20fd4-9600-7eda-b28e-fabfb1a0e88a
+    parent: 01a20fcb-6e40-790c-b72b-17d2a635aba2
+    sender: Oma
+    date: 2026-11-24T17:12:00
+    content: Wie ein Zeppelin!!!
+  - id: 01a2105c-1580-741b-ac0f-5c2854dcaffd
+    parent: 01a20fd4-9600-7eda-b28e-fabfb1a0e88a
+    sender: Lisa
+    date: 2026-11-24T19:40:00
+    content: pickles found the lebkuchen
+  - id: 01a2105c-63a0-7be8-a899-ae721a3071d1
+    parent: 01a2105c-1580-741b-ac0f-5c2854dcaffd
+    sender: Lisa
+    date: 2026-11-24T19:40:20
+    content: beagles 2 oma 0
+  - id: 01a21227-adc0-7095-9e6c-f8d8330a12a4
+    parent: 01a2105c-63a0-7be8-a899-ae721a3071d1
+    sender: Oma
+    date: 2026-11-25T04:02:00
+    content: Guten Morgen!!! ☀️
+  - id: 01a21228-9820-7408-ac13-80af5b4d00b8
+    parent: 01a21227-adc0-7095-9e6c-f8d8330a12a4
+    sender: Maya
+    date: 2026-11-25T04:03:00
+    content: Mama it's 4 am
+  - id: 01a21229-0d50-7a97-90c0-9d24304bcf12
+    parent: 01a21228-9820-7408-ac13-80af5b4d00b8
+    sender: Oma
+    date: 2026-11-25T04:03:30
+    content: Frühstück ist fertig
+  - id: 01a21948-5320-7084-8f56-e8de2ff91de8
+    parent: 01a21229-0d50-7a97-90c0-9d24304bcf12
+    sender: Lisa
+    date: 2026-11-26T13:15:00
+    content: the turkey doesn't fit in the oven
+  - id: 01a21948-7a30-7d72-aa14-2228e2421a86
+    parent: 01a21948-5320-7084-8f56-e8de2ff91de8
+    sender: Lisa
+    date: 2026-11-26T13:15:10
+    content: PIVOT
+  - id: 01a21949-3d80-742e-979a-11a3f7d79e64
+    parent: 01a21948-7a30-7d72-aa14-2228e2421a86
+    sender: Alex
+    date: 2026-11-26T13:16:00
+    content: I'm still at work. Don't pivot the turkey.
+  - id: 01a2195f-3680-75c8-9c23-041a06593e9b
+    parent: 01a21949-3d80-742e-979a-11a3f7d79e64
+    sender: Oma
+    date: 2026-11-26T13:40:00
+    content: Ich habe eine Gans gekauft. Die passt.
+  - id: 01a21cb2-a740-753b-a123-6a6de465f8a3
+    parent: 01a2195f-3680-75c8-9c23-041a06593e9b
+    sender: Lisa
+    date: 2026-11-27T05:10:00
+    content: oma took me to black friday. it's 5am. send help
+  - id: 01a21d32-d3c0-7802-bbe8-178ae0763976
+    parent: 01a21cb2-a740-753b-a123-6a6de465f8a3
+    sender: Lisa
+    date: 2026-11-27T07:30:00
+    content: she bought an air fryer for germany
+  - id: 01a21d33-be20-7b67-a866-8eef1a9558ba
+    parent: 01a21d32-d3c0-7802-bbe8-178ae0763976
+    sender: Alex
+    date: 2026-11-27T07:31:00
+    content: It'll work for about one second.
+  - id: 01a24621-09a0-789e-879d-eadc696889d7
+    parent: 01a21d33-be20-7b67-a866-8eef1a9558ba
+    sender: Oma
+    date: 2026-12-05T06:15:00
+    content: Flug gestrichen. Schnee in Hamburg!!!
+  - id: 01a24621-f400-718a-823a-d6002badf34b
+    parent: 01a24621-09a0-789e-879d-eadc696889d7
+    sender: Lisa
+    date: 2026-12-05T06:16:00
+    content: oma you walked to school in snow
+  - id: 01a24622-6930-70a1-a56b-32ca14b22697
+    parent: 01a24621-f400-718a-823a-d6002badf34b
+    sender: Oma
+    date: 2026-12-05T06:16:30
+    content: Bergauf. In beide Richtungen.
+  - id: 01a24b8c-0fc0-754a-a142-b7430ad41996
+    parent: 01a24622-6930-70a1-a56b-32ca14b22697
+    sender: Alex
+    date: 2026-12-06T07:30:00
+    content: Who ate the chocolate out of my boots
+  - id: 01a24b8c-5de0-7ea0-bf37-df052c82e5ca
+    parent: 01a24b8c-0fc0-754a-a142-b7430ad41996
+    sender: Lisa
+    date: 2026-12-06T07:30:20
+    content: 🐶
+  - id: 01a25c68-c5e0-754f-90a4-ab504fc256d1
+    parent: 01a24b8c-5de0-7ea0-bf37-df052c82e5ca
+    sender: Herr Petersen
+    date: 2026-12-09T14:05:00
+    content: Moin. Hier liegt Schnee.
+  - id: 01a25c68-ecf0-7b14-8ab5-7c47d85c0beb
+    parent: 01a25c68-c5e0-754f-90a4-ab504fc256d1
+    sender: Herr Petersen
+    date: 2026-12-09T14:05:10
+    content: <Media omitted>
+  - id: 01a25c69-b040-73bb-84a1-fb19b247fd21
+    parent: 01a25c68-ecf0-7b14-8ab5-7c47d85c0beb
+    sender: Lisa
+    date: 2026-12-09T14:06:00
+    content: who is this
+  - id: 01a25c6a-9aa0-705d-9b81-70502eb60689
+    parent: 01a25c69-b040-73bb-84a1-fb19b247fd21
+    sender: Oma
+    date: 2026-12-09T14:07:00
+    content: Herr Petersen!!! Mein Nachbar!!!
+  - id: 01a2717d-ce80-7cbe-a592-25432ca3c628
+    parent: 01a25c6a-9aa0-705d-9b81-70502eb60689
+    sender: Lisa
+    date: 2026-12-13T16:20:00
+    content: dad put a motor in omas pyramid
+  - id: 01a2717d-f590-726f-90f2-aeafcd224c1b
+    parent: 01a2717d-ce80-7cbe-a592-25432ca3c628
+    sender: Lisa
+    date: 2026-12-13T16:20:10
+    content: the angels are gone
+  - id: 01a2814c-7000-78d5-88f9-b67958e0f0f4
+    parent: 01a2717d-f590-726f-90f2-aeafcd224c1b
+    sender: Oma
+    date: 2026-12-16T18:00:00
+    content: Streik!!! Wieder kein Flug
+  - id: 01a28468-f240-75fc-9155-88ddbd03de09
+    parent: 01a2814c-7000-78d5-88f9-b67958e0f0f4
+    sender: Alex
+    date: 2026-12-17T08:30:00
+    content: January 2nd. Gus was right.
+  - id: 01a2aa2c-ea40-78a7-95bc-183dbdb5fb4c
+    parent: 01a28468-f240-75fc-9155-88ddbd03de09
+    sender: Lisa
+    date: 2026-12-24T16:30:00
+    content: IT'S SNOWING
+  - id: 01a2aa2d-d4a0-7e0f-9ac4-527e680adfa8
+    parent: 01a2aa2c-ea40-78a7-95bc-183dbdb5fb4c
+    sender: Oma
+    date: 2026-12-24T16:31:00
+    content: Das ist kein Schnee.
+  - id: 01a2adc2-4600-7927-b098-ab094fb19696
+    parent: 01a2aa2d-d4a0-7e0f-9ac4-527e680adfa8
+    sender: Lisa
+    date: 2026-12-25T09:12:00
+    content: two christmases. oma should stay forever, no cap
+  - id: 01a2b0f1-17c0-7079-bced-8923b5cd2698
+    parent: 01a2adc2-4600-7927-b098-ab094fb19696
+    sender: Maya
+    date: 2026-12-26T00:02:00
+    content: Alex. It's 12:02. Put the phone down.
+  - id: 01a2b0f1-8cf0-7460-a1b7-46474158b253
+    parent: 01a2b0f1-17c0-7079-bced-8923b5cd2698
+    sender: Alex
+    date: 2026-12-26T00:02:30
+    content: Technically it's after Christmas.
+  - id: 01a2b314-9400-7039-bbba-dd73abcd2df9
+    parent: 01a2b0f1-8cf0-7460-a1b7-46474158b253
+    sender: Oma
+    date: 2026-12-26T10:00:00
+    content: Bei uns geht Weihnachten bis Lichtmess.
+  - id: 01a2b315-7e60-76f2-84ea-cac9d90a90f5
+    parent: 01a2b314-9400-7039-bbba-dd73abcd2df9
+    sender: Maya
+    date: 2026-12-26T10:01:00
+    content: We're a German household now.
+  - id: 01a2d660-d540-7729-829d-6356253e555b
+    parent: 01a2b315-7e60-76f2-84ea-cac9d90a90f5
+    sender: Oma
+    date: 2027-01-02T06:30:00
+    content: Guten Morgen!!! Heute fliege ich.
+  - id: 01a2d661-bfa0-7a47-95e4-401885aaa5ab
+    parent: 01a2d660-d540-7729-829d-6356253e555b
+    sender: Lisa
+    date: 2027-01-02T06:31:00
+    content: oma pls stay
+  active: 01a2d661-bfa0-7a47-95e4-401885aaa5ab
+via:
+  import:
+    origin: WhatsApp Chat with Yahnek HQ 🏠.txt
+avelor:
+  id: 01a072c5-2d80-7a74-8ef6-81086e3607e6

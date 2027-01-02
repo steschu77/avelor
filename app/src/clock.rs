@@ -1,5 +1,5 @@
 //! The vault's clock (`development.md#command-line`): the system's, or a day
-//! the command line sets, with this PC's time of day. What dates an entry,
+//! the command line or the sample sets, with this PC's time of day. What dates an entry,
 //! and what the page and the assistant take for today, asks it; the
 //! auto-syncs, the spend limits, the accounts and the log go by the
 //! system's.
@@ -34,9 +34,10 @@ impl App {
     }
 
     // ------------------------------------------------------------------------
-    /// The day the vault's clock is set to; `None`: it is the system's.
+    /// The day the vault's clock is set to, by the command line, else the
+    /// sample's own; `None`: it is the system's.
     pub fn clock_day(&self) -> Option<Date> {
-        self.config.session_day()
+        self.config.session_day().or_else(|| self.sample_day())
     }
 }
 
@@ -47,7 +48,16 @@ impl App {
 fn on_day(day: Date, now: DateTime, offset: impl Fn(i64) -> i64) -> DateTime {
     let now = now.as_unix();
     let time = (now + offset(now)).rem_euclid(DAY_SECONDS);
-    let local = i64::from(day.days()) * DAY_SECONDS + time;
+    utc_of(
+        DateTime::from_unix_millis((i64::from(day.days()) * DAY_SECONDS + time) * 1000),
+        offset,
+    )
+}
+
+// ----------------------------------------------------------------------------
+/// The local date-time `local` in UTC.
+pub fn utc_of(local: DateTime, offset: impl Fn(i64) -> i64) -> DateTime {
+    let local = local.as_unix();
     let unix = local - offset(local - offset(local));
     DateTime::from_unix_millis(unix * 1000)
 }

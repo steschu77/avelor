@@ -185,11 +185,11 @@ fn icon_sprite(static_dir: &Path, sources: &[&str]) -> String {
 }
 
 // ----------------------------------------------------------------------------
-/// Write `text` to `out_dir` as `name`, compressed as zlib, for the exe to
+/// Write `bytes` to `out_dir` as `name`, compressed as zlib, for the exe to
 /// embed (`embedded.rs`).
-fn write_compressed(out_dir: &Path, name: &str, text: &str) {
+fn write_compressed(out_dir: &Path, name: &str, bytes: &[u8]) {
     let level = 10; // the most miniz_oxide has
-    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(text.as_bytes(), level);
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(bytes, level);
     fs::write(out_dir.join(name), compressed).unwrap();
 }
 
@@ -221,7 +221,7 @@ fn build_pages(root: &Path, out_dir: &Path) {
         "<script type=\"module\" src=\"./app.js\"></script>",
         &process_javascript(&page.js),
     );
-    write_compressed(out_dir, "index.html.z", &html);
+    write_compressed(out_dir, "index.html.z", html.as_bytes());
     fs::write(out_dir.join("index.html"), html).unwrap();
 
     let selftest = bundle(&static_dir, "editor/markdown.selftest.js");
@@ -356,7 +356,7 @@ fn write_catalogs(out_dir: &Path, english: &Catalog, catalogs: &[Catalog]) {
         );
         let embedded = if formal { catalog } else { &whole };
         let name = format!("{}.json.z", catalog.language);
-        write_compressed(out_dir, &name, &embedded.to_json());
+        write_compressed(out_dir, &name, embedded.to_json().as_bytes());
         let json = format!("include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\"))");
         rows.push_str(&format!(
             "    Catalog {{ language: {language:?}, formal: {formal}, form: {:?}, says: {:?}, json: {json} }},\n",
@@ -403,6 +403,41 @@ fn blueprints(root: &Path) -> Vec<String> {
         }
     }
     texts
+}
+
+// ----------------------------------------------------------------------------
+/// The sample vault, the files of `app/sample` in one compressed file
+/// (`sample.z`), each as `<length> <path>\n` and its bytes (`sample.rs`).
+fn pack_sample(root: &Path, out_dir: &Path) {
+    let sample = root.join("sample");
+    let mut packed = Vec::new();
+    for path in files_under(&sample) {
+        let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+        let name = path.strip_prefix(&sample).unwrap();
+        let name = name.to_str().unwrap().replace('\\', "/");
+        packed.extend_from_slice(format!("{} {name}\n", bytes.len()).as_bytes());
+        packed.extend_from_slice(&bytes);
+    }
+    write_compressed(out_dir, "sample.z", &packed);
+    println!("cargo:rerun-if-changed=sample");
+}
+
+// ----------------------------------------------------------------------------
+/// The files under `dir`, its folders' too, in the same order on every PC.
+fn files_under(dir: &Path) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{dir:?}: {e}"))
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    paths.sort();
+    let under = |path: PathBuf| {
+        if path.is_dir() {
+            files_under(&path)
+        } else {
+            vec![path]
+        }
+    };
+    paths.into_iter().flat_map(under).collect()
 }
 
 // ----------------------------------------------------------------------------
@@ -467,6 +502,7 @@ fn main() {
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     build_pages(&root, &out_dir);
+    pack_sample(&root, &out_dir);
     check_manifest(&root);
 
     let _ = embed_resource::compile("avelor.rc", version_macros());

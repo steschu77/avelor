@@ -18,6 +18,7 @@ export const notKey = key => `not_${key}`;
 export const store = createStore({
   vault_name: '', // the open vault's folder name and path (the `vault` event)
   vault_path: '',
+  sample: null, // while the sample vault is open, { back }: whether there is a vault to go back to (the `vault` event)
   vault_state: 'none', // 'none' | 'indexing' | 'open' (the `vault` event)
   vault_errors: [], // [{ path, error }] the indexing couldn't read (`vault_error`); always replaced, never mutated
   welcome: false, // the host opens no vault at start (`ready`): the welcome shows while none is open

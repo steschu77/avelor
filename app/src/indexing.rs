@@ -93,6 +93,10 @@ struct VaultInfo {
     name: String,
     path: String,
     total: usize,
+    /// It is the sample, and whether the user has a vault to go back to from
+    /// it (`sample`).
+    sample: bool,
+    back: bool,
     /// The day its clock is set to (`clock`), `YYYY-MM-DD`; `null`: the
     /// system's.
     today: Option<String>,
@@ -162,12 +166,15 @@ impl App {
         let mut step = None;
         match &event {
             IndexEvent::Start { name, path, total } => {
+                let (sample, back) = (self.in_sample(), self.goes_back());
                 let today = self.clock_day().map(Date::as_iso8601);
                 let vault = VaultInfo {
                     state: VaultState::Indexing,
                     name: name.clone(),
                     path: path.clone(),
                     total: *total,
+                    sample,
+                    back,
                     today,
                 };
                 self.post_event("vault", &vault);

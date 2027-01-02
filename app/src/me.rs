@@ -47,6 +47,19 @@ pub fn set_me(app: &mut App, req: Req, pick: Pick) {
 }
 
 // ----------------------------------------------------------------------------
+/// The user is the contact `id` of its vault too.
+pub fn also(app: &mut App, id: &str) {
+    if app.config.me().iter().any(|me| me == id) {
+        return;
+    }
+    let mut me = app.config.me().to_vec();
+    me.push(id.to_string());
+    if let Err(e) = app.config.set_me(me) {
+        log::warn!("Who the user is isn't kept: {e}");
+    }
+}
+
+// ----------------------------------------------------------------------------
 /// The user as the open vault names them; none until one is picked, or its
 /// contact is read.
 pub fn by(app: &App) -> Option<ContactRef> {

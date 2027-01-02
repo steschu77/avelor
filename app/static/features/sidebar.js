@@ -425,6 +425,7 @@ $('vault-menu-btn').addEventListener('click', ev => {
       { label: t('sidebar.switch_vault'), run: switchVault },
       { label: t('sidebar.show_in_folder'), run: revealVault },
       make,
+      ...(store.getState().sample ? [{ label: t('sample.restart'), separator: true, run: () => runAction('sample.restart') }] : []),
     ]
     : [make, { label: t('vault.open_dots'), run: switchVault }];
   showMenu(ev.currentTarget, items);

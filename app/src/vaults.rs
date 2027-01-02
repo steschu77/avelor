@@ -25,9 +25,22 @@ use crate::{
 #[derive(Default)]
 pub struct VaultsState {
     /// The vault to open once the jobs of the open one have ended
-    /// (`switch_to`), and whether its catalog starts over.
-    pending: Option<(PathBuf, Rows)>,
+    /// (`switch_to`).
+    pending: Option<Pending>,
 }
+
+// ----------------------------------------------------------------------------
+struct Pending {
+    root: PathBuf,
+    /// Whether its catalog starts over.
+    rows: Rows,
+    /// What is done before it is opened.
+    first: Option<First>,
+}
+
+/// A step done before a vault is opened; a failure is shown in the status
+/// bar, and the vault opened all the same.
+pub(crate) type First = Box<dyn FnOnce(&mut App) -> Result<(), Text>>;
 
 // ----------------------------------------------------------------------------
 /// How many files a folder that isn't a vault yet may hold before opening
@@ -168,9 +181,23 @@ pub(crate) fn switch_to(app: &mut App, root: PathBuf) {
 /// does), and the vault's jobs are stopped, a sync first recording what it
 /// already did. A newer switch replaces this one. `Rows::Empty` empties
 /// the vault's catalog first (`vault.md#catalog`).
-fn switch_vault_when_stopped(app: &mut App, root: PathBuf, rows: Rows) {
+pub(crate) fn switch_vault_when_stopped(app: &mut App, root: PathBuf, rows: Rows) {
+    let first = None;
+    switch(app, Pending { root, rows, first });
+}
+
+// ----------------------------------------------------------------------------
+/// `switch_vault_when_stopped` with its catalog emptied, and `first` done
+/// before it is opened.
+pub(crate) fn switch_vault_after(app: &mut App, root: PathBuf, first: First) {
+    let (rows, first) = (Rows::Empty, Some(first));
+    switch(app, Pending { root, rows, first });
+}
+
+// ----------------------------------------------------------------------------
+fn switch(app: &mut App, pending: Pending) {
     chat::stop_all(app);
-    app.vaults.pending = Some((root, rows));
+    app.vaults.pending = Some(pending);
     app.stop_vault_jobs(open_pending_vault);
 }
 
@@ -178,8 +205,11 @@ fn switch_vault_when_stopped(app: &mut App, root: PathBuf, rows: Rows) {
 /// Open the vault of a pending switch; a reply begun while it waited is
 /// stopped first.
 fn open_pending_vault(app: &mut App) {
-    if let Some((root, rows)) = app.vaults.pending.take() {
+    if let Some(Pending { root, rows, first }) = app.vaults.pending.take() {
         chat::stop_all(app);
+        if let Some(Err(text)) = first.map(|first| first(app)) {
+            app.notice(text);
+        }
         open_vault(app, &root, rows);
     }
 }
@@ -188,7 +218,7 @@ fn open_pending_vault(app: &mut App) {
 /// Rebuild index: open the vault again with its catalog emptied, as a
 /// switch to it does. With a switch waiting, its vault is the one rebuilt.
 fn rebuild_when_stopped(app: &mut App) {
-    let waiting = app.vaults.pending.as_ref().map(|(root, _)| root.clone());
+    let waiting = app.vaults.pending.as_ref().map(|p| p.root.clone());
     if let Some(root) = waiting.or_else(|| app.vault.root().map(Path::to_path_buf)) {
         switch_vault_when_stopped(app, root, Rows::Empty);
     }
@@ -310,7 +340,7 @@ mod tests {
         assert_eq!(h.app.config.vault(), Some(&*root));
 
         let vault = events(&sent, "vault");
-        let opened = |state| json!({ "state": state, "name": "vault", "path": path, "total": 2, "today": null });
+        let opened = |state| json!({ "state": state, "name": "vault", "path": path, "total": 2, "sample": false, "back": false, "today": null });
         assert_eq!(vault.len(), 2, "{sent:?}");
         assert_eq!(vault[0]["data"], opened("indexing"));
         assert_eq!(vault[1]["data"], opened("open"));

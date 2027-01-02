@@ -1337,6 +1337,30 @@ These are the ID card thread's entities, then the trips'; the whole vault
 has every type. It also has fields the app keeps without reading them, a
 bill's amount among them (`tools/forge/story.md`, 5.13).
 
+## The sample vault <a id="sample"></a>
+
+The app carries the forged vault as a sample to look around in, "Alex's papers"
+(`ui.md#the-sample`, `sample.rs`): its files, without the edge cases, the accounts
+and the watches, are `app/sample`, which `python tools/forge/forge.py --sample
+app/sample` writes, and `build.rs` packs into the exe (`sample.z`). After a change of
+the forge, write them again; CI compares the two.
+
+- **The copy**: opening it writes the files to `sample/copy` in the app's data folder
+  (`architecture.md#storage`), once; what the user changes there stays. A newer Avelor
+  with another sample leaves the copy as it is until Start over.
+- **Its hours are this PC's.** In `app/sample` the story's times have no zone
+  (`2026-11-04T07:00:00`), and its own zone is `local`. The copy has them in UTC for
+  the same time of day on this PC, in the zone the page names (`placed`): 7:00 in the
+  story is 7:00 everywhere. What has a zone of its own, a flight, a call with Hamburg,
+  keeps its instant. The files are named by the dates they have then.
+- **Its today** is January 2, 2027, the day the story ends on (`clock.rs`), with this
+  PC's time of day.
+- **Never remembered**: it is the session's vault, as one the command line names. A
+  reload opens it again, the next start the user's own vault, else the welcome. The
+  user is Alex in it (`me`).
+- **Start over** moves what the copy holds to `sample/before` and writes it anew, its
+  catalog emptied; the undo swaps the two. `before` goes at the next start.
+
 ## Flows <a id="flows"></a>
 
 | # | Flow | Trigger → page | Host → events | Result |

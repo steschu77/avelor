@@ -1,0 +1,20 @@
+title: Pickles
+date: 2026-10-24T12:30:00
+tags:
+- pickles
+topic:
+  blueprint: pet
+  owner:
+  - '@01a07772-b000-713b-8a40-dae23a1e74cd'
+  facts:
+    species: dog
+    breed: Beagle mix (mostly snack)
+    adopted: 2026-10-24
+    microchip: '985141000012345'
+    registered: 2026-11-18
+    registry: Found Paws
+  checks:
+  - deadlines
+via: created
+avelor:
+  id: 01a16ef6-55c0-791b-b44a-4ce2b0f8ad6c

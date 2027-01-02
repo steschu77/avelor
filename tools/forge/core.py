@@ -128,8 +128,13 @@ class ContactLink(ItemLink):
 
 
 class Forge:
-    def __init__(self, tz='America/Chicago', shift_days=0, day0=dt.date(2027, 1, 2)):
+    def __init__(self, tz='America/Chicago', shift_days=0, day0=dt.date(2027, 1, 2), sample=False):
+        """sample: for the app's copy, which sets the story's wall times into the
+        zone of the PC it is opened on. They are written without one, and the
+        story's zone, where an event names it (`zone`), as `local`."""
         self.tz = ZoneInfo(tz)
+        self.sample = sample
+        self.zone = 'local' if sample else tz
         self.shift = dt.timedelta(days=shift_days)
         self.day0 = day0 + self.shift
         self.ids = {}
@@ -140,10 +145,13 @@ class Forge:
     def local(self, s, tz=None):
         """'2026-09-21 09:15[:ss]', story-local -> aware datetime (shifted)."""
         naive = dt.datetime.fromisoformat(s) + self.shift
-        return naive.replace(tzinfo=ZoneInfo(tz) if tz else self.tz)
+        return naive.replace(tzinfo=self.tz if tz in (None, self.zone) else ZoneInfo(tz))
 
     def t(self, s, tz=None):
-        return self.local(s, tz).astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
+        when = self.local(s, tz)
+        if self.sample and tz in (None, self.zone):
+            return when.strftime('%Y-%m-%dT%H:%M:%S')
+        return when.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
 
     def d(self, s):
         return (dt.date.fromisoformat(s) + self.shift).isoformat()
@@ -152,11 +160,12 @@ class Forge:
         """RFC 5545 local date-time: 20261126T163000."""
         return (dt.datetime.fromisoformat(s) + self.shift).strftime('%Y%m%dT%H%M%S')
 
-    @staticmethod
-    def parse(value):
+    def parse(self, value):
+        """What `t` or `d` gave, in UTC."""
         if len(value) == 10:
             return dt.datetime.fromisoformat(value).replace(tzinfo=UTC)
-        return dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+        when = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return when if when.tzinfo else when.replace(tzinfo=self.tz).astimezone(UTC)
 
     # -- ids -----------------------------------------------------------------
     def rng(self, key):

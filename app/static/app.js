@@ -46,6 +46,7 @@ import './features/undo.js';
 import './features/layout.js';
 import './features/window.js';
 import './features/welcome.js';
+import './features/sample.js';
 import { scheduleRenderSidebar } from './features/sidebar.js';
 import { getDocRows, initDocumentsLens, revealInDocuments } from './features/lenses/documents.js';
 import { restoreSelection } from './features/selection.js';

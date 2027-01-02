@@ -134,7 +134,7 @@ pub struct Date(i32);
 
 impl Date {
     // ------------------------------------------------------------------------
-    pub fn new(days: i32) -> Self {
+    pub const fn new(days: i32) -> Self {
         Date(days)
     }
 

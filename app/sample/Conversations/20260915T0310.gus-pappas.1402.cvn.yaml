@@ -1,0 +1,74 @@
+title: Gus Pappas
+date: 2026-09-14T22:10:00
+conversation:
+  messages:
+  - id: 01a0a30a-f740-7af3-bc0f-599750c5c5f0
+    sender: Gus
+    date: 2026-09-14T22:10:00
+    content: heard you're selling Eleanor
+  - id: 01a0a30b-e1a0-7047-8e9a-8523afc5d0e4
+    parent: 01a0a30a-f740-7af3-bc0f-599750c5c5f0
+    sender: Alex
+    date: 2026-09-14T22:11:00
+    content: Gotta. The house.
+  - id: 01a0a30c-08b0-7a51-8fcc-7005ae7df739
+    parent: 01a0a30b-e1a0-7047-8e9a-8523afc5d0e4
+    sender: Gus
+    date: 2026-09-14T22:11:10
+    content: F
+  - id: 01a1d85a-ed00-7ade-a7fe-2d9b4568e3c4
+    parent: 01a0a30c-08b0-7a51-8fcc-7005ae7df739
+    sender: Gus
+    date: 2026-11-13T22:40:00
+    content: when's the next project
+  - id: 01a1d85b-d760-71e6-88c7-3a5b76da2861
+    parent: 01a1d85a-ed00-7ade-a7fe-2d9b4568e3c4
+    sender: Alex
+    date: 2026-11-13T22:41:00
+    content: Maya says after Christmas
+  - id: 01a1d85c-2580-7754-be10-d54be3680f1a
+    parent: 01a1d85b-d760-71e6-88c7-3a5b76da2861
+    sender: Gus
+    date: 2026-11-13T22:41:20
+    content: so january 2nd
+  - id: 01a1d85c-c1c0-755e-bb96-44a307c4a18c
+    parent: 01a1d85c-2580-7754-be10-d54be3680f1a
+    sender: Alex
+    date: 2026-11-13T22:42:00
+    content: The auction's on the 16th. I'm not an animal.
+  - id: 01a286e9-d0c0-70a5-a7eb-f97fc21f54c0
+    parent: 01a1d85c-c1c0-755e-bb96-44a307c4a18c
+    sender: Alex
+    date: 2026-12-17T20:10:00
+    content: Oma flies home January 2nd.
+  - id: 01a286ea-45f0-7fe6-aca9-c26120a02f2a
+    parent: 01a286e9-d0c0-70a5-a7eb-f97fc21f54c0
+    sender: Gus
+    date: 2026-12-17T20:10:30
+    content: told you
+  - id: 01a289aa-c580-7e9e-9614-7b4de4a3f731
+    parent: 01a286ea-45f0-7fe6-aca9-c26120a02f2a
+    sender: Alex
+    date: 2026-12-18T09:00:00
+    content: Sent you half the motel.
+  - id: 01a289ab-61c0-70e1-a199-e5fce9f3d903
+    parent: 01a289aa-c580-7e9e-9614-7b4de4a3f731
+    sender: Gus
+    date: 2026-12-18T09:00:40
+    content: F
+  - id: 01a2c957-bc60-7c04-820e-bcd89370afe2
+    parent: 01a289ab-61c0-70e1-a199-e5fce9f3d903
+    sender: Alex
+    date: 2026-12-30T17:45:00
+    content: Diesel drives us to Scottsdale. Electric.
+  - id: 01a2c958-0a80-73d1-bcd1-4ca2f818f301
+    parent: 01a2c957-bc60-7c04-820e-bcd89370afe2
+    sender: Gus
+    date: 2026-12-30T17:45:20
+    content: F
+  active: 01a2c958-0a80-73d1-bcd1-4ca2f818f301
+via:
+  import:
+    origin: Signal/gus-pappas.txt
+avelor:
+  id: 01a0a30a-f740-78ab-84bf-52b8a4121402

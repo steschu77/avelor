@@ -3,7 +3,8 @@
 // opens says so only once its files are listed). `body[data-vault="none"]`
 // says it is shown (css/areas/welcome.css). New vault... makes a vault in a
 // folder of its own (`new_vault`, its sheet `newVaultSheet`); Open a
-// vault... picks one on the host (`vault.switch`). A vault the host didn't
+// vault... picks one on the host (`vault.switch`); Alex's papers opens the
+// sample (features/sample.js). A vault the host didn't
 // open, as its opening last time wasn't shown (`unfinished`), comes first:
 // Open again. Meanwhile what needs a vault is greyed and says so
 // (`askForVault`).
@@ -48,7 +49,8 @@ function renderWelcome() {
   } else {
     make.classList.add('welcome__tile--main');
   }
-  tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), openVault));
+  tiles.append(make, welcomeTile(t('vault.open_dots'), t('welcome.open_note'), t('welcome.open_tag'), openVault),
+    welcomeTile(t('sample.name'), t('sample.tile'), t('sample.tile_tag'), () => runAction('sample.open')));
   col.append(tiles);
   if (making) {
     col.append(newVaultSheet(() => {

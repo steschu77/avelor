@@ -1,0 +1,29 @@
+title: Email analysis · Your exit checklist
+date: 2026-10-26T09:02:20
+linked-to: 01a17882-cb00-78e2-ae8e-06ddb03a813e
+conversation:
+  messages:
+  - id: 01a17884-ede0-7a67-a729-b3c5ef7ad585
+    model: qwen3
+    account: 01a06f8f-f320-7b22-a9d8-565e208965b3
+    date: 2026-10-26T09:02:20
+    content: |-
+      - All four sets of forklift keys are on the list: count them before you go.
+      - The stapler they want back is the red one.
+    proposals:
+    - id: 01a17884-ede0-761e-a994-eeed90feeed8
+      title: Return the badge
+      why: 'Before you leave, please return: your badge'
+      task:
+        status: todo
+        due: 2026-11-27
+    - id: 01a17884-ede0-780c-ab3f-97abc30e2f43
+      title: Return all four sets of forklift keys
+      why: 'Before you leave, please return: the forklift keys (all four sets)'
+      task:
+        status: todo
+        due: 2026-11-27
+  active: 01a17884-ede0-7a67-a729-b3c5ef7ad585
+via: ai
+avelor:
+  id: 01a17884-ede0-7280-b361-f434e4cc50f5

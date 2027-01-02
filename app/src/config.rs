@@ -94,8 +94,8 @@ pub struct ConfigStore {
     config: AppConfig,
     path: PathBuf,
     error: Option<Error>,
-    /// The vault the command line names: opened instead of the last
-    /// session's, and not remembered.
+    /// The vault the command line names, or the sample: opened instead of the
+    /// last session's, and not remembered.
     session_vault: Option<PathBuf>,
     /// The command line asks for the lessons, not told to the page yet.
     lessons: bool,
@@ -131,7 +131,7 @@ impl ConfigStore {
     }
 
     // ------------------------------------------------------------------------
-    /// The vault to open: the command line's, else the last session's.
+    /// The vault to open: this session's, else the last one's.
     pub fn vault(&self) -> Option<&Path> {
         self.session_vault
             .as_deref()
@@ -139,10 +139,16 @@ impl ConfigStore {
     }
 
     // ------------------------------------------------------------------------
+    /// The vault remembered, whatever this session opens.
+    pub fn own_vault(&self) -> Option<&Path> {
+        self.config.vault.as_deref()
+    }
+
+    // ------------------------------------------------------------------------
     /// Open `root` in this session instead of the last session's vault,
-    /// without remembering it.
-    pub fn set_session_vault(&mut self, root: PathBuf) {
-        self.session_vault = Some(root);
+    /// without remembering it; `None`: that one. Returns what it was before.
+    pub fn set_session_vault(&mut self, root: Option<PathBuf>) -> Option<PathBuf> {
+        std::mem::replace(&mut self.session_vault, root)
     }
 
     // ------------------------------------------------------------------------
@@ -371,7 +377,7 @@ mod tests {
         let dir = temp_dir("session");
         let mut config = load_config(&dir).unwrap();
         config.set_vault(PathBuf::from("last")).unwrap();
-        config.set_session_vault(PathBuf::from("named"));
+        config.set_session_vault(Some(PathBuf::from("named")));
         assert_eq!(config.vault(), Some(Path::new("named")));
         let saved = load_config(&dir).unwrap();
         assert_eq!(saved.vault(), Some(Path::new("last")));
@@ -387,7 +393,7 @@ mod tests {
         let dir = temp_dir("unwritable");
         let mut config = load_config(&dir).unwrap();
         config.set_vault(PathBuf::from("last")).unwrap();
-        config.set_session_vault(PathBuf::from("named"));
+        config.set_session_vault(Some(PathBuf::from("named")));
         fs::remove_file(dir.join("config.yaml")).unwrap();
         fs::create_dir(dir.join("config.yaml")).unwrap();
 

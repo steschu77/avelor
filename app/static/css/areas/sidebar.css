@@ -69,6 +69,17 @@
   border-bottom: 1px solid var(--c-line);
 }
 
+/* under the sample vault's name: what it is, and the way out */
+.sample-note:not([hidden]) {
+  flex: none;
+  padding: 10px var(--p-gutter);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+
 .nav-section {
   padding: 14px var(--p-gutter) 4px;
   display: flex;

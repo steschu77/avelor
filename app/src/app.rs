@@ -33,6 +33,7 @@ use crate::new_entries::NewEntries;
 use crate::notes::ImportMeta;
 use crate::outside::{self, OutsideChanges};
 use crate::protocol::{self, Req};
+use crate::sample::Sample;
 use crate::scans::ScanState;
 use crate::sys::Folders;
 use crate::tasks::{self, TasksAutoSync, TasksState};
@@ -160,6 +161,9 @@ pub struct App {
     /// The vault switch waiting for the open vault's jobs to end (`vaults`).
     pub vaults: VaultsState,
 
+    /// The sample vault (`sample`).
+    pub sample: Sample,
+
     /// The documents in the page's editors (`documents`): those in edit
     /// mode, and the app's version of each one in conflict.
     pub documents: DocumentState,
@@ -229,6 +233,7 @@ impl App {
             superseding: HashMap::new(),
             jobs: Jobs::default(),
             vaults: VaultsState::default(),
+            sample: Sample::default(),
             documents: DocumentState::default(),
             new_entries: NewEntries::default(),
             email: EmailState::default(),

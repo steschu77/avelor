@@ -89,8 +89,11 @@ sudo apt install libgtk-4-dev libwebkitgtk-6.0-dev libsqlite3-dev
 cargo run
 ```
 
-To open the sample vault instead of the last one, forge it into
-`data/forged` first (Python 3 with PyYAML, `python` on Windows; forging again undoes edits):
+To look around without papers of your own, open Alex's papers, a made-up vault Avelor
+brings along: on the welcome, or later under Help. You can change it and start it over.
+
+For a test vault of your own instead, forge the same story into
+`data/forged` (Python 3 with PyYAML, `python` on Windows; forging again undoes edits):
 
 ```sh
 python3 tools/forge/forge.py

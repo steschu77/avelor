@@ -43,6 +43,7 @@ mod proposals;
 mod protocol;
 mod reader;
 mod recurring_payments;
+mod sample;
 mod scans;
 mod search;
 mod settings;
@@ -92,10 +93,11 @@ fn run(folders: &Folders) -> Result<()> {
     texts::init(config.language(), sys::languages());
     let args = args::read(std::env::args_os().skip(1));
     if let Some(vault) = args.vault {
-        config.set_session_vault(std::path::absolute(vault)?);
+        config.set_session_vault(Some(std::path::absolute(vault)?));
     }
     config.set_lessons(args.lessons);
     config.set_session_day(args.today);
+    sample::tidy(folders);
 
     if window::run(folders, config)? {
         kept::remove(folders);

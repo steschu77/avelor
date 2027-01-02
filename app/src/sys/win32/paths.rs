@@ -20,6 +20,7 @@ pub fn folders() -> Result<Folders> {
         log: app_dir.join("log"),
         web_data: app_dir.join("WebView2"),
         web_cache: None,
+        sample: app_dir.join("sample"),
         config: app_dir,
     })
 }

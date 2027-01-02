@@ -1,8 +1,8 @@
 //! What Avelor keeps on this PC outside the vaults (`architecture.md#storage`):
 //! its settings, the sign-ins and keys, the vaults' catalogs, the journals of
-//! unfinished jobs, the web view's files and the logs, as Settings shows them
+//! unfinished jobs, the web view's files, the logs and the sample vault, as Settings shows them
 //! (ui.md#settings), and their removal. Each is known by its name, the web
-//! view's by their folder: a file of another name isn't counted, and stays.
+//! view's and the sample by their folder: a file of another name isn't counted, and stays.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -57,6 +57,7 @@ struct Kept {
     journal: u64,
     web: u64,
     log: u64,
+    sample: u64,
 }
 
 impl Folders {
@@ -78,6 +79,7 @@ impl Folders {
         let mut kept = Kept {
             folder: self.config.clone(),
             web: self.web().map(|dir| bytes_under(dir)).sum(),
+            sample: bytes_under(&self.sample),
             ..Kept::default()
         };
         for (what, path) in self.files() {
@@ -115,12 +117,12 @@ impl Folders {
         for (_, path) in self.files() {
             let _ = fs::remove_file(path);
         }
-        for dir in self.web() {
+        for dir in self.web().chain([&self.sample]) {
             let _ = fs::remove_dir_all(dir);
         }
         // Each with the folder of the app's it is in, and that of the
         // settings, unless a file of another name is there.
-        let dirs = [&self.catalog, &self.journal, &self.log];
+        let dirs = [&self.catalog, &self.journal, &self.log, &self.sample];
         for dir in dirs.into_iter().chain(self.web()) {
             let _ = fs::remove_dir(dir);
             let _ = dir.parent().map(fs::remove_dir);
@@ -128,8 +130,9 @@ impl Folders {
         let _ = fs::remove_dir(&self.config);
 
         let files = self.files().into_iter().map(|(_, path)| path);
-        let web = self.web().filter(|dir| dir.exists()).cloned();
-        files.chain(web).collect()
+        let whole = self.web().chain([&self.sample]);
+        let whole = whole.filter(|dir| dir.exists()).cloned();
+        files.chain(whole).collect()
     }
 }
 
@@ -255,6 +258,7 @@ mod tests {
         ("log/20261125_101500.log", 10_000),
         ("web/Default/Cache/data_0", 100_000),
         ("web/Local State", 200_000),
+        ("sample/copy/Notes/a.md", 50),
     ];
 
     /// Those that aren't, two of them folders with a name of the app's.
@@ -310,7 +314,7 @@ mod tests {
         let sent = h.call_waiting("kept", json!({}));
         let expected = json!({
             "folder": h.dir(), "settings": 31, "secrets": 400, "google": 1, "ai": 2,
-            "client": true, "catalog": 7000, "journal": 500, "web": 300_000, "log": 10_000,
+            "client": true, "catalog": 7000, "journal": 500, "web": 300_000, "log": 10_000, "sample": 50,
         });
         assert_eq!(sent[0]["ok"], expected);
     }
@@ -377,6 +381,7 @@ mod tests {
             log: of("state", "log"),
             web_data: of("data", "webkit"),
             web_cache: Some(of("cache", "webkit")),
+            sample: of("data", "sample"),
         };
         let files = [
             folders.config.join("config.yaml"),
@@ -385,6 +390,7 @@ mod tests {
             folders.log.join("20261125_101500.log"),
             folders.web_data.join("storage/a"),
             of("cache", "webkit").join("a"),
+            folders.sample.join("copy/Notes/a.md"),
         ];
         for path in &files {
             fs::create_dir_all(path.parent().unwrap()).unwrap();

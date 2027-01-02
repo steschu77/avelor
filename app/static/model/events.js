@@ -3,6 +3,7 @@
 
 import { setClockDay } from '../core/clock.js';
 import { rpcOn } from '../core/rpc.js';
+import { t } from '../core/text.js';
 import { NO_FILTER, filterWithout, store } from './state.js';
 import {
   accounts, aliases, entities, entityOf, keepAliases, setVaultSettings, threads, topics, watchSourceKey,
@@ -200,14 +201,15 @@ function forgetVault() {
 // count) and ends, and the files it couldn't read are listed on the Vault
 // page. What an indexing before left waiting is dropped: forgetting the
 // vault raises every revision. Its clock is set before its first entry.
-rpcOn('vault', ({ state, name, path, total, today }) => {
+rpcOn('vault', ({ state, name, path, total, sample, back, today }) => {
   if (state !== 'indexing') return store.setState({ vault_state: state, ...takeWaiting() });
   takeWaiting();
   forgetVault();
   setClockDay(today);
   raiseDue = Date.now() + RAISE_PAUSE_MS;
   store.setState({
-    vault_name: name, vault_path: path, files_total: total,
+    vault_name: sample ? t('sample.name') : name, vault_path: path, files_total: total,
+    sample: sample ? { back } : null,
     vault_state: 'indexing', vault_errors: [],
   });
 });

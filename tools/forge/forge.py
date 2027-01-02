@@ -1,6 +1,7 @@
 """Generate the forged vault of story.md (§7).
 
     python tools/forge/forge.py [data] [--tz America/Chicago] [--shift-days N] [--fixtures] [--dry-run]
+    python tools/forge/forge.py --sample app/sample
 
 Writes <data>/forged (the vault), <data>/forged-edge (the edge cases, an
 overlay), <data>/forged-garage (the second vault) and <data>/forged-config
@@ -9,7 +10,8 @@ overlay), <data>/forged-garage (the second vault) and <data>/forged-config
 <data> is the repository's `data` folder unless given. Each folder's
 contents are replaced. Ids are stable across runs; --shift-days moves every
 date (day 0 is 2027-01-02), --tz sets the zone the story's wall times are
-in. Needs Python 3 and PyYAML.
+in. --sample writes the vault alone into its folder, as the app carries it:
+its times without a zone (`Forge`). Needs Python 3 and PyYAML.
 
 The content is split by kind: p1 structure (topics, threads, calendars),
 p2 events, p3 mail, p4 scans, p5 other documents, p6 tasks, contacts,
@@ -141,9 +143,10 @@ def main():
     ap.add_argument('--shift-days', type=int, default=0)
     ap.add_argument('--fixtures', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--sample', metavar='FOLDER')
     args = ap.parse_args()
 
-    f = Forge(args.tz, args.shift_days)
+    f = Forge(args.tz, args.shift_days, sample=bool(args.sample))
     for part in PARTS:
         part.build(f)
     files = f.files()
@@ -170,6 +173,11 @@ def main():
     dupes = {n for n in names if names.count(n) > 1}
     if dupes:
         sys.exit(f'duplicate paths: {dupes}')
+
+    if args.sample:
+        write(args.sample, [(path, text, {}) for path, text, _ in vault])
+        print(f'sample: {len(vault)} files')
+        return
 
     print(f'vault: {len(vault)} files, edge overlay: {len(edge)}, garage: {len(g.files())}, '
           f'config: {len(config)}')

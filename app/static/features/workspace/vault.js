@@ -161,7 +161,7 @@ function fillErrors(errors) {
 // Before the vault opens again (a switch, Rebuild index), every editor
 // leaves edit mode and unsaved edits are sent, so they reach the vault they
 // belong to and nothing typed while it closes is lost (`forgetVault`).
-function sendEdits() {
+export function sendEdits() {
   leaveEditModes();
   for (const doc_id of store.getState().dirty_docs) trySave(doc_id);
 }

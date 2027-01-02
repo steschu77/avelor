@@ -180,9 +180,9 @@ def build(f):
           topics=['tpc:lisa', 'tpc:pickles'], tags=['pickles'],
           body='Hide it in cheese. He knows. Hide it anyway.')
     event('evt:soccer', 'cal:family', 'Lisa — soccer practice', '2026-09-01 16:30',
-          '2026-09-01 18:00', tz='America/Chicago',
+          '2026-09-01 18:00', tz=f.zone,
           rrule=['RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=' + f.rfc('2026-12-17 23:59:59') + 'Z',
-                 f'EXDATE;TZID=America/Chicago:{f.rfc("2026-11-26 16:30")}'],
+                 f'EXDATE;TZID={f.zone}:{f.rfc("2026-11-26 16:30")}'],
           location='Springfield Middle School, field 2', topics=['tpc:lisa'],
           exceptions=[('2026-11-17 16:30', '2026-11-18 16:30', '2026-11-18 18:00')],
           body='Shin guards. Water. The left shoe (it is always the left shoe).')
@@ -318,8 +318,8 @@ def build(f):
 
     # -- Bin Day (imported .ics) -------------------------------------------------
     event('evt:bins', 'cal:bins', 'Bin day 🗑️', '2026-11-04 07:00', '2026-11-04 07:15',
-          tz='America/Chicago', rrule=['RRULE:FREQ=WEEKLY;BYDAY=WE'],
+          tz=f.zone, rrule=['RRULE:FREQ=WEEKLY;BYDAY=WE'],
           body='Bins out by 7. The raccoons know the schedule too.')
     event('evt:recycling', 'cal:bins', 'Recycling ♻️', '2026-11-04 07:00', '2026-11-04 07:15',
-          tz='America/Chicago', rrule=['RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE'],
+          tz=f.zone, rrule=['RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE'],
           body='52 moving boxes. Flatten them first.')

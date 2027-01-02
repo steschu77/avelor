@@ -81,8 +81,9 @@ outside is checked (`tools/check_catalog.py`,
 none of the client's variables, so what CI builds, a release too, signs
 in through the user's own client (`accounts.md#own-client`), and CI
 needs no secrets. The test job forges the sample vault
-(`tools/forge/forge.py`, Python with PyYAML) and loads it with av-vault's
-ignored `the_forged_vault_loads`. Each build keeps its result as an artifact: on
+(`tools/forge/forge.py`, Python with PyYAML), loads it with av-vault's
+ignored `the_forged_vault_loads`, and compares `app/sample` with what the forge
+writes (`vault.md#sample`). Each build keeps its result as an artifact: on
 Windows `avelor-<version>-windows-x64.zip` with the exe; on Linux
 `avelor-<version>-linux-x86_64.tar.gz` with the exe, the icons and the
 desktop file the README installs; both with the license and the

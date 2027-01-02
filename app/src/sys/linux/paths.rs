@@ -21,6 +21,7 @@ pub fn folders() -> Result<Folders> {
         log: state.join("log"),
         web_data: glib::user_data_dir().join(APP_DIR).join("webkit"),
         web_cache: Some(cache.join("webkit")),
+        sample: glib::user_data_dir().join(APP_DIR).join("sample"),
     })
 }
 

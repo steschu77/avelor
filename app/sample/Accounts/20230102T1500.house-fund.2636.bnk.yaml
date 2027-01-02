@@ -1,0 +1,15 @@
+title: House fund
+date: 2023-01-02T09:00:00
+topics: 01a0029c-68c0-78e7-b78c-f9fbd8ef7947
+bank-account:
+  type: savings
+  number: 0042-7318-5539
+  currency: USD
+  balance: 0.0
+  bank: First Bank of Springfield
+  holders:
+  - '@01a07772-b000-713b-8a40-dae23a1e74cd'
+  - '@01a07772-b000-7d57-b88f-02fb1ddef317'
+via: created
+avelor:
+  id: 018572ff-1d80-78ca-9bbc-6ffd7edc2636

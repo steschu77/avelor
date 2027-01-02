@@ -92,7 +92,7 @@ def build(f):
          'pricing method.'),
         ('q3', 'a3', 'me', '2026-09-16 21:05:50', 'I know what I have.'),
         ('a4', 'q3', claude, '2026-09-16 21:05:53', 'You do. You have a $48,000 car.'),
-    ], topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
+    ], linked='tpc:car', topics=['tpc:eleanor', 'tpc:car'], tags=['eleanor'])
 
     # -- C3 DreamJobz ---------------------------------------------------------------------
     conversation('cvn:dreamjobz', 'Is DreamJobz legit?', f.ai(), [

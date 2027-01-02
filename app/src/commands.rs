@@ -21,8 +21,8 @@ use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::{
     about, accounts, ai, api, attachments, bank, calendar, chat, close, contacts, documents, email,
-    google, jobs, kept, me, notes, open, proposals, recurring_payments, scans, search, settings,
-    structure, tasks, trash, undo, vault_settings, vaults, watches,
+    google, jobs, kept, me, notes, open, proposals, recurring_payments, sample, scans, search,
+    settings, structure, tasks, trash, undo, vault_settings, vaults, watches,
 };
 
 // ----------------------------------------------------------------------------
@@ -136,6 +136,13 @@ const COMMANDS: &[Command] = &[
     }),
     command("new_vault", |c| {
         c.with(|app, req, a: NewVault| vaults::new_vault(app, req, &a.name, a.parent))
+    }),
+    // The sample vault (`sample`).
+    command("open_sample", |c| c.with(sample::open_sample)),
+    in_vault("leave_sample", |c| sample::leave_sample(c.app, c.req)),
+    in_vault("restart_sample", |c| c.with(sample::restart_sample)),
+    in_vault("undo_restart_sample", |c| {
+        sample::undo_restart_sample(c.app, c.req)
     }),
     command("set_prefs", |c| {
         c.with(|app, req, a: PagePrefs| api::set_prefs(app, req, a.prefs))
