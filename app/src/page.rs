@@ -40,16 +40,21 @@ const TEXTS_BLOCK: &str = r#"<script type="application/json" id="texts">{}</scri
 const ROOT: &str = r#"<html lang="en">"#;
 
 // ----------------------------------------------------------------------------
+/// The page's body as `index.html` has it: the app, not the first screen.
+const BODY: &str = "<body>";
+
+// ----------------------------------------------------------------------------
 /// The page, `app/static/index.html` with its modules bundled in
 /// (`architecture.md#build`), the platform's `bridge` in its
 /// bridge block, so the bridge is there before the modules run, `prefs` in
 /// its preferences block, the shipped blueprints (`blueprints::json`) in
 /// theirs, the theme picked as its root's `data-theme` (`architecture.md#css`),
 /// and the run's language (`texts::locale`) as its `lang` with its
-/// catalog in the texts block and its own texts in it (`worded`). `<` is
-/// escaped: a value can't end the script element. Last, its policy
-/// (`with_policy`).
-pub fn html(prefs: &Prefs, theme: Theme, bridge: &str) -> String {
+/// catalog in the texts block and its own texts in it (`worded`). With
+/// `start` its body says from the first paint that the first screen is shown
+/// (`ui.md#the-first-screen`). `<` is escaped: a value can't end the script
+/// element. Last, its policy (`with_policy`).
+pub fn html(prefs: &Prefs, theme: Theme, start: bool, bridge: &str) -> String {
     let html = worded(&embedded::text(PAGE));
     let bridge = format!(r#"<script id="bridge">{bridge}</script>"#);
     let json = serde_json::to_string(prefs).unwrap_or_else(|_| "{}".to_string());
@@ -61,9 +66,11 @@ pub fn html(prefs: &Prefs, theme: Theme, bridge: &str) -> String {
         None => String::new(),
     };
     let root = format!(r#"<html lang="{}"{theme}>"#, locale.tag);
+    let body = if start { "<body data-start>" } else { BODY };
     let texts = TEXTS_BLOCK.replace("{}", &escaped(&texts::json()));
     let html = html
         .replacen(ROOT, &root, 1)
+        .replacen(BODY, body, 1)
         .replacen(BRIDGE_BLOCK, &bridge, 1)
         .replacen(PREFS_BLOCK, &prefs, 1)
         .replacen(BLUEPRINTS_BLOCK, &blueprints, 1)
@@ -180,7 +187,7 @@ mod tests {
     #[test]
     fn the_page_s_root_names_the_theme_picked() {
         let root = |theme| {
-            let page = html(&Prefs::new(), theme, BRIDGE_JS);
+            let page = html(&Prefs::new(), theme, false, BRIDGE_JS);
             let at = page.find("<html").unwrap();
             page[at..].split_inclusive('>').next().unwrap().to_string()
         };
@@ -191,8 +198,22 @@ mod tests {
 
     // ------------------------------------------------------------------------
     #[test]
+    fn the_page_s_body_says_that_the_first_screen_is_shown() {
+        let body = |start| {
+            let page = html(&Prefs::new(), Theme::System, start, BRIDGE_JS);
+            let at = page.find("</head>").unwrap();
+            let body = page[at..].find("<body").unwrap();
+            let tag = page[at + body..].split_inclusive('>').next();
+            tag.unwrap().to_string()
+        };
+        assert_eq!(body(false), "<body>");
+        assert_eq!(body(true), "<body data-start>");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
     fn the_page_carries_the_bridge() {
-        let page = html(&Prefs::new(), Theme::System, BRIDGE_JS);
+        let page = html(&Prefs::new(), Theme::System, false, BRIDGE_JS);
         assert!(!page.contains(BRIDGE_BLOCK));
         assert!(page.contains(BRIDGE_JS));
     }
@@ -200,7 +221,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn the_page_runs_only_the_scripts_it_carries() {
-        let page = html(&Prefs::new(), Theme::System, BRIDGE_JS);
+        let page = html(&Prefs::new(), Theme::System, false, BRIDGE_JS);
         let policy_at = page.find("Content-Security-Policy").unwrap();
         assert!(
             policy_at < page.find("<script").unwrap(),
@@ -237,14 +258,14 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn the_page_carries_its_preferences() {
-        let empty = html(&Prefs::new(), Theme::System, BRIDGE_JS);
+        let empty = html(&Prefs::new(), Theme::System, false, BRIDGE_JS);
         assert!(empty.contains(PREFS_BLOCK));
 
         let prefs = Prefs::from([
             ("panel_width".to_string(), "500".to_string()),
             ("note".to_string(), "</script><b>".to_string()),
         ]);
-        let page = html(&prefs, Theme::System, BRIDGE_JS);
+        let page = html(&prefs, Theme::System, false, BRIDGE_JS);
         assert!(!page.contains(PREFS_BLOCK));
         let block = r#"<script type="application/json" id="prefs">{"note":"\u003c/script>\u003cb>","panel_width":"500"}</script>"#;
         assert!(page.contains(block));
@@ -253,7 +274,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn the_page_carries_its_texts_in_the_run_s_language() {
-        let page = html(&Prefs::new(), Theme::System, BRIDGE_JS);
+        let page = html(&Prefs::new(), Theme::System, false, BRIDGE_JS);
         assert!(!page.contains(TEXTS_BLOCK));
         assert!(page.contains(r#"<html lang="en">"#));
         let start = r#"<script type="application/json" id="texts">{""#;
@@ -275,7 +296,7 @@ mod tests {
     // ------------------------------------------------------------------------
     #[test]
     fn the_page_carries_the_shipped_blueprints() {
-        let page = html(&Prefs::new(), Theme::System, BRIDGE_JS);
+        let page = html(&Prefs::new(), Theme::System, false, BRIDGE_JS);
         assert!(!page.contains(BLUEPRINTS_BLOCK));
         let start = r#"<script type="application/json" id="blueprints">[{"name":"project","#;
         assert!(page.contains(start));

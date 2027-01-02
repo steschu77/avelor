@@ -80,6 +80,16 @@ impl Shell {
     }
 
     // ------------------------------------------------------------------------
+    /// Whether there is no vault to open, so that the page starts with the
+    /// first screen.
+    pub fn without_vault(&self) -> bool {
+        let config = self.config.borrow();
+        config
+            .as_ref()
+            .is_some_and(|config| config.vault().is_none())
+    }
+
+    // ------------------------------------------------------------------------
     /// The web view is up: `App` starts with the config, posting to the
     /// page through `outbox`, its tasks in `ui`, its dialogs owned by
     /// `owner`. Returns the page's preferences, which the page is loaded

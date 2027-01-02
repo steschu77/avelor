@@ -21,7 +21,7 @@ export const store = createStore({
   sample: null, // while the sample vault is open, { back }: whether there is a vault to go back to (the `vault` event)
   vault_state: 'none', // 'none' | 'indexing' | 'open' (the `vault` event)
   vault_errors: [], // [{ path, error }] the indexing couldn't read (`vault_error`); always replaced, never mutated
-  welcome: false, // the host opens no vault at start (`ready`): the first screen shows while none is open, or why `closed` isn't
+  welcome: null, // whether the host opens no vault at start (`ready`, null before it): the first screen shows while none is open, or why `closed` isn't
   closed: null, // { path, name, why: 'unfinished' | 'newer' } of the last session's vault, which the host didn't open (`ready`)
   starting: false, // the first screen is open over the sample (features/start.js)
   asking: null, // the AI question on the way in (features/ask-ai.js): 'ai' while it is asked, 'vault' from its answer until the vault is open

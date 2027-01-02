@@ -7,7 +7,8 @@
 // (features/folder.js). An opened page (Settings, About) shows in its place
 // until it is closed. Who has no vault of their own comes here from the sample
 // too (`starting`), and back with Just looking or Esc.
-// `body[data-start]` says it is shown (css/areas/start.css).
+// `body[data-start]` says it is shown (css/areas/start.css), from the host
+// until `ready` is answered.
 
 import { registerAction, runAction } from '../core/actions.js';
 import { $, newEl } from '../core/dom.js';
@@ -69,6 +70,7 @@ let drawn = null; // what is shown: `cards`, a folder's page, the question, or n
 
 function render() {
   const { welcome, closed, vault_state, vault_expanded, starting, asking } = store.getState();
+  if (welcome === null) return; // the host's mark stays until `ready`
   if (vault_state !== 'none' && !starting) typed = { ...NOTHING };
   const shown = !vault_expanded && Boolean(asking || starting || (welcome && !closed && vault_state === 'none'));
   startEl.hidden = !shown;

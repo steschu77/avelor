@@ -257,11 +257,12 @@ impl WindowProc {
         }
         let ui = Arc::new(UiQueue::new(UiSignal::new(self.hwnd())));
         let owner = Owner::new(self.hwnd());
+        let start = self.shell.without_vault();
         let prefs = self
             .shell
             .start(ui, owner, webview::outbox(webview.clone()));
         self.controller.replace(Some(controller));
-        page::html(&prefs, self.theme.get(), webview::BRIDGE_JS)
+        page::html(&prefs, self.theme.get(), start, webview::BRIDGE_JS)
     }
 
     // ------------------------------------------------------------------------

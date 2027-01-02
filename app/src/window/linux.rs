@@ -42,9 +42,9 @@ pub fn run(folders: &Folders, config: ConfigStore) -> Result<bool> {
         end_session_on_request(app, &window, &shell);
         let ui = Arc::new(UiQueue::new(UiSignal::new(&shell, &window)));
         let owner = Owner::new(window.clone());
-        let theme = shell.theme();
+        let (theme, start) = (shell.theme(), shell.without_vault());
         let prefs = shell.start(ui, owner, webview::outbox(&webview));
-        webview.load_html(&page::html(&prefs, theme, BRIDGE_JS), None);
+        webview.load_html(&page::html(&prefs, theme, start, BRIDGE_JS), None);
     });
     // GTK isn't handed the command line: it has no options of its own.
     app.run_with_args::<&str>(&[]);

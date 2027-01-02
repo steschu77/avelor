@@ -65,7 +65,9 @@ that run.
 It fills the window but for the status bar (`features/start.js`,
 `body[data-start]`), with Settings and Help at its head, and asks "What would you
 like to get under control?". A page opened from it (Settings, About) shows in the
-normal window, and closing it leads back. Each card says what the user brings:
+normal window, and closing it leads back. The host loads the page with `data-start`
+when it has no vault to open (`page::html`), so the normal window never shows before
+it. Each card says what the user brings:
 
 - **My papers**, Pick files…: shows the file picker (`pick_files`); the files picked
   are imported once the vault is open (`import.md#files`), in the Documents lens, where
