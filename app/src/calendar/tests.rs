@@ -1584,7 +1584,13 @@ fn what_a_recurring_event_keeps_compares_equal_to_googles_instance() {
         "2026-10-13T10:00:00+02:00",
         "2026-10-13T11:00:00+02:00",
     );
-    let mut doc = event_entity(&remote, Id::generate(), connected(), "cal1");
+    let mut doc = event_entity(
+        &remote,
+        Id::generate(),
+        connected(),
+        "cal1",
+        DateTime::now(),
+    );
     take_exceptions(&mut doc, std::slice::from_ref(&moved));
     let reloaded = Document::load(doc.save().unwrap(), FileFormat::Markdown);
     let local = local_event(&reloaded, Path::new("x.evt.md"), connected());
@@ -1601,7 +1607,13 @@ fn an_occurrences_own_keys_stay_whatever_google_says() {
         "2026-10-13T10:00:00+02:00",
         "2026-10-13T11:00:00+02:00",
     );
-    let mut doc = event_entity(&google_event(), Id::generate(), connected(), "cal1");
+    let mut doc = event_entity(
+        &google_event(),
+        Id::generate(),
+        connected(),
+        "cal1",
+        DateTime::now(),
+    );
     take_exceptions(&mut doc, std::slice::from_ref(&moved));
     let mut event = doc.roles().event.clone().unwrap();
     event.exceptions[0].extra = [("room".into(), "the small one".into())].into();
@@ -1696,7 +1708,13 @@ fn an_arrival_in_another_zone_keeps_its_zone_both_ways() {
     assert_eq!(fields.end_tz, None);
     let end = to_google(&fields).end.unwrap();
     assert_eq!(end.time_zone.as_deref(), Some("Europe/Berlin"));
-    let doc = event_entity(&google_event(), Id::generate(), connected(), "cal1");
+    let doc = event_entity(
+        &google_event(),
+        Id::generate(),
+        connected(),
+        "cal1",
+        DateTime::now(),
+    );
     assert!(
         !doc.save().unwrap().contains("end-tz"),
         "{}",
@@ -1707,7 +1725,13 @@ fn an_arrival_in_another_zone_keeps_its_zone_both_ways() {
 // ----------------------------------------------------------------------------
 #[test]
 fn a_pull_keeps_a_trips_fields() {
-    let mut doc = event_entity(&google_event(), Id::generate(), connected(), "cal1");
+    let mut doc = event_entity(
+        &google_event(),
+        Id::generate(),
+        connected(),
+        "cal1",
+        DateTime::now(),
+    );
     let synced = calendar_sync::snapshot(&payload_of(&doc));
     let mut event = doc.roles().event.clone().unwrap();
     event.event_type = Some("journey".into());
@@ -1845,7 +1869,7 @@ fn guests_are_only_pulled() {
 fn a_google_event_becomes_an_event_entity_that_snapshots_like_it() {
     let remote = google_event();
     let calendar = Id::generate();
-    let doc = event_entity(&remote, calendar, connected(), "cal1");
+    let doc = event_entity(&remote, calendar, connected(), "cal1", DateTime::now());
     assert_eq!(doc.title(), "Dentist");
     let event = doc.roles().event.clone().unwrap();
     assert_eq!(event.calendar, Some(calendar));

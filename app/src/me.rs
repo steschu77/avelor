@@ -89,6 +89,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
+    use av_utils::datetime::DateTime;
     use av_utils::id::Id;
     use av_vault::document::{Document, FileFormat};
     use av_vault::envelope::{ConversationMessage, Roles, Source};
@@ -174,8 +175,14 @@ mod tests {
                 document: Some(Default::default()),
                 ..Default::default()
             };
-            let doc =
-                Document::create(roles, source, file.into(), Vec::new(), FileFormat::Markdown);
+            let doc = Document::create(
+                roles,
+                source,
+                file.into(),
+                Vec::new(),
+                FileFormat::Markdown,
+                DateTime::now(),
+            );
             let folder = Path::new("Documents");
             h.app
                 .edit(|index, changes| index.create(doc, folder, changes))
@@ -228,6 +235,7 @@ mod tests {
                     "Bill".into(),
                     Vec::new(),
                     FileFormat::Markdown,
+                    DateTime::now(),
                 );
                 let folder = Path::new("Attachments");
                 let made = h.app.edit(|index, changes| {
@@ -290,6 +298,7 @@ mod tests {
             "Letter".into(),
             Vec::new(),
             FileFormat::Markdown,
+            DateTime::now(),
         );
         let folder = Path::new("Documents");
         let made = h

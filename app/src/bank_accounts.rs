@@ -72,7 +72,14 @@ pub(crate) fn new_account(app: &mut App, new: NewAccount) -> Result<Id, (Error, 
         ..Roles::default()
     };
     let source = Source::Created(Bare::default());
-    let doc = Document::create(roles, source, title, Vec::new(), FileFormat::YAML);
+    let doc = Document::create(
+        roles,
+        source,
+        title,
+        Vec::new(),
+        FileFormat::YAML,
+        app.now(),
+    );
     let created =
         app.edit(|index, changes| index.create(doc, Path::new(layout::BANK_ACCOUNTS), changes));
     created.map_err(|e| {

@@ -141,7 +141,7 @@ impl Document {
 
     // ------------------------------------------------------------------------
     /// A new entity made in the app (not loaded from a file): a fresh `id`,
-    /// dated now, already adopted, with the envelope built from the given
+    /// dated `date`, already adopted, with the envelope built from the given
     /// fields. It has no on-disk state yet, so it is dirty until saved.
     pub fn create(
         roles: Roles,
@@ -149,12 +149,13 @@ impl Document {
         title: String,
         topics: Vec<Id>,
         format: FileFormat,
+        date: DateTime,
     ) -> Self {
         let id = Id::generate();
         let envelope = Envelope {
             id: Some(id),
             title: Some(title),
-            date: Some(DateTime::now()),
+            date: Some(date),
             topics,
             source: Some(source),
             roles,
@@ -1236,6 +1237,7 @@ mod tests {
             "New thread".into(),
             vec![topic],
             FileFormat::YAML,
+            DateTime::now(),
         );
 
         assert_eq!(doc.kind(), DocumentType::Thread);

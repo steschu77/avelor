@@ -79,13 +79,17 @@ pub fn create_recurring_payment(app: &mut App, req: Req, new: NewRecurringPaymen
         ..Roles::default()
     };
     let source = Source::Created(Bare::default());
-    let mut doc = Document::create(roles, source, title, new.topics, FileFormat::YAML);
+    let mut doc = Document::create(
+        roles,
+        source,
+        title,
+        new.topics,
+        FileFormat::YAML,
+        from.unwrap_or_else(|| app.now()),
+    );
     doc.set_labels(new.labels);
     if let Some(to) = new.linked_to {
         doc.add_link(to);
-    }
-    if let Some(from) = from {
-        doc.set_date(from);
     }
     let created = app.step(&req, step, |index, changes| {
         index.create(doc, Path::new(layout::BANK_ACCOUNTS), changes)

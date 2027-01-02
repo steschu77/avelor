@@ -162,6 +162,7 @@ pub(super) fn task_entity(
     parent: Option<Id>,
     account: Id,
     list_id: &str,
+    now: DateTime,
 ) -> Document {
     let roles = Roles {
         task: Some(Task {
@@ -178,6 +179,7 @@ pub(super) fn task_entity(
         String::new(),
         Vec::new(),
         FileFormat::Markdown,
+        now,
     );
     take(&mut doc, remote);
     record(&mut doc, account, list_id, remote);

@@ -198,6 +198,7 @@ fn the_request_lists_the_choices_and_cuts_the_body() {
         "T".into(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     doc.set_content(long);
     let text = EmailText::of(&doc);
@@ -277,7 +278,7 @@ fn an_attachments_answer_takes_a_listed_type_and_its_own_date() {
     let email_date = DateTime::from_ymd_hms(2026, 10, 12, 9, 30, 0).unwrap();
     let doc = doc_text("", Some(email_date));
     let read = |answer: &str| {
-        parse_document(answer, AnalysisLevel::Lite, &ctx(), &doc)
+        parse_document(answer, AnalysisLevel::Lite, &ctx(), &doc, DateTime::now())
             .unwrap()
             .0
     };
@@ -318,7 +319,7 @@ fn an_attachments_answer_takes_a_listed_type_and_its_own_date() {
         None,
         "its own title"
     );
-    assert!(parse_document("Sorry.", AnalysisLevel::Lite, &ctx(), &doc).is_err());
+    assert!(parse_document("Sorry.", AnalysisLevel::Lite, &ctx(), &doc, DateTime::now()).is_err());
 }
 
 // ----------------------------------------------------------------------------
@@ -334,6 +335,7 @@ fn applying_to_an_attachment_keeps_a_type_it_has() {
         String::new(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     let date = DateTime::from_ymd_hms(2026, 10, 1, 12, 0, 0).unwrap();
     let lite = Lite {
@@ -372,6 +374,7 @@ fn applying_to_an_email_gives_it_a_type_unless_it_has_one() {
         "Rechnung".into(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     let lite = Lite {
         doc_type: Some("bill".into()),
@@ -641,6 +644,7 @@ fn applying_keeps_the_subject_and_adds_to_what_the_email_has() {
         String::new(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     doc.set_labels(vec!["umzug".into()]);
     let flat = Id::parse(FLAT).unwrap();
@@ -1023,7 +1027,8 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
     );
     assert!(!system.contains("- reply:"), "{system}");
     let answer = r#"{"title": "Rechnung", "check": ["Der Betrag"], "reply": "Danke", "questions": ["Wann?"]}"#;
-    let (_, medium) = parse_document(answer, AnalysisLevel::Medium, &ctx(), &doc).unwrap();
+    let (_, medium) =
+        parse_document(answer, AnalysisLevel::Medium, &ctx(), &doc, DateTime::now()).unwrap();
     let medium = medium.unwrap();
     assert_eq!(
         (medium.check, medium.reply, medium.questions),
@@ -1034,9 +1039,17 @@ fn a_scan_at_medium_gets_points_to_check_in_a_chat_of_its_own() {
         )
     );
     let questions = r#"{"questions": ["Wann?"]}"#;
-    let (_, none) = parse_document(questions, AnalysisLevel::Medium, &ctx(), &doc).unwrap();
+    let (_, none) = parse_document(
+        questions,
+        AnalysisLevel::Medium,
+        &ctx(),
+        &doc,
+        DateTime::now(),
+    )
+    .unwrap();
     assert_eq!(none, None, "questions alone make no conversation");
-    let (_, lite) = parse_document(answer, AnalysisLevel::Lite, &ctx(), &doc).unwrap();
+    let (_, lite) =
+        parse_document(answer, AnalysisLevel::Lite, &ctx(), &doc, DateTime::now()).unwrap();
     assert_eq!(lite, None);
 
     let address = FakeOllama::new(&["m"]).replying(&[answer]).start();
@@ -1734,7 +1747,14 @@ fn written(source: Source, doc_type: Option<&str>) -> Document {
         ..Default::default()
     };
     let title = String::new();
-    let mut doc = Document::create(roles, source, title, Vec::new(), FileFormat::Markdown);
+    let mut doc = Document::create(
+        roles,
+        source,
+        title,
+        Vec::new(),
+        FileFormat::Markdown,
+        DateTime::now(),
+    );
     doc.set_date(DateTime::from_ymd_hms(2026, 1, 1, 8, 0, 0).unwrap());
     doc.set_doc_type(doc_type.map(DocType::parse));
     doc

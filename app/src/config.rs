@@ -5,6 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use av_utils::datetime::Date;
 use av_utils::error::{Error, Result};
 use av_utils::is_false;
 use serde::{Deserialize, Serialize};
@@ -98,6 +99,8 @@ pub struct ConfigStore {
     session_vault: Option<PathBuf>,
     /// The command line asks for the lessons, not told to the page yet.
     lessons: bool,
+    /// The day the command line sets the vault's clock to (`clock`).
+    session_day: Option<Date>,
 }
 
 // ----------------------------------------------------------------------------
@@ -117,6 +120,7 @@ impl ConfigStore {
             error: None,
             session_vault: None,
             lessons: false,
+            session_day: None,
         })
     }
 
@@ -152,6 +156,18 @@ impl ConfigStore {
     /// them over.
     pub fn take_lessons(&mut self) -> bool {
         std::mem::take(&mut self.lessons)
+    }
+
+    // ------------------------------------------------------------------------
+    /// The day the vault's clock is set to in this session, if any.
+    pub fn session_day(&self) -> Option<Date> {
+        self.session_day
+    }
+
+    // ------------------------------------------------------------------------
+    /// Set the vault's clock to `day` in this session.
+    pub fn set_session_day(&mut self, day: Option<Date>) {
+        self.session_day = day;
     }
 
     // ------------------------------------------------------------------------
@@ -290,6 +306,7 @@ pub fn load_config(dir: &Path) -> Result<ConfigStore> {
                 error: Some(err),
                 session_vault: None,
                 lessons: false,
+                session_day: None,
             })
         }
         Err(err) => Err(err),

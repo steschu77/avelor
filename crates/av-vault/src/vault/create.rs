@@ -36,7 +36,7 @@ pub struct NewEntity {
     pub roles: Roles,
     /// Empty: none, an untitled entity.
     pub title: String,
-    /// Not given: now; an event's is its `start`.
+    /// Not given: the `now` of [`Index::create_new`]; an event's is its `start`.
     pub date: Option<DateTime>,
     pub topics: Vec<Id>,
     pub labels: Vec<String>,
@@ -83,6 +83,7 @@ impl Index {
         &mut self,
         title: String,
         members: &[Id],
+        now: DateTime,
         changes: &mut Changes,
     ) -> Result<SaveOutcome> {
         let Some(first) = members.first() else {
@@ -109,6 +110,7 @@ impl Index {
             title,
             Vec::new(),
             FileFormat::YAML,
+            now,
         );
         let id = self.create(doc, &folder, changes)?;
 
@@ -132,6 +134,7 @@ impl Index {
         &mut self,
         title: String,
         topic: Topic,
+        now: DateTime,
         changes: &mut Changes,
     ) -> Result<Id> {
         let roles = Roles {
@@ -144,6 +147,7 @@ impl Index {
             title,
             Vec::new(),
             FileFormat::Markdown,
+            now,
         );
         self.create(doc, Path::new(layout::TOPICS), changes)
     }
@@ -154,14 +158,19 @@ impl Index {
     /// flows of their own, and are refused. It is created here (`created:
     /// {}`), a list or record as YAML without a body, the others as markdown,
     /// in the conventional folder of its type ([`layout`]). Its `date` is an
-    /// event's start, else the one given, else now. Nothing is written if an
+    /// event's start, else the one given, else `now`. Nothing is written if an
     /// event has no start or names a calendar that isn't one of the vault's,
     /// a task a list that isn't one, one of `topics` isn't a topic,
     /// `linked_to` isn't in the vault, a task is to be a subtask of anything
     /// but a task that is none itself, a message block names threads (a
     /// thread's own command adds them), or its `fields` reach more than its
     /// own fields, or its `id` is in the vault.
-    pub fn create_new(&mut self, new: NewEntity, changes: &mut Changes) -> Result<Id> {
+    pub fn create_new(
+        &mut self,
+        new: NewEntity,
+        now: DateTime,
+        changes: &mut Changes,
+    ) -> Result<Id> {
         let invalid = |arg: &str| Error::InvalidArgument { arg: arg.into() };
         let kind = new.roles.derived_type();
         let (format, folder) = kind.and_then(made_in).ok_or_else(|| invalid("roles"))?;
@@ -211,6 +220,7 @@ impl Index {
             String::new(),
             new.topics,
             format,
+            now,
         );
         doc.set_title(new.title);
         if let Some(id) = new.id {
@@ -240,13 +250,19 @@ impl Index {
     // ------------------------------------------------------------------------
     /// Copy the entity `id`, a document, task, event, list or record, as a
     /// new one made here ([`Document::copied`]) that is `copy`'s own, in the
-    /// folder New makes its type in. Dated now, an event its start. It is
+    /// folder New makes its type in. Dated `now`, an event its start. It is
     /// in no thread; a task starts open; an event comes without its guests
     /// and exceptions, which are Google's, and isn't cancelled. `WrongKind`
     /// for another type (a contact's copy would be a second person with its
     /// emails), `NotWritable` for one the app can't write; nothing is written if
     /// `calendar` or `list` isn't one of the vault's.
-    pub fn duplicate(&mut self, id: &Id, copy: Copy, changes: &mut Changes) -> Result<Id> {
+    pub fn duplicate(
+        &mut self,
+        id: &Id,
+        copy: Copy,
+        now: DateTime,
+        changes: &mut Changes,
+    ) -> Result<Id> {
         let source = self.get(id).ok_or(Error::NotFound)?;
         let kind = source.kind();
         if kind == DocumentType::Contact {
@@ -286,7 +302,7 @@ impl Index {
             }
         });
         let start = doc.roles().event.as_ref().and_then(|e| e.start);
-        doc.set_date(start.unwrap_or_else(DateTime::now));
+        doc.set_date(start.unwrap_or(now));
         self.create(doc, Path::new(folder), changes)
     }
 

@@ -160,7 +160,7 @@ fn write_document(
         if unread && original.is_none() {
             return Err(Text::new("scans.unread_unkept"));
         }
-        let mut document = scan_document(origin, &doc.title, topics, &pages);
+        let mut document = scan_document(origin, &doc.title, topics, &pages, app.now());
         if pages.iter().any(|page| page.encrypted) {
             document.set_original(Original {
                 encrypted: true,
@@ -350,8 +350,9 @@ pub(super) fn scan_document(
     title: &str,
     topics: &[Id],
     pages: &[ScanPage],
+    now: DateTime,
 ) -> Document {
-    let first = pages.first();
+    let date = pages.first().map_or(now, |first| first.taken);
     let title = title.trim().to_string();
 
     let roles = Roles {
@@ -367,10 +368,7 @@ pub(super) fn scan_document(
         ..Scan::default()
     });
     let topics = topics.to_vec();
-    let mut document = Document::create(roles, source, title, topics, FileFormat::Markdown);
-    if let Some(first) = first {
-        document.set_date(first.taken);
-    }
+    let mut document = Document::create(roles, source, title, topics, FileFormat::Markdown, date);
     document.set_content(pages_text(pages));
     document
 }

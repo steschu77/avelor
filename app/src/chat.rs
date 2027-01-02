@@ -481,7 +481,7 @@ fn write_question(
         id: Some(question),
         parent: request.parent,
         sender: me::by(app),
-        date: Some(DateTime::now()),
+        date: Some(app.now()),
         content: Some(text.to_string()),
         ..Default::default()
     };
@@ -618,6 +618,7 @@ pub fn create(
         title,
         Vec::new(),
         FileFormat::YAML,
+        app.now(),
     );
     if let Some(to) = linked_to {
         doc.add_link(to);
@@ -750,7 +751,7 @@ fn prepare_reply(app: &mut App, id: Id, question: Id, resolved: Resolved) -> Opt
         id: reply,
         parent: question,
         ai: resolved,
-        date: DateTime::now(),
+        date: app.now(),
         text: String::new(),
         left_out,
         related,
@@ -891,7 +892,7 @@ fn begin_run(app: &mut App, id: Id, reply: Id, takes: bool) {
     let request = match conversation_of(app, &id) {
         Ok((doc, conversation)) => {
             let items = items_of(app.vault.index(), doc);
-            let today = DateTime::today();
+            let today = app.today();
             let about = context.as_deref().map(|context| (context, &items[..]));
             request_for(
                 conversation,

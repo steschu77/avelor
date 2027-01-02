@@ -91,16 +91,17 @@ pub fn parse(
 /// against `ctx` as `parse` reads an email's, its type too; its date as
 /// `YYYY-MM-DD`, that day at 12:00 UTC, the same day in every time zone,
 /// dropped before 1900 or after the day after the document's date (its
-/// email's; now without one).
+/// email's; `now` without one).
 pub fn parse_document(
     answer: &str,
     level: AnalysisLevel,
     ctx: &Context,
     doc: &DocText,
+    now: DateTime,
 ) -> std::result::Result<(Lite, Option<Medium>), Text> {
     let object = object_in(answer)?;
     let day = |date: DateTime| date.as_unix().div_euclid(DAY_SECONDS);
-    let latest = day(doc.date.unwrap_or_else(DateTime::now)) + 1;
+    let latest = day(doc.date.unwrap_or(now)) + 1;
     let date = object["date"]
         .as_str()
         .and_then(day_of)

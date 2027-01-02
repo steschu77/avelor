@@ -49,11 +49,12 @@ pub fn apply_proposals(app: &mut App, req: Req, request: ApplyRequest) {
     let step = Text::new("undo.apply_proposals")
         .arg("n", tasks.len())
         .arg("title", first.title.clone());
+    let now = app.now();
     let mut files = Vec::new();
     // An edit each: the page is sent one new entity per edit.
     let made = tasks.into_iter().try_for_each(|task| {
         app.edit(|index, changes| {
-            let made = index.create_new(task, changes);
+            let made = index.create_new(task, now, changes);
             files.append(&mut changes.files);
             made
         })

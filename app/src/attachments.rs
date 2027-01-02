@@ -759,6 +759,7 @@ mod tests {
             "Bill".into(),
             Vec::new(),
             av_vault::document::FileFormat::Markdown,
+            DateTime::now(),
         );
         let path = PathBuf::from("bill.pdf");
         assert_eq!(step_for(None, None), Step::Keep);

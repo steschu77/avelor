@@ -271,8 +271,14 @@ fn write_scan(app: &mut App, topics: &[Id], file: ScanFile) -> Result<(Id, bool)
     });
     let title = String::new();
     let topics = topics.to_vec();
-    let mut document = Document::create(roles, source, title, topics, FileFormat::Markdown);
-    document.set_date(file.taken);
+    let document = Document::create(
+        roles,
+        source,
+        title,
+        topics,
+        FileFormat::Markdown,
+        file.taken,
+    );
     let folder = Path::new(layout::SCANS);
     let written = app.edit(|index, changes| {
         index.create_with_original(document, folder, &file.name, &file.bytes, changes)

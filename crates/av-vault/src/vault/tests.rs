@@ -459,6 +459,7 @@ fn added_unsaved_entity_is_indexed_but_not_saved() {
         "New thread".into(),
         Vec::new(),
         FileFormat::YAML,
+        DateTime::now(),
     );
     let id = doc.id();
 
@@ -486,6 +487,7 @@ fn remove_keeps_the_other_entries_findable() {
                 format!("doc {i}"),
                 Vec::new(),
                 FileFormat::Markdown,
+                DateTime::now(),
             );
             index.add(Entry::unsaved(doc)).doc.id()
         })
@@ -527,7 +529,7 @@ fn thread_vault() -> (PathBuf, Vec<Id>) {
 /// Create a thread of `members`, which must succeed; its id, the last of
 /// `changes.created`.
 fn new_thread(index: &mut Index, title: &str, members: &[Id], changes: &mut Changes) -> Id {
-    let created = index.create_thread(title.into(), members, changes);
+    let created = index.create_thread(title.into(), members, DateTime::now(), changes);
     assert_eq!(created.unwrap(), SaveOutcome::Saved);
     *changes.created.last().expect("created thread")
 }
@@ -600,7 +602,12 @@ fn created_topic_survives_reindexing() {
         ..Topic::default()
     };
     let topic = index
-        .create_topic("New topic".into(), blueprint.clone(), &mut changes)
+        .create_topic(
+            "New topic".into(),
+            blueprint.clone(),
+            DateTime::now(),
+            &mut changes,
+        )
         .unwrap();
     assert_eq!(changes.created, [topic]);
     assert!(changes.saved.is_empty());
@@ -633,7 +640,9 @@ fn created_topic_survives_reindexing() {
 /// vault-relative path and text.
 fn create_new(index: &mut Index, new: NewEntity) -> (Id, PathBuf, String) {
     let mut changes = Changes::default();
-    let id = index.create_new(new, &mut changes).unwrap();
+    let id = index
+        .create_new(new, DateTime::now(), &mut changes)
+        .unwrap();
     assert_eq!(changes.created, [id]);
     let entry = index.entry(&id).unwrap();
     let text = fs::read_to_string(&entry.path).unwrap();
@@ -671,7 +680,7 @@ fn a_new_record_comes_with_its_own_fields_but_not_the_core() {
         fields: serde_yaml_ng::from_str("{title: Other}").unwrap(),
         ..NewEntity::default()
     };
-    let refused = index.create_new(core, &mut Changes::default());
+    let refused = index.create_new(core, DateTime::now(), &mut Changes::default());
     assert!(matches!(refused, Err(Error::InvalidArgument { .. })));
 }
 
@@ -696,7 +705,7 @@ fn a_new_entity_takes_the_id_given_once() {
         )),
         "{text}"
     );
-    let again = index.create_new(new(), &mut Changes::default());
+    let again = index.create_new(new(), DateTime::now(), &mut Changes::default());
     assert!(matches!(again, Err(Error::InvalidArgument { .. })));
 
     fs::remove_dir_all(&root).ok();
@@ -723,7 +732,7 @@ fn a_new_document_comes_with_its_sender_but_joins_no_thread() {
         title: "Pickup".into(),
         ..NewEntity::default()
     };
-    let refused = index.create_new(member, &mut Changes::default());
+    let refused = index.create_new(member, DateTime::now(), &mut Changes::default());
     assert!(matches!(refused, Err(Error::InvalidArgument { .. })));
 
     fs::remove_dir_all(&root).ok();
@@ -958,7 +967,7 @@ fn new_refuses_other_types_and_unknown_references() {
             ..Default::default()
         };
         let mut changes = Changes::default();
-        match index.create_new(new, &mut changes) {
+        match index.create_new(new, DateTime::now(), &mut changes) {
             Err(Error::InvalidArgument { arg: got }) => assert_eq!(got, arg, "{title}"),
             other => panic!("{title}: {other:?}"),
         }
@@ -970,7 +979,7 @@ fn new_refuses_other_types_and_unknown_references() {
         linked_to: vec![Id::generate()],
         ..Default::default()
     };
-    let refused = index.create_new(unknown, &mut Changes::default());
+    let refused = index.create_new(unknown, DateTime::now(), &mut Changes::default());
     assert!(matches!(refused, Err(Error::InvalidArgument { ref arg }) if arg == "linked_to"));
     assert_eq!(index.all().len(), 3, "nothing written");
     for folder in [layout::TASKS, layout::TOPICS, layout::CREATED_EVENTS] {
@@ -1055,7 +1064,12 @@ fn thread_ops_refuse_non_threads_and_unknown_ids() {
     );
     let err = index.leave_thread(&ids[0], &Id::generate(), &mut changes);
     assert!(matches!(err, Err(Error::NotFound)));
-    let err = index.create_thread("T".into(), &[ids[0], Id::generate()], &mut changes);
+    let err = index.create_thread(
+        "T".into(),
+        &[ids[0], Id::generate()],
+        DateTime::now(),
+        &mut changes,
+    );
     assert!(matches!(err, Err(Error::NotFound)));
     assert!(changes.created.is_empty() && changes.saved.is_empty());
     assert_eq!(
@@ -1159,11 +1173,11 @@ fn deleting_a_topic_takes_it_out_of_its_members_first() {
     let mut index = Index::build(&root);
     let mut changes = Changes::default();
     let topic = index
-        .create_topic("P".into(), Topic::default(), &mut changes)
+        .create_topic("P".into(), Topic::default(), DateTime::now(), &mut changes)
         .unwrap();
     let joined = index.join_topic(&ids[0], &topic, &mut changes);
     assert_eq!(joined.unwrap(), SaveOutcome::Saved);
-    let created = index.create_thread("T".into(), &ids[1..3], &mut changes);
+    let created = index.create_thread("T".into(), &ids[1..3], DateTime::now(), &mut changes);
     assert_eq!(created.unwrap(), SaveOutcome::Saved);
     let thread = changes.created[0];
     // a thread file written before threads lost their own topics
@@ -1193,7 +1207,7 @@ fn deleting_a_topic_writes_nothing_unless_every_member_can_leave() {
     let mut index = Index::build(&root);
     let mut changes = Changes::default();
     let topic = index
-        .create_topic("P".into(), Topic::default(), &mut changes)
+        .create_topic("P".into(), Topic::default(), DateTime::now(), &mut changes)
         .unwrap();
     for id in &ids[0..2] {
         let joined = index.join_topic(id, &topic, &mut changes);
@@ -1239,14 +1253,16 @@ fn a_task_is_deleted_with_all_its_subtasks_or_not_at_all() {
             title: "Task".into(),
             ..NewEntity::default()
         };
-        index.create_new(new, &mut changes).unwrap()
+        index
+            .create_new(new, DateTime::now(), &mut changes)
+            .unwrap()
     };
     let parent = task(&mut index, None);
     let sub = task(&mut index, Some(parent));
     // Both in one thread, which their leaving dissolves.
     let mut changes = Changes::default();
     let members = [ids[0], parent, sub];
-    let created = index.create_thread("T".into(), &members, &mut changes);
+    let created = index.create_thread("T".into(), &members, DateTime::now(), &mut changes);
     assert_eq!(created.unwrap(), SaveOutcome::Saved);
     let thread = changes.created[0];
 
@@ -1455,6 +1471,7 @@ fn original_vault(title: &str) -> (PathBuf, Index, Document) {
         title.into(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     (root, index, doc)
 }
@@ -2361,6 +2378,7 @@ fn remote_properties_find_imported_entities() {
         "a.pdf".into(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     let attachment = index
         .create(attachment, Path::new("Attachments"), &mut changes)
@@ -2375,6 +2393,7 @@ fn remote_properties_find_imported_entities() {
         "Email".into(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     doc.set_date(DateTime::from_unix_millis(1_790_503_530_000));
     doc.set_content("Body\n".into());
@@ -2445,6 +2464,7 @@ fn scan_origins_name_the_files_imported_from_a_watch() {
             "Letter".into(),
             Vec::new(),
             FileFormat::Markdown,
+            DateTime::now(),
         );
         index
             .create(doc, Path::new("Scans"), &mut Changes::default())
@@ -2647,6 +2667,7 @@ fn conversations_are_written_and_read_back() {
         "What is due?".into(),
         Vec::new(),
         FileFormat::YAML,
+        DateTime::now(),
     );
     doc.add_link(linked);
     let mut changes = Changes::default();
@@ -2833,7 +2854,7 @@ fn a_file_not_imported_is_never_written_nor_linked_to() {
         },
         ..Default::default()
     };
-    let made = index.create_new(new, &mut changes);
+    let made = index.create_new(new, DateTime::now(), &mut changes);
     assert!(matches!(made, Err(Error::Unsupported { .. })));
     assert!(changes.saved.is_empty());
     assert_eq!(fs::read_to_string(&path).unwrap(), "Just text\n");
@@ -3093,7 +3114,7 @@ fn a_new_file_is_taken_away_and_made_again() {
     let mut index = Index::build(&root);
     let mut step = Changes::default();
     let topic = index
-        .create_topic("Move".into(), Topic::default(), &mut step)
+        .create_topic("Move".into(), Topic::default(), DateTime::now(), &mut step)
         .unwrap();
     let mut titled = Changes::default();
     let renamed = index.set_title(&topic, "Moving".into(), &mut titled);
@@ -3379,7 +3400,7 @@ fn a_changed_member_stops_the_whole_operation() {
     // Nor is a thread created around it.
     let files = fs::read_dir(root.join("Notes")).unwrap().count();
     let mut changes = Changes::default();
-    let created = index.create_thread("U".into(), &ids[1..3], &mut changes);
+    let created = index.create_thread("U".into(), &ids[1..3], DateTime::now(), &mut changes);
     assert_eq!(created.unwrap(), SaveOutcome::Conflict(ids[1]));
     assert!(changes.created.is_empty() && changes.saved.is_empty());
     assert_eq!(fs::read_dir(root.join("Notes")).unwrap().count(), files);
@@ -3911,6 +3932,7 @@ fn contact_vault(title: &str) -> (PathBuf, Index, Id) {
         title.into(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     let id = index
         .create(doc, Path::new(layout::CONTACTS), &mut Changes::default())
@@ -4042,6 +4064,7 @@ fn a_photo_follows_its_contacts_name_and_goes_to_the_trash_with_it() {
         "Ana".into(),
         Vec::new(),
         FileFormat::Markdown,
+        DateTime::now(),
     );
     let ana = index
         .create(doc, Path::new(layout::CONTACTS), &mut made)

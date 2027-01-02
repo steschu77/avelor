@@ -226,10 +226,11 @@ impl Item {
         answer: &str,
         level: AnalysisLevel,
         ctx: &Context,
+        now: DateTime,
     ) -> std::result::Result<(Lite, Option<Medium>), Text> {
         match self {
             Item::Email(email) => parse(answer, email.level(level), ctx, &email.title, email.date),
-            Item::Document(doc) => parse_document(answer, level, ctx, doc),
+            Item::Document(doc) => parse_document(answer, level, ctx, doc, now),
         }
     }
 }
@@ -649,6 +650,7 @@ fn ask(app: &mut App, job: Id, asked: Asked) {
 /// logged whole with the model's reasoning, at debug level
 /// (`development.md#diagnosis`). Ignored if the run is gone (stopped).
 fn on_answer(app: &mut App, job: Id, asked: Asked, result: Result<ChatResponse>) {
+    let now = app.now();
     let Some(run) = app.analysis.runs.get_mut(&job) else {
         return;
     };
@@ -659,7 +661,7 @@ fn on_answer(app: &mut App, job: Id, asked: Asked, result: Result<ChatResponse>)
     let (id, attempt, account) = (ask.id, ask.attempt, ai.account);
     let found = match result {
         Ok(response) => {
-            let found = item.parse(&response.text, level, &run.context);
+            let found = item.parse(&response.text, level, &run.context, now);
             let (text, thinking) = (&response.text, &response.thinking);
             log::debug!(
                 "Analysis {job}: {id} by {}, {level:?}, attempt {attempt}, found: {found:?}, text: {text:?}, reasoning: {thinking:?}",
@@ -850,7 +852,7 @@ fn write_medium(
         Item::Document(_) => texts::filled("analysis.chat_title.document", &args),
     };
     let title = plain_title(&title, CHAT_TITLE_CHARS);
-    let messages = medium_messages(medium, &by.model, by.account, DateTime::now());
+    let messages = medium_messages(medium, &by.model, by.account, app.now());
     match chat::create(app, title, messages, Some(id), chat) {
         Ok(_) => Ok(Some(medium.tasks.len())),
         Err(e) => {

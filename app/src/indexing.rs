@@ -6,6 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use av_store::catalog::{CachedFile, Catalog, Words};
 use av_utils::cancel::Cancel;
+use av_utils::datetime::Date;
 use av_utils::error::Result;
 use av_utils::id::Id;
 use av_vault::vault::{self, FileText, IndexControl, IndexEvent};
@@ -92,6 +93,9 @@ struct VaultInfo {
     name: String,
     path: String,
     total: usize,
+    /// The day its clock is set to (`clock`), `YYYY-MM-DD`; `null`: the
+    /// system's.
+    today: Option<String>,
 }
 
 impl App {
@@ -158,11 +162,13 @@ impl App {
         let mut step = None;
         match &event {
             IndexEvent::Start { name, path, total } => {
+                let today = self.clock_day().map(Date::as_iso8601);
                 let vault = VaultInfo {
                     state: VaultState::Indexing,
                     name: name.clone(),
                     path: path.clone(),
                     total: *total,
+                    today,
                 };
                 self.post_event("vault", &vault);
                 let label = Text::new("indexing.label").arg("path", path.as_str());

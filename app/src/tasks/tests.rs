@@ -403,7 +403,14 @@ fn a_google_task_becomes_a_task_that_snapshots_like_it() -> Result<()> {
         notes: Some(notes.into()),
         ..google_task()
     };
-    let made = task_entity(&remote, id(LIST), None, connected(), "list1");
+    let made = task_entity(
+        &remote,
+        id(LIST),
+        None,
+        connected(),
+        "list1",
+        DateTime::now(),
+    );
     let fields = fields_of(&made);
     assert_eq!(fields, from_google(&remote));
     assert_eq!(fields.notes, notes, "Google's notes come back as they were");

@@ -360,6 +360,7 @@ pub(super) fn event_entity(
     calendar: Id,
     account: Id,
     remote_calendar_id: &str,
+    now: DateTime,
 ) -> Document {
     let fields = from_google(remote);
     let snapshot = calendar_sync::snapshot(&to_google(&fields));
@@ -376,6 +377,7 @@ pub(super) fn event_entity(
         String::new(),
         Vec::new(),
         FileFormat::Markdown,
+        now,
     );
     apply_to(&fields, &mut doc);
     take_guests(&mut doc, remote);

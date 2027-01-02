@@ -372,7 +372,14 @@ fn nest(doc: &mut Document, parent: Option<Id>) {
 fn create(app: &mut App, sync: &TaskListSync, remote: &GoogleTask) -> Result<()> {
     let parent = remote.parent.as_deref();
     let parent = parent.and_then(|id| find_task(app, sync.account, id));
-    let doc = task_entity(remote, sync.list, parent, sync.account, &sync.source);
+    let doc = task_entity(
+        remote,
+        sync.list,
+        parent,
+        sync.account,
+        &sync.source,
+        app.now(),
+    );
     let folder = tasks_folder(app, sync.list);
     app.edit(|index, changes| index.create(doc, &folder, changes))?;
     Ok(())

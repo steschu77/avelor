@@ -183,7 +183,7 @@ fn pages_become_one_document() {
     };
     let pages = [page("# Bill"), second];
 
-    let doc = scan_document(Some(watch), "  ", &[], &pages);
+    let doc = scan_document(Some(watch), "  ", &[], &pages, DateTime::now());
     assert_eq!((doc.title(), doc.shown_title().as_ref()), ("", "Bill"));
     assert_eq!(doc.date(), Some(first));
     assert_eq!(doc.content(), "# Bill\n\nPage two\n");
@@ -197,9 +197,9 @@ fn pages_become_one_document() {
         [sub.clone(), "scan_0807.jpg".into()]
     );
 
-    let doc = scan_document(Some(watch), " Taxes ", &[], &pages);
+    let doc = scan_document(Some(watch), " Taxes ", &[], &pages, DateTime::now());
     assert_eq!(doc.title(), "Taxes", "the title given, trimmed");
-    let doc = scan_document(Some(watch), "", &[], &[page("")]);
+    let doc = scan_document(Some(watch), "", &[], &[page("")], DateTime::now());
     assert_eq!(doc.title(), "");
     assert_eq!(doc.shown_title(), "scan_0806", "the first file's name");
 }

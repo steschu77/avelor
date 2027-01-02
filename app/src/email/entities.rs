@@ -113,8 +113,8 @@ pub(super) fn attachment_entity(to: &AttachedTo) -> Document {
         String::new(),
         Vec::new(),
         FileFormat::Markdown,
+        to.date,
     );
-    doc.set_date(to.date);
     doc.set_attached_to(to.email);
     doc
 }
@@ -161,8 +161,8 @@ pub(super) fn email_entity(remote: Remote, topics: Vec<Id>, email: Downloaded) -
         String::new(),
         topics,
         FileFormat::Markdown,
+        email.date,
     );
-    doc.set_date(email.date);
     doc.set_content(email.body);
     doc
 }

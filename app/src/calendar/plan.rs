@@ -69,6 +69,7 @@ pub(super) fn calendar_entity(app: &mut App, account: Id, source: &CalendarSourc
         source.name.clone(),
         Vec::new(),
         FileFormat::YAML,
+        app.now(),
     );
     app.edit(|index, changes| index.create(doc, Path::new(layout::CALENDAR), changes))
 }

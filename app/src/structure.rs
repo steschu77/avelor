@@ -9,7 +9,6 @@
 //! a type, a task's field -- answers with the entities it wrote and those it
 //! skipped instead.
 
-use av_utils::datetime::DateTime;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
 use av_vault::change::{Change, Link, Membership, TaskChange};
@@ -28,9 +27,10 @@ use crate::{calendar, tasks};
 /// beside its first member (`panel.md#structural-edits`).
 pub fn create_thread(app: &mut App, req: Req, title: String, members: Vec<Id>) {
     let mut created = None;
+    let now = app.now();
     let step = Text::new("undo.create_thread").arg("title", title.clone());
     let result = app.step(&req, step, |index, changes| {
-        let outcome = index.create_thread(title, &members, changes);
+        let outcome = index.create_thread(title, &members, now, changes);
         created = changes.created.first().copied();
         outcome
     });
@@ -62,7 +62,10 @@ pub fn create_entity(app: &mut App, req: Req, mut new: NewEntity) {
         app.new_entries.opened(id);
     }
     new.id = Some(id);
-    let created = app.step(&req, step, |index, changes| index.create_new(new, changes));
+    let now = app.now();
+    let created = app.step(&req, step, |index, changes| {
+        index.create_new(new, now, changes)
+    });
     if created.is_err() {
         app.new_entries.refused(&id);
     }
@@ -104,8 +107,9 @@ pub fn duplicate_entity(app: &mut App, req: Req, new: NewCopy) {
     };
     let id = copy.id;
     app.new_entries.opened(id);
+    let now = app.now();
     let made = app.step(&req, step, |index, changes| {
-        index.duplicate(&new.id, copy, changes)
+        index.duplicate(&new.id, copy, now, changes)
     });
     if made.is_err() {
         app.new_entries.refused(&id);
@@ -136,8 +140,9 @@ pub(crate) struct TopicChange {
 /// `Topics/`.
 pub fn create_topic(app: &mut App, req: Req, new: NewTopic) {
     let step = Text::new("undo.create_topic").arg("title", new.title.clone());
+    let now = app.now();
     let created = app.step(&req, step, |index, changes| {
-        index.create_topic(new.title, new.topic, changes)
+        index.create_topic(new.title, new.topic, now, changes)
     });
     let id = created.as_ref().ok().copied();
     answer(app, req, created.map(|_| SaveOutcome::Saved), id);
@@ -291,7 +296,7 @@ pub fn edit_entities(app: &mut App, req: Req, mut ids: Vec<Id>, change: Change) 
         _ => None,
     };
     let list_kept = list.is_some_and(|list| tasks::read_only(app, &list));
-    let now = DateTime::now();
+    let now = app.now();
     let (locked, ids): (Vec<Id>, Vec<Id>) = ids
         .into_iter()
         .partition(|id| list_kept || app.kept_by_google(id, Some(&change)).is_some());

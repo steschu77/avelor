@@ -332,7 +332,13 @@ fn create_event(
     instances: &[GoogleEvent],
     remote_calendar_id: &str,
 ) -> Result<()> {
-    let mut doc = event_entity(remote, sync.calendar, sync.account, remote_calendar_id);
+    let mut doc = event_entity(
+        remote,
+        sync.calendar,
+        sync.account,
+        remote_calendar_id,
+        app.now(),
+    );
     take_exceptions(&mut doc, instances);
     let folder = events_folder(app, sync.calendar);
     app.edit(|index, changes| index.create(doc, &folder, changes))?;

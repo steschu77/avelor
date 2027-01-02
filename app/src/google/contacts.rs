@@ -584,6 +584,7 @@ fn write_import(
     let known = imported(app, account);
     let n = create.len() + merge.len() + unlink.len() + trash.len();
     let step = Text::new("undo.contacts_import").arg("n", n);
+    let now = app.now();
     let written = app.step(&req, step, |index, changes| {
         let mut done = Imported::default();
         let folder = Path::new(layout::CONTACTS);
@@ -594,7 +595,7 @@ fn write_import(
                 continue;
             }
             let photo = new.photo.as_ref().and_then(|url| photos.remove(url));
-            match new_contact(account, new) {
+            match new_contact(account, new, now) {
                 Some(doc) => match index.create(doc, folder, changes) {
                     Ok(id) => {
                         done.created += 1;
@@ -712,7 +713,7 @@ fn take_photo(index: &mut Index, changes: &mut Changes, id: &Id, photo: Option<V
 
 // ----------------------------------------------------------------------------
 /// The entity of a new contact, or none without a name.
-fn new_contact(account: Id, new: NewContact) -> Option<Document> {
+fn new_contact(account: Id, new: NewContact, now: DateTime) -> Option<Document> {
     let NewContact {
         resource,
         etag,
@@ -740,7 +741,7 @@ fn new_contact(account: Id, new: NewContact) -> Option<Document> {
         ..Roles::default()
     };
     let source = Source::Remote(remote);
-    let mut doc = Document::create(roles, source, title, Vec::new(), FileFormat::Markdown);
+    let mut doc = Document::create(roles, source, title, Vec::new(), FileFormat::Markdown, now);
     if !text.trim().is_empty() {
         doc.set_content(text);
     }

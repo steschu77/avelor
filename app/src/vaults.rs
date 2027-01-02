@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(h.app.config.vault(), Some(&*root));
 
         let vault = events(&sent, "vault");
-        let opened = |state| json!({ "state": state, "name": "vault", "path": path, "total": 2 });
+        let opened = |state| json!({ "state": state, "name": "vault", "path": path, "total": 2, "today": null });
         assert_eq!(vault.len(), 2, "{sent:?}");
         assert_eq!(vault[0]["data"], opened("indexing"));
         assert_eq!(vault[1]["data"], opened("open"));

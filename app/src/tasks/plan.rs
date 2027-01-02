@@ -52,6 +52,7 @@ pub(super) fn list_entity(app: &mut App, account: Id, source: &TaskListSource) -
         source.name.clone(),
         Vec::new(),
         FileFormat::YAML,
+        app.now(),
     );
     app.edit(|index, changes| index.create(doc, Path::new(layout::TASKS), changes))
 }

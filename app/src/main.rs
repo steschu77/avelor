@@ -18,6 +18,7 @@ mod blueprints;
 mod calendar;
 mod catalog;
 mod chat;
+mod clock;
 mod close;
 mod commands;
 mod config;
@@ -94,6 +95,7 @@ fn run(folders: &Folders) -> Result<()> {
         config.set_session_vault(std::path::absolute(vault)?);
     }
     config.set_lessons(args.lessons);
+    config.set_session_day(args.today);
 
     if window::run(folders, config)? {
         kept::remove(folders);

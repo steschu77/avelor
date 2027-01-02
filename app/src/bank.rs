@@ -553,11 +553,11 @@ fn write_statement(
     let source = Source::Import(origin);
     let args = [("account", account.title.as_str()), ("period", &period)];
     let title = texts::filled("bank.statement_title", &args);
-    let mut doc = Document::create(roles, source, title, Vec::new(), FileFormat::YAML);
-    doc.set_date(DateTime {
+    let date = DateTime {
         date: first,
         time: Time::new(0).ok(),
-    });
+    };
+    let doc = Document::create(roles, source, title, Vec::new(), FileFormat::YAML, date);
     let folder = Path::new(layout::BANK_ACCOUNTS);
     app.edit(|index, changes| index.create(doc, folder, changes))
         .map_err(|e| {
