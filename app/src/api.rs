@@ -12,7 +12,7 @@ use crate::protocol::Req;
 use crate::sys::WindowStep;
 use crate::texts::Text;
 use crate::vaults::{open_vault, vaults_in};
-use crate::{commands, settings};
+use crate::{ai, commands, settings};
 
 // ----------------------------------------------------------------------------
 /// `ready` (`api.md#vault-cmds`). The config set aside at start is
@@ -44,6 +44,7 @@ pub fn ready(app: &mut App, req: Req) {
         "me": app.config.me(),
         "vaults_in": vaults_in(),
         "env_keys": app.env_keys.meta(),
+        "proposed_models": ai::proposed_models(),
         "needs": commands::needs(),
         "lessons": app.config.take_lessons(),
     }));

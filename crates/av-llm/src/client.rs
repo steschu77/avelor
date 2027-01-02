@@ -17,7 +17,7 @@ use av_utils::error::{Error, Result};
 use serde_json::Value;
 
 use crate::types::{Auth, ChatRequest, ChatResponse, FileData, ModelInfo, Part, Provider, Role};
-use crate::usage::{Ledger, Price, list_price};
+use crate::usage::{Ledger, Price, list_price, matches_id};
 use crate::{anthropic, gemini, mistral, ollama, openai};
 
 /// Limits each phase of a chat request, waiting for the first byte
@@ -106,6 +106,14 @@ impl Client {
     pub fn price(&self, model: &str) -> Option<Price> {
         let local = self.provider == Provider::Ollama && is_loopback(&self.base_url);
         list_price(self.provider, model).or(local.then_some(Price::FREE))
+    }
+
+    // ------------------------------------------------------------------------
+    /// Whether `model` is the one proposed of its provider
+    /// (`ProviderSpec::proposed`), under its name or a dated version's.
+    pub fn proposes(&self, model: &str) -> bool {
+        let proposed = self.provider.spec().proposed;
+        proposed.is_some_and(|id| matches_id(model, id))
     }
 
     // ------------------------------------------------------------------------

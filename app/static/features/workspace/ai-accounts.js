@@ -25,7 +25,7 @@ import {
   checkFieldEdit, endFieldEdit, fillPenField, forgetFieldEdits, isFieldChecking, penField, resumeFieldEdit,
 } from '../../ui/field.js';
 import {
-  AI_PROVIDERS, CLASSIFICATIONS, aiHost, aiModelOf, aiPickerWithHint, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitReached, isAiAccount,
+  AI_PROVIDERS, CLASSIFICATIONS, aiHost, aiModelOf, aiPickerWithHint, aiPrice, aiProvider, aiRunsHere, aiTitle, aiUsd, aiLimitOf, aiLimitReached, isAiAccount,
 } from './models.js';
 import { accountError, setAccountError, accountErrorText, accountFooter } from './accounts.js';
 import { aiOffer } from './ai-offer.js';
@@ -314,7 +314,7 @@ function noProvider() {
       render();
     },
   });
-  el.append(offer.el, newEl('div', 'page-text', t('models.none_yet')));
+  el.append(offer.el);
   return { el, fill: () => {}, sending: offer.sending };
 }
 
@@ -547,8 +547,8 @@ function aiSpendStat(id) {
       editTitle: t('accounts.change_limit'),
       hint: aiLimitReached(account) ? t('accounts.limit_reached') : t('accounts.limit_stops'),
       onSave: value => {
-        const amount = value === '' ? null : Number(value.replace(',', '.').replace(/^\$/, ''));
-        if (amount !== null && !(amount > 0)) {
+        const amount = aiLimitOf(value);
+        if (amount === undefined) {
           resumeFieldEdit(id, 'spend_limit', t('accounts.limit_invalid'));
           render();
           return;

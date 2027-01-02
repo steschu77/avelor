@@ -29,6 +29,9 @@ export const store = createStore({
   // environment variable its key may come from, and that key's ends, null
   // if it isn't set (`ready`, accounts.md#env-keys)
   env_keys: {},
+  // per key provider the model the AI offer proposes, `{ id, price }`
+  // (`ready`, accounts.md#ai-offer)
+  proposed_models: {},
   // the commands that need a vault, and those that need it read (`ready`,
   // `canRun`)
   needs: { vault: [], indexed: [] },

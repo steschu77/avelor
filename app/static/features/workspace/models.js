@@ -69,6 +69,14 @@ export function aiLimitReached(account) {
   return account?.spend_limit != null && (account.spent?.cost ?? 0) >= account.spend_limit;
 }
 
+// The monthly limit typed as `text`, in USD: null for none, undefined if it
+// isn't an amount above 0.
+export function aiLimitOf(text) {
+  const typed = text.trim().replace(/^\$/, '').replace(',', '.');
+  if (!typed) return null;
+  return Number(typed) > 0 ? Number(typed) : undefined;
+}
+
 // Whether any AI account offers a model to pick.
 export function aiAnyOffered() {
   return [...accounts.values()].some(a => isAiAccount(a) && a.offered?.length);

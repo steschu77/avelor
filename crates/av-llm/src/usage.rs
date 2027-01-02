@@ -321,7 +321,7 @@ pub fn list_price(provider: Provider, model: &str) -> Option<Price> {
 // ----------------------------------------------------------------------------
 /// `model` is `id`, a dated version of it (`id-20251001`, `id-2025-08-07`)
 /// or `id-latest`.
-fn matches_id(model: &str, id: &str) -> bool {
+pub(crate) fn matches_id(model: &str, id: &str) -> bool {
     let Some(rest) = model.strip_prefix(id) else {
         return false;
     };

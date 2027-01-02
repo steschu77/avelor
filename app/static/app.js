@@ -129,7 +129,7 @@ store.subscribe(state => state.vault_state, vault_state => {
 // opening wasn't shown), Google's client, the language, the zoom, who the
 // user is, where a new vault goes, what the commands need, and whether the
 // lessons start (`--lessons`).
-rpcCall('ready').then(({ vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs, lessons }) => {
-  store.setState({ welcome: !vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, needs });
+rpcCall('ready').then(({ vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, proposed_models, needs, lessons }) => {
+  store.setState({ welcome: !vault, unfinished, google_client, language, zoom, me, vaults_in, env_keys, proposed_models, needs });
   if (lessons) startLessons();
 });

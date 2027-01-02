@@ -5,15 +5,25 @@
 
 import { newEl, placeChildren } from '../../core/dom.js';
 import { rpcCall } from '../../core/rpc.js';
-import { t } from '../../core/text.js';
+import { parts, t } from '../../core/text.js';
+import { store } from '../../model/state.js';
 import { noteCheck } from '../../ui/check.js';
 import { iconEl } from '../../ui/icons.js';
+import { accSeg, setSeg } from '../../ui/segmented.js';
 import { dropBox, showMenu } from '../../ui/menu.js';
 import { notice } from '../../ui/page.js';
 import { openLink } from '../selection.js';
-import { aiModelIsLocal, aiProvider } from './models.js';
+import { AI_PROVIDERS, aiLimitOf, aiModelIsLocal, aiPrice, aiProvider } from './models.js';
 
 const GET_OLLAMA = 'https://ollama.com/download';
+// Where a provider gives out its keys.
+const GET_KEY = {
+  anthropic: 'https://platform.claude.com/settings/keys',
+  openai: 'https://platform.openai.com/api-keys',
+  mistral: 'https://console.mistral.ai/api-keys',
+  gemini: 'https://aistudio.google.com/apikey',
+};
+const LIMIT = '10'; // USD a month, filled in
 
 // ----------------------------------------------------------------------------
 // the example: a letter, and what becomes of it without and with AI: `is`,
@@ -111,11 +121,12 @@ function failure(e) {
 
 // ----------------------------------------------------------------------------
 // On this PC: the models Ollama has here, one picked for the analysis and the
-// questions, one for scans. Each way is `{ el, open, fill, usable, reads,
-// picked, leaves }`: what shows once it is chosen, `usable()` whether there is
-// anything to use, `reads()` whether scans are read, `picked()` what Use AI
-// sends (null while something is missing), `leaves` what leaves this PC.
-// `changed` is called after each change.
+// questions, one for scans. Each way is `{ el, open, fill, usable, missing,
+// reads, answer, leaves }`: what shows once it is chosen, `usable()` whether
+// there is anything to use, `missing()` what is still to do before Use AI, or
+// null, `reads()` whether scans are read, `answer()`
+// what Use AI sets up, `{ connect, limit, chat, scans }`, and `leaves()` what
+// leaves this PC. `changed` is called after each change.
 
 function localWay(changed) {
   const ollama = aiProvider('ollama');
@@ -192,9 +203,131 @@ function localWay(changed) {
     open: () => {
       if (!usable()) look();
     },
+    missing: () => (chat && scans !== undefined ? null : t('ai.offer.pick_first')),
     reads: () => scans !== null,
-    picked: () => (chat && scans !== undefined ? { connect: { provider: ollama.kind }, chat, scans } : null),
-    leaves: t('ai.offer.local_leaves'),
+    answer: () => ({ connect: { provider: ollama.kind }, limit: null, chat, scans }),
+    leaves: () => t('ai.offer.local_leaves'),
+  };
+}
+
+// ----------------------------------------------------------------------------
+// With a provider's key: one small, cheap model for everything, the
+// provider's `proposed` one until the user changes it, within a limit.
+
+// What keeps the answer from being sent, in words the page has.
+class OfferError extends Error {}
+
+function keyWay(changed) {
+  const kinds = AI_PROVIDERS.filter(({ local }) => !local);
+  let kind = kinds[0].kind;
+  const typed = {}; // provider -> the key typed
+  const picked = {}; // provider -> the model picked instead of the proposed one
+  let listed = null; // { kind, key, models }, as they were asked for last
+  let asking = false;
+
+  const typedKey = () => (typed[kind] ?? '').trim();
+  const envKey = () => store.getState().env_keys[kind];
+  const hasKey = () => Boolean(typedKey() || envKey()?.key);
+  // The models the key has; the environment's is taken without a typed one.
+  const list = async () => {
+    const ask = { kind, key: typedKey() };
+    if (listed?.kind === ask.kind && listed.key === ask.key) return listed.models;
+    const args = ask.key ? { provider: kind, key: ask.key } : { provider: kind };
+    const { models } = await rpcCall('check_ai', args, { channel: 'check_ai' });
+    listed = { ...ask, models };
+    return models;
+  };
+
+  const input = newEl('input', 'form-input ai-offer__key');
+  input.type = 'password';
+  input.setAttribute('aria-label', t('accounts.key'));
+  input.addEventListener('input', () => {
+    typed[kind] = input.value;
+    changed();
+  });
+  const where = buttonEl('btn btn--ghost', t('ai.offer.where_key'), () => openLink(GET_KEY[kind]));
+  const fromEnv = newEl('span', 'note');
+  const limit = newEl('input', 'form-input ai-offer__limit');
+  limit.inputMode = 'decimal';
+  limit.value = LIMIT;
+  limit.setAttribute('aria-label', t('accounts.spend_limit'));
+  limit.addEventListener('input', () => changed());
+  const amount = newEl('span');
+  amount.append('$', limit);
+  const model = newEl('span', 'mono');
+  const price = newEl('span', 'note');
+  const change = buttonEl('btn btn--ghost', t('ai.offer.change'), async ev => {
+    ev.stopPropagation();
+    const of = kind;
+    asking = true;
+    changed();
+    let models = null;
+    let error = null;
+    try {
+      models = await list();
+    } catch (e) {
+      error = failure(e);
+    }
+    asking = false;
+    changed(error);
+    if (!models || kind !== of) return;
+    showMenu(change, models.map(one => ({
+      label: one.id, hint: aiPrice(one.price), checked: picked[of] ? one.id === picked[of].id : one.proposed,
+      run: () => {
+        picked[of] = one;
+        changed();
+      },
+    })), { matchWidth: false });
+  });
+  const shownModel = () => picked[kind] ?? store.getState().proposed_models[kind] ?? { id: '', price: null };
+
+  const providers = accSeg(t('ai.offer.provider'), kinds.map(one => [one.kind, one.name]), kind, to => {
+    kind = to;
+    changed();
+  });
+  const el = newEl('div', 'ai-offer__way');
+  const form = newEl('div', 'form-grid');
+  el.append(form);
+  form.append(
+    ...formRow(t('ai.offer.provider'), providers),
+    ...formRow(t('accounts.key'), input, where, fromEnv),
+    ...formRow(t('accounts.spend_limit'), ...parts('accounts.per_month', { amount })),
+    ...formRow(t('accounts.model'), model, price, change),
+  );
+
+  return {
+    el,
+    open: () => input.focus({ preventScroll: true }),
+    fill: () => {
+      const env = envKey();
+      const shown = shownModel();
+      setSeg(providers, kind);
+      if (input.value !== (typed[kind] ?? '')) input.value = typed[kind] ?? '';
+      input.placeholder = aiProvider(kind).placeholder;
+      fromEnv.hidden = !env?.key || Boolean(typedKey());
+      fromEnv.textContent = env?.key ? t('ai.offer.env_key', { key: env.key, variable: env.variable }) : '';
+      model.textContent = shown.id;
+      price.textContent = t('ai.offer.price', { price: aiPrice(shown.price) });
+      change.disabled = asking || !hasKey();
+      change.title = hasKey() ? '' : t('ai.enter_key');
+    },
+    usable: () => true,
+    missing: () => (hasKey() ? null : t('ai.enter_key')),
+    reads: () => true,
+    answer: async () => {
+      const spend = aiLimitOf(limit.value);
+      if (spend === undefined) throw new OfferError(t('accounts.limit_invalid'));
+      const key = typedKey();
+      const provider = kind;
+      const proposed = shownModel().id;
+      const models = await list();
+      // The one picked may be another key's.
+      const use = picked[provider] ? models.find(({ id }) => id === proposed) : models.find(one => one.proposed);
+      if (!use) throw new OfferError(t('ai.offer.not_listed', { model: proposed }));
+      if (spend !== null && !use.price) throw new OfferError(t('ai.unpriced_under_limit', { model: use.id }));
+      return { connect: key ? { provider, key } : { provider }, limit: spend, chat: use.id, scans: use.id };
+    },
+    leaves: () => t('ai.offer.key_leaves', { name: aiProvider(kind).name, sealed: t('class.name.sealed') }),
   };
 }
 
@@ -209,11 +342,11 @@ export function aiOffer({ done }) {
   let sending = false;
   let failed = null;
 
-  const changed = () => {
-    failed = null;
+  const changed = (error = null) => {
+    failed = error;
     fill();
   };
-  const ways = { local: localWay(changed) };
+  const ways = { local: localWay(() => changed()), key: keyWay(changed) };
   const choice = (id, icon, name, ...notes) => {
     const tile = buttonEl('tile ai-offer__choice', undefined, () => {
       chosen = id;
@@ -225,6 +358,7 @@ export function aiOffer({ done }) {
   };
   const tiles = [
     choice('local', '#i-lock-closed', t('ai.offer.local'), t('ai.offer.local_note'), t('ai.offer.local_cost')),
+    choice('key', '#i-cloud', t('ai.offer.key'), t('ai.offer.key_note'), t('ai.offer.key_cost')),
   ];
   const choices = newEl('div', 'ai-offer__choices');
   choices.append(...tiles.map(([, tile]) => tile));
@@ -241,24 +375,24 @@ export function aiOffer({ done }) {
   buttons.append(use);
 
   // The account comes first, so that nothing is picked of one that isn't
-  // there.
+  // there, and its limit before anything can use it.
   async function useAi() {
-    const { connect, chat, scans } = ways[chosen].picked();
     sending = true;
     changed();
     let account = null;
     let wrong = null;
     try {
+      const { connect, limit, chat, scans } = await ways[chosen].answer();
       ({ id: account } = await rpcCall('connect_ai', connect, { channel: 'connect_ai' }));
       const offered = [...new Set([chat, scans].filter(Boolean))];
-      await rpcCall('set_ai_settings', { account, offered });
+      await rpcCall('set_ai_settings', { account, offered, spend_limit: limit });
       await rpcCall('set_vault_settings', {
         chat_model: { account, model: chat },
         reading: scans ? { auto, model: { account, model: scans } } : { auto: false },
         analysis: { level: 'medium', auto, model: { account, model: chat } },
       });
     } catch (e) {
-      wrong = failure(e);
+      wrong = e instanceof OfferError ? e.message : failure(e);
     }
     sending = false;
     if (account) done(account, wrong);
@@ -276,13 +410,13 @@ export function aiOffer({ done }) {
     const way = ways[chosen];
     if (!way) return;
     way.fill();
-    const picked = way.picked();
+    const missing = way.missing();
     const text = way.reads() ? t('ai.offer.by_itself') : t('ai.offer.by_itself_no_scans');
     byItself.fill(auto, text, text);
-    leaves.textContent = way.leaves;
+    leaves.textContent = way.leaves();
     error.textContent = failed ?? '';
-    use.disabled = sending || !picked;
-    use.title = picked ? '' : t('ai.offer.pick_first');
+    use.disabled = sending || Boolean(missing);
+    use.title = missing ?? '';
     placeChildren(part, [way.el, ...(way.usable() ? [byItself.el, leaves, ...(failed ? [error] : []), buttons] : [])]);
   }
 

@@ -3,7 +3,9 @@
 //! using an account cost (`account_used`). The accounts themselves:
 //! `ai::accounts`.
 
-use av_llm::{Client, Provider};
+use std::collections::BTreeMap;
+
+use av_llm::{Client, PROVIDERS, Provider};
 use av_utils::cancel::Cancel;
 use av_utils::error::{Error, Result};
 use av_utils::id::Id;
@@ -51,6 +53,8 @@ struct ModelEntry {
     /// Whether it reads images, scans among them; `None` if the provider
     /// doesn't tell.
     images: Option<bool>,
+    /// The AI offer's, of its provider's (`Client::proposes`).
+    proposed: bool,
 }
 
 // ----------------------------------------------------------------------------
@@ -69,6 +73,28 @@ struct Models {
 }
 
 // ----------------------------------------------------------------------------
+/// The model the AI offer proposes of a key provider, as `ready` tells it.
+#[derive(Serialize)]
+pub struct Proposed {
+    id: &'static str,
+    price: Option<PriceEntry>,
+}
+
+// ----------------------------------------------------------------------------
+/// Per key provider (`anthropic`, ...) the model proposed of it: the page shows
+/// it with its price before there is a key to list the models with.
+pub fn proposed_models() -> BTreeMap<&'static str, Proposed> {
+    (PROVIDERS.iter())
+        .filter_map(|spec| {
+            let id = spec.proposed?;
+            let price = Client::new(spec.provider, None).price(id);
+            let price = price.map(PriceEntry::from);
+            Some((spec.key, Proposed { id, price }))
+        })
+        .collect()
+}
+
+// ----------------------------------------------------------------------------
 /// The models `client` can chat with, priced for the page.
 fn list_models_of(client: &Client, cancel: &Cancel) -> Result<Vec<ModelEntry>> {
     let models = client.models(cancel)?;
@@ -76,6 +102,7 @@ fn list_models_of(client: &Client, cancel: &Cancel) -> Result<Vec<ModelEntry>> {
         .into_iter()
         .map(|model| ModelEntry {
             price: client.price(&model.id).map(PriceEntry::from),
+            proposed: client.proposes(&model.id),
             id: model.id,
             name: model.name,
             context_window: model.context_window,
@@ -541,6 +568,23 @@ mod tests {
 
         let sent = h.call("check_ai", json!({ "provider": "openai" }));
         assert_eq!(shown(&sent[0]["err"]["text"]), "Enter the API key.");
+    }
+
+    // ------------------------------------------------------------------------
+    #[test]
+    fn a_proposed_model_has_a_price_and_is_found_by_a_dated_id() {
+        let proposed = proposed_models();
+        assert_eq!(
+            proposed.keys().copied().collect::<Vec<_>>(),
+            ["anthropic", "gemini", "mistral", "openai"]
+        );
+        // A spend limit refuses a model without one.
+        assert!(proposed.values().all(|model| model.price.is_some()));
+        let client = |provider| Client::new(provider, None);
+        assert!(client(Provider::Anthropic).proposes("claude-haiku-5-5"));
+        assert!(client(Provider::Anthropic).proposes("claude-haiku-5-5-20261001"));
+        assert!(!client(Provider::Anthropic).proposes("claude-haiku-5"));
+        assert!(!client(Provider::Ollama).proposes("claude-haiku-5-5"));
     }
 
     // ------------------------------------------------------------------------

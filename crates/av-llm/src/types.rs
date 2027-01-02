@@ -96,6 +96,10 @@ pub struct ProviderSpec {
     pub uploads: bool,
     /// Whether it reads a PDF sent inline; every provider reads images.
     pub pdf: bool,
+    /// The small, cheap model the AI offer proposes for everything
+    /// (accounts.md#ai-offer): one that reads images and PDFs, with a known
+    /// price. None where the user's own computer decides.
+    pub proposed: Option<&'static str>,
     /// How the key is sent, if the account has one.
     pub(crate) auth: Auth,
     /// Headers every request carries.
@@ -115,6 +119,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         variable: Some("ANTHROPIC_API_KEY"),
         uploads: true,
         pdf: true,
+        proposed: Some("claude-haiku-5-5"),
         auth: Auth::Header("x-api-key"),
         headers: &[("anthropic-version", "2023-06-01")],
     },
@@ -128,6 +133,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         variable: Some("OPENAI_API_KEY"),
         uploads: true,
         pdf: true,
+        proposed: Some("gpt-6-luna"),
         auth: Auth::Bearer,
         headers: &[],
     },
@@ -141,6 +147,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         variable: Some("MISTRAL_API_KEY"),
         uploads: true,
         pdf: true,
+        proposed: Some("mistral-small-latest"),
         auth: Auth::Bearer,
         headers: &[],
     },
@@ -156,6 +163,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         variable: Some("GEMINI_API_KEY"),
         uploads: true,
         pdf: true,
+        proposed: Some("gemini-3.8-flash"),
         auth: Auth::Header("x-goog-api-key"),
         headers: &[],
     },
@@ -169,6 +177,7 @@ pub const PROVIDERS: [ProviderSpec; 5] = [
         variable: None,
         uploads: false,
         pdf: false,
+        proposed: None,
         auth: Auth::Bearer,
         headers: &[],
     },

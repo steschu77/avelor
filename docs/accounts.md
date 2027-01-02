@@ -446,15 +446,23 @@ long as the vault has no AI provider (`features/workspace/ai-offer.js`,
   one fits, it is picked. Scans can stay without text, and do where no model
   reads them. Without Ollama or a model it says what to do, with Get Ollama…
   and Look again.
+- **With a provider's key**: the provider, its key (or the environment's,
+  `#env-keys`), where its keys are given out, a spend limit, $10 a month until
+  changed, none if emptied, and one model for everything: the small, cheap one
+  proposed of each provider (`ProviderSpec::proposed`; `ready` tells its price,
+  so it shows before there is a key), or another of the key's through Change….
+  A proposed model reads images and PDFs and has a known price, which a limit
+  needs (`#model-choice`). Use AI lists the key's models first (`check_ai`):
+  with a key refused, or a model the key doesn't have, nothing is stored.
 - **Read and analyse what comes in by itself**, ticked: Auto-read, if scans
   are read, and Auto-analysis.
 
-Use AI sends `connect_ai`, `set_ai_settings` with the models offered, then
-`set_vault_settings` with the picks, the analysis at Medium. The offer stays
-until the last has answered, then the account's pane shows. If the first
-fails, nothing is stored and the offer says why; if a later one does, the
-account is there, its pane says why, and Which model does what shows what is
-missing.
+Use AI sends `connect_ai`, `set_ai_settings` with the models offered and the
+limit, then `set_vault_settings` with the picks, the analysis at Medium: the
+limit is set before anything can use the account. The offer stays until the
+last has answered, then the account's pane shows. If the first fails, nothing
+is stored and the offer says why; if a later one does, the account is there,
+its pane says why, and Which model does what shows what is missing.
 
 ## Model choice and the spend limit <a id="model-choice"></a>
 
@@ -527,7 +535,7 @@ beside a box in red, nothing picked too, which a tool says itself.
 | H7 | A work calendar | a checked calendar's Work of → a contact, or Nobody → `editEntity(id, {calendar: {"work-of": …}})` | `edit_entities` → `Index::edit_entities` → `entity` | the row names the owner; the calendar's events show Work on their cards |
 | H8 | Your own client | the client on the connect pane or an account's → Save, or Load Google's file… → `set_google_client` / `load_google_client` | the file picked in a dialog (`sys::pick_file`) and read → `auth::check_client` on a worker → `google.client` written, the accounts' `OAuth` set → `google_client`, `ok` | Sign in with Google |
 | I1 | Add an AI provider | "AI provider" menu → draft pane → key or address → Save → `aiConnect` | `connect_ai {provider, key \| address}` (channel `connect_ai`) → models listed with the new values on a worker → only then stored in `.avelor/accounts/` (the key as `<id>.key`) → `account`, `ok {id, models}` | card with models |
-| I11 | The AI offer | AI models without a provider → On this PC → the models → Use AI | `check_ai {provider}` → `ok {models}`; `connect_ai {provider}`, `set_ai_settings {account, offered}`, `set_vault_settings {chat_model, reading, analysis}`, one after the other | the account's pane, the picks made |
+| I11 | The AI offer | AI models without a provider → On this PC → the models, or With a provider's key → the key → Use AI | `check_ai {provider, key?}` → `ok {models}`; `connect_ai {provider, key?}`, `set_ai_settings {account, offered, spend_limit}`, `set_vault_settings {chat_model, reading, analysis}`, one after the other | the account's pane, the picks made |
 | I2 | Models, refresh, test | pane renders, Refresh, Test | `list_ai_models {account}` → `account` (Ollama: running?), `ok {models}` | — |
 | I3 | Offer a model | tick | `set_ai_settings {account, offered}` → `account`, `ok` | pickers offer it |
 | I8 | Pick a model | a feature's picker → `aiShowModels` → a model | `set_vault_settings {chat_model \| reading \| analysis}` → `vault_settings`, `ok` | the feature uses it; "Used by" names the feature |
