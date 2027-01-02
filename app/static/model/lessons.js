@@ -1,10 +1,13 @@
 // The lessons (ui.md#lessons): what each asks for, step by step, and how far
-// the user is. No step is ticked by hand: the page's state says that one is
-// done (`look`), in their order. Which lessons are done is kept (the
-// `lessons_done` preference); a step done is for this run only.
+// the user is, in them and in the sample's puzzles (model/puzzles.js). No step
+// is ticked by hand: the page's state says that one is done (`look`), in their
+// order. Which are done is kept (the `lessons_done` and `puzzles_done`
+// preferences); a step done is for this run only.
 
 import { entities, ownTitleOf, sourceKeyOf, topics, topicsOf } from './entities.js';
-import { savePrefs, store } from './state.js';
+import { PUZZLES } from './puzzles.js';
+import { setSelection } from './selection.js';
+import { NO_FILTER, savePrefs, store } from './state.js';
 
 // A lesson's steps, each with `done(state, seen)`. `seen` is what the step
 // remembers from before it was done: `seen(state, before)` makes it at every
@@ -49,31 +52,74 @@ function oneMore(count) {
 export const START = 'start';
 export const TOUR = [START, 'vault_panel', 'main_view', 'side_panel'];
 export const END = 'end';
-const PAGES = [...TOUR, ...LESSONS.map(({ id }) => id), END];
 
-const lessonOf = id => LESSONS.find(lesson => lesson.id === id);
+// The puzzles' first and last page.
+export const PUZZLES_START = 'puzzles';
+export const PUZZLES_END = 'puzzles_end';
 
-// The ids of the lessons done, in their order.
-export function lessonsDone() {
-  const ids = (store.getState().prefs.lessons_done ?? '').split(',');
-  return LESSONS.map(({ id }) => id).filter(id => ids.includes(id));
+// The two series the card shows, each with its pages in their order and the
+// preference that keeps which of its `items` are done.
+const SERIES = [
+  { items: LESSONS, kept: 'lessons_done', pages: [...TOUR, ...LESSONS.map(({ id }) => id), END] },
+  { items: PUZZLES, kept: 'puzzles_done', pages: [PUZZLES_START, ...PUZZLES.map(({ id }) => id), PUZZLES_END] },
+];
+const [OF_LESSONS, OF_PUZZLES] = SERIES;
+const seriesOf = page => SERIES.find(({ pages }) => pages.includes(page));
+const itemOf = id => seriesOf(id)?.items.find(item => item.id === id);
+
+// Whether the page `lesson` is one of the puzzles'.
+export const isPuzzle = lesson => OF_PUZZLES.pages.includes(lesson);
+
+// The ids of the items done of a series, in their order.
+function doneOf({ items, kept }) {
+  const ids = (store.getState().prefs[kept] ?? '').split(',');
+  return items.map(({ id }) => id).filter(id => ids.includes(id));
 }
+export const lessonsDone = () => doneOf(OF_LESSONS);
+export const puzzlesDone = () => doneOf(OF_PUZZLES);
 
-// How many steps of the lesson `id` are done.
-export const stepsDone = id => (lessonsDone().includes(id) ? lessonOf(id).steps.length : store.getState().lesson_steps[id] ?? 0);
+// How many steps of the lesson or puzzle `id` are done.
+export const stepsDone = id => (doneOf(seriesOf(id)).includes(id) ? itemOf(id).steps.length : store.getState().lesson_steps[id] ?? 0);
+
+// The lesson or puzzle `id` is done: kept.
+function finish(id) {
+  const series = seriesOf(id);
+  const done = doneOf(series);
+  if (!done.includes(id)) savePrefs({ [series.kept]: [...done, id].join(',') });
+}
 
 // ----------------------------------------------------------------------------
 let seen = null; // what the step to do remembers
 
-// Show the page `lesson`, or close the card: null.
+// The same for the page, to mark what is left of the step.
+export const stepSeen = () => seen;
+
+// Show the page `lesson`, or close the card: null. A puzzle to solve starts
+// with nothing filtered or selected, so that its steps lead there.
 export function showLesson(lesson) {
   seen = null;
-  store.setState({ lesson, lesson_marked: false });
+  const page = { lesson, lesson_marked: false, lesson_answer: null };
+  const puzzle = PUZZLES.some(({ id }) => id === lesson) && !puzzlesDone().includes(lesson);
+  if (!puzzle) return store.setState(page);
+  const { [lesson]: _, ...lesson_steps } = store.getState().lesson_steps;
+  setSelection({ selected_entity: null, selected_thread: null }, {
+    ...page, lesson_steps, filter: NO_FILTER, words: '', shown_topic: null,
+  });
+}
+
+// The answer `n` of the puzzle shown; the right one solves it.
+export function answerPuzzle(n, right) {
+  store.setState({ lesson_answer: n });
+  if (right) finish(store.getState().lesson);
 }
 
 // The pages after and before `lesson`.
-export const lessonAfter = lesson => PAGES[PAGES.indexOf(lesson) + 1];
-export const lessonBefore = lesson => PAGES[PAGES.indexOf(lesson) - 1];
+const beside = (lesson, by) => {
+  const { pages } = seriesOf(lesson);
+  return pages[pages.indexOf(lesson) + by];
+};
+export const lessonAfter = lesson => beside(lesson, 1);
+export const lessonBefore = lesson => beside(lesson, -1);
 
 // Open the lessons: the first page while none is done, then the first one
 // left; once all are done they start over.
@@ -91,12 +137,27 @@ export function startLessons() {
   showLesson(START);
 }
 
+// Open the puzzles as the lessons are, but solved they stay: their last page.
+export function openPuzzles() {
+  const done = puzzlesDone();
+  const left = PUZZLES.find(({ id }) => !done.includes(id));
+  showLesson(!left ? PUZZLES_END : done.length ? left.id : PUZZLES_START);
+}
+
+// None is solved any more, as the sample starts over.
+export function forgetPuzzles() {
+  savePrefs({ puzzles_done: '' });
+  const { lesson } = store.getState();
+  if (isPuzzle(lesson)) showLesson(PUZZLES_START);
+}
+
 // ----------------------------------------------------------------------------
 // Tick what is done by now of the lesson shown, a step that was already
-// true too. Nothing counts while the vault is read.
+// true too. Nothing counts while the vault is read. A puzzle's Show me
+// goes on to its next step.
 export function look() {
   const state = store.getState();
-  const lesson = lessonOf(state.lesson);
+  const lesson = itemOf(state.lesson);
   if (state.vault_state !== 'open') seen = null;
   if (state.vault_state !== 'open' || !lesson) return;
   const before = stepsDone(lesson.id);
@@ -108,6 +169,6 @@ export function look() {
     seen = null;
   }
   if (n === before) return;
-  store.setState({ lesson_steps: { ...state.lesson_steps, [lesson.id]: n }, lesson_marked: false });
-  if (n === lesson.steps.length) savePrefs({ lessons_done: [...lessonsDone(), lesson.id].join(',') });
+  store.setState({ lesson_steps: { ...state.lesson_steps, [lesson.id]: n }, lesson_marked: isPuzzle(lesson.id) && state.lesson_marked });
+  if (n === lesson.steps.length) finish(lesson.id);
 }

@@ -107,6 +107,7 @@ tile open it, also while no vault is open.
   one remembered; without one, **Start with my own papers…**, which is New vault….
 - **Start over**, in the vault menu and Go to, takes out what was changed; the status
   bar offers Undo until its ×.
+- **Puzzles** (`#puzzles`) open at the first visit.
 
 ### Are these your own? <a id="whose"></a>
 
@@ -123,6 +124,32 @@ nothing is picked twice, and what was pressed goes on with the answer (`bringIn`
   instead, and it goes on there. Cancel on New vault drops it.
 - **Just trying** brings it in here, and isn't asked again until Start over
   (`sample_trying`, `#preferences`).
+
+### Puzzles <a id="puzzles"></a>
+
+Four small puzzles show what Avelor can do, on the sample's own entries. They are on
+the lessons' card (`#lessons`; `model/puzzles.js`, `features/puzzles.js`), which opens
+them by itself at the first visit (`puzzles_seen`), and after that by Puzzles in Help
+and Go to. They go with the sample.
+
+- A puzzle starts with nothing filtered or selected, so its steps lead there. They
+  show only after **Show me**, those done and the next one, whose place is marked
+  until Show me is pressed again. What the side panel covers is marked by the panel's
+  × first.
+- **Answers** are buttons: a wrong one says where to look, the right one solves the
+  puzzle. Find has none, it is solved by opening the paper.
+- Solved, it says what there was to see. Which are solved is kept (`puzzles_done`)
+  until Start over. The last page leads to the user's own papers, as the line under the
+  sample's name does.
+- If something a puzzle needs was deleted, it says so and offers Start over. The
+  entries are found by their ids, which the forge keeps (`sample.rs` tests them).
+
+| Puzzle | Steps | Solved by |
+|---|---|---|
+| Find | Documents; "title" in the words box; the Certificate of Title | opening it |
+| Bank | the topic The Money Pit; Show in Bank on its page; the two payments from Shady Pines | $1,150 |
+| Calendar | October; both entries of the movers; "movers are here" in Documents; the family's chat | 7:00 |
+| Ask | Eleanor in Topics, under Done and gone; Ask on her page; ‹ and › through the conversation | No |
 
 ## The pen <a id="the-pen"></a>
 
@@ -930,8 +957,8 @@ in its place, behind the card.
 - Which lessons are done is kept (`#preferences`). Lessons opens the first page
   while none is, then the first one left, and starts over once all are done.
 - A vault that holds nothing but contacts and bank accounts has nothing to show
-  them on: the card offers Import files… (`import.md#files`) instead. Without a vault there is
-  no card.
+  them on: the card offers Import files… (`import.md#files`) and Alex's papers
+  (`#the-sample`) instead. Without a vault there is no card.
 
 | Lesson | Steps | Done when |
 |---|---|---|
@@ -1297,7 +1324,8 @@ has ended and selected again after the next one (`restoreSelection`,
 was selected meanwhile; a vault switch clears it; the lessons done
 (`lessons_done`, `#lessons`, their ids joined by commas); whether the
 sample takes the user's own papers without asking (`sample_trying`, `yes`,
-`#whose`). The host stores them as given
+`#whose`), which of its puzzles are solved (`puzzles_done`, their ids joined by
+commas) and that they opened once (`puzzles_seen`, `yes`, `#puzzles`). The host stores them as given
 (`config.yaml` `prefs`) and never reads them; it fills them into the page
 it loads on the next start, as JSON in
 `<script type="application/json" id="prefs">` (`page::html`), which

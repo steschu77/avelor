@@ -9,6 +9,7 @@ import { $, newEl } from '../core/dom.js';
 import { DAY_LONG_MONTH_YEAR } from '../core/format.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
+import { forgetPuzzles } from '../model/lessons.js';
 import { savePrefs, showError, store } from '../model/state.js';
 import { LOCAL_ZONE } from '../model/trip.js';
 import { informActions } from '../ui/statusbar.js';
@@ -34,6 +35,7 @@ function startOver() {
   call('restart_sample', { zone: LOCAL_ZONE }).then(answer => {
     if (answer === undefined) return;
     savePrefs({ sample_trying: '' });
+    forgetPuzzles();
     informActions(t('sample.restarted'), [{ label: t('undo.undo'), run: () => call('undo_restart_sample') }], true);
   });
 }

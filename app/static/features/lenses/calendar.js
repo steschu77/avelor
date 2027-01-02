@@ -11,7 +11,7 @@
 import { everyNewDay, timeNow } from '../../core/clock.js';
 import { $, newEl, pressable } from '../../core/dom.js';
 import { t } from '../../core/text.js';
-import { MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, monthEndOf, monthStartOf, sameDay, weekStartOf } from '../../core/format.js';
+import { MONTH_YEAR, TIME_FORMAT, WEEKDAY, addDays, dayStart, localDay, monthEndOf, monthStartOf, sameDay, weekStartOf } from '../../core/format.js';
 import { store } from '../../model/state.js';
 import { isPlanned } from '../../model/trip.js';
 import { eventsBetween, eventsOnDay, getDueTasks, getEvents } from '../../model/calendar.js';
@@ -97,6 +97,8 @@ function renderCalendar() {
   calWeeksContainerEl.replaceChildren();
 
   calTitleEl.textContent = calTitleText();
+  const calendar_month = localDay(calFocus).slice(0, 7);
+  if (store.getState().calendar_month !== calendar_month) store.setState({ calendar_month });
 
   // only the events and tasks in the grid's weeks, so each cell looks at
   // those alone

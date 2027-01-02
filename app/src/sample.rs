@@ -496,6 +496,49 @@ mod tests {
     }
 
     // ------------------------------------------------------------------------
+    /// What the page's puzzles name (`model/puzzles.js`) is in the sample, and
+    /// the words they have typed find it.
+    #[test]
+    fn the_puzzles_entries_are_in_the_sample() {
+        let mut h = Harness::new("sample-puzzles");
+        opened(&mut h);
+        let puzzles = include_str!("../static/model/puzzles.js");
+        let ids: Vec<&str> = puzzles.split('\'').filter(|s| s.len() == 36).collect();
+        assert_eq!(ids.len(), 9);
+        let index = h.app.vault.index();
+        let statements: String = index
+            .all()
+            .iter()
+            .filter(|e| e.doc().roles().statement.is_some())
+            .map(|e| fs::read_to_string(e.path()).unwrap())
+            .collect();
+        for id in &ids {
+            let entity = index.get(&Id::parse(id).unwrap()).is_some();
+            assert!(
+                entity || statements.contains(&format!("- id: {id}")),
+                "{id}"
+            );
+        }
+
+        // Ask on Eleanor's page opens the conversation linked to her.
+        let id_of = |name: &str| {
+            let (_, rest) = puzzles.split_once(&format!("const {name} = '")).unwrap();
+            rest[..36].to_string()
+        };
+        let eleanor = Id::parse(&id_of("ELEANOR")).unwrap();
+        let shelby = index.get(&Id::parse(&id_of("SHELBY")).unwrap()).unwrap();
+        assert!(shelby.linked_to().contains(&eleanor));
+
+        for (words, name) in [("title", "TITLE"), ("movers are here", "FAMILY")] {
+            let sent = h.call_waiting("search", json!({ "text": words, "by": "filter" }));
+            let reply = sent.iter().find(|m| m.get("re").is_some()).unwrap();
+            let hits = reply["ok"]["hits"].as_array().unwrap();
+            let id = id_of(name);
+            assert!(hits.iter().any(|hit| hit["id"] == *id), "{words}: {hits:?}");
+        }
+    }
+
+    // ------------------------------------------------------------------------
     /// The sample opened from `h`'s page; its `vault` event.
     fn opened(h: &mut Harness) -> Value {
         let sent = h.call_waiting("open_sample", json!({ "zone": "Europe/Berlin" }));

@@ -106,6 +106,17 @@
   height: 8px;
 }
 
+/* a puzzle's answers */
+.lesson__answers:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lesson__answers>.btn[aria-pressed="true"] {
+  background: var(--c-accent-soft);
+}
+
 .lesson__foot {
   flex: none;
   display: flex;

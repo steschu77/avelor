@@ -2,33 +2,31 @@
 // how Avelor works, on the user's own papers. It notices by itself when a
 // step is done (`look`, model/lessons.js); Show me marks where the next one
 // is done, and presses nothing. What a control is called comes from its own
-// text, so a lesson can't name it wrongly.
+// text, so a lesson can't name it wrongly. In the sample vault it has the
+// puzzles (ui.md#puzzles, puzzles.js), whose steps show only after Show me.
 
 import { $, newEl, oncePerFrame, placeChildren, setAria, titled } from '../core/dom.js';
 import { registerAction, runAction, shortcutHint } from '../core/actions.js';
 import { t } from '../core/text.js';
 import { topicsInOrder } from '../model/entities.js';
 import { lensFollows } from '../model/filter.js';
-import { END, LESSONS, START, TOUR, lessonAfter, lessonBefore, lessonsDone, look, openLessons, showLesson, stepsDone } from '../model/lessons.js';
-import { canRun, store, vaultOpen } from '../model/state.js';
+import {
+  END, LESSONS, PUZZLES_END, PUZZLES_START, START, TOUR, answerPuzzle, isPuzzle, lessonAfter, lessonBefore, lessonsDone, look, openLessons,
+  openPuzzles, puzzlesDone, showLesson, stepsDone,
+} from '../model/lessons.js';
+import { PUZZLES, canSolve } from '../model/puzzles.js';
+import { canRun, savePrefs, store, vaultOpen } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
 import { closeVaultArea } from '../ui/page.js';
 import { holdsSomething } from './dashboard/setup.js';
+import { inVaultPanel, lensTab } from './places.js';
+import { PUZZLE_TEXTS } from './puzzles.js';
 
-const lensTab = lens => document.querySelector(`#lens-tabs [data-lens="${lens}"]`);
 const inDocuments = (shown, el) => (shown ? el() : lensTab('documents'));
 
 // On a line too short for them, what the filter bar's chips and "+" collapse into.
 const inFilterBar = el => ($('filter-bar').hasAttribute('data-folded') ? $('filter-folded-btn') : el);
 const sourceX = () => inFilterBar(document.querySelector('#filter-chips [data-focus-key^="sources:"]'));
-
-// `el` of the vault panel; while its section is folded, the section's name.
-function inVaultPanel(el) {
-  let part = el?.closest('.sidebar__scroll > *');
-  if (!part?.hidden) return el;
-  while (part && !part.matches('.nav-section')) part = part.previousElementSibling;
-  return part;
-}
 
 // The title of the new entry whose card shows, else New.
 const newTitle = ({ selected_new }) => (selected_new && document.querySelector('#panel-new-view .doc-title')) || $('new-item');
@@ -168,6 +166,7 @@ const overEl = newEl('span');
 const titleEl = newEl('div', 'subtitle');
 const textEl = newEl('p', 'lesson__text');
 const stepsEl = newEl('ol', 'lesson__steps');
+const answersEl = newEl('div', 'lesson__answers');
 const afterEl = newEl('p', 'lesson__after');
 afterEl.setAttribute('aria-live', 'polite');
 const dotsEl = newEl('div', 'lesson__dots');
@@ -176,13 +175,23 @@ let pressed = {}; // what the two buttons do on the page shown
 const asideBtn = button('btn', () => pressed.aside());
 const nextBtn = button('btn', () => pressed.next());
 
-const dots = LESSONS.map(({ id }, i) => {
-  const { name } = TEXTS[id];
+function dotOf(id, text) {
   const dot = button('lesson__dot', () => showLesson(id));
-  titled(dot, t('lessons.dot', { n: i + 1, name }));
-  dotsEl.append(dot);
+  titled(dot, text);
   return dot;
-});
+}
+const lessonDots = LESSONS.map(({ id }, i) => dotOf(id, t('lessons.dot', { n: i + 1, name: TEXTS[id].name })));
+const puzzleDots = PUZZLES.map(({ id }, i) => dotOf(id, t('puzzles.dot', { n: i + 1, name: PUZZLE_TEXTS[id].name })));
+
+// `dots`, those `done` filled and the one at `i` marked.
+function fillDots(dots, done, i) {
+  dots.forEach((dot, at) => {
+    dot.toggleAttribute('data-done', done[at]);
+    if (at === i) dot.setAttribute('aria-current', 'step');
+    else dot.removeAttribute('aria-current');
+  });
+  return dots;
+}
 
 function button(className, run) {
   const el = newEl('button', className);
@@ -197,7 +206,7 @@ closeBtn.append(iconEl('#i-dismiss'));
 const topEl = newEl('div', 'lesson__top label');
 topEl.append(overEl, closeBtn);
 const bodyEl = newEl('div', 'lesson__body');
-bodyEl.append(titleEl, textEl, stepsEl, afterEl);
+bodyEl.append(titleEl, textEl, stepsEl, afterEl, answersEl);
 const footEl = newEl('div', 'lesson__foot');
 footEl.append(asideBtn, dotsEl, nextBtn);
 cardEl.append(topEl, bodyEl, footEl);
@@ -274,23 +283,35 @@ const draw = oncePerFrame(() => setTimeout(() => {
   look();
   const { lesson, lesson_marked, vault_state, vault_expanded, panel_size } = store.getState();
   const open = lesson !== null && vaultOpen();
-  const empty = vault_state === 'open' && !holdsSomething();
+  const empty = vault_state === 'open' && !holdsSomething() && !isPuzzle(lesson);
   cardEl.hidden = !open;
-  if (open) fill(empty ? emptyPage() : PARTS[lesson] ? partPage(lesson) : lesson === END ? endPage() : lessonPage(lesson));
+  if (open) fill(empty ? emptyPage() : pageOf(lesson));
   const covered = vault_expanded || panel_size === 'expanded';
   frame(open && !empty && !covered && PARTS[lesson] ? lesson : null);
-  mark(open && !empty && lesson_marked ? placeOf(lesson) : null);
+  mark(open && !empty && lesson_marked ? uncovered(placesOf(lesson)) : []);
 }));
 
-function fill({ over = t('lessons.name'), title, text, steps = [], after = '', aside, next, dots: withDots = false }) {
-  cardEl.classList.toggle('lesson--short', !withDots);
+function pageOf(lesson) {
+  if (PARTS[lesson]) return partPage(lesson);
+  if (lesson === END) return endPage();
+  if (lesson === PUZZLES_START) return puzzlesStart();
+  if (lesson === PUZZLES_END) return puzzlesEnd();
+  return isPuzzle(lesson) ? puzzlePage(lesson) : lessonPage(lesson);
+}
+
+function fill({ over = t('lessons.name'), title, text, steps = [], after = '', answers = [], aside, next, dots = null }) {
+  cardEl.classList.toggle('lesson--short', !dots);
   overEl.textContent = over;
   titleEl.textContent = title;
   textEl.textContent = text;
+  textEl.hidden = !text;
   placeChildren(stepsEl, steps);
   stepsEl.hidden = !steps.length;
   if (afterEl.textContent !== after) afterEl.textContent = after;
-  dotsEl.hidden = !withDots;
+  placeChildren(answersEl, answers);
+  answersEl.hidden = !answers.length;
+  dotsEl.hidden = !dots;
+  if (dots) placeChildren(dotsEl, dots);
   pressed = { aside: aside?.run, next: next.run };
   asideBtn.hidden = !aside;
   asideBtn.textContent = aside?.label ?? '';
@@ -305,7 +326,7 @@ const close = () => showLesson(null);
 const notNow = { label: t('lessons.not_now'), quiet: true, run: close };
 
 const emptyPage = () => ({
-  title: t('lessons.empty'), text: t('lessons.empty_text'), aside: notNow,
+  title: t('lessons.empty'), text: t('lessons.empty_text'), aside: { label: t('sample.name'), run: () => runAction('sample.open') },
   next: { label: t('import.files'), run: () => canRun('import_files') && runAction('import.files') },
 });
 const partPage = page => ({
@@ -326,21 +347,76 @@ function lessonPage(id) {
   const n = stepsDone(id);
   const all = n === steps.length;
   const done = lessonsDone();
-  dots.forEach((dot, at) => {
-    dot.toggleAttribute('data-done', done.includes(LESSONS[at].id));
-    if (at === i) dot.setAttribute('aria-current', 'step');
-    else dot.removeAttribute('aria-current');
-  });
+  const dots = fillDots(lessonDots, LESSONS.map(lesson => done.includes(lesson.id)), i);
   stepEls[id] ??= steps.map(stepEl);
   stepEls[id].forEach((step, at) => fillStep(step, at < n));
   return {
     over: t('lessons.over', { n: i + 1, total: LESSONS.length, name }), title, text,
-    steps: stepEls[id].map(({ el }) => el), after: all ? after : '', dots: true,
+    steps: stepEls[id].map(({ el }) => el), after: all ? after : '', dots,
     aside: { label: t('lessons.show'), off: all, on: store.getState().lesson_marked, run: () => !all && store.setState({ lesson_marked: true }) },
     next: {
       label: !all ? t('lessons.skip') : i + 1 < LESSONS.length ? t('lessons.next') : t('lessons.finish'), quiet: !all,
       run: () => showLesson(lessonAfter(id)),
     },
+  };
+}
+
+// ----------------------------------------------------------------------------
+// The puzzles' pages.
+const lookAround = { label: t('puzzles.look'), quiet: true, run: close };
+
+const puzzlesStart = () => ({
+  over: t('sample.name'), title: t('puzzles.start'), text: t('puzzles.start_text', { n: PUZZLES.length }), aside: lookAround,
+  next: { label: t('puzzles.first'), run: () => showLesson(PUZZLES[0].id) },
+});
+
+function puzzlesEnd() {
+  const all = puzzlesDone().length === PUZZLES.length;
+  const back = store.getState().sample?.back;
+  return {
+    over: t('sample.name'), title: all ? t('puzzles.end_all') : t('puzzles.end'), text: t('puzzles.end_text'), aside: lookAround,
+    next: { label: back ? t('sample.back') : t('sample.own'), run: () => runAction(back ? 'sample.back' : 'vault.new') },
+  };
+}
+
+const answerEls = {}; // puzzle id -> its answers' buttons
+
+// Solved, a puzzle says what there was to see; its steps show after Show me,
+// those done and the next.
+function puzzlePage(id) {
+  const { name, title, text, steps, answers = [], after } = PUZZLE_TEXTS[id];
+  const { lesson_marked, lesson_answer } = store.getState();
+  const i = PUZZLES.findIndex(puzzle => puzzle.id === id);
+  const solved = puzzlesDone();
+  const done = solved.includes(id);
+  const page = {
+    over: t('puzzles.over', { n: i + 1, total: PUZZLES.length, name }), title,
+    dots: fillDots(puzzleDots, PUZZLES.map(puzzle => solved.includes(puzzle.id)), i),
+    next: {
+      label: !done ? t('lessons.skip') : i + 1 < PUZZLES.length ? t('lessons.next') : t('lessons.finish'), quiet: !done,
+      run: () => showLesson(lessonAfter(id)),
+    },
+  };
+  if (done) {
+    const right = answers.find(({ why }) => !why)?.text ?? t('puzzles.found');
+    return { ...page, text: '', after: t('puzzles.solved', { answer: right, after: after() }) };
+  }
+  if (!canSolve(id)) {
+    return { ...page, text: t('puzzles.missing'), aside: { label: t('sample.restart'), run: () => runAction('sample.restart') } };
+  }
+  const n = stepsDone(id);
+  stepEls[id] ??= steps.map(step => stepEl({ text: step.text() }));
+  stepEls[id].forEach((step, at) => fillStep(step, at < n));
+  answerEls[id] ??= answers.map(({ text: answer, why }, at) => {
+    const el = button('btn', () => answerPuzzle(at, !why));
+    el.textContent = answer;
+    return el;
+  });
+  answerEls[id].forEach((el, at) => setAria(el, 'aria-pressed', at === lesson_answer));
+  return {
+    ...page, text: text(), steps: lesson_marked ? stepEls[id].slice(0, n + 1).map(({ el }) => el) : [], answers: answerEls[id],
+    after: answers[lesson_answer]?.why ? t('puzzles.not_quite', { why: answers[lesson_answer].why }) : '',
+    aside: { label: t('lessons.show'), on: lesson_marked, run: () => store.setState({ lesson_marked: !lesson_marked }) },
   };
 }
 
@@ -361,17 +437,28 @@ function fillStep(step, done) {
 }
 
 // ----------------------------------------------------------------------------
-// Show me: where the next step of `lesson` is done.
-const placeOf = lesson => TEXTS[lesson]?.steps[stepsDone(lesson)]?.at(store.getState()) ?? null;
+// Show me: where the next step of `lesson` is done, one place or more.
+function placesOf(lesson) {
+  if (isPuzzle(lesson) && !canSolve(lesson)) return [];
+  const step = (TEXTS[lesson] ?? PUZZLE_TEXTS[lesson])?.steps[stepsDone(lesson)];
+  return [step?.at(store.getState())].flat().filter(Boolean);
+}
 
-let marked = null;
+// The side panel lies over the main view: what it covers of `places` is
+// marked by its x.
+function uncovered(places) {
+  const covers = el => !panelClosed() && $('main').contains(el) && boxOf(el).right > boxOf($('panel')).left;
+  return places.some(covers) ? [$('doc-close-btn')] : places;
+}
 
-function mark(el) {
-  if (el === marked) return;
-  marked?.classList.remove('is-marked');
-  marked = el;
-  el?.classList.add('is-marked');
-  el?.scrollIntoView({ block: 'nearest' });
+let marked = [];
+
+function mark(els) {
+  if (els.length === marked.length && els.every((el, i) => el === marked[i])) return;
+  for (const el of marked) el.classList.remove('is-marked');
+  marked = els;
+  for (const el of els) el.classList.add('is-marked');
+  els[0]?.scrollIntoView({ block: 'nearest' });
 }
 
 // ----------------------------------------------------------------------------
@@ -382,15 +469,29 @@ for (const event of ['click', 'resize']) window.addEventListener(event, draw);
 $('new-item').parentElement.addEventListener('scroll', draw);
 new ResizeObserver(draw).observe($('filter-bar'));
 
+// The sample's puzzles open by themselves at the first visit, and go with it.
+store.subscribe([state => state.sample !== null, state => state.vault_state], ([inSample, vault_state]) => {
+  const { lesson, prefs } = store.getState();
+  if (!inSample && isPuzzle(lesson)) showLesson(null);
+  if (!inSample || vault_state !== 'open' || prefs.puzzles_seen === 'yes') return;
+  savePrefs({ puzzles_seen: 'yes' });
+  openPuzzles();
+});
+
 // What covers the card, a vault page or the panel at full width, gives way.
+function openCard(open) {
+  closeVaultArea();
+  if (store.getState().panel_size === 'expanded') store.setState({ panel_size: 'normal' });
+  open();
+  cardEl.hidden = false; // or the button takes no focus
+  nextBtn.focus({ preventScroll: true });
+}
+registerAction({
+  id: 'help.puzzles', group: 'help', title: t('puzzles.name'), icon: '#i-book-open', also: t('puzzles.also'),
+  when: () => store.getState().sample !== null, run: () => openCard(openPuzzles),
+});
 registerAction({
   id: 'help.lessons', group: 'help', title: t('lessons.name'), icon: '#i-book-open', also: t('lessons.also'),
   when: vaultOpen,
-  run: () => {
-    closeVaultArea();
-    if (store.getState().panel_size === 'expanded') store.setState({ panel_size: 'normal' });
-    openLessons();
-    cardEl.hidden = false; // or the button takes no focus
-    nextBtn.focus({ preventScroll: true });
-  },
+  run: () => openCard(openLessons),
 });

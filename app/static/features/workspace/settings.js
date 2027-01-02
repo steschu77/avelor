@@ -387,7 +387,9 @@ helpItem.addEventListener('click', () => {
   showMenu(helpItem, [
     { label: t('dash.card.setup'), run: () => runAction('help.getting_started') },
     { label: t('lessons.name'), dim: !vaultOpen(), run: () => runAction('help.lessons') },
-    { label: t('sample.name'), dim: store.getState().sample !== null, run: () => runAction('sample.open') },
+    store.getState().sample
+      ? { label: t('puzzles.name'), run: () => runAction('help.puzzles') }
+      : { label: t('sample.name'), run: () => runAction('sample.open') },
     { label: t('palette.shortcuts'), run: () => runAction('keys') },
     { label: t('about.name'), separator: true, run: () => runAction('about') },
   ], { matchWidth: true });

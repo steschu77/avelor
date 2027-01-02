@@ -99,14 +99,17 @@ export const store = createStore({
   // about, '' for none, or null (features/panel/chat-view.js)
   selected_chat: null,
   selected_day: dayStart(timeNow()), // the day the calendar's panel shows (features/lenses/calendar.js)
+  calendar_month: '', // the month the calendar shows, '2026-10' (features/lenses/calendar.js)
   selected_lens: 'dashboard', // the lens shown; the one shown last comes back on start (`restoreLens`)
   shown_topic: null, // the topic whose page the Topics lens shows, null for the tiles
   // the lessons' card (model/lessons.js): the page shown, 'start', a lesson's
-  // id or 'end', null while it is closed; how many steps of each lesson were
-  // done in this run, by its id; whether Show me marks the next one's place
+  // id or 'end', or one of the sample's puzzles, null while it is closed; how
+  // many steps of each were done in this run, by its id; whether Show me marks
+  // the next one's place; the answer a puzzle got last, by its place
   lesson: null,
   lesson_steps: {},
   lesson_marked: false,
+  lesson_answer: null,
   files_total: 0,
   // the Documents lens's order; `kind` is the last tiebreak, no column sorts
   // by it
