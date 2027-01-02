@@ -57,6 +57,33 @@ body[data-vault="none"] [data-needs-vault]:hover {
   overflow-wrap: anywhere;
 }
 
+/* Are these your own? (features/whose.js): its two answers side by side */
+.whose__ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  max-width: 640px;
+}
+
+.whose__way {
+  min-height: 180px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+}
+
+.whose__way>.btn {
+  margin-top: auto;
+}
+
+.whose>.btn {
+  align-self: flex-start;
+}
+
 /* New vault's sheet, on the welcome or as a page of its own */
 .welcome__sheet {
   padding: 14px 16px;

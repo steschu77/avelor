@@ -34,6 +34,7 @@ import {
 import { fillPatternField, nameFields, patternField } from '../../ui/field.js';
 import { accSeg, setSeg } from '../../ui/segmented.js';
 import { IMPORT_ICON, iconEl } from '../../ui/icons.js';
+import { bringIn } from '../whose.js';
 import { aiMissingHint, aiModelOf } from '../workspace/models.js';
 
 const EMAIL_PAGE_SIZE = 50; // matches per page, as the host pages them
@@ -82,7 +83,7 @@ export function openEmailFetch(account_id) {
 
 registerAction({
   id: 'import.emails', group: 'get', title: t('import.emails'), icon: IMPORT_ICON, page: true,
-  when: () => canRun('email_folder_search'), run: importEmails,
+  when: () => canRun('email_folder_search'), run: () => bringIn(importEmails),
 });
 
 // Pick a folder of emails and open the page for it.

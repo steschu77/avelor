@@ -5,7 +5,7 @@
 // actions `sources.open` and `sources.add`.
 
 import { keyedList, newEl, placeChildren } from '../../core/dom.js';
-import { registerAction } from '../../core/actions.js';
+import { registerAction, runAction } from '../../core/actions.js';
 import { t } from '../../core/text.js';
 import { accounts, watches } from '../../model/entities.js';
 import {
@@ -13,6 +13,7 @@ import {
   registerView,
 } from '../../ui/page.js';
 import { vaultButtons } from '../welcome.js';
+import { bringIn } from '../whose.js';
 import { isAiAccount } from './models.js';
 import { sourceShown } from './source-shown.js';
 import { connectPane, googleCard, googlePane } from './google-accounts.js';
@@ -64,10 +65,7 @@ function buildSources(open) {
   els.addGoogle = addTile({
     label: t('accounts.google_account'),
     hint: t('accounts.sign_in_hint'),
-    onClick: () => {
-      sourceShown.selected = 'new:google';
-      render();
-    },
+    onClick: () => runAction('sources.add', 'google'),
   });
   els.addWatch = renderWatchAdd();
   els.addAccount = renderAccountAdd();
@@ -135,10 +133,11 @@ function openSource(id) {
 }
 registerAction({ id: 'sources.open', title: t('sources.open'), run: openSource });
 
-// Sources on a new source's pane: 'google', or a watch type.
+// Sources on a new source's pane: 'google', or a watch type; in the sample
+// it is asked first whose it is (`bringIn`).
 function addSource(kind) {
   if (kind === 'google') sourceShown.selected = 'new:google';
   else watchStartDraft(kind);
   openVaultOp('sources');
 }
-registerAction({ id: 'sources.add', run: addSource });
+registerAction({ id: 'sources.add', run: kind => bringIn(() => addSource(kind)) });

@@ -380,7 +380,7 @@ export function renderWatchAdd() {
       const items = WATCH_TYPES.filter(type => type.type !== 'statements').map(type => ({
         label: type.name,
         hint: type.hint,
-        run: () => watchStartDraft(type.type),
+        run: () => runAction('sources.add', type.type),
       }));
       showMenu(tile, items, { matchWidth: true });
     },
@@ -392,7 +392,7 @@ export function renderAccountAdd() {
   return addTile({
     label: t('bank.add_account'),
     hint: 'CSV',
-    onClick: () => watchStartDraft('statements'),
+    onClick: () => addBankAccount(),
   });
 }
 

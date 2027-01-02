@@ -108,6 +108,22 @@ tile open it, also while no vault is open.
 - **Start over**, in the vault menu and Go to, takes out what was changed; the status
   bar offers Undo until its ×.
 
+### Are these your own? <a id="whose"></a>
+
+Before something of the user's own comes into the sample, a page asks whose it is
+(`features/whose.js`, op `whose`): "You are in Alex's papers, and all of them are made
+up. What you bring in would lie among them." It comes before the file picker, so
+nothing is picked twice, and what was pressed goes on with the answer (`bringIn`).
+
+- Asked by Import's four entries, + Source, and a new source on the Sources page, a
+  Google account and a bank account among them. Not by what is written here, a note or
+  a task, nor by a picture pasted or an AI account.
+- **Make my own vault…** opens New vault…; once the new vault is open, what was
+  pressed goes on there. Who has a vault to go back to is offered **Back to my papers**
+  instead, and it goes on there. Cancel on New vault drops it.
+- **Just trying** brings it in here, and isn't asked again until Start over
+  (`sample_trying`, `#preferences`).
+
 ## The pen <a id="the-pen"></a>
 
 The pen edits the text next to it, a name or a content, and nothing else
@@ -1279,7 +1295,9 @@ vault at most); the selection
 has ended and selected again after the next one (`restoreSelection`,
 `features/selection.js`), if it is still in the vault and nothing else
 was selected meanwhile; a vault switch clears it; the lessons done
-(`lessons_done`, `#lessons`, their ids joined by commas). The host stores them as given
+(`lessons_done`, `#lessons`, their ids joined by commas); whether the
+sample takes the user's own papers without asking (`sample_trying`, `yes`,
+`#whose`). The host stores them as given
 (`config.yaml` `prefs`) and never reads them; it fills them into the page
 it loads on the next start, as JSON in
 `<script type="application/json" id="prefs">` (`page::html`), which

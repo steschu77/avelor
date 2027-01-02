@@ -750,6 +750,7 @@ nothing imports `app.js`.
 | `features/new.js`, `features/linked.js` | New: the menu of types, each made at once (`panel.md#new-entries`); the Tasks tab: the tasks linked to what is shown, + Task one linked to it; the Linked tab: links to, linked from, a search to link to |
 | `features/workspace/vault.js` | the Vault page; `switchVault`, `revealVault`, Rebuild index, Tidy up for merged contacts |
 | `features/sample.js` | the sample vault's ways in, the line under its name with the way out, and Start over (`ui.md#the-sample`) |
+| `features/whose.js` | Are these your own?, asked in the sample before something of the user's own comes in (`bringIn`), and what then goes on in the user's vault (`whenOpened`; `ui.md#whose`) |
 | `features/welcome.js` | the welcome (`ui.md#the-welcome`), the main view while no vault is open; New vault and its sheet (`vault.new`); what needs a vault greyed, a press on it asking for one (`askForVault`); New vault and Open a vault where a page needs a vault (`vaultButtons`) |
 | `features/lessons.js` | the lessons' card: its pages and texts, where Show me marks the next step |
 | `features/workspace/settings.js` | the Settings page (`ui.md#settings`), its tabs, the rows of General as commands, Help |

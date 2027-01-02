@@ -9,9 +9,10 @@ import { $, newEl } from '../core/dom.js';
 import { DAY_LONG_MONTH_YEAR } from '../core/format.js';
 import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
-import { showError, store } from '../model/state.js';
+import { savePrefs, showError, store } from '../model/state.js';
 import { LOCAL_ZONE } from '../model/trip.js';
 import { informActions } from '../ui/statusbar.js';
+import { whenOpened } from './whose.js';
 import { sendEdits } from './workspace/vault.js';
 
 const noteEl = $('sample-note');
@@ -32,7 +33,16 @@ function open() {
 function startOver() {
   call('restart_sample', { zone: LOCAL_ZONE }).then(answer => {
     if (answer === undefined) return;
+    savePrefs({ sample_trying: '' });
     informActions(t('sample.restarted'), [{ label: t('undo.undo'), run: () => call('undo_restart_sample') }], true);
+  });
+}
+
+// Back to the user's own vault, and then `then`, what was pressed in the
+// sample to bring something in (`bringIn`).
+function goBack(then) {
+  call('leave_sample').then(answer => {
+    if (answer && then) whenOpened(then);
   });
 }
 
@@ -43,7 +53,7 @@ function renderNote() {
   if (!sample) return noteEl.replaceChildren();
   const out = newEl('button', 'btn', sample.back ? t('sample.back') : t('sample.own'));
   out.type = 'button';
-  out.addEventListener('click', () => (sample.back ? call('leave_sample') : runAction('vault.new')));
+  out.addEventListener('click', () => (sample.back ? goBack() : runAction('vault.new')));
   noteEl.replaceChildren(newEl('p', 'note', t('sample.note', { day: DAY_LONG_MONTH_YEAR.format(timeNow()) })), out);
 }
 store.subscribe(state => state.sample, renderNote);
@@ -56,7 +66,7 @@ registerAction({
 });
 registerAction({
   id: 'sample.back', group: 'vault', title: t('sample.back'), icon: '#i-library',
-  when: () => Boolean(store.getState().sample?.back), run: () => call('leave_sample'),
+  when: () => Boolean(store.getState().sample?.back), run: goBack,
 });
 registerAction({
   id: 'sample.restart', group: 'vault', title: t('sample.restart_go'), icon: '#i-arrow-undo',

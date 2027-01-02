@@ -12,10 +12,11 @@ import { topicsFor } from '../../model/entities.js';
 import { IMPORT_ICON, KIND_ICONS } from '../../ui/icons.js';
 import { showMenu } from '../../ui/menu.js';
 import { selectById } from '../selection.js';
+import { bringIn } from '../whose.js';
 
 registerAction({
   id: 'import.files', group: 'get', title: t('import.files'), icon: IMPORT_ICON, also: t('import.files_also'),
-  when: () => canRun('import_files'), run: importFiles,
+  when: () => canRun('import_files'), run: () => bringIn(importFiles),
 });
 
 $('import-item').addEventListener('click', e => showMenu(e.currentTarget, [

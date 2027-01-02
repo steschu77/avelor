@@ -24,6 +24,7 @@ import {
 import {
   aiFix, aiMissingHint, aiModelOf, aiModelPicker,
 } from '../workspace/models.js';
+import { bringIn } from '../whose.js';
 import { watchName, watchType } from '../workspace/folders.js';
 
 const SCAN_GROUP_MS = 2 * 60 * 1000; // pages taken this close are one document
@@ -89,7 +90,7 @@ registerAction({ id: 'watch.import', title: t('scans.import_from_folder'), run: 
 for (const [type, title] of [['images', t('import.images')], ['pdf', t('import.pdfs')]]) {
   registerAction({
     id: `import.${type}`, group: 'get', title, icon: IMPORT_ICON, page: true, when: () => canRun('scan_list'),
-    run: () => importFolder(type),
+    run: () => bringIn(() => importFolder(type)),
   });
 }
 

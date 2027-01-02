@@ -189,5 +189,9 @@
   "welcome.open_note": "Una bóveda que ya creó, aquí o en otro PC.",
   "welcome.open_tag": "Una carpeta que ya usa",
   "welcome.text": "Sus documentos, mensajes y registros, conectados en un espacio de trabajo. Todo se guarda como archivos sencillos en una carpeta suya, la bóveda.",
-  "welcome.title": "Le damos la bienvenida a Avelor"
+  "welcome.title": "Le damos la bienvenida a Avelor",
+  "whose.back_note": "Los suyos quedan juntos. Los papeles de Alex siguen como están, en Ayuda.",
+  "whose.own_note": "Los suyos tienen su propio sitio. Los papeles de Alex siguen como están, en Ayuda.",
+  "whose.text": "Está en los papeles de Alex, y todos son inventados. Lo que traiga quedaría entre ellos.",
+  "whose.title": "¿Son suyos?"
 }

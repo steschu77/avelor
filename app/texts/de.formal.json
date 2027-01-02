@@ -162,5 +162,9 @@
   "welcome.new_note": "Ein leerer Ordner für Ihre Unterlagen.",
   "welcome.open_note": "Ein Tresor, den Sie schon angelegt haben, hier oder auf einem anderen PC.",
   "welcome.open_tag": "Ein Ordner, den Sie schon nutzen",
-  "welcome.text": "Ihre Dokumente, Nachrichten und Unterlagen, verbunden in einem Arbeitsbereich. Alles liegt als einfache Dateien in einem Ordner von Ihnen, dem Tresor."
+  "welcome.text": "Ihre Dokumente, Nachrichten und Unterlagen, verbunden in einem Arbeitsbereich. Alles liegt als einfache Dateien in einem Ordner von Ihnen, dem Tresor.",
+  "whose.back_note": "Ihre bleiben zusammen. Alex’ Unterlagen bleiben, wie sie sind, unter Hilfe.",
+  "whose.own_note": "Ihre bekommen einen eigenen Platz. Alex’ Unterlagen bleiben, wie sie sind, unter Hilfe.",
+  "whose.text": "Sie sind in Alex’ Unterlagen, und die sind alle erfunden. Was Sie hereinholen, läge dazwischen.",
+  "whose.title": "Sind das Ihre eigenen?"
 }
