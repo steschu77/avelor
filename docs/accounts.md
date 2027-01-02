@@ -433,8 +433,10 @@ has none of its own (`set_vault_settings`, `vault.md#vault-config`). A model pic
 
 "Let AI help with your papers?": one answer that sets up the account, the
 three picks and the two switches (`#model-choice`). It stands on AI models as
-long as the vault has no AI provider (`features/workspace/ai-offer.js`,
-`aiOffer({ done })`, which doesn't know where it stands).
+long as the vault has no AI provider, and after the first screen, where Not now is
+an answer too (`ui.md#ai-question`). It is `features/workspace/ai-offer.js`:
+`aiOffer({ done })` stores the answer, `aiOffer({ onTheWay })` hands it over, as there
+is no vault yet, for `setUpAi` to store.
 
 - **The example**: one letter on paper, and what becomes of its title, its
   date, its filing, a task, a scan and a question without and with AI, each
@@ -460,7 +462,7 @@ long as the vault has no AI provider (`features/workspace/ai-offer.js`,
 Use AI sends `connect_ai`, `set_ai_settings` with the models offered and the
 limit, then `set_vault_settings` with the picks, the analysis at Medium: the
 limit is set before anything can use the account. The offer stays until the
-last has answered, then the account's pane shows. If the first fails, nothing
+last has answered, then, on AI models, the account's pane shows. If the first fails, nothing
 is stored and the offer says why; if a later one does, the account is there,
 its pane says why, and Which model does what shows what is missing.
 

@@ -43,6 +43,9 @@ pub(crate) struct FilesRequest {
     /// The topics the documents and emails go into.
     #[serde(default)]
     topics: Vec<Id>,
+    /// Import what `pick_files` kept, without a dialog.
+    #[serde(default)]
+    picked: bool,
 }
 
 // ----------------------------------------------------------------------------
@@ -86,16 +89,39 @@ struct ScanFile {
 }
 
 // ----------------------------------------------------------------------------
-/// `import_files {topics?}`: let the user pick files, and import each
-/// (`import_paths`). Answers `{imported: []}` if the dialog was cancelled.
+/// The dialog for the files to import; empty if it was cancelled.
+fn ask_files(owner: &sys::Owner) -> Vec<PathBuf> {
+    let title = texts::text("files.pick");
+    sys::pick_files(owner, title, texts::text("files.kinds"), PATTERNS)
+}
+
+// ----------------------------------------------------------------------------
+/// `pick_files {}`: let the user pick files, which the next `import_files
+/// {picked: true}` imports. Answers `{n}`, how many, 0 if the dialog was
+/// cancelled; the page doesn't get their paths.
+pub fn pick_files(app: &mut App, req: Req) {
+    app.on_ui(ask_files, move |app, paths| keep_picked(app, req, paths));
+}
+
+// ----------------------------------------------------------------------------
+pub(super) fn keep_picked(app: &mut App, req: Req, paths: Vec<PathBuf>) {
+    req.ok(json!({ "n": paths.len() }));
+    app.scans.picked = paths;
+}
+
+// ----------------------------------------------------------------------------
+/// `import_files {topics?, picked?}`: let the user pick files, or take those
+/// picked before (`pick_files`), once, and import each (`import_paths`).
+/// Answers `{imported: []}` if there are none.
 pub fn import_files(app: &mut App, req: Req, request: FilesRequest) {
-    app.on_ui(
-        |owner| {
-            let title = texts::text("files.pick");
-            sys::pick_files(owner, title, texts::text("files.kinds"), PATTERNS)
-        },
-        move |app, picked| import_paths(app, req, picked, request.topics, Keep::All),
-    );
+    let FilesRequest { topics, picked } = request;
+    if picked {
+        let paths = std::mem::take(&mut app.scans.picked);
+        return import_paths(app, req, paths, topics, Keep::All);
+    }
+    app.on_ui(ask_files, move |app, paths| {
+        import_paths(app, req, paths, topics, Keep::All);
+    });
 }
 
 // ----------------------------------------------------------------------------

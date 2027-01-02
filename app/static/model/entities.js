@@ -338,13 +338,14 @@ export function me() {
 // Who the user is in the open vault set to the contact `contact` (null:
 // no one), as `set_me` answers it; a refusal is shown.
 export function setMe(contact) {
-  rpcCall('set_me', { contact }).then(me => store.setState({ me })).catch(e => showError(e.message));
+  return rpcCall('set_me', { contact }).then(me => store.setState({ me })).catch(e => showError(e.message));
 }
 
 // Who the user is: a new contact named `title`, of the household (the
-// Settings page's New contact, the Getting started card).
+// Settings page's New contact, the Getting started card). Resolves once the
+// host knows, or has said why not.
 export function makeMe(title) {
-  rpcCall('create_entity', { title, roles: { contact: { type: 'person', circle: 'household' } } })
+  return rpcCall('create_entity', { title, roles: { contact: { type: 'person', circle: 'household' } } })
     .then(({ id }) => setMe(id))
     .catch(e => showError(e.message));
 }

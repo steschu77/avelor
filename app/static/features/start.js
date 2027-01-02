@@ -1,8 +1,8 @@
 // The first screen (ui.md#the-first-screen): while the host has no vault to
 // open, it fills the window but for the status bar and asks what the user
-// brings. A card's button makes the vault, in a folder named after the user
-// (`new_vault`), and goes on in it with what the card says; Just looking opens
-// the sample, Open a vault... and Open a folder... pick one on the host; a folder
+// brings. A card's button asks whether AI may help (features/ask-ai.js), then
+// makes the vault, in a folder named after the user (`new_vault`), and goes on
+// in it with what the card says; Just looking opens the sample, Open a vault... and Open a folder... pick one on the host; a folder
 // that isn't a vault yet is looked through in the cards' place
 // (features/folder.js). An opened page (Settings, About) shows in its place
 // until it is closed. Who has no vault of their own comes here from the sample
@@ -15,11 +15,14 @@ import { rpcCall } from '../core/rpc.js';
 import { t } from '../core/text.js';
 import { BLUEPRINTS } from '../model/blueprint.js';
 import { makeMe } from '../model/entities.js';
-import { store } from '../model/state.js';
+import { showError, store } from '../model/state.js';
 import { iconEl } from '../ui/icons.js';
 import { showMenu } from '../ui/menu.js';
 import { closeVaultArea } from '../ui/page.js';
+import { aiQuestion, askAi, endAsking } from './ask-ai.js';
 import { folderPage } from './folder.js';
+import { importFiles } from './import/files.js';
+import { selectLens } from './selection.js';
 import { addTopic } from './sidebar.js';
 import { whenOpened } from './whose.js';
 import { hasGoogleClient } from './workspace/client.js';
@@ -50,7 +53,7 @@ registerAction({
 
 const toSample = () => store.setState({ starting: false });
 registerAction({
-  id: 'start.close', shortcut: 'Escape', when: () => store.getState().starting && !startEl.hidden && !folderPage(), run: toSample,
+  id: 'start.close', shortcut: 'Escape', when: () => store.getState().starting && !store.getState().asking && !startEl.hidden && !folderPage(), run: toSample,
 });
 
 // It goes as another vault opens, the sample from its start too, and as
@@ -62,20 +65,21 @@ store.subscribe([
 ], toSample);
 
 const cards = 'cards';
-let drawn = null; // what is shown: `cards`, a folder's page, or nothing
+let drawn = null; // what is shown: `cards`, a folder's page, the question, or nothing
 
 function render() {
-  const { welcome, closed, vault_state, vault_expanded, starting } = store.getState();
+  const { welcome, closed, vault_state, vault_expanded, starting, asking } = store.getState();
   if (vault_state !== 'none' && !starting) typed = { ...NOTHING };
-  const shown = !vault_expanded && (starting || (welcome && !closed && vault_state === 'none'));
-  const page = shown ? folderPage() ?? cards : null;
-  if (page === drawn) return;
-  const back = drawn && page === cards;
-  drawn = page;
+  const shown = !vault_expanded && Boolean(asking || starting || (welcome && !closed && vault_state === 'none'));
   startEl.hidden = !shown;
   document.body.toggleAttribute('data-start', shown);
+  if (asking === 'vault') return; // the question stays, answered
+  const page = shown ? aiQuestion() ?? folderPage() ?? cards : null;
+  if (page === drawn) return;
+  const back = drawn && page !== aiQuestion();
+  drawn = page;
   startEl.replaceChildren(...(shown ? [head(), page === cards ? body() : around(page)] : []));
-  if (back) startEl.querySelector('.btn--primary').focus({ preventScroll: true });
+  if (back) startEl.querySelector('.btn--primary:not(:disabled)')?.focus({ preventScroll: true });
 }
 
 function around(page) {
@@ -113,11 +117,11 @@ function body() {
   ways.append(
     then
       ? way('#i-document', t('start.papers'), t('start.papers_on_note'),
-        button(t('start.papers_on'), () => makeVault(then), 'btn--primary'))
+        button(t('start.papers_on'), () => bring(inDocuments(then)), 'btn--primary'))
       : way('#i-document', t('start.papers'), t('start.papers_note'),
-        button(t('start.papers_go'), () => makeVault(() => runAction('import.files')), 'btn--primary')),
+        button(t('start.papers_go'), () => bring(inDocuments(() => importFiles(true)), true), 'btn--primary')),
     way('#i-mail', t('start.email'), hasGoogleClient() ? t('start.email_note') : t('start.email_note_client'),
-      button(t('start.email_go'), () => makeVault(() => runAction('sources.add', 'google')))),
+      button(t('start.email_go'), () => bring(() => runAction('sources.add', 'google')))),
     way('#i-clipboard-task', t('start.going'), t('start.going_note'), goingButton()),
     way('#i-search', t('start.looking'), t('start.looking_note'),
       starting ? button(t('start.looking_back'), toSample) : button(t('start.looking_go'), () => runAction('sample.open'))),
@@ -137,7 +141,7 @@ function body() {
 function goingButton() {
   const topic = (name, label) => {
     const blueprint = BLUEPRINTS.find(one => one.name === name);
-    return { label, icon: blueprint.icon, desc: blueprint.note, run: () => makeVault(() => addTopic(blueprint)) };
+    return { label, icon: blueprint.icon, desc: blueprint.note, run: () => bring(() => addTopic(blueprint)) };
   };
   const el = button(t('start.going_go'), () => showMenu(el, [
     topic('travel', t('start.trip')), topic('project', t('start.other')),
@@ -174,6 +178,8 @@ function folderOf(name) {
 }
 
 const folderName = () => asFolder(typed.folder) || folderOf(typed.name);
+const parentOf = () => typed.parent ?? store.getState().vaults_in;
+const ownFolder = () => ({ name: folderName(), parent: parentOf() });
 
 let refused = { folder: '', why: '' }; // the last folder the host was asked about, and why no vault can be made there
 let showRefusal = () => {}; // the folder's row says why the host made none, its name open to change
@@ -223,7 +229,6 @@ function keptRow() {
   folder.append(iconEl('#i-folder'), where, acts);
   row.append(who, folder);
 
-  const parentOf = () => typed.parent ?? store.getState().vaults_in;
   const draw = () => {
     const parent = parentOf();
     const slash = parent.includes('\\') ? '\\' : '/';
@@ -244,8 +249,10 @@ function keptRow() {
   };
   const moved = () => {
     draw();
-    rpcCall('check_new_vault', { name: folderName(), parent: parentOf() }, { channel: 'check_new_vault' })
-      .then(() => refuse(''), e => e.code !== 'superseded' && refuse(e.message));
+    const before = refused;
+    rpcCall('check_new_vault', ownFolder(), { channel: 'check_new_vault' }).then(() => {
+      if (refused === before) refuse(''); // else the host couldn't make it, said meanwhile
+    }, e => e.code !== 'superseded' && refuse(e.message));
   };
   const edit = () => {
     typed.folder = field.value = folderName();
@@ -280,24 +287,54 @@ function keptRow() {
 }
 
 // ----------------------------------------------------------------------------
-// Make the vault; once it is open, the user becomes its first contact, if
-// named, and `step` runs in it.
-function makeVault(step) {
-  const name = typed.name.trim();
+// A card was pressed: the user picks files if it is `picking`, and is asked
+// whether AI may help; then the vault is made, and `step` runs in it. That its
+// folder can be made is asked first, as nothing should be answered in vain.
+async function bring(step, picking = false) {
   const controls = [...startEl.querySelectorAll('.start__body :is(button, input)')];
   const sending = on => controls.forEach(el => { el.disabled = on; });
   sending(true);
-  sendEdits();
-  rpcCall('new_vault', { name: folderName(), parent: typed.parent ?? store.getState().vaults_in }).then(() => {
-    whenOpened(() => {
-      if (name) makeMe(name);
-      step();
-    });
-  }).catch(e => {
+  try {
+    await rpcCall('check_new_vault', ownFolder());
+  } catch (e) {
     sending(false);
+    return showRefusal(e.message);
+  }
+  const n = picking ? await pickFiles() : 0;
+  if (picking && !n) {
+    sending(false);
+    return startEl.querySelector('.btn--primary').focus({ preventScroll: true });
+  }
+  askAi(enter => makeVault(() => enter(step)), n);
+}
+
+// `step` in the Documents lens, where what it brings in shows.
+const inDocuments = step => () => {
+  selectLens('documents');
+  step();
+};
+
+// Make the vault; once it is open, the user becomes its first contact, if
+// named, and `run` runs.
+function makeVault(run) {
+  const name = typed.name.trim();
+  sendEdits();
+  rpcCall('new_vault', ownFolder()).then(() => whenOpened(async () => {
+    if (name) await makeMe(name);
+    run();
+  })).catch(e => {
+    endAsking();
     showRefusal(e.message);
   });
 }
 
+// How many files the user picked, which the host keeps for `importFiles`.
+function pickFiles() {
+  return rpcCall('pick_files').then(({ n }) => n, e => {
+    showError(e.message);
+    return 0;
+  });
+}
+
 store.subscribe([state => state.welcome, state => state.closed, state => state.vault_state, state => state.vault_expanded,
-  state => state.starting, state => state.folder], render);
+  state => state.starting, state => state.folder, state => state.asking], render);

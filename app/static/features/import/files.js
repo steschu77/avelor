@@ -16,7 +16,7 @@ import { bringIn } from '../whose.js';
 
 registerAction({
   id: 'import.files', group: 'get', title: t('import.files'), icon: IMPORT_ICON, also: t('import.files_also'),
-  when: () => canRun('import_files'), run: () => bringIn(importFiles),
+  when: () => canRun('import_files'), run: () => bringIn(() => importFiles()),
 });
 
 $('import-item').addEventListener('click', e => showMenu(e.currentTarget, [
@@ -27,9 +27,10 @@ $('import-item').addEventListener('click', e => showMenu(e.currentTarget, [
 ], { head: t('sidebar.import') }));
 
 // Files the user picks, each a document of its own in the topic selected in
-// the sidebar; one alone shows its card.
-function importFiles() {
-  rpcCall('import_files', { topics: topicsFor('') }).then(({ imported }) => {
+// the sidebar; one alone shows its card. `picked`: those picked before
+// (`pick_files`).
+export function importFiles(picked = false) {
+  rpcCall('import_files', { topics: topicsFor(''), ...(picked ? { picked } : {}) }).then(({ imported }) => {
     if (imported.length === 1) selectById(imported[0]);
   });
 }

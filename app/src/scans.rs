@@ -35,7 +35,7 @@ mod import;
 mod previews;
 mod read;
 
-pub(crate) use self::files::{email_folder_import, import_files};
+pub(crate) use self::files::{email_folder_import, import_files, pick_files};
 pub(crate) use self::folder::scan_folder;
 pub(crate) use self::import::scan_import;
 pub(crate) use self::previews::scan_previews;
@@ -58,6 +58,8 @@ pub struct ScanState {
     hashes: HashMap<PathBuf, (FileStamp, String)>,
     /// The previews being made; a newer request aborts them.
     preview_batch: Option<(Id, Task)>,
+    /// The files picked ahead of their import (`pick_files`).
+    picked: Vec<PathBuf>,
 }
 
 impl ScanState {

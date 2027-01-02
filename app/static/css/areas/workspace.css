@@ -521,7 +521,7 @@
 
 .ai-offer__choices {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -601,10 +601,6 @@
 }
 
 @container (max-width: 480px) {
-  .ai-offer__choices {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .ai-offer__table td:nth-child(2) {
     white-space: normal;
   }

@@ -40,7 +40,9 @@ watch (`features/import/files.js`); its menu's entries are in Go to too:
   text yet: "Reading files" then reads them as it does attachments
   (`email.md#attachments`), a PDF's text layer always, what takes a model with
   Auto-read on; the analysis follows with Auto-analysis on. So no model is
-  needed, and Read text on the card reads what stayed unread.
+  needed, and Read text on the card reads what stayed unread. On the first
+  screen they are picked ahead (`pick_files`) and come in once the AI question
+  is answered and the vault open (`ui.md#ai-question`).
 - **Images from a folder…**, **PDFs from a folder…** (`scan_folder`,
   `scans/folder.rs`): the folder dialog, then Import scans or Import PDFs
   (`#import-scans`) on that folder, with the file types a new watch of the type

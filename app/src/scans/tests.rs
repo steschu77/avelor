@@ -979,6 +979,34 @@ fn picked_files_become_documents_of_their_own_without_a_model() {
 }
 
 // ----------------------------------------------------------------------------
+#[test]
+fn files_picked_ahead_are_imported_once() {
+    let (mut h, dir) = with_picked("files-picked");
+    fs::write(dir.join("photo.jpg"), b"photo").unwrap();
+    let mut keep = |paths: Vec<PathBuf>| {
+        let req = h.app.req(1);
+        files::keep_picked(&mut h.app, req, paths);
+        reply(&parse(&h.wait_for(|sent| !sent.is_empty())))["ok"].clone()
+    };
+    let n = |n: usize| json!({ "n": n });
+    assert_eq!(
+        keep(vec![dir.join("photo.jpg")]),
+        n(1),
+        "how many, no paths"
+    );
+    assert_eq!(keep(Vec::new()), n(0), "a cancelled dialog leaves none");
+    assert_eq!(keep(vec![dir.join("photo.jpg")]), n(1));
+
+    let mut import = || {
+        let sent = h.call_waiting("import_files", json!({ "picked": true }));
+        let imported = reply(&sent)["ok"]["imported"].clone();
+        imported.as_array().unwrap().len()
+    };
+    assert_eq!(import(), 1);
+    assert_eq!(import(), 0, "taken once");
+}
+
+// ----------------------------------------------------------------------------
 /// An email as a mail program saves it, with `headers` (each ending its line),
 /// and `bytes` attached as `name`.
 fn eml(headers: &str, name: &str, bytes: &[u8]) -> Vec<u8> {

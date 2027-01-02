@@ -412,6 +412,7 @@ const COMMANDS: &[Command] = &[
     command("scan_previews", |c| c.with(scans::scan_previews)),
     command("scan_open", |c| c.with(scans::scan_open)),
     once_read("scan_import", |c| c.with(scans::scan_import)),
+    command("pick_files", |c| scans::pick_files(c.app, c.req)),
     once_read("import_files", |c| c.with(scans::import_files)),
     // Account statements (`bank`).
     once_read("statements_import", |c| {

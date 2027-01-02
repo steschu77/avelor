@@ -194,9 +194,25 @@ body[data-start] .statusbar {
   color: var(--c-ink-mute);
 }
 
+/* whether AI may help (features/ask-ai.js) */
+.start__back {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.start .ai-offer {
+  container-type: normal; /* by the window, as all here */
+}
+
+.ai-offer .page-title {
+  margin: 0;
+  outline: none; /* it has the focus as the page opens */
+}
+
 /* A folder that isn't a vault yet (features/folder.js), here or in the vault
-   area; from the top, so that it stays where it is as more is found */
-.start__body:has(.folder) {
+   area. Both from the top, so that they stay where they are as they grow */
+.start__body:has(.folder, .start__question) {
   align-items: flex-start;
 }
 
@@ -377,8 +393,13 @@ label.folder__what {
 
   .start__ways,
   .start__haves,
-  .start__kept {
+  .start__kept,
+  .start .ai-offer__example {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .start .ai-offer__letter {
+    display: none;
   }
 
   .start__who {

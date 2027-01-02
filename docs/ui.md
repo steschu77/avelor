@@ -67,13 +67,14 @@ It fills the window but for the status bar (`features/start.js`,
 like to get under control?". A page opened from it (Settings, About) shows in the
 normal window, and closing it leads back. Each card says what the user brings:
 
-- **My papers**, Pick files…: makes the vault, then imports the files picked
-  (`import.md#files`).
-- **My email and calendar**, Connect Google…: makes the vault and opens Sources where
-  a Google account is connected (`accounts.md`). In a build without a Google client
+- **My papers**, Pick files…: shows the file picker (`pick_files`); the files picked
+  are imported once the vault is open (`import.md#files`), in the Documents lens, where
+  they show as they come in. Cancelled, the cards stay.
+- **My email and calendar**, Connect Google…: opens Sources in the new vault, where a
+  Google account is connected (`accounts.md`). In a build without a Google client
   (`accounts.md#own-client`) the card says that one of the user's own is needed.
-- **Something going on**, Pick what it is…: A trip, or Something else…, a project;
-  makes the vault and the topic in it, whose page opens with its name to type.
+- **Something going on**, Pick what it is…: A trip, or Something else…, a project,
+  made as a topic in the new vault, whose page opens with its name to type.
 - **Just looking**, Open made-up papers: the sample (`#the-sample`).
 
 Below them is where it is all kept:
@@ -85,10 +86,10 @@ Below them is where it is all kept:
   can't have on Windows are left out. Change… makes the folder's name a field and
   shows Browse…, which picks another place.
 
-The vault is made when a card's button is pressed (`new_vault`), and the card's own
-step runs once it is open. A folder that can't be taken, as one of that name that isn't
-empty, is said in its row as soon as it is named there (`check_new_vault`); a card's
-button pressed all the same opens its name to change.
+A card's button asks the AI question (`#ai-question`); its answer makes the vault
+(`new_vault`), and the card's own step runs once that is open. A folder that can't be
+taken, as one of that name that isn't empty, is said in its row as soon as it is named
+there (`check_new_vault`); a card's button pressed all the same opens its name to change.
 
 For who has something already: **Open a vault…** and **Open a folder…** both show the
 picker, as the vault menu's Switch vault… (`switch_vault`). A folder that isn't a vault
@@ -99,6 +100,24 @@ Its foot: "Nothing leaves this PC until you connect an account."
 From the sample, New vault… shows it too, over the sample, for who has no vault of
 their own (`starting`): Just looking is **Back to Alex's papers** there, and Esc goes
 back as well.
+
+### The AI question <a id="ai-question"></a>
+
+Between the first screen and the app stands whether AI may help
+(`features/ask-ai.js`): the AI offer (`accounts.md#ai-offer`) in the cards' place, with
+a third answer, **Not now**: Avelor works without AI, and where to set it up later;
+its **Go on** goes on. After My papers the line above it says how many files wait. Just
+looking and Open a vault… don't ask.
+
+- **There is no vault yet.** Back and Esc lead back to the cards, as they were left,
+  and nothing has been made; so does closing Avelor here.
+- **The answer is stored once the vault is open**, before the card's step, so that what
+  comes in is read by it. A provider's key is checked when Use AI is pressed: refused,
+  the question stays and says why. Until the app shows, the question stays, its buttons
+  off (the store's `asking`). If the vault can't be made, the cards are back, with why.
+- **If storing it fails**, the way goes on, and AI models opens with why.
+- **Settings or another page** opened meanwhile shows in its place, and closing it leads
+  back. The question goes if another vault opens.
 
 ### Your notes <a id="your-notes"></a>
 

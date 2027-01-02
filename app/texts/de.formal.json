@@ -32,6 +32,8 @@
   "ai.offer.filed_with_why": "Ihr Label und Thema",
   "ai.offer.key_cost": "Sie bezahlen den Anbieter, bis zu Ihrem Limit.",
   "ai.offer.key_leaves": "{name} sieht die Unterlagen, die Sie hereinholen, und was Sie fragen. Was als {sealed} eingestuft ist, liest kein Modell.",
+  "ai.offer.later_cost": "Sie können sie jederzeit einrichten.",
+  "ai.offer.later_text": "Avelor funktioniert auch ohne KI. Einrichten können Sie sie später im Arbeitsbereich unter KI-Modelle.",
   "ai.offer.no_model": "Ollama läuft hier, hat aber noch kein Modell. Laden Sie eines in Ollama herunter und suchen Sie noch einmal.",
   "ai.offer.no_ollama": "Dafür braucht es Ollama, das hier nicht läuft. Installieren oder starten Sie es und suchen Sie noch einmal.",
   "ai.offer.not_listed": "{model} ist nicht unter den Modellen dieses Schlüssels. Wählen Sie mit „Ändern…“ ein anderes.",

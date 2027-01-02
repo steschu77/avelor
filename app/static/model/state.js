@@ -24,6 +24,7 @@ export const store = createStore({
   welcome: false, // the host opens no vault at start (`ready`): the first screen shows while none is open, or why `closed` isn't
   closed: null, // { path, name, why: 'unfinished' | 'newer' } of the last session's vault, which the host didn't open (`ready`)
   starting: false, // the first screen is open over the sample (features/start.js)
+  asking: null, // the AI question on the way in (features/ask-ai.js): 'ai' while it is asked, 'vault' from its answer until the vault is open
   folder: null, // the path of a folder being asked about before it is opened (features/folder.js)
   vaults_in: '', // the folder a new vault goes into unless another is picked (`ready`)
   google_client: 'built-in', // its client: 'built-in', the user's own, or null (`ready`, features/workspace/client.js)
